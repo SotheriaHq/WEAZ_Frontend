@@ -527,6 +527,10 @@ export interface FeaturedItem {
   threadsDelta: number;
   clicksDelta: number;
   createdAt: string;
+  /** HOME_FEATURED or a curated Market section's key. */
+  placementKey?: string;
+  /** Order inside a curated section (lowest first). */
+  position?: number;
   entityName?: string;
   entityThumbnail?: string | null;
   brandName?: string;
@@ -535,11 +539,26 @@ export interface FeaturedItem {
   status?: 'active' | 'scheduled' | 'expired' | 'removed';
 }
 
+/** Home featuring quota, as returned by GET /admin/featured/slots. */
 export interface FeaturedSlotsSummary {
-  active: number;
-  scheduled: number;
-  total: number;
-  remaining: number;
+  activeCount: number;
+  scheduledCount: number;
+  totalAllTime: number;
+  maxGlobal: number;
+  slotsRemaining: number;
+}
+
+export const HOME_FEATURED_PLACEMENT = 'HOME_FEATURED';
+
+export interface FeaturedPlacement {
+  placementKey: string;
+  kind: 'HOME' | 'CURATED';
+  title: string;
+  sectionKey: string | null;
+  status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+  entityTypes: Array<'PRODUCT' | 'DESIGN'>;
+  capacity: number;
+  activeCount: number;
 }
 
 export interface EligibleEntity {

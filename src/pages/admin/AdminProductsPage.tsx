@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminProductsApi, adminFeaturedApi } from '@/api/AdminApi';
-import type { AdminProduct, FeaturedItem, FeaturedSlotsSummary } from '@/types/admin';
+import { HOME_FEATURED_PLACEMENT } from '@/types/admin';
+import type { AdminProduct, FeaturedItem, FeaturedPlacement, FeaturedSlotsSummary } from '@/types/admin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -59,15 +60,27 @@ const AdminProductsPage: React.FC = () => {
   const [featuredStatusFilter, setFeaturedStatusFilter] = useState<FeaturedStatusFilter>('all');
   const [showFeatureModal, setShowFeatureModal] = useState(false);
   const [featuredView, setFeaturedView] = useState<'active' | 'history'>('active');
+  const [placements, setPlacements] = useState<FeaturedPlacement[]>([]);
+  const [placementKey, setPlacementKey] = useState<string>(HOME_FEATURED_PLACEMENT);
+  const [reordering, setReordering] = useState(false);
+  const placement = placements.find((p) => p.placementKey === placementKey) ?? null;
+  const isCuratedPlacement = placement?.kind === 'CURATED';
 
-  // Fetch slots when Featured tab is active
+  const refreshFeaturedCounts = useCallback(() => {
+    adminFeaturedApi.getSlots().then((res) => {
+      setSlots(unwrapApiResponse<FeaturedSlotsSummary>(res.data as any));
+    }).catch(() => {});
+    adminFeaturedApi.listPlacements().then((res) => {
+      const data = unwrapApiResponse<FeaturedPlacement[]>(res.data as any);
+      setPlacements(Array.isArray(data) ? data : []);
+    }).catch(() => {});
+  }, []);
+
+  // Fetch slots and placements when Featured tab is active
   useEffect(() => {
     if (activeTab !== 'featured') return;
-    adminFeaturedApi.getSlots().then((res) => {
-      const data = unwrapApiResponse<FeaturedSlotsSummary>(res.data as any);
-      setSlots(data);
-    }).catch(() => {});
-  }, [activeTab]);
+    refreshFeaturedCounts();
+  }, [activeTab, refreshFeaturedCounts]);
 
   // ── Products fetch ──
   const fetchProductsPage = useCallback(
@@ -104,6 +117,7 @@ const AdminProductsPage: React.FC = () => {
     async (cursor?: string, limit?: number) => {
       const params: Record<string, string> = {};
       if (featuredStatusFilter !== 'all') params.status = featuredStatusFilter;
+      params.placementKey = placementKey;
       if (cursor) params.cursor = cursor;
       if (limit) params.limit = String(limit);
 
@@ -114,7 +128,7 @@ const AdminProductsPage: React.FC = () => {
       if (Array.isArray(data)) return { items: data };
       return { items: data.items ?? [], nextCursor: data.nextCursor };
     },
-    [featuredStatusFilter],
+    [featuredStatusFilter, placementKey],
   );
 
   const {
@@ -126,6 +140,11 @@ const AdminProductsPage: React.FC = () => {
     sentinelRef: featuredSentinelRef,
     reset: featuredReset,
   } = useInfiniteScroll<FeaturedItem>(fetchFeaturedPage, { limit: 30 });
+  // Curated lists arrive ordered by position; only live rows can be reordered.
+  const activeCuratedIds = useMemo(
+    () => (isCuratedPlacement ? featuredItems.filter((item) => item.isActive && !item.removedAt).map((item) => item.id) : []),
+    [featuredItems, isCuratedPlacement],
+  );
 
   // ── History fetch (SuperAdmin) ──
   const fetchHistoryPage = useCallback(
@@ -228,12 +247,33 @@ const AdminProductsPage: React.FC = () => {
         await adminFeaturedApi.remove(item.id);
         toast.success('Item removed from featured');
         featuredReset();
-        adminFeaturedApi.getSlots().then((res) => {
-          const data = unwrapApiResponse<FeaturedSlotsSummary>(res.data as any);
-          setSlots(data);
-        }).catch(() => {});
+        refreshFeaturedCounts();
       },
     });
+  };
+
+  /** Swaps a curated item with its neighbour; positions are stored per item. */
+  const handleMoveCurated = async (index: number, direction: -1 | 1) => {
+    const ordered = activeCuratedIds.map((id) => featuredItems.find((entry) => entry.id === id)!);
+    const item = ordered[index];
+    const neighbour = ordered[index + direction];
+    if (!item || !neighbour || reordering) return;
+    const itemPosition = item.position ?? index;
+    const neighbourPosition = neighbour.position ?? index + direction;
+    setReordering(true);
+    try {
+      await adminFeaturedApi.updatePosition(item.id, neighbourPosition);
+      await adminFeaturedApi.updatePosition(
+        neighbour.id,
+        itemPosition === neighbourPosition ? Math.max(0, neighbourPosition - direction) : itemPosition,
+      );
+      featuredReset();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Could not reorder');
+      featuredReset();
+    } finally {
+      setReordering(false);
+    }
   };
 
   const executeConfirm = async () => {
@@ -527,25 +567,74 @@ const AdminProductsPage: React.FC = () => {
       {/* ─── Featured Tab ─── */}
       {activeTab === 'featured' && canFeatured && (
         <>
+          {/* Placement picker: home featuring plus each curated Market section */}
+          {placements.length > 1 && (
+            <nav aria-label="Featured placement" className="flex flex-wrap gap-2">
+              {placements.map((p) => {
+                const selected = p.placementKey === placementKey;
+                return (
+                  <button
+                    key={p.placementKey}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPlacementKey(p.placementKey)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      selected
+                        ? 'bg-purple-600 text-white'
+                        : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-white/[0.04] dark:text-gray-300 dark:ring-white/10 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    {p.title}
+                    <span className="ml-1.5 tabular-nums opacity-75">
+                      {p.activeCount}/{p.capacity}
+                    </span>
+                    {p.status !== 'ACTIVE' && (
+                      <span className="ml-1.5 uppercase opacity-75">· {p.status.toLowerCase()}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+
           {/* Slots summary */}
-          <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="rounded-2xl border border-amber-200/70 bg-amber-50/80 p-4 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">Active</p>
-              <p className="mt-2 text-2xl font-black text-amber-800 dark:text-amber-200">{slots?.active ?? '—'}</p>
-            </div>
-            <div className="rounded-2xl border border-blue-200/70 bg-blue-50/80 p-4 shadow-sm dark:border-blue-500/30 dark:bg-blue-500/10">
-              <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Scheduled</p>
-              <p className="mt-2 text-2xl font-black text-blue-800 dark:text-blue-200">{slots?.scheduled ?? '—'}</p>
-            </div>
-            <div className="rounded-2xl border border-gray-200/70 bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Total used</p>
-              <p className="mt-2 text-2xl font-black text-gray-900 dark:text-white">{slots?.total ?? '—'}</p>
-            </div>
-            <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/80 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
-              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Remaining</p>
-              <p className="mt-2 text-2xl font-black text-emerald-800 dark:text-emerald-200">{slots?.remaining ?? '—'}</p>
-            </div>
-          </section>
+          {isCuratedPlacement && placement ? (
+            <section className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              <div className="rounded-2xl border border-amber-200/70 bg-amber-50/80 p-4 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">In section</p>
+                <p className="mt-2 text-2xl font-black tabular-nums text-amber-800 dark:text-amber-200">{placement.activeCount}</p>
+              </div>
+              <div className="rounded-2xl border border-gray-200/70 bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Capacity</p>
+                <p className="mt-2 text-2xl font-black tabular-nums text-gray-900 dark:text-white">{placement.capacity}</p>
+              </div>
+              <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/80 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Remaining</p>
+                <p className="mt-2 text-2xl font-black tabular-nums text-emerald-800 dark:text-emerald-200">
+                  {Math.max(0, placement.capacity - placement.activeCount)}
+                </p>
+              </div>
+            </section>
+          ) : (
+            <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <div className="rounded-2xl border border-amber-200/70 bg-amber-50/80 p-4 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">Active</p>
+                <p className="mt-2 text-2xl font-black tabular-nums text-amber-800 dark:text-amber-200">{slots?.activeCount ?? '—'}</p>
+              </div>
+              <div className="rounded-2xl border border-blue-200/70 bg-blue-50/80 p-4 shadow-sm dark:border-blue-500/30 dark:bg-blue-500/10">
+                <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Scheduled</p>
+                <p className="mt-2 text-2xl font-black tabular-nums text-blue-800 dark:text-blue-200">{slots?.scheduledCount ?? '—'}</p>
+              </div>
+              <div className="rounded-2xl border border-gray-200/70 bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Total used</p>
+                <p className="mt-2 text-2xl font-black tabular-nums text-gray-900 dark:text-white">{slots?.totalAllTime ?? '—'}</p>
+              </div>
+              <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/80 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Remaining</p>
+                <p className="mt-2 text-2xl font-black tabular-nums text-emerald-800 dark:text-emerald-200">{slots?.slotsRemaining ?? '—'}</p>
+              </div>
+            </section>
+          )}
 
           {/* Toolbar */}
           <section className="rounded-2xl border border-gray-200/80 bg-white/85 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
@@ -600,10 +689,14 @@ const AdminProductsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowFeatureModal(true)}
-                  disabled={slots !== null && slots.remaining <= 0}
+                  disabled={
+                    isCuratedPlacement && placement
+                      ? placement.activeCount >= placement.capacity
+                      : slots !== null && slots.slotsRemaining <= 0
+                  }
                   className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  ⭐ Feature an item
+                  {isCuratedPlacement ? '＋ Add a product' : '⭐ Feature an item'}
                 </button>
               )}
             </div>
@@ -636,6 +729,8 @@ const AdminProductsPage: React.FC = () => {
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {featuredItems.map((item) => {
                     const badge = getFeaturedStatusBadge(item);
+                    const live = item.isActive && !item.removedAt;
+                    const curatedIndex = isCuratedPlacement && live ? activeCuratedIds.indexOf(item.id) : -1;
                     return (
                       <article
                         key={item.id}
@@ -654,7 +749,14 @@ const AdminProductsPage: React.FC = () => {
                               <p className="truncate text-base font-bold text-gray-900 dark:text-white">{item.entityName ?? item.entityId.slice(0, 8)}</p>
                               <p className="text-xs text-gray-500 dark:text-gray-400">{item.entityType} · {item.brandName}</p>
                             </div>
-                            <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${badge.cls}`}>{badge.label}</span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {curatedIndex >= 0 && (
+                                <span className="rounded-full bg-purple-100 px-2 py-1 text-[10px] font-bold tabular-nums text-purple-700 dark:bg-purple-500/20 dark:text-purple-200">
+                                  #{curatedIndex + 1}
+                                </span>
+                              )}
+                              <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${badge.cls}`}>{badge.label}</span>
+                            </div>
                           </div>
                           <div className="grid grid-cols-3 gap-2 text-center text-xs">
                             <div className="rounded-lg bg-gray-50 p-2 dark:bg-white/5">
@@ -674,6 +776,28 @@ const AdminProductsPage: React.FC = () => {
                             <span>Expires {new Date(item.expiresAt).toLocaleDateString()}</span>
                             {item.featuredBy && <span>by {item.featuredBy.email.split('@')[0]}</span>}
                           </div>
+                          {curatedIndex >= 0 && (
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleMoveCurated(curatedIndex, -1)}
+                                disabled={reordering || curatedIndex === 0}
+                                aria-label={`Move ${item.entityName ?? 'item'} earlier`}
+                                className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white/10 dark:text-gray-200 dark:hover:bg-white/15"
+                              >
+                                ↑ Earlier
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveCurated(curatedIndex, 1)}
+                                disabled={reordering || curatedIndex === activeCuratedIds.length - 1}
+                                aria-label={`Move ${item.entityName ?? 'item'} later`}
+                                className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white/10 dark:text-gray-200 dark:hover:bg-white/15"
+                              >
+                                ↓ Later
+                              </button>
+                            </div>
+                          )}
                           {item.isActive && !item.removedAt && (
                             <button
                               type="button"
@@ -761,14 +885,12 @@ const AdminProductsPage: React.FC = () => {
           {/* Feature Item Modal */}
           {showFeatureModal && (
             <FeatureItemModal
+              placement={placement}
               onClose={() => setShowFeatureModal(false)}
               onSuccess={() => {
                 setShowFeatureModal(false);
                 featuredReset();
-                adminFeaturedApi.getSlots().then((res) => {
-                  const data = unwrapApiResponse<FeaturedSlotsSummary>(res.data as any);
-                  setSlots(data);
-                }).catch(() => {});
+                refreshFeaturedCounts();
               }}
             />
           )}
