@@ -5,7 +5,9 @@ import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 
+import { MarketPersonalisationSection } from '@/components/settings/MarketPersonalisationSection';
 import marketApi, {
+  type MarketPreferences,
   type MarketSuppression,
   type MarketSuppressionType,
   type MarketSignalTargetType,
@@ -32,6 +34,10 @@ const suppressionTypeLabel: Record<MarketSuppressionType, string> = {
   HIDE_SUGGESTION_BLOCK: 'Hidden suggestion block',
   SHOW_LESS: 'Show less often',
 };
+
+// First sentence is the Privacy Policy §3.4 wording (owner-approved, v1.8).
+const RESET_DESCRIPTION =
+  'Deletes your taste profile and starts it again from new activity only. It does not delete your account, orders, saved items or hidden content list.';
 
 const formatDate = (value?: string | null) => {
   if (!value) return 'Recently hidden';
@@ -85,6 +91,7 @@ export const HiddenContentSettings: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busySuppressionId, setBusySuppressionId] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
+  const [preferences, setPreferences] = useState<MarketPreferences | null>(null);
 
   const canManagePreferences = Boolean(isAuthenticated && profile);
 
@@ -92,12 +99,22 @@ export const HiddenContentSettings: React.FC = () => {
     async (signal?: AbortSignal) => {
       if (!canManagePreferences) {
         setSuppressions([]);
+        setPreferences(null);
         setIsLoading(false);
         return;
       }
 
       setIsLoading(true);
       setLoadError(null);
+      // Personalisation choices load alongside; if they fail the section stays hidden.
+      void marketApi
+        .getMarketPreferences({ signal })
+        .then((next) => {
+          if (!signal?.aborted) setPreferences(next);
+        })
+        .catch(() => {
+          if (!signal?.aborted) setPreferences(null);
+        });
       try {
         const nextSuppressions = await marketApi.getMarketSuppressions(undefined, { signal });
         setSuppressions(nextSuppressions);
@@ -146,8 +163,7 @@ export const HiddenContentSettings: React.FC = () => {
   const handleResetPreferences = async () => {
     const approved = await confirm({
       title: 'Reset market preferences?',
-      message:
-        'This records a fresh baseline for your market preferences. It does not delete your account, orders, saved items, products, collections, profile data, or hidden content list. Visible suggestions may adjust as you continue browsing and interacting.',
+      message: RESET_DESCRIPTION,
       confirmText: 'Reset preferences',
       cancelText: 'Cancel',
       isDestructive: true,
@@ -202,6 +218,10 @@ export const HiddenContentSettings: React.FC = () => {
           Manage content you have hidden from market experiences and record a fresh baseline for future market preferences.
         </p>
       </div>
+
+      {preferences ? (
+        <MarketPersonalisationSection preferences={preferences} onChange={setPreferences} />
+      ) : null}
 
       <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-gray-950" data-settings-section>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -301,10 +321,7 @@ export const HiddenContentSettings: React.FC = () => {
               Reset market preferences
             </SettingsSectionHeading>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-amber-800 dark:text-amber-200">
-              This records a fresh baseline for your market preferences. It does not delete your account, orders, saved items, products, collections, profile data, or hidden content list.
-            </p>
-            <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
-              Visible suggestions may adjust as you continue browsing and interacting.
+              {RESET_DESCRIPTION}
             </p>
           </div>
           <button
