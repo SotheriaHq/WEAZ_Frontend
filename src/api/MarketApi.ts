@@ -598,6 +598,23 @@ export interface ResetFeedPreferencesRequest {
   reason?: string | null;
 }
 
+/** The shopper's Market personalisation choices (GET/PATCH /user/preferences/market). */
+export interface MarketPreferences {
+  personalization: boolean;
+  regionalOptIn: boolean;
+  declaredState: string | null;
+  adultConfirmed: boolean;
+  personalizationAvailable: boolean;
+  regionalAvailable: boolean;
+}
+
+/** `confirmAdult` is one-way: it can only be sent as true. */
+export interface UpdateMarketPreferencesRequest {
+  personalization?: boolean;
+  regionalOptIn?: boolean;
+  confirmAdult?: true;
+}
+
 export const toMarketItem = (raw: RawMarketItem): MarketItem => {
   const collection = (raw.collection as Record<string, unknown>) ?? {};
   const owner = (collection.owner as Record<string, unknown>) ?? {};
@@ -1020,6 +1037,16 @@ export const marketApi = {
       signal: options?.signal,
     });
     return unwrapApiResponse<unknown>(response.data) ?? response.data;
+  },
+
+  async getMarketPreferences(options?: { signal?: AbortSignal }): Promise<MarketPreferences | null> {
+    const response = await apiClient.get('/user/preferences/market', { signal: options?.signal });
+    return unwrapApiResponse<MarketPreferences>(response.data) ?? null;
+  },
+
+  async updateMarketPreferences(payload: UpdateMarketPreferencesRequest): Promise<MarketPreferences | null> {
+    const response = await apiClient.patch('/user/preferences/market', payload);
+    return unwrapApiResponse<MarketPreferences>(response.data) ?? null;
   },
 };
 
