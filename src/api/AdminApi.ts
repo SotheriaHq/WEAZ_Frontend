@@ -23,6 +23,7 @@ import type {
   AdminMeasurementPointLifecycleDetails,
   FeaturedItem,
   FeaturedSlotsSummary,
+  FeaturedPlacement,
   EligibleEntity,
   AdminCommissionRule,
   AdminSettlementPolicy,
@@ -323,8 +324,12 @@ export const adminProductsApi = {
 export const adminFeaturedApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<Paginated<FeaturedItem>>('/admin/featured', { params }),
-  listActive: () =>
-    apiClient.get<FeaturedItem[]>('/admin/featured/active'),
+  listActive: (params?: { placementKey?: string }) =>
+    apiClient.get<FeaturedItem[]>('/admin/featured/active', { params }),
+  listPlacements: () =>
+    apiClient.get<FeaturedPlacement[]>('/admin/featured/placements'),
+  updatePosition: (id: string, position: number) =>
+    apiClient.patch<FeaturedItem>('/admin/featured/' + id + '/position', { position }),
   getSlots: () =>
     apiClient.get<FeaturedSlotsSummary>('/admin/featured/slots'),
   search: (params?: Record<string, string>) =>
@@ -333,7 +338,16 @@ export const adminFeaturedApi = {
     apiClient.get<Paginated<FeaturedItem>>('/admin/featured/history', { params }),
   getPerformance: (id: string) =>
     apiClient.get('/admin/featured/' + id + '/performance'),
-  create: (data: { entityType: string; entityId: string; startsAt?: string; displayImages?: string[]; useCoverOnly?: boolean }) =>
+  create: (data: {
+    entityType: string;
+    entityId: string;
+    startsAt?: string;
+    displayImages?: string[];
+    useCoverOnly?: boolean;
+    placementKey?: string;
+    position?: number;
+    durationDays?: number;
+  }) =>
     apiClient.post<FeaturedItem>('/admin/featured', data),
   remove: (id: string) =>
     apiClient.delete('/admin/featured/' + id),
