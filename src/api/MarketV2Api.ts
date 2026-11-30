@@ -64,16 +64,6 @@ export function marketV2ErrorKind(error: unknown): MarketV2ErrorKind {
 }
 
 /**
- * The server cannot serve the composed Market: it is switched off (404),
- * refused the read (503) or answered outside its contract. A first load that
- * ends this way shows the established Market instead.
- */
-export const shouldFallBackToClassicMarket = (error: unknown): boolean => {
-  const kind = marketV2ErrorKind(error);
-  return kind === 'unavailable' || kind === 'contract' || kind === 'busy';
-};
-
-/**
  * Retry only failures an immediate second attempt can fix. A 503 is not one:
  * the server is shedding load, and repeating the request adds to it.
  */

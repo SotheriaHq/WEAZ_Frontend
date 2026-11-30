@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import type { AppDispatch, RootState } from '@/store';
@@ -28,8 +28,6 @@ import { useMarketItemOpener } from '@/features/market-v2/useMarketItemOpener';
 import { useIsOnline, useStaleOnReturn } from '@/features/market-v2/useMarketFreshness';
 import { marketAudienceLabel } from '@/features/market-v2/appliedFilters';
 
-const LegacyMarketPlace = React.lazy(() => import('./MarketPlace'));
-
 const SCROLL_KEY = 'MARKET_PLACE_COMPOSED';
 const AUDIENCES: MarketAudience[] = ['MEN', 'WOMEN', 'UNISEX'];
 
@@ -55,9 +53,8 @@ function SectionsSkeleton() {
 /**
  * Market home, composed by the server: its sections in its order (D-05 rails
  * arrive as server sections), the catalogue with server sorts and facets, and
- * URL state for filters and sort. Two requests, in parallel. When the server
- * cannot serve the composed home on a first load, the established Market
- * renders instead.
+ * URL state for filters and sort. Two requests, in parallel. A server that
+ * cannot serve it shows the retry states below; there is no other Market.
  */
 export default function MarketComposedPage() {
   const url = useMarketUrlState();
@@ -68,13 +65,6 @@ export default function MarketComposedPage() {
     anonymousSessionId: signals.anonymousSessionId ?? null,
   });
 
-  if (home.fallback) {
-    return (
-      <Suspense fallback={<div className="mx-auto w-full max-w-[1440px] px-4 pt-7 sm:px-6 lg:px-8"><SectionsSkeleton /></div>}>
-        <LegacyMarketPlace />
-      </Suspense>
-    );
-  }
   return <MarketComposedHome url={url} signals={signals} home={home} />;
 }
 

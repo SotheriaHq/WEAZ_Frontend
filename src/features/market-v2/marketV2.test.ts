@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   EMPTY_MARKET_FILTERS,
   marketFiltersKey,
@@ -7,13 +7,6 @@ import {
   type MarketFilters,
 } from './marketFilterState';
 import { mergeMarketPages, type MarketListPage } from './mergeMarketPages';
-import {
-  isMarketHomeV2KnownUnavailable,
-  markMarketHomeV2Unavailable,
-  MARKET_V2_BUSY_TTL_MS,
-  MARKET_V2_UNAVAILABLE_TTL_MS,
-  resetMarketHomeV2Availability,
-} from './marketV2Availability';
 
 const CATEGORY = '00000000-0000-4000-8000-000000000001';
 const parse = (query: string) => parseMarketUrlState(new URLSearchParams(query));
@@ -108,20 +101,5 @@ describe('merging live Market pages', () => {
     expect(ids(merged)).toEqual(['x', 'a']);
     expect(merged.startPage).toBe(2);
     expect(merged.notice).toBe('Prices updated');
-  });
-});
-
-describe('Market home availability memo', () => {
-  afterEach(() => resetMarketHomeV2Availability());
-
-  it('remembers a switched-off server for ten minutes and a busy one for one', () => {
-    const now = 1_000_000;
-    markMarketHomeV2Unavailable(now, MARKET_V2_BUSY_TTL_MS);
-    expect(isMarketHomeV2KnownUnavailable(now + MARKET_V2_BUSY_TTL_MS - 1)).toBe(true);
-    expect(isMarketHomeV2KnownUnavailable(now + MARKET_V2_BUSY_TTL_MS + 1)).toBe(false);
-    markMarketHomeV2Unavailable(now, MARKET_V2_UNAVAILABLE_TTL_MS);
-    // A later, shorter memo never cuts the longer one short.
-    markMarketHomeV2Unavailable(now, MARKET_V2_BUSY_TTL_MS);
-    expect(isMarketHomeV2KnownUnavailable(now + MARKET_V2_UNAVAILABLE_TTL_MS - 1)).toBe(true);
   });
 });

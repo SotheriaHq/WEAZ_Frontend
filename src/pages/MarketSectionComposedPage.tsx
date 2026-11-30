@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -6,7 +6,6 @@ import type { AppDispatch, RootState } from '@/store';
 import {
   marketV2Api,
   retryMarketV2Request,
-  shouldFallBackToClassicMarket,
   type MarketSectionPageResult,
 } from '@/api/MarketV2Api';
 import { fetchWishlist } from '@/features/wishlistSlice';
@@ -23,16 +22,14 @@ import { useMarketItemOpener } from '@/features/market-v2/useMarketItemOpener';
 import { useMarketPagedList } from '@/features/market-v2/useMarketPagedList';
 import { useIsOnline } from '@/features/market-v2/useMarketFreshness';
 
-const LegacyMarketSectionPage = React.lazy(() => import('./MarketSectionPage'));
-
 const FACETS_STALE_TIME_MS = 3 * 60 * 1000;
 const asListPage = (page: MarketSectionPageResult) => (page.kind === 'v2' ? page : null);
 
 /**
  * See All for one server section: the section's own order, server sorts,
  * section-scoped facets and keyset paging, through the same list as the
- * Market home. A server that still answers in the established shape (or
- * cannot serve this section on a first load) gets the established page.
+ * Market home. A key the server does not compose (an old link) shows that
+ * the list has moved; the established section page is never used.
  */
 export default function MarketSectionComposedPage() {
   const { sectionKey = '' } = useParams<{ sectionKey: string }>();
@@ -81,13 +78,21 @@ export default function MarketSectionComposedPage() {
   );
   const openItem = useMemo(() => openFor(context), [openFor, context]);
 
-  const legacy =
-    first?.kind === 'legacy' || (!first && list.error != null && shouldFallBackToClassicMarket(list.error));
-  if (legacy) {
+  if (first?.kind === 'legacy') {
     return (
-      <Suspense fallback={null}>
-        <LegacyMarketSectionPage />
-      </Suspense>
+      <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-10 text-center sm:px-6 lg:px-8" role="status">
+        <p className="text-3xl" aria-hidden="true">🧭</p>
+        <h1 className="mt-3 text-2xl font-extrabold text-[color:var(--wiez-text-primary)]">This list has moved</h1>
+        <p className="mt-2 text-sm font-semibold text-[color:var(--wiez-text-secondary)]">
+          Market has changed since this link was made. Everything in it is still in Market.
+        </p>
+        <Link
+          to="/market"
+          className="mt-5 inline-flex min-h-[40px] items-center rounded-xl px-4 text-sm font-bold text-purple-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
+        >
+          Back to Market
+        </Link>
+      </div>
     );
   }
 

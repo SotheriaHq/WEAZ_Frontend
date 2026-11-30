@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -7,18 +7,11 @@ import {
   marketV2Api,
   marketV2ErrorKind,
   retryMarketV2Request,
-  shouldFallBackToClassicMarket,
   type MarketV2ListPage,
   type MarketV2PageResponse,
 } from '@/api/MarketV2Api';
 import { queryKeys } from '@/query/queryKeys';
 import { marketFiltersKey, type MarketFilters, type MarketSort } from './marketFilterState';
-import {
-  isMarketHomeV2KnownUnavailable,
-  markMarketHomeV2Unavailable,
-  MARKET_V2_BUSY_TTL_MS,
-  MARKET_V2_UNAVAILABLE_TTL_MS,
-} from './marketV2Availability';
 import { useMarketPagedList, type MarketPagedList } from './useMarketPagedList';
 
 const identityPage = (page: MarketV2ListPage) => page;
@@ -37,8 +30,6 @@ export function useMarketViewerScope(): { viewer: string; ready: boolean } {
 }
 
 export interface MarketHome {
-  /** The established Market must render instead (server switched off or unable to serve). */
-  readonly fallback: boolean;
   readonly page: MarketV2PageResponse | undefined;
   readonly pageLoading: boolean;
   readonly pagePaused: boolean;
@@ -62,8 +53,8 @@ export function useMarketHome({
   anonymousSessionId: string | null;
 }): MarketHome {
   const { viewer, ready } = useMarketViewerScope();
-  const [fellBack, setFellBack] = useState(() => isMarketHomeV2KnownUnavailable());
-  const enabled = ready && !fellBack;
+  // No fallback to the retained Market: errors show the page's retry states.
+  const enabled = ready;
   const filtersKey = marketFiltersKey(filters);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- filtersKey is the identity of filters
   const stableFilters = useMemo(() => filters, [filtersKey]);
@@ -97,31 +88,9 @@ export function useMarketHome({
   });
 
   const pageError = pageQuery.isError && !pageQuery.data ? pageQuery.error : null;
-  const catalogError = catalog.error && !catalog.firstPage ? catalog.error : null;
-  const pageHasSections = Boolean(pageQuery.data && pageQuery.data.sections.length > 0);
-
-  // Fall back only on a first load. Data already on screen stays on screen.
-  let fallbackError: unknown = null;
-  if (pageError && shouldFallBackToClassicMarket(pageError)) fallbackError = pageError;
-  else if (catalogError && shouldFallBackToClassicMarket(catalogError)) {
-    const kind = marketV2ErrorKind(catalogError);
-    // A busy catalogue under sections that rendered is an inline retry, not a swap.
-    if (kind !== 'busy' || (!pageHasSections && !pageQuery.isFetching)) fallbackError = catalogError;
-  }
-  const shouldFallBack = fallbackError !== null;
-
-  useEffect(() => {
-    if (!shouldFallBack) return;
-    const ttl = marketV2ErrorKind(fallbackError) === 'busy' ? MARKET_V2_BUSY_TTL_MS : MARKET_V2_UNAVAILABLE_TTL_MS;
-    markMarketHomeV2Unavailable(Date.now(), ttl);
-    setFellBack(true);
-    // fallbackError is derived from the same render as shouldFallBack.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldFallBack]);
 
   const { refetch } = pageQuery;
   return {
-    fallback: fellBack || shouldFallBack,
     page: pageQuery.data,
     pageLoading: pageQuery.isPending && pageQuery.fetchStatus === 'fetching',
     pagePaused: pageQuery.fetchStatus === 'paused',

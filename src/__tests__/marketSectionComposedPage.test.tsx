@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -110,20 +110,26 @@ describe('Market See All (composed)', () => {
     expect(listProps.at(-1)?.defaultOrderLabel).toBe('Section order');
   });
 
-  it('hands an old-shape answer to the established page and asks for no facets', async () => {
+  // Owner, 30 Nov 2026: the composed Market is the only Market. The
+  // established section page is never rendered.
+  it('shows that an old-shape section has moved and asks for no facets', async () => {
     getSectionPage.mockResolvedValue({ kind: 'legacy', response: {} } as unknown as MarketSectionPageResult);
     renderAt('/market/sections/new-in');
 
-    expect(await screen.findByText('classic section page')).toBeInTheDocument();
+    expect(await screen.findByText('This list has moved')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Market' })).toHaveAttribute('href', '/market');
+    expect(screen.queryByText('classic section page')).not.toBeInTheDocument();
     expect(getSectionFacets).not.toHaveBeenCalled();
   });
 
-  it('falls back to the established page when the server has the composed Market off', async () => {
+  it('keeps a failed first load in the composed list, with its retry state', async () => {
     getSectionPage.mockRejectedValue(
       Object.assign(new Error('Not Found'), { isAxiosError: true, response: { status: 404 } }),
     );
     renderAt('/market/sections/new-in');
 
-    expect(await screen.findByText('classic section page')).toBeInTheDocument();
+    await waitFor(() => expect(listProps.at(-1)?.list.errorKind).toBeTruthy());
+    expect(screen.getByTestId('list')).toBeInTheDocument();
+    expect(screen.queryByText('classic section page')).not.toBeInTheDocument();
   });
 });
