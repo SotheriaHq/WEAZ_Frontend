@@ -112,7 +112,7 @@ describe('Market See All (composed)', () => {
   // Owner, 30 Nov 2026: the composed Market is the only Market. The
   // established section page is never rendered.
   it('shows that an old-shape section has moved and asks for no facets', async () => {
-    getSectionPage.mockResolvedValue({ kind: 'legacy', response: {} } as unknown as MarketSectionPageResult);
+    getSectionPage.mockResolvedValue({ kind: 'moved' });
     renderAt('/market/sections/new-in');
 
     expect(await screen.findByText('This list has moved')).toBeInTheDocument();

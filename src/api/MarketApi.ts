@@ -136,32 +136,6 @@ export interface MarketSection {
   metadata?: MarketSectionMetadata;
 }
 
-export interface MarketSectionsResponse {
-  generatedAt: string;
-  sections: MarketSection[];
-  metadata?: {
-    version: string;
-    personalization: string;
-    cachePolicy: string;
-  };
-}
-
-export interface MarketSectionDetailResponse {
-  generatedAt: string;
-  section: MarketSection;
-}
-
-export interface GetMarketSectionsParams {
-  limit?: number;
-  anonymousSessionId?: string;
-}
-
-export interface GetMarketSectionDetailParams {
-  cursor?: string | null;
-  limit?: number;
-  anonymousSessionId?: string;
-}
-
 export interface FeedCategory {
   id: string;
   key: string;
@@ -336,42 +310,6 @@ const aspectRatioFromDimensions = (
   height > 0
     ? width / height
     : null;
-
-const normalizeMarketSectionMetadata = (metadata: unknown): MarketSectionMetadata | undefined => {
-  if (!isObjectRecord(metadata)) return undefined;
-
-  const ranking: MarketSectionRanking =
-    metadata.ranking === 'aggregate-v1' ? 'aggregate-v1' : 'deterministic-v1';
-  const personalization: MarketSectionPersonalization =
-    metadata.personalization === 'aggregate-contextual'
-      ? 'aggregate-contextual'
-      : 'disabled';
-
-  return {
-    ranking,
-    personalization,
-    fallbackUsed: metadata.fallbackUsed === true,
-    fallbackReason: typeof metadata.fallbackReason === 'string' ? metadata.fallbackReason : null,
-    rankingVersion: metadata.rankingVersion === 'aggregate-v1' ? 'aggregate-v1' : null,
-    shadowMode: metadata.shadowMode === true,
-    rankingEnabled: metadata.rankingEnabled === true,
-    minimumItems: normalizeFiniteNumber(metadata.minimumItems, 0),
-    previewItemLimit: normalizeFiniteNumber(metadata.previewItemLimit, 0),
-  };
-};
-
-const normalizeMarketSection = (section: MarketSection): MarketSection => ({
-  ...section,
-  items: Array.isArray(section.items) ? section.items : [],
-  metadata: normalizeMarketSectionMetadata(section.metadata),
-});
-
-export const normalizeMarketSectionDetailResponse = (
-  data: MarketSectionDetailResponse,
-): MarketSectionDetailResponse => ({
-  ...data,
-  section: normalizeMarketSection(data.section),
-});
 
 const normalizeSuggestionBlockMetadata = (
   metadata: unknown,
@@ -901,26 +839,6 @@ export const marketApi = {
       searchContext: data?.searchContext,
       routeHints: data?.routeHints,
     };
-  },
-
-  async getMarketSectionDetail(
-    key: string,
-    params?: GetMarketSectionDetailParams,
-    options?: { signal?: AbortSignal },
-  ): Promise<MarketSectionDetailResponse> {
-    const response = await apiClient.get(`/market/sections/${encodeURIComponent(key)}`, {
-      params: {
-        cursor: params?.cursor ?? undefined,
-        limit: params?.limit,
-        anonymousSessionId: params?.anonymousSessionId,
-      },
-      signal: options?.signal,
-    });
-    const payload = unwrapApiResponse<MarketSectionDetailResponse>(response.data);
-    const data = payload && payload.section
-      ? payload
-      : (response.data as MarketSectionDetailResponse);
-    return normalizeMarketSectionDetailResponse(data);
   },
 
   async getMarketSuggestions(
