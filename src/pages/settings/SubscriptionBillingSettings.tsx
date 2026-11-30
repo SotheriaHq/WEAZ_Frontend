@@ -102,6 +102,12 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
   });
   const brandId = store.data?.brandId;
   const canManage = Boolean(brandId && isBrandOwner(profile, brandId));
+  // Billing lives in Settings. A brand that has not finished store setup is
+  // never linked into Studio from here; setup is the one Studio route open to
+  // it (owner, 30 Nov 2026). Only an explicit false locks: an unknown status
+  // must not hide Studio from a brand whose store is live.
+  const storeLocked = store.data?.isSetupComplete === false;
+  const backToStudio = !storeLocked && params.get('from') === 'studio';
 
   const verification = useQuery({
     queryKey: ['brand-verification-status', brandId],
@@ -375,10 +381,10 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link
-            to="/studio?tab=store"
+            to={backToStudio ? '/studio?tab=store' : '/settings'}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-600 hover:text-purple-700 dark:text-purple-400 mb-1"
           >
-            <span aria-hidden="true">←</span> Back to Studio
+            <span aria-hidden="true">←</span> {backToStudio ? 'Back to Studio' : 'Back to Settings'}
           </Link>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
             Billing & Subscriptions
@@ -387,14 +393,16 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
             Manage your custom order capacity, intake priority, and renewal schedule.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Link
-            className="inline-flex items-center justify-center rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 px-3.5 py-2 text-xs font-semibold transition hover:bg-purple-100 dark:hover:bg-purple-900/50 shadow-sm"
-            to="/studio?tab=orders&orderTab=custom"
-          >
-            Custom Orders Queue →
-          </Link>
-        </div>
+        {storeLocked ? null : (
+          <div className="flex items-center gap-2">
+            <Link
+              className="inline-flex items-center justify-center rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 px-3.5 py-2 text-xs font-semibold transition hover:bg-purple-100 dark:hover:bg-purple-900/50 shadow-sm"
+              to="/studio?tab=orders&orderTab=custom"
+            >
+              Custom Orders Queue →
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Navigation Tabs */}
@@ -809,6 +817,20 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                         >
                           Current Plan
                         </Button>
+                      ) : storeLocked ? (
+                        <div className="space-y-1">
+                          <Button
+                            variant="secondary"
+                            fullWidth
+                            size="sm"
+                            onClick={() => navigate('/studio/store/essentials')}
+                          >
+                            Set up store
+                          </Button>
+                          <p className="text-[10px] text-center text-amber-600 dark:text-amber-400 font-medium">
+                            Plans need a published store
+                          </p>
+                        </div>
                       ) : !isBrandVerified ? (
                         <div className="space-y-1">
                           <Button
