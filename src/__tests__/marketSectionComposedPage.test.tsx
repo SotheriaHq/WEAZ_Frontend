@@ -38,7 +38,6 @@ vi.mock('@/components/market/composed/MarketPagedListSection', () => ({
     return <p data-testid="list">{`${props.list.items.length} pieces; facets ${props.facets ? 'on' : 'off'}`}</p>;
   },
 }));
-vi.mock('@/pages/MarketSectionPage', () => ({ default: () => <p>classic section page</p> }));
 
 const { default: MarketSectionComposedPage } = await import('@/pages/MarketSectionComposedPage');
 

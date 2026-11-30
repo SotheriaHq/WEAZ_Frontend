@@ -130,6 +130,12 @@ vi.mock('@/components/ui/TourOverlay', () => ({
   TourOverlay: () => null,
 }));
 
+// Idle-time Market warm-up needs the auth session; not part of theming.
+vi.mock('@/hooks/useMarketSurfacePrefetch', () => ({
+  useMarketSurfacePrefetch: () => undefined,
+  default: () => undefined,
+}));
+
 vi.mock('@/hooks/UseBrandHook', () => ({
   useBrandProfile: () => ({
     user: { id: 'brand-1', isEmailVerified: true },

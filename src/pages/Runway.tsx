@@ -13,7 +13,6 @@ import DesignApi from '@/api/DesignApi';
 import type { MarketItem } from '@/types/market';
 import DesignCard from '@/components/designs/DesignCard';
 import DesignSkeleton from '@/components/designs/DesignSkeleton';
-import StoreProductCard, { type StoreProduct } from '@/components/designs/StoreProductCard';
 import DesignViewModal from '@/components/designs/DesignViewModal';
 import { RunwayReelsFeed } from '@/components/runway/RunwayReelsFeed';
 import {
@@ -27,17 +26,10 @@ import { toast } from 'sonner';
 import type { RootState } from '@/store';
 import { useBrandPatchState } from '@/context/BrandPatchContext';
 import { patchToastMessage } from '@/lib/patchPresentation';
-import { buildDesignRoute, buildProductRoute } from '@/utils/catalogRoutes';
+import { buildDesignRoute } from '@/utils/catalogRoutes';
 import { buildBrandProfilePathFromMarketItem } from '@/utils/brandProfileRoute';
-import { unwrapApiResponse, type ApiSuccessPayload } from '@/types/auth';
-import {
-  normalizeMarketProduct,
-  type MarketplaceProduct,
-  type RawProductsPayload,
-} from '@/utils/marketProductMapper';
 import { marketApi, type FeedCategory } from '@/api/MarketApi';
 import { toDesignMarketItem } from '@/utils/designMarketItem';
-import { shouldLoadProductFallback, type MarketPageMode } from '@/utils/marketFallback';
 import { useScrollRestore } from '@/components/ScrollRestoreProvider';
 import { useMarketSurfacePrefetch } from '@/hooks/useMarketSurfacePrefetch';
 import useRunwayFeed from '@/hooks/useRunwayFeed';
@@ -275,10 +267,11 @@ const StateDisplay: React.FC<StateDisplayProps> = ({ type, category, onRetry, on
 };
 
 interface RunwayProps {
-  mode?: MarketPageMode;
+  /** Runway is only ever the design feed; commerce is the composed Market. */
+  mode?: 'designs';
 }
 
-const Runway: React.FC<RunwayProps> = ({ mode = 'designs' }) => {
+const Runway: React.FC<RunwayProps> = () => {
   const user = useSelector((s: RootState) => s.user.profile);
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const navigate = useNavigate();
@@ -485,42 +478,6 @@ const Runway: React.FC<RunwayProps> = ({ mode = 'designs' }) => {
       });
     }
   }, [feedData, dispatch]);
-
-  const shouldUseProductFallback = shouldLoadProductFallback({
-    mode,
-    selectedCategory,
-    designItemCount: feedData?.items.length ?? 0,
-  });
-
-  const fallbackProductsQuery = useQuery({
-    queryKey: queryKeys.market.fallbackProducts({
-      surface: 'design-feed',
-      limit: 24,
-      sortBy: 'newest',
-    }),
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get('/products/market', {
-        params: { limit: 24, sortBy: 'newest' },
-        signal,
-      });
-      const payload = unwrapApiResponse<RawProductsPayload>(
-        response.data as ApiSuccessPayload<RawProductsPayload>,
-      );
-      const products = Array.isArray(payload?.items)
-        ? payload.items
-            .map((row) => normalizeMarketProduct(row))
-            .filter((product): product is MarketplaceProduct => Boolean(product))
-        : [];
-      const byId = new Map<string, MarketplaceProduct>();
-      for (const product of products) {
-        if (!byId.has(product.id)) byId.set(product.id, product);
-      }
-      return Array.from(byId.values());
-    },
-    enabled: Boolean(feedData) && shouldUseProductFallback,
-  });
-
-  const fallbackProducts = fallbackProductsQuery.data ?? [];
 
   // Show query error as state error (convert React Query error to display error)
   useEffect(() => {
@@ -774,11 +731,6 @@ const Runway: React.FC<RunwayProps> = ({ mode = 'designs' }) => {
   const handleViewCollection = (designId: string) => {
     saveScrollPosition('RUNWAY_FEED', window.scrollY);
     navigate(buildDesignRoute({ designId, legacyCollectionId: designId }));
-  };
-
-  const handleViewProduct = (product: StoreProduct) => {
-    saveScrollPosition('RUNWAY_FEED', window.scrollY);
-    navigate(buildProductRoute({ productId: product.id }));
   };
 
   const handleViewBrand = (brandId: string, item: MarketItem) => {
@@ -1191,35 +1143,16 @@ const Runway: React.FC<RunwayProps> = ({ mode = 'designs' }) => {
   // ---------------------------------------------------------------------------
   if (isMobileReels) {
     const showError = Boolean(error) && !feedData;
-    const showEmpty =
-      !isLoading &&
-      !error &&
-      runwayReelsItems.length === 0 &&
-      !(
-        shouldLoadProductFallback({
-          mode,
-          selectedCategory,
-          designItemCount: filteredItems.length,
-        }) && fallbackProducts.length > 0
-      );
-
-    const showFallback =
-      runwayReelsItems.length === 0 &&
-      shouldLoadProductFallback({
-        mode,
-        selectedCategory,
-        designItemCount: filteredItems.length,
-      }) &&
-      fallbackProducts.length > 0;
+    const showEmpty = !isLoading && !error && runwayReelsItems.length === 0;
 
     // Black belongs to the MEDIA, not to the route. The stage was
-    // unconditionally `bg-black`, but the empty/error/fallback branches paint a
+    // unconditionally `bg-black`, but the empty/error branches paint a
     // theme surface on top of it — so on a light theme the user got light
     // panels, a light category header and a light island bar sitting on a black
     // stage, with black showing through every gap. Reels stay black because
     // photos and video need a neutral ground; everything else follows the theme
     // like the rest of the app.
-    const showsReels = !showError && !showEmpty && !showFallback;
+    const showsReels = !showError && !showEmpty;
 
     return (
       <div className="relative">
@@ -1266,27 +1199,6 @@ const Runway: React.FC<RunwayProps> = ({ mode = 'designs' }) => {
                   }}
                 />
               )}
-            </div>
-          ) : showFallback ? (
-            <div className="flex h-full flex-col overflow-y-auto bg-[color:var(--surface-base)] px-3 pt-20 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)]">
-              <section className="mt-4 space-y-4" data-entity-type="PRODUCT" data-card-branch="product">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-theme-secondary">
-                    Ready-to-wear
-                  </p>
-                  <h2 className="text-xl font-bold text-theme">Fresh products in market</h2>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  {fallbackProducts.map((product) => (
-                    <StoreProductCard
-                      key={product.id}
-                      product={product}
-                      onViewProduct={handleViewProduct}
-                      enableHoverGallery
-                    />
-                  ))}
-                </div>
-              </section>
             </div>
           ) : (
             <RunwayReelsFeed
@@ -1375,27 +1287,6 @@ const Runway: React.FC<RunwayProps> = ({ mode = 'designs' }) => {
             </RunwayExposure>
           ))}
         </Masonry>
-      ) : shouldLoadProductFallback({
-        mode,
-        selectedCategory,
-        designItemCount: filteredItems.length,
-      }) && fallbackProducts.length > 0 ? (
-        <section className="space-y-4" data-entity-type="PRODUCT" data-card-branch="product">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-theme-secondary">Ready-to-wear</p>
-            <h2 className="text-2xl font-bold text-theme">Fresh products in market</h2>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {fallbackProducts.map((product) => (
-              <StoreProductCard
-                key={product.id}
-                product={product}
-                onViewProduct={handleViewProduct}
-                enableHoverGallery
-              />
-            ))}
-          </div>
-        </section>
       ) : !activeFeedTag ? (
         // Empty database state - no designs at all
         <StateDisplay
