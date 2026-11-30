@@ -1,8 +1,6 @@
 import { isAxiosError } from 'axios';
 import { apiClient } from './httpClient';
 import {
-  normalizeMarketSectionDetailResponse,
-  type MarketSectionDetailResponse,
   type MarketSectionItem,
   type MarketSectionLayout,
   type MarketSectionSourceType,
@@ -168,7 +166,8 @@ export interface MarketV2SectionPage extends MarketV2ListPage {
 
 export type MarketSectionPageResult =
   | MarketV2SectionPage
-  | { readonly kind: 'legacy'; readonly response: MarketSectionDetailResponse };
+  /** The server no longer composes this list (an old link): the page says it has moved. */
+  | { readonly kind: 'moved' };
 
 const ENTITY_TYPES = new Set(['PRODUCT', 'COLLECTION', 'DESIGN', 'BRAND', 'CATEGORY']);
 const SOURCE_TYPES = new Set(['PRODUCT', 'COLLECTION', 'DESIGN', 'BRAND', 'MIXED']);
@@ -469,19 +468,14 @@ export function parseMarketCatalogResponse(raw: unknown): MarketV2ListPage {
 }
 
 /**
- * See All answers in one of two shapes. The server-composed list carries
- * `availableSorts` and `meta`; the established section reader does not. The
- * shape, not a guess about flags, decides which renderer the page uses.
+ * See All answers with the server-composed list, which carries
+ * `availableSorts` and `meta`. Any other section shape is an old list the
+ * server no longer composes, so the page shows that it has moved.
  */
 export function parseMarketSectionResponse(raw: unknown): MarketSectionPageResult {
   const data = unwrap(raw);
   if (!isRecord(data) || !isRecord(data.section)) throw new MarketV2ContractError('/market/sections');
-  if (!Array.isArray(data.availableSorts) || !isRecord(data.meta)) {
-    return {
-      kind: 'legacy',
-      response: normalizeMarketSectionDetailResponse(data as unknown as MarketSectionDetailResponse),
-    };
-  }
+  if (!Array.isArray(data.availableSorts) || !isRecord(data.meta)) return { kind: 'moved' };
   const section = data.section;
   const key = text(section.key);
   const title = text(section.title);
@@ -558,11 +552,18 @@ export const marketV2Api = {
     request: MarketListRequest,
     options?: { signal?: AbortSignal },
   ): Promise<MarketSectionPageResult> {
-    const response = await apiClient.get(`/market/sections/${encodeURIComponent(key)}`, {
-      params: buildMarketListQuery({ limit: MARKET_SECTION_PAGE_SIZE, ...request }),
-      signal: options?.signal,
-    });
-    return parseMarketSectionResponse(response.data);
+    try {
+      const response = await apiClient.get(`/market/sections/${encodeURIComponent(key)}`, {
+        params: buildMarketListQuery({ limit: MARKET_SECTION_PAGE_SIZE, ...request }),
+        signal: options?.signal,
+      });
+      return parseMarketSectionResponse(response.data);
+    } catch (error) {
+      // A key the server does not compose answers 404: an old link, not a fault.
+      // Only the first page can be "moved"; a later page's 404 stays an error.
+      if (!request.cursor && isAxiosError(error) && error.response?.status === 404) return { kind: 'moved' };
+      throw error;
+    }
   },
 
   async getSectionFacets(

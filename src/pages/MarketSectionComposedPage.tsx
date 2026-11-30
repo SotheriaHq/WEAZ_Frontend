@@ -78,7 +78,7 @@ export default function MarketSectionComposedPage() {
   );
   const openItem = useMemo(() => openFor(context), [openFor, context]);
 
-  if (first?.kind === 'legacy') {
+  if (first?.kind === 'moved') {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-10 text-center sm:px-6 lg:px-8" role="status">
         <p className="text-3xl" aria-hidden="true">🧭</p>
