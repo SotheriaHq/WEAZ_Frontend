@@ -15,7 +15,8 @@ import { marketFiltersKey, type MarketFilters, type MarketSort } from './marketF
 import { useMarketPagedList, type MarketPagedList } from './useMarketPagedList';
 
 const identityPage = (page: MarketV2ListPage) => page;
-const PAGE_STALE_TIME_MS = 3 * 60 * 1000;
+export const MARKET_PAGE_STALE_TIME_MS = 3 * 60 * 1000;
+const PAGE_STALE_TIME_MS = MARKET_PAGE_STALE_TIME_MS;
 
 /**
  * Viewer scope for cached Market responses. The server applies the viewer's

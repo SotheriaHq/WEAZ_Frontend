@@ -366,11 +366,6 @@ const normalizeMarketSection = (section: MarketSection): MarketSection => ({
   metadata: normalizeMarketSectionMetadata(section.metadata),
 });
 
-const normalizeMarketSectionsResponse = (data: MarketSectionsResponse): MarketSectionsResponse => ({
-  ...data,
-  sections: Array.isArray(data.sections) ? data.sections.map(normalizeMarketSection) : [],
-});
-
 export const normalizeMarketSectionDetailResponse = (
   data: MarketSectionDetailResponse,
 ): MarketSectionDetailResponse => ({
@@ -906,34 +901,6 @@ export const marketApi = {
       searchContext: data?.searchContext,
       routeHints: data?.routeHints,
     };
-  },
-
-  async getMarketSections(
-    params?: GetMarketSectionsParams,
-    options?: { signal?: AbortSignal },
-  ): Promise<MarketSectionsResponse> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let responseData: any = null;
-    const hasParams =
-      params &&
-      Object.values(params as Record<string, unknown>).some(
-        (value) => value !== undefined && value !== null,
-      );
-    if (!hasParams) {
-      responseData = await consumeEarlyFlight('sections');
-    }
-    if (responseData == null) {
-      const response = await apiClient.get('/market/sections', {
-        params,
-        signal: options?.signal,
-      });
-      responseData = response.data;
-    }
-    const payload = unwrapApiResponse<MarketSectionsResponse>(responseData);
-    const data = payload && Array.isArray(payload.sections)
-      ? payload
-      : (responseData as MarketSectionsResponse);
-    return normalizeMarketSectionsResponse(data);
   },
 
   async getMarketSectionDetail(

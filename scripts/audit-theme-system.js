@@ -174,7 +174,6 @@ const ALLOWLIST = {
     { path: 'pages/AccountReactivationRequestPage.tsx', reason: 'Low-priority account recovery page deferred post-release' },
     { path: 'pages/Login.tsx', reason: 'Legacy auth page styling deferred post-release' },
     { path: 'pages/placeholders/', reason: 'Placeholder page directory does not block release theming' },
-    { path: 'pages/MarketPlace.tsx', reason: 'Legacy marketplace route kept only for compatibility' },
     { path: 'components/settings/', reason: 'Legacy settings component directory deferred post-release' },
     { path: 'components/store/wizard/', reason: 'Store setup wizard directory deferred for a dedicated UX pass' },
     { path: 'components/upload/', reason: 'Upload component directory deferred for a dedicated theming pass' }
