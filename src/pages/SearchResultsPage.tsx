@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import SearchBarWithSuggestions from '@/components/search/SearchBarWithSuggestions';
 import useSearch from '@/hooks/useSearch';
 import type { SearchEntityType, SearchHighlightOffset, SearchItem, SearchResponse } from '@/types/search';
-import { env } from '@/config/env';
 import SearchProductRefine from '@/components/search/SearchProductRefine';
 import {
   clearSearchProductState,
@@ -111,8 +110,8 @@ const SearchResultsPage: React.FC = () => {
   const query = searchParams.get('q') || '';
   const activeType = (searchParams.get('type') as SearchEntityType | 'all' | null) || 'all';
   const [draftQuery, setDraftQuery] = React.useState(query);
-  // Product sort and facets ride the composed Market flag (lexicon search, WP06).
-  const refineProducts = env.featureFlags.marketV2 && activeType === 'product';
+  // Product sort and facets come from the composed Market (lexicon search, WP06).
+  const refineProducts = activeType === 'product';
   const productState = React.useMemo(() => readSearchProductState(searchParams), [searchParams]);
   const { results, isLoading, isLoadingMore, error, loadMore } = useSearch({
     query,

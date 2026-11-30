@@ -49,7 +49,6 @@ import { GenderPrompt } from '@/components/profile/GenderPrompt';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 import { selectCartIsDrawerOpen } from '@/features/cartSlice';
 import { selectWishlistIsDrawerOpen } from '@/features/wishlistSlice';
-import { env } from '@/config/env';
 
 const SettingsHome = lazy(() => import('./pages/settings/SettingsHome'));
 const CollectionsSettings = lazy(() => import('./pages/settings/CollectionsSettings'));
@@ -72,15 +71,11 @@ const GlobalModalRouter = lazy(() =>
     default: module.GlobalModalRouter,
   })),
 );
-const MarketPlace = lazy(() => import('./pages/MarketPlace'));
-// Server-composed Market behind VITE_MARKET_V2 (off by default). Its chunk is
-// only ever requested when the flag is on; off keeps the established Market.
-const loadMarketHome = (): Promise<{ default: React.ComponentType }> =>
-  env.featureFlags.marketV2 ? import('./pages/MarketComposedPage') : import('./pages/MarketPlace');
-const MarketHome = env.featureFlags.marketV2 ? lazy(loadMarketHome) : MarketPlace;
-const MarketSectionPage = lazy(() =>
-  env.featureFlags.marketV2 ? import('./pages/MarketSectionComposedPage') : import('./pages/MarketSectionPage'),
-);
+// The server-composed Market is the only Market (owner, 30 Nov 2026: "Switch
+// both on by default. I dont think we should allow any use the old endpoints").
+const loadMarketHome = () => import('./pages/MarketComposedPage');
+const MarketHome = lazy(loadMarketHome);
+const MarketSectionPage = lazy(() => import('./pages/MarketSectionComposedPage'));
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage'));
 const Profile = lazy(() => import('./pages/catalog/Catalog'));
 const CreateDesignPage = lazy(() => import('./pages/catalog/CreateDesign'));

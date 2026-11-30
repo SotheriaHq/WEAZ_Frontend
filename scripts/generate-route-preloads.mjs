@@ -55,7 +55,7 @@ export function generateRoutePreloads(root) {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const runway = collectRouteAssets(manifest, 'src/pages/Runway.tsx');
   const fonts = JSON.parse(fs.readFileSync(path.join(dist, 'fonts', 'wiez-web', 'manifest.json'), 'utf8'));
-  const market = [...collectMarketFonts(fonts), ...collectRouteAssets(manifest, 'src/pages/MarketPlace.tsx')];
+  const market = [...collectMarketFonts(fonts), ...collectRouteAssets(manifest, 'src/pages/MarketComposedPage.tsx')];
   for (const href of new Set([...runway, ...market])) {
     if (!fs.existsSync(path.join(dist, href.slice(1)))) throw new Error(`Missing built route asset: ${href}`);
   }
