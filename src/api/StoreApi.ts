@@ -3,6 +3,7 @@ import type { LegalAcceptancePayload } from '@/api/LegalApi';
 import type { AxiosResponse } from 'axios';
 import { createIdempotencyKey } from './idempotency';
 import type { PayoutSourceBreakdown } from '@/types/payouts';
+import { withDiscoveryAttribution } from '@/services/discoveryAttribution';
 
 // Helper to extract data from axios response
 const extractData = <T>(res: AxiosResponse): T => {
@@ -555,7 +556,7 @@ export const addToCart = async (data: {
   selectedSize?: string;
   selectedColor?: string;
 }): Promise<CartItem> => {
-  const res = await apiClient.post('/store/cart', data);
+  const res = await apiClient.post('/store/cart', withDiscoveryAttribution(data, 'PRODUCT', data.productId));
   return extractData<CartItem>(res);
 };
 

@@ -127,7 +127,10 @@ function MarketComposedHome({
     catalog.refresh();
   };
   const pageCopy = marketErrorCopy(home.pageErrorKind);
-  const emptyMarket = !filtered && catalog.total === 0 && sections.length === 0 && !catalog.isLoading && !home.pageLoading;
+  // Sections have resolved to data, an error or an offline pause. Until then
+  // (including before the viewer scope is ready) their skeleton holds the space.
+  const sectionsSettled = Boolean(page) || Boolean(home.pageErrorKind) || home.pagePaused;
+  const emptyMarket = !filtered && catalog.total === 0 && sections.length === 0 && !catalog.isLoading && sectionsSettled;
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-5 sm:px-6 sm:pt-7 lg:px-8">
@@ -208,7 +211,7 @@ function MarketComposedHome({
           </div>
         ) : null}
 
-        {home.pageLoading ? (
+        {!sectionsSettled ? (
           <SectionsSkeleton />
         ) : home.pageErrorKind && !page ? (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-black/[0.04] px-4 py-3 dark:bg-white/[0.06]" role="alert">
@@ -240,7 +243,11 @@ function MarketComposedHome({
           </div>
         ) : null}
 
-        {emptyMarket ? null : (
+        {/* The grid mounts once the sections above settle. Their skeleton can
+            resolve to rails of another height, an error line or nothing, and
+            a grid already on screen would jump with it (CLS 0.33 on /market).
+            Both requests still start together; only the grid's mount waits. */}
+        {emptyMarket || !sectionsSettled ? null : (
           <MarketPagedListSection
             id="market-all-pieces"
             heading={filtered ? 'Matching pieces' : 'All pieces'}

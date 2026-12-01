@@ -1,5 +1,6 @@
 import { marketApi, type MarketSignalEvent } from '@/api/MarketApi';
 import { analyticsPermitted } from '@/privacy/consent';
+import { clearDiscoveryTouches, recordDiscoveryTouch } from '@/services/discoveryAttribution';
 import { getWebDeviceId, WEB_DEVICE_ID_STORAGE_KEY } from '@/utils/deviceId';
 
 export const WEB_MARKET_SIGNAL_ANONYMOUS_SESSION_STORAGE_KEY =
@@ -208,6 +209,8 @@ export const enqueueWebMarketSignal = (
     screenContext: event.screenContext ?? options.screenContext,
     sessionId: event.sessionId ?? options.sessionId,
   };
+  // Consented touches only: what a later add reports as its source section.
+  recordDiscoveryTouch(normalized);
 
   if (isNoisySignal(normalized)) {
     const key = buildNoisySignalKey(normalized);
@@ -340,6 +343,7 @@ export const flushWebMarketSignals = async (options?: {
 };
 
 export const clearWebMarketSignalQueue = () => {
+  clearDiscoveryTouches();
   queue = [];
   recentSignalKeys = new Map();
   hydrated = true;
@@ -350,6 +354,7 @@ export const clearWebMarketSignalQueue = () => {
 
 export const __webMarketSignalQueueTestUtils = {
   reset: () => {
+    clearDiscoveryTouches();
     queue = [];
     recentSignalKeys = new Map();
     hydrated = false;
