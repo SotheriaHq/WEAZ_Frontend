@@ -5,6 +5,7 @@ import { BagApi } from '@/api/BagApi';
 import type { SizingMode } from '@/types/sizing';
 import { queryClient } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
+import { withDiscoveryAttribution } from '@/services/discoveryAttribution';
 
 const CART_READ_TTL_MS = 30 * 1000;
 
@@ -173,7 +174,10 @@ export const addToCart = createAsyncThunk(
     try {
       const userId = selectLifecycleUserId(getState() as LifecycleRootState);
       const cartQueryKey = queryKeys.store.cart(userId);
-      const response = await apiClient.post('/store/cart', payload);
+      const response = await apiClient.post(
+        '/store/cart',
+        withDiscoveryAttribution(payload, 'PRODUCT', payload.productId),
+      );
       const data = unwrapResponse(response.data);
       queryClient.setQueryData(cartQueryKey, data);
       queryClient.invalidateQueries({ queryKey: queryKeys.store.bagCount(userId) });

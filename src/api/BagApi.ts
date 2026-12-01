@@ -6,6 +6,7 @@ import type {
   CustomOrderCheckoutBagResponse,
 } from './CustomOrderApi';
 import type { SizingMode } from '@/types/sizing';
+import { withDiscoveryAttribution } from '@/services/discoveryAttribution';
 
 export type BagSourceType = 'PRODUCT' | 'DESIGN' | 'COLLECTION';
 
@@ -198,7 +199,10 @@ export const BagApi = {
   ): Promise<CollectionBagMutationResult> {
     const startedAt = performance.now();
     try {
-      const response = await apiClient.post(`/bag/collections/${collectionId}/bag-all`, payload);
+      const response = await apiClient.post(
+        `/bag/collections/${collectionId}/bag-all`,
+        withDiscoveryAttribution(payload, 'COLLECTION', collectionId),
+      );
       return unwrap<CollectionBagMutationResult>(response.data);
     } finally {
       logBagTiming('collection_bag_all_request', startedAt, { collectionId });
@@ -222,7 +226,10 @@ export const BagApi = {
   },
 
   async addStandardToBag(payload: StandardBagPayload): Promise<StandardBag> {
-    const response = await apiClient.post('/store/cart', payload);
+    const response = await apiClient.post(
+      '/store/cart',
+      withDiscoveryAttribution(payload, 'PRODUCT', payload.productId),
+    );
     return unwrap<StandardBag>(response.data);
   },
 
