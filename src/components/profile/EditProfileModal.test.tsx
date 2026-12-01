@@ -86,7 +86,7 @@ const makeBrandUser = (overrides: Partial<AuthUserDto> = {}): AuthUserDto => ({
   themePreference: 'system',
   phoneNumber: null,
   address: null,
-  brandFullName: 'WIEZ Atelier',
+  brandFullName: 'ARU Atelier',
   brandDescription: 'A focused fashion brand story for setup testing.',
   brandCountry: null,
   brandState: null,
@@ -114,7 +114,7 @@ const makeBrandUser = (overrides: Partial<AuthUserDto> = {}): AuthUserDto => ({
   brandMemberships: [
     {
       brandId: 'brand-1',
-      brandName: 'WIEZ Atelier',
+      brandName: 'ARU Atelier',
       role: 'OWNER',
       status: 'ACTIVE',
       isOwner: true,
@@ -259,7 +259,7 @@ describe('EditProfileModal brand setup blocker flow', () => {
     // Simulate async brandProfile arriving from API
     const incomingProfile = {
       id: 'brand-1',
-      brandFullName: 'WIEZ Atelier',
+      brandFullName: 'ARU Atelier',
       description: 'Server stored description that should not overwrite user typing',
       country: 'Nigeria',
       state: 'Lagos',
@@ -295,7 +295,7 @@ describe('EditProfileModal brand setup blocker flow', () => {
     // Simulate async brandProfile arriving with different tags
     const incomingProfile = {
       id: 'brand-1',
-      brandFullName: 'WIEZ Atelier',
+      brandFullName: 'ARU Atelier',
       description: 'Brand description',
       tags: ['Couture', 'Bridal'],
     } as any;
@@ -327,7 +327,7 @@ describe('EditProfileModal brand setup blocker flow', () => {
     // User has NOT typed yet
     const incomingProfile = {
       id: 'brand-1',
-      brandFullName: 'WIEZ Atelier',
+      brandFullName: 'ARU Atelier',
       description: 'Loaded brand story from database',
       tags: ['Atelier'],
     } as any;

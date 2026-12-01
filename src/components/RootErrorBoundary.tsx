@@ -82,7 +82,7 @@ export class RootErrorBoundary extends React.Component<
 
     This boundary catches everything that fails OUTSIDE the router — the
     providers, the shell, the first chunk of the app itself — and it used to
-    render "WIEZ could not start" with a Reload button for ALL of it. After a
+    render "ARU could not start" with a Reload button for ALL of it. After a
     deploy, that is a dead-end screen for a fault that a reload cures, and it
     is the one the user sees flash before they refresh by hand.
 

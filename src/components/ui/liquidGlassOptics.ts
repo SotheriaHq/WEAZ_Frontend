@@ -1,5 +1,5 @@
 /**
- * WIEZ Strong Lens: the single optical spec and surface model for refracting
+ * ARU Strong Lens: the single optical spec and surface model for refracting
  * glass on the Web (owner-approved 14 Nov 2026 for the island, circular
  * controls, buttons and chips).
  *

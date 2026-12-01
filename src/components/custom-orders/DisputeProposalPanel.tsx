@@ -1,5 +1,5 @@
 /**
- * "WIEZ has suggested a way to settle this." The shopper's answer.
+ * "ARU has suggested a way to settle this." The shopper's answer.
  *
  * This is the half of mediation that is not an admin's to press. A mediated
  * extension exists precisely because the shopper already refused more time
@@ -13,7 +13,7 @@
  *     of a resolution enum;
  *   - that declining does not end the dispute. Shoppers read "No" next to a
  *     dispute as "give up", and the opposite is true: a refused proposal goes
- *     back to a human at WIEZ with the disagreement still live.
+ *     back to a human at ARU with the disagreement still live.
  */
 import React, { useState } from 'react';
 

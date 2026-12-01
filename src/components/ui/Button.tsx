@@ -6,7 +6,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   children: React.ReactNode;
   /**
    * primary   — high-contrast neutral action. The default for Save, Confirm, Continue.
-   * brand     — WIEZ interactive accent (violet). Brand-owned CTAs (follow, bag, subscribe).
+   * brand     — ARU interactive accent (violet). Brand-owned CTAs (follow, bag, subscribe).
    * secondary — tactile paper / neutral supporting action alongside primary.
    * outline   — bordered low/medium emphasis action.
    * ghost     — no border, minimal action in dense UI.
@@ -68,7 +68,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
     // High-contrast neutral action (Save, Continue, Confirm)
     primary:   `${GLASS} wiez-lg-regular wiez-lg-borderless wiez-lg-tone-ink`,
-    // WIEZ interactive accent (Follow, Add to Bag, Subscribe, Publish)
+    // ARU interactive accent (Follow, Add to Bag, Subscribe, Publish)
     brand:     `${GLASS} wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand`,
     // Supporting action
     secondary: `${GLASS} wiez-lg-regular wiez-lg-borderless`,

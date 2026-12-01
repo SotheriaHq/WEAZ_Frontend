@@ -441,7 +441,7 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
                 {/*
                   The refund rule, said once before signing rather than found
                   later in a balance that has gone negative. It is a material
-                  commercial term — WIEZ pays a refunded shopper straight away and
+                  commercial term — ARU pays a refunded shopper straight away and
                   recovers it from the brand's next earnings — and the one thing
                   a seller should not meet for the first time as a surprise.
                 */}

@@ -886,7 +886,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
   /**
    * The shopper's own open delay complaint, which is the only kind they can
    * close themselves. A delivery-class dispute is about a garment they have and
-   * is settled by WIEZ, not withdrawn.
+   * is settled by ARU, not withdrawn.
    */
   const openDelayDispute = useMemo(
     () =>
@@ -1393,7 +1393,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       {/*
         A proposed settlement outranks everything below it.
 
-        When WIEZ has put a resolution to this shopper, answering it is the only
+        When ARU has put a resolution to this shopper, answering it is the only
         thing on the screen that anyone is waiting on — and until they do, the
         dispute panel underneath would otherwise just say "we're on it" while
         the actual blocker is them.

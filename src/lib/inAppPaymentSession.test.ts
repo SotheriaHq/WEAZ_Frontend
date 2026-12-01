@@ -45,7 +45,7 @@ describe('resolvePaymentLaunchPlan', () => {
     The regression this exists for. A saved card is charged through Paystack's
     `/charge` endpoint, which returns no access code — only `/transaction/
     initialize` does. The old code demanded one unconditionally, so every
-    saved-card checkout ended in "WIEZ only supports secure in-app checkout
+    saved-card checkout ended in "ARU only supports secure in-app checkout
     sessions" AFTER the card had already been charged.
   */
   it('confirms a saved-card charge that was accepted with nothing left to open', () => {

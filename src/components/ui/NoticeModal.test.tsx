@@ -23,7 +23,7 @@ describe('NoticeModal', () => {
       showNotice({
         tone: 'action',
         title: 'Verify your bank account',
-        message: 'WIEZ cannot send your payout yet.',
+        message: 'ARU cannot send your payout yet.',
         action: { label: 'Verify bank account', onSelect: vi.fn() },
       }),
     );

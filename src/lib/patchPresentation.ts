@@ -4,7 +4,7 @@
  * One source of truth for toast copy, button labels, and the two-state colour
  * treatment so every surface (catalog header, design modal, feed card, menu)
  * reads and looks identical (Rule 1). The two states use distinct LIGHT
- * gradients of the WIEZ system colour (purple):
+ * gradients of the ARU system colour (purple):
  *   - unpatched ("Patch")    → neutral → purple  (invites the action)
  *   - patched  ("✓ Patched") → purple  → pink    (achieved / held state)
  */

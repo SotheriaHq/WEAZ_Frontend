@@ -35,7 +35,7 @@ describe('third-party theme alignment', () => {
     expect(mainTsx).not.toContain("import 'primeicons/");
   });
 
-  it('binds PrimeReact and portal surface selectors to WIEZ semantic tokens', () => {
+  it('binds PrimeReact and portal surface selectors to ARU semantic tokens', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
     expect(css).toContain('PrimeReact and third-party portal theme alignment');

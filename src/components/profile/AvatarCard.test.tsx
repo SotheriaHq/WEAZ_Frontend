@@ -23,9 +23,9 @@ vi.mock('../ImageWithFallback', () => ({
 
 describe('AvatarCard', () => {
   it('uses the rounded-square fallback avatar when no image source exists', () => {
-    render(<AvatarCard name="WIEZ Atelier" alt="WIEZ Atelier" />);
+    render(<AvatarCard name="ARU Atelier" alt="ARU Atelier" />);
 
-    expect(screen.getByLabelText('WIEZ Atelier avatar')).toBeInTheDocument();
+    expect(screen.getByLabelText('ARU Atelier avatar')).toBeInTheDocument();
     expect(screen.queryByTestId('avatar-image')).not.toBeInTheDocument();
   });
 
@@ -34,7 +34,7 @@ describe('AvatarCard', () => {
       <AvatarCard
         src={null}
         fileId="file_avatar_123"
-        name="WIEZ Atelier"
+        name="ARU Atelier"
         size="lg"
       />,
     );

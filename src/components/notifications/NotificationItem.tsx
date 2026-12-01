@@ -81,8 +81,8 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       system row through it prepends the sender and appends the target preview
       to a sentence that already reads correctly, and then drops the sentence
       entirely (`message` only renders when there is no `actionText`). That is
-      how a bag confirmation rendered as "WIEZ added to your bag Bag", and an
-      unread-messages digest as "WIEZ you have unread order messages".
+      how a bag confirmation rendered as "ARU added to your bag Bag", and an
+      unread-messages digest as "ARU you have unread order messages".
 
       `NotificationsDropdown` already prefers the server sentence when there is
       no actor, so this is what stops the two surfaces disagreeing about the
