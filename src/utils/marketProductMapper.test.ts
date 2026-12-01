@@ -9,7 +9,7 @@ describe('normalizeMarketProduct', () => {
       name: 'Ready-to-Wear Ankara Gown',
       price: 65000,
       totalStock: 8,
-      brand: { id: 'brand-1', name: 'WIEZ Atelier', currency: 'NGN' },
+      brand: { id: 'brand-1', name: 'ARU Atelier', currency: 'NGN' },
       images: ['https://wiez.local/uploads/seed/design/domain-sample-1.jpg'],
       media: [{
         id: 'media-1',
@@ -26,7 +26,7 @@ describe('normalizeMarketProduct', () => {
     expect(product?.entityType).toBe('PRODUCT');
     expect(product?.id).toBe('product-1');
     expect(product?.name).toBe('Ready-to-Wear Ankara Gown');
-    expect(product?.brand.name).toBe('WIEZ Atelier');
+    expect(product?.brand.name).toBe('ARU Atelier');
     expect(product?.media?.[0]?.fileUploadId).toBe('file-1');
     expect(product?.media?.[0]?.aspectRatio).toBe(0.75);
     expect(product?.sizeAvailability).toEqual([

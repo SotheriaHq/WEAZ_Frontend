@@ -1,5 +1,5 @@
 /**
- * Notes from WIEZ about one order, read-only.
+ * Notes from ARU about one order, read-only.
  *
  * The brand has had this since admin reminders shipped: ADMIN-authored timeline
  * events shown in a panel with an acknowledge control and no reply box. The

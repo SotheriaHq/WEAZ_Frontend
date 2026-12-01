@@ -459,7 +459,7 @@ export interface CustomOrderDispute {
   adminNotes?: string | null;
   assignedAdminId?: string | null;
   /**
-   * A resolution WIEZ has put to a party and is waiting on.
+   * A resolution ARU has put to a party and is waiting on.
    *
    * Present only while the dispute is AWAITING_PARTY_CONSENT. More time is the
    * shopper's to give — it is the exact thing they already refused — so it is
@@ -1419,7 +1419,7 @@ export const customOrdersBuyerApi = {
   },
 
   /**
-   * Answer a resolution WIEZ has proposed.
+   * Answer a resolution ARU has proposed.
    *
    * Declining does not close the dispute — it returns it to the admin handling
    * it with the disagreement still live, which is what the panel tells the

@@ -122,11 +122,11 @@ const brandOwner: AuthUserDto = {
   type: 'BRAND',
   storeId: 'brand-1',
   activeBrandId: 'brand-1',
-  brandFullName: 'WIEZ Atelier',
+  brandFullName: 'ARU Atelier',
   brandMemberships: [
     {
       brandId: 'brand-1',
-      brandName: 'WIEZ Atelier',
+      brandName: 'ARU Atelier',
       role: 'OWNER',
       status: 'ACTIVE',
       isOwner: true,
@@ -143,7 +143,7 @@ const baseItem: MarketItem = {
   collectionTitle: 'Adire wrap dress',
   collectionDescription: 'A direct message test design.',
   brandId: 'brand-1',
-  brandName: 'WIEZ Atelier',
+  brandName: 'ARU Atelier',
   username: 'wiezatelier',
   brandLogo: null,
   brandLogoFileId: null,

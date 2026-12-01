@@ -17,7 +17,7 @@ import { isNewBuildAvailable } from '@/utils/buildVersionGuard';
  * the two copies had already drifted apart — `ErrorPage` knew about
  * `reading 'default'` and `main.tsx` did not. `RootErrorBoundary`, which
  * catches everything that fails OUTSIDE the router, had no copy at all: it
- * rendered "WIEZ could not start" and offered a button, for an error that
+ * rendered "ARU could not start" and offered a button, for an error that
  * resolves itself.
  *
  * Three places have to agree about this or the screen the user gets depends on

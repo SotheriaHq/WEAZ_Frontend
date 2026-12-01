@@ -14,7 +14,7 @@
  * that it does not cancel the order, because that is the assumption that would
  * otherwise turn it into a cancel button.
  *
- * While one is open the panel inverts: it reports that WIEZ is looking at it and
+ * While one is open the panel inverts: it reports that ARU is looking at it and
  * offers the shopper the way out they most often want — the piece turned up, take
  * it late, close this.
  */
@@ -58,7 +58,7 @@ export const DelayDisputePanel: React.FC<{
   eligibility?: CustomOrderDelayEligibility;
   /** The open delay dispute, when there is one. */
   openDispute?: CustomOrderDispute | null;
-  /** True while WIEZ is formally steering the order. */
+  /** True while ARU is formally steering the order. */
   interventionOpen?: boolean;
   busy?: boolean;
   onReport: (description: string) => Promise<void>;

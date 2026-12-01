@@ -10,7 +10,7 @@ export { getCountryFlagEmoji };
  * Country (name) → State/Province → City/LGA.
  * Keep in parity with `threadly-mobile/src/services/locationService.ts`.
  *
- * Everything comes from the WIEZ API (`/locations/*`). The browser used to call
+ * Everything comes from the ARU API (`/locations/*`). The browser used to call
  * restcountries.com, countriesnow.space and flagcdn.com directly, which showed
  * every visitor's IP address to them. Flags are the self-hosted `/flags/` set.
  */

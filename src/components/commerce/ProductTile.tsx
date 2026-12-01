@@ -2,7 +2,7 @@ import React from 'react';
 import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
 
 /**
- * The one product card frame on WIEZ.
+ * The one product card frame on ARU.
  *
  * Studio's store grid, a brand's Shop tab and every Market section render
  * products through these parts, so the same product looks like the same

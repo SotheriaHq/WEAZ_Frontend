@@ -1,7 +1,7 @@
 /**
  * Addresses as analytics and error reports may see them.
  *
- * Live WIEZ URLs carry secrets: password-reset, email-verification and invite
+ * Live ARU URLs carry secrets: password-reset, email-verification and invite
  * tokens and email addresses in the query, payment references on the return
  * pages, and a resume token in `/custom-orders/resume/:token`. None of that may
  * leave the browser in telemetry. Query strings and fragments are dropped

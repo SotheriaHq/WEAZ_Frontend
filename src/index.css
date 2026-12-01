@@ -309,7 +309,7 @@ html {
     --aru-ring: var(--wiez-ring);
     --aru-ring-soft: var(--wiez-ring-soft);
 
-    /* WIEZ Design Foundation — Semantic System (Wave 1) */
+    /* ARU Design Foundation — Semantic System (Wave 1) */
     --wiez-brand-mark: #6015e2;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #4e11b8;
@@ -457,7 +457,7 @@ html {
        (`outline-variant`, `surface-container-*`, `on-surface*`) that was
        never defined in tailwind.config.js. Undefined utilities emit no CSS,
        so those cards had no background and no text colour, and their `border`
-       fell through to the preflight default. Mapping the names onto the WIEZ
+       fell through to the preflight default. Mapping the names onto the ARU
        tokens keeps ONE source of truth for the palette while letting the
        existing markup resolve. Channel form throughout — these are used with
        `/20`, `/30`, `/40`, `/60`, `/70` and `/95`.
@@ -502,7 +502,7 @@ html {
        .dark block: :root and .dark have equal specificity on <html>, so a
        later :root silently overrides .dark and locks every modal to the
        light surface regardless of theme (this exact bug shipped once). */
-    --neu-surface: #fcfaff;           /* WIEZ Lumina porcelain surface */
+    --neu-surface: #fcfaff;           /* ARU Lumina porcelain surface */
     --neu-surface-soft: #f5f3ff;      /* Lumina airy lavender mist */
     --neu-text: #1e1338;              /* Royal violet ink text */
     --neu-text-muted: #7c6f96;        /* Muted lavender text */
@@ -510,7 +510,7 @@ html {
     --neu-shadow-dark: rgba(255, 255, 255, 0.85); /* Reflects light instead of dark smudges */
     --neu-shadow-light: #ffffff;
 
-    /* WIEZ Liquid Glass v4 Optical Material Tokens (Light) */
+    /* ARU Liquid Glass v4 Optical Material Tokens (Light) */
     --wiez-lg-blur-subtle: 14px;
     --wiez-lg-blur-regular: 20px;
     --wiez-lg-blur-prominent: 26px;
@@ -569,7 +569,7 @@ html {
     --wiez-lg-stage-fallback-bg: rgba(18, 18, 24, 0.84);
     --wiez-lg-stage-reduced-bg: rgba(14, 14, 20, 0.93);
 
-    /* WIEZ Strong Lens (refracting controls). Alphas mirror LIQUID_GLASS_LENS.lensTintAlpha. */
+    /* ARU Strong Lens (refracting controls). Alphas mirror LIQUID_GLASS_LENS.lensTintAlpha. */
     --wiez-lg-lens-tint: rgba(255, 255, 255, 0.14);
     --wiez-lg-lens-hover-tint: rgba(255, 255, 255, 0.22);
     --wiez-lg-lens-stage-tint: rgba(16, 16, 22, 0.14);
@@ -591,7 +591,7 @@ html {
     --aru-ring: var(--wiez-ring);
     --aru-ring-soft: var(--wiez-ring-soft);
 
-    /* WIEZ Design Foundation — Semantic System (Wave 1 Dark) */
+    /* ARU Design Foundation — Semantic System (Wave 1 Dark) */
     --wiez-brand-mark: #af87f4;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #c084fc;
@@ -748,7 +748,7 @@ html {
     --menu-border: color-mix(in srgb, var(--brand-primary) 24%, var(--border-default));
     --profile-photo-ring-viewed: color-mix(in srgb, var(--text-secondary) 48%, var(--surface-muted));
 
-    /* WIEZ Liquid Glass v4 Optical Material Tokens (Dark) */
+    /* ARU Liquid Glass v4 Optical Material Tokens (Dark) */
     --wiez-lg-tint-subtle: rgba(20, 20, 24, 0.46);
     --wiez-lg-tint-regular: rgba(20, 20, 24, 0.58);
     --wiez-lg-tint-prominent: rgba(16, 15, 22, 0.78);
@@ -782,7 +782,7 @@ html {
     --wiez-lg-fallback-bg: rgba(18, 16, 28, 0.92);
     --wiez-lg-reduced-bg: rgba(14, 12, 22, 0.97);
 
-    /* WIEZ Strong Lens (Dark) */
+    /* ARU Strong Lens (Dark) */
     --wiez-lg-lens-tint: rgba(18, 18, 24, 0.14);
     --wiez-lg-lens-hover-tint: rgba(18, 18, 24, 0.24);
     --wiez-lg-lens-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.65), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
@@ -982,7 +982,7 @@ html {
     color: var(--text-secondary);
   }
 
-  /* WIEZ styled scrollbars (uses theme tokens) */
+  /* ARU styled scrollbars (uses theme tokens) */
   .scrollbar-wiez {
     scrollbar-width: thin;
     scrollbar-color: rgba(var(--brand-primary-rgb), 0.35) transparent;
@@ -1210,7 +1210,7 @@ html {
     (`.wiez-nav-surface-top`), so it reads as part of the page; once content
     scrolls under it, it becomes the regular glass (`.wiez-nav-surface`).
   */
-  /* WIEZ Liquid Glass v4 Web Surface System */
+  /* ARU Liquid Glass v4 Web Surface System */
   .wiez-liquid-glass,
   .wiez-nav-surface {
     background-color: var(--wiez-lg-nav-bg);
@@ -1663,7 +1663,7 @@ html {
      Replaced with clean flat surfaces that read identically on all devices. */
   /*
     System dialog surface (16 Nov 2026). Every dialog and notice modal reads as
-    WIEZ: frosted glass on the theme's modal colour with a soft brand glow at
+    ARU: frosted glass on the theme's modal colour with a soft brand glow at
     the top and a brand-tinted shadow. Borderless like the rest of the glass
     (no ring, no hairline); the footer sits on the same surface with no divider.
     `.neu-modal-surface` is the legacy name used by the shared Modal and most
@@ -1697,7 +1697,7 @@ html {
     border-top: 0;
   }
   /* =========================================================================
-     WIEZ LUMINA MULTI-SHADE (7-12 STOPS) GRADIENTS & PHYSICAL LIGHTING SYSTEM
+     ARU LUMINA MULTI-SHADE (7-12 STOPS) GRADIENTS & PHYSICAL LIGHTING SYSTEM
      Features perceptual non-linear color interpolation + specular reflection
      ========================================================================= */
 
@@ -1915,8 +1915,8 @@ html {
     @apply inline-flex items-center justify-center gap-2 rounded-xl neu-modal-inset px-3 py-2.5 text-sm font-medium text-[color:var(--neu-text)] disabled:opacity-60 disabled:cursor-not-allowed;
   }
 
-  /* WIEZ Material & Surface Lab: Light-Reflecting Card (Specular Top Edge, Zero Dark Smudges) */
-  /* WIEZ Material & Surface Lab: Light-Reflecting Card (Lumina Purple Reflections, Zero Dark Smudges) */
+  /* ARU Material & Surface Lab: Light-Reflecting Card (Specular Top Edge, Zero Dark Smudges) */
+  /* ARU Material & Surface Lab: Light-Reflecting Card (Lumina Purple Reflections, Zero Dark Smudges) */
   .neu-recessed-card,
   .surface-card-recessed,
   .surface-card {
@@ -1948,7 +1948,7 @@ html {
     box-shadow: 0 8px 28px -2px rgba(124, 58, 237, 0.35), 0 0 #0000;
   }
 
-  /* WIEZ Material & Surface Lab: Tactile light-reflecting button */
+  /* ARU Material & Surface Lab: Tactile light-reflecting button */
   button:not(:disabled):active {
     transform: scale(0.985) translateY(1px);
     transition: transform 0.08s ease;
@@ -1981,7 +1981,7 @@ html {
     box-shadow: inset 0 2px 4px rgba(147, 51, 234, 0.12), 0 1px 2px rgba(124, 58, 237, 0.04);
   }
 
-  /* WIEZ Material & Surface Lab: Light-Reflecting Tactile Chip */
+  /* ARU Material & Surface Lab: Light-Reflecting Tactile Chip */
   .neu-inset-chip,
   .chip-inset {
     display: inline-flex;
@@ -2192,7 +2192,7 @@ html {
     @apply text-[15px] px-4 py-2.5;
   }
 
-  /* WIEZ select styling (native select enhancements) */
+  /* ARU select styling (native select enhancements) */
   .select-wiez {
     @apply appearance-none pr-10;
     background-position: right 0.75rem center;
@@ -3080,7 +3080,7 @@ body.modal-open {
 /* PrimeReact and third-party portal theme alignment.
    PrimeReact still uses the static Lara light theme as its structural base.
    These unlayered overrides intentionally load after vendor CSS from main.tsx
-   and bind Prime/Sonner surfaces to WIEZ's root theme tokens, including
+   and bind Prime/Sonner surfaces to ARU's root theme tokens, including
    overlays appended directly to document.body. */
 html,
 body {
@@ -3726,7 +3726,7 @@ html:not(.dark) .input-glass:focus {
 
 /* PrimeReact's lara theme points :root and --font-family at its bundled
    "Inter var" (339 kB InterVariable woff2 + italic — the largest non-image
-   asset on the landing page). WIEZ text is Plus Jakarta Sans; repointing the
+   asset on the landing page). ARU text is Plus Jakarta Sans; repointing the
    theme variables means that font face is never used, so the browser never
    downloads it. This file loads after theme.css (main.tsx import order), so
    these same-specificity declarations win the cascade. */
@@ -3798,7 +3798,7 @@ html[data-embedded-surface="mobile-app"] .divide-y > :not([hidden]) ~ :not([hidd
 html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidden]) { border-left-width: 2px; }
 
 
-/* WIEZ Lumina Input & Field Active State Architecture */
+/* ARU Lumina Input & Field Active State Architecture */
 .wiez-field-input {
   background-color: var(--surface-control, #fcfaff);
   color: var(--text-primary);
@@ -3839,7 +3839,7 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 }
 
 /* =========================================================================
-   WIEZ STUDIO LUMINA MULTI-SHADE CARD PALETTE (10+ CURATED PURPLE SHADES)
+   ARU STUDIO LUMINA MULTI-SHADE CARD PALETTE (10+ CURATED PURPLE SHADES)
    Zero physical borders, specular rim lighting, scaling light-reflecting shadows
    ========================================================================= */
 

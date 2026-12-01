@@ -1189,7 +1189,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
               <div className="text-lg font-semibold text-slate-900 dark:text-white">⏳ Request extension</div>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Ask the shopper for more production time. They can accept or
-                decline, and declining brings WIEZ in to resolve the delay.
+                decline, and declining brings ARU in to resolve the delay.
               </p>
 
               {/*

@@ -14,7 +14,7 @@ export interface BrandedQRCodeProps {
   username?: string | null;
 }
 
-/** WIEZ brand gradient — purple to indigo */
+/** ARU brand gradient — purple to indigo */
 const WIEZ_FG_COLOR = '#6d28d9'; // purple-700
 const WIEZ_EYE_COLOR = '#4f46e5'; // indigo-600
 

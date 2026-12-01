@@ -9,7 +9,7 @@ import { useSavedStatusQuery } from '@/query/queries';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 
 /**
- * Editorial Curation Flagship Hero: "Trending now on WIEZ".
+ * Editorial Curation Flagship Hero: "Trending now on ARU".
  * Designed according to Image 1 luxury editorial standards:
  * - Rounded cards with no sharp edges (rounded-3xl).
  * - Left column: Artisanal custom fit hero card with angle switcher,

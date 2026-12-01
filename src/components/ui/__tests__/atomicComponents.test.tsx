@@ -167,7 +167,7 @@ describe('Atomic UI Components — Wave 2 Migration', () => {
     });
 
     it('applies semantic tones', () => {
-      const { container: brandText } = render(<Text tone="brand">WIEZ Exclusive</Text>);
+      const { container: brandText } = render(<Text tone="brand">ARU Exclusive</Text>);
       expect((brandText.firstChild as HTMLElement).className).toContain('var(--wiez-brand-accent)');
 
       const { container: mutedText } = render(<Text tone="muted">2 hours ago</Text>);

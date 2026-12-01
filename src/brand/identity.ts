@@ -1,5 +1,5 @@
 /**
- * The single source for WIEZ's name, palette and artwork paths on the web.
+ * The single source for ARU's name, palette and artwork paths on the web.
  *
  * This replaced two files that both claimed the job — `config/productIdentity`
  * and a `lib/brand` re-export shim in front of it — which between them exported

@@ -94,7 +94,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
   /**
    * Whether the address above appears on the public brand profile.
    *
-   * Off by default and off for every existing brand: an address given to WIEZ
+   * Off by default and off for every existing brand: an address given to ARU
    * for operational contact is not consent to publish it to every visitor. Only
    * the brand can change this — there is no admin path that sets it.
    */

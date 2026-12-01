@@ -1,5 +1,5 @@
 /**
- * Offline state/province data for WIEZ's operating markets, keyed by ISO2.
+ * Offline state/province data for ARU's operating markets, keyed by ISO2.
  *
  * Why this file exists: the location cascade used to depend entirely on the
  * free `countriesnow.space` API. When that call fails the service returns `[]`,

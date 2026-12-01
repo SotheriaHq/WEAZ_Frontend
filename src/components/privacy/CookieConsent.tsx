@@ -166,8 +166,8 @@ export default function CookieConsent() {
         ) : (
           <div>
             <p id={bodyId} className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-              WIEZ uses essential cookies to keep you signed in, protect your account and remember
-              your bag. With your OK, we’d also like to measure visits so we can make WIEZ faster. We
+              ARU uses essential cookies to keep you signed in, protect your account and remember
+              your bag. With your OK, we’d also like to measure visits so we can make ARU faster. We
               never sell your data.{' '}
               <Link to="/cookies" className="font-semibold text-[var(--text-primary)] underline underline-offset-2">
                 Cookie policy

@@ -8,7 +8,7 @@ import { detectCardBrand, formatCardNumberInput } from '@/pages/checkout/payment
  *
  * The buyer types a card number because that is how a person identifies their
  * own card. It is used HERE, in the browser, for two things only: to work out
- * the brand and to take the last four digits. What is sent to WIEZ is that
+ * the brand and to take the last four digits. What is sent to ARU is that
  * fingerprint and the expiry. The number is never put in a request, never put
  * in state that outlives this form, and is cleared on success.
  *

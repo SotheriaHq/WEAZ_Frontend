@@ -15,7 +15,7 @@ import type { SavedPaymentCardSummary } from '@/api/PaymentApi';
  * rather than `01/2030`, and the issuer sits top-left where an issuer sits.
  *
  * Nothing sensitive is involved: brand, issuing bank, last four and expiry are
- * all the card already tells a cashier, and they are all WIEZ ever receives —
+ * all the card already tells a cashier, and they are all ARU ever receives —
  * the pan itself never reaches this application.
  *
  * Network marks are TYPOGRAPHIC, not images. Rule 5 keeps icon libraries out of
@@ -61,7 +61,7 @@ const NETWORKS: Record<string, CardNetwork> = {
   },
 };
 
-/** The neutral card, for a network WIEZ has no palette for. */
+/** The neutral card, for a network ARU has no palette for. */
 const UNKNOWN_NETWORK: CardNetwork = {
   wordmark: 'CARD',
   surface: 'from-slate-700 via-slate-800 to-slate-900',
@@ -156,7 +156,7 @@ export function SavedCardFace({
 
         {/*
           Only the last group is real. The bullets are not a mask over hidden
-          digits — WIEZ never receives the other twelve — so they are rendered
+          digits — ARU never receives the other twelve — so they are rendered
           as the placeholders they are, at the spacing a card uses.
         */}
         <span className="flex items-baseline gap-3 font-mono text-lg tabular-nums text-white">

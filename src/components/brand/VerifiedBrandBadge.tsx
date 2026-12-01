@@ -1,5 +1,5 @@
 /**
- * The WIEZ verified-brand badge.
+ * The ARU verified-brand badge.
  *
  * THE badge — the scalloped seal a buyer recognises on a storefront, catalog
  * card or brand header. Not a status chip: an approved brand's own Studio
