@@ -482,6 +482,17 @@ const LoginPage = () => {
     toast.error(err.message || 'Google sign-in could not be completed.');
   };
 
+  // The server no longer says which methods an address has (that answer told
+  // anyone whether an account existed), so every address lands on the password
+  // step and the code sign-in that Google accounts used is offered from there.
+  const startCodeLogin = () => {
+    setFlowError('');
+    setDirectLoginCode('');
+    setShowDirectLoginCode(false);
+    setLoginStep('code-login');
+    void sendDirectLoginCode((watchEmail ?? '').trim(), loginOptions?.requestId);
+  };
+
   const sendDirectLoginCode = async (email: string, requestId?: string) => {
     if (resendCooldownUntil !== null && Date.now() < resendCooldownUntil) return;
     setDirectLoginSendLoading(true);
@@ -1093,7 +1104,7 @@ const LoginPage = () => {
                       </button>
                     </div>
                     <p className="text-xs auth-muted ml-1">
-                      A one-time sign-in code was sent to your email.{' '}
+                      If this email can use a sign-in code, we&apos;ve sent one.{' '}
                       {resendCooldownSeconds > 0 ? (
                         <span className="auth-muted">Please wait {resendCooldownSeconds}s...</span>
                       ) : (
@@ -1319,6 +1330,15 @@ const LoginPage = () => {
                       ) : (
                         'Sign In'
                       )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={startCodeLogin}
+                      disabled={directLoginSendLoading}
+                      className="auth-quiet-btn text-xs font-medium disabled:opacity-60"
+                      data-testid="login-use-code"
+                    >
+                      Email me a sign-in code instead
                     </button>
                   </>
                 ) : loginStep === 'code-login' ? (
