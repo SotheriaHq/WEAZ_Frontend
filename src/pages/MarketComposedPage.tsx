@@ -130,7 +130,7 @@ function MarketComposedHome({
   const emptyMarket = !filtered && catalog.total === 0 && sections.length === 0 && !catalog.isLoading && sectionsSettled;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+    <div className="mx-auto w-full max-w-[1440px] px-4 pb-4 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-12">
       <div className="space-y-8 sm:space-y-10">
         <header className="space-y-4">
           <div className="flex items-center justify-between gap-4">

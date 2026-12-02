@@ -566,11 +566,12 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
         {moreOpen && overflowItems.length > 0 ? (
           <div
             id="island-more-sheet"
+            data-lg-lens="off"
             className={clsx(
               // `max-h` + scroll so a dock that grows past what the screen can
               // show above the pill stays reachable rather than running off the
-              // top of the viewport.
-              'wiez-lg-surface wiez-lg-prominent pointer-events-auto mb-2 max-h-[55dvh] w-[calc(100vw-32px)] overflow-y-auto scrollbar-hide rounded-3xl p-1.5 motion-safe:animate-slide-up-fade',
+              // top of the viewport. Keep frosted material even for a single overflow item.
+              'wiez-lg-surface wiez-lg-prominent island-dock-pill pointer-events-auto mb-2 max-h-[55dvh] w-[calc(100vw-32px)] overflow-y-auto scrollbar-hide rounded-3xl p-1.5 motion-safe:animate-slide-up-fade',
               maxWidthClassName,
             )}
           >
@@ -616,8 +617,9 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
         ) : null}
 
         <div
+          data-lg-lens="off"
           className={clsx(
-            'wiez-lg-surface wiez-lg-prominent wiez-lg-borderless pointer-events-auto h-14 w-[calc(100vw-32px)] overflow-hidden rounded-full border-0 p-1.5',
+            'wiez-lg-surface wiez-lg-prominent wiez-lg-borderless island-dock-pill pointer-events-auto h-14 w-[calc(100vw-32px)] overflow-hidden rounded-full border-0 p-1.5',
             maxWidthClassName,
           )}
         >

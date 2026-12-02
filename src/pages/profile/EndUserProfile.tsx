@@ -1343,7 +1343,7 @@ export const EndUserProfile: React.FC = () => {
 
   return (
     <div className="relative min-h-screen">
-      <div className="mx-auto w-full max-w-[1280px] px-3 pb-28 pt-4 sm:px-5 sm:pt-6 xl:pb-10">
+      <div className="mx-auto w-full max-w-[1280px] px-3 pb-6 pt-4 sm:px-5 sm:pt-6 xl:pb-10">
 
         {/* ── PROFILE HEADER ── */}
         <motion.section
