@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { AppDispatch, RootState } from '@/store';
 import type { MarketV2Section } from '@/api/MarketV2Api';
 import { fetchWishlist } from '@/features/wishlistSlice';
-import SearchBarWithSuggestions from '@/components/search/SearchBarWithSuggestions';
 import Button from '@/components/ui/Button';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import { useScrollRestore } from '@/components/ScrollRestoreProvider';
@@ -16,9 +15,7 @@ import { MarketNotice } from '@/components/market/composed/MarketNotice';
 import { MarketPagedListSection } from '@/components/market/composed/MarketPagedListSection';
 import { marketErrorCopy } from '@/components/market/composed/marketCopy';
 import {
-  EMPTY_MARKET_FILTERS,
   hasActiveMarketFilters,
-  serializeMarketUrlState,
   type MarketAudience,
   type MarketFilters,
 } from '@/features/market-v2/marketFilterState';
@@ -78,6 +75,7 @@ function MarketComposedHome({
   home: ReturnType<typeof useMarketHome>;
 }) {
   const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
   const isAuth = useSelector((state: RootState) => state.user.isAuthenticated);
   const { filters, sort, commit, linkCorrected, dismissLinkCorrection } = url;
   const { trackMarketSignal, flushMarketSignals } = signals;
@@ -113,11 +111,10 @@ function MarketComposedHome({
   const setAudience = (value: MarketAudience | null) =>
     commitFilters({ ...filters, audience: value ? [value] : [] });
   const selectedAudience = filters.audience.length === 1 ? filters.audience[0] : null;
-  const categoryChips = (catalog.facets?.categories ?? []).filter((option) => option.count >= 2);
-  const categoryHref = (id: string) => {
-    const query = serializeMarketUrlState({ filters: { ...EMPTY_MARKET_FILTERS, audience: filters.audience, category: [id] }, sort: null });
-    return `/market?${query.toString()}`;
-  };
+  const openMarketSearch = useCallback(() => {
+    beforeNavigate();
+    navigate('/search?type=product');
+  }, [beforeNavigate, navigate]);
 
   const sections = page?.sections ?? [];
   const hero = sections[0]?.template === 'CURATED_LIST' && sections[0].items.length > 0 ? sections[0] : null;
@@ -136,11 +133,18 @@ function MarketComposedHome({
     <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-5 sm:px-6 sm:pt-7 lg:px-8">
       <div className="space-y-8 sm:space-y-10">
         <header className="space-y-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center justify-between gap-4">
             <h1 className="text-3xl font-extrabold tracking-tight text-[color:var(--wiez-text-primary)] sm:text-4xl">Market</h1>
-            <div className="w-full lg:max-w-md">
-              <SearchBarWithSuggestions placeholder="Search designers, Aso-Oke, trench…" className="w-full" />
-            </div>
+            <button
+              type="button"
+              onClick={openMarketSearch}
+              className="wiez-lg-surface wiez-lg-subtle wiez-lg-interactive inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
+              aria-label="Search the Market"
+            >
+              <span aria-hidden="true" className="leading-none">
+                🔍
+              </span>
+            </button>
           </div>
 
           <div role="group" aria-label="Audience" className="flex min-h-[40px] items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -154,22 +158,6 @@ function MarketComposedHome({
               />
             ))}
           </div>
-
-          {categoryChips.length > 0 ? (
-            <nav aria-label="Shop by category" className="flex min-h-[40px] items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {categoryChips.slice(0, 12).map((option) => (
-                <Link
-                  key={option.value}
-                  to={categoryHref(option.value)}
-                  onClick={() => requestAnimationFrame(() => gridHeadingRef.current?.focus())}
-                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-full bg-black/[0.05] px-3 text-xs font-bold text-[color:var(--wiez-text-primary)] hover:bg-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:bg-white/10 dark:hover:bg-white/15"
-                >
-                  {option.label}
-                  <span className="tabular-nums text-[11px] text-[color:var(--wiez-text-secondary)]">{option.count}</span>
-                </Link>
-              ))}
-            </nav>
-          ) : null}
 
           <div aria-live="polite" className="space-y-2">
             {!online ? (

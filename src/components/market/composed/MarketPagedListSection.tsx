@@ -75,6 +75,13 @@ export function MarketPagedListSection({
     },
     [commit, filters],
   );
+  const applySheetSelection = useCallback(
+    (nextFilters: MarketFilters, nextSort: MarketSort | null) => {
+      setSortDropped(null);
+      commit({ filters: nextFilters, sort: nextSort });
+    },
+    [commit],
+  );
   const [panelFilters, setPanelFilters] = useDebouncedMarketFilters(filters, commitFilters);
 
   // A shared link may carry a sort this list cannot offer; drop it once and say so.
@@ -147,7 +154,12 @@ export function MarketPagedListSection({
       <div className="flex gap-8">
         <aside aria-label="Filters" className="hidden w-64 shrink-0 md:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain pb-6 pr-1">
-            <MarketFilterControls filters={panelFilters} facets={facets} onChange={setPanelFilters} />
+            <MarketFilterControls
+              filters={panelFilters}
+              facets={facets}
+              onChange={setPanelFilters}
+              showAudience={Boolean(facets?.audience.length)}
+            />
           </div>
         </aside>
         <div className={`min-w-0 flex-1 transition-opacity motion-reduce:transition-none ${list.isUpdating ? 'opacity-70' : ''}`}>
@@ -211,7 +223,11 @@ export function MarketPagedListSection({
         open={sheetOpen}
         filters={filters}
         facets={facets}
-        onApply={commitFilters}
+        sort={sort}
+        availableSorts={list.availableSorts}
+        sortEffective={list.sortEffective}
+        defaultOrderLabel={defaultOrderLabel}
+        onApply={applySheetSelection}
         onClose={() => setSheetOpen(false)}
       />
     </section>

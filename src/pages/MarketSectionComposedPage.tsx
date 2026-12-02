@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import type { AppDispatch, RootState } from '@/store';
 import {
   marketV2Api,
   retryMarketV2Request,
+  type MarketFacetOption,
   type MarketSectionPageResult,
 } from '@/api/MarketV2Api';
 import { fetchWishlist } from '@/features/wishlistSlice';
@@ -15,7 +16,8 @@ import { MarketNotice } from '@/components/market/composed/MarketNotice';
 import { MarketPagedListSection } from '@/components/market/composed/MarketPagedListSection';
 import { MARKET_SECTION_ORDER_LABEL } from '@/components/market/composed/marketCopy';
 import { queryKeys } from '@/query/queryKeys';
-import { marketFiltersKey } from '@/features/market-v2/marketFilterState';
+import { EMPTY_MARKET_FILTERS, marketFiltersKey } from '@/features/market-v2/marketFilterState';
+import { withStableMarketCategoryFacets } from '@/features/market-v2/stabilizeMarketCategories';
 import { useMarketUrlState } from '@/features/market-v2/useMarketUrlState';
 import { useMarketViewerScope } from '@/features/market-v2/useMarketHome';
 import { useMarketItemOpener } from '@/features/market-v2/useMarketItemOpener';
@@ -64,6 +66,43 @@ export default function MarketSectionComposedPage() {
     staleTime: FACETS_STALE_TIME_MS,
     placeholderData: keepPreviousData,
   });
+
+  const baselineKey = `${viewer}:${sectionKey}`;
+  const [baseline, setBaseline] = useState<{ key: string; options: readonly MarketFacetOption[]; resolved: boolean } | null>(null);
+  const sectionBaselineResolved = baseline?.key === baselineKey && baseline.resolved;
+  const sectionBaseline = useMemo(
+    () => (baseline?.key === baselineKey ? baseline.options : []),
+    [baseline, baselineKey],
+  );
+
+  useEffect(() => {
+    if (filtersKey !== '' || !facetsQuery.data?.categories.length) return;
+    setBaseline({ key: baselineKey, options: facetsQuery.data.categories, resolved: true });
+  }, [baselineKey, facetsQuery.data, filtersKey]);
+
+  const baselineFacetsQuery = useQuery({
+    queryKey: queryKeys.market.v2SectionFacets(sectionKey, { filters: '', viewer, anonymous }),
+    queryFn: ({ signal }) =>
+      marketV2Api.getSectionFacets(sectionKey, { filters: EMPTY_MARKET_FILTERS, anonymousSessionId: anonymous }, { signal }),
+    enabled: Boolean(section) && filtersKey !== '' && !sectionBaselineResolved,
+    retry: retryMarketV2Request,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+  useEffect(() => {
+    if (!baselineFacetsQuery.data) return;
+    const categories = baselineFacetsQuery.data.categories;
+    setBaseline((current) =>
+      current?.key === baselineKey && current.resolved ? current : { key: baselineKey, options: categories, resolved: true },
+    );
+  }, [baselineFacetsQuery.data, baselineKey]);
+
+  const stableFacets = useMemo(
+    () => withStableMarketCategoryFacets(facetsQuery.data ?? null, sectionBaseline, filters.category),
+    [facetsQuery.data, filters.category, sectionBaseline],
+  );
 
   useEffect(() => {
     if (isAuth) void dispatch(fetchWishlist({ page: 1, limit: 100 }));
@@ -129,7 +168,7 @@ export default function MarketSectionComposedPage() {
         id="market-section-pieces"
         heading={section ? 'All pieces' : 'Pieces'}
         list={list}
-        facets={facetsQuery.data ?? null}
+        facets={stableFacets}
         filters={filters}
         sort={sort}
         commit={commit}

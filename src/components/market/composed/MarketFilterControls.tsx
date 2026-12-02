@@ -105,16 +105,40 @@ export function MarketFacetChipGroup({
 }
 
 /** Price bands (when the facets have them) and a min/max range form. */
-export function MarketPriceGroup({ filters, facets, onChange }: { filters: MarketFilters; facets: MarketFacets | null; onChange: (next: MarketFilters) => void }) {
+export function MarketPriceGroup({
+  filters,
+  facets,
+  onChange,
+  syncOnChange = false,
+  onValidityChange,
+}: {
+  filters: MarketFilters;
+  facets: MarketFacets | null;
+  onChange: (next: MarketFilters) => void;
+  syncOnChange?: boolean;
+  onValidityChange?: (valid: boolean) => void;
+}) {
   const [min, setMin] = useState(filters.priceMin === null ? '' : String(filters.priceMin));
   const [max, setMax] = useState(filters.priceMax === null ? '' : String(filters.priceMax));
   const [invalid, setInvalid] = useState(false);
   const errorId = useId();
   const bands = facets?.price?.bands ?? [];
+  const handleInputChange = (nextMin: string, nextMax: string) => {
+    setMin(nextMin);
+    setMax(nextMax);
+    if (!syncOnChange) return;
+    const next = withMarketPriceRange(filters, nextMin, nextMax);
+    const isValid = next !== null;
+    setInvalid(!isValid);
+    onValidityChange?.(isValid);
+    if (next) onChange(next);
+  };
   const apply = (event: React.FormEvent) => {
     event.preventDefault();
     const next = withMarketPriceRange(filters, min, max);
-    setInvalid(next === null);
+    const isValid = next !== null;
+    setInvalid(!isValid);
+    onValidityChange?.(isValid);
     if (next) onChange(next);
   };
   return (
@@ -138,6 +162,8 @@ export function MarketPriceGroup({ filters, facets, onChange }: { filters: Marke
                     : { ...filters, priceMin: band.min, priceMax: band.max };
                   setMin(next.priceMin === null ? '' : String(next.priceMin));
                   setMax(next.priceMax === null ? '' : String(next.priceMax));
+                  setInvalid(false);
+                  onValidityChange?.(true);
                   onChange(next);
                 }}
               />
@@ -151,7 +177,7 @@ export function MarketPriceGroup({ filters, facets, onChange }: { filters: Marke
           <input
             inputMode="decimal"
             value={min}
-            onChange={(event) => setMin(event.target.value)}
+            onChange={(event) => handleInputChange(event.target.value, max)}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? errorId : undefined}
             className="wiez-field-input w-28 rounded-xl px-3 py-2 text-sm font-semibold"
@@ -162,18 +188,20 @@ export function MarketPriceGroup({ filters, facets, onChange }: { filters: Marke
           <input
             inputMode="decimal"
             value={max}
-            onChange={(event) => setMax(event.target.value)}
+            onChange={(event) => handleInputChange(min, event.target.value)}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? errorId : undefined}
             className="wiez-field-input w-28 rounded-xl px-3 py-2 text-sm font-semibold"
           />
         </label>
-        <button
-          type="submit"
-          className="wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-interactive min-h-[38px] rounded-xl px-3 text-xs font-bold"
-        >
-          Apply price
-        </button>
+        {!syncOnChange ? (
+          <button
+            type="submit"
+            className="wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-interactive min-h-[38px] rounded-xl px-3 text-xs font-bold"
+          >
+            Apply price
+          </button>
+        ) : null}
       </form>
       {invalid ? (
         <p id={errorId} role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-300">
@@ -190,6 +218,9 @@ export interface MarketFilterControlsProps {
   onChange: (next: MarketFilters) => void;
   /** Audience lives in the page header on Market home. */
   showAudience?: boolean;
+  /** Sync price inputs directly into draft filters as the user types (used inside sheets). */
+  syncPriceOnChange?: boolean;
+  onPriceValidityChange?: (valid: boolean) => void;
 }
 
 /**
@@ -198,7 +229,14 @@ export interface MarketFilterControlsProps {
  * does not shift as filters change; limits the server enforces are enforced
  * here before a request is built.
  */
-export function MarketFilterControls({ filters, facets, onChange, showAudience = false }: MarketFilterControlsProps) {
+export function MarketFilterControls({
+  filters,
+  facets,
+  onChange,
+  showAudience = false,
+  syncPriceOnChange = false,
+  onPriceValidityChange,
+}: MarketFilterControlsProps) {
   const canAdd = canAddMarketFilterValue(filters);
   const list = (key: MarketListFilterKey) => (value: string) => onChange(toggleMarketListValue(filters, key, value));
   const fulfilmentOptions: MarketFacetOption[] = FULFILMENTS.map((value) => {
@@ -220,7 +258,7 @@ export function MarketFilterControls({ filters, facets, onChange, showAudience =
   return (
     <div className="space-y-6">
       {showAudience ? (
-        <MarketFacetChipGroup legend="Audience" options={facets?.audience ?? []} selected={filters.audience} canAdd={canAdd} onToggle={list('audience')} />
+        <MarketFacetChipGroup legend="Shop for" options={facets?.audience ?? []} selected={filters.audience} canAdd={canAdd} onToggle={list('audience')} />
       ) : null}
       <fieldset className="space-y-2">
         <legend className="text-xs font-bold uppercase tracking-[0.14em] text-[color:var(--wiez-text-secondary)]">How it is made</legend>
@@ -264,7 +302,14 @@ export function MarketFilterControls({ filters, facets, onChange, showAudience =
           />
         </div>
       </fieldset>
-      <MarketPriceGroup key={`${filters.priceMin}-${filters.priceMax}`} filters={filters} facets={facets} onChange={onChange} />
+      <MarketPriceGroup
+        key={syncPriceOnChange ? 'sheet-price' : `${filters.priceMin ?? 'none'}-${filters.priceMax ?? 'none'}`}
+        filters={filters}
+        facets={facets}
+        onChange={onChange}
+        syncOnChange={syncPriceOnChange}
+        onValidityChange={onPriceValidityChange}
+      />
       <MarketFacetChipGroup legend="Category" options={facets?.categories ?? []} selected={filters.category} canAdd={canAdd} onToggle={list('category')} />
       <MarketFacetChipGroup legend="Garment type" options={types ?? []} selected={filters.type} canAdd={canAdd} onToggle={list('type')} />
       <MarketFacetChipGroup legend="Brand" options={facets?.brands ?? []} selected={filters.brand} canAdd={canAdd} onToggle={list('brand')} />

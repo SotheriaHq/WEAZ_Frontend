@@ -111,7 +111,12 @@ const SearchField: React.FC<SearchFieldProps> = ({
   return (
     <div ref={wrapperRef} className={containerClassName} role="search">
       <div className="relative flex items-center transition-all duration-200">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[color:var(--wiez-text-tertiary)]">🔎</span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[color:var(--wiez-text-tertiary)]"
+        >
+          🔎
+        </span>
         <input
           ref={resolvedInputRef}
           type="text"
@@ -144,7 +149,7 @@ const SearchField: React.FC<SearchFieldProps> = ({
             onChange?.(next);
           }}
           placeholder={placeholder}
-          className={`wiez-search-input pl-10 ${hasFilterItems || isLoading || inputValue ? 'pr-24' : 'pr-10'}`}
+          className={`wiez-search-input pl-11 ${hasFilterItems || isLoading || inputValue ? 'pr-24' : 'pr-10'}`}
         />
         {inputValue ? (
           <button
