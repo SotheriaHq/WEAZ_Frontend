@@ -182,6 +182,28 @@ describe('LoginPage Google progressive auth', () => {
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
   });
 
+  it('offers code sign-in from the password step when the server gives its uniform answer', async () => {
+    // The server now answers every address with the same methods, so a
+    // Google-only account also lands on the password step and needs this path.
+    await enterEmailAndContinue({
+      password: true,
+      google: true,
+      passwordSetupAvailable: false,
+    });
+    requestEmailLoginCode.mockResolvedValueOnce({ message: 'Sent' });
+
+    fireEvent.click(screen.getByRole('button', { name: /email me a sign-in code instead/i }));
+
+    await waitFor(() => {
+      expect(requestEmailLoginCode).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'ada@example.com', purpose: 'DIRECT_LOGIN' }),
+      );
+    });
+    expect(screen.getByPlaceholderText(/enter your code/i)).toBeInTheDocument();
+    expect(screen.getByText(/if this email can use a sign-in code, we've sent one/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create a password with email code/i })).toBeInTheDocument();
+  });
+
   it('renders Google and password setup choices for Google-only accounts', async () => {
     await enterEmailAndContinue({
       password: false,
