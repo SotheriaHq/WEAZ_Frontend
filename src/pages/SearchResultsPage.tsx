@@ -163,10 +163,15 @@ const SearchResultsPage: React.FC = () => {
     } else {
       next.set('q', trimmed);
     }
-    if (!trimmed || !intent.type || intent.type === 'all') {
-      next.delete('type');
-    } else {
+    if (!trimmed) {
+      if (activeType === 'all') next.delete('type');
+      else next.set('type', activeType);
+    } else if (intent.type && intent.type !== 'all') {
       next.set('type', intent.type);
+    } else if (activeType !== 'all') {
+      next.set('type', activeType);
+    } else {
+      next.delete('type');
     }
     setSearchParams(next);
   };
@@ -191,6 +196,7 @@ const SearchResultsPage: React.FC = () => {
               onValueChange={setDraftQuery}
               onSubmitQuery={submitQuery}
               enableGlobalShortcut={false}
+              collapsible={false}
               placeholder="Search profiles, products, brands, designs, collections, or use @handle and /tag"
               className="!max-w-none"
             />

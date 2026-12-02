@@ -1,0 +1,397 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const CAT_DRESSES = '00000000-0000-4000-8000-000000000001';
+const CAT_OUTERWEAR = '00000000-0000-4000-8000-000000000002';
+const CAT_ACCESSORIES = '00000000-0000-4000-8000-000000000003';
+const BRAND_DEOLA = '10000000-0000-4000-8000-000000000001';
+
+const IMG_FIXTURE =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#1e1b2e"/></svg>');
+
+const ITEMS = [
+  {
+    id: 'p-1',
+    sourceId: 'p-1',
+    sourceType: 'PRODUCT',
+    entityType: 'PRODUCT',
+    title: 'Silk Adire Slip Dress',
+    subtitle: 'Hand-dyed in Abeokuta',
+    brand: { id: BRAND_DEOLA, name: 'Deola Atelier', logoUrl: null },
+    media: { fileId: null, url: IMG_FIXTURE, thumbnailUrl: IMG_FIXTURE, type: 'IMAGE', alt: 'Silk Adire Slip Dress' },
+    price: { amount: 85000, saleAmount: null, effectiveAmount: 85000, currency: 'NGN' },
+    availability: { totalStock: 5, customOrderEnabled: false, standardCheckoutEnabled: true, isOnSale: false },
+    category: { id: CAT_DRESSES, slug: 'dresses', name: 'Dresses' },
+    tags: ['adire'],
+    createdAt: '2026-11-20T10:00:00.000Z',
+  },
+  {
+    id: 'p-2',
+    sourceId: 'p-2',
+    sourceType: 'PRODUCT',
+    entityType: 'PRODUCT',
+    title: 'Indigo Trench Coat',
+    subtitle: 'Tailored cotton canvas',
+    brand: { id: BRAND_DEOLA, name: 'Deola Atelier', logoUrl: null },
+    media: { fileId: null, url: IMG_FIXTURE, thumbnailUrl: IMG_FIXTURE, type: 'IMAGE', alt: 'Indigo Trench Coat' },
+    price: { amount: 145000, saleAmount: null, effectiveAmount: 145000, currency: 'NGN' },
+    availability: { totalStock: 3, customOrderEnabled: true, standardCheckoutEnabled: true, isOnSale: false },
+    category: { id: CAT_OUTERWEAR, slug: 'outerwear', name: 'Outerwear' },
+    tags: ['indigo'],
+    createdAt: '2026-11-21T10:00:00.000Z',
+  },
+  {
+    id: 'p-3',
+    sourceId: 'p-3',
+    sourceType: 'PRODUCT',
+    entityType: 'PRODUCT',
+    title: 'Beaded Raffia Tote',
+    subtitle: 'Handwoven detail',
+    brand: { id: BRAND_DEOLA, name: 'Deola Atelier', logoUrl: null },
+    media: { fileId: null, url: IMG_FIXTURE, thumbnailUrl: IMG_FIXTURE, type: 'IMAGE', alt: 'Beaded Raffia Tote' },
+    price: { amount: 42000, saleAmount: 35000, effectiveAmount: 35000, currency: 'NGN' },
+    availability: { totalStock: 8, customOrderEnabled: false, standardCheckoutEnabled: true, isOnSale: true },
+    category: { id: CAT_ACCESSORIES, slug: 'accessories', name: 'Accessories' },
+    tags: ['raffia'],
+    createdAt: '2026-11-22T10:00:00.000Z',
+  },
+];
+
+const BASE_FACETS = {
+  audience: [
+    { value: 'WOMEN', label: 'Womenswear', count: 2, disabled: false, categoryId: null },
+    { value: 'MEN', label: 'Menswear', count: 1, disabled: false, categoryId: null },
+  ],
+  categories: [
+    { value: CAT_DRESSES, label: 'Dresses', count: 1, disabled: false, categoryId: null },
+    { value: CAT_OUTERWEAR, label: 'Outerwear', count: 1, disabled: false, categoryId: null },
+    { value: CAT_ACCESSORIES, label: 'Accessories', count: 1, disabled: false, categoryId: null },
+  ],
+  categoryTypes: [],
+  brands: [{ value: BRAND_DEOLA, label: 'Deola Atelier', count: 3, disabled: false, categoryId: null }],
+  tags: [{ value: 'adire', label: 'adire', count: 1, disabled: false, categoryId: null }],
+  colors: [{ value: 'indigo', label: 'indigo', count: 2, disabled: false, categoryId: null }],
+  sizes: [{ value: 'M', label: 'M', count: 3, disabled: false, categoryId: null }],
+  fulfilment: [{ value: 'READY_TO_WEAR', label: 'Ready to wear', count: 3, disabled: false, categoryId: null }],
+  onSale: [{ value: 'onSale', label: 'On sale', count: 1, disabled: false, categoryId: null }],
+  inStockOnly: [{ value: 'inStockOnly', label: 'In stock', count: 3, disabled: false, categoryId: null }],
+  dimensions: {},
+  price: { min: 35000, max: 145000, count: 3, bands: [{ min: 30000, max: 100000, count: 2 }] },
+};
+
+async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean } = {}) {
+  let errorNextCatalog = Boolean(options.catalogErrorOnce);
+  const catalogRequests: string[] = [];
+
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'aru.consent.v1',
+      JSON.stringify({ version: '2026-04-20', essential: true, analytics: false, personalization: false, updatedAt: '2026-11-25T00:00:00.000Z' }),
+    );
+    window.localStorage.setItem(
+      'wiez.consent',
+      JSON.stringify({ version: '2026-04-20', essential: true, analytics: false, personalization: false, updatedAt: '2026-11-25T00:00:00.000Z' }),
+    );
+  });
+
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    const { pathname, searchParams } = url;
+
+    if (pathname.endsWith('/auth/profile') || pathname.endsWith('/auth/refresh')) {
+      return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'Unauthorized' }) });
+    }
+    if (pathname.endsWith('/legal/versions') || pathname.endsWith('/legal/status')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: {} }) });
+    }
+    if (pathname.endsWith('/market/page')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 200,
+          message: 'OK',
+          data: {
+            generatedAt: new Date().toISOString(),
+            epoch: 'e-1',
+            metadata: { partial: false },
+            sections: [
+              {
+                key: 'fresh-drops',
+                title: 'Fresh Drops',
+                subtitle: 'Just added',
+                template: 'RAIL',
+                layout: 'HORIZONTAL_RAIL',
+                items: ITEMS.slice(0, 2),
+                viewAll: { enabled: true, label: 'View all', availableSorts: ['newest', 'price_asc', 'price_desc'] },
+              },
+            ],
+          },
+        }),
+      });
+    }
+    if (pathname.endsWith('/market/facets')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: BASE_FACETS }) });
+    }
+    if (pathname.endsWith('/market/catalog')) {
+      catalogRequests.push(url.search);
+      if (errorNextCatalog) {
+        errorNextCatalog = false;
+        return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ statusCode: 503, message: 'Catalog unavailable' }) });
+      }
+      const categoryFilter = searchParams.get('category');
+      const colorFilter = searchParams.get('color');
+      const onSale = searchParams.get('onSale') === '1';
+      const priceMin = Number(searchParams.get('price.min'));
+      const priceMax = Number(searchParams.get('price.max'));
+      const sort = searchParams.get('sort');
+
+      let filtered = [...ITEMS];
+      if (categoryFilter) {
+        const cats = new Set(categoryFilter.split(','));
+        filtered = filtered.filter((item) => cats.has(item.category.id));
+      }
+      if (colorFilter) {
+        // Simulate empty match when filtering by a narrow color + category or onSale combo
+        filtered = colorFilter === 'indigo' ? filtered.filter((item) => item.tags.includes('indigo') || item.tags.includes('adire')) : [];
+      }
+      if (onSale) {
+        filtered = filtered.filter((item) => item.availability.isOnSale);
+      }
+      if (Number.isFinite(priceMin) && searchParams.has('price.min')) {
+        filtered = filtered.filter((item) => item.price.effectiveAmount >= priceMin);
+      }
+      if (Number.isFinite(priceMax) && searchParams.has('price.max')) {
+        filtered = filtered.filter((item) => item.price.effectiveAmount <= priceMax);
+      }
+      if (sort === 'price_asc') {
+        filtered.sort((a, b) => a.price.effectiveAmount - b.price.effectiveAmount);
+      } else if (sort === 'price_desc') {
+        filtered.sort((a, b) => b.price.effectiveAmount - a.price.effectiveAmount);
+      }
+
+      // Simulate backend omitting 0-count categories (and returning [] when filtered result is empty)
+      const narrowedCategories =
+        filtered.length === 0
+          ? []
+          : BASE_FACETS.categories.filter(
+              (c) => filtered.some((item) => item.category.id === c.value) || categoryFilter?.includes(c.value),
+            );
+
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 200,
+          message: 'OK',
+          data: {
+            items: filtered,
+            pagination: { hasNextPage: false, nextCursor: null },
+            availableSorts: ['popular', 'newest', 'price_asc', 'price_desc'],
+            sort: { requested: sort, effective: sort ?? 'popular' },
+            meta: { fallbackReason: null, notice: null },
+            total: filtered.length,
+            facets: searchParams.get('includeFacets') === '1' ? { ...BASE_FACETS, categories: narrowedCategories } : null,
+          },
+        }),
+      });
+    }
+    if (pathname.endsWith('/v1/search/suggest')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 200,
+          message: 'OK',
+          data: {
+            query: searchParams.get('q') ?? '',
+            normalizedQuery: searchParams.get('q') ?? '',
+            profiles: { items: [], total: 0 },
+            brands: { items: [], total: 0 },
+            designs: { items: [], total: 0 },
+            storeCollections: { items: [], total: 0 },
+            products: {
+              items: [
+                {
+                  id: 'p-1',
+                  type: 'product',
+                  title: 'Silk Adire Slip Dress',
+                  subtitle: 'Deola Atelier',
+                  href: '/profile/brand-1',
+                  score: 100,
+                  price: 85000,
+                  currency: 'NGN',
+                },
+              ],
+              total: 1,
+            },
+            tags: [],
+            recent: [],
+            trending: [],
+          },
+        }),
+      });
+    }
+    if (pathname.endsWith('/v1/search')) {
+      const q = searchParams.get('q') ?? '';
+      const type = searchParams.get('type') ?? 'all';
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 200,
+          message: 'OK',
+          data: {
+            query: q,
+            normalizedQuery: q,
+            types: [type],
+            items: [
+              {
+                id: 'p-1',
+                type: 'product',
+                title: 'Silk Adire Slip Dress',
+                subtitle: 'Deola Atelier',
+                description: 'Hand-dyed in Abeokuta',
+                href: '/profile/brand-1',
+                score: 100,
+                price: 85000,
+                currency: 'NGN',
+              },
+            ],
+            counts: { profile: 0, product: 1, brand: 0, design: 0, collection: 0, tag: 0 },
+            meta: { page: 1, limit: 24, hasNextPage: false, nextCursor: null },
+            availableSorts: ['newest', 'price_asc', 'price_desc'],
+          },
+        }),
+      });
+    }
+    return route.continue();
+  });
+
+  return { catalogRequests };
+}
+
+async function dismissCookieBanner(page: Page) {
+  const acceptBtn = page.getByRole('dialog', { name: 'Your privacy, your choice' }).getByRole('button', { name: 'Accept all' });
+  if (await acceptBtn.isVisible().catch(() => false)) {
+    await acceptBtn.click();
+  }
+}
+
+test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
+  test('Desktop: removes inline search & redundant category bar, routes to /search?type=product, keeps icon clear of placeholder, and preserves stable categories on empty results', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await installMarketMocks(page);
+
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: 'Market' })).toBeVisible({ timeout: 30_000 });
+    await dismissCookieBanner(page);
+
+    // No redundant Shop by category nav bar in header
+    await expect(page.getByRole('navigation', { name: 'Shop by category' })).toHaveCount(0);
+
+    // Standalone search control in Market header (no inline search box inside Market header)
+    const marketHeader = page.locator('main header').first();
+    await expect(marketHeader.getByRole('combobox')).toHaveCount(0);
+    const searchBtn = marketHeader.getByRole('button', { name: 'Search the Market' });
+    await expect(searchBtn).toBeVisible();
+
+    // Category selection + deselection and stability when narrowing to 0 results (Dresses + On sale = 0 items)
+    const filterAside = page.getByRole('complementary', { name: 'Filters' });
+    await expect(filterAside.getByRole('button', { name: /Dresses/i })).toBeVisible();
+    await expect(filterAside.getByRole('button', { name: /Outerwear/i })).toBeVisible();
+    await expect(filterAside.getByRole('button', { name: /Accessories/i })).toBeVisible();
+
+    await filterAside.getByRole('button', { name: /Dresses/i }).click();
+    await filterAside.getByRole('button', { name: /On sale/i }).click();
+
+    await expect(page.getByText('No pieces match these filters')).toBeVisible();
+    // All 3 baseline categories stay visible even on 0 results, and selected Dresses stays enabled for deselection
+    await expect(filterAside.getByRole('button', { name: /Dresses/i })).toBeEnabled();
+    await expect(filterAside.getByRole('button', { name: /Outerwear/i })).toBeVisible();
+    await expect(filterAside.getByRole('button', { name: /Accessories/i })).toBeVisible();
+
+    // Clear filters brings back all pieces
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByText('Indigo Trench Coat').first()).toBeVisible();
+
+    // Route to dedicated search screen with type=product preserved on search submit
+    await searchBtn.click();
+    await expect(page).toHaveURL(/\/search\?type=product/);
+
+    const searchInput = page.locator('main input[role="combobox"]');
+    await expect(searchInput).toBeVisible();
+    const box = await searchInput.boundingBox();
+    const paddingLeft = await searchInput.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+    const iconBox = await page.locator('main [role="search"] span[aria-hidden="true"]').first().boundingBox();
+    expect(box).not.toBeNull();
+    expect(iconBox).not.toBeNull();
+    expect(box!.x + paddingLeft).toBeGreaterThanOrEqual(iconBox!.x + iconBox!.width);
+
+    await searchInput.fill('Silk');
+    await searchInput.press('Enter');
+    await expect(page).toHaveURL(/q=Silk/);
+    await expect(page).toHaveURL(/type=product/);
+    await expect(page.getByText('Silk Adire Slip Dress').first()).toBeVisible();
+  });
+
+  test('Mobile viewport: Sort & filter tray isolates draft Clear all, supports Reset, combined Sort + Filter, and error retry', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    const { catalogRequests } = await installMarketMocks(page, { catalogErrorOnce: true });
+
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 30_000 });
+    await dismissCookieBanner(page);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('Silk Adire Slip Dress').first()).toBeVisible();
+
+    // Open consolidated Sort & filter tray
+    await page.getByRole('button', { name: /Sort & filter/i }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Sort by')).toBeVisible();
+
+    // Apply combined Sort (Price: low to high) + Category (Outerwear + Accessories)
+    await dialog.getByRole('button', { name: 'Price: low to high' }).click();
+    await dialog.getByRole('button', { name: /Outerwear/i }).click();
+    await dialog.getByRole('button', { name: /Accessories/i }).click();
+    await dialog.getByRole('button', { name: 'Show results' }).click();
+
+    await expect(page).toHaveURL(/sort=price_asc/);
+    await expect(page).toHaveURL(/category=/);
+    await expect.poll(() => catalogRequests.some((q) => q.includes('sort=price_asc') && q.includes('category='))).toBe(true);
+
+    // Reopen tray, click Clear all, then close without applying -> applied filters must remain unchanged!
+    const countBeforeCancel = catalogRequests.length;
+    await page.getByRole('button', { name: /Sort & filter/i }).click();
+    await dialog.getByRole('button', { name: 'Clear all' }).click();
+    await expect(dialog.getByRole('button', { name: /Outerwear/i })).toHaveAttribute('aria-pressed', 'false');
+    await dialog.getByRole('button', { name: 'Close filters' }).click();
+
+    await expect(page).toHaveURL(/sort=price_asc/);
+    await expect(page).toHaveURL(/category=/);
+    expect(catalogRequests.length).toBe(countBeforeCancel);
+
+    // Reopen tray, type Min/Max price directly without clicking a separate Apply price button, and verify focus stays & Show results applies it
+    await page.getByRole('button', { name: /Sort & filter/i }).click();
+    const minInput = dialog.getByLabel(/Min/i);
+    await minInput.click();
+    await minInput.pressSequentially('25000');
+    await expect(minInput).toHaveValue('25000');
+    await dialog.getByRole('button', { name: 'Show results' }).click();
+    await expect(page).toHaveURL(/price\.min=25000/);
+
+    // Reopen tray, click Clear all, then Reset -> restores applied filters
+    await page.getByRole('button', { name: /Sort & filter/i }).click();
+    await dialog.getByRole('button', { name: 'Clear all' }).click();
+    await expect(dialog.getByRole('button', { name: /Outerwear/i })).toHaveAttribute('aria-pressed', 'false');
+    await dialog.getByRole('button', { name: 'Reset' }).click();
+    await expect(dialog.getByRole('button', { name: /Outerwear/i })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByLabel(/Min/i)).toHaveValue('25000');
+    await dialog.getByRole('button', { name: 'Close filters' }).click();
+  });
+});

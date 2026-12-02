@@ -231,6 +231,8 @@ export const queryKeys = {
       ['market', 'v2Page', normalizeRecord(params)] as const,
     v2Catalog: (params?: object | null) =>
       ['market', 'v2Catalog', normalizeRecord(params)] as const,
+    v2CatalogFacets: (params?: object | null) =>
+      ['market', 'v2CatalogFacets', normalizeRecord(params)] as const,
     v2Section: (sectionKey?: string | null, params?: object | null) =>
       ['market', 'v2Section', normalizeId(sectionKey), normalizeRecord(params)] as const,
     v2SectionFacets: (sectionKey?: string | null, params?: object | null) =>

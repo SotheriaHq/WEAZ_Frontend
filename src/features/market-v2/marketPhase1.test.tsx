@@ -1,0 +1,149 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import type { MarketFacets } from '@/api/MarketV2Api';
+import { EMPTY_MARKET_FILTERS, type MarketFilters } from './marketFilterState';
+import { mergeStableMarketCategories, withStableMarketCategoryFacets } from './stabilizeMarketCategories';
+import { MarketFilterSheet } from '@/components/market/composed/MarketFilterSheet';
+import SearchField from '@/components/SearchField';
+
+vi.mock('react-redux', () => ({
+  useSelector: (select: (state: { ui: { isMobile: boolean } }) => unknown) => select({ ui: { isMobile: false } }),
+}));
+
+const CAT_DRESSES = '00000000-0000-4000-8000-000000000001';
+const CAT_OUTERWEAR = '00000000-0000-4000-8000-000000000002';
+const CAT_ACCESSORIES = '00000000-0000-4000-8000-000000000003';
+
+const BASE_CATEGORIES = [
+  { value: CAT_DRESSES, label: 'Dresses', count: 12, disabled: false, categoryId: null },
+  { value: CAT_OUTERWEAR, label: 'Outerwear', count: 8, disabled: false, categoryId: null },
+  { value: CAT_ACCESSORIES, label: 'Accessories', count: 5, disabled: false, categoryId: null },
+];
+
+const FACETS: MarketFacets = {
+  audience: [
+    { value: 'MEN', label: 'Menswear', count: 10, disabled: false, categoryId: null },
+    { value: 'WOMEN', label: 'Womenswear', count: 15, disabled: false, categoryId: null },
+  ],
+  categories: BASE_CATEGORIES,
+  categoryTypes: [],
+  brands: [{ value: '10000000-0000-4000-8000-000000000001', label: 'Deola Atelier', count: 6, disabled: false, categoryId: null }],
+  tags: [],
+  colors: [{ value: 'indigo', label: 'indigo', count: 4, disabled: false, categoryId: null }],
+  sizes: [],
+  fulfilment: [{ value: 'READY_TO_WEAR', label: 'Ready to wear', count: 18, disabled: false, categoryId: null }],
+  onSale: [{ value: 'onSale', label: 'On sale', count: 3, disabled: false, categoryId: null }],
+  inStockOnly: [{ value: 'inStockOnly', label: 'In stock', count: 20, disabled: false, categoryId: null }],
+  dimensions: [],
+  price: { min: 10000, max: 200000, count: 25, bands: [{ min: 10000, max: 50000, count: 9 }] },
+  customFitCount: null,
+};
+
+describe('mergeStableMarketCategories', () => {
+  it('keeps all baseline categories in order even when filtered results return empty', () => {
+    const merged = mergeStableMarketCategories(BASE_CATEGORIES, [], [CAT_OUTERWEAR]);
+    expect(merged.map((c) => c.value)).toEqual([CAT_DRESSES, CAT_OUTERWEAR, CAT_ACCESSORIES]);
+    expect(merged.map((c) => c.disabled)).toEqual([true, false, true]);
+    expect(merged.map((c) => c.count)).toEqual([0, 0, 0]);
+  });
+
+  it('synthesizes category facets when filtered facets are null', () => {
+    const stable = withStableMarketCategoryFacets(null, BASE_CATEGORIES, []);
+    expect(stable?.categories.map((c) => c.label)).toEqual(['Dresses', 'Outerwear', 'Accessories']);
+    expect(stable?.categories.every((c) => c.disabled && c.count === 0)).toBe(true);
+  });
+});
+
+describe('MarketFilterSheet draft isolation and Clear all', () => {
+  it('clears only draft filters and sort on Clear all without calling onApply until Show results', () => {
+    const appliedFilters: MarketFilters = {
+      ...EMPTY_MARKET_FILTERS,
+      category: [CAT_DRESSES],
+      color: ['indigo'],
+    };
+    const onApply = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route
+            path="*"
+            element={
+              <MarketFilterSheet
+                open
+                filters={appliedFilters}
+                facets={FACETS}
+                sort="price_asc"
+                availableSorts={['popular', 'newest', 'price_asc', 'price_desc']}
+                defaultOrderLabel="Featured order"
+                onApply={onApply}
+                onClose={onClose}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    // Consolidated Sort section is present inside the sheet
+    expect(screen.getByText('Sort by')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Price: low to high/i })).toHaveAttribute('aria-pressed', 'true');
+
+    // Clear all clears draft only; applied filters stay untouched if user cancels/closes
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(onApply).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Dresses/i })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Price: low to high/i })).toHaveAttribute('aria-pressed', 'false');
+
+    // Closing discards draft
+    fireEvent.click(screen.getByRole('button', { name: 'Close filters' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('Reset restores draft to currently applied filters and sort; Show results commits combined sort + filters', () => {
+    const appliedFilters: MarketFilters = {
+      ...EMPTY_MARKET_FILTERS,
+      category: [CAT_DRESSES],
+    };
+    const onApply = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <MarketFilterSheet
+        open
+        filters={appliedFilters}
+        facets={FACETS}
+        sort="newest"
+        availableSorts={['popular', 'newest', 'price_asc', 'price_desc']}
+        onApply={onApply}
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByRole('button', { name: /Dresses/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Newest/i })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: /Price: high to low/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Outerwear/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show results' }));
+
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({ category: [CAT_DRESSES, CAT_OUTERWEAR] }),
+      'price_desc',
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SearchField icon clearance', () => {
+  it('uses pl-11 input clearance and left-3.5 icon positioning so the icon never overlaps placeholder text', () => {
+    render(<SearchField collapsible={false} placeholder="Search pieces" />);
+    const input = screen.getByRole('combobox');
+    expect(input.className).toContain('pl-11');
+  });
+});

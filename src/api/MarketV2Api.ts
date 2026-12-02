@@ -566,6 +566,19 @@ export const marketV2Api = {
     }
   },
 
+  async getCatalogFacets(
+    request: { filters: MarketFilters; anonymousSessionId?: string | null },
+    options?: { signal?: AbortSignal },
+  ): Promise<MarketFacets | null> {
+    const params = buildMarketListQuery({
+      filters: request.filters,
+      anonymousSessionId: request.anonymousSessionId,
+    });
+    params.set('surface', 'CATALOG');
+    const response = await apiClient.get('/market/facets', { params, signal: options?.signal });
+    return parseMarketFacets(response.data);
+  },
+
   async getSectionFacets(
     key: string,
     request: { filters: MarketFilters; anonymousSessionId?: string | null },

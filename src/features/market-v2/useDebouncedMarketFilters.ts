@@ -29,6 +29,13 @@ export function useDebouncedMarketFilters(
     setDraft(applied);
   }
 
+  useEffect(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, [appliedKey]);
+
   useEffect(
     () => () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -7,11 +7,13 @@ import {
   marketV2Api,
   marketV2ErrorKind,
   retryMarketV2Request,
+  type MarketFacetOption,
   type MarketV2ListPage,
   type MarketV2PageResponse,
 } from '@/api/MarketV2Api';
 import { queryKeys } from '@/query/queryKeys';
-import { marketFiltersKey, type MarketFilters, type MarketSort } from './marketFilterState';
+import { EMPTY_MARKET_FILTERS, marketFiltersKey, type MarketFilters, type MarketSort } from './marketFilterState';
+import { withStableMarketCategoryFacets } from './stabilizeMarketCategories';
 import { useMarketPagedList, type MarketPagedList } from './useMarketPagedList';
 
 const identityPage = (page: MarketV2ListPage) => page;
@@ -88,6 +90,43 @@ export function useMarketHome({
     toListPage: identityPage,
   });
 
+  const [baseline, setBaseline] = useState<{ viewer: string; options: readonly MarketFacetOption[] } | null>(null);
+  const viewerBaseline = useMemo(
+    () => (baseline?.viewer === viewer ? baseline.options : []),
+    [baseline, viewer],
+  );
+
+  useEffect(() => {
+    if (filtersKey !== '' || !catalog.facets?.categories.length) return;
+    setBaseline({ viewer, options: catalog.facets.categories });
+  }, [catalog.facets, filtersKey, viewer]);
+
+  // If the shopper landed directly on a filtered URL, fetch unfiltered facets
+  // once so the category list remains complete and stable across filter edits.
+  const baselineFacetsQuery = useQuery({
+    queryKey: queryKeys.market.v2CatalogFacets({ filters: '', viewer, anonymous }),
+    queryFn: ({ signal }) =>
+      marketV2Api.getCatalogFacets({ filters: EMPTY_MARKET_FILTERS, anonymousSessionId: anonymous }, { signal }),
+    enabled: enabled && filtersKey !== '' && viewerBaseline.length === 0,
+    retry: retryMarketV2Request,
+    staleTime: PAGE_STALE_TIME_MS,
+  });
+
+  useEffect(() => {
+    const categories = baselineFacetsQuery.data?.categories;
+    if (!categories?.length) return;
+    setBaseline((current) => (current?.viewer === viewer && current.options.length > 0 ? current : { viewer, options: categories }));
+  }, [baselineFacetsQuery.data, viewer]);
+
+  const stableFacets = useMemo(
+    () => withStableMarketCategoryFacets(catalog.facets, viewerBaseline, stableFilters.category),
+    [catalog.facets, stableFilters.category, viewerBaseline],
+  );
+  const stableCatalog = useMemo(
+    () => (stableFacets === catalog.facets ? catalog : { ...catalog, facets: stableFacets }),
+    [catalog, stableFacets],
+  );
+
   const pageError = pageQuery.isError && !pageQuery.data ? pageQuery.error : null;
 
   const { refetch } = pageQuery;
@@ -98,6 +137,6 @@ export function useMarketHome({
     pageErrorKind: pageError ? marketV2ErrorKind(pageError) : null,
     pageUpdatedAt: pageQuery.dataUpdatedAt,
     retryPage: () => void refetch(),
-    catalog,
+    catalog: stableCatalog,
   };
 }
