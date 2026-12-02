@@ -207,7 +207,7 @@ export default function AdminBrandVerificationReviewPage() {
   const [noteText, setNoteText] = useState('');
   const [saving, setSaving] = useState(false);
   const [isRevealNinDialogOpen, setIsRevealNinDialogOpen] = useState(false);
-  const [isNinRevealed, setIsNinRevealed] = useState(false);
+  const [revealed, setRevealed] = useState<{ nin: string; attemptId: string; brandId: string } | null>(null);
   const [isEvidenceViewerOpen, setIsEvidenceViewerOpen] = useState(false);
   const [history, setHistory] = useState<VerificationHistoryResponse | null>(null);
   const currentAdminId = useSelector((state: RootState) => state.user.profile?.id) ?? null;
@@ -250,6 +250,7 @@ export default function AdminBrandVerificationReviewPage() {
       verificationNotes: nextNotes.notes ?? [],
     };
 
+    setRevealed(null);
     setDetails(merged);
     setReasons(nextReasons.reasons ?? []);
     setRequestInfoItems(merged.verificationInfoRequestedItems ?? []);
@@ -656,13 +657,11 @@ export default function AdminBrandVerificationReviewPage() {
               <DetailRow label="ID number (NIN)" mono>
                 <span className="inline-flex flex-wrap items-center gap-2">
                   <span>
-                    {isNinRevealed
-                      ? (latestAttempt?.ownerNin as string) ||
-                        details.maskedOwnerNin ||
-                        NOT_PROVIDED
-                      : details.maskedOwnerNin || NOT_PROVIDED}
+                    {revealed && revealed.brandId === id && revealed.attemptId === latestAttempt?.id &&
+                       details.verificationReviewedById === currentAdminId ? revealed.nin : details.maskedOwnerNin || NOT_PROVIDED}
                   </span>
-                  {!isNinRevealed && latestAttempt?.ownerNin ? (
+                  {details.maskedOwnerNin && details.verificationStatus === 'IN_REVIEW' &&
+                   details.verificationReviewedById === currentAdminId && revealed?.attemptId !== latestAttempt?.id ? (
                     <button
                       type="button"
                       onClick={() => setIsRevealNinDialogOpen(true)}
@@ -1245,9 +1244,19 @@ export default function AdminBrandVerificationReviewPage() {
         isDestructive
         isLoading={saving}
         onCancel={() => setIsRevealNinDialogOpen(false)}
-        onConfirm={() => {
-          setIsNinRevealed(true);
-          setIsRevealNinDialogOpen(false);
+        onConfirm={async () => {
+          if (!id || saving) return;
+          setSaving(true);
+          try {
+            const response = await adminBrandsApi.revealVerificationNin(id);
+            const value = unwrapApiResponse<{ nin: string; attemptId: string }>(response.data as never);
+            setRevealed({ ...value, brandId: id });
+          } catch {
+            toast.error('Unable to reveal identity evidence');
+          } finally {
+            setIsRevealNinDialogOpen(false);
+            setSaving(false);
+          }
         }}
       />
     </div>
