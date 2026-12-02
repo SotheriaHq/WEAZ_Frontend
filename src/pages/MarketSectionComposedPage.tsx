@@ -68,7 +68,8 @@ export default function MarketSectionComposedPage() {
   });
 
   const baselineKey = `${viewer}:${sectionKey}`;
-  const [baseline, setBaseline] = useState<{ key: string; options: readonly MarketFacetOption[] } | null>(null);
+  const [baseline, setBaseline] = useState<{ key: string; options: readonly MarketFacetOption[]; resolved: boolean } | null>(null);
+  const sectionBaselineResolved = baseline?.key === baselineKey && baseline.resolved;
   const sectionBaseline = useMemo(
     () => (baseline?.key === baselineKey ? baseline.options : []),
     [baseline, baselineKey],
@@ -76,23 +77,25 @@ export default function MarketSectionComposedPage() {
 
   useEffect(() => {
     if (filtersKey !== '' || !facetsQuery.data?.categories.length) return;
-    setBaseline({ key: baselineKey, options: facetsQuery.data.categories });
+    setBaseline({ key: baselineKey, options: facetsQuery.data.categories, resolved: true });
   }, [baselineKey, facetsQuery.data, filtersKey]);
 
   const baselineFacetsQuery = useQuery({
     queryKey: queryKeys.market.v2SectionFacets(sectionKey, { filters: '', viewer, anonymous }),
     queryFn: ({ signal }) =>
       marketV2Api.getSectionFacets(sectionKey, { filters: EMPTY_MARKET_FILTERS, anonymousSessionId: anonymous }, { signal }),
-    enabled: Boolean(section) && filtersKey !== '' && sectionBaseline.length === 0,
+    enabled: Boolean(section) && filtersKey !== '' && !sectionBaselineResolved,
     retry: retryMarketV2Request,
-    staleTime: FACETS_STALE_TIME_MS,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   useEffect(() => {
-    const categories = baselineFacetsQuery.data?.categories;
-    if (!categories?.length) return;
+    if (!baselineFacetsQuery.data) return;
+    const categories = baselineFacetsQuery.data.categories;
     setBaseline((current) =>
-      current?.key === baselineKey && current.options.length > 0 ? current : { key: baselineKey, options: categories },
+      current?.key === baselineKey && current.resolved ? current : { key: baselineKey, options: categories, resolved: true },
     );
   }, [baselineFacetsQuery.data, baselineKey]);
 

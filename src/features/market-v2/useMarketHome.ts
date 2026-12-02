@@ -90,7 +90,8 @@ export function useMarketHome({
     toListPage: identityPage,
   });
 
-  const [baseline, setBaseline] = useState<{ viewer: string; options: readonly MarketFacetOption[] } | null>(null);
+  const [baseline, setBaseline] = useState<{ viewer: string; options: readonly MarketFacetOption[]; resolved: boolean } | null>(null);
+  const viewerBaselineResolved = baseline?.viewer === viewer && baseline.resolved;
   const viewerBaseline = useMemo(
     () => (baseline?.viewer === viewer ? baseline.options : []),
     [baseline, viewer],
@@ -98,7 +99,7 @@ export function useMarketHome({
 
   useEffect(() => {
     if (filtersKey !== '' || !catalog.facets?.categories.length) return;
-    setBaseline({ viewer, options: catalog.facets.categories });
+    setBaseline({ viewer, options: catalog.facets.categories, resolved: true });
   }, [catalog.facets, filtersKey, viewer]);
 
   // If the shopper landed directly on a filtered URL, fetch unfiltered facets
@@ -107,15 +108,19 @@ export function useMarketHome({
     queryKey: queryKeys.market.v2CatalogFacets({ filters: '', viewer, anonymous }),
     queryFn: ({ signal }) =>
       marketV2Api.getCatalogFacets({ filters: EMPTY_MARKET_FILTERS, anonymousSessionId: anonymous }, { signal }),
-    enabled: enabled && filtersKey !== '' && viewerBaseline.length === 0,
+    enabled: enabled && filtersKey !== '' && !viewerBaselineResolved,
     retry: retryMarketV2Request,
-    staleTime: PAGE_STALE_TIME_MS,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   useEffect(() => {
-    const categories = baselineFacetsQuery.data?.categories;
-    if (!categories?.length) return;
-    setBaseline((current) => (current?.viewer === viewer && current.options.length > 0 ? current : { viewer, options: categories }));
+    if (!baselineFacetsQuery.data) return;
+    const categories = baselineFacetsQuery.data.categories;
+    setBaseline((current) =>
+      current?.viewer === viewer && current.resolved ? current : { viewer, options: categories, resolved: true },
+    );
   }, [baselineFacetsQuery.data, viewer]);
 
   const stableFacets = useMemo(

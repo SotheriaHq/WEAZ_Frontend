@@ -82,6 +82,7 @@ const BASE_FACETS = {
 async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean } = {}) {
   let errorNextCatalog = Boolean(options.catalogErrorOnce);
   const catalogRequests: string[] = [];
+  const facetsRequests: string[] = [];
 
   await page.addInitScript(() => {
     window.localStorage.setItem(
@@ -131,6 +132,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
       });
     }
     if (pathname.endsWith('/market/facets')) {
+      facetsRequests.push(url.search);
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: BASE_FACETS }) });
     }
     if (pathname.endsWith('/market/catalog')) {
@@ -146,23 +148,27 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
       const priceMax = Number(searchParams.get('price.max'));
       const sort = searchParams.get('sort');
 
-      let filtered = [...ITEMS];
+      let nonCategoryFiltered = [...ITEMS];
+      if (colorFilter) {
+        // Simulate empty match when filtering by a narrow color + category or onSale combo
+        nonCategoryFiltered = colorFilter === 'indigo'
+          ? nonCategoryFiltered.filter((item) => item.tags.includes('indigo') || item.tags.includes('adire'))
+          : [];
+      }
+      if (onSale) {
+        nonCategoryFiltered = nonCategoryFiltered.filter((item) => item.availability.isOnSale);
+      }
+      if (Number.isFinite(priceMin) && searchParams.has('price.min')) {
+        nonCategoryFiltered = nonCategoryFiltered.filter((item) => item.price.effectiveAmount >= priceMin);
+      }
+      if (Number.isFinite(priceMax) && searchParams.has('price.max')) {
+        nonCategoryFiltered = nonCategoryFiltered.filter((item) => item.price.effectiveAmount <= priceMax);
+      }
+
+      let filtered = [...nonCategoryFiltered];
       if (categoryFilter) {
         const cats = new Set(categoryFilter.split(','));
         filtered = filtered.filter((item) => cats.has(item.category.id));
-      }
-      if (colorFilter) {
-        // Simulate empty match when filtering by a narrow color + category or onSale combo
-        filtered = colorFilter === 'indigo' ? filtered.filter((item) => item.tags.includes('indigo') || item.tags.includes('adire')) : [];
-      }
-      if (onSale) {
-        filtered = filtered.filter((item) => item.availability.isOnSale);
-      }
-      if (Number.isFinite(priceMin) && searchParams.has('price.min')) {
-        filtered = filtered.filter((item) => item.price.effectiveAmount >= priceMin);
-      }
-      if (Number.isFinite(priceMax) && searchParams.has('price.max')) {
-        filtered = filtered.filter((item) => item.price.effectiveAmount <= priceMax);
       }
       if (sort === 'price_asc') {
         filtered.sort((a, b) => a.price.effectiveAmount - b.price.effectiveAmount);
@@ -170,12 +176,13 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
         filtered.sort((a, b) => b.price.effectiveAmount - a.price.effectiveAmount);
       }
 
-      // Simulate backend omitting 0-count categories (and returning [] when filtered result is empty)
+      // Simulate backend omitting 0-count categories (and returning [] when overall filtered result is empty),
+      // while keeping disjunctive counts for sibling categories when results exist.
       const narrowedCategories =
         filtered.length === 0
           ? []
           : BASE_FACETS.categories.filter(
-              (c) => filtered.some((item) => item.category.id === c.value) || categoryFilter?.includes(c.value),
+              (c) => nonCategoryFiltered.some((item) => item.category.id === c.value) || categoryFilter?.includes(c.value),
             );
 
       return route.fulfill({
@@ -268,7 +275,13 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
     return route.continue();
   });
 
-  return { catalogRequests };
+  return { catalogRequests, facetsRequests };
+}
+
+async function captureEvidence(page: Page, filename: string) {
+  const dir = process.env.MARKET_EVIDENCE_DIR;
+  if (!dir) return;
+  await page.screenshot({ path: `${dir}/${filename}`, fullPage: false });
 }
 
 async function dismissCookieBanner(page: Page) {
@@ -283,7 +296,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await installMarketMocks(page);
+    const { facetsRequests } = await installMarketMocks(page);
 
     await page.goto('/market', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1, name: 'Market' })).toBeVisible({ timeout: 30_000 });
@@ -297,12 +310,15 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await expect(marketHeader.getByRole('combobox')).toHaveCount(0);
     const searchBtn = marketHeader.getByRole('button', { name: 'Search the Market' });
     await expect(searchBtn).toBeVisible();
+    await captureEvidence(page, 'market-header-desktop.png');
 
     // Category selection + deselection and stability when narrowing to 0 results (Dresses + On sale = 0 items)
     const filterAside = page.getByRole('complementary', { name: 'Filters' });
     await expect(filterAside.getByRole('button', { name: /Dresses/i })).toBeVisible();
     await expect(filterAside.getByRole('button', { name: /Outerwear/i })).toBeVisible();
     await expect(filterAside.getByRole('button', { name: /Accessories/i })).toBeVisible();
+    await filterAside.scrollIntoViewIfNeeded();
+    await captureEvidence(page, 'market-category-filters-desktop.png');
 
     await filterAside.getByRole('button', { name: /Dresses/i }).click();
     await filterAside.getByRole('button', { name: /On sale/i }).click();
@@ -313,9 +329,10 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await expect(filterAside.getByRole('button', { name: /Outerwear/i })).toBeVisible();
     await expect(filterAside.getByRole('button', { name: /Accessories/i })).toBeVisible();
 
-    // Clear filters brings back all pieces
+    // Clear filters brings back all pieces; unfiltered Market home must make 0 extra /market/facets calls
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.getByText('Indigo Trench Coat').first()).toBeVisible();
+    expect(facetsRequests).toHaveLength(0);
 
     // Route to dedicated search screen with type=product preserved on search submit
     await searchBtn.click();
@@ -323,6 +340,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
 
     const searchInput = page.locator('main input[role="combobox"]');
     await expect(searchInput).toBeVisible();
+    await captureEvidence(page, 'search-screen-desktop.png');
     const box = await searchInput.boundingBox();
     const paddingLeft = await searchInput.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
     const iconBox = await page.locator('main [role="search"] span[aria-hidden="true"]').first().boundingBox();
@@ -354,6 +372,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Sort by')).toBeVisible();
+    await captureEvidence(page, 'market-sort-filter-tray-mobile.png');
 
     // Apply combined Sort (Price: low to high) + Category (Outerwear + Accessories)
     await dialog.getByRole('button', { name: 'Price: low to high' }).click();
@@ -393,5 +412,28 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await expect(dialog.getByRole('button', { name: /Outerwear/i })).toHaveAttribute('aria-pressed', 'true');
     await expect(dialog.getByLabel(/Min/i)).toHaveValue('25000');
     await dialog.getByRole('button', { name: 'Close filters' }).click();
+  });
+
+  test('Filtered deep-link fetches baseline catalog facets at most once and reuses cached baseline across filter edits', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const { facetsRequests } = await installMarketMocks(page);
+
+    await page.goto(`/market?category=${CAT_DRESSES}&onSale=1`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('No pieces match these filters')).toBeVisible({ timeout: 30_000 });
+    await dismissCookieBanner(page);
+
+    const filterAside = page.getByRole('complementary', { name: 'Filters' });
+    await expect(filterAside.getByRole('button', { name: /Outerwear/i })).toBeVisible();
+    await expect(filterAside.getByRole('button', { name: /Accessories/i })).toBeVisible();
+    expect(facetsRequests).toHaveLength(1);
+
+    // Toggling additional filters must not trigger duplicate /market/facets calls
+    await filterAside.getByRole('button', { name: /On sale/i }).click();
+    await expect(page.getByText('Silk Adire Slip Dress').first()).toBeVisible();
+    await filterAside.getByRole('button', { name: /Outerwear/i }).click();
+    await expect(page.getByText('Indigo Trench Coat').first()).toBeVisible();
+    expect(facetsRequests).toHaveLength(1);
   });
 });

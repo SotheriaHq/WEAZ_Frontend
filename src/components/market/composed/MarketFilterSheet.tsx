@@ -176,6 +176,7 @@ export function MarketFilterSheet({
               type="button"
               variant="secondary"
               size="md"
+              className="shrink-0 whitespace-nowrap"
               disabled={!canClearDraft}
               onClick={() => {
                 setDraft(EMPTY_MARKET_FILTERS);
@@ -190,7 +191,7 @@ export function MarketFilterSheet({
               type="button"
               variant="brand"
               size="md"
-              fullWidth
+              className="min-w-0 flex-1"
               disabled={!priceValid}
               onClick={() => {
                 onApply(draft, draftSort);
