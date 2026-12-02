@@ -93,7 +93,7 @@ export function MarketFilterSheet({
       <div className="fixed inset-0 z-layer-modal flex items-end justify-center sm:items-center">
         <button
           type="button"
-          aria-label="Close filters"
+          aria-label="Dismiss filters"
           tabIndex={-1}
           onClick={onClose}
           className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm dark:bg-black/60"
