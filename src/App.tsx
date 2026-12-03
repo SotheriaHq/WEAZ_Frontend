@@ -1,3 +1,4 @@
+import { InvitedIdentityCheck } from './components/studio/verification/PersonalIdentityCheck';
 import { LegacyStudioBillingRedirect } from './pages/settings/LegacyStudioBillingRedirect';
 import { SubscriptionNotice } from '@/components/custom-orders/SubscriptionNotice';
 
@@ -497,6 +498,7 @@ const LegacyProfileDesignEditRedirect: React.FC = () => {
 // Every tab here is account data, so a guest would only see failing requests.
 // Guests change cookie choices from the sign-in and sign-up pages.
 const accountSettingsRoutes = [
+  { path: 'verification/applicant/:brandId', element: <RequireAuthenticated><InvitedIdentityCheck/></RequireAuthenticated> },
   { path: 'settings', element: <RequireAuthenticated><SettingsHome /></RequireAuthenticated> },
   { path: 'settings/collections', element: <RequireAuthenticated><CollectionsSettings /></RequireAuthenticated> },
   { path: 'settings/mfa-recovery', element: <RequireAuthenticated>{withRouteFallback(<MfaRecoveryPage />)}</RequireAuthenticated> },

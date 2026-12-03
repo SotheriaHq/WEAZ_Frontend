@@ -280,6 +280,8 @@ export const adminBrandsApi = {
     apiClient.get<{ reasons: VerificationReason[] }>('/admin/brands/verification-rejection-reasons'),
   getVerificationDetails: (id: string) =>
     apiClient.get<AdminVerificationDetails>(`/admin/brands/${id}/verification`),
+  revealVerificationNin: (id: string) =>
+    apiClient.post<{ nin: string; attemptId: string }>(`/admin/brands/${id}/verification/reveal-nin`),
   claimVerification: (id: string, expectedUpdatedAt?: string) =>
     apiClient.patch(`/admin/brands/${id}/verification/claim`, { expectedUpdatedAt }),
   releaseVerification: (id: string, expectedUpdatedAt?: string) =>

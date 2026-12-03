@@ -1,3 +1,4 @@
+import PersonalIdentityCheck from '@/components/studio/verification/PersonalIdentityCheck';
 import { useQueryClient } from '@tanstack/react-query';
 import { getActiveBrandId } from '@/lib/brandAccess';
 import { useVerificationWizardResource, verificationWizardKey } from '@/hooks/useVerificationWizardResource';
@@ -952,6 +953,7 @@ function VerificationWizardContent() {
                     </div>
 
                     <div className="grid gap-6 sm:grid-cols-2">
+                      <PersonalIdentityCheck key={status?.brandId} brandId={status?.brandId}/>
                       <Input
                         label="Legal First Name *"
                         placeholder="e.g. Jane"
