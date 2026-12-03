@@ -731,12 +731,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   useEffect(() => {
     paymentInitIdempotencyKeyRef.current = null;
     paymentInitIdempotencySessionRef.current = null;
-  }, [activePaymentData, address, cart.items, paymentMethod]);
+  }, [activePaymentData, address, cart.items, payableCustomBagItems, paymentMethod]);
 
   useEffect(() => {
     setCardValidationSession(null);
     clearCheckoutProgress();
-  }, [activePaymentData, address, clearCheckoutProgress, paymentMethod]);
+  }, [activePaymentData, address, cart.items, clearCheckoutProgress, payableCustomBagItems, paymentMethod]);
 
   const currentAddressDraft = useMemo<SavedDeliveryAddress>(
     () => ({
@@ -1329,6 +1329,11 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       await launchInitializedPayment(unifiedPaymentInit);
       return;
     } catch (error: any) {
+      if (error?.response?.status === 409) {
+        paymentInitIdempotencyKeyRef.current = null;
+        paymentInitIdempotencySessionRef.current = null;
+        setCardValidationSession(null);
+      }
       setCheckoutProgressStage('FAILED');
       setCheckoutProgressMessage('Checkout could not be completed. Review the payment state and retry.');
       toast.error(error?.response?.data?.message || error?.message || 'Checkout failed. Please try again.');
