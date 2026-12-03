@@ -1,3 +1,4 @@
+import IdentityReviewHistory from '@/components/admin/IdentityReviewHistory';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -645,6 +646,7 @@ export default function AdminBrandVerificationReviewPage() {
         ) : null}
       </section>
 
+      {assignment.isMine && <IdentityReviewHistory key={id} brandId={id}/>}
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="min-w-0 space-y-6">
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

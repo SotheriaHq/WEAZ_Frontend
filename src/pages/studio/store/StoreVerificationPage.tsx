@@ -1,3 +1,4 @@
+import PersonalIdentityCheck from '@/components/studio/verification/PersonalIdentityCheck';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -316,6 +317,7 @@ export default function StoreVerificationPage() {
 
   return (
     <div className="space-y-8 bg-surface min-h-screen">
+      <PersonalIdentityCheck key={status?.brandId} brandId={status?.brandId}/>
       {/* Navigation Breadcrumb */}
       <div className="flex items-center gap-3">
         <button
