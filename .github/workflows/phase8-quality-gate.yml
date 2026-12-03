@@ -79,4 +79,4 @@ jobs:
       - name: ARU custom icon architecture & unit tests
         run: |
           node scripts/test-aru-icon-architecture.cjs
-          npx vitest run --maxWorkers=3 src/components/icons/__tests__/aruIcons.test.tsx
+          npx vitest run --maxWorkers=3 src/components/icons/__tests__/aruIcons.test.tsx src/components/brand/__tests__/phase5Badges.test.tsx
