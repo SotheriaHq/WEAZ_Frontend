@@ -8,6 +8,7 @@ import { CommentsApi } from '@/api/CommentsApi';
 import { OfflineComments } from '@/lib/offlineComments';
 import CommentItem from '@/components/comments/CommentItem';
 import CommentInput from '@/components/ui/CommentInput';
+import { AruIcon } from '@/components/icons/AruIcon';
 import {
   fetchCommentRepliesQuery,
   fetchUnifiedCollectionCommentsQuery,
@@ -340,7 +341,9 @@ const DesignCommentsPanel: React.FC<Props> = ({
           ))}
           {!items.length && !busy && (
             <div className="flex min-h-[160px] flex-col items-center justify-center px-5 text-center">
-              <div className="mb-2 text-2xl opacity-70" aria-hidden="true">💬</div>
+              <div className="mb-2 inline-flex items-center justify-center opacity-85" aria-hidden="true">
+                <AruIcon name="comments-chat" size={32} />
+              </div>
               <div className="text-sm font-semibold text-slate-800 dark:text-white">No comments yet</div>
               <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Start the conversation below.</div>
             </div>

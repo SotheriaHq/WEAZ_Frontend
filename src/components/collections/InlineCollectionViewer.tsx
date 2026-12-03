@@ -14,7 +14,6 @@ import UnifiedCollectionComments from '@/components/collections/UnifiedCollectio
 import Dropdown from '@/components/Dropdown';
 import UpdatePriceTagsModal from '@/components/collections/UpdatePriceTagsModal';
 import DiscountSaleModal from '@/components/collections/DiscountSaleModal';
-import { MessageCircle } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { FrostedButton } from '@/components/ui/FrostedButton';
 import { addToCart, openCartDrawer } from '@/features/cartSlice';
@@ -26,7 +25,7 @@ import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOr
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useBagging } from '@/hooks/useBagging';
 import { BagItButton } from '@/components/commerce/ProductTile';
-import { BAG_IT_EMOJI } from '@/constants/bagging';
+import { AruIcon } from '@/components/icons/AruIcon';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import {
   fetchActiveCustomOrderConfigurationQuery,
@@ -825,8 +824,9 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                 disabled={openingCustomComposer}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 transition hover:from-purple-700 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {/* The one bag mark used on every Bag It control. */}
-                <span className="wiez-bag-it-chip" aria-hidden="true">{BAG_IT_EMOJI}</span>
+                <span className="wiez-bag-it-chip" aria-hidden="true">
+                  <AruIcon name="bag-it" size={16} active theme="light" />
+                </span>
                 {openingCustomComposer ? 'Loading...' : 'Bag this design'}
               </button>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
@@ -838,7 +838,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
           {/* Comments Section */}
           <div className="wiez-lg-surface wiez-lg-regular rounded-2xl p-3 lg:h-[420px] overflow-hidden flex flex-col">
             <div className="flex items-center gap-2 pb-3 border-b border-gray-200/50 dark:border-gray-700/50">
-              <MessageCircle className="w-4 h-4 text-gray-700 dark:text-gray-300" />
+              <AruIcon name="comments-chat" size={18} />
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Comments ({unifiedCommentsCount})</h3>
             </div>
             <div className="flex-1 mt-2">

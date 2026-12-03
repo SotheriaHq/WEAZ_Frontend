@@ -1,6 +1,7 @@
 import React from 'react';
-import { Link2, ShoppingCart, Trash2, MessageCircle, Eye, Heart } from 'lucide-react';
+import { ShoppingCart, Trash2, Eye, Heart } from 'lucide-react';
 import TagChip from '@/components/ui/Tag';
+import { AruIcon } from '@/components/icons/AruIcon';
 
 interface CollectionMetadataProps {
   title: string;
@@ -191,13 +192,13 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
                     : 'text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400'
                 }`}
               >
-                <Link2 className="w-4 h-4" />
+                <AruIcon name="threads" size={16} active={isThreaded} />
                 <span className="font-semibold">{stats.threads}</span>
               </button>
             )}
             {typeof stats?.comments === 'number' && (
               <div className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
-                <MessageCircle className="w-4 h-4" />
+                <AruIcon name="comments-chat" size={16} />
                 <span className="font-semibold">{stats.comments}</span>
               </div>
             )}

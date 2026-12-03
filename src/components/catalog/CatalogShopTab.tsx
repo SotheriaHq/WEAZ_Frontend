@@ -1,8 +1,5 @@
 import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef } from 'react';
-import {
-  Bookmark,
-  PanelLeftClose,
-} from 'lucide-react';
+import { PanelLeftClose } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { apiClient } from '@/api/httpClient';
@@ -17,7 +14,7 @@ import { unwrapApiResponse } from '@/types/auth';
 import { brandApi } from '@/api/BrandApi';
 import type { CollectionDto } from '@/types/profile';
 import SearchField from '@/components/SearchField';
-import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { searchIconDef } from '@/components/icons/definitions/search';
 import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 import InlineProductDetail from './InlineProductDetail';
@@ -129,10 +126,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
           type="button"
           onClick={(event) => onToggleSave(event, collection.id, isSaved)}
           disabled={saveBusy}
-          className="absolute top-3 right-3 z-10 rounded-full bg-black/55 p-2 text-white shadow-md transition hover:bg-black/70 disabled:opacity-60"
+          className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage absolute top-3 right-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full text-white shadow-md transition hover:scale-105 disabled:opacity-60"
           aria-label={isSaved ? 'Unsave collection' : 'Save collection'}
         >
-          <Bookmark className={`h-4 w-4 ${isSaved ? 'fill-white' : ''}`} />
+          <AruIcon name="clip" size={18} active={isSaved} theme="dark" />
         </button>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent p-4">
           <div className="line-clamp-1 text-sm font-semibold text-white">{title}</div>

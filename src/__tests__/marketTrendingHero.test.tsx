@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import MarketTrendingHero from '@/components/market/MarketTrendingHero';
-import { CLIP_EMOJI } from '@/constants/clipping';
 
 /**
  * The promises the Market hero makes.
@@ -108,9 +107,10 @@ describe('the market trending hero', () => {
 
     // A heart is a like — a public opinion. Clipping is private and practical.
     expect(screen.queryByText('❤️')).not.toBeInTheDocument();
-    expect(screen.getByText(CLIP_EMOJI)).toBeInTheDocument();
+    const clipBtn = screen.getByRole('button', { name: /clip/i });
+    expect(clipBtn.querySelector('svg[data-aru-icon="clip"]')).not.toBeNull();
 
-    await user.click(screen.getByRole('button', { name: /clip/i }));
+    await user.click(clipBtn);
     expect(toggleClip).toHaveBeenCalledWith({
       targetType: 'PRODUCT',
       targetId: 'p1',
