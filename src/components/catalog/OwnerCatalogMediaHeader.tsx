@@ -33,6 +33,7 @@ type OwnerHeaderProfileBase = {
   verificationBadgeVisible?: boolean;
   isVerifiedBrand?: boolean;
   verifiedExplanationUrl?: string;
+  storeStatus?: string | null;
   tags?: string[];
   description?: string;
   isOwner: true;
@@ -47,6 +48,7 @@ type OwnerHeaderProfileBase = {
 interface OwnerCatalogMediaHeaderProps {
   profile: OwnerHeaderProfileBase;
   isStoreOpen?: boolean;
+  storeStatus?: string | null;
   onEditProfile?: () => void;
   onShareProfile?: () => void;
   onShowQrCode?: () => void;
@@ -67,7 +69,8 @@ const mapUploadedMedia = (uploaded: any, fallbackFileName: string) => ({
 
 const OwnerCatalogMediaHeaderComponent: React.FC<OwnerCatalogMediaHeaderProps> = ({
   profile,
-  isStoreOpen = false,
+  isStoreOpen,
+  storeStatus,
   onEditProfile,
   onShareProfile,
   onShowQrCode,
@@ -475,6 +478,7 @@ const OwnerCatalogMediaHeaderComponent: React.FC<OwnerCatalogMediaHeaderProps> =
       <ProfileHeader
         profile={headerProfile}
         isStoreOpen={isStoreOpen}
+        storeStatus={storeStatus}
         canEdit
         onEditProfile={onEditProfile}
         onShareProfile={onShareProfile}

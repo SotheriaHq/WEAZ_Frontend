@@ -7,6 +7,7 @@ import { ordersIconDef } from '@/components/icons/definitions/orders';
 import { searchIconDef } from '@/components/icons/definitions/search';
 import { marketIconDef } from '@/components/icons/definitions/market';
 import { bagIconDef } from '@/components/icons/definitions/bag';
+import { storeClosedIconDef } from '@/components/icons/definitions/store-closed';
 
 export type EmptyStateType = 
   | 'no-products'           // Brand has no products yet
@@ -81,7 +82,7 @@ const EMPTY_STATES: Record<EmptyStateType, {
     actionLabel: 'Continue store setup',
   },
   'store-not-open-yet': {
-    icon: <AruIconGlyph def={marketIconDef} size={46} />,
+    icon: <AruIconGlyph def={storeClosedIconDef} size={46} />,
     emoji: '⏳',
     title: 'Store not open yet',
     description: 'This store is still being set up. Check back soon for new arrivals.',

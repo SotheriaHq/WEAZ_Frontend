@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import Modal from '@/components/ui/Modal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import AdminInsightPanel from '@/components/admin/AdminInsightPanel';
+import { StoreStatusBadge } from '@/components/brand/StoreStatusBadge';
 import { adminUsersApi, adminBrandsApi } from '@/api/AdminApi';
 import type { AdminUser, AdminBrand, AdminBrandOverview } from '@/types/admin';
 import { unwrapApiResponse } from '@/types/auth';
@@ -882,9 +883,13 @@ const AccountManageModal: React.FC<Props> = ({
                       {verificationMeta.emoji} {verificationMeta.label}
                     </span>
                   )}
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isStoreOpen ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200'}`}>
-                    {isStoreOpen ? '🟢 Store open' : '🔴 Store closed'}
-                  </span>
+                  <StoreStatusBadge
+                    isStoreOpen={Boolean(isStoreOpen)}
+                    size={14}
+                    showLabel
+                    fullText
+                    className="text-[10px] font-bold"
+                  />
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">

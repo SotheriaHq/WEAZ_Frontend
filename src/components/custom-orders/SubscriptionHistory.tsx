@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { brandSubscriptionApi } from '@/api/BrandSubscriptionApi';
 import { queueTierName } from './CustomOrderQueue';
+import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
 
 export function SubscriptionHistory({ brandId }: { brandId: string }) {
   const [kind, setKind] = useState<'BILLING' | 'SUBSCRIPTIONS'>('BILLING');
@@ -65,8 +66,9 @@ export function SubscriptionHistory({ brandId }: { brandId: string }) {
             key={item.id}
             className="space-y-1 border-b border-slate-200 py-4 dark:border-slate-800"
           >
-            <p className="font-semibold">
-              {queueTierName(item.tierKey || '')} · {item.status}
+            <p className="font-semibold flex items-center gap-2">
+              <SubscriptionTierBadge tierKey={item.tierKey || ''} variant="icon" size={18} />
+              <span>{queueTierName(item.tierKey || '')} · {item.status}</span>
             </p>
             <p>
               {new Intl.NumberFormat('en-NG', {
