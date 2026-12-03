@@ -8,6 +8,9 @@ import BrandWordmark from '@/components/brand/BrandWordmark';
 import CountBadge from '@/components/navigation/CountBadge';
 import { RUNWAY_CHIPS_HEIGHT_PX } from '@/components/navigation/navbarChrome';
 import { liquidGlassClasses } from '@/components/ui/LiquidGlass';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { menuIconDef } from '@/components/icons/definitions/menu';
+import { searchIconDef } from '@/components/icons/definitions/search';
 
 /**
  * The only chrome on the phone Runway besides the category chips.
@@ -143,8 +146,8 @@ const RunwayStageChrome: React.FC = () => {
               (U+2630) before — a CJK trigram whose weight and baseline are
               whatever the system font decides, so it sat differently on every
               device and matched nothing else in the product. */}
-          <span aria-hidden="true" className="text-lg leading-none">
-            🍔
+          <span aria-hidden="true" className="inline-flex items-center leading-none">
+            <AruIconGlyph def={menuIconDef} size={18} theme="dark" />
           </span>
           {/*
             The mark AND the word. It rendered the word alone on width grounds,
@@ -189,8 +192,8 @@ const RunwayStageChrome: React.FC = () => {
         })}
         aria-label="Search"
       >
-        <span aria-hidden="true" className="text-base leading-none">
-          🔍
+        <span aria-hidden="true" className="inline-flex items-center leading-none">
+          <AruIconGlyph def={searchIconDef} size={18} theme="dark" />
         </span>
         </button>
       </div>

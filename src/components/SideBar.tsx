@@ -8,9 +8,22 @@ import { hasActiveBrandMembership } from '@/lib/brandAccess';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import IslandBottomNav from '@/components/navigation/IslandBottomNav';
 import { useMessagingUnreadCount } from '@/hooks/useMessagingUnreadCount';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { runwayIconDef } from '@/components/icons/definitions/runway';
+import { marketIconDef } from '@/components/icons/definitions/market';
+import { subscriptionsIconDef } from '@/components/icons/definitions/subscriptions';
+import { commentsChatIconDef } from '@/components/icons/definitions/comments-chat';
+import { chartsIconDef } from '@/components/icons/definitions/charts';
+import { analyticsIconDef } from '@/components/icons/definitions/analytics';
+import { protectionIconDef } from '@/components/icons/definitions/protection';
+import { meIconDef } from '@/components/icons/definitions/me';
+import { settingsIconDef } from '@/components/icons/definitions/settings';
+import { menuIconDef } from '@/components/icons/definitions/menu';
+import type { AruIconDefinition } from '@/components/icons/aruIconTypes';
 
 interface SidebarLinkProps {
-  emoji: string;
+  emoji: React.ReactNode;
+  iconDef?: AruIconDefinition;
   label: string;
   active?: boolean;
   onClick?: () => void;
@@ -27,6 +40,7 @@ interface SidebarProps {
 
 const SidebarLink: React.FC<SidebarLinkProps> = ({
   emoji,
+  iconDef,
   label,
   active = false,
   onClick,
@@ -36,6 +50,7 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
 }) => {
   const isSelected = active && !disabled;
   const showBadge = badge > 0 && !disabled;
+  const glyph = iconDef ? <AruIconGlyph def={iconDef} size={20} active={isSelected} /> : emoji;
 
   if (isRail) {
     return (
@@ -58,8 +73,8 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
               : label
         }
       >
-        <span className="relative text-xl">
-          {emoji}
+        <span className="relative inline-flex items-center justify-center text-xl leading-none">
+          {glyph}
           {showBadge && (
             <span
               aria-hidden="true"
@@ -98,7 +113,7 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
       }`}
       title={disabled ? `${label} (locked until store setup is complete)` : isRail ? label : undefined}
     >
-      <span className="w-6 shrink-0 text-center text-xl">{emoji}</span>
+      <span className="inline-flex w-6 shrink-0 items-center justify-center text-center text-xl">{glyph}</span>
       <span className="flex-1 truncate text-[17px] font-medium">{label}</span>
       {showBadge && (
         <span className="ml-auto min-w-[20px] rounded-full bg-fuchsia-600 px-1.5 text-center text-[11px] font-bold leading-5 text-white">
@@ -150,12 +165,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
   const mainLinks = [
     {
       emoji: '👗',
+      iconDef: runwayIconDef,
       label: 'Runway',
       path: '/runway',
       active: location.pathname === '/' || location.pathname === '/runway',
     },
     {
       emoji: '🛍️',
+      iconDef: marketIconDef,
       label: 'Market',
       path: '/market',
       active:
@@ -165,6 +182,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
     },
     {
       emoji: '📺',
+      iconDef: subscriptionsIconDef,
       label: 'Subscriptions',
       path: '/subscriptions',
       active: location.pathname === '/subscriptions',
@@ -178,6 +196,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
       ? [
           {
             emoji: '💬',
+            iconDef: commentsChatIconDef,
             label: 'Messages',
             path: '/messages',
             active: location.pathname === '/messages' || location.pathname.startsWith('/studio/messages'),
@@ -188,6 +207,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
       : []),
     {
       emoji: '📏',
+      iconDef: chartsIconDef,
       label: 'Size Charts',
       path: '/size-charts',
       active: location.pathname === '/size-charts',
@@ -216,19 +236,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
   ];
 
   const exploreLinks = [
-    { emoji: '📈', label: 'Trending', path: '/trending', active: location.pathname === '/trending' },
+    { emoji: '📈', iconDef: analyticsIconDef, label: 'Trending', path: '/trending', active: location.pathname === '/trending' },
   ];
 
   const mobileDockLinks = [
-    /*
-      Every main link reaches the dock; the island decides how many get a chip.
-
-      This used to be `slice(0, 4)`, which silently dropped whatever came fifth
-      — Size Charts for a signed-in reader, since Messages is only in this list
-      when there is a user to read them. The island now measures its own row and
-      folds whatever will not fit into its More sheet, so truncating the list
-      here only hides links the dock could have shown.
-    */
     ...mainLinks.map((link) =>
       // Dock chips are ~60px wide — "Subscriptions" clips to "Subscri…";
       // show the short label on the phone dock only.
@@ -236,6 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
     ),
     {
       emoji: isAdminConsoleUser ? '🛡️' : '👤',
+      iconDef: isAdminConsoleUser ? protectionIconDef : meIconDef,
       label: isAdminConsoleUser ? 'Admin' : 'Profile',
       path: isAdminConsoleUser ? '/admin' : '/profile',
       active: isAdminConsoleUser ? location.pathname.startsWith('/admin') : isProfileRoute,
@@ -249,7 +261,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
           key: link.path,
           label: link.label,
           path: link.path,
-          emoji: link.emoji,
+          icon: <AruIconGlyph def={link.iconDef} size={20} active={Boolean(link.active && !link.disabled)} />,
           active: link.active,
           disabled: link.disabled,
           badge: (link as { badge?: number }).badge,
@@ -266,6 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
           <SidebarLink
             key={link.path}
             emoji={link.emoji}
+            iconDef={link.iconDef}
             label={link.label}
             active={link.active}
             disabled={link.disabled}
@@ -308,6 +321,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
               <SidebarLink
                 key={link.path}
                 emoji={link.emoji}
+                iconDef={link.iconDef}
                 label={link.label}
                 active={link.active}
                 onClick={() => handleLinkClick(link.path)}
@@ -322,6 +336,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
             <div className="space-y-1 mb-3">
               <SidebarLink
                 emoji="⚙️"
+                iconDef={settingsIconDef}
                 label="Settings"
                 active={location.pathname.startsWith('/settings')}
                 onClick={() => handleLinkClick('/settings')}
@@ -354,9 +369,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
         <div className="h-16 shrink-0 px-4 sm:px-5 flex items-center justify-start">
           <button
             onClick={() => dispatch(toggleSidebar())}
+            aria-label="Toggle sidebar"
             className="inline-flex h-9 w-9 items-center justify-center mr-1 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 transition-colors"
           >
-            <span className="text-xl">🍔</span>
+            <AruIconGlyph def={menuIconDef} size={20} active={isSidebarOpen} />
           </button>
           <div className="flex items-center cursor-pointer" onClick={() => handleLinkClick('/')}>
             <BrandWordmark

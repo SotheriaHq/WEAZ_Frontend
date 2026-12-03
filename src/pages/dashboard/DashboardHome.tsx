@@ -12,6 +12,10 @@ import { DraftExpiryStats as DraftExpiryStatsComponent } from '@/components/coll
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import useCachedResource from '@/hooks/useCachedResource';
 import { buildDesignRoute } from '@/utils/catalogRoutes';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { financeIconDef } from '@/components/icons/definitions/finance';
+import { ordersIconDef } from '@/components/icons/definitions/orders';
+import { analyticsIconDef } from '@/components/icons/definitions/analytics';
 
 /** Keep an Action Required link inside Studio rather than the buyer surfaces. */
 const normalizeBrandDashboardRoute = (route?: string | null) => {
@@ -183,7 +187,7 @@ const DashboardHome: React.FC = () => {
           <MetricCard
             title="Total Revenue"
             value={formatCurrency(kpis.totalRevenue || 0)}
-            marker="💰"
+            marker={<AruIconGlyph def={financeIconDef} size={18} active />}
             markerClassName="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
             trend="+12%"
             trendUp
@@ -192,7 +196,7 @@ const DashboardHome: React.FC = () => {
           <MetricCard
             title="Orders"
             value={(kpis.totalOrders || 0).toString()}
-            marker="📦"
+            marker={<AruIconGlyph def={ordersIconDef} size={18} active />}
             markerClassName="bg-blue-500/20 text-blue-700 dark:text-blue-300"
             subtitle="Avg. 5.2/day"
             shadeClass="wiez-shade-2"
@@ -200,7 +204,7 @@ const DashboardHome: React.FC = () => {
           <MetricCard
             title="Conversion Rate"
             value={`${kpis.conversionRate || 0}%`}
-            marker="📈"
+            marker={<AruIconGlyph def={analyticsIconDef} size={18} active />}
             markerClassName="bg-violet-500/20 text-violet-700 dark:text-violet-300"
             trend="-0.4%"
             trendUp={false}
@@ -403,7 +407,7 @@ const DashboardHome: React.FC = () => {
 const MetricCard: React.FC<{
   title: string;
   value: string;
-  marker: string;
+  marker: React.ReactNode;
   markerClassName: string;
   trend?: string;
   trendUp?: boolean;

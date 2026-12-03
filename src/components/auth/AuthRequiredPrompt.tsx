@@ -1,10 +1,11 @@
 import React, { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, LogIn, UserPlus, ShoppingBag, Heart, Sparkles, Lock } from 'lucide-react';
+import { X, LogIn, UserPlus, Heart, Sparkles, Lock } from 'lucide-react';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { MY_BAG_EMOJI } from '@/constants/bagging';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { bagIconDef } from '@/components/icons/definitions/bag';
 
 interface AuthRequiredPromptProps {
   /** Whether the prompt is visible */
@@ -47,10 +48,10 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
   // Feature-specific content
   const featureContent: Record<string, { icon: React.ReactNode; title: string; description: string; emoji: string }> = {
     cart: {
-      icon: <ShoppingBag className="w-8 h-8" />,
+      icon: <AruIconGlyph def={bagIconDef} size={32} active />,
       title: 'Sign in to view your bag',
       description: 'Create an account or sign in to save items, track orders, and enjoy a personalized shopping experience.',
-      emoji: MY_BAG_EMOJI,
+      emoji: '',
     },
     wishlist: {
       icon: <Heart className="w-8 h-8" />,

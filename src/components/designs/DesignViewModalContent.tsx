@@ -28,6 +28,9 @@ import {
   ownsDesignBrand,
   runDesignBagFlow,
 } from '@/features/bagging/designBagActions';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { inboxIconDef } from '@/components/icons/definitions/inbox';
+import { marketIconDef } from '@/components/icons/definitions/market';
 import {
   BRAND_BAG_BLOCKED_MESSAGE,
   isBrandAccountBlockedFromBagging,
@@ -1007,7 +1010,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                           aria-expanded={messageOpen}
                           className={`${mobileActionBtn} disabled:opacity-50`}
                         >
-                          <span aria-hidden="true">✉️</span>
+                          <span aria-hidden="true" className="inline-flex items-center">
+                            <AruIconGlyph def={inboxIconDef} size={16} />
+                          </span>
                           Message
                         </button>
                         <button type="button" onClick={handleShare} className={mobileActionBtn}>
@@ -1023,7 +1028,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                           />
                         ) : null}
                         <button type="button" onClick={handleOpenBrandCatalog} className={mobileActionBtn}>
-                          <span aria-hidden="true">🏬</span>
+                          <span aria-hidden="true" className="inline-flex items-center">
+                            <AruIconGlyph def={marketIconDef} size={16} />
+                          </span>
                           Store
                         </button>
                       </div>
@@ -1460,7 +1467,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   >
                     {/* ✉️ is direct message. 💬 is comments, and the two must not
                         swap — the app settled that split deliberately. */}
-                    <span aria-hidden="true" className="text-base leading-none">✉️</span>
+                    <span aria-hidden="true" className="inline-flex items-center leading-none">
+                      <AruIconGlyph def={inboxIconDef} size={17} />
+                    </span>
                     <span className={ACTION_TILE_LABEL_CLASS}>Message</span>
                   </button>
                   <button
@@ -1487,7 +1496,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     onClick={handleOpenBrandCatalog}
                     className={`${ACTION_TILE_CLASS} ${ACTION_TILE_NEUTRAL_CLASS}`}
                   >
-                    <span aria-hidden="true" className="text-base leading-none">🏬</span>
+                    <span aria-hidden="true" className="inline-flex items-center leading-none">
+                      <AruIconGlyph def={marketIconDef} size={17} />
+                    </span>
                     <span className={ACTION_TILE_LABEL_CLASS}>Store</span>
                   </button>
                 </div>

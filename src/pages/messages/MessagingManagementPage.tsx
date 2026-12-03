@@ -23,6 +23,8 @@ import { useRealtime } from '@/realtime/RealtimeProvider';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import MessageBubble, { formatDate } from '@/components/messaging/MessageBubble';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { menuIconDef } from '@/components/icons/definitions/menu';
 import ComposeArea, { type ReplyTo } from '@/components/messaging/ComposeArea';
 import ChatContactSidebar from '@/components/messaging/ChatContactSidebar';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
@@ -2295,7 +2297,9 @@ const MessagingManagementPage: React.FC = () => {
                   className="rounded-lg px-2.5 py-1.5 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5 xl:hidden"
                   title="Conversation details"
                 >
-                  <span aria-hidden="true" className="text-base">☰</span>
+                  <span aria-hidden="true" className="inline-flex items-center">
+                    <AruIconGlyph def={menuIconDef} size={18} active={showContactDetails} />
+                  </span>
                 </button>
               </div>
             </div>
