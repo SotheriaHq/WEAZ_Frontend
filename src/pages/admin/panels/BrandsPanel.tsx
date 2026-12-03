@@ -10,6 +10,8 @@ import FilterDropdown from '@/components/ui/FilterDropdown';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { generateUserUid } from '@/utils/userUid';
+import { AruIcon } from '@/components/icons/AruIcon';
+import { StoreStatusBadge } from '@/components/brand/StoreStatusBadge';
 import AccountManageModal, { BRAND_MANAGE_PARAM } from '../modals/AccountManageModal';
 
 /**
@@ -55,19 +57,23 @@ const SORT_OPTIONS: Array<{ value: SortBy; label: string }> = [
  * because that combination is exactly the case that had admins believing an
  * approval had silently failed.
  */
-const verificationState = (brand: AdminBrand): { label: string; tone: string; hint: string } => {
+const verificationState = (
+  brand: AdminBrand,
+): { label: string; tone: string; hint: string; approved: boolean } => {
   const status = String(brand.verificationStatus ?? 'NOT_SUBMITTED').toUpperCase();
   if (status === 'APPROVED') {
     return brand.isStoreOpen
       ? {
-          label: '✅ Verified',
+          label: 'Verified',
           tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200',
           hint: 'Approved and showing the verified badge.',
+          approved: true,
         }
       : {
-          label: '✅ Verified · store closed',
+          label: 'Verified · store closed',
           tone: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200',
           hint: 'Approved, but the badge is hidden because the store is closed.',
+          approved: true,
         };
   }
   if (status === 'IN_REVIEW') {
@@ -75,6 +81,7 @@ const verificationState = (brand: AdminBrand): { label: string; tone: string; hi
       label: 'Under review',
       tone: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200',
       hint: 'An admin is reviewing this submission.',
+      approved: false,
     };
   }
   if (status === 'PENDING') {
@@ -82,6 +89,7 @@ const verificationState = (brand: AdminBrand): { label: string; tone: string; hi
       label: 'Awaiting review',
       tone: 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200',
       hint: 'Submitted and waiting to be claimed.',
+      approved: false,
     };
   }
   if (status === 'ADDITIONAL_INFO_REQUESTED') {
@@ -89,6 +97,7 @@ const verificationState = (brand: AdminBrand): { label: string; tone: string; hi
       label: 'Awaiting brand',
       tone: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200',
       hint: 'More information was requested from the brand.',
+      approved: false,
     };
   }
   if (status === 'REJECTED') {
@@ -96,6 +105,7 @@ const verificationState = (brand: AdminBrand): { label: string; tone: string; hi
       label: 'Rejected',
       tone: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200',
       hint: 'Verification was rejected.',
+      approved: false,
     };
   }
   if (status === 'CANCELLED') {
@@ -103,12 +113,14 @@ const verificationState = (brand: AdminBrand): { label: string; tone: string; hi
       label: 'Cancelled',
       tone: 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300',
       hint: 'The brand cancelled its own submission.',
+      approved: false,
     };
   }
   return {
     label: 'Not verified',
     tone: 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300',
     hint: 'This brand has never applied for verification.',
+    approved: false,
   };
 };
 
@@ -398,16 +410,17 @@ const BrandsPanel: React.FC = () => {
                       <td className="px-3 py-3 text-gray-700 dark:text-gray-200">{getOwnerName(brand)}</td>
                       <td className="px-3 py-3 text-gray-600 dark:text-gray-300">{brand.owner?.email ?? '—'}</td>
                       <td className="px-3 py-3">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${brand.isStoreOpen ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200'}`}>
-                          <span>{brand.isStoreOpen ? '🟢' : '🔴'}</span>{brand.isStoreOpen ? 'Open' : 'Closed'}
-                        </span>
+                        <StoreStatusBadge isStoreOpen={Boolean(brand.isStoreOpen)} size={14} showLabel />
                       </td>
                       <td className="px-3 py-3">
                         <span
-                          className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${verificationState(brand).tone}`}
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${verificationState(brand).tone}`}
                           title={verificationState(brand).hint}
                         >
-                          {verificationState(brand).label}
+                          {verificationState(brand).approved ? (
+                            <AruIcon name="verification-seal" size={14} active={Boolean(brand.isStoreOpen)} />
+                          ) : null}
+                          <span>{verificationState(brand).label}</span>
                         </span>
                       </td>
                       <td className="px-3 py-3">
@@ -469,11 +482,17 @@ const BrandsPanel: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${brand.isStoreOpen ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200'}`}>
-                      {brand.isStoreOpen ? '🟢 Open' : '🔴 Closed'}
-                    </span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${verification.tone}`} title={verification.hint}>
-                      {verification.label}
+                    <StoreStatusBadge
+                      isStoreOpen={Boolean(brand.isStoreOpen)}
+                      size={14}
+                      showLabel
+                      className="text-[10px] font-bold"
+                    />
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${verification.tone}`} title={verification.hint}>
+                      {verification.approved ? (
+                        <AruIcon name="verification-seal" size={13} active={Boolean(brand.isStoreOpen)} />
+                      ) : null}
+                      <span>{verification.label}</span>
                     </span>
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${ownerStatus === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200' : ownerStatus === 'SUSPENDED' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200' : ownerStatus === 'DEACTIVATED' ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200' : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300'}`}>
                       {ownerStatus === 'UNKNOWN' ? 'Unknown' : ownerStatus}

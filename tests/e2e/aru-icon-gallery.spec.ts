@@ -169,6 +169,58 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
     await expect(threadsDemo).toContainText('Threaded · 19');
   });
 
+  test('verifies Phase 5 verification seal, store open/closed/limited & tier badges showcase across light/dark', async ({ page }) => {
+    test.setTimeout(60000);
+    await page.addInitScript(() => {
+      localStorage.setItem('wiez-theme', 'light');
+    });
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/__preview/aru-icons', { waitUntil: 'domcontentloaded' });
+    const showcase = page.getByTestId('phase5-badges-showcase');
+    await expect(showcase).toBeVisible({ timeout: 25000 });
+    await dismissOverlays(page);
+
+    // Explicitly marked simulated state & default Verified + Open + ARU state
+    await expect(showcase.getByText('Simulated Preview State', { exact: true })).toBeVisible();
+    const simHeader = page.getByTestId('p5-brand-sim-header');
+    await expect(simHeader.locator('svg[data-aru-icon="verification-seal"]')).toBeVisible();
+    await expect(showcase.locator('svg[data-aru-icon="store-open"]').first()).toBeVisible();
+    await expect(showcase.locator('svg[data-aru-icon="store-closed"]').first()).toBeVisible();
+    await expect(showcase.locator('svg[data-aru-icon="store-limited"]').first()).toBeVisible();
+    await expect(showcase.locator('svg[data-aru-icon="creative-free"]').first()).toBeVisible();
+    await expect(showcase.locator('svg[data-aru-icon="aso-oke"]').first()).toBeVisible();
+    await expect(showcase.locator('svg[data-aru-icon="aru"]').first()).toBeVisible();
+    await expect(showcase.locator('svg[data-aru-icon="igwe"]').first()).toBeVisible();
+
+    // Interactive state switches: Unverified hides verification seal in simulation header; store switches OPEN -> CLOSED -> LIMITED
+    await page.getByTestId('p5-toggle-verified').click();
+    await expect(simHeader.locator('svg[data-aru-icon="verification-seal"]')).toHaveCount(0);
+    await page.getByTestId('p5-toggle-verified').click();
+    await expect(simHeader.locator('svg[data-aru-icon="verification-seal"]')).toHaveCount(1);
+
+    await page.getByTestId('p5-store-closed').click();
+    await expect(simHeader.locator('[data-store-status="CLOSED"] svg[data-aru-icon="store-closed"]')).toBeVisible();
+    await page.getByTestId('p5-store-pending_verification').click();
+    await expect(simHeader.locator('[data-store-status="LIMITED"] svg[data-aru-icon="store-limited"]')).toBeVisible();
+    await page.getByTestId('p5-store-open').click();
+
+    await page.getByTestId('p5-tier-igwe').click();
+    await expect(simHeader.locator('[data-tier-key="IGWE"] svg[data-aru-icon="igwe"]')).toBeVisible();
+    await page.getByTestId('p5-tier-unknown').click();
+    await expect(simHeader.locator('svg[data-aru-icon="igwe"]')).toHaveCount(0);
+
+    const shotDir = process.env.CAPTURE_ARU_SCREENSHOTS_DIR;
+    if (shotDir) {
+      await showcase.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${shotDir}/p5-gallery-badges-light.png` });
+      await page.getByTestId('gallery-theme-dark').click();
+      await expect(page.locator('html')).toHaveClass(/dark/);
+      await page.screenshot({ path: `${shotDir}/p5-gallery-badges-dark.png` });
+      await page.getByTestId('gallery-theme-light').click();
+    }
+  });
+
   test('renders real IslandBottomNav over scrolling content and opens More sheet in Studio preset on mobile', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('wiez-theme', 'light');

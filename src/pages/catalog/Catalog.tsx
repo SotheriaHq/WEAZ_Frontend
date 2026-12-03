@@ -2188,12 +2188,14 @@ const ProfilePage: React.FC = () => {
       isVerifiedBrand: Boolean(displayData.isVerifiedBrand),
       verifiedExplanationUrl:
         displayData.verifiedExplanationUrl ?? '/help/verified-badge',
+      storeStatus: brandProfile?.storeStatus ?? null,
       isOwner: true as const,
       profileVisibility: 'UNLOCKED' as const,
       profilePhotoViewState: brandProfile?.profilePhotoViewState ?? null,
     }),
     [
       brandProfile?.profilePhotoViewState,
+      brandProfile?.storeStatus,
       displayData.brandName,
       displayData.hashtags,
       displayData.description,
@@ -2224,6 +2226,7 @@ const ProfilePage: React.FC = () => {
       isVerifiedBrand: Boolean(viewDisplayData.isVerifiedBrand),
       verifiedExplanationUrl:
         viewDisplayData.verifiedExplanationUrl ?? '/help/verified-badge',
+      storeStatus: visitorProfile?.storeStatus ?? null,
       isOwner: false,
       profileVisibility: 'UNLOCKED' as const,
       profilePhotoViewState: visitorProfile?.profilePhotoViewState ?? null,
@@ -2231,6 +2234,7 @@ const ProfilePage: React.FC = () => {
     [
       routeBrandId,
       visitorProfile?.profilePhotoViewState,
+      visitorProfile?.storeStatus,
       viewDisplayData.bannerImage,
       viewDisplayData.brandName,
       viewDisplayData.hashtags,
@@ -2429,7 +2433,8 @@ const ProfilePage: React.FC = () => {
       {isOwner ? (
         <OwnerCatalogMediaHeader
           profile={ownerHeaderProfile}
-          isStoreOpen={viewIsStoreOpen}
+          isStoreOpen={storeStatus ? viewIsStoreOpen : undefined}
+          storeStatus={brandProfile?.storeStatus ?? null}
           onEditProfile={handleOpenHeaderQuickEdit}
           onShareProfile={handleShareProfile}
           onShowQrCode={() => setIsBrandQrOpen(true)}
@@ -2441,7 +2446,8 @@ const ProfilePage: React.FC = () => {
       ) : (
         <ProfileHeader
           profile={visitorHeaderProfile}
-          isStoreOpen={viewIsStoreOpen}
+          isStoreOpen={visitorProfile ? viewIsStoreOpen : undefined}
+          storeStatus={visitorProfile?.storeStatus ?? null}
           onViewAvatar={handleViewVisitorAvatar}
           onShareProfile={handleShareProfile}
           onShowQrCode={() => setIsBrandQrOpen(true)}

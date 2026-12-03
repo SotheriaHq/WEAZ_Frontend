@@ -9,10 +9,8 @@ import type { RootState } from '@/store';
 import { setUser } from '@/features/userSlice';
 import { brandApi } from '@/api/BrandApi';
 import VerificationHistoryPanel from '@/components/studio/verification/VerificationHistoryPanel';
-import {
-  getVerificationCallToAction,
-  verificationStatusLabel,
-} from '@/components/studio/verification/verificationShared';
+import { getVerificationCallToAction, verificationStatusLabel } from '@/components/studio/verification/verificationShared';
+import { AruIcon } from '@/components/icons/AruIcon';
 import type { VerificationInfoItem, VerificationStatusResponse } from '@/types/verification';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import VisitSchedulePanel from '@/components/studio/verification/VisitSchedulePanel';
@@ -556,9 +554,13 @@ export default function StoreVerificationPage() {
             
             {/* Prominent badge display */}
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/40 bg-surface-container-low p-6 text-center">
-              <span className="text-4xl mb-2">
-                {status?.badgeState.isVerifiedBrand ? '🛡️' : '⚠️'}
-              </span>
+              <div className="mb-2 flex items-center justify-center">
+                <AruIcon
+                  name="verification-seal"
+                  size={36}
+                  active={Boolean(status?.badgeState.isVerifiedBrand)}
+                />
+              </div>
               <h3 className={`text-lg font-extrabold ${
                 status?.badgeState.isVerifiedBrand 
                   ? 'text-emerald-700 dark:text-emerald-300' 

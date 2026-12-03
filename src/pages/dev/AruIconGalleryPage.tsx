@@ -9,6 +9,9 @@ import { ARU_ICON_ALIASES, ARU_ICON_LIST } from '@/components/icons/aruIconRegis
 import type { AruIconCategory, AruIconDefinition, IconThemeMode } from '@/components/icons/aruIconTypes';
 import { IslandBottomNav, type IslandBottomNavItem } from '@/components/navigation/IslandBottomNav';
 import BrandWordmark from '@/components/brand/BrandWordmark';
+import VerifiedBrandBadge from '@/components/brand/VerifiedBrandBadge';
+import StoreStatusBadge, { type StoreStatusInput } from '@/components/brand/StoreStatusBadge';
+import SubscriptionTierBadge from '@/components/brand/SubscriptionTierBadge';
 import { useTheme } from '@/context/ThemeContext';
 import { runwayIconDef } from '@/components/icons/definitions/runway';
 import { marketIconDef } from '@/components/icons/definitions/market';
@@ -219,6 +222,9 @@ export default function AruIconGalleryPage() {
   const [p4Clipped, setP4Clipped] = useState(false);
   const [p4CommentsOpen, setP4CommentsOpen] = useState(false);
   const [p4BagStatus, setP4BagStatus] = useState<BagPulseStatus>('not_bagged');
+  const [p5Verified, setP5Verified] = useState(true);
+  const [p5StoreStatus, setP5StoreStatus] = useState<StoreStatusInput>('OPEN');
+  const [p5TierKey, setP5TierKey] = useState<string>('ARU');
   const p4ClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const p4CommentsMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
 
@@ -303,15 +309,15 @@ export default function AruIconGalleryPage() {
         <header className="surface-card rounded-3xl border border-theme p-6 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-purple-700 dark:text-purple-300">
-                Phase 3 · Authoritative 40-Icon Handover Review
-              </p>
-              <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[color:var(--wiez-text-primary)]">
-                Universal ARU Custom Icon Gallery ({ARU_ICON_LIST.length} Canonical Designs)
-              </h1>
-              <p className="mt-2 max-w-3xl text-sm text-[color:var(--wiez-text-secondary)]">
-                Reconciled 160 / 160 against <code className="font-mono font-semibold">ARU_Complete_40_Icon_Handover.zip</code> with zero duplicated geometry across states and shared Web &amp; Native Mobile tokens. Phase 3 integrates Shopper, Utility, Studio navigation, and static Finance controls; Phase 4 engagement/animations and Phase 5 verification/membership badges remain deferred in register.
-              </p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-purple-700 dark:text-purple-300">
+              Phases 3–5 · Authoritative 40-Icon Handover &amp; Trust System
+            </p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[color:var(--wiez-text-primary)]">
+              Universal ARU Custom Icon Gallery ({ARU_ICON_LIST.length} Canonical Designs)
+            </h1>
+            <p className="mt-2 max-w-3xl text-sm text-[color:var(--wiez-text-secondary)]">
+              Reconciled 160 / 160 against <code className="font-mono font-semibold">ARU_Complete_40_Icon_Handover.zip</code> with zero duplicated geometry across states and shared Web &amp; Native Mobile tokens. Includes Shopper, Utility, Studio, Finance, Phase 4 Engagement/Motion, and Phase 5 Verification, Store Availability &amp; Membership Tier Badges.
+            </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -699,6 +705,145 @@ export default function AruIconGalleryPage() {
                 <CustomOrderIndicator pointsCount={6} size="md" />
                 <span>Custom Available</span>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Phase 5 Badges, Verification, Store Availability & Membership Tiers Showcase */}
+        <section className="space-y-4" data-testid="phase5-badges-showcase">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-extrabold text-[color:var(--wiez-text-primary)]">
+                3C. Phase 5 Verification, Store Availability &amp; Membership Tiers
+              </h2>
+              <p className="text-sm text-[color:var(--wiez-text-secondary)]">
+                Simulated Preview State — validates independent separation between authoritative brand verification, storefront availability (<code className="font-mono">store-open</code> / <code className="font-mono">store-closed</code> / <code className="font-mono">store-limited</code>), and subscription tiers (<code className="font-mono">creative-free</code> / <code className="font-mono">aso-oke</code> / <code className="font-mono">aru</code> / <code className="font-mono">igwe</code>), distinct from ARU brand wordmark identity.
+              </p>
+            </div>
+            <span className="rounded-full bg-amber-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+              Simulated Preview State
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {/* Interactive Combined Header Simulation */}
+            <div className="surface-card space-y-4 rounded-2xl border border-theme p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                  Interactive Brand Header Simulation
+                </p>
+                <div
+                  data-testid="p5-brand-sim-header"
+                  className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-100/80 p-3 dark:bg-slate-900/70"
+                >
+                  <BrandWordmark showName logoSize={22} />
+                  <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Lagos Atelier
+                  </span>
+                  {p5Verified ? (
+                    <VerifiedBrandBadge linkTo={null} size={23} />
+                  ) : null}
+                  <StoreStatusBadge storeStatus={p5StoreStatus} size={23} />
+                  <SubscriptionTierBadge tierKey={p5TierKey} variant="icon" size={22} />
+                </div>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-[color:var(--wiez-text-secondary)]">Verification:</span>
+                  <button
+                    type="button"
+                    data-testid="p5-toggle-verified"
+                    onClick={() => setP5Verified((v) => !v)}
+                    className={`rounded-lg px-2.5 py-1 font-bold transition ${
+                      p5Verified
+                        ? 'bg-purple-600 text-white'
+                        : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {p5Verified ? 'Verified: ON' : 'Unverified (Hidden)'}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-[color:var(--wiez-text-secondary)]">Storefront:</span>
+                  {(['OPEN', 'CLOSED', 'PENDING_VERIFICATION'] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      data-testid={`p5-store-${status.toLowerCase()}`}
+                      onClick={() => setP5StoreStatus(status)}
+                      className={`rounded-lg px-2 py-1 font-bold transition ${
+                        p5StoreStatus === status
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {status === 'PENDING_VERIFICATION' ? 'LIMITED' : status}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-[color:var(--wiez-text-secondary)]">Tier:</span>
+                  {(['CREATIVE_FREE', 'THREAD', 'ASO_OKE', 'ARU', 'IGWE', 'UNKNOWN'] as const).map((tk) => (
+                    <button
+                      key={tk}
+                      type="button"
+                      data-testid={`p5-tier-${tk.toLowerCase()}`}
+                      onClick={() => setP5TierKey(tk)}
+                      className={`rounded-lg px-2 py-1 font-bold transition ${
+                        p5TierKey === tk
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {tk}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Store Availability + Verification Reference Matrix */}
+            <div className="surface-card space-y-3 rounded-2xl border border-theme p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                Verification &amp; Store Availability States
+              </p>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-100/70 px-3 py-2 dark:bg-slate-900/60">
+                  <span className="text-xs font-semibold">Verified Brand (≥ 20px floor)</span>
+                  <VerifiedBrandBadge linkTo={null} size={16} />
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-100/70 px-3 py-2 dark:bg-slate-900/60">
+                  <span className="text-xs font-semibold">Store Open</span>
+                  <StoreStatusBadge storeStatus="OPEN" showLabel fullText size={16} />
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-100/70 px-3 py-2 dark:bg-slate-900/60">
+                  <span className="text-xs font-semibold">Store Closed</span>
+                  <StoreStatusBadge storeStatus="CLOSED" showLabel fullText size={16} />
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-100/70 px-3 py-2 dark:bg-slate-900/60">
+                  <span className="text-xs font-semibold">Store Limited / Pending</span>
+                  <StoreStatusBadge storeStatus="PENDING_VERIFICATION" showLabel fullText size={16} />
+                </div>
+              </div>
+            </div>
+
+            {/* Membership Tiers Reference + Safe Fallback */}
+            <div className="surface-card space-y-3 rounded-2xl border border-theme p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                Membership Tiers &amp; Fallback Matrix
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <SubscriptionTierBadge tierKey="CREATIVE_FREE" size={18} labelOverride="Creative Free" />
+                <SubscriptionTierBadge tierKey="ASO_OKE" size={18} labelOverride="Aso-oke" />
+                <SubscriptionTierBadge tierKey="ARU" size={18} labelOverride="Aru (Popular)" />
+                <SubscriptionTierBadge tierKey="IGWE" size={18} labelOverride="Igwe (Couture)" />
+                <SubscriptionTierBadge tierKey="THREAD" size={18} labelOverride="Thread (No Tier Icon)" />
+                <SubscriptionTierBadge tierKey="LEGACY_UNKNOWN" size={18} labelOverride="Legacy Fallback" />
+              </div>
+              <p className="text-[11px] text-[color:var(--wiez-text-secondary)]">
+                Unmapped, legacy, or entry tiers fall back gracefully without showing the wrong tier badge or implying brand verification.
+              </p>
             </div>
           </div>
         </section>

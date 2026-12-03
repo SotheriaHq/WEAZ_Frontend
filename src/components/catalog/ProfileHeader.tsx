@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
 import Tag from '@/components/ui/Tag';
 import FitText from '@/components/ui/FitText';
 import { getTagColor } from '@/utils/tagColors';
@@ -9,6 +8,9 @@ import ImageWithFallback from '../ImageWithFallback';
 import ThreadActivityIndicator from '../ui/ThreadActivityIndicator';
 import { patchButtonColorClasses } from '@/lib/patchPresentation';
 import type { ProfilePhotoViewState } from '@/types/profilePhoto';
+import VerifiedBrandBadge from '@/components/brand/VerifiedBrandBadge';
+import StoreStatusBadge, { type StoreStatusInput } from '@/components/brand/StoreStatusBadge';
+import SubscriptionTierBadge from '@/components/brand/SubscriptionTierBadge';
 
 interface ProfileHeaderProps {
   profile: {
@@ -25,6 +27,8 @@ interface ProfileHeaderProps {
     verificationBadgeVisible?: boolean;
     isVerifiedBrand?: boolean;
     verifiedExplanationUrl?: string;
+    storeStatus?: StoreStatusInput;
+    tierKey?: string | null;
     tags?: string[];
     description?: string;
     isOwner: boolean;
@@ -47,6 +51,7 @@ interface ProfileHeaderProps {
   onShareProfile?: () => void;
   onShowQrCode?: () => void;
   isStoreOpen?: boolean;
+  storeStatus?: StoreStatusInput;
 }
 
 const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
@@ -66,9 +71,9 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
   onEditProfile,
   onShareProfile,
   onShowQrCode,
-  isStoreOpen = false,
+  isStoreOpen,
+  storeStatus,
 }) => {
-  const location = useLocation();
   const hasBannerImage = showBanner && Boolean(profile.bannerImage || profile.bannerImageFileId);
   const profileName = `${profile.firstName} ${profile.lastName}`.trim();
   const bannerLabel = (profile.username ? `@${profile.username}` : profileName).trim() || 'Your Profile';
@@ -238,86 +243,28 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 minPx={12}
                 className="font-semibold italic tracking-[0.08em] leading-tight"
               />
-              {/* Positive-state badges only; NEVER an unverified badge.
-                  All three are SEALS, distinguished by colour + mark:
-                  Purple = verified · Gold = subscribed · Green = open store. */}
+              {/* Positive verification badge only; NEVER an unverified badge.
+                  Storefront availability distinguishes OPEN, CLOSED, and LIMITED. */}
               <span className="inline-flex flex-shrink-0 items-center gap-1 align-middle not-italic">
-              {/* A seal, not a link. This pointed at `/help/subscribed`, which
-                  is not a route — every press on a subscribed brand's badge
-                  landed on the 404 page. The verified seal beside it has a real
-                  explainer page and keeps its link; this one has nothing to
-                  explain, so it is simply the mark. */}
-              {(profile as any).isSubscribed ? (
-                <span
-                  title="Subscribed"
-                  aria-label="Subscribed"
-                  role="img"
-                  className="inline-flex items-center"
-                >
-                  <svg className="w-[23px] h-[23px] flex-shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.99-3.818-3.99-.48 0-.941.1-1.356.278C14.774 2.525 13.5 1.5 12 1.5s-2.774 1.025-3.416 2.288C8.17 3.6 7.708 3.5 7.23 3.5 5.12 3.5 3.41 5.28 3.41 7.49c0 .495.084.965.238 1.4-1.273.65-2.148 2.02-2.148 3.6 0 1.58.875 2.95 2.148 3.6-.154.435-.238.905-.238 1.4 0 2.21 1.71 3.99 3.818 3.99.48 0 .941-.1 1.356-.278C9.226 21.475 10.5 22.5 12 22.5s2.774-1.025 3.416-2.288c.415.178.876.278 1.356.278 2.108 0 3.818-1.78 3.818-3.99 0-.495-.084-.965-.238-1.4 1.273-.65 2.148-2.02 2.148-3.6z" fill="var(--brand-accent, #d4af37)" />
-                    <path d="M9.7 16.1l-3.2-3.2 1.4-1.4 1.8 1.8 5.8-5.8 1.4 1.4-7.2 7.2z" fill="#0d0d0d" />
-                  </svg>
-                </span>
+              {typeof (profile as { tierKey?: string | null }).tierKey === 'string' &&
+              (profile as { tierKey?: string | null }).tierKey ? (
+                <SubscriptionTierBadge
+                  tierKey={(profile as { tierKey?: string | null }).tierKey}
+                  variant="icon"
+                  size={23}
+                />
               ) : null}
               {profile.verificationBadgeVisible ? (
-                <Link
-                  to={profile.verifiedExplanationUrl || '/help/verified-badge'}
-                  state={{
-                    from:
-                      `${location.pathname}${location.search}${location.hash}` ||
-                      '/studio/store',
-                  }}
-                  title="Verified brand"
-                  className="inline-flex items-center"
-                >
-                  <svg className="w-[23px] h-[23px] flex-shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.99-3.818-3.99-.48 0-.941.1-1.356.278C14.774 2.525 13.5 1.5 12 1.5s-2.774 1.025-3.416 2.288C8.17 3.6 7.708 3.5 7.23 3.5 5.12 3.5 3.41 5.28 3.41 7.49c0 .495.084.965.238 1.4-1.273.65-2.148 2.02-2.148 3.6 0 1.58.875 2.95 2.148 3.6-.154.435-.238.905-.238 1.4 0 2.21 1.71 3.99 3.818 3.99.48 0 .941-.1 1.356-.278C9.226 21.475 10.5 22.5 12 22.5s2.774-1.025 3.416-2.288c.415.178.876.278 1.356.278 2.108 0 3.818-1.78 3.818-3.99 0-.495-.084-.965-.238-1.4 1.273-.65 2.148-2.02 2.148-3.6z" fill="var(--brand-primary, #9333ea)" />
-                    <path d="M9.7 16.1l-3.2-3.2 1.4-1.4 1.8 1.8 5.8-5.8 1.4 1.4-7.2 7.2z" fill="white" />
-                  </svg>
-                </Link>
+                <VerifiedBrandBadge
+                  linkTo={profile.verifiedExplanationUrl || '/help/verified-badge'}
+                  size={23}
+                />
               ) : null}
-              {isStoreOpen ? (
-                /* Same scalloped seal as verified and subscribed — badges are
-                   seals, without exception.
-                   What changed is what is INSIDE it. This carried a 9px 🏪
-                   emoji on a grey seal: at that size the emoji is an
-                   indistinct smudge, and grey reads as "inactive", which is
-                   the opposite of what an open store means. The mark is now a
-                   drawn storefront — awning, door, windows — at full seal
-                   scale like the other two checkmarks, on emerald so the three
-                   seals are told apart by colour at a glance:
-                   purple = verified · gold = subscribed · green = open store. */
-                <span
-                  title="Store open — this brand is taking orders"
-                  aria-label="Store open"
-                  className="relative inline-flex h-[23px] w-[23px] flex-shrink-0 items-center justify-center align-middle not-italic"
-                >
-                  <svg
-                    className="absolute inset-0 h-full w-full drop-shadow-sm"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    aria-hidden="true"
-                  >
-                    <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.99-3.818-3.99-.48 0-.941.1-1.356.278C14.774 2.525 13.5 1.5 12 1.5s-2.774 1.025-3.416 2.288C8.17 3.6 7.708 3.5 7.23 3.5 5.12 3.5 3.41 5.28 3.41 7.49c0 .495.084.965.238 1.4-1.273.65-2.148 2.02-2.148 3.6 0 1.58.875 2.95 2.148 3.6-.154.435-.238.905-.238 1.4 0 2.21 1.71 3.99 3.818 3.99.48 0 .941-.1 1.356-.278C9.226 21.475 10.5 22.5 12 22.5s2.774-1.025 3.416-2.288c.415.178.876.278 1.356.278 2.108 0 3.818-1.78 3.818-3.99 0-.495-.084-.965-.238-1.4 1.273-.65 2.148-2.02 2.148-3.6z" fill="#059669" />
-                    {/* Storefront: awning, fascia, doorway. Drawn rather than
-                        typeset so it stays crisp at 23px. */}
-                    <path
-                      d="M7 8.4h10l.9 2.1a1.55 1.55 0 0 1-2.95.75 1.55 1.55 0 0 1-2.95 0 1.55 1.55 0 0 1-2.95 0 1.55 1.55 0 0 1-2.95-.75L7 8.4z"
-                      fill="#ffffff"
-                    />
-                    <path
-                      d="M8 12.4v4.2h8v-4.2"
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path d="M10.6 16.6v-2.5h2.8v2.5z" fill="#059669" />
-                  </svg>
-                </span>
-              ) : null}
+              <StoreStatusBadge
+                storeStatus={profile.storeStatus ?? storeStatus}
+                isStoreOpen={isStoreOpen}
+                size={23}
+              />
               </span>
             </h1>
             {/* LOCATION + @username + tags — public identity (visitors + owners). */}
