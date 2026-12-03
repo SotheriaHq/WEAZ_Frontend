@@ -9,7 +9,9 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
 import { SavedTab } from './tabs/SavedTab';
-import { CLIP_EMOJI, CLIPS_TAB_LABEL } from '@/constants/clipping';
+import { CLIPS_TAB_LABEL } from '@/constants/clipping';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
+import { chartsIconDef } from '@/components/icons/definitions/charts';
 import { PatchesTab } from './tabs/PatchesTab';
 import { OrdersPanel, type OrdersPanelSelection } from './tabs/OrdersPanel';
 import { apiClient } from '@/api/httpClient';
@@ -1316,7 +1318,7 @@ export const EndUserProfile: React.FC = () => {
     },
     {
       key: 'fits',
-      icon: sizeFitProfile?.isUpdateDue ? '⚠️' : '📐',
+      icon: sizeFitProfile?.isUpdateDue ? '⚠️' : <AruIconGlyph def={chartsIconDef} size={18} active />,
       label: sizeFitProfile?.isUpdateDue ? 'Update Fittings' : 'My Fits',
       onClick: () => setIsSizeFitOpen(true),
       pulse: sizeFitProfile?.isUpdateDue,
@@ -1335,10 +1337,10 @@ export const EndUserProfile: React.FC = () => {
     },
   ];
 
-  const TAB_ICONS: Record<string, string> = {
-    [CLIPS_TAB_LABEL]: CLIP_EMOJI,
-    Patches: '🪡',
-    Orders: '📦',
+  const TAB_ICONS: Record<string, React.ReactNode> = {
+    [CLIPS_TAB_LABEL]: <AruIcon name="clip" size={16} active={activeTab === CLIPS_TAB_LABEL} />,
+    Patches: <AruIcon name="threads" size={16} active={activeTab === 'Patches'} />,
+    Orders: <AruIcon name="orders" size={16} active={activeTab === 'Orders'} />,
   };
 
   return (
@@ -1560,9 +1562,12 @@ export const EndUserProfile: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsSizeFitOpen(true)}
-                      className="rounded-md px-1 text-[11px] font-bold uppercase tracking-wide text-gray-500 transition hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] dark:text-gray-400 dark:hover:text-indigo-300"
+                      className="inline-flex items-center gap-1 rounded-md px-1 text-[11px] font-bold uppercase tracking-wide text-gray-500 transition hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] dark:text-gray-400 dark:hover:text-indigo-300"
                     >
-                      <span aria-hidden="true">📏</span> Sizes &amp; fittings
+                      <span aria-hidden="true" className="inline-flex items-center">
+                        <AruIconGlyph def={chartsIconDef} size={14} />
+                      </span>{' '}
+                      Sizes &amp; fittings
                     </button>
                   </div>
                 </div>
@@ -1696,8 +1701,8 @@ export const EndUserProfile: React.FC = () => {
               onClick={() => setIsSizeFitOpen(true)}
               className="mt-3 flex w-full items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-left transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] dark:border-amber-400/30 dark:bg-amber-500/[0.08] dark:hover:bg-amber-500/[0.12]"
             >
-              <span aria-hidden="true" className="mt-0.5 shrink-0 text-base leading-none">
-                📏
+              <span aria-hidden="true" className="mt-0.5 inline-flex shrink-0 items-center leading-none">
+                <AruIconGlyph def={chartsIconDef} size={17} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-bold text-amber-900 dark:text-amber-200">

@@ -34,6 +34,7 @@ import { SubscriptionPaymentMethods } from '@/components/custom-orders/Subscript
 import Button from '@/components/ui/Button';
 import { planNotice } from '@/lib/subscriptionPlanNotice';
 import { PlanNoticeBanner } from '@/components/custom-orders/PlanNoticeBanner';
+import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
 
 const money =(amount: number) =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(
@@ -518,8 +519,13 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                       {subscription.status}
                     </span>
                   </div>
-                  <SettingsSectionHeading className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
-                    {queueTierName(subscription.tierKey)} Plan
+                  <SettingsSectionHeading className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
+                    <SubscriptionTierBadge
+                      tierKey={subscription.tierKey}
+                      variant="icon"
+                      size={26}
+                    />
+                    <span>{queueTierName(subscription.tierKey)} Plan</span>
                   </SettingsSectionHeading>
                 </div>
                 <div className="text-left sm:text-right">
@@ -606,17 +612,19 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
             <div className="wiez-card-base wiez-shade-9 rounded-3xl p-5 sm:p-7 space-y-5 border-0" data-settings-section>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                       Current Atelier Mode
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      ACTIVE FREE TIER
-                    </span>
+                    <SubscriptionTierBadge
+                      tierKey="CREATIVE_FREE"
+                      size={16}
+                      labelOverride="ACTIVE FREE TIER"
+                    />
                   </div>
-                  <SettingsSectionHeading className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
-                    ARU Creative Free Plan
+                  <SettingsSectionHeading className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
+                    <SubscriptionTierBadge tierKey="CREATIVE_FREE" variant="icon" size={26} />
+                    <span>ARU Creative Free Plan</span>
                   </SettingsSectionHeading>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     Essential creative pipeline for independent designers & ateliers.
@@ -734,30 +742,36 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                   >
                     <div className="space-y-4">
                       {/* Top Badges */}
-                      <div className="flex items-center justify-between gap-2 min-h-[24px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 min-h-[24px]">
+                        <SubscriptionTierBadge
+                          tierKey={tier.tierKey}
+                          size={16}
+                          labelOverride={
+                            isCurrent
+                              ? 'CURRENT PLAN'
+                              : isAru
+                                ? 'POPULAR'
+                                : isIgwe
+                                  ? 'COUTURE'
+                                  : undefined
+                          }
+                        />
                         {isCurrent ? (
                           <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                            ✓ CURRENT PLAN
+                            ✓ ACTIVE
                           </span>
-                        ) : isAru ? (
-                          <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300">
-                            ⭐ POPULAR
-                          </span>
-                        ) : isIgwe ? (
-                          <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                            👑 COUTURE
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
-                            ESSENTIAL
-                          </span>
-                        )}
+                        ) : null}
                       </div>
 
                       {/* Title & Price */}
                       <div>
-                        <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                          {tier.label ?? tier.tierKey}
+                        <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                          <SubscriptionTierBadge
+                            tierKey={tier.tierKey}
+                            variant="icon"
+                            size={20}
+                          />
+                          <span>{tier.label ?? tier.tierKey}</span>
                         </h3>
                         <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
                           <span className="text-2xl font-black bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 dark:from-purple-400 dark:via-indigo-400 dark:to-pink-400 bg-clip-text text-transparent">

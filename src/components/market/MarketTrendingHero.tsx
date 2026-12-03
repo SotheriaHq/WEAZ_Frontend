@@ -3,7 +3,9 @@ import { AnimatePresence, LazyMotion, domAnimation } from 'framer-motion';
 import * as motion from 'framer-motion/m';
 
 import ImageWithFallback from '@/components/ImageWithFallback';
-import { CLIP_EMOJI, clipActionLabel } from '@/constants/clipping';
+import { AruIcon } from '@/components/icons/AruIcon';
+import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
+import { clipActionLabel } from '@/constants/clipping';
 import { useClipTarget } from '@/features/clipping/useClipTarget';
 import { useSavedStatusQuery } from '@/query/queries';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
@@ -85,12 +87,14 @@ const ClipButton: React.FC<{ product: StoreProduct }> = ({ product }) => {
   const { toggleClip } = useClipTarget();
   const statusQuery = useSavedStatusQuery('PRODUCT', product.id);
   const clipped = statusQuery.data === true;
+  const clipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
 
   return (
     <button
       type="button"
       onClick={(event) => {
         event.stopPropagation();
+        clipMotion.trigger();
         void toggleClip({ targetType: 'PRODUCT', targetId: product.id, clipped });
       }}
       aria-pressed={clipped}
@@ -100,7 +104,9 @@ const ClipButton: React.FC<{ product: StoreProduct }> = ({ product }) => {
         clipped ? 'wiez-lg-active' : ''
       }`}
     >
-      <span aria-hidden="true">{CLIP_EMOJI}</span>
+      <span ref={clipMotion.ref} className="aru-motion-wrap" aria-hidden="true">
+        <AruIcon name="clip" size={18} active={clipped} />
+      </span>
     </button>
   );
 };

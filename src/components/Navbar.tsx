@@ -38,7 +38,16 @@ import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 const NotificationsDropdown = React.lazy(() => import('@/components/notifications/NotificationsDropdown'));
 import CountBadge from '@/components/navigation/CountBadge';
 import { useImmersiveNavHidden } from '@/components/navigation/navbarChrome';
-import { MY_BAG_EMOJI, MY_BAG_LABEL } from '@/constants/bagging';
+import { MY_BAG_LABEL } from '@/constants/bagging';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { dashboardIconDef } from '@/components/icons/definitions/dashboard';
+import { meIconDef } from '@/components/icons/definitions/me';
+import { settingsIconDef } from '@/components/icons/definitions/settings';
+import { ordersIconDef } from '@/components/icons/definitions/orders';
+import { reviewsIconDef } from '@/components/icons/definitions/reviews';
+import { menuIconDef } from '@/components/icons/definitions/menu';
+import { searchIconDef } from '@/components/icons/definitions/search';
+import { bagIconDef } from '@/components/icons/definitions/bag';
 import {
   Dropdown as SharedDropdown,
   DropdownDivider,
@@ -303,7 +312,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
           {showStudioMenuEntry ? (
             <DropdownItem
-              leftIcon="📊"
+              leftIcon={<AruIconGlyph def={dashboardIconDef} size={18} />}
               onClick={() => {
                 navigate('/studio');
                 setShowProfileMenu(false);
@@ -313,16 +322,6 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </DropdownItem>
           ) : null}
 
-          {/*
-            Notifications belongs in this menu in BOTH contexts.
-
-            In Studio (`profileMenuContext="studio"`) and on the Catalogue this
-            menu is the only account surface a brand sees, and it had no
-            notifications entry — so a brand working through their catalogue or
-            studio had no indication that an admin had asked for changes. The
-            count is the live Redux value, the same one the bell badge reads, so
-            the two can never disagree.
-          */}
           <DropdownItem
             leftIcon="🔔"
             meta={unreadCount > 0 ? <CountBadge count={unreadCount} placement="inline" /> : null}
@@ -335,7 +334,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           </DropdownItem>
 
           <DropdownItem
-            leftIcon="👤"
+            leftIcon={<AruIconGlyph def={meIconDef} size={18} />}
             onClick={() => {
               navigate(profileHomeRoute);
               setShowProfileMenu(false);
@@ -345,7 +344,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           </DropdownItem>
 
           <DropdownItem
-            leftIcon="⚙️"
+            leftIcon={<AruIconGlyph def={settingsIconDef} size={18} />}
             onClick={() => {
               navigate('/settings');
               setShowProfileMenu(false);
@@ -392,7 +391,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
           {!hasBrandAccess ? (
             <DropdownItem
-              leftIcon="📦"
+              leftIcon={<AruIconGlyph def={ordersIconDef} size={18} />}
               onClick={() => {
                 navigate('/profile?tab=orders');
                 setShowProfileMenu(false);
@@ -403,7 +402,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           ) : null}
 
           <DropdownItem
-            leftIcon="⭐"
+            leftIcon={<AruIconGlyph def={reviewsIconDef} size={18} />}
             onClick={() => {
               navigate('/account/reviews');
               setShowProfileMenu(false);
@@ -475,7 +474,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               className="mr-1 inline-flex h-10 w-10 items-center justify-center rounded-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)]"
               aria-label="Toggle sidebar"
             >
-              <span className="text-xl">🍔</span>
+              <AruIconGlyph def={menuIconDef} size={20} active={isSidebarOpen} />
             </button>
           ) : null}
 
@@ -518,7 +517,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               aria-label="Open search"
               onClick={() => navigate('/search')}
             >
-              <span aria-hidden="true" className="text-lg text-theme-secondary">🔎</span>
+              <span aria-hidden="true" className="inline-flex items-center text-theme-secondary">
+                <AruIconGlyph def={searchIconDef} size={19} />
+              </span>
             </button>
           ) : null}
 
@@ -544,7 +545,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               className="relative hidden h-10 w-10 items-center justify-center rounded-xl text-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)] sm:flex"
               aria-label={MY_BAG_LABEL}
             >
-              <span aria-hidden="true" className="text-xl">{MY_BAG_EMOJI}</span>
+              <span aria-hidden="true" className="inline-flex items-center">
+                <AruIconGlyph def={bagIconDef} size={20} active={isCartOpen} />
+              </span>
               {cartQuantity > 0 ? (
                 <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-xs font-bold text-[color:var(--brand-primary)]">
                   {cartQuantity > 99 ? '99+' : cartQuantity}

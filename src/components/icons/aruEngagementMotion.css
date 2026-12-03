@@ -1,0 +1,81 @@
+/**
+ * Phase 4 ARU Engagement Motion Primitives (Web).
+ *
+ * Matches the handover motion specification in `animations/preview.js`:
+ * - `threads`: horizontal 3D spool turn (rotateY 0 -> ±180deg [peak 1.16] -> ±360deg), 760ms
+ * - `clip` / `comments-chat` / `bag-it` click feedback: micro-bounce
+ *   (scale 1 -> 0.92 [22%] -> 1.13 [55%] -> 1), 380ms
+ * - Strictly compositor-friendly (`transform`, `opacity`), zero layout shift,
+ *   and silenced cleanly under `prefers-reduced-motion: reduce`.
+ */
+
+.aru-motion-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center;
+  transform-style: preserve-3d;
+  will-change: transform;
+  backface-visibility: visible;
+}
+
+.aru-motion-interactive {
+  transition: transform 180ms cubic-bezier(0.35, 0, 0.2, 1), opacity 180ms ease;
+}
+
+.aru-motion-interactive:hover {
+  transform: scale(1.06);
+}
+
+.aru-motion-interactive:active {
+  transform: scale(0.94);
+}
+
+@keyframes aru-threads-spool-turn {
+  0% {
+    transform: perspective(500px) rotateY(0deg) scale(1);
+  }
+  50% {
+    transform: perspective(500px) rotateY(180deg) scale(1.16);
+  }
+  100% {
+    transform: perspective(500px) rotateY(360deg) scale(1);
+  }
+}
+
+@keyframes aru-engagement-bounce {
+  0% {
+    transform: scale(1);
+  }
+  22% {
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.13);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.aru-motion-play-spool {
+  animation: aru-threads-spool-turn 760ms cubic-bezier(0.35, 0, 0.2, 1);
+}
+
+.aru-motion-play-bounce {
+  animation: aru-engagement-bounce 380ms cubic-bezier(0.35, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aru-motion-interactive,
+  .aru-motion-interactive:hover,
+  .aru-motion-interactive:active {
+    transition: opacity 150ms ease;
+    transform: none;
+  }
+
+  .aru-motion-play-spool,
+  .aru-motion-play-bounce {
+    animation: none;
+  }
+}

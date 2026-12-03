@@ -10,6 +10,7 @@ import {
   canAccessAdminPath,
   type AdminNavItem,
 } from '@/components/admin/adminNavigation';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
 
 const AdminSidebar: React.FC = () => {
   const navigate = useNavigate();
@@ -65,7 +66,9 @@ const AdminSidebar: React.FC = () => {
                       : 'text-gray-700 hover:bg-purple-500/[0.06] dark:text-gray-300 dark:hover:bg-white/[0.06]'
                   }`}
                 >
-                  <span className="text-base">{item.emoji}</span>
+                  <span className="inline-flex items-center text-base">
+                    {item.iconDef ? <AruIconGlyph def={item.iconDef} size={18} active={isActive} /> : item.emoji}
+                  </span>
                   <span className="text-[13px]">{item.label}</span>
                 </button>
               );
@@ -77,13 +80,17 @@ const AdminSidebar: React.FC = () => {
       <IslandBottomNav
         ariaLabel="Admin navigation"
         maxWidthClassName="max-w-[560px]"
-        items={visibleItems.map((item) => ({
-          key: item.key,
-          label: item.label,
-          path: item.path,
-          emoji: item.emoji,
-          active: getIsActive(item),
-        }))}
+        items={visibleItems.map((item) => {
+          const isActive = getIsActive(item);
+          return {
+            key: item.key,
+            label: item.label,
+            path: item.path,
+            icon: item.iconDef ? <AruIconGlyph def={item.iconDef} size={20} active={isActive} /> : undefined,
+            emoji: item.iconDef ? undefined : item.emoji,
+            active: isActive,
+          };
+        })}
         onSelect={(item) => handleNavigate(item.path, { replace: true })}
       />
     </>

@@ -9,6 +9,8 @@ import {
 } from '@/features/market-v2/marketFilterState';
 import { describeAppliedMarketFilters } from '@/features/market-v2/appliedFilters';
 import { MARKET_SORT_LABELS, marketPiecesLabel } from './marketCopy';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 
 export interface MarketListToolbarProps {
   filters: MarketFilters;
@@ -80,7 +82,9 @@ export function MarketListToolbar({
               onClick={onOpenFilters}
               className="wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-interactive inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 text-xs font-bold md:hidden"
             >
-              <span aria-hidden="true">🎛️</span>
+              <span aria-hidden="true" className="inline-flex items-center">
+                <AruIconGlyph def={sortFilterIconDef} size={18} active={activeCount > 0} />
+              </span>
               Sort &amp; filter
               {activeCount > 0 ? (
                 <span className="rounded-full bg-purple-600 px-1.5 text-[11px] font-bold text-white">{activeCount}</span>

@@ -1,5 +1,6 @@
 ﻿import React, { useEffect } from "react";
-import { X, Tag as TagIcon, Eye, Link2, MessageCircle } from "lucide-react";
+import { X, Tag as TagIcon, Eye } from "lucide-react";
+import { AruIcon } from "@/components/icons/AruIcon";
 import { motion, AnimatePresence } from "framer-motion";
 import type { MarketMedia } from "@/types/market";
 import { formatPrice } from "@/utils/helpers";
@@ -127,12 +128,12 @@ const CollectionViewModal: React.FC<Props> = ({ open, collection, media, onClose
                       </span>
                       {collection.threadsCount && collection.threadsCount > 0 && (
                         <span className="flex items-center gap-1">
-                          <Link2 size={14} /> {collection.threadsCount}
+                          <AruIcon name="threads" size={14} active /> {collection.threadsCount}
                         </span>
                       )}
                       {collection.commentsCount && collection.commentsCount > 0 && (
                         <span className="flex items-center gap-1">
-                          <MessageCircle size={14} /> {collection.commentsCount}
+                          <AruIcon name="comments-chat" size={14} /> {collection.commentsCount}
                         </span>
                       )}
                     </div>

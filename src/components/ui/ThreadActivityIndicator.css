@@ -8,6 +8,7 @@
   justify-content: center;
   line-height: 1;
   transform-origin: center;
+  transform-style: preserve-3d;
   will-change: transform;
 }
 
@@ -15,22 +16,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(var(--thread-activity-size) * 0.98);
   line-height: 1;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.34));
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
   transform-origin: center;
 }
 
 .thread-activity-indicator--active .thread-activity-indicator__glyph {
-  filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.48)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.34));
+  filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.45)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
 }
 
 .thread-activity-indicator--adding {
-  animation: thread-activity-add 680ms cubic-bezier(0.2, 0.9, 0.2, 1.15);
+  animation: thread-activity-add 760ms cubic-bezier(0.35, 0, 0.2, 1);
 }
 
 .thread-activity-indicator--removing {
-  animation: thread-activity-remove 260ms cubic-bezier(0.2, 0.9, 0.2, 1);
+  animation: thread-activity-remove 320ms cubic-bezier(0.35, 0, 0.2, 1);
 }
 
 .thread-activity-indicator--pending {
@@ -47,19 +47,13 @@
 
 @keyframes thread-activity-add {
   0% {
-    transform: rotate(0deg) scale(1);
+    transform: perspective(500px) rotateY(0deg) scale(1);
   }
-  38% {
-    transform: rotate(150deg) scale(1.72);
-  }
-  62% {
-    transform: rotate(250deg) scale(1.16);
-  }
-  82% {
-    transform: rotate(320deg) scale(1.34);
+  50% {
+    transform: perspective(500px) rotateY(180deg) scale(1.16);
   }
   100% {
-    transform: rotate(360deg) scale(1);
+    transform: perspective(500px) rotateY(360deg) scale(1);
   }
 }
 
@@ -68,9 +62,9 @@
     opacity: 1;
     transform: scale(1);
   }
-  42% {
+  38% {
     opacity: 0.88;
-    transform: scale(0.94);
+    transform: scale(0.92);
   }
   100% {
     opacity: 1;
@@ -80,12 +74,10 @@
 
 @keyframes thread-activity-reduced {
   0% {
-    opacity: 0.9;
-    transform: scale(0.98);
+    opacity: 0.85;
   }
   100% {
     opacity: 1;
-    transform: scale(1);
   }
 }
 

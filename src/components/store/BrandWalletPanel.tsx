@@ -11,6 +11,11 @@ import {
   PAYOUT_ACCOUNT_SETTINGS_PATH,
   resolvePayoutAccountIssue,
 } from '@/lib/payoutAccountIssue';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { releasedFundsIconDef } from '@/components/icons/definitions/released-funds';
+import { heldFundsIconDef } from '@/components/icons/definitions/held-funds';
+import { analyticsIconDef } from '@/components/icons/definitions/analytics';
+import { bankPayoutIconDef } from '@/components/icons/definitions/bank-payout';
 
 const formatMoney = (amount: number, currency: string) => {
   return new Intl.NumberFormat('en-NG', {
@@ -139,19 +144,23 @@ const BrandWalletPanel: React.FC = () => {
     const summary = wallet?.summary;
     return [
       {
-        label: '💰 Available for payout',
+        label: 'Available for payout',
+        iconDef: releasedFundsIconDef,
         value: formatMoney(summary?.availableForPayout || 0, currency),
       },
       {
-        label: '🔒 Held in escrow',
+        label: 'Held in escrow',
+        iconDef: heldFundsIconDef,
         value: formatMoney(summary?.heldInEscrow || 0, currency),
       },
       {
-        label: '📈 Total earnings',
+        label: 'Total earnings',
+        iconDef: analyticsIconDef,
         value: formatMoney(summary?.totalEarnings || 0, currency),
       },
       {
-        label: '🏦 Total paid out',
+        label: 'Total paid out',
+        iconDef: bankPayoutIconDef,
         value: formatMoney(summary?.totalPaidOut || 0, currency),
       },
     ];
@@ -206,7 +215,10 @@ const BrandWalletPanel: React.FC = () => {
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => (
           <div key={metric.label} className={cardClassName}>
-            <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">{metric.label}</div>
+            <div className="flex items-center justify-between gap-2 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <span>{metric.label}</span>
+              <AruIconGlyph def={metric.iconDef} size={16} />
+            </div>
             <div className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{loading ? '…' : metric.value}</div>
           </div>
         ))}

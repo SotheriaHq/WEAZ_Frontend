@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { RootState } from '@/store';
 import { hasActiveBrandMembership, getActiveBrandId } from '@/lib/brandAccess';
 import Button from '@/components/ui/Button';
+import SubscriptionTierBadge from '@/components/brand/SubscriptionTierBadge';
 
 const Subscriptions: React.FC = () => {
   const profile = useSelector((state: RootState) => state.user.profile);
@@ -87,9 +88,7 @@ const Subscriptions: React.FC = () => {
           {/* Thread Tier */}
           <div className="wiez-card-base wiez-shade-1 rounded-3xl p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-3">
-              <span className="rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
-                STARTER
-              </span>
+              <SubscriptionTierBadge tierKey="THREAD" size={16} labelOverride="STARTER" />
               <h3 className="text-lg font-bold text-gray-900 dark:text-white">Thread</h3>
               <div className="flex items-baseline gap-1">
                 <span className="text-2xl font-black text-gray-900 dark:text-white">₦10,000</span>
@@ -110,10 +109,11 @@ const Subscriptions: React.FC = () => {
           {/* Aso-oke Tier */}
           <div className="wiez-card-base wiez-shade-2 rounded-3xl p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-3">
-              <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
-                EXPANDING
-              </span>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Aso-oke</h3>
+              <SubscriptionTierBadge tierKey="ASO_OKE" size={16} labelOverride="EXPANDING" />
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <SubscriptionTierBadge tierKey="ASO_OKE" variant="icon" size={20} />
+                <span>Aso-oke</span>
+              </h3>
               <div className="flex items-baseline gap-1">
                 <span className="text-2xl font-black text-gray-900 dark:text-white">₦15,000</span>
                 <span className="text-xs text-gray-500">/ month</span>
@@ -133,10 +133,11 @@ const Subscriptions: React.FC = () => {
           {/* Aru Tier */}
           <div className="wiez-card-base wiez-shade-3 rounded-3xl p-5 flex flex-col justify-between space-y-4 ring-1 ring-purple-500/30">
             <div className="space-y-3">
-              <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300">
-                ⭐ POPULAR ATELIER
-              </span>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Aru</h3>
+              <SubscriptionTierBadge tierKey="ARU" size={16} labelOverride="POPULAR ATELIER" />
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <SubscriptionTierBadge tierKey="ARU" variant="icon" size={20} />
+                <span>Aru</span>
+              </h3>
               <div className="flex items-baseline gap-1">
                 <span className="text-2xl font-black text-gray-900 dark:text-white">₦30,000</span>
                 <span className="text-xs text-gray-500">/ month</span>
@@ -156,10 +157,11 @@ const Subscriptions: React.FC = () => {
           {/* Igwe Tier */}
           <div className="wiez-card-base wiez-shade-4 rounded-3xl p-5 flex flex-col justify-between space-y-4">
             <div className="space-y-3">
-              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                👑 COUTURE ELITE
-              </span>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Igwe</h3>
+              <SubscriptionTierBadge tierKey="IGWE" size={16} labelOverride="COUTURE ELITE" />
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <SubscriptionTierBadge tierKey="IGWE" variant="icon" size={20} />
+                <span>Igwe</span>
+              </h3>
               <div className="flex items-baseline gap-1">
                 <span className="text-2xl font-black text-gray-900 dark:text-white">₦50,000</span>
                 <span className="text-xs text-gray-500">/ month</span>

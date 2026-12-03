@@ -1,7 +1,13 @@
 import React from 'react';
-import { Package, ShoppingBag, Search, Sparkles, Store, Heart, Archive, Trash2, FileEdit } from 'lucide-react';
+import { Package, Sparkles, Heart, Archive, Trash2, FileEdit } from 'lucide-react';
 import { FrostedButton } from '@/components/ui/FrostedButton';
 import { useNavigate } from 'react-router-dom';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { ordersIconDef } from '@/components/icons/definitions/orders';
+import { searchIconDef } from '@/components/icons/definitions/search';
+import { marketIconDef } from '@/components/icons/definitions/market';
+import { bagIconDef } from '@/components/icons/definitions/bag';
+import { storeClosedIconDef } from '@/components/icons/definitions/store-closed';
 
 export type EmptyStateType = 
   | 'no-products'           // Brand has no products yet
@@ -48,14 +54,14 @@ const EMPTY_STATES: Record<EmptyStateType, {
     actionLabel: 'Go to Marketplace',
   },
   'no-results': {
-    icon: <Search size={48} className="text-gray-400" />,
+    icon: <AruIconGlyph def={searchIconDef} size={46} />,
     emoji: '🔍',
     title: 'No matches found',
     description: 'We couldn\'t find products matching your filters. Try adjusting your search or removing some filters.',
     actionLabel: 'Clear Filters',
   },
   'brand-not-found': {
-    icon: <Store size={48} className="text-gray-400" />,
+    icon: <AruIconGlyph def={marketIconDef} size={46} />,
     emoji: '🏪',
     title: 'Store not found',
     description: 'This store doesn\'t exist or may have been removed. Let\'s find you something else!',
@@ -69,28 +75,28 @@ const EMPTY_STATES: Record<EmptyStateType, {
     actionLabel: 'Add Your First Product',
   },
   'store-not-setup': {
-    icon: <Store size={48} className="text-purple-500" />,
+    icon: <AruIconGlyph def={marketIconDef} size={46} active />,
     emoji: '✨',
     title: 'Finish your store setup',
     description: 'Complete your store setup to publish your store and start selling.',
     actionLabel: 'Continue store setup',
   },
   'store-not-open-yet': {
-    icon: <Store size={48} className="text-purple-500" />,
+    icon: <AruIconGlyph def={storeClosedIconDef} size={46} />,
     emoji: '⏳',
     title: 'Store not open yet',
     description: 'This store is still being set up. Check back soon for new arrivals.',
     actionLabel: undefined,
   },
   'coming-soon': {
-    icon: <ShoppingBag size={48} className="text-purple-400" />,
+    icon: <AruIconGlyph def={ordersIconDef} size={46} active />,
     emoji: '🛍️',
     title: 'Coming soon!',
     description: 'This store is preparing something special. Follow to get notified when they launch!',
     actionLabel: 'Patch Store',
   },
   'empty-cart': {
-    icon: <ShoppingBag size={48} className="text-gray-400" />,
+    icon: <AruIconGlyph def={bagIconDef} size={46} active />,
     emoji: '🛒',
     title: 'Your bag is empty',
     description: 'Looks like you haven\'t bagged anything yet. Discover amazing fashion from African designers!',

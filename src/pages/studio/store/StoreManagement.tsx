@@ -31,6 +31,7 @@ import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 import { getStudioProductsPage } from '@/api/StudioStoreApi';
 import { resolveAccountDisplayName } from '@/lib/brandAccess';
 import AruMark from '@/brand/AruMark';
+import { AruIcon } from '@/components/icons/AruIcon';
 
 export default function StoreManagement() {
   const commerce = useBrandCommerceAccess();
@@ -382,7 +383,7 @@ export default function StoreManagement() {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm">🛡️</span>
+                <AruIcon name="verification-seal" size={16} active={false} />
                 <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
                   {verificationPrompt.eyebrow}
                 </span>

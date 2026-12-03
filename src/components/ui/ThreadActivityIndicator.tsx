@@ -1,5 +1,7 @@
 import './ThreadActivityIndicator.css';
 import type { CSSProperties } from 'react';
+import { AruIcon } from '@/components/icons/AruIcon';
+import type { IconThemeMode } from '@/components/icons/aruIconTypes';
 
 export type ThreadActivityIndicatorState =
   | 'idle'
@@ -14,15 +16,15 @@ type ThreadActivityIndicatorProps = {
   className?: string;
   size?: number;
   state?: ThreadActivityIndicatorState;
+  theme?: IconThemeMode;
 };
-
-const THREAD_SYMBOL = String.fromCodePoint(0x1f9f5);
 
 const ThreadActivityIndicator = ({
   active = false,
   className = '',
   size = 20,
   state = 'idle',
+  theme,
 }: ThreadActivityIndicatorProps) => {
   const classes = [
     'thread-activity-indicator',
@@ -46,7 +48,9 @@ const ThreadActivityIndicator = ({
         } as CSSProperties
       }
     >
-      <span className="thread-activity-indicator__glyph">{THREAD_SYMBOL}</span>
+      <span className="thread-activity-indicator__glyph">
+        <AruIcon name="threads" size={size} active={active} theme={theme} />
+      </span>
     </span>
   );
 };

@@ -1,8 +1,5 @@
 import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef } from 'react';
-import {
-  Bookmark,
-  PanelLeftClose,
-} from 'lucide-react';
+import { PanelLeftClose } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { apiClient } from '@/api/httpClient';
@@ -17,6 +14,9 @@ import { unwrapApiResponse } from '@/types/auth';
 import { brandApi } from '@/api/BrandApi';
 import type { CollectionDto } from '@/types/profile';
 import SearchField from '@/components/SearchField';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
+import { searchIconDef } from '@/components/icons/definitions/search';
+import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 import InlineProductDetail from './InlineProductDetail';
 import InlineStoreCollectionView from './InlineStoreCollectionView';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
@@ -126,10 +126,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
           type="button"
           onClick={(event) => onToggleSave(event, collection.id, isSaved)}
           disabled={saveBusy}
-          className="absolute top-3 right-3 z-10 rounded-full bg-black/55 p-2 text-white shadow-md transition hover:bg-black/70 disabled:opacity-60"
+          className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage absolute top-3 right-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full text-white shadow-md transition hover:scale-105 disabled:opacity-60"
           aria-label={isSaved ? 'Unsave collection' : 'Save collection'}
         >
-          <Bookmark className={`h-4 w-4 ${isSaved ? 'fill-white' : ''}`} />
+          <AruIcon name="clip" size={18} active={isSaved} theme="dark" />
         </button>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent p-4">
           <div className="line-clamp-1 text-sm font-semibold text-white">{title}</div>
@@ -825,7 +825,7 @@ export default function CatalogShopTab({
                 className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl border-0 bg-white/90 text-gray-700 shadow-md transition-all hover:scale-105 active:scale-95 dark:bg-white/10 dark:text-gray-200 flex items-center justify-center"
                 aria-label="Open search"
               >
-                <span className="text-base sm:text-lg">🔎</span>
+                <AruIconGlyph def={searchIconDef} size={18} />
               </button>
             ) : (
               <div className="relative flex items-center w-full">
@@ -932,7 +932,7 @@ export default function CatalogShopTab({
                     }`}
                     aria-label={filtersCollapsed ? 'Expand filters' : 'Collapse filters'}
                   >
-                    {filtersCollapsed ? <span className="text-sm">🎛️</span> : <PanelLeftClose size={14} />}
+                    {filtersCollapsed ? <AruIconGlyph def={sortFilterIconDef} size={16} /> : <PanelLeftClose size={14} />}
                   </button>
                   <span className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
                     {filtersCollapsed ? 'Show filters' : 'Hide filters'}

@@ -22,7 +22,7 @@ import {
   CONTENT_DISPLAY_RENDERER_CLASS,
 } from '@/components/media/contentDisplayPresets';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
-import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
+import { BAG_IT_LABEL } from '@/constants/bagging';
 
 // Types
 export interface ProductDetailData {
@@ -628,7 +628,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               size={32}
                               disabled={isAddingToCart || isOutOfStock}
                             />
-                            <span>{isAddingToCart ? 'Bagging...' : `${BAG_IT_EMOJI} ${BAG_IT_LABEL}`}</span>
+                            <span>{isAddingToCart ? 'Bagging...' : BAG_IT_LABEL}</span>
                           </span>
                         </Button>
                       ) : (
@@ -831,7 +831,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               className="overflow-hidden"
                             >
                               <div className="pb-4 text-sm text-[color:var(--wiez-text-secondary)] space-y-2">
-                                <p>• Free shipping on orders over ₦50,000</p>
                                 <p>• Standard delivery: 5-8 business days</p>
                                 <p>• Express delivery available at checkout</p>
                                 <p>• 30-day return policy for unworn items</p>
@@ -956,7 +955,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           size={30}
                           disabled={isAddingToCart || isOutOfStock}
                         />
-                        <span>{isAddingToCart ? 'Bagging...' : isOutOfStock ? 'Out of Stock' : `${BAG_IT_EMOJI} ${BAG_IT_LABEL}`}</span>
+                        <span>{isAddingToCart ? 'Bagging...' : isOutOfStock ? 'Out of Stock' : BAG_IT_LABEL}</span>
                       </span>
                     </Button>
                   ) : (

@@ -3,6 +3,8 @@ import ImageWithFallback from '@/components/ImageWithFallback';
 import { buildSearchHref } from '@/lib/searchRouting';
 import type { SearchItem, SearchSuggestionResponse } from '@/types/search';
 import { DROPDOWN_SECTION_TITLE_CLASS } from '@/components/ui/Dropdown';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { searchIconDef } from '@/components/icons/definitions/search';
 
 export interface SearchSuggestionEntry {
   id: string;
@@ -179,17 +181,19 @@ const SearchSuggestionDropdown: React.FC<SearchSuggestionDropdownProps> = ({
                   />
                 ) : (
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/5 text-lg dark:bg-white/[0.08]">
-                    {entry.kind === 'search'
-                      ? '🔎'
-                      : entry.kind === 'recent'
-                        ? '🕘'
-                        : entry.kind === 'trending'
-                          ? '🔥'
-                          : entry.kind === 'tag'
-                            ? '🏷️'
-                            : entry.item?.type === 'profile'
-                              ? '@'
-                            : '🔎'}
+                    {entry.kind === 'search' ? (
+                      <AruIconGlyph def={searchIconDef} size={18} />
+                    ) : entry.kind === 'recent' ? (
+                      '🕘'
+                    ) : entry.kind === 'trending' ? (
+                      '🔥'
+                    ) : entry.kind === 'tag' ? (
+                      '🏷️'
+                    ) : entry.item?.type === 'profile' ? (
+                      '@'
+                    ) : (
+                      <AruIconGlyph def={searchIconDef} size={18} />
+                    )}
                   </div>
                 )}
 

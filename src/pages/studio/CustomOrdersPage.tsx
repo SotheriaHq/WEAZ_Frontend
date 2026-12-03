@@ -23,6 +23,8 @@ import {
   formatDateTime,
 } from '@/components/custom-orders/CustomOrderUi';
 import OrderChatDrawer from '@/components/messaging/OrderChatDrawer';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { searchIconDef } from '@/components/icons/definitions/search';
 import {
   formatCustomOrderCode,
   humanizeCustomOrderToken,
@@ -486,11 +488,13 @@ const CustomOrdersPage: React.FC = () => {
                   aria-label="Search custom orders"
                   title="Search orders"
                 >
-                  <span>🔎</span>
+                  <AruIconGlyph def={searchIconDef} size={15} />
                 </button>
               ) : (
                 <div className="relative flex items-center shrink-0 animate-in fade-in zoom-in-95 duration-150">
-                  <span className="absolute left-2.5 text-xs pointer-events-none">🔎</span>
+                  <span className="absolute left-2.5 inline-flex items-center pointer-events-none">
+                    <AruIconGlyph def={searchIconDef} size={14} />
+                  </span>
                   <input
                     autoFocus
                     value={searchQuery}

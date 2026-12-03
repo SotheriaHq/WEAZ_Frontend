@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/Dropdown';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { searchIconDef } from '@/components/icons/definitions/search';
+import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 
 interface SearchFieldProps {
   placeholder?: string;
@@ -101,7 +104,7 @@ const SearchField: React.FC<SearchFieldProps> = ({
           className="flex items-center justify-center rounded-full p-2 text-xl transition-all duration-200 hover:scale-110 hover:bg-[color:var(--wiez-surface-subtle)] text-[color:var(--wiez-text-primary)]"
           aria-label={ariaLabel}
         >
-          🔎
+          <AruIconGlyph def={searchIconDef} size={20} />
         </button>
       </div>
     );
@@ -113,9 +116,9 @@ const SearchField: React.FC<SearchFieldProps> = ({
       <div className="relative flex items-center transition-all duration-200">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[color:var(--wiez-text-tertiary)]"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 inline-flex items-center text-[color:var(--wiez-text-tertiary)]"
         >
-          🔎
+          <AruIconGlyph def={searchIconDef} size={18} active={isFocused} />
         </span>
         <input
           ref={resolvedInputRef}
@@ -174,7 +177,9 @@ const SearchField: React.FC<SearchFieldProps> = ({
           <div className="absolute right-2">
             <Dropdown placement="bottom-end">
               <DropdownTrigger className="btn-frost-ghost btn-tight-xs aspect-square p-0 min-w-[2rem]">
-                <span aria-hidden="true">🎛️</span>
+                <span aria-hidden="true" className="inline-flex items-center">
+                  <AruIconGlyph def={sortFilterIconDef} size={17} />
+                </span>
               </DropdownTrigger>
               <DropdownMenu>
                 {filterItems?.map((item) => (

@@ -14,6 +14,7 @@ import { useQueueConfirm } from '@/components/custom-orders/useQueueConfirm';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { isBrandOwner } from '@/lib/brandAccess';
 import type { RootState } from '@/store';
+import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
 
 export function BrandQueueSettings({ brandId }: { brandId: string }) {
   const profile = useSelector((state: RootState) => state.user.profile);
@@ -70,7 +71,11 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600/15 text-sm dark:bg-violet-400/20 shrink-0">
-            🧵
+            <SubscriptionTierBadge
+              tierKey={summary?.capacity.tierKey || 'FREE'}
+              variant="icon"
+              size={18}
+            />
           </span>
           <div className="min-w-0">
             <div className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate">
@@ -79,9 +84,13 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
             <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               {summary ? (
                 <>
-                  <span className="font-semibold text-violet-700 dark:text-violet-300">
-                    {summary.capacity.tierKey ? `${summary.capacity.tierKey} Tier` : 'Standard Tier'}
-                  </span>
+                  <SubscriptionTierBadge
+                    tierKey={summary.capacity.tierKey || 'STANDARD'}
+                    variant="inline"
+                    size={14}
+                    labelOverride={summary.capacity.tierKey ? `${summary.capacity.tierKey} Tier` : 'Standard Tier'}
+                    className="font-semibold text-violet-700 dark:text-violet-300"
+                  />
                   <span>•</span>
                   <span>
                     Paid jumps: {summary.queueJumpEnabled ? 'Enabled' : 'Disabled'}

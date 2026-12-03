@@ -12,6 +12,10 @@ import { brandApi } from '@/api/BrandApi';
 import { productApi } from '@/api/ProductApi';
 import { toast } from 'sonner';
 import SearchField from '@/components/SearchField';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { searchIconDef } from '@/components/icons/definitions/search';
+import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
+import { moreOptionsIconDef } from '@/components/icons/definitions/more-options';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { unwrapApiResponse } from '@/types/auth';
 import type { CollectionDto } from '@/types/profile';
@@ -2367,7 +2371,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border-0 bg-white/90 text-gray-700 shadow-md transition-all hover:scale-105 active:scale-95 dark:bg-white/10 dark:text-gray-200"
                     aria-label="Open search"
                   >
-                    <span className="text-sm sm:text-base">🔎</span>
+                    <AruIconGlyph def={searchIconDef} size={16} />
                   </button>
                 ) : (
                   <div className="relative flex items-center">
@@ -2431,7 +2435,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 aria-label={showFiltersMenu ? 'Hide filters & sort' : 'Filter & sort products'}
                 title={showFiltersMenu ? 'Hide filters & sort' : 'Filter & sort products'}
               >
-                <span className="text-sm">🎛️</span>
+                <AruIconGlyph def={sortFilterIconDef} size={16} active={showFiltersMenu} />
               </button>
             </div>
           </div>
@@ -2443,7 +2447,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             >
               <div className="flex items-center justify-between pb-2 mb-2 border-b border-gray-100 dark:border-white/5">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-100">
-                  <span>🎛️</span>
+                  <AruIconGlyph def={sortFilterIconDef} size={15} active />
                   <span>Filter & Sort Products</span>
                 </div>
                 <button
@@ -2673,7 +2677,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                       className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl border-0 bg-white/90 text-gray-700 shadow-md transition-all hover:scale-105 active:scale-95 dark:bg-white/10 dark:text-gray-200 flex items-center justify-center"
                       aria-label="Open collection search"
                     >
-                      <span className="text-sm sm:text-base">🔎</span>
+                      <AruIconGlyph def={searchIconDef} size={16} />
                     </button>
                   ) : (
                     <div className="relative flex items-center w-full">
@@ -3474,7 +3478,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             title="Actions"
                             aria-label="Product actions"
                           >
-                            <span className="text-lg font-bold leading-none select-none">⋮</span>
+                            <AruIconGlyph
+                              def={moreOptionsIconDef}
+                              size={18}
+                              active={dropdownManager.openId === `product-menu-${product.id}`}
+                            />
                           </button>
 
                           {/* Actions dropdown menu */}

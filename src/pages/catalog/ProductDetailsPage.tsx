@@ -28,9 +28,11 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import { buildProductUrl, shareOrCopyLink } from '@/utils/publicLinks';
 import { useActiveCustomOrderConfiguration } from '@/hooks/useActiveCustomOrderConfiguration';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
+import { chartsIconDef } from '@/components/icons/definitions/charts';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagging } from '@/hooks/useBagging';
-import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
+import { BAG_IT_LABEL } from '@/constants/bagging';
 import ProductReviewSection from '@/components/reviews/ProductReviewSection';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import { normalizeSizingMode } from '@/types/sizing';
@@ -700,8 +702,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                       </>
                     ) : (
                       <>
-                        <span aria-hidden="true">{BAG_IT_EMOJI}</span>
-                        Save Measurements & {BAG_IT_LABEL}
+                        <span aria-hidden="true" className="inline-flex items-center">
+                          <AruIcon name="bag-it" size={16} active theme="dark" />
+                        </span>
+                        Save Measurements &amp; {BAG_IT_LABEL}
                       </>
                     )}
                   </button>
@@ -965,7 +969,9 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                             onClick={() => navigate('/size-charts')}
                             className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 transition-colors"
                           >
-                            <span aria-hidden="true">📏</span>
+                            <span aria-hidden="true" className="inline-flex items-center">
+                              <AruIconGlyph def={chartsIconDef} size={15} active />
+                            </span>
                             <span>Size Guide</span>
                           </button>
                         </div>
@@ -1034,11 +1040,16 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                             onClick={handleStartCustomOrder}
                             type="button"
                             disabled={startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
-                            className="w-full rounded-full border border-emerald-400/50 bg-emerald-500/10 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:text-emerald-200"
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-500/10 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:text-emerald-200"
                           >
-                            {startingCustomOrder
-                              ? 'Opening custom-order bag...'
-                              : `${BAG_IT_EMOJI} Custom ${BAG_IT_LABEL}`}
+                            {startingCustomOrder ? (
+                              'Opening custom-order bag...'
+                            ) : (
+                              <>
+                                <AruIcon name="bag-it" size={16} active />
+                                <span>{`Custom ${BAG_IT_LABEL}`}</span>
+                              </>
+                            )}
                           </button>
                         </span>
                       ) : null}
@@ -1058,7 +1069,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                             size={32}
                             disabled={isOutOfStock || bagButtonLoading}
                           />
-                          {isOutOfStock ? 'Sold Out' : `${BAG_IT_EMOJI} ${BAG_IT_LABEL}`}
+                          <span>{isOutOfStock ? 'Sold Out' : BAG_IT_LABEL}</span>
                         </button>
                       ) : null}
                     </div>
@@ -1080,8 +1091,6 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                     This is your product. Customer checkout actions are hidden.
                   </div>
                 )}
-
-                <div className="text-center text-xs text-slate-500 dark:text-slate-400">Free shipping on eligible orders</div>
 
                 <div className={`grid gap-2 ${sourceCollectionId ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <button

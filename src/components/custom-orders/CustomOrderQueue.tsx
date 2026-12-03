@@ -14,6 +14,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
+import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
 import {
   adminOrderQueueApi,
   customOrderQueueApi,
@@ -566,7 +567,11 @@ export function QueueBrandCounts({ brandId }: { brandId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
         <div className="inline-flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600/15 text-sm dark:bg-violet-400/20">
-            🧵
+            <SubscriptionTierBadge
+              tierKey={summary.capacity.tierKey || 'FREE'}
+              variant="icon"
+              size={18}
+            />
           </span>
           <h2 className="text-sm sm:text-base font-bold tracking-tight">
             {summary.capacity.tierKey

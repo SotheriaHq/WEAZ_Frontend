@@ -5,12 +5,21 @@ import type { RootState } from '@/store';
 import { isBrandAccount } from '@/lib/brandAccess';
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import type { StoreStatusResponse } from '@/api/StoreApi';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { meIconDef } from '@/components/icons/definitions/me';
+import { protectionIconDef } from '@/components/icons/definitions/protection';
+import { inboxIconDef } from '@/components/icons/definitions/inbox';
+import { locationIconDef } from '@/components/icons/definitions/location';
+import { chartsIconDef } from '@/components/icons/definitions/charts';
+import { bankPayoutIconDef } from '@/components/icons/definitions/bank-payout';
+import { customersStaffIconDef } from '@/components/icons/definitions/customers-staff';
+import { settingsIconDef } from '@/components/icons/definitions/settings';
 
 interface SidebarItem {
   key: string;
   label: string;
   path: string;
-  icon: string;
+  icon: React.ReactNode;
   danger?: boolean;
   description?: string;
   requiresStoreSetup?: boolean;
@@ -35,14 +44,14 @@ const sidebarGroups: SidebarGroup[] = [
         key: 'account-security',
         label: 'Account Security',
         path: '/settings?tab=account-security',
-        icon: '👤',
+        icon: <AruIconGlyph def={meIconDef} size={18} />,
         description: 'Email, password, devices',
       },
       {
         key: 'privacy',
         label: 'Privacy Controls',
         path: '/settings?tab=privacy',
-        icon: '🛡️',
+        icon: <AruIconGlyph def={protectionIconDef} size={18} />,
         description: 'Data & visibility',
       },
     ],
@@ -62,7 +71,7 @@ const sidebarGroups: SidebarGroup[] = [
         key: 'email-preferences',
         label: 'Email Preferences',
         path: '/settings?tab=email-preferences',
-        icon: '📧',
+        icon: <AruIconGlyph def={inboxIconDef} size={18} />,
         description: 'Scenario-level email delivery',
       },
       {
@@ -77,7 +86,7 @@ const sidebarGroups: SidebarGroup[] = [
         key: 'location',
         label: 'Location',
         path: '/settings?tab=location',
-        icon: '📍',
+        icon: <AruIconGlyph def={locationIconDef} size={18} />,
         description: 'Share location access',
       },
       {
@@ -91,7 +100,7 @@ const sidebarGroups: SidebarGroup[] = [
         key: 'size-fits',
         label: 'Size & Fittings',
         path: '/settings?tab=size-fits',
-        icon: '📏',
+        icon: <AruIconGlyph def={chartsIconDef} size={18} />,
         description: 'Body measurements',
         nonAdmin: true,
       },
@@ -113,7 +122,7 @@ const sidebarGroups: SidebarGroup[] = [
         key: 'billing',
         label: 'Accounts',
         path: '/settings?tab=billing',
-        icon: '🏦',
+        icon: <AruIconGlyph def={bankPayoutIconDef} size={18} />,
         description: 'Wallet, payout account, and payout history',
         requiresStoreSetup: true,
       },
@@ -135,7 +144,7 @@ const sidebarGroups: SidebarGroup[] = [
         key: 'subscriptions',
         label: 'Brand subscribers',
         path: '/settings?tab=subscriptions',
-        icon: '👥',
+        icon: <AruIconGlyph def={customersStaffIconDef} size={18} />,
         description: 'Your subscribers',
       },
     ],
@@ -149,7 +158,7 @@ const sidebarGroups: SidebarGroup[] = [
       { key: 'store-category-requests', label: 'Category requests', path: '/settings?tab=store-category-requests', icon: '📝', description: 'Request and track category approval', requiresStoreSetup: true },
       {
         key: 'store-customers', label: 'Customers', path: '/settings?tab=store-customers',
-        icon: '👥', description: 'Customer purchase threshold · paid plans', requiresStoreSetup: true,
+        icon: <AruIconGlyph def={customersStaffIconDef} size={18} />, description: 'Customer purchase threshold · paid plans', requiresStoreSetup: true,
       },
       {
         key: 'subscription-billing',
@@ -162,7 +171,7 @@ const sidebarGroups: SidebarGroup[] = [
         key: 'store-general',
         label: 'General',
         path: '/settings?tab=store-general',
-        icon: '⚙️',
+        icon: <AruIconGlyph def={settingsIconDef} size={18} />,
         description: 'Store name, bio, logo',
         requiresStoreSetup: true,
       },
@@ -194,7 +203,7 @@ const sidebarGroups: SidebarGroup[] = [
         key: 'store-team',
         label: 'Team Members',
         path: '/settings?tab=store-team',
-        icon: '👥',
+        icon: <AruIconGlyph def={customersStaffIconDef} size={18} />,
         description: 'Manage access',
         requiresStoreSetup: true,
       },

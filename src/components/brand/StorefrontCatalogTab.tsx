@@ -4,6 +4,8 @@ import type { Variants } from 'framer-motion';
 import type { ProductDto } from '@/api/ProductApi';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { useNavigate } from 'react-router-dom';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { marketIconDef } from '@/components/icons/definitions/market';
 
 interface StorefrontCatalogTabProps {
   products?: ProductDto[];
@@ -47,7 +49,9 @@ export const StorefrontCatalogTab: React.FC<StorefrontCatalogTabProps> = ({
     return (
       <div className="flex min-h-[40vh] items-center justify-center rounded-[2rem] bg-gray-50/50 dark:bg-white/[0.03]">
         <div className="text-center">
-          <p className="text-4xl">🛍️</p>
+          <div className="flex justify-center">
+            <AruIconGlyph def={marketIconDef} size={42} active />
+          </div>
           <h3 className="mt-4 text-lg font-bold text-gray-900 dark:text-white">Shop empty</h3>
           <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
             This designer hasn&apos;t added any products to their shop yet.
