@@ -75,3 +75,8 @@ jobs:
 
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
+
+      - name: ARU custom icon architecture & unit tests
+        run: |
+          node scripts/test-aru-icon-architecture.cjs
+          npx vitest run --maxWorkers=3 src/components/icons/__tests__/aruIcons.test.tsx

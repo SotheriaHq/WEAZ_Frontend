@@ -4,6 +4,8 @@ import { useLocation } from 'react-router-dom';
 
 import CountBadge from '@/components/navigation/CountBadge';
 import { buildLensMaps } from '@/components/ui/liquidGlassOptics';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { moreOptionsIconDef } from '@/components/icons/definitions/more-options';
 
 export type IslandBottomNavItem = {
   key: string;
@@ -694,8 +696,8 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
                   moreOpen || overflowHasSelection ? ITEM_SELECTED_CLASS : ITEM_IDLE_CLASS,
                 )}
               >
-                <span className="relative text-[17px] leading-none" aria-hidden="true">
-                  ⋯
+                <span className="relative inline-flex items-center justify-center leading-none" aria-hidden="true">
+                  <AruIconGlyph def={moreOptionsIconDef} size={20} active={moreOpen || overflowHasSelection} />
                   {overflowBadgeTotal > 0 && (
                     <CountBadge count={overflowBadgeTotal} className="-right-2.5 -top-1.5" />
                   )}

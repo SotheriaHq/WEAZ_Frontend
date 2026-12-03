@@ -3,6 +3,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import IslandBottomNav from '@/components/navigation/IslandBottomNav';
 import { useMessagingUnreadCount } from '@/hooks/useMessagingUnreadCount';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { dashboardIconDef } from '@/components/icons/definitions/dashboard';
+import { marketIconDef } from '@/components/icons/definitions/market';
+import { reviewsIconDef } from '@/components/icons/definitions/reviews';
+import { ordersIconDef } from '@/components/icons/definitions/orders';
+import { commentsChatIconDef } from '@/components/icons/definitions/comments-chat';
+import { customersStaffIconDef } from '@/components/icons/definitions/customers-staff';
+import { analyticsIconDef } from '@/components/icons/definitions/analytics';
+import { financeIconDef } from '@/components/icons/definitions/finance';
 
 interface StudioSidebarProps {
   active: string;
@@ -10,15 +19,15 @@ interface StudioSidebarProps {
 }
 
 const ALL_ITEMS = [
-  { key: 'overview', label: 'Dashboard', path: '/studio', emoji: '📊', requiresSetup: true },
-  { key: 'store', label: 'Store', path: '/studio/store', emoji: '🛍️', requiresSetup: false },
-  { key: 'reviews', label: 'Reviews', path: '/studio?tab=reviews', emoji: '⭐', requiresSetup: true },
-  { key: 'orders', label: 'Orders', path: '/studio?tab=orders', emoji: '📦', requiresSetup: true },
-  { key: 'messages', label: 'Messages', path: '/studio/messages', emoji: '💬', requiresSetup: true },
-  { key: 'staff', label: 'Staff', path: '/studio/staff', emoji: '👥', requiresSetup: true },
-  { key: 'customers', label: 'Customers', path: '/studio?tab=customers', emoji: '👥', requiresSetup: true },
-  { key: 'analytics', label: 'Analytics', path: '/studio?tab=analytics', emoji: '📈', requiresSetup: true },
-  { key: 'finance', label: 'Finance', path: '/studio?tab=finance', emoji: '💰', requiresSetup: true },
+  { key: 'overview', label: 'Dashboard', path: '/studio', iconDef: dashboardIconDef, requiresSetup: true },
+  { key: 'store', label: 'Store', path: '/studio/store', iconDef: marketIconDef, requiresSetup: false },
+  { key: 'reviews', label: 'Reviews', path: '/studio?tab=reviews', iconDef: reviewsIconDef, requiresSetup: true },
+  { key: 'orders', label: 'Orders', path: '/studio?tab=orders', iconDef: ordersIconDef, requiresSetup: true },
+  { key: 'messages', label: 'Messages', path: '/studio/messages', iconDef: commentsChatIconDef, requiresSetup: true },
+  { key: 'staff', label: 'Staff', path: '/studio/staff', iconDef: customersStaffIconDef, requiresSetup: true },
+  { key: 'customers', label: 'Customers', path: '/studio?tab=customers', iconDef: customersStaffIconDef, requiresSetup: true },
+  { key: 'analytics', label: 'Analytics', path: '/studio?tab=analytics', iconDef: analyticsIconDef, requiresSetup: true },
+  { key: 'finance', label: 'Finance', path: '/studio?tab=finance', iconDef: financeIconDef, requiresSetup: true },
 ];
 
 /**
@@ -88,7 +97,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
             {groups.map((group) => (
               <div key={group.title}>
                 <div className="space-y-1">
-                  {group.items.map(({ key, label, path, emoji, requiresSetup }) => {
+                  {group.items.map(({ key, label, path, iconDef, requiresSetup }) => {
                     const isActive = active === key;
                     const isLocked = isSetupLocked && requiresSetup;
 
@@ -111,7 +120,9 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
                         }`}
                         title={isLocked ? 'Complete store setup to unlock this section' : label}
                       >
-                        <span className="shrink-0 text-base leading-none">{emoji}</span>
+                        <span className="inline-flex shrink-0 items-center leading-none">
+                          <AruIconGlyph def={iconDef} size={18} active={isActive && !isLocked} />
+                        </span>
                         <span className="flex-1 break-words">{label}</span>
                         {key === 'messages' && unreadMessages > 0 && (
                           <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white">
@@ -131,21 +142,19 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
       <IslandBottomNav
         ariaLabel="Studio navigation"
         maxWidthClassName="max-w-[560px]"
-        items={flatItems.map(({ key, label, path, emoji, requiresSetup }) => ({
-          key,
-          label,
-          path,
-          emoji: key === 'messages' && unreadMessages > 0 ? (
-            <span className="relative inline-flex">
-              <span>{emoji}</span>
-              <span className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center px-0.5 leading-none">
-                {unreadMessages > 99 ? '99+' : unreadMessages}
-              </span>
-            </span>
-          ) : emoji,
-          active: active === key,
-          disabled: Boolean(isSetupLocked && requiresSetup),
-        }))}
+        items={flatItems.map(({ key, label, path, iconDef, requiresSetup }) => {
+          const isLocked = Boolean(isSetupLocked && requiresSetup);
+          const isActive = active === key && !isLocked;
+          return {
+            key,
+            label,
+            path,
+            icon: <AruIconGlyph def={iconDef} size={20} active={isActive} />,
+            active: active === key,
+            disabled: isLocked,
+            badge: key === 'messages' ? unreadMessages : undefined,
+          };
+        })}
         onSelect={(item) => {
           if (item.disabled) return;
           // Dock tab switches replace history — phone/tablet back should exit

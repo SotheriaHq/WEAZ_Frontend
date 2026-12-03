@@ -1,7 +1,7 @@
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Minus, Plus, Trash2, ShoppingBag, Lock, ArrowLeft, AlertCircle } from 'lucide-react';
+import { Minus, Plus, Trash2, Lock, ArrowLeft, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { AppDispatch, RootState } from '@/store';
 import {
@@ -29,9 +29,10 @@ import {
   customOrdersBuyerApi,
   type CustomOrderCheckoutBagLine,
 } from '@/api/CustomOrderApi';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { bagIconDef } from '@/components/icons/definitions/bag';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
 import MediaRenderer from '@/components/media/MediaRenderer';
-import { MY_BAG_EMOJI } from '@/constants/bagging';
 import { ChargeCurrencyNotice } from '@/currency/PriceEstimate';
 
 /**
@@ -412,9 +413,8 @@ const CartDrawer: React.FC = () => {
                   <div className="flex flex-col items-center justify-center h-full text-center p-6">
                     <div className="relative mb-6">
                       <div className="w-28 h-28 rounded-full bg-gradient-to-br from-purple-100 to-indigo-100 dark:from-purple-900/30 dark:to-indigo-900/30 flex items-center justify-center">
-                        <ShoppingBag size={48} className="text-purple-400 dark:text-purple-500" />
+                        <AruIconGlyph def={bagIconDef} size={56} active label="Shopping bag" />
                       </div>
-                      <span className="absolute -top-1 -right-1 text-3xl">{MY_BAG_EMOJI}</span>
                     </div>
                     <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
                       Your bag is empty
@@ -460,7 +460,7 @@ const CartDrawer: React.FC = () => {
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-gray-300 dark:text-gray-600">
-                              <ShoppingBag size={20} />
+                              <AruIconGlyph def={bagIconDef} size={22} />
                             </div>
                           )}
                         </div>

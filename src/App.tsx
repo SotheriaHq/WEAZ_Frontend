@@ -106,6 +106,9 @@ const CustomOrderComposerPage = lazy(() => import('./pages/custom-orders/CustomO
 const CustomOrderCheckoutResumePage = lazy(() => import('./pages/custom-orders/CustomOrderCheckoutResumePage'));
 const MessagingManagementPage = lazy(() => import('./pages/messages/MessagingManagementPage'));
 const DiagnosticsPage = lazy(() => import('./pages/DiagnosticsPage'));
+const AruIconGalleryPage = import.meta.env.DEV
+  ? lazy(() => import('./pages/dev/AruIconGalleryPage'))
+  : null;
 
 // Admin pages — lazy loaded for code splitting
 const AdminScaffold = lazy(() => import('./components/admin/AdminScaffold'));
@@ -609,6 +612,14 @@ const router = createBrowserRouter([
           ...accountSettingsRoutes,
         ],
       },
+      ...(import.meta.env.DEV && AruIconGalleryPage
+        ? [
+            {
+              path: '/__preview/aru-icons',
+              element: withRouteFallback(<AruIconGalleryPage />),
+            },
+          ]
+        : []),
       {
         path: '/designs/create',
         element: designEditorRoute,

@@ -17,6 +17,9 @@ import { unwrapApiResponse } from '@/types/auth';
 import { brandApi } from '@/api/BrandApi';
 import type { CollectionDto } from '@/types/profile';
 import SearchField from '@/components/SearchField';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { searchIconDef } from '@/components/icons/definitions/search';
+import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 import InlineProductDetail from './InlineProductDetail';
 import InlineStoreCollectionView from './InlineStoreCollectionView';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
@@ -825,7 +828,7 @@ export default function CatalogShopTab({
                 className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl border-0 bg-white/90 text-gray-700 shadow-md transition-all hover:scale-105 active:scale-95 dark:bg-white/10 dark:text-gray-200 flex items-center justify-center"
                 aria-label="Open search"
               >
-                <span className="text-base sm:text-lg">🔎</span>
+                <AruIconGlyph def={searchIconDef} size={18} />
               </button>
             ) : (
               <div className="relative flex items-center w-full">
@@ -932,7 +935,7 @@ export default function CatalogShopTab({
                     }`}
                     aria-label={filtersCollapsed ? 'Expand filters' : 'Collapse filters'}
                   >
-                    {filtersCollapsed ? <span className="text-sm">🎛️</span> : <PanelLeftClose size={14} />}
+                    {filtersCollapsed ? <AruIconGlyph def={sortFilterIconDef} size={16} /> : <PanelLeftClose size={14} />}
                   </button>
                   <span className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
                     {filtersCollapsed ? 'Show filters' : 'Hide filters'}

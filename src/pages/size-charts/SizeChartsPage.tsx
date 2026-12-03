@@ -15,6 +15,8 @@ import {
   MEASUREMENT_GUIDES,
 } from '@/lib/measurementGuideData';
 import MeasurementSilhouetteVisualizer from '@/components/sizing/MeasurementSilhouetteVisualizer';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { chartsIconDef } from '@/components/icons/definitions/charts';
 
 const ACTIVE_COLUMN_LABEL: Record<CustomOrderChartFamily, string> = {
   UK: 'uk',
@@ -77,7 +79,9 @@ const SizeTable: React.FC<{
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between mb-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <span aria-hidden="true">📏</span>
+            <span aria-hidden="true" className="inline-flex items-center">
+              <AruIconGlyph def={chartsIconDef} size={20} active />
+            </span>
             <span>{title}</span>
           </h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">

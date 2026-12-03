@@ -28,6 +28,8 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import { buildProductUrl, shareOrCopyLink } from '@/utils/publicLinks';
 import { useActiveCustomOrderConfiguration } from '@/hooks/useActiveCustomOrderConfiguration';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { chartsIconDef } from '@/components/icons/definitions/charts';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagging } from '@/hooks/useBagging';
 import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
@@ -965,7 +967,9 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                             onClick={() => navigate('/size-charts')}
                             className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 transition-colors"
                           >
-                            <span aria-hidden="true">📏</span>
+                            <span aria-hidden="true" className="inline-flex items-center">
+                              <AruIconGlyph def={chartsIconDef} size={15} active />
+                            </span>
                             <span>Size Guide</span>
                           </button>
                         </div>

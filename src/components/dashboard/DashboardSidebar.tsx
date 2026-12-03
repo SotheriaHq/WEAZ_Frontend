@@ -2,6 +2,12 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { PRODUCT_NAME } from '@/brand/identity';
 import { cn } from '@/lib/utils';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { dashboardIconDef } from '@/components/icons/definitions/dashboard';
+import { ordersIconDef } from '@/components/icons/definitions/orders';
+import { analyticsIconDef } from '@/components/icons/definitions/analytics';
+import { financeIconDef } from '@/components/icons/definitions/finance';
+import { settingsIconDef } from '@/components/icons/definitions/settings';
 
 interface DashboardSidebarProps {
   isOpen: boolean;
@@ -10,11 +16,11 @@ interface DashboardSidebarProps {
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({ isOpen, onClose }) => {
   const navItems = [
-    { to: '/dashboard/overview', emoji: '📊', label: 'Overview' },
-    { to: '/dashboard/orders', emoji: '📦', label: 'Orders' },
-    { to: '/dashboard/analytics', emoji: '📈', label: 'Analytics' },
-    { to: '/dashboard/finance', emoji: '💰', label: 'Finance' },
-    { to: '/dashboard/settings', emoji: '⚙️', label: 'Settings' },
+    { to: '/dashboard/overview', iconDef: dashboardIconDef, label: 'Overview' },
+    { to: '/dashboard/orders', iconDef: ordersIconDef, label: 'Orders' },
+    { to: '/dashboard/analytics', iconDef: analyticsIconDef, label: 'Analytics' },
+    { to: '/dashboard/finance', iconDef: financeIconDef, label: 'Finance' },
+    { to: '/dashboard/settings', iconDef: settingsIconDef, label: 'Settings' },
   ];
 
   return (
@@ -50,10 +56,16 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({ isOpen, onCl
               )}
               onClick={() => window.innerWidth < 1024 && onClose()}
             >
-              <span className="text-2xl min-w-[2rem] text-center">{item.emoji}</span>
-              <span className="ml-3 font-medium hidden group-hover:block whitespace-nowrap lg:hidden lg:group-hover:block opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                {item.label}
-              </span>
+              {({ isActive }) => (
+                <>
+                  <span className="inline-flex min-w-[2rem] items-center justify-center">
+                    <AruIconGlyph def={item.iconDef} size={20} active={isActive} />
+                  </span>
+                  <span className="ml-3 font-medium hidden group-hover:block whitespace-nowrap lg:hidden lg:group-hover:block opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    {item.label}
+                  </span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>

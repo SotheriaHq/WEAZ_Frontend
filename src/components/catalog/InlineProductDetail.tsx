@@ -23,6 +23,8 @@ import { useActiveCustomOrderConfiguration } from '@/hooks/useActiveCustomOrderC
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagging } from '@/hooks/useBagging';
 import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { chartsIconDef } from '@/components/icons/definitions/charts';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import {
   isCustomOrderOnlyProduct,
@@ -758,7 +760,9 @@ export default function InlineProductDetail({
                   onClick={() => navigate('/size-charts')}
                   className="inline-flex items-center gap-1 text-xs font-medium text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
                 >
-                  <span aria-hidden="true">📏</span>
+                  <span aria-hidden="true" className="inline-flex items-center">
+                    <AruIconGlyph def={chartsIconDef} size={15} active />
+                  </span>
                   <span>Size Guide</span>
                 </button>
               </div>
@@ -1035,9 +1039,10 @@ export default function InlineProductDetail({
                       setShowMeasurementModal(false);
                       navigate('/settings?tab=fittings');
                     }}
-                    className="w-full py-2.5 rounded-full border border-black/10 dark:border-white/15 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                    className="w-full py-2.5 rounded-full border border-black/10 dark:border-white/15 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5 transition-colors inline-flex items-center justify-center gap-1.5"
                   >
-                    📏 Go to My Fittings
+                    <AruIconGlyph def={chartsIconDef} size={16} active />
+                    <span>Go to My Fittings</span>
                   </button>
                 </div>
               </motion.div>

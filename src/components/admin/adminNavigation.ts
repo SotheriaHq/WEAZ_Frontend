@@ -87,18 +87,31 @@ export const ADMIN_ROUTE_ACCESS: AdminRouteAccess[] = [
   },
 ];
 
+import type { AruIconDefinition } from '@/components/icons/aruIconTypes';
+import { dashboardIconDef } from '@/components/icons/definitions/dashboard';
+import { ordersIconDef } from '@/components/icons/definitions/orders';
+import { meIconDef } from '@/components/icons/definitions/me';
+import { locationIconDef } from '@/components/icons/definitions/location';
+import { financeIconDef } from '@/components/icons/definitions/finance';
+import { bankPayoutIconDef } from '@/components/icons/definitions/bank-payout';
+import { commentsChatIconDef } from '@/components/icons/definitions/comments-chat';
+import { protectionIconDef } from '@/components/icons/definitions/protection';
+import { reviewsIconDef } from '@/components/icons/definitions/reviews';
+import { settingsIconDef } from '@/components/icons/definitions/settings';
+
 export interface AdminNavItem {
   key: string;
   label: string;
   path: string;
   emoji: string;
+  iconDef?: AruIconDefinition;
 }
 
 /** Sidebar entries, in display order. Access comes from the table above. */
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
-  { key: 'dashboard', label: 'Dashboard', path: '/admin', emoji: '📊' },
-  { key: 'orders', label: 'Orders', path: '/admin/orders', emoji: '🧾' },
-  { key: 'users', label: 'Users', path: '/admin/users', emoji: '👤' },
+  { key: 'dashboard', label: 'Dashboard', path: '/admin', emoji: '📊', iconDef: dashboardIconDef },
+  { key: 'orders', label: 'Orders', path: '/admin/orders', emoji: '🧾', iconDef: ordersIconDef },
+  { key: 'users', label: 'Users', path: '/admin/users', emoji: '👤', iconDef: meIconDef },
   { key: 'mfa-recovery', label: 'Verification recovery', path: '/admin/security/mfa-recovery', emoji: '🔐' },
   {
     key: 'content',
@@ -113,15 +126,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Verification visits',
     path: '/admin/verification/visits',
     emoji: '📍',
+    iconDef: locationIconDef,
   },
-  { key: 'finance', label: 'Finance', path: '/admin/finance', emoji: '🏦' },
-  { key: 'payouts', label: 'Payouts', path: '/admin/payouts', emoji: '💰' },
+  { key: 'finance', label: 'Finance', path: '/admin/finance', emoji: '🏦', iconDef: financeIconDef },
+  { key: 'payouts', label: 'Payouts', path: '/admin/payouts', emoji: '💰', iconDef: bankPayoutIconDef },
   { key: 'disputes', label: 'Disputes', path: '/admin/disputes', emoji: '⚖️' },
-  { key: 'messaging', label: 'Messaging', path: '/admin/messaging', emoji: '💬' },
-  { key: 'moderation', label: 'Moderation', path: '/admin/moderation', emoji: '🛡️' },
-  { key: 'reviews', label: 'Reviews', path: '/admin/reviews', emoji: '⭐' },
+  { key: 'messaging', label: 'Messaging', path: '/admin/messaging', emoji: '💬', iconDef: commentsChatIconDef },
+  { key: 'moderation', label: 'Moderation', path: '/admin/moderation', emoji: '🛡️', iconDef: protectionIconDef },
+  { key: 'reviews', label: 'Reviews', path: '/admin/reviews', emoji: '⭐', iconDef: reviewsIconDef },
   { key: 'audit', label: 'Audit', path: '/admin/audit', emoji: '📋' },
-  { key: 'settings', label: 'Settings', path: '/admin/settings', emoji: '⚙️' },
+  { key: 'settings', label: 'Settings', path: '/admin/settings', emoji: '⚙️', iconDef: settingsIconDef },
   { key: 'monitoring', label: 'Monitoring', path: '/admin/monitoring', emoji: 'MON' },
   {
     key: 'market-governance',

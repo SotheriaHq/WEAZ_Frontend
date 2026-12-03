@@ -16,6 +16,14 @@ import Modal from '@/components/ui/Modal';
 import { useCachedResource } from '@/hooks/useCachedResource';
 import { queryKeys } from '@/query/queryKeys';
 import type { RootState } from '@/store';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { releasedFundsIconDef } from '@/components/icons/definitions/released-funds';
+import { reservedFundsIconDef } from '@/components/icons/definitions/reserved-funds';
+import { bankPayoutIconDef } from '@/components/icons/definitions/bank-payout';
+import { incomingCreditsIconDef } from '@/components/icons/definitions/incoming-credits';
+import { heldFundsIconDef } from '@/components/icons/definitions/held-funds';
+import { frozenFundsIconDef } from '@/components/icons/definitions/frozen-funds';
+import { customMadeIconDef } from '@/components/icons/definitions/custom-made';
 
 const STATUS_THEME: Record<string, string> = {
   PENDING_APPROVAL: 'bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200',
@@ -699,28 +707,28 @@ const FinancePage: React.FC = () => {
         {[
           {
             label: 'Released',
-            emoji: '🔓',
+            iconDef: releasedFundsIconDef,
             value: overview?.releasedBalance ?? 0,
             note: 'Unlocked by milestones',
             shade: 'wiez-shade-1',
           },
           {
             label: 'Reserved',
-            emoji: '⏳',
+            iconDef: reservedFundsIconDef,
             value: overview?.reservedPayoutBalance ?? 0,
             note: 'In payout flow',
             shade: 'wiez-shade-2',
           },
           {
             label: 'Paid out',
-            emoji: '🏦',
+            iconDef: bankPayoutIconDef,
             value: overview?.paidOutBalance ?? 0,
             note: 'Settled to bank',
             shade: 'wiez-shade-3',
           },
           {
             label: 'Incoming',
-            emoji: '💸',
+            iconDef: incomingCreditsIconDef,
             value: overview?.incomingCredits ?? totalIncomingAmount,
             note: `${overview?.totalOrders ?? 0} paid order${(overview?.totalOrders ?? 0) === 1 ? '' : 's'}`,
             shade: 'wiez-shade-4',
@@ -734,8 +742,8 @@ const FinancePage: React.FC = () => {
               <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-theme-secondary">
                 {metric.label}
               </span>
-              <span className="text-base" aria-hidden="true">
-                {metric.emoji}
+              <span className="inline-flex items-center" aria-hidden="true">
+                <AruIconGlyph def={metric.iconDef} size={20} active />
               </span>
             </div>
             <div className="mt-2 text-xl sm:text-2xl font-black bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 dark:from-purple-400 dark:via-indigo-400 dark:to-pink-400 bg-clip-text text-transparent tabular-nums">
@@ -756,7 +764,9 @@ const FinancePage: React.FC = () => {
               </p>
             </div>
             <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-200">
-              <span aria-hidden="true">🔒</span>
+              <span className="inline-flex items-center" aria-hidden="true">
+                <AruIconGlyph def={heldFundsIconDef} size={16} />
+              </span>
               {overview?.activeEscrowHolds ?? displayHeldFunds.length} open hold{(overview?.activeEscrowHolds ?? displayHeldFunds.length) === 1 ? '' : 's'}
             </div>
           </div>
@@ -841,8 +851,18 @@ const FinancePage: React.FC = () => {
                               : 'bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200'
                         }`}
                       >
-                        <span aria-hidden="true">
-                          {hold.status === 'FROZEN' ? '🧊' : hold.status === 'PARTIALLY_RELEASED' ? '✂️' : '🔒'}
+                        <span className="inline-flex items-center" aria-hidden="true">
+                          <AruIconGlyph
+                            def={
+                              hold.status === 'FROZEN'
+                                ? frozenFundsIconDef
+                                : hold.status === 'PARTIALLY_RELEASED'
+                                  ? customMadeIconDef
+                                  : heldFundsIconDef
+                            }
+                            size={15}
+                            active={hold.status === 'PARTIALLY_RELEASED'}
+                          />
                         </span>
                         {String(hold.status || 'HELD').replaceAll('_', ' ')}
                       </span>
@@ -868,7 +888,9 @@ const FinancePage: React.FC = () => {
               </p>
             </div>
             <div className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 dark:bg-violet-500/10 dark:text-violet-200">
-              <span aria-hidden="true">✂️</span>
+              <span className="inline-flex items-center" aria-hidden="true">
+                <AruIconGlyph def={customMadeIconDef} size={15} active />
+              </span>
               {customOrderIncomingCount} custom-order credit{customOrderIncomingCount === 1 ? '' : 's'}
             </div>
           </div>

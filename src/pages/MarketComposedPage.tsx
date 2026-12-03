@@ -23,6 +23,8 @@ import { useMarketUrlState } from '@/features/market-v2/useMarketUrlState';
 import { useMarketHome } from '@/features/market-v2/useMarketHome';
 import { useMarketItemOpener } from '@/features/market-v2/useMarketItemOpener';
 import { useIsOnline, useStaleOnReturn } from '@/features/market-v2/useMarketFreshness';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { searchIconDef } from '@/components/icons/definitions/search';
 import { marketAudienceLabel } from '@/features/market-v2/appliedFilters';
 
 const SCROLL_KEY = 'MARKET_PLACE_COMPOSED';
@@ -141,8 +143,8 @@ function MarketComposedHome({
               className="wiez-lg-surface wiez-lg-subtle wiez-lg-interactive inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
               aria-label="Search the Market"
             >
-              <span aria-hidden="true" className="leading-none">
-                🔍
+              <span aria-hidden="true" className="inline-flex items-center leading-none">
+                <AruIconGlyph def={searchIconDef} size={19} />
               </span>
             </button>
           </div>
