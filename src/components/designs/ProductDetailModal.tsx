@@ -831,7 +831,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               className="overflow-hidden"
                             >
                               <div className="pb-4 text-sm text-[color:var(--wiez-text-secondary)] space-y-2">
-                                <p>• Free shipping on orders over ₦50,000</p>
                                 <p>• Standard delivery: 5-8 business days</p>
                                 <p>• Express delivery available at checkout</p>
                                 <p>• 30-day return policy for unworn items</p>

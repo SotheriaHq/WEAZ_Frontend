@@ -129,13 +129,23 @@ export type StorePoliciesStepValidation = {
   missing: string[];
 };
 
+/**
+ * Owner decision OD-FG-3 (3 December 2026): checkout never applies a free
+ * shipping threshold, so stores no longer offer one. Saves drop the retired
+ * "free-threshold" method that older stores may still hold; the stored
+ * threshold value is left alone and is no longer sent.
+ */
+export const RETIRED_SHIPPING_METHODS: readonly string[] = ['free-threshold'];
+
+export const withoutFreeThreshold = (methods: readonly string[]): string[] =>
+  methods.filter((method) => !RETIRED_SHIPPING_METHODS.includes(method));
+
 export const getStorePoliciesStepValidation = (
   data: Pick<
     StoreWizardData,
     | 'shippingRegions'
     | 'processingTime'
     | 'shippingMethods'
-    | 'freeShippingThreshold'
     | 'returnsAccepted'
     | 'returnWindow'
     | 'refundMethod'
@@ -149,13 +159,7 @@ export const getStorePoliciesStepValidation = (
 
   if (!data.shippingRegions.length) missing.push('At least one shipping country');
   if (!data.processingTime.trim()) missing.push('Processing time');
-  if (!data.shippingMethods.length) missing.push('At least one shipping method');
-  if (
-    data.shippingMethods.includes('free-threshold') &&
-    (data.freeShippingThreshold === null || data.freeShippingThreshold === undefined || data.freeShippingThreshold <= 0)
-  ) {
-    missing.push('Free shipping threshold');
-  }
+  if (!withoutFreeThreshold(data.shippingMethods).length) missing.push('At least one shipping method');
   if (!data.responseTimeSla.trim()) missing.push('Customer response commitment');
   if (!data.contactEmail.trim()) missing.push('Contact email');
 

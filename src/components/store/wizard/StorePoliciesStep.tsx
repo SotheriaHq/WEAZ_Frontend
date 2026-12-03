@@ -52,7 +52,6 @@ const PROCESSING_TIMES = STORE_PROCESSING_TIME_OPTIONS;
 const SHIPPING_METHODS = [
   { value: 'standard', label: 'Standard Shipping' },
   { value: 'express', label: 'Express Shipping' },
-  { value: 'free-threshold', label: 'Free over threshold' },
 ];
 
 const ORDER_CANCELLATION_WINDOWS = [
@@ -127,7 +126,6 @@ const RECOMMENDED_DEFAULTS: Partial<StoreWizardData> = {
   shippingRegions: ['nigeria'],
   processingTime: '3-5',
   shippingMethods: ['standard', 'express'],
-  freeShippingThreshold: 50000,
   orderProcessingMode: 'auto-confirm',
   orderCancellationWindow: '24h',
   allowOrderNotes: true,
@@ -402,27 +400,6 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     </div>
                   </div>
 
-                  {/* Free Shipping Threshold */}
-                  {data.shippingMethods.includes('free-threshold') && (
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">
-                        Free Shipping Threshold (₦)
-                      </label>
-                      <input
-                        type="number"
-                        value={data.freeShippingThreshold || ''}
-                        onChange={(e) =>
-                          onChange({
-                            freeShippingThreshold: e.target.value
-                              ? Number(e.target.value)
-                              : null,
-                          })
-                        }
-                        placeholder="e.g. 50000"
-                        className="w-full bg-[color:var(--surface-secondary)] dark:bg-black/30 border border-[color:var(--field-border)] dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-[color:var(--text-primary)] dark:text-white focus:outline-none focus:border-purple-500"
-                      />
-                    </div>
-                  )}
                 </div>
 
                 {/* Returns Policy Card */}

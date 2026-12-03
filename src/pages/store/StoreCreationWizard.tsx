@@ -49,6 +49,7 @@ import {
   sanitizeResponseTimeSla,
   sanitizeReturnWindow,
   sanitizeShippingRegions,
+  withoutFreeThreshold,
 } from '@/utils/storePolicyConstraints';
 
 // Initial empty state for the wizard
@@ -286,8 +287,7 @@ const StoreCreationWizard: React.FC = () => {
     const payload: StorePoliciesUpdateData = {
       shippingRegions: wizardData.shippingRegions,
       processingTime: wizardData.processingTime,
-      shippingMethods: wizardData.shippingMethods,
-      freeShippingThreshold: wizardData.freeShippingThreshold,
+      shippingMethods: withoutFreeThreshold(wizardData.shippingMethods),
       returnsAccepted: wizardData.returnsAccepted,
       returnWindow: wizardData.returnWindow,
       returnConditions: wizardData.returnConditions,
