@@ -1092,8 +1092,6 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                   </div>
                 )}
 
-                <div className="text-center text-xs text-slate-500 dark:text-slate-400">Free shipping on eligible orders</div>
-
                 <div className={`grid gap-2 ${sourceCollectionId ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <button
                     type="button"

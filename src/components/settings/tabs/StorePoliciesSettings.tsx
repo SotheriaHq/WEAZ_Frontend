@@ -19,6 +19,7 @@ import {
   sanitizeResponseTimeSla,
   sanitizeReturnWindow,
   sanitizeShippingRegions,
+  withoutFreeThreshold,
 } from '@/utils/storePolicyConstraints';
 
 const initialPolicyData: StoreWizardData = {
@@ -171,8 +172,7 @@ const StorePoliciesSettingsContent: React.FC = () => {
         updateStorePolicies({
           shippingRegions: data.shippingRegions,
           processingTime: data.processingTime,
-          shippingMethods: data.shippingMethods,
-          freeShippingThreshold: data.freeShippingThreshold,
+          shippingMethods: withoutFreeThreshold(data.shippingMethods),
           returnsAccepted: data.returnsAccepted,
           returnWindow: data.returnWindow,
           returnConditions: data.returnConditions,

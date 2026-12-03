@@ -5,6 +5,7 @@ import {
   sanitizeResponseTimeSla,
   sanitizeReturnWindow,
   sanitizeShippingRegions,
+  withoutFreeThreshold,
 } from '@/utils/storePolicyConstraints';
 
 describe('storePolicyConstraints', () => {
@@ -36,7 +37,6 @@ describe('storePolicyConstraints', () => {
       shippingRegions: [],
       processingTime: '',
       shippingMethods: [],
-      freeShippingThreshold: null,
       returnsAccepted: true,
       returnWindow: '30',
       refundMethod: '',
@@ -48,5 +48,46 @@ describe('storePolicyConstraints', () => {
 
     expect(incomplete.valid).toBe(false);
     expect(incomplete.missing.length).toBeGreaterThan(0);
+  });
+
+  // OD-FG-3: checkout never applies a free-shipping threshold, so it is not offered.
+  describe('retired free-shipping threshold (OD-FG-3)', () => {
+    const complete: Parameters<typeof getStorePoliciesStepValidation>[0] = {
+      shippingRegions: ['nigeria'],
+      processingTime: '3-5',
+      shippingMethods: ['standard'],
+      returnsAccepted: false,
+      returnWindow: '',
+      refundMethod: '',
+      responseTimeSla: '24h',
+      contactEmail: 'store@example.test',
+      customOrdersEnabled: false,
+      customOrderLeadTime: '2-4',
+    };
+
+    it('drops the retired method from saved shipping methods', () => {
+      expect(withoutFreeThreshold(['standard', 'free-threshold', 'express'])).toEqual([
+        'standard',
+        'express',
+      ]);
+    });
+
+    it('never asks for a threshold, even for an older store that still holds the method', () => {
+      const result = getStorePoliciesStepValidation({
+        ...complete,
+        shippingMethods: ['standard', 'free-threshold'],
+      });
+      expect(result.missing).not.toContain('Free shipping threshold');
+      expect(result.valid).toBe(true);
+    });
+
+    it('does not count the retired method as a shipping method', () => {
+      const result = getStorePoliciesStepValidation({
+        ...complete,
+        shippingMethods: ['free-threshold'],
+      });
+      expect(result.valid).toBe(false);
+      expect(result.missing).toContain('At least one shipping method');
+    });
   });
 });
