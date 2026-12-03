@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
-import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
+import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
+import ThreadActivityIndicator, { type ThreadActivityIndicatorState } from '@/components/ui/ThreadActivityIndicator';
+import BagPulseIcon from '@/components/bagging/BagPulseIcon';
+import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
+import type { BagPulseStatus } from '@/api/StoreApi';
 import { ARU_ICON_ALIASES, ARU_ICON_LIST } from '@/components/icons/aruIconRegistry';
 import type { AruIconCategory, AruIconDefinition, IconThemeMode } from '@/components/icons/aruIconTypes';
 import { IslandBottomNav, type IslandBottomNavItem } from '@/components/navigation/IslandBottomNav';
@@ -208,6 +213,21 @@ export default function AruIconGalleryPage() {
     more: boolean;
     settings: boolean;
   }>({ hamburger: false, search: false, sortFilter: true, more: false, settings: false });
+  const [p4Threaded, setP4Threaded] = useState(false);
+  const [p4ThreadCount, setP4ThreadCount] = useState(18);
+  const [p4ThreadState, setP4ThreadState] = useState<ThreadActivityIndicatorState>('idle');
+  const [p4Clipped, setP4Clipped] = useState(false);
+  const [p4CommentsOpen, setP4CommentsOpen] = useState(false);
+  const [p4BagStatus, setP4BagStatus] = useState<BagPulseStatus>('not_bagged');
+  const p4ClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
+  const p4CommentsMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
+
+  const togglePreviewThread = () => {
+    const next = !p4Threaded;
+    setP4Threaded(next);
+    setP4ThreadCount((c) => (next ? c + 1 : Math.max(0, c - 1)));
+    setP4ThreadState(next ? 'adding' : 'removing');
+  };
 
   const filteredDefs = useMemo(
     () =>
@@ -537,6 +557,147 @@ export default function AruIconGalleryPage() {
                     <AruIconGlyph def={bagIconDef} size={16} active /> Bag It
                   </span>
                 </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Phase 4 Interactive Engagement Motion Showcase (P4-07) */}
+        <section className="space-y-4" data-testid="phase4-engagement-showcase">
+          <div>
+            <h2 className="text-xl font-extrabold text-[color:var(--wiez-text-primary)]">
+              3B. Phase 4 Engagement Icons &amp; Motion Primitives
+            </h2>
+            <p className="text-sm text-[color:var(--wiez-text-secondary)]">
+              Interactive states for Threads (horizontal spool turn), Clip (micro-bounce + clipped toggle), Comments, Bagging Pulse, and Custom-Made Indicator (vs Finance Partial Release). Honors <code className="font-mono">prefers-reduced-motion</code>.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="surface-card flex flex-col justify-between gap-3 rounded-2xl border border-theme p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                  Threads
+                </p>
+                <p className="mt-1 text-xs text-[color:var(--wiez-text-secondary)]">
+                  760ms 3D spool rotation
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="p4-threads-demo"
+                onClick={togglePreviewThread}
+                aria-pressed={p4Threaded}
+                className="wiez-lg-surface wiez-lg-subtle inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold"
+              >
+                <ThreadActivityIndicator active={p4Threaded} state={p4ThreadState} size={22} />
+                <span>{p4Threaded ? `Threaded · ${p4ThreadCount}` : `Thread · ${p4ThreadCount}`}</span>
+              </button>
+            </div>
+
+            <div className="surface-card flex flex-col justify-between gap-3 rounded-2xl border border-theme p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                  Clip
+                </p>
+                <p className="mt-1 text-xs text-[color:var(--wiez-text-secondary)]">
+                  380ms micro-bounce + clipped tint
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="p4-clip-demo"
+                onClick={() => {
+                  p4ClipMotion.trigger();
+                  setP4Clipped((v) => !v);
+                }}
+                aria-pressed={p4Clipped}
+                className={`wiez-lg-surface wiez-lg-subtle inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold ${
+                  p4Clipped ? 'wiez-lg-active ring-2 ring-purple-400/70' : ''
+                }`}
+              >
+                <span ref={p4ClipMotion.ref} className="aru-motion-wrap" aria-hidden="true">
+                  <AruIcon name="clip" size={20} active={p4Clipped} />
+                </span>
+                <span>{p4Clipped ? 'Clipped' : 'Clip'}</span>
+              </button>
+            </div>
+
+            <div className="surface-card flex flex-col justify-between gap-3 rounded-2xl border border-theme p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                  Comments
+                </p>
+                <p className="mt-1 text-xs text-[color:var(--wiez-text-secondary)]">
+                  Canonical bubble + sheet trigger
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="p4-comments-demo"
+                onClick={() => {
+                  p4CommentsMotion.trigger();
+                  setP4CommentsOpen((v) => !v);
+                }}
+                aria-pressed={p4CommentsOpen}
+                className="wiez-lg-surface wiez-lg-subtle inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold"
+              >
+                <span ref={p4CommentsMotion.ref} className="aru-motion-wrap" aria-hidden="true">
+                  <AruIcon name="comments-chat" size={20} active={p4CommentsOpen} />
+                </span>
+                <span>{p4CommentsOpen ? 'Sheet Open · 14' : 'Comments · 14'}</span>
+              </button>
+            </div>
+
+            <div className="surface-card flex flex-col justify-between gap-3 rounded-2xl border border-theme p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                  Bag It Pulse
+                </p>
+                <p className="mt-1 text-xs text-[color:var(--wiez-text-secondary)]">
+                  State: {p4BagStatus}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="p4-bag-demo"
+                onClick={() =>
+                  setP4BagStatus((cur) =>
+                    cur === 'not_bagged'
+                      ? 'bagging'
+                      : cur === 'bagging'
+                        ? 'currently_bagged'
+                        : 'not_bagged',
+                  )
+                }
+                className="wiez-lg-surface wiez-lg-subtle inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold"
+              >
+                <BagPulseIcon status={p4BagStatus} context="single" size={28} />
+                <span>
+                  {p4BagStatus === 'bagging'
+                    ? 'Bagging…'
+                    : p4BagStatus === 'currently_bagged'
+                      ? 'In Bag'
+                      : 'Bag It'}
+                </span>
+              </button>
+            </div>
+
+            <div className="surface-card flex flex-col justify-between gap-3 rounded-2xl border border-theme p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                  Custom-Made Badge
+                </p>
+                <p className="mt-1 text-xs text-[color:var(--wiez-text-secondary)]">
+                  Metadata-gated vs Partial Release
+                </p>
+              </div>
+              <div
+                data-testid="p4-custom-demo"
+                className="wiez-lg-surface wiez-lg-subtle inline-flex items-center justify-center gap-3 rounded-xl px-3 py-2.5 text-xs font-bold"
+              >
+                <CustomOrderIndicator pointsCount={6} size="md" />
+                <span>Custom Available</span>
               </div>
             </div>
           </div>

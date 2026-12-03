@@ -22,8 +22,8 @@ import { normalizeSizingMode } from '@/types/sizing';
 import { useActiveCustomOrderConfiguration } from '@/hooks/useActiveCustomOrderConfiguration';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagging } from '@/hooks/useBagging';
-import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
-import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { BAG_IT_LABEL } from '@/constants/bagging';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import {
@@ -873,7 +873,9 @@ export default function InlineProductDetail({
                     disabled={startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
                     className="w-full h-12 rounded-xl text-sm font-semibold !border-[color:var(--wiez-action-brand)]/40 !text-[color:var(--wiez-action-brand)]"
                   >
-                    <span aria-hidden="true">{BAG_IT_EMOJI}</span>
+                    <span aria-hidden="true" className="inline-flex items-center">
+                      <AruIcon name="bag-it" size={16} active />
+                    </span>
                     <span>{startingCustomOrder ? 'Bagging as custom order...' : `Custom ${BAG_IT_LABEL}`}</span>
                   </Button>
                 </span>
@@ -1031,7 +1033,14 @@ export default function InlineProductDetail({
                     disabled={savingMeasurements}
                     className="w-full py-3 rounded-full bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] text-white text-sm font-bold transition-all disabled:opacity-50"
                   >
-                    {savingMeasurements ? 'Saving...' : `${BAG_IT_EMOJI} Save Measurements & ${BAG_IT_LABEL}`}
+                    {savingMeasurements ? (
+                      'Saving...'
+                    ) : (
+                      <span className="inline-flex items-center justify-center gap-2">
+                        <AruIcon name="bag-it" size={16} active theme="dark" />
+                        <span>Save Measurements &amp; {BAG_IT_LABEL}</span>
+                      </span>
+                    )}
                   </button>
                   <button
                     type="button"

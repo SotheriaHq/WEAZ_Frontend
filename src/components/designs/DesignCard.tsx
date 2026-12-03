@@ -25,11 +25,12 @@ import {
 } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import {
-  CLIP_EMOJI,
   CLIP_OWN_CONTENT_TOAST,
   clipActionHint,
   clipActionLabel,
 } from '@/constants/clipping';
+import { AruIcon } from '@/components/icons/AruIcon';
+import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 import useClipTarget from '@/features/clipping/useClipTarget';
 import { useSavedStatusQuery } from '@/query/queries';
 import { formatPrice } from '@/utils/helpers';
@@ -77,6 +78,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
 }) => {
   const navigate = useNavigate();
   const { toggleClip } = useClipTarget();
+  const clipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const isVideo = Boolean(item.media.type?.toUpperCase().includes('VIDEO'));
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const bagFlow = useBagFlow();
@@ -348,7 +350,9 @@ export const DesignCard: React.FC<DesignCardProps> = ({
               {isCustomAvailable && (
                 <>
                   <div className="w-full px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-2">
-                    <span role="img" aria-hidden="true">{String.fromCodePoint(0x2702, 0xfe0f)}</span>
+                    <span className="inline-flex items-center" aria-hidden="true">
+                      <AruIcon name="custom-made" size={14} active />
+                    </span>
                     <span>Custom Available</span>
                   </div>
                   <div className="h-px bg-gray-200 dark:bg-white/10 my-0.5" />
@@ -445,24 +449,25 @@ export const DesignCard: React.FC<DesignCardProps> = ({
             */}
             <button
               className="flex flex-col items-center text-white transition-transform hover:scale-110 disabled:opacity-60"
-              onClick={handleToggleSave}
+              onClick={(event) => {
+                clipMotion.trigger();
+                handleToggleSave(event);
+              }}
               disabled={resolvedSaveBusy}
               aria-pressed={resolvedSaved}
               aria-label={clipActionHint(resolvedSaved)}
               title={clipActionHint(resolvedSaved)}
             >
-              {/*
-                One glyph; the disc behind it carries the state. A second
-                silhouette moved the shape the eye tracks on every press, so
-                the control had to be read twice to be understood once.
-              */}
               <span
+                ref={clipMotion.ref}
                 aria-hidden="true"
-                className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-base leading-none drop-shadow transition-colors sm:h-9 sm:w-9 sm:text-xl ${
-                  resolvedSaved ? 'bg-[color:var(--text-primary)] text-[color:var(--surface-primary)]' : 'wiez-lg-surface wiez-lg-subtle wiez-lg-stage'
+                className={`aru-motion-wrap inline-flex h-7 w-7 items-center justify-center rounded-full text-base leading-none drop-shadow transition-colors sm:h-9 sm:w-9 sm:text-xl ${
+                  resolvedSaved
+                    ? 'wiez-lg-surface wiez-lg-active wiez-lg-stage ring-2 ring-purple-400/70'
+                    : 'wiez-lg-surface wiez-lg-subtle wiez-lg-stage'
                 }`}
               >
-                {CLIP_EMOJI}
+                <AruIcon name="clip" size={18} active={resolvedSaved} theme="dark" />
               </span>
               <span className="mt-0.5 text-[8px] font-bold drop-shadow sm:mt-1 sm:text-xs">
                 {clipActionLabel(resolvedSaved)}

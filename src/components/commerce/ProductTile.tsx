@@ -1,5 +1,7 @@
 import React from 'react';
-import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
+import { BAG_IT_LABEL } from '@/constants/bagging';
+import { AruIcon } from '@/components/icons/AruIcon';
+import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 
 /**
  * The one product card frame on ARU.
@@ -153,6 +155,7 @@ export function BagItButton({
   className = '',
 }: BagItButtonProps) {
   const live = !disabled && !busy;
+  const bagMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
 
   return (
     <button
@@ -161,6 +164,7 @@ export function BagItButton({
         event.preventDefault();
         event.stopPropagation();
         if (!live) return;
+        bagMotion.trigger();
         onClick(event);
       }}
       disabled={disabled}
@@ -177,8 +181,8 @@ export function BagItButton({
         className,
       ].join(' ')}
     >
-      <span className="wiez-bag-it-chip" aria-hidden="true">
-        {BAG_IT_EMOJI}
+      <span ref={bagMotion.ref} className="wiez-bag-it-chip aru-motion-wrap" aria-hidden="true">
+        <AruIcon name="bag-it" size={16} active={live} theme="light" />
       </span>
       <span className="break-words">{busy ? 'Bagging…' : label}</span>
       {live ? (

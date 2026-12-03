@@ -107,6 +107,68 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
     }
   });
 
+  test('verifies Phase 4 interactive engagement icons, motion states, reduced-motion & rapid-tap idempotency', async ({ page }) => {
+    test.setTimeout(60000);
+    await page.addInitScript(() => {
+      localStorage.setItem('wiez-theme', 'light');
+    });
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/__preview/aru-icons', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('phase4-engagement-showcase')).toBeVisible({ timeout: 25000 });
+    await dismissOverlays(page);
+
+    const threadsDemo = page.getByTestId('p4-threads-demo');
+    await expect(threadsDemo).toContainText('Thread · 18');
+    await threadsDemo.click();
+    await expect(threadsDemo).toContainText('Threaded · 19');
+    await expect(threadsDemo.locator('svg[data-aru-icon="threads"][data-aru-active="true"]')).toBeVisible();
+    await expect(threadsDemo.locator('[data-thread-state="adding"]')).toBeVisible();
+    await threadsDemo.click();
+    await expect(threadsDemo).toContainText('Thread · 18');
+
+    const clipDemo = page.getByTestId('p4-clip-demo');
+    const clipBeforeBox = await clipDemo.boundingBox();
+    await clipDemo.click();
+    await expect(clipDemo).toContainText('Clipped');
+    await expect(clipDemo.locator('svg[data-aru-icon="clip"][data-aru-active="true"]')).toBeVisible();
+    const clipAfterBox = await clipDemo.boundingBox();
+    expect(Math.abs((clipAfterBox?.height ?? 0) - (clipBeforeBox?.height ?? 0))).toBeLessThanOrEqual(2);
+
+    const commentsDemo = page.getByTestId('p4-comments-demo');
+    await commentsDemo.click();
+    await expect(commentsDemo).toContainText('Sheet Open · 14');
+    await expect(commentsDemo.locator('svg[data-aru-icon="comments-chat"][data-aru-active="true"]')).toBeVisible();
+
+    const bagDemo = page.getByTestId('p4-bag-demo');
+    await expect(bagDemo.locator('.bag-pulse-core svg[data-aru-icon="bag"]')).toBeVisible();
+    await bagDemo.click();
+    await expect(bagDemo).toContainText('Bagging…');
+    await expect(bagDemo.locator('.bag-pulse-bagging')).toBeVisible();
+    await bagDemo.click();
+    await expect(bagDemo).toContainText('In Bag');
+    await expect(bagDemo.locator('.bag-pulse-core svg[data-aru-icon="bag"][data-aru-active="true"]')).toBeVisible();
+
+    const customDemo = page.getByTestId('p4-custom-demo');
+    await expect(customDemo.locator('svg[data-aru-icon="custom-made"][data-aru-active="true"]')).toBeVisible();
+    await expect(customDemo).toContainText('6');
+
+    const shotDir = process.env.CAPTURE_ARU_SCREENSHOTS_DIR;
+    if (shotDir) {
+      await page.getByTestId('phase4-engagement-showcase').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${shotDir}/p4-gallery-engagement-light.png` });
+      await page.getByTestId('gallery-theme-dark').click();
+      await expect(page.locator('html')).toHaveClass(/dark/);
+      await page.screenshot({ path: `${shotDir}/p4-gallery-engagement-dark.png` });
+      await page.getByTestId('gallery-theme-light').click();
+    }
+
+    // Reduced motion still toggles states crisply without breakage
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await threadsDemo.click();
+    await expect(threadsDemo).toContainText('Threaded · 19');
+  });
+
   test('renders real IslandBottomNav over scrolling content and opens More sheet in Studio preset on mobile', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('wiez-theme', 'light');
@@ -166,7 +228,7 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
 
     await page.route('**/*', async (route) => {
       const reqUrl = new URL(route.request().url());
-      if (reqUrl.origin === 'http://127.0.0.1:5175' || reqUrl.origin === 'http://127.0.0.1:5174' || reqUrl.origin === 'http://127.0.0.1:5173') {
+      if ((reqUrl.hostname === '127.0.0.1' || reqUrl.hostname === 'localhost') && ['5173', '5174', '5175'].includes(reqUrl.port)) {
         return route.continue();
       }
       const { pathname } = reqUrl;

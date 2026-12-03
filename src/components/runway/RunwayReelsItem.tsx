@@ -1,7 +1,8 @@
 import RunwayExposure from './RunwayExposure';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { MessageCircle, Bookmark } from 'lucide-react';
+import { AruIcon } from '@/components/icons/AruIcon';
+import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 import type { RootState } from '@/store';
 import type { MarketItem } from '@/types/market';
 import MediaRenderer from '@/components/media/MediaRenderer';
@@ -83,6 +84,8 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   const user = useSelector((s: RootState) => s.user.profile);
   const bagFlow = useBagFlow();
   const [bagBusy, setBagBusy] = useState(false);
+  const commentsMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
+  const clipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
 
   const isCustomAvailable = item.customAvailable === true;
   const brandId = typeof item.brandId === 'string' ? item.brandId.trim() : '';
@@ -440,6 +443,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           className="flex flex-col items-center text-white transition-transform active:scale-95"
           onClick={(e) => {
             e.stopPropagation();
+            commentsMotion.trigger();
             /*
               Opens the comment sheet over the live reel. This used to call
               `onOpenView`, which swapped the whole screen for the design modal
@@ -454,14 +458,11 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           aria-label="Comments"
           title="Comments"
         >
-          {/*
-            The label sits under a 40px circle holding a 20px glyph, so ~10px of
-            empty circle already separates them before any margin is added — the
-            count read as detached from its icon. A negative margin closes that
-            padding without shrinking the touch target.
-          */}
-          <span className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage flex h-10 w-10 items-center justify-center rounded-full">
-            <MessageCircle className="h-5 w-5 text-purple-300" aria-hidden />
+          <span
+            ref={commentsMotion.ref}
+            className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage aru-motion-wrap flex h-10 w-10 items-center justify-center rounded-full"
+          >
+            <AruIcon name="comments-chat" size={20} theme="dark" />
           </span>
           <span className="mt-0.5 text-[10px] font-bold text-purple-200 drop-shadow">
             {commentCount > 0 ? commentCount : '·'}
@@ -473,17 +474,20 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           className="flex flex-col items-center text-white transition-transform active:scale-95 disabled:opacity-50"
           onClick={(e) => {
             e.stopPropagation();
+            clipMotion.trigger();
             onToggleSave?.(item.id);
           }}
           disabled={saveBusy}
           aria-label={clipActionHint(isSaved)}
           title={clipActionHint(isSaved)}
         >
-          <span className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage flex h-10 w-10 items-center justify-center rounded-full">
-            <Bookmark
-              className={`h-5 w-5 ${isSaved ? 'fill-white' : ''}`}
-              aria-hidden
-            />
+          <span
+            ref={clipMotion.ref}
+            className={`wiez-lg-surface wiez-lg-subtle wiez-lg-stage aru-motion-wrap flex h-10 w-10 items-center justify-center rounded-full ${
+              isSaved ? 'wiez-lg-active ring-2 ring-purple-400/70' : ''
+            }`}
+          >
+            <AruIcon name="clip" size={20} active={isSaved} theme="dark" />
           </span>
           <span className="mt-0.5 text-[10px] font-bold drop-shadow">{clipActionLabel(isSaved)}</span>
         </button>

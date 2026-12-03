@@ -1,4 +1,5 @@
 import React from 'react';
+import { AruIcon } from '@/components/icons/AruIcon';
 
 export interface CustomOrderIndicatorProps {
   pointsCount?: number | null;
@@ -9,7 +10,12 @@ export interface CustomOrderIndicatorProps {
   interactive?: boolean;
 }
 
-const SCISSORS_EMOJI = '✂️';
+const ICON_SIZE_PX: Record<'xs' | 'sm' | 'md' | 'lg', number> = {
+  xs: 14,
+  sm: 16,
+  md: 18,
+  lg: 22,
+};
 
 export const CustomOrderIndicator: React.FC<CustomOrderIndicatorProps> = ({
   pointsCount,
@@ -27,12 +33,7 @@ export const CustomOrderIndicator: React.FC<CustomOrderIndicatorProps> = ({
       ? `Custom Order available (${count} measurement point${count === 1 ? '' : 's'} required)`
       : 'Custom Order available');
 
-  const sizeClasses = {
-    xs: 'text-xs',
-    sm: 'text-sm',
-    md: 'text-base',
-    lg: 'text-lg',
-  }[size];
+  const iconSize = ICON_SIZE_PX[size];
 
   const badgeSizeClasses = {
     xs: '-top-1 -right-2 text-[8px] min-w-[12px] h-[12px] px-0.5',
@@ -46,9 +47,9 @@ export const CustomOrderIndicator: React.FC<CustomOrderIndicatorProps> = ({
       <span
         role="img"
         aria-label="Custom Order"
-        className={`${sizeClasses} leading-none transition-transform ${interactive ? 'hover:scale-110' : ''}`}
+        className={`inline-flex items-center justify-center leading-none transition-transform ${interactive ? 'hover:scale-110' : ''}`}
       >
-        {SCISSORS_EMOJI}
+        <AruIcon name="custom-made" size={iconSize} active />
       </span>
       {count !== null && (
         <span

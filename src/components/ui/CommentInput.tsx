@@ -1,6 +1,7 @@
 import React from 'react';
-import { MessageCircle, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
+import { AruIcon } from '@/components/icons/AruIcon';
 
 interface CommentInputProps {
   value: string;
@@ -49,15 +50,16 @@ export const CommentInput: React.FC<CommentInputProps> = ({
     ? "bg-black/30 backdrop-blur-md border-white/20 text-white placeholder-white/70 focus:ring-purple-500/50"
     : "bg-white/80 dark:bg-white/10 backdrop-blur-md border-white/60 dark:border-white/20 text-gray-900 dark:text-white placeholder-gray-600 dark:placeholder-white/70 focus:ring-purple-300/60 dark:focus:ring-purple-500/30";
 
-  const iconColor = variant === 'overlay'
-    ? "text-white/70"
-    : "text-gray-600 dark:text-white/70";
-
   const isCompact = size === 'compact';
 
   return (
     <div className={`relative ${className}`}>
-      <MessageCircle className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${iconColor} ${isCompact ? 'left-1.5 h-3 w-3' : 'left-2.5 h-4 w-4'}`} />
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 inline-flex items-center ${isCompact ? 'left-1.5' : 'left-2.5'}`}
+      >
+        <AruIcon name="comments-chat" size={isCompact ? 13 : 16} theme={variant === 'overlay' ? 'dark' : undefined} />
+      </span>
       <input
         type="text"
         value={value}

@@ -5,11 +5,13 @@ import { BagItButton, ProductTile, PRODUCT_TILE_MEDIA_ASPECT, PRODUCT_TILE_MEDIA
 import { resolveMarketSectionFormat, getMarketSectionEmoji, MARKET_RHYTHM } from '@/constants/marketSections';
 
 describe('BagItButton', () => {
-  it('shows the one bag mark and beats while bagging is possible', () => {
+  it('shows the canonical bag-it icon and beats while bagging is possible', () => {
     const onClick = vi.fn();
     render(<BagItButton onClick={onClick} />);
     const button = screen.getByRole('button', { name: BAG_IT_LABEL });
-    expect(button.textContent).toContain(BAG_IT_EMOJI);
+    // `bag-it` resolves through ARU_ICON_ALIASES to canonical `bag`
+    expect(button.querySelector('svg[data-aru-icon="bag"]')).not.toBeNull();
+    expect(button.textContent).not.toContain(BAG_IT_EMOJI);
     expect(button.className).toContain('wiez-bag-heartbeat');
     fireEvent.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);

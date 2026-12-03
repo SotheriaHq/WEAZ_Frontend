@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, Share2, MoreVertical, AlertTriangle, Bookmark } from 'lucide-react';
+import { Share2, MoreVertical, AlertTriangle } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import ThreadButton from '@/components/ui/ThreadButton';
+import { AruIcon } from '@/components/icons/AruIcon';
+import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 import type { CollectionDto } from '../../types/profile';
 import { formatPrice } from '@/utils/helpers';
 import { brandApi } from '@/api/BrandApi';
@@ -90,6 +92,8 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
     brandLogo,
     isAvailableInStore = false,
   } = collection;
+  const clipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
+  const commentsMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const inferredBranch = resolveCatalogEntityCardBranch(
     collection,
     isAvailableInStore ? 'COLLECTION' : 'DESIGN',
@@ -609,14 +613,28 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           <button
             type="button"
             className="flex flex-col items-center text-white hover:scale-110 transition-transform"
-            onClick={handleToggleSave}
+            onClick={(e) => {
+              clipMotion.trigger();
+              handleToggleSave(e);
+            }}
             disabled={resolvedSaveBusy}
             aria-label={resolvedSaved ? copy.unsaveLabel : copy.saveLabel}
           >
-            <Bookmark className={`w-5 h-5 ${resolvedSaved ? 'fill-white' : ''}`} />
+            <span ref={clipMotion.ref} className="aru-motion-wrap" aria-hidden="true">
+              <AruIcon name="clip" size={20} active={resolvedSaved} theme="dark" />
+            </span>
           </button>
-          <button className="flex flex-col items-center text-white hover:scale-110 transition-transform" onClick={(e) => e.stopPropagation()}>
-            <MessageCircle className="w-5 h-5" />
+          <button
+            type="button"
+            className="flex flex-col items-center text-white hover:scale-110 transition-transform"
+            onClick={(e) => {
+              e.stopPropagation();
+              commentsMotion.trigger();
+            }}
+          >
+            <span ref={commentsMotion.ref} className="aru-motion-wrap" aria-hidden="true">
+              <AruIcon name="comments-chat" size={20} theme="dark" />
+            </span>
             <span className="text-[10px] font-semibold mt-0.5">{commentsCount}</span>
           </button>
           <button className="flex flex-col items-center text-white hover:scale-110 transition-transform" onClick={(e) => e.stopPropagation()}>

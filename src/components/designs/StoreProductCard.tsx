@@ -10,6 +10,7 @@ import type { CatalogEntityType } from '@/constants/catalogDomain';
 import { PriceEstimate } from '@/currency/PriceEstimate';
 import { useBagging } from '@/hooks/useBagging';
 import { BAG_IT_LABEL } from '@/constants/bagging';
+import { AruIcon } from '@/components/icons/AruIcon';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import {
   getProductStockState,
@@ -672,7 +673,13 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
                   : `${product.totalStock} in stock`
               }
             >
-              {isCustomOrderOnly ? '✂️' : '📦'}
+              {isCustomOrderOnly ? (
+                <span className="inline-flex items-center" aria-hidden="true">
+                  <AruIcon name="custom-made" size={16} active />
+                </span>
+              ) : (
+                '📦'
+              )}
               <span className="pointer-events-none absolute left-full top-1/2 ml-1.5 -translate-y-1/2 whitespace-nowrap rounded bg-gray-900/90 px-2 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover/badge:opacity-100">
                 {isCustomOrderOnly ? 'Custom order only' : `${product.totalStock} in stock`}
               </span>

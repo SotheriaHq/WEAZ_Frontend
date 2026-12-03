@@ -28,7 +28,8 @@ import {
   ownsDesignBrand,
   runDesignBagFlow,
 } from '@/features/bagging/designBagActions';
-import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
+import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 import { inboxIconDef } from '@/components/icons/definitions/inbox';
 import { marketIconDef } from '@/components/icons/definitions/market';
 import {
@@ -37,7 +38,6 @@ import {
 } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import {
-  CLIP_EMOJI,
   CLIP_OWN_CONTENT_TOAST,
   clipActionHint,
   clipActionLabel,
@@ -126,6 +126,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const [externalComment, setExternalComment] = React.useState<CommentV2Dto | null>(null);
   const [isSaved, setIsSaved] = React.useState(false);
   const [saveBusy, setSaveBusy] = React.useState(false);
+  const mobileClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
+  const desktopClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const [messageOpen, setMessageOpen] = React.useState(false);
   const [messageText, setMessageText] = React.useState('');
   const [messageBusy, setMessageBusy] = React.useState(false);
@@ -994,13 +996,18 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={handleToggleSave}
+                          onClick={() => {
+                            mobileClipMotion.trigger();
+                            handleToggleSave();
+                          }}
                           disabled={saveBusy}
                           aria-pressed={isSaved}
                           title={isOwnBrandContent ? CLIP_OWN_CONTENT_TOAST : clipActionHint(isSaved)}
                           className={`${isSaved ? mobileActionBtnActive : mobileActionBtn} disabled:opacity-50`}
                         >
-                          <span aria-hidden="true">{CLIP_EMOJI}</span>
+                          <span ref={mobileClipMotion.ref} className="aru-motion-wrap" aria-hidden="true">
+                            <AruIcon name="clip" size={16} active={isSaved} />
+                          </span>
                           {clipActionLabel(isSaved)}
                         </button>
                         <button
@@ -1374,7 +1381,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   </div>
                   {item.customAvailable ? (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-pink-400/25 bg-pink-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-pink-600 dark:text-pink-400">
-                      <span aria-hidden="true">✂️</span>
+                      <span className="inline-flex items-center" aria-hidden="true">
+                        <AruIcon name="custom-made" size={13} active />
+                      </span>
                       Custom
                     </span>
                   ) : null}
@@ -1440,14 +1449,17 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={handleToggleSave}
+                    onClick={() => {
+                      desktopClipMotion.trigger();
+                      handleToggleSave();
+                    }}
                     disabled={saveBusy}
                     aria-pressed={isSaved}
                     title={isOwnBrandContent ? CLIP_OWN_CONTENT_TOAST : clipActionHint(isSaved)}
                     className={`${ACTION_TILE_CLASS} ${isSaved ? ACTION_TILE_ACTIVE_CLASS : ACTION_TILE_NEUTRAL_CLASS} disabled:opacity-50`}
                   >
-                    <span aria-hidden="true" className="text-base leading-none">
-                      {CLIP_EMOJI}
+                    <span ref={desktopClipMotion.ref} aria-hidden="true" className="aru-motion-wrap leading-none">
+                      <AruIcon name="clip" size={17} active={isSaved} />
                     </span>
                     <span className={ACTION_TILE_LABEL_CLASS}>{clipActionLabel(isSaved)}</span>
                   </button>

@@ -9,8 +9,8 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
 import { SavedTab } from './tabs/SavedTab';
-import { CLIP_EMOJI, CLIPS_TAB_LABEL } from '@/constants/clipping';
-import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { CLIPS_TAB_LABEL } from '@/constants/clipping';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
 import { PatchesTab } from './tabs/PatchesTab';
 import { OrdersPanel, type OrdersPanelSelection } from './tabs/OrdersPanel';
@@ -1337,10 +1337,10 @@ export const EndUserProfile: React.FC = () => {
     },
   ];
 
-  const TAB_ICONS: Record<string, string> = {
-    [CLIPS_TAB_LABEL]: CLIP_EMOJI,
-    Patches: '🪡',
-    Orders: '📦',
+  const TAB_ICONS: Record<string, React.ReactNode> = {
+    [CLIPS_TAB_LABEL]: <AruIcon name="clip" size={16} active={activeTab === CLIPS_TAB_LABEL} />,
+    Patches: <AruIcon name="threads" size={16} active={activeTab === 'Patches'} />,
+    Orders: <AruIcon name="orders" size={16} active={activeTab === 'Orders'} />,
   };
 
   return (
