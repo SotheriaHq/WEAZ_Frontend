@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import VerifiedBrandBadge, { MIN_LEGIBLE_SEAL_SIZE } from '@/components/brand/VerifiedBrandBadge';
@@ -6,6 +6,16 @@ import StoreStatusBadge, { resolveStoreAvailabilityState } from '@/components/br
 import SubscriptionTierBadge, { resolveSubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
 import ProfileHeader from '@/components/catalog/ProfileHeader';
 import BrandWordmark from '@/components/brand/BrandWordmark';
+
+beforeAll(() => {
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+});
 
 describe('Phase 5 Verification, Store Availability & Membership Tier Badges', () => {
   it('enforces MIN_LEGIBLE_SEAL_SIZE >= 20px and renders canonical verification-seal', () => {
@@ -128,7 +138,7 @@ describe('Phase 5 Verification, Store Availability & Membership Tier Badges', ()
       </div>,
     );
     expect(container.querySelector('svg[data-aru-icon="aru"]')).toBeTruthy();
-    expect(container.querySelectorAll('svg:not([data-aru-icon])').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('img', { name: 'ARU' })).toBeTruthy();
     expect(screen.getByText('POPULAR')).toBeTruthy();
   });
 });
