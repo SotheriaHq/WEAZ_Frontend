@@ -11,6 +11,7 @@ import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useRealtime } from '@/realtime/RealtimeProvider';
 import useDebounce from '@/hooks/useDebounce';
 import { useCachedResource } from '@/hooks/useCachedResource';
+import { toCsv } from '@/utils/csv';
 
 type OrderLineItem = {
   id?: string;
@@ -226,12 +227,12 @@ const buildCsv = (orders: OrderRecord[]) => {
     ];
   });
 
-  return [
+  // Customer and item names are typed by other people: toCsv neutralises
+  // cells a spreadsheet would run as formulas.
+  return toCsv([
     ['order_id', 'customer_name', 'customer_email', 'status', 'payment_status', 'total_amount', 'currency', 'primary_item', 'item_details', 'fit_type', 'created_at'],
     ...rows,
-  ]
-    .map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
-    .join('\n');
+  ]);
 };
 
 const downloadCsv = (orders: OrderRecord[]) => {

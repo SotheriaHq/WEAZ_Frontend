@@ -104,6 +104,7 @@ const signupSchema = z.object({
   brandFullName: z
     .string()
     .trim()
+    .max(120, { message: 'Brand name must be 120 characters or fewer' })
     .optional(),
   email: z
     .string()

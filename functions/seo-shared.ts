@@ -69,6 +69,21 @@ export const shouldServeBotHtml = (pathname: string): boolean => {
   return true;
 };
 
+/**
+ * Headers for crawler HTML served by the Pages middleware. Same policy as the
+ * API's bot-html response (bthreadly `seo.controller.ts`): the document runs
+ * no script, loads only images, and cannot be framed. Encoding brand text in
+ * the API stays the primary defence; this is the browser backstop.
+ */
+export const BOT_HTML_SECURITY_HEADERS: Readonly<Record<string, string>> =
+  Object.freeze({
+    'Content-Security-Policy':
+      "default-src 'none'; img-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  });
+
 /** Fetch with a hard timeout so a slow origin can never hang an edge request. */
 export const fetchWithTimeout = (
   url: string,

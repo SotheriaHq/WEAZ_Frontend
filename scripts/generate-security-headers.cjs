@@ -69,10 +69,8 @@ const buildConnectSrc = () => {
     "'self'",
     'https://accounts.google.com',
     // Location lists come from the API (/locations/*), not third parties.
-    'http://localhost:3040',
-    'http://127.0.0.1:3040',
-    'ws://localhost:3040',
-    'ws://127.0.0.1:3040',
+    // No hard-coded loopback API: `_headers` only applies on Cloudflare Pages,
+    // and a local build that targets a loopback API gets it via apiBaseUrl.
     apiBaseUrl,
     apiWsBaseUrl,
     r2Origin,
