@@ -1,4 +1,5 @@
 import {
+  BOT_HTML_SECURITY_HEADERS,
   fetchWithTimeout,
   isCrawlerRequest,
   resolveApiBaseUrl,
@@ -118,6 +119,10 @@ export const onRequest: PagesFunction = async (context) => {
         // Bot HTML and human HTML share URLs — downstream caches must
         // never serve one audience's variant to the other.
         Vary: 'User-Agent',
+        // Pages `_headers` rules do not reach Function responses, and this
+        // response is rebuilt, so the API's bot-html headers are re-applied
+        // here as fixed values (never copied from upstream).
+        ...BOT_HTML_SECURITY_HEADERS,
       },
     });
   } catch {
