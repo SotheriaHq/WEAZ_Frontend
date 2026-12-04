@@ -1,3 +1,4 @@
+import { InvitedIdentityCheck } from './components/studio/verification/PersonalIdentityCheck';
 import { LegacyStudioBillingRedirect } from './pages/settings/LegacyStudioBillingRedirect';
 import { SubscriptionNotice } from '@/components/custom-orders/SubscriptionNotice';
 
@@ -13,6 +14,7 @@ import { DropdownManagerProvider } from './context/DropdownManagerContext';
 import { BrandPatchProvider } from './context/BrandPatchContext';
 import RequireBrand from './components/RequireBrand';
 import { Toaster } from 'sonner';
+import { ToastBoundary } from './components/ToastBoundary';
 import { NoticeModalHost } from '@/components/ui/NoticeModal';
 import { LiquidGlassLensLayer } from '@/components/ui/LiquidGlassLensLayer';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
@@ -496,6 +498,7 @@ const LegacyProfileDesignEditRedirect: React.FC = () => {
 // Every tab here is account data, so a guest would only see failing requests.
 // Guests change cookie choices from the sign-in and sign-up pages.
 const accountSettingsRoutes = [
+  { path: 'verification/applicant/:brandId', element: <RequireAuthenticated><InvitedIdentityCheck/></RequireAuthenticated> },
   { path: 'settings', element: <RequireAuthenticated><SettingsHome /></RequireAuthenticated> },
   { path: 'settings/collections', element: <RequireAuthenticated><CollectionsSettings /></RequireAuthenticated> },
   { path: 'settings/mfa-recovery', element: <RequireAuthenticated>{withRouteFallback(<MfaRecoveryPage />)}</RequireAuthenticated> },
@@ -1154,12 +1157,14 @@ const App: React.FC = () => (
               it names, and react — the reported symptom was a submit that
               "failed with no message". `closeButton` still lets anyone dismiss
               early. */}
-          <Toaster
-            position="top-center"
-            richColors
-            closeButton
-            duration={5000}
-          />
+          <ToastBoundary>
+            <Toaster
+              position="top-center"
+              richColors
+              closeButton
+              duration={5000}
+            />
+          </ToastBoundary>
           <NoticeModalHost />
           <LiquidGlassLensLayer />
           <RouterProvider router={router} />
