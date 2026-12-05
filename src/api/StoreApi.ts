@@ -772,6 +772,55 @@ export interface StorePaymentAccountSummary {
   lastSuccessfulSyncAt: string | null;
   paystackBankId: string | null;
   updatedAt: string | null;
+  /**
+   * Server-calculated destination states. All optional: older API builds do not
+   * send them, and the client must never infer ownership or payout eligibility
+   * from the legacy `status` / `isReady` fields or from a name lookup.
+   */
+  destination?: StorePaymentDestinationSummary | null;
+  resolution?: { status: StorePaymentResolutionStatus } | null;
+  ownership?: StorePaymentOwnershipSummary | null;
+  synchronization?: { status: string } | null;
+  payoutEligibility?: StorePaymentPayoutEligibility | null;
+}
+
+export type StorePaymentResolutionStatus = 'RESOLVED' | 'SYNTHETIC' | 'UNKNOWN';
+
+export type StorePaymentOwnershipStatus =
+  | 'UNKNOWN'
+  | 'UNVERIFIED'
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'FAILED'
+  | 'REVIEW_REQUIRED'
+  | 'EXPIRED'
+  | 'SUPERSEDED';
+
+export type StorePaymentOwnershipNextAction =
+  | 'NONE'
+  | 'CONFIRM_ACCOUNT'
+  | 'COMPLETE_IDENTITY'
+  | 'AWAIT_REVIEW'
+  | 'CHANGE_ACCOUNT'
+  | 'CONTACT_SUPPORT';
+
+export interface StorePaymentDestinationSummary {
+  revision: number | null;
+  bankCode: string | null;
+  bankName: string | null;
+  maskedAccountNumber: string | null;
+}
+
+export interface StorePaymentOwnershipSummary {
+  status: StorePaymentOwnershipStatus | string;
+  reasonCode: string | null;
+  nextAction: StorePaymentOwnershipNextAction | string;
+  updatedAt: string | null;
+}
+
+export interface StorePaymentPayoutEligibility {
+  status: 'ELIGIBLE' | 'BLOCKED' | 'NOT_ENFORCED' | string;
+  reasonCode: string | null;
 }
 
 /**
@@ -905,6 +954,8 @@ export interface StorePaymentAccountUpdateData {
   primaryContactName?: string;
   primaryContactEmail?: string;
   primaryContactPhone?: string;
+  /** Opaque token from the account lookup; sent when the destination changes. */
+  confirmationToken?: string;
 }
 
 export interface StorePaymentAccountVerificationData {
@@ -912,15 +963,26 @@ export interface StorePaymentAccountVerificationData {
   accountNumber: string;
 }
 
+/**
+ * Result of an account-name lookup. A lookup finds the name on the account; it
+ * never proves who owns it (`ownership.status` is always UNVERIFIED here).
+ */
 export interface StorePaymentAccountVerificationResponse {
   bankCode: string;
   bankName: string;
   paystackBankId: number | null;
-  accountNumber: string;
+  /** @deprecated Full number kept by the API for one release. Never read or store it. */
+  accountNumber?: string;
   maskedAccountNumber: string | null;
   accountName: string | null;
+  resolution?: { status: 'RESOLVED' | 'SYNTHETIC'; authoritative: boolean } | null;
+  ownership?: { status: 'UNVERIFIED' | string; reasonCode: string | null } | null;
+  confirmationToken?: string | null;
+  confirmationExpiresAt?: string | null;
   message: string;
-  verifiedAt: string;
+  resolvedAt?: string;
+  /** @deprecated Alias of `resolvedAt`. */
+  verifiedAt?: string;
 }
 
 export interface StoreProfileUpdateData {
@@ -1197,8 +1259,11 @@ export const updateStorePaymentAccount = async (
 
 export const verifyStorePaymentAccount = async (
   data: StorePaymentAccountVerificationData,
+  options?: { signal?: AbortSignal },
 ): Promise<StorePaymentAccountVerificationResponse> => {
-  const res = await apiClient.post('/store/payment-account/verify', data);
+  const res = await apiClient.post('/store/payment-account/verify', data, {
+    signal: options?.signal,
+  });
   return extractData<StorePaymentAccountVerificationResponse>(res);
 };
 

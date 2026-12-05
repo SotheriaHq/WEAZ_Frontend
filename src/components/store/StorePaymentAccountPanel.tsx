@@ -238,6 +238,58 @@ function resolveUserFacingMessage(message: unknown, fallback: string) {
   return normalizeVerificationCopy(source);
 }
 
+/**
+ * An account-name lookup. It finds the name the bank holds for a number; it
+ * never proves the account belongs to this brand, so nothing here may say
+ * "verified". `key` is the bank + number that produced the result.
+ */
+interface AccountLookupState {
+  status: 'idle' | 'looking_up' | 'found' | 'error';
+  key: string;
+  message: string;
+  accountName: string | null;
+  bankName: string | null;
+  maskedAccountNumber: string | null;
+  confirmationToken: string | null;
+  synthetic: boolean;
+}
+
+const IDLE_LOOKUP: AccountLookupState = {
+  status: 'idle',
+  key: '',
+  message: '',
+  accountName: null,
+  bankName: null,
+  maskedAccountNumber: null,
+  confirmationToken: null,
+  synthetic: false,
+};
+
+function maskDigits(value: string) {
+  const digits = value.replace(/\D+/g, '');
+  if (digits.length <= 4) return digits;
+  return `${'*'.repeat(digits.length - 4)}${digits.slice(-4)}`;
+}
+
+const OWNERSHIP_LABELS: Record<string, string> = {
+  UNVERIFIED: 'Ownership not yet confirmed',
+  PENDING: 'Ownership check in progress',
+  VERIFIED: 'Ownership confirmed',
+  FAILED: 'Ownership not confirmed',
+  REVIEW_REQUIRED: 'Ownership under review',
+  EXPIRED: 'Ownership check expired',
+};
+
+const NEXT_ACTION_COPY: Record<string, string> = {
+  CONFIRM_ACCOUNT: 'Confirm the account details to continue.',
+  COMPLETE_IDENTITY:
+    'Finish identity verification so we can confirm this account belongs to you.',
+  AWAIT_REVIEW: "We're reviewing this account. Payouts start once it's confirmed.",
+  CHANGE_ACCOUNT:
+    "We couldn't confirm this account is yours. Add an account in your name or your business's name.",
+  CONTACT_SUPPORT: 'Contact support to confirm this payout account.',
+};
+
 const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   mode = 'settings',
   onStatusChange,
@@ -257,23 +309,21 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const [primaryContactEmail, setPrimaryContactEmail] = useState('');
   const [primaryContactPhone, setPrimaryContactPhone] = useState('');
   const [bankChangeConfirmOpen, setBankChangeConfirmOpen] = useState(false);
-  const [verificationState, setVerificationState] = useState<{
-    status: 'idle' | 'verifying' | 'verified' | 'error';
-    message: string;
-    accountName: string | null;
-    bankName: string | null;
-    bankCode: string | null;
-    paystackBankId: number | null;
-  }>({
-    status: 'idle',
-    message: '',
-    accountName: null,
-    bankName: null,
-    bankCode: null,
-    paystackBankId: null,
-  });
-  const lastVerificationKeyRef = useRef('');
-  const verificationRunRef = useRef(0);
+  const [lookupState, setLookupState] = useState<AccountLookupState>(IDLE_LOOKUP);
+  /** The brand's explicit "this is my payout account" for the current lookup. */
+  const [destinationConfirmed, setDestinationConfirmed] = useState(false);
+  /**
+   * Monotonic lookup generation. Every material edit, incomplete input, scope
+   * change and unmount advances it, so a late answer for an older account can
+   * never repopulate the form, show another account's name or start a save.
+   */
+  const lookupRunRef = useRef(0);
+  const lookupAbortRef = useRef<AbortController | null>(null);
+  /** Session + workspace this form belongs to; a change invalidates everything typed. */
+  const scopeKey = useSelector(
+    (state: RootState) =>
+      `${state.user.profile?.id ?? ''}:${state.user.profile?.activeBrandId ?? ''}`,
+  );
 
   /**
    * Bring this panel forward when something sent the brand here to fix it.
@@ -444,7 +494,21 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [applyLoadedPanelData]);
+    // `scopeKey` reloads the panel when the session or workspace changes.
+  }, [applyLoadedPanelData, scopeKey]);
+
+  // A different session or workspace must not inherit a number, a looked-up
+  // name, a confirmation or a pending lookup from the previous one.
+  const loadedScopeRef = useRef(scopeKey);
+  useEffect(() => {
+    if (loadedScopeRef.current === scopeKey) return;
+    loadedScopeRef.current = scopeKey;
+    lookupRunRef.current += 1;
+    lookupAbortRef.current?.abort();
+    setAccountNumber('');
+    setLookupState(IDLE_LOOKUP);
+    setDestinationConfirmed(false);
+  }, [scopeKey]);
 
   const account = accountResponse?.account ?? null;
   const statusMeta = getStatusMeta(account?.status);
@@ -480,10 +544,35 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     mode === 'wizard'
       ? 'Connect the bank account that should receive your brand payouts.'
       : 'Manage the bank account used for your brand payouts.';
-  const resolvedVerifiedAccountName =
-    verificationState.accountName ?? account?.accountName ?? '';
-  const showAccountNameField = Boolean(resolvedVerifiedAccountName);
-  const isDevRuntime = import.meta.env.DEV;
+  const normalizedAccountNumber = accountNumber.trim();
+  const currentLookupKey =
+    bankCode && normalizedAccountNumber.length === 10
+      ? `${bankCode}:${normalizedAccountNumber}`
+      : '';
+  /** A lookup result only counts for the exact bank + number on screen now. */
+  const currentLookup =
+    lookupState.status === 'found' && lookupState.key === currentLookupKey
+      ? lookupState
+      : null;
+  // New or replacement destination: needs a current lookup and an explicit confirmation.
+  const destinationChanging = accountNumberProvided;
+  const lookedUpAccountName = currentLookup?.accountName ?? null;
+  const ownership = account?.ownership ?? null;
+  const ownershipLabel = ownership
+    ? OWNERSHIP_LABELS[String(ownership.status).toUpperCase()] ?? null
+    : null;
+  const nextActionCopy = ownership
+    ? NEXT_ACTION_COPY[String(ownership.nextAction).toUpperCase()] ?? null
+    : null;
+  const payoutsBlocked =
+    String(account?.payoutEligibility?.status ?? '').toUpperCase() === 'BLOCKED';
+  const chipMeta = payoutsBlocked
+    ? {
+        emoji: '⏸️',
+        label: 'Payouts paused',
+        tone: STATUS_COPY.SYNC_ERROR.tone,
+      }
+    : statusMeta;
   const [useModalBankMenu, setUseModalBankMenu] = useState(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia('(max-width: 640px)').matches;
@@ -522,6 +611,22 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       return;
     }
 
+    // A new destination is saved only for the exact account the brand looked up
+    // and confirmed. Re-checked here so no path (dialog, double tap) can skip it.
+    let confirmationToken: string | undefined;
+    if (!useExistingAccountNumber) {
+      const lookupKey = `${resolvedBankCode}:${resolvedAccountNumber}`;
+      if (lookupState.status !== 'found' || lookupState.key !== lookupKey) {
+        toast.error('Wait for the account name to load before saving');
+        return;
+      }
+      if (!destinationConfirmed) {
+        toast.error('Confirm this is your business payout account before saving');
+        return;
+      }
+      confirmationToken = lookupState.confirmationToken ?? undefined;
+    }
+
     const trimmedPhone = primaryContactPhone.trim();
     if (!isEmptyPhone(trimmedPhone) && !isValidPhone(trimmedPhone)) {
       toast.error(PHONE_INVALID_MESSAGE);
@@ -539,8 +644,10 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         primaryContactPhone: isEmptyPhone(trimmedPhone)
           ? undefined
           : (normalizePhoneToE164(trimmedPhone) ?? undefined),
+        ...(confirmationToken ? { confirmationToken } : {}),
       });
       setAccountNumber('');
+      setDestinationConfirmed(false);
       await loadPanel(true);
       toast.success(successMessage);
     } catch (error: any) {
@@ -554,30 +661,28 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     account?.bankCode,
     accountNumber,
     bankCode,
+    destinationConfirmed,
     loadPanel,
+    lookupState,
     primaryContactEmail,
     primaryContactName,
     primaryContactPhone,
   ]);
 
   const handlePrimarySave = async () => {
-    if (
-      accountNumberProvided &&
-      /^\d{10}$/.test(accountNumber.trim()) &&
-      Boolean(bankCode) &&
-      verificationState.status !== 'verified'
-    ) {
-      toast.error('Verify the bank account details before syncing');
+    if (saving) return;
+
+    if (destinationChanging && !currentLookup) {
+      toast.error(
+        lookupState.status === 'looking_up'
+          ? 'Wait for the account name to load before saving'
+          : 'Enter a valid 10-digit account number and let us find the account name first',
+      );
       return;
     }
 
-    if (
-      verificationState.status === 'verified' &&
-      verificationState.bankCode &&
-      verificationState.bankCode !== bankCode
-    ) {
-      setBankCode(verificationState.bankCode);
-      toast.error('Bank selection was updated to match verified account details. Review and save again.');
+    if (destinationChanging && !destinationConfirmed) {
+      toast.error('Confirm this is your business payout account before saving');
       return;
     }
 
@@ -599,115 +704,98 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     await executeSync(primarySyncConfig);
   };
 
+  /*
+    Account-name lookup. Runs only on the bank + number; it never saves, never
+    syncs and never writes into the contact fields. Every change of either
+    input (including dropping below 10 digits) and unmount runs the cleanup,
+    which advances the generation and aborts the request in flight.
+  */
   useEffect(() => {
-    const normalizedAccountNumber = accountNumber.trim();
-    const verificationKey = `${bankCode}:${normalizedAccountNumber}`;
+    setDestinationConfirmed(false);
 
-    if (!bankCode || normalizedAccountNumber.length !== 10) {
-      lastVerificationKeyRef.current = '';
-      setVerificationState((current) =>
-        current.status === 'idle'
-          ? current
-          : {
-              status: 'idle',
-              message: '',
-              accountName: null,
-              bankName: null,
-              bankCode: null,
-              paystackBankId: null,
-            },
-      );
+    if (!currentLookupKey) {
+      setLookupState((current) => (current.status === 'idle' ? current : IDLE_LOOKUP));
       return;
     }
 
-    if (verificationKey === lastVerificationKeyRef.current) {
-      return;
-    }
+    const runId = lookupRunRef.current + 1;
+    lookupRunRef.current = runId;
+    const controller = new AbortController();
+    lookupAbortRef.current = controller;
+    const lookupKey = currentLookupKey;
+    const lookupBankCode = bankCode;
+    const lookupNumber = normalizedAccountNumber;
+    const isCurrent = () => lookupRunRef.current === runId && !controller.signal.aborted;
 
-    const runId = verificationRunRef.current + 1;
-    verificationRunRef.current = runId;
-    setVerificationState({
-      status: 'verifying',
-      message: 'Verifying account details...',
-      accountName: null,
-      bankName: null,
-      bankCode: null,
-      paystackBankId: null,
-    });
+    setLookupState({ ...IDLE_LOOKUP, status: 'looking_up', key: lookupKey });
 
     const timer = window.setTimeout(async () => {
       try {
-        const verification = await verifyStorePaymentAccount({
-          bankCode,
-          accountNumber: normalizedAccountNumber,
-        });
+        const result = await verifyStorePaymentAccount(
+          { bankCode: lookupBankCode, accountNumber: lookupNumber },
+          { signal: controller.signal },
+        );
+        if (!isCurrent()) return;
 
-        if (verificationRunRef.current !== runId) {
-          return;
-        }
-
-        lastVerificationKeyRef.current = verificationKey;
-        setVerificationState({
-          status: 'verified',
-          message:
-            normalizeVerificationCopy(verification.message) ||
-            'Bank account verified',
-          accountName: verification.accountName,
-          bankName: verification.bankName,
-          bankCode: verification.bankCode,
-          paystackBankId: verification.paystackBankId,
-        });
-
-        if (verification.accountName) {
-          setPrimaryContactName(verification.accountName);
-        }
-
-        if (verification.bankCode && verification.bankCode !== bankCode) {
-          setBankCode(verification.bankCode);
-        }
-
-        // In wizard mode, auto-sync first-time setup and dev test-bank verification
-        // immediately after success so the readiness state can update without extra clicks.
-        if (
-          mode === 'wizard' &&
-          (!hasExistingAccount || (isDevRuntime && verification.bankCode === '001'))
-        ) {
-          await executeSync({
-            useExistingAccountNumber: false,
-            successMessage: 'Account verification saved',
+        const accountName = String(result.accountName ?? '').trim();
+        // An answer for another bank, or with no usable name, is not a result.
+        if (!accountName || (result.bankCode && result.bankCode !== lookupBankCode)) {
+          setLookupState({
+            ...IDLE_LOOKUP,
+            status: 'error',
+            key: lookupKey,
+            message:
+              "We couldn't confirm the account name for this account. Check the number and bank, then try again.",
           });
-        }
-      } catch (error: any) {
-        if (verificationRunRef.current !== runId) {
           return;
         }
+
+        const synthetic =
+          result.resolution?.status === 'SYNTHETIC' ||
+          (!result.resolution && lookupBankCode === '001');
+        setLookupState({
+          status: 'found',
+          key: lookupKey,
+          message: synthetic
+            ? "Test bank account. It can't confirm who owns an account."
+            : 'Account name found. Confirm this is your payout account.',
+          accountName,
+          bankName: result.bankName ?? null,
+          maskedAccountNumber: result.maskedAccountNumber ?? maskDigits(lookupNumber),
+          confirmationToken: result.confirmationToken ?? null,
+          synthetic,
+        });
+      } catch (error: any) {
+        if (!isCurrent()) return;
 
         const rawErrorMessage = String(
           error?.response?.data?.message ||
-            'Unable to verify bank account details right now',
+            "We couldn't look up this account right now. Try again shortly.",
         );
         const missingVerifyEndpoint =
           Number(error?.response?.status) === 404 &&
           rawErrorMessage.includes('Cannot POST /store/payment-account/verify');
 
-        lastVerificationKeyRef.current = '';
-        setVerificationState({
+        setLookupState({
+          ...IDLE_LOOKUP,
           status: 'error',
+          key: lookupKey,
           message: missingVerifyEndpoint
-            ? 'Verification endpoint is unavailable on the running API instance. Restart the backend with the latest code and try again.'
+            ? 'Account lookup is unavailable on the running API instance. Restart the backend with the latest code and try again.'
             : normalizeVerificationCopy(rawErrorMessage),
-          accountName: null,
-          bankName: null,
-          bankCode: null,
-          paystackBankId: null,
         });
       }
     }, 350);
 
     return () => {
       window.clearTimeout(timer);
+      lookupRunRef.current += 1;
+      controller.abort();
     };
-  }, [accountNumber, bankCode, executeSync, mode, hasExistingAccount, isDevRuntime]);
+    // Only the bank + number start a lookup; everything else is read through
+    // the generation guard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentLookupKey]);
 
   return (
     <div
@@ -738,14 +826,34 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           </p>
         </div>
         <div
-          className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${statusMeta.tone}`}
+          className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${chipMeta.tone}`}
         >
           <span className="mr-1" aria-hidden="true">
-            {statusMeta.emoji}
+            {chipMeta.emoji}
           </span>
-          {statusMeta.label}
+          {chipMeta.label}
         </div>
       </div>
+
+      {ownershipLabel && hasCurrentLinkedAccount ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`rounded-xl px-4 py-3 text-sm ${
+            payoutsBlocked
+              ? 'bg-rose-50 text-rose-800 dark:bg-rose-500/10 dark:text-rose-200'
+              : 'bg-slate-50 text-slate-800 dark:bg-white/5 dark:text-slate-100'
+          }`}
+        >
+          <div className="font-semibold">{ownershipLabel}</div>
+          {payoutsBlocked ? (
+            <div className="mt-1 break-words font-semibold">Payouts to this account are paused.</div>
+          ) : null}
+          {nextActionCopy ? (
+            <div className="mt-1 break-words">{nextActionCopy}</div>
+          ) : null}
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
@@ -797,8 +905,8 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
               {`${normalizeBankDisplayName(account?.bankName) || '—'} • ${account?.maskedAccountNumber}`}
             </div>
             {account?.accountName ? (
-              <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Resolved name: {account.accountName}
+              <div className="mt-1 break-words text-xs text-gray-500 dark:text-gray-400">
+                Name on account: {account.accountName}
               </div>
             ) : null}
           </div>
@@ -884,53 +992,57 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
               ? 'Enter the 10-digit account number again when switching the settlement bank.'
               : hasExistingAccount
               ? `Saved account on file: ${account?.maskedAccountNumber || '—'}. Enter a new number only when you are replacing the bank account.`
-              : 'Enter a 10-digit account number to verify account details.'}
+              : 'Enter a 10-digit account number and we will look up the name on the account.'}
           </p>
-          {verificationState.status === 'verifying' ? (
-            <div className="inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
-              <InlineSpinner />
-              Verifying account details...
-            </div>
-          ) : null}
-          {verificationState.status === 'verified' ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-              <div className="font-semibold">Account verified</div>
-              {verificationState.message ? (
-                <div className="mt-1 break-words">
-                  {verificationState.message}
-                </div>
-              ) : null}
-              {verificationState.accountName ? (
-                <div className="mt-1 break-words">
-                  Account name: {verificationState.accountName}
-                </div>
-              ) : null}
-              {verificationState.bankName ? (
-                <div className="mt-1 break-words">
-                  Verified bank: {normalizeBankDisplayName(verificationState.bankName)}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          {verificationState.status === 'error' ? (
-            <p className="text-xs text-rose-700 dark:text-rose-300 break-words">
-              {verificationState.message}
-            </p>
-          ) : null}
+          <div role="status" aria-live="polite" className="space-y-1.5">
+            {lookupState.status === 'looking_up' && lookupState.key === currentLookupKey ? (
+              <div className="inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
+                <InlineSpinner />
+                Looking up the account name...
+              </div>
+            ) : null}
+            {currentLookup ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-100">
+                <div className="font-semibold">Account name found</div>
+                <div className="mt-1 break-words">{currentLookup.message}</div>
+              </div>
+            ) : null}
+            {lookupState.status === 'error' && lookupState.key === currentLookupKey ? (
+              <p className="break-words text-xs font-semibold text-rose-700 dark:text-rose-300">
+                {lookupState.message}
+              </p>
+            ) : null}
+          </div>
         </div>
 
-        {showAccountNameField ? (
-          <div className="space-y-1.5 md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Account name
+        {currentLookup ? (
+          <div className="space-y-3 md:col-span-2">
+            <div className={metaCardClassName}>
+              <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Name on the bank account
+              </div>
+              <div className="mt-1 break-words text-sm font-semibold text-gray-900 dark:text-white">
+                {lookedUpAccountName}
+              </div>
+              <div className="mt-1 break-words text-xs text-gray-500 dark:text-gray-400">
+                {`${normalizeBankDisplayName(currentLookup.bankName ?? selectedBank?.name) || '—'} • ${currentLookup.maskedAccountNumber ?? ''}`}
+              </div>
+            </div>
+            <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl px-1 py-2 text-sm font-semibold text-gray-900 dark:text-white">
+              <input
+                type="checkbox"
+                checked={destinationConfirmed}
+                onChange={(event) => setDestinationConfirmed(event.target.checked)}
+                disabled={loading || saving}
+                className="mt-0.5 h-5 w-5 shrink-0 accent-brand-primary"
+              />
+              <span className="break-words">
+                This is my business payout account
+                <span className="mt-0.5 block text-xs font-normal text-gray-600 dark:text-gray-400">
+                  Finding the name doesn't confirm who owns the account. We check ownership separately before payouts.
+                </span>
+              </span>
             </label>
-            <input
-              type="text"
-              value={resolvedVerifiedAccountName}
-              readOnly
-              disabled={loading || saving}
-              className={inputClassName}
-            />
           </div>
         ) : null}
 
