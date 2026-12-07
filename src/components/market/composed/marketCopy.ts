@@ -11,17 +11,14 @@ export const MARKET_SORT_LABELS: Record<MarketSort, string> = {
   most_saved: 'Most saved',
 };
 
-/** The section's own order, used by See All lists that are curated or source-ordered. */
 export const MARKET_SECTION_ORDER_LABEL = 'Section order';
 
 interface ErrorCopy {
   readonly title: string;
   readonly body: string;
-  /** One line under the last card when the next page fails. */
   readonly nextPage: string;
 }
 
-/** What each failure means to a shopper, and what to do about it. */
 export function marketErrorCopy(kind: MarketV2ErrorKind | null): ErrorCopy {
   switch (kind) {
     case 'network':

@@ -29,11 +29,6 @@ export default function GoogleSignInOverlayButton({
   useEffect(() => { onTokenRef.current = onToken; }, [onToken]);
   useEffect(() => { onErrorRef.current = onError; }, [onError]);
 
-  /*
-    Google's script is a third party. It loads when the page opens only if the
-    visitor allowed that in the cookie choice; otherwise it loads when they
-    choose this button, and Google's own button replaces ours for the next tap.
-  */
   const { record } = useConsent();
   const [requested, setRequested] = useState(false);
   const [ready, setReady] = useState(false);
@@ -65,14 +60,6 @@ export default function GoogleSignInOverlayButton({
   }, [armed, context, loading]);
 
   return (
-    /*
-      `group` and `auth-social-overlay-host` both exist because Google's real
-      button is mounted as a transparent iframe pinned over ours. The pointer
-      therefore never reaches the styled <button>, so `.auth-social-btn:hover`
-      and the label's `group-hover:` never fired and Google was the only social
-      button with no hover state. Hover is driven from this wrapper instead,
-      which covers the overlay as well as the button.
-    */
     <div>
       <div className="auth-social-overlay-host group relative">
         <GoogleSignInButton

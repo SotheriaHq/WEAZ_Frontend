@@ -110,7 +110,6 @@ const SearchResultsPage: React.FC = () => {
   const query = searchParams.get('q') || '';
   const activeType = (searchParams.get('type') as SearchEntityType | 'all' | null) || 'all';
   const [draftQuery, setDraftQuery] = React.useState(query);
-  // Product sort and facets come from the composed Market (lexicon search, WP06).
   const refineProducts = activeType === 'product';
   const productState = React.useMemo(() => readSearchProductState(searchParams), [searchParams]);
   const { results, isLoading, isLoadingMore, error, loadMore } = useSearch({
@@ -122,8 +121,6 @@ const SearchResultsPage: React.FC = () => {
     includeFacets: refineProducts,
   });
 
-  // Keep the last refinable answer on screen while a refinement loads, so the
-  // filter panel neither unmounts nor shifts the page.
   const [refineSource, setRefineSource] = React.useState<SearchResponse | null>(null);
   React.useEffect(() => {
     if (results?.availableSorts) setRefineSource(results);
@@ -142,21 +139,18 @@ const SearchResultsPage: React.FC = () => {
   );
 
   const updateType = (type: SearchEntityType | 'all') => {
-    // Product refinements belong to one product search; a tab change drops them.
     const next = clearSearchProductState(searchParams);
     if (type === 'all') {
       next.delete('type');
     } else {
       next.set('type', type);
     }
-    // Filter chips are UI state — replace. New queries (submitQuery) still push.
     setSearchParams(next, { replace: true });
   };
 
   const submitQuery = (nextQuery: string) => {
     const intent = resolveSearchIntent(nextQuery);
     const trimmed = intent.query;
-    // A new query starts unrefined: filters chosen for the last one could hide everything.
     const next = clearSearchProductState(searchParams);
     if (!trimmed) {
       next.delete('q');

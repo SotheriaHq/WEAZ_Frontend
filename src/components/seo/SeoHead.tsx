@@ -12,11 +12,6 @@ import { isSeoNoindexClientPath } from '@/utils/seoPaths';
 
 const DEFAULT_TITLE = PRODUCT_NAME;
 const DEFAULT_DESCRIPTION = PRODUCT_CATEGORY;
-/**
- * A raster on the brand ground, not the SVG mark. Every major crawler renders
- * og:image as a bitmap and several reject SVG outright, and a share card has no
- * theme to adapt to — so the one place a fixed ground is correct is here.
- */
 const DEFAULT_IMAGE = BRAND_ASSETS.openGraph;
 
 const upsertMeta = (

@@ -4,26 +4,6 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 
-/**
- * Draft Conflict Warning Modal (Item #17)
- * 
- * Shows when multiple devices/tabs are editing the same collection draft.
- * Provides options to:
- * - Take over the session (force edit)
- * - Open in read-only mode
- * - Discard local changes and refresh
- * 
- * USAGE:
- * Call the backend draft-session endpoint on load, if conflict detected:
- * <DraftConflictWarningModal
- *   isOpen={hasConflict}
- *   collectionTitle="Summer Collection 2024"
- *   existingSession={{ deviceName: 'Chrome on MacBook', startedAt: new Date(), userId: '...' }}
- *   onTakeOver={handleTakeOver}
- *   onViewReadOnly={handleReadOnly}
- *   onClose={handleClose}
- * />
- */
 
 interface ExistingSession {
   deviceName?: string;
@@ -90,7 +70,6 @@ export const DraftConflictWarningModal: React.FC<DraftConflictWarningModalProps>
 
   const [, setTick] = useState(0);
   
-  // Update time display every minute
   useEffect(() => {
     if (!isOpen) return;
     const interval = setInterval(() => setTick(t => t + 1), 60000);

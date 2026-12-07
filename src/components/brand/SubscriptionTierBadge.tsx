@@ -70,11 +70,6 @@ const TIER_MAP: Record<string, SubscriptionTierBadgeMeta> = {
   },
 };
 
-/**
- * Resolves authoritative membership tier presentation.
- * Unknown/legacy/entry THREAD values fall back cleanly without inventing an icon
- * or implying brand verification.
- */
 export function resolveSubscriptionTierBadge(tierKey?: string | null): SubscriptionTierBadgeMeta {
   const normalized = typeof tierKey === 'string'
     ? tierKey.trim().toUpperCase().replace(/[\s-]+/g, '_')

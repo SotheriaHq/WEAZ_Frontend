@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 
-// Simple countdown hook returning a formatted string and expired flag
-// Pass ISO date string or timestamp (ms). Returns { label, expired }
 export function useCountdown(expiry?: string | number | Date | null) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -24,7 +22,6 @@ export function useCountdown(expiry?: string | number | Date | null) {
     const seconds = totalSec % 60;
 
     if (days > 0) return { label: `${days}d ${hours}h`, expired: false };
-    // Show HH:MM:SS when under 24h
     const hh = String(hours).padStart(2, '0');
     const mm = String(minutes).padStart(2, '0');
     const ss = String(seconds).padStart(2, '0');

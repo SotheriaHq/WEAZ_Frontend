@@ -43,13 +43,7 @@ import RunwayStageChrome, {
   RUNWAY_STAGE_CONTROLS_HEIGHT_PX,
 } from '@/components/runway/RunwayStageChrome';
 
-/**
- * Runway page — Design feed UI.
- * Domain: Design (backend). Label: Runway (frontend aesthetics).
- * Not the commerce Market surface (`MarketPlace` / `/market`).
- */
 
-/** Phones / narrow mobile browsers: reels. md+ (tablet/iPad/desktop): masonry. */
 const MASONRY_BREAKPOINT_COLS = {
   default: 3,
   1920: 4,
@@ -59,7 +53,6 @@ const MASONRY_BREAKPOINT_COLS = {
   768: 2,
 };
 
-// Error type detection
 type ErrorType = 'network' | 'timeout' | 'server' | 'empty' | 'category_empty' | 'unknown';
 
 const FALLBACK_FEED_CATEGORIES: FeedCategory[] = RUNWAY_CATEGORIES.map((category, index) => ({ ...category, id: category.key, displayOrder: (index + 1) * 10 }));
@@ -80,7 +73,6 @@ const detectErrorType = (error: string | null, isTimeout?: boolean): ErrorType =
   return 'unknown';
 };
 
-// Beautiful Empty/Error State Component
 interface StateDisplayProps {
   type: 'empty' | 'category_empty' | 'network' | 'timeout' | 'server' | 'unknown';
   category?: string;
@@ -267,7 +259,6 @@ const StateDisplay: React.FC<StateDisplayProps> = ({ type, category, onRetry, on
 };
 
 interface RunwayProps {
-  /** Runway is only ever the design feed; commerce is the composed Market. */
   mode?: 'designs';
 }
 
@@ -292,31 +283,10 @@ const Runway: React.FC<RunwayProps> = () => {
     });
   };
   const [viewItem, setViewItem] = useState<MarketItem | null>(null);
-  /**
-   * The reel whose comments are open, or null.
-   *
-   * Held here rather than inside the reel item because the STAGE has to react
-   * to it — the design scales into the band the sheet leaves free — and the
-   * stage is a sibling of the feed, not a child of the item.
-   */
   const [commentsItem, setCommentsItem] = useState<MarketItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   useMarketSignals('Runway');
-  /** Phone + responsive mobile: reels. Wider tablets/iPad keep masonry. */
   const isMobileReels = useSelector(selectIsMobile);
-  /*
-    The bar no longer hides on scroll here.
-
-    Auto-hide only earns its keep when the chrome is OVERLAPPING the content —
-    it buys back the pixels it is covering. Now that the bar has its own band
-    and covers nothing, hiding it would buy back nothing and leave a black gap
-    where it had been, because the stage below is anchored to a fixed offset.
-    A bar that is sometimes there is also a worse bar: the whole complaint was
-    not being able to rely on where the navigation is.
-
-    `useAutoHideNavOnScroll` and `useImmersiveNavHidden` still exist for a
-    surface that genuinely goes full-bleed; nothing does today.
-  */
   const [savedMap, setSavedMap] = useState<Record<string, boolean>>({});
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const {
@@ -334,22 +304,16 @@ const Runway: React.FC<RunwayProps> = () => {
   const savedBatchInFlightRef = useRef<string | null>(null);
   const savedBatchLastRunRef = useRef<Record<string, number>>({});
   const [, startTransition] = useTransition();
-  // Extra pages for reels infinite scroll (first page still comes from useRunwayFeed).
   const [reelsExtraItems, setReelsExtraItems] = useState<MarketItem[]>([]);
   const [reelsNextCursor, setReelsNextCursor] = useState<string | null>(null);
   const [reelsHasMore, setReelsHasMore] = useState(false);
   const [reelsFetchingMore, setReelsFetchingMore] = useState(false);
   const reelsFetchInFlightRef = useRef(false);
   
-  // Scroll restoration hook
   const { saveScrollPosition } = useScrollRestore('RUNWAY_FEED');
 
-  // Warm the commerce Market surface cache while Runway idles so Runway → Market
-  // switches paint instantly instead of cold-loading.
   useMarketSurfacePrefetch('runway');
 
-  // Phone reels use a fixed-position snap stage; lock document scroll so the
-  // page behind the stage never rubber-bands or steals vertical gestures.
   useEffect(() => {
     if (!isMobileReels) return;
     const html = document.documentElement;
@@ -399,7 +363,6 @@ const Runway: React.FC<RunwayProps> = () => {
     }
   }, [defaultFeedCategory, feedCategories, selectedCategory]);
 
-  // Design feed (Runway UI) via React Query
   const feedQuery = useRunwayFeed({
       feedKey: selectedCategory,
       tag: activeFeedTag ?? undefined,
@@ -412,9 +375,6 @@ const Runway: React.FC<RunwayProps> = () => {
     return refetch();
   }, [refetch]);
 
-  // SEARCH-CORE-5: Runway search-pinned mode. Activated by the search result
-  // tap routing (?feedMode=searchPinned&query=...&anchorDesignId=...). The
-  // default feed code path below is left entirely untouched.
   const isPinnedMode = searchParams.get('feedMode') === 'searchPinned';
   const pinnedQuery = searchParams.get('query') ?? '';
   const pinnedAnchorId = searchParams.get('anchorDesignId') ?? undefined;
@@ -425,14 +385,11 @@ const Runway: React.FC<RunwayProps> = () => {
     { enabled: isPinnedMode },
   );
 
-  // Reset accumulation whenever the pinned query/anchor changes or pinned mode
-  // is exited, so a stale search context can never overwrite a newer one.
   useEffect(() => {
     setPinnedCursor(undefined);
     setPinnedItems([]);
   }, [pinnedQuery, pinnedAnchorId, isPinnedMode]);
 
-  // Accumulate keyset pages (dedupe by id) as the cursor advances.
   useEffect(() => {
     const data = pinnedFeed.data;
     if (!isPinnedMode || !data) return;
@@ -459,11 +416,9 @@ const Runway: React.FC<RunwayProps> = () => {
   }, [searchParams, setSearchParams]);
 
   const broadenPinnedSearch = useCallback(() => {
-    // Safe placeholder: route back to global search with the same query.
     navigate(`/search?q=${encodeURIComponent(pinnedQuery)}`);
   }, [navigate, pinnedQuery]);
 
-  // Handle engagement state dispatch when feed data arrives
   useEffect(() => {
     if (feedData?.items) {
       feedData.items.forEach((item) => {
@@ -479,7 +434,6 @@ const Runway: React.FC<RunwayProps> = () => {
     }
   }, [feedData, dispatch]);
 
-  // Show query error as state error (convert React Query error to display error)
   useEffect(() => {
     if (queryError) {
       const message =
@@ -504,7 +458,6 @@ const Runway: React.FC<RunwayProps> = () => {
     }, { replace: true });
   }, [openCommentId, openDesignId, openMediaId, routeOpenKey, setSearchParams]);
 
-  // Handle route-based item opening
   useEffect(() => {
     const shouldResolveFromRoute = Boolean(openDesignId || openMediaId);
     if (!shouldResolveFromRoute || isLoading) return;
@@ -545,13 +498,8 @@ const Runway: React.FC<RunwayProps> = () => {
     };
   }, [feedData, isLoading, openDesignId, openMediaId, routeOpenKey]);
 
-  // Scored rotation (product rule: remix on every login / refresh / re-route).
-  // The backend rotates per fresh load, but the persisted query cache replays
-  // the previous response within staleTime — so remix presentation-side with a
-  // per-mount seed, exactly like the MarketPlace grid does.
   const items = feedData?.items ?? EMPTY_MARKET_ITEMS;
 
-  // Reset reels pagination when the primary feed page or category changes.
   useEffect(() => {
     setReelsExtraItems([]);
     setReelsNextCursor(feedData?.nextCursor ?? null);
@@ -588,7 +536,6 @@ const Runway: React.FC<RunwayProps> = () => {
     return Array.from(ids);
   }, [items, reelsExtraItems]);
 
-  // Load saved status for items
   useEffect(() => {
     let mounted = true;
     const loadSaved = async () => {
@@ -640,13 +587,11 @@ const Runway: React.FC<RunwayProps> = () => {
     };
   }, [isAuth, mediaTargetIds, mediaTargetIdsKey]);
 
-  // Prefetch brand patch statuses
   useEffect(() => {
     if (!isAuth || !isPatchCapable || patchBrandTargetIds.length === 0) return;
     void prefetchStatuses(patchBrandTargetIds);
   }, [isAuth, isPatchCapable, patchBrandTargetIds, prefetchStatuses]);
 
-  // Client-side filtering (backend may not filter yet)
   const filteredItems = useMemo(() => {
     let result = items;
 
@@ -673,7 +618,6 @@ const Runway: React.FC<RunwayProps> = () => {
     return result;
   }, [items, selectedTag, activeFeedTag, selectedCategory]);
 
-  /** First page + reels cursor pages (deduped). Masonry only uses filteredItems. */
   const runwayReelsItems = useMemo(() => {
     if (reelsExtraItems.length === 0) return filteredItems;
     const seen = new Set(filteredItems.map((entry) => entry.id));
@@ -802,10 +746,6 @@ const Runway: React.FC<RunwayProps> = () => {
       const nextPatched = await toggleStatus(brandId);
       toast.success(patchToastMessage(nextPatched));
     } catch (error) {
-      // The server's reason is the only actionable one — a brand account cannot
-      // patch, an unpatch can race one removed on another device. "Unable to
-      // update patch" tells the shopper nothing and tells us nothing when they
-      // report it.
       const response = (error as { response?: { data?: { message?: string | string[] } } })?.response;
       const message = response?.data?.message;
       const detail = Array.isArray(message) ? message[0] : message;
@@ -838,48 +778,10 @@ const Runway: React.FC<RunwayProps> = () => {
     </div>
   );
 
-  /**
-   * Category chips for the phone Runway — a persistent row that OUTLIVES the navbar.
-   *
-   * Two earlier shapes were both wrong. Originally they were a second row pinned
-   * below the bar on its own black gradient — left-aligned, scrolling off the
-   * right edge with the last chip cut in half, duplicating the scrim the
-   * immersive navbar already draws. Then they were portaled INTO the navbar,
-   * which fixed the alignment and broke something worse: the bar auto-hides on
-   * scroll, so the filters went with it. The one control a browsing reader needs
-   * to keep reaching cannot be attached to the chrome that gets out of their way.
-   *
-   * So the row is its own layer, always visible, and it MOVES to use whatever
-   * room the bar is not using:
-   *
-   * - Bar visible  → chips sit directly under it, and shrink slightly, so the
-   *                  two rows of chrome together cost less than two full rows.
-   * - Bar hidden   → chips rise into the vacated space at the safe-area top and
-   *                  return to full size.
-   *
-   * One transition drives both, on `transform` only, so it stays on the
-   * compositor and cannot fight the feed's scrolling.
-   */
   const reelsCategoryChips = (
     <div
-      /*
-        Floats over the media, under the control row — the same treatment
-        native uses. There is no solid bar above it, so this displaces nothing:
-        the stage still starts at pixel zero and both rows sit on top of it.
-
-        The scrim is drawn by `RunwayStageChrome`, once, covering this row and
-        the controls together. It used to be drawn here as well, and two fades
-        stacked over the same photograph left a visible seam across the top of
-        the feed.
-
-        What overlaps the design is now two edge controls and this row, not the
-        five-control band that put a hamburger on a model's face.
-      */
       className="fixed inset-x-0 z-20 sm:hidden"
       style={{
-        // Below the control row rather than at the safe-area edge. The
-        // stage itself still starts at pixel zero - both rows float over
-        // it - so this displaces nothing.
         top: `calc(env(safe-area-inset-top, 0px) + ${RUNWAY_STAGE_CONTROLS_HEIGHT_PX}px)`,
         height: `${RUNWAY_CHIPS_HEIGHT_PX}px`,
       }}
@@ -941,17 +843,6 @@ const Runway: React.FC<RunwayProps> = () => {
             style={{
               top: 0,
               bottom: 0,
-              /*
-                With comments open the design scales into the band the sheet
-                leaves free, so the reader can still see what they are talking
-                about. Transform only — animating height or `top` would
-                relayout the whole feed every frame, which is exactly the
-                juddering the comment view was reported for.
-
-                `transform-origin: top` makes it shrink toward the top edge
-                rather than the centre, so the design settles into the visible
-                band instead of drifting up out of it.
-              */
               transform: commentsItem
                 ? `scale(${1 - RUNWAY_COMMENTS_SHEET_HEIGHT_RATIO * 0.82})`
                 : 'scale(1)',
@@ -1138,20 +1029,10 @@ const Runway: React.FC<RunwayProps> = () => {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Mobile reels (phone browsers + responsive mobile widths < 768)
-  // ---------------------------------------------------------------------------
   if (isMobileReels) {
     const showError = Boolean(error) && !feedData;
     const showEmpty = !isLoading && !error && runwayReelsItems.length === 0;
 
-    // Black belongs to the MEDIA, not to the route. The stage was
-    // unconditionally `bg-black`, but the empty/error branches paint a
-    // theme surface on top of it — so on a light theme the user got light
-    // panels, a light category header and a light island bar sitting on a black
-    // stage, with black showing through every gap. Reels stay black because
-    // photos and video need a neutral ground; everything else follows the theme
-    // like the rest of the app.
     const showsReels = !showError && !showEmpty;
 
     return (
@@ -1235,9 +1116,6 @@ const Runway: React.FC<RunwayProps> = () => {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Tablet / desktop masonry
-  // ---------------------------------------------------------------------------
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 px-4">
       <div className="sticky top-16 z-20 mb-1 overflow-x-auto no-scrollbar px-2 py-1">
@@ -1258,7 +1136,6 @@ const Runway: React.FC<RunwayProps> = () => {
           ))}
         </Masonry>
       ) : error ? (
-        // Smart error state - detects error type for appropriate messaging
         <StateDisplay
           type={detectErrorType(error)}
           onRetry={() => void refetch()}
@@ -1288,13 +1165,11 @@ const Runway: React.FC<RunwayProps> = () => {
           ))}
         </Masonry>
       ) : !activeFeedTag ? (
-        // Empty database state - no designs at all
         <StateDisplay
           type="empty"
           onRetry={() => void loadFeed()}
         />
       ) : (
-        // Category-specific empty state
         <StateDisplay
           type="category_empty"
           category={activeCategoryLabel}
@@ -1327,13 +1202,10 @@ const Runway: React.FC<RunwayProps> = () => {
 
 export default Runway;
 
-// Modal outside of main layout tree for z-index safety
-// Render within page to keep simple routing for now
 export const RunwayPageWithView: React.FC = () => {
   return <Runway mode="designs" />;
 };
 
-/** @deprecated Use RunwayPageWithView — Runway is the design feed, not commerce Market. */
 export const MarketPageWithView = RunwayPageWithView;
 
 

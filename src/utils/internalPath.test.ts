@@ -6,7 +6,6 @@ describe('toInternalPath', () => {
     expect(toInternalPath('/profile')).toBe('/profile');
     expect(toInternalPath(' /orders/abc?tab=open#top ')).toBe('/orders/abc?tab=open#top');
     expect(toInternalPath('/a/../profile')).toBe('/profile');
-    // Encoded characters stay encoded: still a path on this site.
     expect(toInternalPath('/%2F%2Fevil.com')).toBe('/%2F%2Fevil.com');
   });
 

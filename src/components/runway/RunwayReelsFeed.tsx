@@ -19,17 +19,7 @@ export type RunwayReelsFeedProps = {
   isPatched?: (brandId: string) => boolean;
   patchBusy?: (brandId: string) => boolean;
   onTogglePatch?: (brandId: string) => void;
-  /** Optional overlay (category chips) rendered above the snap scroller. */
   header?: React.ReactNode;
-  /**
-   * Scroll and touch handlers for the stage, from `useAutoHideNavOnScroll`.
-   *
-   * The stage is its own `overflow-y-auto` element, so `window.scrollY` never
-   * moves and nothing above this component can observe the feed being scrolled.
-   * The touch pair is not optional: scroll events stop firing the moment a
-   * finger stops moving even though it is still down and about to fling again,
-   * so without them the navbar returns under a resting thumb mid-gesture.
-   */
   scrollHandlers?: {
     onScroll: () => void;
     onTouchStart: () => void;
@@ -38,25 +28,6 @@ export type RunwayReelsFeedProps = {
   className?: string;
 };
 
-/**
- * Mobile-browser / responsive-phone Runway surface.
- *
- * Vertical CSS scroll-snap (mandatory + always) is the web equivalent of the
- * native feed's `pagingEnabled`: each design fills the stage, exactly one page
- * moves per gesture, and the browser owns the settle animation. No JS scroll
- * hijacking — that lags badly next to platform snap physics.
- *
- * Do NOT "restore parity" with native `snapToInterval` +
- * `disableIntervalMomentum` (which earlier revisions of this comment claimed to
- * mirror). Native moved off that pair precisely because it made the settle
- * accelerate into the target instead of easing into it, and the mobile guard
- * test now fails the build if they come back. `y mandatory` +
- * `scroll-snap-stop: always` is the correct analogue of what native does today.
- *
- * The per-page transit treatment (scrim, scale, chrome fade) is not here — it is
- * scroll-driven CSS in index.css, keyed to each reel's own `view()` progress.
- * See "Runway reel transit treatment" there.
- */
 export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
   items,
   isLoading = false,
@@ -81,7 +52,6 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
   const loadMoreArmedRef = useRef(true);
   const activeIndexRef = useRef(0);
 
-  // Measure active reel via IntersectionObserver (native viewability parity).
   useEffect(() => {
     const root = scrollerRef.current;
     if (!root || items.length === 0) return;
@@ -108,7 +78,6 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
         activeIndexRef.current = nextIndex;
         setActiveIndex(nextIndex);
 
-        // Prefetch / page when within 2 of the end (native: length - 2).
         if (
           hasNextPage &&
           onLoadMore &&
@@ -121,7 +90,6 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
       },
       {
         root,
-        // Snap pages are full height — require substantial visibility.
         threshold: [0.35, 0.55, 0.75, 0.9],
       },
     );
@@ -131,14 +99,12 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
     return () => observer.disconnect();
   }, [hasNextPage, items, onLoadMore]);
 
-  // Re-arm load-more after a fetch cycle completes or the list grows.
   useEffect(() => {
     if (!isFetchingMore) {
       loadMoreArmedRef.current = true;
     }
   }, [isFetchingMore, items.length]);
 
-  // Reset active index when the feed identity changes (category switch).
   useEffect(() => {
     activeIndexRef.current = 0;
     setActiveIndex(0);
@@ -163,7 +129,6 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
         `[data-runway-reel-id="${items[next]?.id}"]`,
       );
       if (target) {
-        // Smooth programmatic step so keyboard users see the same handoff.
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     },
@@ -214,9 +179,6 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
         style={{
           scrollSnapType: 'y mandatory',
           WebkitOverflowScrolling: 'touch',
-          // Browser snap physics handle the settle animation (IG-class speed).
-          // Do not set scroll-behavior:smooth on the scroller itself — it
-          // stacks with snap and makes flings feel laggy.
           scrollBehavior: 'auto',
         }}
       >
@@ -225,8 +187,6 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
             key={item.id}
             className="w-full shrink-0"
             style={{
-              // Match scroller viewport (not content height) so each design
-              // fills the stage exactly once — required for stable CSS snap.
               height: '100%',
               minHeight: '100%',
               scrollSnapAlign: 'start',
@@ -236,10 +196,6 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
             <RunwayReelsItem
               item={item}
               isActive={index === activeIndex}
-              // Hydrate and decode the active reel plus two vertical neighbors
-              // before they become touch targets. This is deliberately bounded
-              // so a long Runway does not fan out detail/media work for every
-              // off-screen design.
               priority={Math.abs(index - activeIndex) <= 2}
               isSaved={isSaved?.(item.id)}
               saveBusy={saveBusy?.(item.id)}

@@ -22,12 +22,6 @@ describe('EmailVerificationBanner', () => {
     expect(onResend).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * Verification completes outside this tab, so the banner's owner polls and
-   * re-checks on focus. Offering a "check status" button asks the user to tell
-   * the app to notice something it can already see — and it was the only way
-   * out of a stale `isEmailVerified: false`, which is the bug that removed it.
-   */
   it('offers no manual status check — detection is automatic', () => {
     render(
       <EmailVerificationBanner
@@ -56,7 +50,6 @@ describe('EmailVerificationBanner', () => {
       'disabled',
       true,
     );
-    // A hint, not a control.
     expect(screen.getByText('Checking…')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Checking…' })).toBeNull();
   });

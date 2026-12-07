@@ -7,11 +7,9 @@ import {
 
 const BASE = 'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/wiez-sit-media/POST_IMAGE/user_1/cover.jpg';
 
-/** A presigned GET shaped exactly like the ones UploadService issues. */
 const signed = (issuedAt: string, signature: string, expiresSeconds = 604800) =>
   `${BASE}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIA%2F20260808%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=${issuedAt}&X-Amz-Expires=${expiresSeconds}&X-Amz-SignedHeaders=host&X-Amz-Signature=${signature}`;
 
-// Well clear of the 7-day window opened at 20260808T090000Z.
 const DURING_VALIDITY = Date.UTC(2026, 7, 9, 9, 0, 0);
 
 describe('getSignedUrlIdentity', () => {
@@ -21,8 +19,6 @@ describe('getSignedUrlIdentity', () => {
   });
 
   it('returns null for URLs that are not signed', () => {
-    // A stable CDN URL must compare as an ordinary string: if it ever changes,
-    // it changed for a real reason and the UI should follow.
     expect(getSignedUrlIdentity('https://cdn.example/POST_IMAGE/cover.jpg')).toBeNull();
     expect(getSignedUrlIdentity('https://cdn.example/cover.jpg?v=2')).toBeNull();
     expect(getSignedUrlIdentity('not-a-url')).toBeNull();
@@ -49,8 +45,6 @@ describe('isEquivalentSignedUrl', () => {
   });
 
   it('takes the new URL when the cached one is close to expiry', () => {
-    // The safety valve: holding a stale reference must never outlive the
-    // signature it is holding, or the card would render a 403 instead.
     const shortLived = signed('20260808T090000Z', 'aaa', 3600);
     const almostExpired = Date.UTC(2026, 7, 8, 9, 30, 0); // 30 min left, margin is 60
     expect(
@@ -59,16 +53,6 @@ describe('isEquivalentSignedUrl', () => {
   });
 });
 
-/*
-  Tree fixtures are issued RELATIVE TO NOW.
-
-  `replaceEqualDeepPreservingSignedUrls` reads the real clock -- it has no `now`
-  parameter, because in the app the comparison always happens against the real
-  clock. A hardcoded signing date therefore gives these fixtures a shelf life:
-  `20260808T090000Z` plus the default 7-day expiry meant that from 2026-08-15
-  every fixture below looked expired, the implementation correctly declined to
-  preserve the cached URL, and the suite blamed the code.
-*/
 const amzDate = (ms: number) =>
   new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 const ISSUED_AT = amzDate(Date.now() - 60_000);
@@ -76,9 +60,6 @@ const RESIGNED_AT = amzDate(Date.now() - 30_000);
 
 describe('replaceEqualDeepPreservingSignedUrls', () => {
   it('keeps the whole tree by reference when only signatures changed', () => {
-    // This is the behaviour the flicker depended on: one changed leaf used to
-    // produce a new media object -> new card -> new array -> every card
-    // remounted and every <img> reloaded.
     const previous = {
       items: [
         { id: 'c1', title: 'Resort', coverImage: signed(ISSUED_AT, 'aaa') },
@@ -116,7 +97,6 @@ describe('replaceEqualDeepPreservingSignedUrls', () => {
 
     expect(merged).not.toBe(previous);
     expect(merged.items[0].title).toBe('Resort 2026');
-    // The untouched sibling keeps its identity, so its card does not re-render.
     expect(merged.items[1]).toBe(previous.items[1]);
   });
 

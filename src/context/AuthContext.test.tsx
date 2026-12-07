@@ -316,10 +316,6 @@ describe('AuthProvider profile bootstrap', () => {
     expect(clearWebPrivateSessionState).toHaveBeenCalledWith(expect.objectContaining({ preserveSharedAuthStorage: true }));
   });
 
-  // Regression (17 Nov 2026): a new brand on a phone that had been signed in
-  // before opened store setup and got "Studio session expired". The WebView's
-  // saved identity made this provider restore the OLD session alongside the
-  // mobile handoff, and its failure cleared the user the handoff had just set.
   describe('while the mobile app is handing this document a session', () => {
     const withHandoffUrl = async (run: () => Promise<void>) => {
       const original = window.location.pathname + window.location.search;

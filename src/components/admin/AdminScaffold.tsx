@@ -8,9 +8,6 @@ import { closeSidebar } from '@/features/uiSlice';
 import { useLocation, Outlet } from 'react-router-dom';
 import { ISLAND_BOTTOM_NAV_MOBILE_CLEARANCE_CLASS } from '@/components/navigation/IslandBottomNav';
 
-// Notifications bootstrap lives in `RootLayout` (App.tsx) and covers every
-// shell. Mounting it here as well double-subscribed the socket and doubled the
-// polling fallback for admins.
 const AdminScaffold: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
   const location = useLocation();
@@ -20,8 +17,6 @@ const AdminScaffold: React.FC = () => {
   }, [dispatch, location.pathname]);
 
   return (
-    // `wiez-admin-glass` scopes the admin glass layer (index.css): the admin
-    // screens' hand-built buttons, chips and pills render as Strong Lens glass.
     <div className={`wiez-admin-glass min-h-screen overflow-x-hidden wiez-shell-bg ${ISLAND_BOTTOM_NAV_MOBILE_CLEARANCE_CLASS} lg:pb-0`}>
       <Navbar minimal={false} />
       <Sidebar overlayOnly />

@@ -8,7 +8,6 @@ import useDebounce from '@/hooks/useDebounce';
 import ImageWithFallback from '@/components/ImageWithFallback';
 
 interface Props {
-  /** Where the item goes; home featuring when omitted. */
   placement?: FeaturedPlacement | null;
   onClose: () => void;
   onSuccess: () => void;

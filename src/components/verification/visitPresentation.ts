@@ -4,39 +4,17 @@ import type {
   PhysicalVerificationSummary,
 } from '@/api/PhysicalVerificationApi';
 
-/**
- * One surface, one border, one radius — for the whole visit feature.
- *
- * Borders were the thing that made these screens read as noise: a bordered
- * panel holding a bordered card holding a bordered row, every one a slightly
- * different grey at a slightly different radius, so the eye counted five
- * rectangles before reaching a single fact. The rule here is that a panel has
- * ONE border and everything inside it is separated by space or by a hairline
- * divider — never by another box.
- *
- * Keep using these instead of writing border classes inline. Two panels that
- * pick their own greys never line up, and the misalignment is visible even when
- * the values are one step apart.
- */
 
-/** The only bordered box. Everything else sits inside one of these. */
 export const PANEL =
   'rounded-2xl border border-black/[0.07] bg-white/80 dark:border-white/10 dark:bg-white/[0.03]';
 
-/** A block inside a panel: no border of its own, just a soft fill. */
 export const INSET = 'rounded-xl bg-black/[0.03] dark:bg-white/[0.04]';
 
-/** Rows in a list. Hairlines only, and only between — never around. */
 export const ROW_DIVIDER = 'divide-y divide-black/[0.06] dark:divide-white/[0.07]';
 
-/** Small caps label. Used for every field name so they all match. */
 export const FIELD_LABEL =
   'text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400';
 
-/**
- * Status chips share ONE shape and differ only in hue, so a status change
- * cannot resize the chip and shift the row it sits in.
- */
 export const CHIP_BASE =
   'inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[11px] font-semibold';
 
@@ -53,7 +31,6 @@ export const VISIT_STATUS_LABEL: Record<PhysicalVerificationStatus, string> = {
   DECLINED: 'Declined',
 };
 
-/** Tint only — never a different size, weight or border width. */
 export const VISIT_STATUS_TONE: Record<PhysicalVerificationStatus, string> = {
   PENDING_ASSIGNMENT:
     'bg-slate-500/10 text-slate-700 dark:bg-white/10 dark:text-slate-200',
@@ -68,10 +45,6 @@ export const VISIT_STATUS_TONE: Record<PhysicalVerificationStatus, string> = {
   DECLINED: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
 };
 
-/**
- * The same steps, as a live video call (free plan, owner Nov 2026). Only the
- * steps whose words change are here; the rest read the same either way.
- */
 const VIDEO_CALL_HEADLINE: Partial<
   Record<PhysicalVerificationStatus, { title: string; body: string }>
 > = {
@@ -105,7 +78,6 @@ const VIDEO_CALL_HEADLINE: Partial<
   },
 };
 
-/** What the brand is being asked to do, in one line. Null when nothing. */
 export const brandVisitHeadline = (
   status: PhysicalVerificationStatus,
   mode: PhysicalVerificationMode = 'IN_PERSON',
@@ -164,7 +136,6 @@ export const brandVisitHeadline = (
   }
 };
 
-/** A slot, written the way a person reads an appointment. */
 export const formatSlot = (iso: string | null | undefined): string => {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -178,7 +149,6 @@ export const formatSlot = (iso: string | null | undefined): string => {
   }).format(date);
 };
 
-/** Whose move it is. Drives the queue's ordering and the "needs you" filter. */
 export const visitNeedsAgent = (row: PhysicalVerificationSummary): boolean =>
   row.status === 'PENDING_ASSIGNMENT' ||
   row.status === 'ASSIGNED' ||

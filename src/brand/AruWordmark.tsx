@@ -5,13 +5,8 @@ import { BRAND_ASSETS, PRODUCT_NAME } from '@/brand/identity';
 import { useTheme } from '@/context/ThemeContext';
 
 export type AruWordmarkProps = {
-  /** Rendered height in px. Legible down to about 18. */
   height?: number;
   className?: string;
-  /**
-   * Set false only when visible text immediately beside this already says
-   * the brand name — otherwise the name must reach a screen reader from here.
-   */
   labelled?: boolean;
 };
 

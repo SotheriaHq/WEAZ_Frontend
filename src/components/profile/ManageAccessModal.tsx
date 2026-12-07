@@ -48,7 +48,6 @@ const ManageAccessModal: React.FC<Props> = ({ open, collectionId, onClose }) => 
     initialFocusSelector: '[data-initial-focus="true"]',
   });
 
-  // Scroll locking
   useEffect(() => {
     if (!open) return;
     const originalBodyOverflow = document.body.style.overflow;

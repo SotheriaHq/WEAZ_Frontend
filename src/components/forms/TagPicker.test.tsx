@@ -23,17 +23,14 @@ describe('TagPicker Accessibility & Validation', () => {
     const addButton = screen.getByRole('button', { name: 'Add' });
     fireEvent.click(addButton);
 
-    // role="alert" must be present
     const alert = screen.getByRole('alert');
     expect(alert).toBeDefined();
     expect(alert.getAttribute('aria-live')).toBe('assertive');
     expect(alert.textContent).toContain('Tag must be at least 2 characters');
 
-    // Input aria-invalid must be true and linked via aria-describedby
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe('tag-picker-error');
 
-    // Input text must be PRESERVED so user can correct it
     expect(input.value).toBe('a');
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -48,7 +45,6 @@ describe('TagPicker Accessibility & Validation', () => {
 
     expect(screen.getByRole('alert')).toBeDefined();
 
-    // User types new character
     fireEvent.change(input, { target: { value: 'denim' } });
     expect(screen.queryByRole('alert')).toBeNull();
     expect(input.getAttribute('aria-invalid')).toBe('false');

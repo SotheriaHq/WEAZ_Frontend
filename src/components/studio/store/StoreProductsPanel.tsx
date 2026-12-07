@@ -234,10 +234,6 @@ const resolveProductStatus = (product: BackendProduct): StudioStatus => {
   return product.isActive ? 'ACTIVE' : 'DRAFT';
 };
 
-// Maps a resolved product status to the studio filter tab that displays it. A
-// go-live product reroutes to ?status=in_review, but the backend decides its
-// real publicationStatus (IN_REVIEW or auto-PUBLISHED) — this lets the panel
-// auto-correct to the tab where the new product actually lands.
 const statusToFilterTab = (status: StudioStatus): ProductStatusFilter | null => {
   switch (status) {
     case 'ACTIVE':
@@ -362,14 +358,6 @@ const getCollectionPreviewSources = (
   return out;
 };
 
-/**
- * Collection actions: a "+" menu on phones, the inline pair from `sm` up.
- *
- * Both branches render the same two commands and both are always in the DOM as
- * real buttons — the phone branch is not a reduced feature set, only a reduced
- * footprint. `sm` (640px) keeps every tablet, portrait iPad included, on the
- * inline layout the client asked to leave alone.
- */
 const CollectionActionsControl: React.FC<{
   onCreate: () => void;
   onManage: () => void;
@@ -383,15 +371,6 @@ const CollectionActionsControl: React.FC<{
     { key: 'manage', marker: '📁', label: 'Manage collections', onSelect: onManage },
   ];
 
-  /**
-   * On phones the "+" is the single place new things are made.
-   *
-   * Adding a product had its own gradient button up in the toolbar, competing
-   * with the search field and the filter control for a row that was already
-   * full. It is the same kind of action as the two below it — "make a new
-   * thing" — so it belongs in the same menu, and it goes first because it is
-   * the one brands reach for most.
-   */
   const phoneItems = [
     { key: 'add-product', marker: '➕', label: addProductLabel, onSelect: onAddProduct },
     ...items,
@@ -475,7 +454,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const dropdownManager = useDropdownManager();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
 
-  // Live "creating product" filler cards (parity with the design catalog).
   const productPublishScope = useMemo(() => ({ ownerId: user?.id }), [user?.id]);
   const [productPublishTasks, setProductPublishTasks] = useState<PublishTask[]>([]);
   useEffect(() => {
@@ -485,8 +463,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     return subscribePublishTasks(sync);
   }, [productPublishScope]);
 
-  // A go-live still marked in flight with no job behind it was cut off by a
-  // reload. The quiet period gives a job running in another tab time to report.
   const resumedLaunchIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const interrupted = productPublishTasks.filter(
@@ -512,7 +488,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [productPublishScope, productPublishTasks]);
 
   const [filterStatus, setFilterStatus] = useState<ProductStatusFilter>(() => {
-    // Notification deep links preselect a status tab (?status=in_review etc.).
     try {
       const requested = new URLSearchParams(window.location.search).get('status');
       const known = PRODUCT_FILTER_OPTIONS.some((opt) => opt.value === requested);
@@ -547,8 +522,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   };
 
   const [products, setProducts] = useState<BackendProduct[]>([]);
-  // NOTE: `loading` and `collectionsLoading` come from useCachedResource below
-  // (true only when no cached data exists) — never re-add useState loaders here.
   const [collections, setCollections] = useState<CollectionOption[]>([]);
   const [page, setPage] = useState(1);
   const [limit, _setLimit] = useState(12);
@@ -556,7 +529,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
   const [cursorByPage, setCursorByPage] = useState<Record<number, string | null | undefined>>({});
 
-  // Modal state
   const [deleteModalProduct, setDeleteModalProduct] = useState<BackendProduct | null>(null);
   const [archiveModalProduct, setArchiveModalProduct] = useState<BackendProduct | null>(null);
   const [archiveMode, setArchiveMode] = useState<'archive' | 'unarchive'>('archive');
@@ -578,13 +550,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     Record<string, HTMLButtonElement | null>
   >({});
 
-  // Expandable search (emoji pattern reused from CatalogShopTab)
   const [searchCollapsed, setSearchCollapsed] = useState(true);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const [collectionSearchCollapsed, setCollectionSearchCollapsed] = useState(true);
   const collectionSearchContainerRef = useRef<HTMLDivElement>(null);
 
-  // Collapsible/expandable command groups
   const [showFiltersMenu, setShowFiltersMenu] = useState(false);
   const [showQuickActions, setShowQuickActions] = useState(false);
   const [showDrafts, setShowDrafts] = useState(false);
@@ -729,9 +699,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     [previewCollections],
   );
 
-  // Only duplicate collections for infinite scroll when there are enough to
-  // overflow the visible viewport (each card is ~264px with gap). With 4 or
-  // fewer the duplicates are fully visible and look like a bug.
   const CAROUSEL_OVERFLOW_THRESHOLD = 4;
   const quickAccessCarouselItems = useMemo(
     () =>
@@ -874,8 +841,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   useEffect(() => {
     if (outletView !== 'products') return;
     if (!quickCollectionsRef.current) return;
-    // Only auto-scroll when there are enough items to overflow the viewport.
-    // Below the threshold collections are shown as a static row.
     if (quickAccessCollections.length <= CAROUSEL_OVERFLOW_THRESHOLD) return;
 
     const scroller = quickCollectionsRef.current;
@@ -926,9 +891,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     return () => window.clearInterval(timer);
   }, [hoveredCollectionId, previewSourcesByCollectionId]);
 
-  // Cache-first collections list: revisits paint instantly (no skeleton);
-  // local state stays the render source so the draft-merge effect and other
-  // in-place mutations keep working unchanged.
   const storeCollectionsQueryKey = useMemo(
     () => ['store', 'panel', 'collections', user?.id ?? 'anon'] as const,
     [user?.id],
@@ -1054,10 +1016,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     ],
   );
 
-  // Cache-first products list: revisits paint instantly from the shared query
-  // cache (skeleton only on true first load / new filter combinations).
-  // Local `products` state stays the render source so optimistic mutations
-  // (delete filtering, sync-event refresh) keep working unchanged.
   const productsQueryEnabled = outletView === 'products' && Boolean(user?.id);
   const {
     data: productsPage,
@@ -1170,21 +1128,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     toast.error('Failed to load products for this collection.');
   }, [activeCollectionProductsError]);
 
-  /**
-   * Holds the grid's height only while a filter change is in flight.
-   *
-   * Switching status refetches, and for that moment the grid has no children —
-   * so without this the container collapses to nothing, the page scrolls up to
-   * follow it, and the results drop back in below where you were looking. That
-   * is the "screen shakes when you swipe between tabs" report.
-   *
-   * The height is frozen at the value it had when loading STARTED and released
-   * as soon as the new results are painted. The previous version re-measured on
-   * every `filteredProducts.length` change while the floor was still applied,
-   * so the floor could only ever ratchet upward: after visiting a busy tab, a
-   * tab with three products kept the tall tab's height and left a screen of
-   * blank underneath it.
-   */
   useEffect(() => {
     if (outletView !== 'products') return;
     if (!loading) {
@@ -1196,15 +1139,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     if (height > 0) setListMinHeight(height);
   }, [loading, outletView]);
 
-  /**
-   * Keeps the selected status tab visible without moving the page.
-   *
-   * `block: 'nearest'` is the load-bearing part: the default (`'start'`) lets
-   * the browser scroll every ancestor — the document included — to satisfy the
-   * request, so selecting a tab near the end of the strip would yank the whole
-   * screen. `'nearest'` leaves an already-visible axis alone, so only the strip
-   * moves.
-   */
   useEffect(() => {
     if (outletView !== 'products') return;
     const strip = statusTabsRef.current;
@@ -1215,7 +1149,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     active?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }, [filterStatus, outletView]);
 
-  // Click-outside handler for expandable search (matches CatalogShopTab pattern)
   useEffect(() => {
     if (searchCollapsed) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -1312,11 +1245,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     if (loading || products.length === 0) return;
 
     const now = Date.now();
-    // Don't nag about a draft the user is still creating / just submitted. A
-    // freshly-created product briefly exists as a DRAFT while the background
-    // publish job uploads media and flips it live; prompting "Continue your
-    // draft?" the instant they land on the store is the phantom prompt users hit
-    // right after "Create Product". Only remind about genuinely-abandoned drafts.
     const FRESH_DRAFT_GRACE_MS = 10 * 60 * 1000;
     const draftAge = (p: BackendProduct) => {
       const ts = new Date(p.createdAt || 0).getTime();
@@ -1337,15 +1265,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
   }, [loading, outletView, products]);
 
-  // Revalidate through the shared cache — the sync effect above applies the
-  // fresh page to local state.
   const refresh = useCallback(async () => {
     if (!user?.id) return;
     await refetchProducts();
   }, [refetchProducts, user?.id]);
 
-  // Filler cards for in-flight/failed product creation. Hide once the real
-  // product row has been fetched (reconciled by id) or the task is terminal.
   const productIdSet = useMemo(
     () => new Set(products.map((p) => p.id)),
     [products],
@@ -1353,16 +1277,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const visibleProductFillers = useMemo(() => {
     return productPublishTasks.filter((task) => {
       const productId = getPublishTaskDesignId(task);
-      // The real product row takes over ONLY once it is actually in the list —
-      // keep the (100% / "In review") filler until then so the reroute never
-      // shows a blank gap between "upload done" and "card fetched". The
-      // tab-correction effect switches to the product's real tab, where this
-      // reconcile then dissolves the filler.
-      //
-      // A FAILED task is the exception: the create step succeeded, so the row
-      // IS in the list — as a stranded DRAFT. Reconciling it away used to hide
-      // the failure completely, leaving the owner with a silent draft and no
-      // hint that go-live never happened. Keep the retry/remove affordance.
       if (productId && productIdSet.has(productId) && task.status !== 'failed') {
         return false; // reconciled
       }
@@ -1374,20 +1288,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     });
   }, [productPublishTasks, productIdSet, filterStatus]);
 
-  /**
-   * Products whose failure card is already on screen.
-   *
-   * A failed publish leaves BOTH a stranded draft row (create succeeded) and a
-   * failure filler (upload did not) — and the rule above deliberately keeps the
-   * filler so the failure stays visible and retryable. The cost was two cards
-   * for one product: a red "failed" card, and a second card with no image whose
-   * text panel is fully populated, which reads as a mysterious half-created
-   * duplicate.
-   *
-   * The filler is the one that carries Retry and Remove, so the filler is the
-   * one that stays. Hiding the row here is a display decision only — the draft
-   * still exists, and it reappears the moment the task is retried or removed.
-   */
   const failedFillerProductIds = useMemo(() => {
     const ids = new Set<string>();
     for (const task of visibleProductFillers) {
@@ -1403,19 +1303,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       const productId = getPublishTaskDesignId(task);
       const input = getRetryableProductPublishJob(task.id);
 
-      /**
-       * Retry means RETRY — finish the upload that failed.
-       *
-       * This used to see that a product id existed (create succeeded, upload
-       * failed) and respond by discarding the retained job and navigating to
-       * the product's edit screen. The retained job is the only place the File
-       * blobs live, so that threw away the images and dropped the brand onto an
-       * edit screen for a product with no media and a disabled continue button
-       * — guaranteed, in exactly the situation Retry exists to handle.
-       *
-       * With the files still in memory the right move is to resume: upload into
-       * the product that already exists (no duplicate), then finalise.
-       */
       if (input) {
         if (isProductPublishJobRunning(task.id)) {
           toast.info('Already retrying.');
@@ -1430,9 +1317,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         return;
       }
 
-      // No files to resume with — a different device, or a reloaded tab. The
-      // media may already be on the server, so try to finish first. Only then is
-      // the edit screen the way forward, and the product is real.
       if (productId) {
         void (async () => {
           const reason =
@@ -1461,7 +1345,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       clearRetryableProductPublishJob(task.id);
       removePublishTask(task.id, productPublishScope);
       if (productId) {
-        // Best-effort: delete the stranded draft product left by a failed job.
         void productApi
           .deleteProduct(productId)
           .then(() => refresh())
@@ -1527,11 +1410,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     return () => window.clearTimeout(timer);
   }, [location.search, navigate, outletView, products, recentCreatedProductId, refresh]);
 
-  // Same media hydration, for the ASYNC create path. That reroute lands on
-  // /studio/store?status=in_review and never sets ?createdProductId=, so the
-  // retry above could not see it: the publish job fires exactly ONE refresh on
-  // completion, and whenever that response beat the new product's media rows
-  // the card painted broken and stayed broken until a manual reload.
   const publishedMediaAttemptsRef = useRef<Map<string, number>>(new Map());
   useEffect(() => {
     if (outletView !== 'products') return;
@@ -1559,12 +1437,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     return () => window.clearTimeout(timer);
   }, [outletView, productPublishTasks, products, refresh]);
 
-  // Land on the product's REAL tab. Go-live reroutes to ?status=in_review, but
-  // the backend resolves the new product to IN_REVIEW or auto-PUBLISHED. The
-  // in_review/draft owner query returns every status, so once the just-created
-  // product row is loaded, switch to the tab that actually shows it — once per
-  // product, and only away from the two reroute-target tabs (never fights a
-  // manual tab change the user makes later).
   const tabCorrectedProductIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (outletView !== 'products') return;
@@ -1595,7 +1467,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
   };
 
-  // Handle product action from menu
   const handleProductAction = async (actionId: string, product: BackendProduct) => {
     switch (actionId) {
       case 'duplicate':
@@ -1627,7 +1498,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
   };
 
-  // Show coming soon for bulk operations
   const handleBulkAction = (action: string) => {
     const normalized = action.toLowerCase();
     if (
@@ -1842,17 +1712,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     navigate(`/studio/store?${params.toString()}`, { replace: true });
   };
 
-  /*
-    A brand's own product opens its EDITOR, never the shopper view.
-
-    This loaded the product and rendered `InlineProductDetail` — the buyer's
-    product page with a "back to store" breadcrumb — so a brand tapping their
-    own listing in their own Studio store saw it the way a shopper does, with
-    no way to change anything short of finding the ⋯ menu (owner report
-    2026-10-17). Studio is the owner's workspace; the tap goes where an owner
-    means to go, the same rule the native catalogue already follows for owners
-    (BrandShopTab → editProduct).
-  */
   const navigateToStudioProductDetails = (productId: string) => {
     navigate(`/studio/store/products/${productId}/edit`);
   };
@@ -3272,7 +3131,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             {filteredProducts
               .filter((product) => !failedFillerProductIds.has(product.id))
               .map((product) => {
-              // Determine status for badge
               const productStatus = resolveProductStatus(product);
               const productStatusValue =
                 product.publicationStatus ||

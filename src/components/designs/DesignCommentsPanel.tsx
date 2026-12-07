@@ -64,7 +64,6 @@ const DesignCommentsPanel: React.FC<Props> = ({
   const mergeAndSort = (a: CommentV2Dto[], b: CommentV2Dto[]) => {
     const merged = [...a, ...b];
     merged.sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime());
-    // Cap list to avoid excessive DOM nodes
     return merged.slice(0, 400);
   };
 
@@ -86,25 +85,6 @@ const DesignCommentsPanel: React.FC<Props> = ({
     }));
   }, [dispatch, externalComment, items.length, joinComment, mediaId, onCommentAdded]);
 
-  /**
-   * ONE request for the whole design.
-   *
-   * This used to fan out to two endpoints — COLLECTION_MEDIA:<current slide> and
-   * COLLECTION:<design> — and merge them. That was wrong twice over:
-   *
-   *  1. Comments are posted against the media item that was on screen when they
-   *     were written, but the panel only ever asked for the CURRENT slide. A
-   *     shopper who commented on slide 3 was invisible to a brand opening at
-   *     slide 1 — which is exactly what "the notification routed me to the
-   *     content but the comments were not displayed" was.
-   *  2. Any single failure of the pair fired "Some comments could not be
-   *     loaded", so a routine 404 on one leg nagged on every single open.
-   *
-   * `comments-unified` returns COLLECTION + every COLLECTION_MEDIA under it in
-   * one authorized, cursor-paged query, so the design has one comment stream
-   * regardless of which angle is showing, and there is no partial state to
-   * apologise for.
-   */
   const loadInitial = async (forceRefresh = false) => {
     setBusy(true);
     try {
@@ -157,9 +137,6 @@ const DesignCommentsPanel: React.FC<Props> = ({
     joinCollectionMedia(mediaId);
     joinCollection(collectionId);
 
-    // The stream is now design-wide, so one handler serves both rooms: patch
-    // optimistically for instant feedback, and invalidate the unified page so
-    // the next open reads fresh.
     const applyEvent = (p: any) => {
       if (!p?.commentId) return;
       invalidateCommentListQueries(queryClient, p.targetType, p.targetId);
@@ -181,7 +158,6 @@ const DesignCommentsPanel: React.FC<Props> = ({
       if (!p.comment) return;
       setItems((prev) => {
         if (prev.some((c) => c.id === p.commentId)) return prev;
-        // Replies belong under their parent, never as a new top-level row.
         if (p.comment.parentId) {
           const parentId = p.comment.parentId as string;
           return prev.map((c) =>
@@ -204,12 +180,6 @@ const DesignCommentsPanel: React.FC<Props> = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mediaId, collectionId]);
 
-  /**
-   * Deep-link target from a comment notification (`?commentId=`).
-   *
-   * The notification already routes here; without this the brand landed on the
-   * design with no idea which comment they were sent to look at.
-   */
   React.useEffect(() => {
     if (!highlightCommentId || !items.length) return;
     const node = commentNodeRefs.current[highlightCommentId];
@@ -223,7 +193,6 @@ const DesignCommentsPanel: React.FC<Props> = ({
     return () => window.clearTimeout(timer);
   }, [highlightCommentId, items]);
 
-  // Polling fallback when realtime is degraded
   React.useEffect(() => {
     if (!degraded) return;
     const id = setInterval(() => {
@@ -271,11 +240,9 @@ const DesignCommentsPanel: React.FC<Props> = ({
     } catch {}
   };
 
-  // Track collapsed/expanded replies per comment
   const [expanded, setExpanded] = React.useState<Record<string, boolean>>({});
   const toggleReplies = async (parentId: string, replyCount: number) => {
     setExpanded((e) => ({ ...e, [parentId]: !e[parentId] }));
-    // Lazy load on first expand if no children yet but count exists
     const parent = items.find((c) => c.id === parentId);
     if (parent && !parent.children && replyCount > 0) {
       await loadReplies(parentId);
@@ -308,9 +275,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
                   const created = await CommentsApi.create(c.targetType, c.targetId, content, parentId);
                   invalidateCommentListQueries(queryClient, c.targetType, c.targetId);
                   invalidateUnifiedCollectionCommentsQuery(queryClient, collectionId);
-                  // Insert reply locally under parent
                   setItems((prev) => prev.map((it) => it.id === parentId ? { ...it, children: [created, ...(it.children ?? [])], replyCount: (it.replyCount ?? 0) + 1 } : it));
-                  // Auto-expand on posting
                   setExpanded((e) => ({ ...e, [parentId]: true }));
                 }}
               />

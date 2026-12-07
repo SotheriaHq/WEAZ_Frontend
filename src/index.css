@@ -1,5 +1,4 @@
 
-/* Global Typography Scaling (Boldness & Legibility Elevation) */
 html {
   font-size: 16.5px;
   -webkit-font-smoothing: antialiased;
@@ -13,19 +12,12 @@ html {
 @tailwind components;
 @tailwind utilities;
 
-/* Sharper typography rendering */
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: geometricPrecision;
 }
 
-/*
- * Browser-aware defaults (Addy Osmani / modern pipeline):
- * - Prefer compositor-only motion (transform/opacity).
- * - Honour reduced-motion so we never thrash layout for a11y users.
- * - content-visibility for long feed regions (opt-in class).
- */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -46,24 +38,9 @@ html {
   contain-intrinsic-size: 1px 720px;
 }
 
-/*
- * Runway mobile reels (web): platform CSS scroll-snap — mandatory + always —
- * the web equivalent of the native feed's `pagingEnabled`. No JS scroll
- * hijacking (that causes lag). Honour reduced-motion by allowing free scroll
- * without hard snap stops.
- *
- * Not `snapToInterval` + `disableIntervalMomentum`, which an earlier version of
- * this comment claimed as the native reference: native abandoned that pair
- * because it accelerated the settle into the target, and its guard test now
- * fails the build if they reappear.
- */
 .runway-reels-scroller {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  /* Allow both pan axes (disable only zoom). The inner angle carousel consumes
-     horizontal drags; vertical drags fall through to this vertical feed. Using
-     pan-y alone here is fine, but pan-x pan-y keeps the two scrollers from ever
-     stripping an axis from each other across engines. */
   touch-action: pan-x pan-y;
   scrollbar-width: none;
 }
@@ -81,17 +58,6 @@ html {
   }
 }
 
-/*
- * Inline angle carousel inside each reel (web): horizontal CSS scroll-snap —
- * mandatory + always — mirrors native FeedMediaCarousel (pagingEnabled +
- * disableIntervalMomentum + decelerationRate="fast"). This element is
- * absolute inset-0 (it fills the whole reel), so its touch-action governs
- * every touch. It MUST permit pan-y as well as pan-x — otherwise a plain
- * `pan-x` blocks vertical drags outright instead of letting them chain up to
- * the vertical feed scroller. Horizontal drags still scroll this carousel (the
- * only horizontally-scrollable element); vertical drags fall through because
- * this carousel is overflow-y: hidden and cannot consume them.
- */
 .runway-reels-hcarousel {
   -webkit-overflow-scrolling: touch;
   overflow-x: auto;
@@ -114,61 +80,6 @@ html {
   }
 }
 
-/*
- * ─── Runway reel transit treatment (web) ──────────────────────────────────
- *
- * Port of the native page transition in threadly-mobile
- * `src/features/feed/utils/runwayTransitCurves.ts`. Before this, the web reels
- * feed had none of it: mid-swipe the viewport held two full-bleed designs at
- * full luminance, two permanently-visible action rails sliding past each other
- * and two dot rows, with a hard seam between them. That is the exact condition
- * reported as eye strain on native ("everything is just really vivid as they're
- * transitioning, so it feels like your eyes are seeing so many things at the
- * same time") — and it was worse here, because the web rail never faded at all.
- *
- * Why scroll-driven CSS and not a JS scroll handler: a per-frame React
- * `onScroll` is precisely the main-thread work the native paging fix removed,
- * and on a mobile browser it would also fight the browser's own snap physics.
- * `animation-timeline` needs no listener and runs off the main thread.
- *
- * ## Timeline mapping — do not "simplify" this
- *
- * Each reel is exactly one scrollport tall, so its `view()` progress across the
- * default `cover` range maps 1:1 onto the native curves' scroll offsets (`o` =
- * the page's offset, `h` = page height):
- *
- *   view progress     0%       25%      50%       75%      100%
- *   native scrollY    o - h    o - h/2  o         o + h/2  o + h
- *                     ↑ below the fold  ↑ centred          ↑ left above
- *
- * The timeline is NAMED rather than an anonymous `view()` because the reel
- * `<article>` is `overflow: hidden`, which makes it a scroll container: a
- * descendant using a bare `view()` would resolve against the article — which
- * cannot scroll — instead of the feed, and silently never animate. Declaring
- * `view-timeline-name` on the article and referencing it by name from
- * descendants resolves the timeline against the article's own ancestor
- * scrollport, which is the feed scroller.
- *
- * ## Values
- *
- * Synced by hand with the native constants (separate git repo, so no import is
- * possible). If you retune one side, retune the other:
- *   RUNWAY_PAGE_SCRIM_MAX_OPACITY 0    → content is never veiled while swiping.
- *   RUNWAY_PAGE_SCALE_MIN         1    → full-bleed media never shrinks or
- *                                        exposes a matte frame mid-gesture.
- *   CHROME_FADE_END_RATIO         0.45 → chrome gone by 45% of a page out,
- *                                        i.e. 50% ± 22.5% in view progress.
- *                                        Faster than the scrim on purpose:
- *                                        icons and counts hold foveal
- *                                        attention far harder than imagery.
- *
- * The whole block sits behind @supports for a load-bearing reason. With no
- * `animation-timeline` support, `animation-fill-mode: both` plus a timeline that
- * never resolves falls back to the document timeline at 0s duration and pins
- * every reel to its 100% keyframe — scrim 0.55, chrome 0, i.e. a permanently
- * dimmed feed with no action rail. Unsupported browsers must get the plain
- * untreated feed instead, which is exactly what omitting these rules gives.
- */
 @supports (animation-timeline: view()) {
   .runway-reels-scroller [data-runway-reel-id] {
     view-timeline-name: --wiez-reel;
@@ -180,9 +91,6 @@ html {
   .runway-reel-scrim {
     animation-timeline: --wiez-reel;
     animation-range: cover 0% cover 100%;
-    /* linear is required: the default `ease` would distort the offset mapping
-       above. `both` is what reproduces the native curves' extrapolate:'clamp' —
-       a reel outside the range holds its 0% / 100% value. */
     animation-timing-function: linear;
     animation-fill-mode: both;
   }
@@ -241,21 +149,6 @@ html {
     }
   }
 
-  /*
-   * Reduce Motion: drop the scale only. It is the one curve here that is
-   * actually *movement*; the scrim and chrome fades are cross-fades, which is
-   * what Reduce Motion prefers as a substitute for movement rather than
-   * something it wants removed. Same rule as native, where `pageScaleEnabled`
-   * gates the scale alone.
-   *
-   * The duration re-declaration is not redundant. The global reduced-motion
-   * reset at the top of this file sets `animation-duration: 0.01ms !important`
-   * on every element. A progress timeline ignores `animation-duration` per
-   * spec, so in principle the fades survive it — but that is an easy detail for
-   * an engine to get wrong, and the failure mode is losing the treatment for
-   * exactly the users who most need the calmer transition. `auto` restores the
-   * timeline-driven behaviour explicitly.
-   */
   @media (prefers-reduced-motion: reduce) {
     .runway-reel-stage {
       animation-name: none;
@@ -267,8 +160,6 @@ html {
   }
 }
 
-/* ─── Global thin blending scrollbars ─────────────────────────────────────── */
-/* Light mode: barely-there warm-gray thumb, transparent track */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(120, 113, 108, 0.25) transparent;
@@ -287,7 +178,6 @@ html {
 *::-webkit-scrollbar-thumb:hover {
   background-color: rgba(120, 113, 108, 0.45);
 }
-/* Dark mode: white ghost thumb */
 .dark * {
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
@@ -298,10 +188,8 @@ html {
   background-color: rgba(255, 255, 255, 0.25);
 }
 
-/* Unified Dark Theme - YouTube-style consistency */
 @layer base {
   :root {
-    /* ARU Brand Foundation — Compatibility Aliases */
     --aru-brand-mark: var(--wiez-brand-mark);
     --aru-brand-mark-ondark: var(--wiez-brand-mark-ondark);
     --aru-brand-mark-strong: var(--wiez-brand-mark-strong);
@@ -309,7 +197,6 @@ html {
     --aru-ring: var(--wiez-ring);
     --aru-ring-soft: var(--wiez-ring-soft);
 
-    /* ARU Design Foundation — Semantic System (Wave 1) */
     --wiez-brand-mark: #6015e2;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #4e11b8;
@@ -349,23 +236,10 @@ html {
     --wiez-border-input: #cfcfcf;
     --wiez-border-focus: #9333ea;
 
-    /* The loader's ink, light ground. `.dark` swaps it.
-
-       An eight-tone ramp (--wiez-t0..t7) used to sit here, painting the 2,853
-       inline paths of a traced logo. The mark is a raster now and the loader
-       uses it as a MASK, so the artwork's own colours never reach the screen
-       and one ink is the whole palette. Source of truth: src/brand/identity.ts. */
     --wiez-ring: #6015e2;
     --wiez-shadow-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-    /* The same ink as a tint, for marker fills and quoted panels.
-
-       A token rather than an opacity modifier because Tailwind cannot put
-       alpha into a `var()`: `bg-[color:var(--wiez-ring)]/10` compiles to
-       NOTHING — no rule, no warning, no background. Verified against
-       tailwindcss 3.4.17. */
     --wiez-ring-soft: rgba(96, 21, 226, 0.07);
 
-    /* Brand Tokens */
     --brand-primary: #9333ea;
     --brand-primary-strong: #6b21a8;
     --brand-primary-rgb: 147, 51, 234;
@@ -382,16 +256,9 @@ html {
     --profile-photo-ring-new: var(--brand-primary);
     --profile-photo-ring-viewed: color-mix(in srgb, var(--text-secondary) 55%, var(--surface-muted));
 
-    /* Surface + Typography - Clean Editorial Theme */
-    --surface-primary: var(--wiez-surface-page);   /* #f8fafc quiet off-white baseline canvas */
-    --surface-secondary: var(--wiez-surface-card); /* #ffffff crisp content surface */
-    --surface-muted: var(--wiez-surface-subtle);   /* #f1f5f9 neutral recessed well */
-    /* Theme-aware remap of the grey shades that carry hardcoded body text.
-       LIGHT: one-to-two steps deeper than Tailwind's defaults, because on a
-       white page the stock mid-greys read as disabled text.
-         gray-300 #d1d5db → #9aa1ac   gray-400 #9ca3af → #6b7280
-         gray-500 #6b7280 → #454c58   gray-600 #4b5563 → #343b47
-         slate-400 #94a3b8 → #64748b  slate-500 #64748b → #414e63          */
+    --surface-primary: var(--wiez-surface-page);
+    --surface-secondary: var(--wiez-surface-card);
+    --surface-muted: var(--wiez-surface-subtle);
     --ink-gray-300: 154 161 172;
     --ink-gray-400: 107 114 128;
     --ink-gray-500: 69 76 88;
@@ -404,28 +271,9 @@ html {
     --text-muted: var(--wiez-text-muted);
     --border-default: var(--wiez-border-default);
     --border-strong: var(--wiez-border-strong);
-    --field-border: #cfcfcf;       /* clearly visible form input border */
-    --field-border-hover: #9ca3af; /* input border on hover */
+    --field-border: #cfcfcf;
+    --field-border-hover: #9ca3af;
 
-    /* ------------------------------------------------------------------
-       BORDER RAMP — the shades that hardcoded `border-*` utilities land on.
-
-       Same problem the `--ink-gray-*` remap above solves for text, and the
-       same solution, but it has to be a SEPARATE set of variables because a
-       shade means opposite things to the two utilities. `gray-300` is a
-       readable secondary text colour on a dark ground and a glaring hairline
-       on the same ground; the note on `--ink-gray-600` below records where
-       that collision was already noticed and worked around by holding one
-       text shade back. Tailwind lets `borderColor` be themed independently of
-       `colors`, so borders now resolve here and text keeps resolving to
-       `--ink-*`. Neither has to compromise for the other.
-
-       LIGHT holds each family's STOCK Tailwind value, so light mode renders
-       byte-identical to before this existed. Every correction is in `.dark`.
-
-       Channel triplets, not hex: `border-gray-200/70` appears ~200 times and
-       a bare `var(--x)` makes every one of those fail to compile. Wrapped in
-       `rgb(… / <alpha-value>)` in tailwind.config.js.                      */
     --bd-gray-50: 249 250 251;
     --bd-gray-100: 243 244 246;
     --bd-gray-200: 229 231 235;
@@ -450,22 +298,6 @@ html {
     --bd-zinc-800: 39 39 42;
     --bd-zinc-900: 24 24 27;
 
-    /* ------------------------------------------------------------------
-       MATERIAL-3 COMPATIBILITY TOKENS.
-
-       The verification screens were built against a Material 3 vocabulary
-       (`outline-variant`, `surface-container-*`, `on-surface*`) that was
-       never defined in tailwind.config.js. Undefined utilities emit no CSS,
-       so those cards had no background and no text colour, and their `border`
-       fell through to the preflight default. Mapping the names onto the ARU
-       tokens keeps ONE source of truth for the palette while letting the
-       existing markup resolve. Channel form throughout — these are used with
-       `/20`, `/30`, `/40`, `/60`, `/70` and `/95`.
-
-       `outline-variant` is a mid-grey used at 20–40%, never at full strength,
-       so its value is picked for what those fractions land on rather than for
-       the line itself: at /20 on white it is #e4e4e4, which is what these
-       screens accidentally rendered before, so light mode does not move.   */
     --m3-outline-variant: 120 120 120;
     --m3-surface-lowest: 255 255 255;
     --m3-surface-low: 245 245 244;
@@ -476,7 +308,6 @@ html {
     --m3-on-primary: 255 255 255;
     --m3-tertiary: 212 175 55;
 
-    /* Dark scheme helpers (kept for legacy selectors) */
     --dark-bg-primary: #000000;
     --dark-bg-secondary: #141414;
     --dark-bg-tertiary: #1c1c1c;
@@ -484,10 +315,8 @@ html {
     --dark-glass-bg: rgba(255, 255, 255, 0.05);
     --dark-glass-light: rgba(255, 255, 255, 0.08);
 
-    /* Layout tokens */
     --app-header-height: 64px;
 
-    /* Z-layer system (see fwiez/docs/LAYOUT_ARCHITECTURE.md) */
     --z-base: 0;
     --z-nav: 100;
     --z-sidebar: 200;
@@ -498,19 +327,14 @@ html {
     --z-tooltip: 1300;
     --z-toast: 1400;
 
-    /* Neumorphic modal surface (light defaults). MUST be declared BEFORE the
-       .dark block: :root and .dark have equal specificity on <html>, so a
-       later :root silently overrides .dark and locks every modal to the
-       light surface regardless of theme (this exact bug shipped once). */
-    --neu-surface: #fcfaff;           /* ARU Lumina porcelain surface */
-    --neu-surface-soft: #f5f3ff;      /* Lumina airy lavender mist */
-    --neu-text: #1e1338;              /* Royal violet ink text */
-    --neu-text-muted: #7c6f96;        /* Muted lavender text */
-    --neu-border: rgba(168, 85, 247, 0.18); /* Delicate violet border */
-    --neu-shadow-dark: rgba(255, 255, 255, 0.85); /* Reflects light instead of dark smudges */
+    --neu-surface: #fcfaff;
+    --neu-surface-soft: #f5f3ff;
+    --neu-text: #1e1338;
+    --neu-text-muted: #7c6f96;
+    --neu-border: rgba(168, 85, 247, 0.18);
+    --neu-shadow-dark: rgba(255, 255, 255, 0.85);
     --neu-shadow-light: #ffffff;
 
-    /* ARU Liquid Glass v4 Optical Material Tokens (Light) */
     --wiez-lg-blur-subtle: 14px;
     --wiez-lg-blur-regular: 20px;
     --wiez-lg-blur-prominent: 26px;
@@ -531,11 +355,6 @@ html {
       rgba(255, 255, 255, 0.08) 46%,
       rgba(255, 255, 255, 0.22) 100%
     );
-    /*
-     * Borderless glass (owner, 15 Nov 2026): like the system media island, no
-     * glass draws an edge line or a 1px white rim. These edge tokens stay so the
-     * 1px border box (layout) is unchanged; they are simply invisible.
-     */
     --wiez-lg-border: transparent;
     --wiez-lg-border-hover: transparent;
     --wiez-lg-specular-top: transparent;
@@ -569,7 +388,6 @@ html {
     --wiez-lg-stage-fallback-bg: rgba(18, 18, 24, 0.84);
     --wiez-lg-stage-reduced-bg: rgba(14, 14, 20, 0.93);
 
-    /* ARU Strong Lens (refracting controls). Alphas mirror LIQUID_GLASS_LENS.lensTintAlpha. */
     --wiez-lg-lens-tint: rgba(255, 255, 255, 0.14);
     --wiez-lg-lens-hover-tint: rgba(255, 255, 255, 0.22);
     --wiez-lg-lens-stage-tint: rgba(16, 16, 22, 0.14);
@@ -583,7 +401,6 @@ html {
   }
 
   .dark {
-    /* ARU Brand Foundation — Compatibility Aliases (Dark) */
     --aru-brand-mark: var(--wiez-brand-mark);
     --aru-brand-mark-ondark: var(--wiez-brand-mark-ondark);
     --aru-brand-mark-strong: var(--wiez-brand-mark-strong);
@@ -591,7 +408,6 @@ html {
     --aru-ring: var(--wiez-ring);
     --aru-ring-soft: var(--wiez-ring-soft);
 
-    /* ARU Design Foundation — Semantic System (Wave 1 Dark) */
     --wiez-brand-mark: #af87f4;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #c084fc;
@@ -631,78 +447,33 @@ html {
     --wiez-border-input: rgba(255, 255, 255, 0.13);
     --wiez-border-focus: #c084fc;
 
-    /* Lighter, and it has to be: the violet that clears white at 7.8:1 sits at
-       1.9:1 on ink, which is why the old logo dissolved at night. */
     --wiez-ring: #af87f4;
     --wiez-shadow-specular: 0 0 #0000;
     --wiez-ring-soft: rgba(175, 135, 244, 0.12);
 
-    --surface-primary: #000000;    /* pitch black */
-    --surface-secondary: #161226;  /* deep obsidian with Lumina violet lift */
-    --surface-muted: #211a38;      /* Lumina purple-tinted dark surface */
-    /* DARK: the same shades go LIGHTER — on a near-black ground that is what
-       "deeper" means. `gray-400` and `slate-400` are the dark-mode workhorses
-       (668 and 403 `dark:` uses), so they gain the most. */
+    --surface-primary: #000000;
+    --surface-secondary: #161226;
+    --surface-muted: #211a38;
     --ink-gray-300: 223 227 233;
     --ink-gray-400: 182 189 201;
     --ink-gray-500: 162 170 184;
-    /* gray-600 keeps its STOCK dark value (#4b5563). It is used as
-       `dark:border-gray-600` in 12 places, and lightening it the way the text
-       shades are lightened turned those hairlines into glowing rules — the
-       shade is shared between text and border utilities, so the dark value has
-       to be the one that suits a border. Its light value is still deepened,
-       which is where its 353 text uses live. */
     --ink-gray-600: 75 85 99;
     --ink-slate-400: 179 188 203;
     --ink-slate-500: 154 165 183;
 
     --text-primary: #fafafa;
-    /* Dark-mode equivalent of the same move: on a near-black ground "deeper"
-       means lighter. #a3a3a3 sat at ~7:1 and read as muted for everything. */
     --text-secondary: #d4d0cb;
     --text-muted: #9d968f;
-    /* Quieter dark borders.
-       A border's job in a dark theme is to separate, not to announce. At 0.20
-       an input rule is brighter than most of the text sitting next to it, and
-       the eye reads the box before the content — the opposite of the intent.
-       These sit just far enough off the surface to divide, and the FOCUS state
-       (brand colour, 1.5px) is what makes the active field obvious, so nothing
-       is lost by letting the resting state recede. */
     --border-default: rgba(255, 255, 255, 0.055);
     --border-strong: rgba(255, 255, 255, 0.10);
     --field-border: rgba(255, 255, 255, 0.13);
     --field-border-hover: rgba(255, 255, 255, 0.24);
 
-    /* ------------------------------------------------------------------
-       BORDER RAMP — dark.
-
-       Every neutral family collapses onto ONE neutral ramp here. Two reasons.
-
-       Brightness: `gray-700` is #374151, which on this near-black ground is
-       about three times the luminance of the `dark:border-white/10` idiom the
-       rest of the app uses (1140 call sites). A border at that strength is
-       read before the content it encloses.
-
-       Cast: `gray`, `slate` and `zinc` are all BLUE-tinted at their dark
-       steps. Against a neutral #0a0a0a a blue hairline reads as a colour, not
-       a division — which is most of why these screens felt like a different
-       product than the sidebar next to them.
-
-       The values are white-alpha composited onto `--surface-primary`, kept
-       solid so the `<alpha-value>` modifiers keep working. On the lifted
-       surfaces (#141414, #1c1c1c) they land slightly softer, which is right:
-       a panel that already separates by fill needs less line to do it.
-
-       Ordering is preserved WITHIN each role. Light steps (50–300) are
-       light-theme hairlines that leak into dark, and ascend 20→34. High steps
-       (600–900) are the deliberate dark-theme hairlines, and descend 48→22,
-       because on a dark ground a higher step number means a quieter line.
-       Anyone who chose 800 over 700 wanted less, and still gets less.      */
     --bd-gray-50: 20 20 20;
-    --bd-gray-100: 23 23 23;   /* = --border-default (white .055) */
-    --bd-gray-200: 28 28 28;   /* the workhorse — 742 call sites */
-    --bd-gray-300: 34 34 34;   /* = --border-strong (white .10) */
-    --bd-gray-400: 42 42 42;   /* = --field-border (white .13) */
+    --bd-gray-100: 23 23 23;
+    --bd-gray-200: 28 28 28;
+    --bd-gray-300: 34 34 34;
+    --bd-gray-400: 42 42 42;
     --bd-gray-500: 48 48 48;
     --bd-gray-600: 48 48 48;
     --bd-gray-700: 38 38 38;
@@ -722,9 +493,6 @@ html {
     --bd-zinc-800: 28 28 28;
     --bd-zinc-900: 22 22 22;
 
-    /* M3 compatibility — dark. `outline-variant` drops to 100 so even the
-       heaviest use (/40, on the dashed upload targets) stays under the
-       `--field-border` ceiling: /20 → 28, /30 → 37, /40 → 46.             */
     --m3-outline-variant: 100 100 100;
     --m3-surface-lowest: 10 10 10;
     --m3-surface-low: 20 20 20;
@@ -739,7 +507,7 @@ html {
     --neu-text: #f5f3ff;
     --neu-text-muted: #a79dc2;
     --neu-border: rgba(192, 132, 252, 0.16);
-    --neu-shadow-dark: rgba(255, 255, 255, 0.12); /* Reflects light instead of dark smudges */
+    --neu-shadow-dark: rgba(255, 255, 255, 0.12);
     --neu-shadow-light: rgba(255, 255, 255, 0.06);
     --menu-hover-bg: color-mix(in srgb, var(--brand-primary) 18%, var(--surface-primary));
     --menu-active-bg: color-mix(in srgb, var(--brand-primary) 25%, var(--surface-primary));
@@ -748,7 +516,6 @@ html {
     --menu-border: color-mix(in srgb, var(--brand-primary) 24%, var(--border-default));
     --profile-photo-ring-viewed: color-mix(in srgb, var(--text-secondary) 48%, var(--surface-muted));
 
-    /* ARU Liquid Glass v4 Optical Material Tokens (Dark) */
     --wiez-lg-tint-subtle: rgba(20, 20, 24, 0.46);
     --wiez-lg-tint-regular: rgba(20, 20, 24, 0.58);
     --wiez-lg-tint-prominent: rgba(16, 15, 22, 0.78);
@@ -782,7 +549,6 @@ html {
     --wiez-lg-fallback-bg: rgba(18, 16, 28, 0.92);
     --wiez-lg-reduced-bg: rgba(14, 12, 22, 0.97);
 
-    /* ARU Strong Lens (Dark) */
     --wiez-lg-lens-tint: rgba(18, 18, 24, 0.14);
     --wiez-lg-lens-hover-tint: rgba(18, 18, 24, 0.24);
     --wiez-lg-lens-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.65), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
@@ -847,9 +613,6 @@ html {
     border-color: var(--border-default);
   }
 
-  /* Reusable form control: always-visible border + clear focus ring.
-     Use on <input>/<textarea>/<select> instead of ad-hoc border+surface
-     combos (which collide on border-color) or focus:border-transparent. */
   .form-field {
     color: var(--text-primary);
     background-color: var(--surface-primary);
@@ -982,7 +745,6 @@ html {
     color: var(--text-secondary);
   }
 
-  /* ARU styled scrollbars (uses theme tokens) */
   .scrollbar-wiez {
     scrollbar-width: thin;
     scrollbar-color: rgba(var(--brand-primary-rgb), 0.35) transparent;
@@ -1008,7 +770,6 @@ html {
     background-color: rgba(var(--brand-primary-rgb), 0.45);
   }
 
-  /* Thicker, higher-contrast scrollbar for dense editor panels */
   .scrollbar-wiez-strong {
     scrollbar-width: thin;
     scrollbar-color: rgba(var(--brand-primary-rgb), 0.65) transparent;
@@ -1036,32 +797,13 @@ html {
   }
 }
 
-/* Frosted-glass (glassmorphism) design tokens */
 @layer components {
-  /*
-    Money.
-
-    Amounts were set in whatever heading class happened to be nearby, so a
-    price carried the same weight and spacing as the card title above it and
-    read as a label rather than as the figure the row exists to state. Three
-    things fix it, and the first is the one that matters most:
-
-      - `tabular-nums` fixes every digit to one advance width. Plus Jakarta's
-        default figures are proportional, so a column of prices never aligns
-        however carefully the rows are laid out.
-      - 800 lifts the amount clear of the 700 title beside it.
-      - Slightly negative tracking closes the digit run so a five-figure sum
-        reads as one number rather than five glyphs.
-
-    Mirrors the native `money` type tier exactly — same intent, same result.
-  */
   .money {
     font-variant-numeric: tabular-nums;
     font-weight: 800;
     letter-spacing: -0.02em;
   }
 
-  /* Global focus reset — removes focus borders/rings across shared controls. */
   :where(
       input,
       textarea,
@@ -1149,14 +891,11 @@ html {
   }
 
   .wiez-shell-bg {
-    /* Clean white — images own the colour story, background defers completely.
-       background-attachment: fixed removed: it forced full GPU repaint on every
-       scroll tick, causing jank on mid-range mobile devices. */
     background-color: var(--surface-primary);
   }
 
   :is(.dark) .wiez-shell-bg {
-    background-color: var(--surface-primary); /* resolves to #0a0a0a in dark */
+    background-color: var(--surface-primary);
   }
 
   .wiez-chrome-surface {
@@ -1191,44 +930,17 @@ html {
       0 4px 16px rgba(0, 0, 0, 0.2);
   }
 
-  /*
-    The RESTING navbar surface — opaque.
-
-    This was `background: transparent`, which meant that on every ordinary route
-    the bar had no surface at all until the page was scrolled. On Market that is
-    worst case: the page opens on a full-bleed hero photograph, so the logo,
-    search and bell sat directly on the image with nothing behind them, and
-    scrolling back to the top made the bar disappear again. It read as the navbar
-    being absent, because visually it was.
-
-    A transparent bar is a deliberate treatment and it already has a name — the
-    `immersive` prop, used by the phone Runway, which pairs transparency with a
-    gradient scrim and white controls so they stay legible over media. Nothing
-    else opts into that, so nothing else should get it by default.
-
-    At the top it is still opaque, but in the page's own colour
-    (`.wiez-nav-surface-top`), so it reads as part of the page; once content
-    scrolls under it, it becomes the regular glass (`.wiez-nav-surface`).
-  */
-  /* ARU Liquid Glass v4 Web Surface System */
   .wiez-liquid-glass,
   .wiez-nav-surface {
     background-color: var(--wiez-lg-nav-bg);
     background-image: var(--wiez-lg-sheen);
     backdrop-filter: blur(var(--wiez-lg-blur-regular)) saturate(var(--wiez-lg-sat-regular)) brightness(102%);
     -webkit-backdrop-filter: blur(var(--wiez-lg-blur-regular)) saturate(var(--wiez-lg-sat-regular)) brightness(102%);
-    /* No bottom border or bottom hairline: the bar separates by its glass, never by a rule. */
     border-bottom: 0;
     box-shadow: inset 0 1px 0 var(--wiez-lg-specular-top);
     transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
   }
 
-  /*
-    The main navbar at the top of the page (owner, 21 Nov 2026): the page's
-    own system-theme surface, so the bar is part of the page instead of a
-    lighter slab over it. It becomes `.wiez-nav-surface` glass once content
-    scrolls under it. No backdrop here, so nothing to fall back from.
-  */
   .wiez-nav-surface-top {
     background-color: var(--surface-primary);
     background-image: none;
@@ -1264,7 +976,6 @@ html {
       0 12px 32px -14px rgba(0, 0, 0, 0.40);
   }
 
-  /* Canonical Liquid Glass Primitive Classes (v4 optical baseline) */
   .wiez-lg-surface {
     --wiez-lg-local-bg: var(--wiez-lg-tint-regular);
     --wiez-lg-local-hover-bg: var(--wiez-lg-hover-tint);
@@ -1311,7 +1022,6 @@ html {
     -webkit-backdrop-filter: blur(var(--wiez-lg-blur-prominent)) saturate(var(--wiez-lg-sat-prominent)) brightness(103%);
   }
 
-  /* Explicit scheme overrides for surfaces that sit on forced light or dark canvases */
   .wiez-lg-light {
     --wiez-lg-local-bg: rgba(255, 255, 255, 0.54);
     --wiez-lg-local-hover-bg: rgba(255, 255, 255, 0.72);
@@ -1334,7 +1044,6 @@ html {
     color: #ffffff;
   }
 
-  /* High-contrast glass calibrated for photography, video stages, and dark media viewers in both themes */
   .wiez-lg-surface.wiez-lg-stage {
     --wiez-lg-local-bg: var(--wiez-lg-stage-tint);
     --wiez-lg-local-hover-bg: var(--wiez-lg-stage-hover-tint);
@@ -1408,14 +1117,6 @@ html {
     border-width: 0 !important;
   }
 
-  /*
-   * Strong Lens. `LiquidGlassLensLayer` sets `data-lg-lens="on"`, an inline
-   * `backdrop-filter: url(#wiez-lens-…)` (SVG displacement of the live page)
-   * and `--wiez-lg-material` (geometry-derived Fresnel and specular, no edge line)
-   * on control-sized surfaces in Chromium. Everything else keeps the frosted
-   * material above. Geometry replaces the decorative border, sheen and inset
-   * highlight lines; the tint drops to the lens tint.
-   */
   .wiez-lg-surface[data-lg-lens='on'] {
     --wiez-lg-local-bg: var(--wiez-lg-lens-tint);
     --wiez-lg-local-hover-bg: var(--wiez-lg-lens-hover-tint);
@@ -1430,7 +1131,6 @@ html {
     text-shadow: var(--wiez-lg-lens-halo);
   }
 
-  /* The UA stylesheet sets `text-shadow: none` on form controls; let nested tabs inherit the halo. */
   .wiez-lg-surface[data-lg-lens='on'] :where(button, a, input, select) {
     text-shadow: inherit;
   }
@@ -1475,12 +1175,6 @@ html {
     box-shadow: var(--wiez-lg-active-shadow);
   }
 
-  /*
-   * Glass tones (global Strong Lens rollout, 15 Nov 2026). Each tint comes from
-   * the existing system action colours, so buttons, chips, tags and tabs keep
-   * their meaning while becoming the same glass. Declared after the lens rules
-   * so a tone wins over the generic lens tint (equal specificity, later rule).
-   */
   .wiez-lg-surface.wiez-lg-tone-ink {
     --wiez-lg-local-bg: color-mix(in srgb, var(--wiez-action-primary) 86%, transparent);
     --wiez-lg-local-hover-bg: color-mix(in srgb, var(--wiez-action-primary-hover) 92%, transparent);
@@ -1508,15 +1202,12 @@ html {
     --wiez-lg-local-bg: color-mix(in srgb, var(--wiez-lg-lens-tint) 140%, transparent);
     --wiez-lg-local-hover-bg: var(--wiez-lg-lens-hover-tint);
   }
-  /* Tags: glass tinted with the tag's own semantic colour. */
   .wiez-lg-surface.wiez-lg-tone-current {
     --wiez-lg-local-bg: color-mix(in srgb, currentColor 16%, transparent);
     --wiez-lg-local-hover-bg: color-mix(in srgb, currentColor 24%, transparent);
     background-color: var(--wiez-lg-local-bg);
   }
 
-  /* The island's frosted glass shell keeps real diffusion over scrolled content,
-     with dual-edge specular highlights and theme-calibrated translucency. */
   .wiez-lg-surface.island-dock-pill {
     --wiez-lg-local-bg: rgba(255, 255, 255, 0.66);
     --wiez-lg-local-sheen: linear-gradient(
@@ -1550,8 +1241,6 @@ html {
       var(--wiez-lg-shadow-elevated);
   }
 
-  /* The island's gliding active indicator (one droplet, never per-item pills).
-     Avoid a nested backdrop-filter pass inside .island-dock-pill. */
   .island-glide {
     left: 0;
     top: 0;
@@ -1683,7 +1372,6 @@ html {
     }
   }
 
-  /* mobile liquid glass enabled */
 
   .elev-1 {
     @apply shadow;
@@ -1701,18 +1389,6 @@ html {
     @apply shadow-xl;
   }
 
-  /* Modal surface system — neumorphic dual-shadows removed.
-     Dual-directional box-shadow required two GPU composite passes per modal.
-     color-mix(in srgb,...) also had limited browser coverage pre-2023.
-     Replaced with clean flat surfaces that read identically on all devices. */
-  /*
-    System dialog surface (16 Nov 2026). Every dialog and notice modal reads as
-    ARU: frosted glass on the theme's modal colour with a soft brand glow at
-    the top and a brand-tinted shadow. Borderless like the rest of the glass
-    (no ring, no hairline); the footer sits on the same surface with no divider.
-    `.neu-modal-surface` is the legacy name used by the shared Modal and most
-    bespoke dialogs, so both names resolve to the same surface.
-  */
   .wiez-dialog-surface,
   .neu-modal-surface {
     color: var(--wiez-text-primary, var(--neu-text));
@@ -1735,17 +1411,11 @@ html {
       background-color: var(--wiez-surface-modal);
     }
   }
-  /* The action bar shares the dialog surface: no divider, no second colour. */
   .wiez-dialog-actions {
     background: transparent;
     border-top: 0;
   }
-  /* =========================================================================
-     ARU LUMINA MULTI-SHADE (7-12 STOPS) GRADIENTS & PHYSICAL LIGHTING SYSTEM
-     Features perceptual non-linear color interpolation + specular reflection
-     ========================================================================= */
 
-  /* 1. Lumina Studio Elevated Card (Dual-Theme Porcelain Light / 9-Shade Dark) */
   .wiez-studio-card {
     background-color: var(--surface-card, #ffffff);
     background-image:
@@ -1787,7 +1457,6 @@ html {
     box-shadow: 0 12px 36px -4px rgba(168, 85, 247, 0.32), 0 4px 16px -2px rgba(147, 51, 234, 0.20), 0 0 #0000;
   }
 
-  /* 2. Lumina Active Indicator (10-Shade Ramp + Directional Light Flare) */
   .wiez-gradient-active-indicator {
     background-image:
       radial-gradient(circle at 0% 50%, rgba(255, 255, 255, 0.28) 0%, rgba(216, 180, 254, 0.16) 30%, transparent 70%),
@@ -1805,7 +1474,6 @@ html {
       );
   }
 
-  /* 3. Lumina Live Preview Card (Dual-Theme Aware) */
   .wiez-gradient-live-card {
     background-color: var(--surface-card, #ffffff);
     background-image:
@@ -1841,7 +1509,6 @@ html {
     color: #ffffff;
   }
 
-  /* 3b. Lumina Studio Inspector Pill */
   .wiez-inspector-pill {
     padding: 0.5rem 1rem;
     border-radius: 0.75rem;
@@ -1867,7 +1534,6 @@ html {
     box-shadow: 0 4px 12px -2px rgba(147, 51, 234, 0.4);
   }
 
-  /* 4. Lumina Brand CTA (12-Shade Saturated Violet-Fuchsia with Specular Crest) */
   .wiez-gradient-btn-primary {
     background-image:
       radial-gradient(ellipse at 50% -10%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 45%, transparent 75%),
@@ -1899,7 +1565,6 @@ html {
     box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
   }
 
-  /* 5. Lumina Toggle Switch */
   .wiez-toggle-switch {
     width: 44px;
     height: 26px;
@@ -1959,8 +1624,6 @@ html {
     @apply inline-flex items-center justify-center gap-2 rounded-xl neu-modal-inset px-3 py-2.5 text-sm font-medium text-[color:var(--neu-text)] disabled:opacity-60 disabled:cursor-not-allowed;
   }
 
-  /* ARU Material & Surface Lab: Light-Reflecting Card (Specular Top Edge, Zero Dark Smudges) */
-  /* ARU Material & Surface Lab: Light-Reflecting Card (Lumina Purple Reflections, Zero Dark Smudges) */
   .neu-recessed-card,
   .surface-card-recessed,
   .surface-card {
@@ -1992,7 +1655,6 @@ html {
     box-shadow: 0 8px 28px -2px rgba(124, 58, 237, 0.35), 0 0 #0000;
   }
 
-  /* ARU Material & Surface Lab: Tactile light-reflecting button */
   button:not(:disabled):active {
     transform: scale(0.985) translateY(1px);
     transition: transform 0.08s ease;
@@ -2025,7 +1687,6 @@ html {
     box-shadow: inset 0 2px 4px rgba(147, 51, 234, 0.12), 0 1px 2px rgba(124, 58, 237, 0.04);
   }
 
-  /* ARU Material & Surface Lab: Light-Reflecting Tactile Chip */
   .neu-inset-chip,
   .chip-inset {
     display: inline-flex;
@@ -2126,7 +1787,6 @@ html {
     }
   }
 
-  /* Tactile Liquid Glass buttons with specular rim and reduced-transparency fallback */
   .btn-liquid,
   .btn-frost {
     @apply inline-flex items-center justify-center rounded-xl font-medium transition-all duration-200 focus:outline-none focus:ring-0 focus:ring-offset-0;
@@ -2236,7 +1896,6 @@ html {
     @apply text-[15px] px-4 py-2.5;
   }
 
-  /* ARU select styling (native select enhancements) */
   .select-wiez {
     @apply appearance-none pr-10;
     background-position: right 0.75rem center;
@@ -2249,7 +1908,6 @@ html {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='rgba(229,231,235,0.85)' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19 9-7 7-7-7'/%3E%3C/svg%3E");
   }
 
-  /* Native option styling for dark/light dropdowns */
   .select-wiez option {
     background-color: #ffffff;
     color: #0f172a;
@@ -2260,7 +1918,6 @@ html {
     color: #f8fafc;
   }
 
-  /* Tag sizes */
   .chip-xs {
     @apply neu-inset-chip text-[11px] px-2 py-0.5;
   }
@@ -2273,7 +1930,6 @@ html {
     @apply neu-inset-chip text-[13px] px-3 py-1.5;
   }
 
-  /* Tag color accents */
   .chip-purple {
     @apply text-purple-700 bg-purple-100/60 dark:text-purple-200 dark:bg-purple-400/15;
   }
@@ -2298,7 +1954,6 @@ html {
     @apply text-gray-800 bg-gray-200/70 dark:text-gray-200 dark:bg-gray-600/20;
   }
 
-  /* Unified search input styling — uses system surface so it never clashes with page bg */
   .wiez-search-input {
     @apply w-full rounded-full py-2.5 text-sm focus:outline-none transition-all duration-200;
     background-color: var(--surface-primary);
@@ -2343,7 +1998,6 @@ html {
     @apply focus:outline-none focus:ring-0 focus:border-transparent;
   }
 
-  /* Theme-aware background utilities */
   .bg-theme {
     background-color: var(--surface-primary);
   }
@@ -2356,18 +2010,8 @@ html {
     background-color: var(--surface-muted);
   }
 
-  /*
-    Global media rendering invariant
-    - Uploaded media must always be fully visible by default (no cropping).
-    - Use `MediaRenderer`/`ImageWithFallback` for rendering images/videos.
-    - Containers shrink-wrap the media; max-* classes cap size.
-    - NEVER use overflow-hidden on media frames as it clips content.
-    - Cropping is only allowed via explicit opt-in (e.g. `fit="cover"`) for avatar/banner-style UI.
-  */
   .media-frame {
-    /* Shrink-wrap container: width fits content, maxes at full width */
     @apply w-fit max-w-full;
-    /* NO overflow-hidden - media must be fully visible */
   }
 
   .media-frame-scroll {
@@ -2379,16 +2023,10 @@ html {
   }
 
   .media-intrinsic {
-    /* Image/video fills container width; height scales proportionally */
     @apply block w-full h-auto max-w-full;
-    /* height determined by max-h-* passed to MediaRenderer */
   }
 }
 
-/* Theme transition — universal approach using a brief class-based gate.
-   When the ThemeProvider flips the theme, it adds `theme-transitioning` to <html>
-   for ~300ms. During that window existing component transitions are disabled so
-   chrome, open menus, and page content settle together in one paint. */
 html.theme-transitioning,
 html.theme-transitioning *,
 html.theme-transitioning *::before,
@@ -2396,7 +2034,6 @@ html.theme-transitioning *::after {
   transition: none !important;
 }
 
-/* Interactive elements always need quick transitions for hover/focus states */
 a,
 button,
 label {
@@ -2428,15 +2065,11 @@ body #root {
   color: var(--text-primary);
 }
 
-/* Prevent background page scroll when a modal is open */
 body.modal-open {
   overflow: hidden;
 }
 
-/* ─── Typography System ───────────────────────────────────────────────────── */
 
-/* Editorial tier — Playfair Display. For brand names, collection titles, heroes.
-   Font-weight 400 at large sizes IS the luxury signal — resist bolding it. */
 .type-editorial-hero {
   font-family: 'Playfair Display', serif;
   font-size: 3rem;
@@ -2464,15 +2097,6 @@ body.modal-open {
   color: var(--text-primary);
 }
 
-/* Functional tier — Plus Jakarta Sans. For all UI chrome.
- *
- * The weight ramp was 600 / 500 / 400 / 400 — a heading one step above body and
- * two tiers sharing 400, which is not a ramp anyone can read. It is now
- * 700 / 600 / 500 / 500, so a heading is unambiguously a heading and body text
- * has some ink in it. 500 is also the lightest weight used anywhere in UI
- * chrome: Plus Jakarta Sans at 400 on a bright surface is what made the app
- * look thin.
- */
 .type-ui-heading {
   font-family: 'Plus Jakarta Sans', Inter, sans-serif;
   font-size: 1.125rem;
@@ -2482,7 +2106,6 @@ body.modal-open {
   color: var(--text-primary);
 }
 
-/* Spaced uppercase label — most immediate signal this is fashion, not SaaS */
 .type-ui-label {
   font-family: 'Plus Jakarta Sans', Inter, sans-serif;
   font-size: 0.6875rem;
@@ -2508,36 +2131,29 @@ body.modal-open {
   color: var(--text-secondary);
 }
 
-/* title-text kept as alias — maps to Playfair now, not bold sans */
 .title-text {
   font-family: 'Playfair Display', serif;
   font-weight: 400;
   color: var(--text-primary);
 }
 
-/* title-gradient: gradient removed — solid editorial text.
-   bg-clip-text gradient is a paint operation on every visible frame. */
 .title-gradient {
   font-family: 'Playfair Display', serif;
   font-weight: 400;
   color: var(--text-primary);
 }
 
-/* Brand accent title — purple used once per page maximum */
 .title-brand {
   font-family: 'Playfair Display', serif;
   font-weight: 400;
   color: var(--brand-primary);
 }
 
-/* ─── Layout & Spacing Utilities ─────────────────────────────────────────── */
 
-/* Standard public page wrapper — caps width, centres, adds consistent padding */
 .page-container {
   @apply w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8;
 }
 
-/* Vertical section breathing room */
 .section-gap {
   @apply py-12 sm:py-16;
 }
@@ -2546,13 +2162,11 @@ body.modal-open {
   @apply py-8 sm:py-12;
 }
 
-/* Fashion feed grid — more air than data grids */
 .feed-grid {
   @apply grid gap-4 sm:gap-6 lg:gap-8;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 
-/* Product carousel grid */
 .product-grid {
   @apply grid gap-3 sm:gap-4;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -2569,7 +2183,6 @@ body.modal-open {
   border-radius: 999px;
 }
 
-/* Modal scrollbar — same subtle blending */
 .glass-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(120, 113, 108, 0.2) transparent;
@@ -2587,7 +2200,6 @@ body.modal-open {
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-/* Collection Creation Page - Design System Classes */
 .glass-panel-dark {
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -2658,7 +2270,6 @@ body.modal-open {
   box-shadow: 0 2px 8px rgba(168, 85, 247, 0.2);
 }
 
-/* Upload zone animations */
 @keyframes pulse-glow {
   0%,
   100% {
@@ -2676,7 +2287,6 @@ body.modal-open {
   transform: scale(1.02);
 }
 
-/* Pre-publish modal animations */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -2775,7 +2385,6 @@ body.modal-open {
   animation-delay: 0.4s;
 }
 
-/* Circular progress ring */
 .progress-ring {
   transform: rotate(-90deg);
 }
@@ -2785,17 +2394,7 @@ body.modal-open {
   transform-origin: 50% 50%;
 }
 
-/* Hide scrollbar for hashtag container */
-/* .scrollbar-hide {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
 
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-} */
-
-/* Animation for dropdown */
 @keyframes slideDown {
   from {
     opacity: 0;
@@ -2829,7 +2428,6 @@ body.modal-open {
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-/* Dropdown scrollbar — slightly more visible so it's discoverable */
 .brands-dropdown-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
@@ -2844,7 +2442,6 @@ body.modal-open {
   background-color: rgba(255, 255, 255, 0.3);
 }
 
-/* Sleek scrollbar for notifications and other panels */
 .sleek-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
@@ -2879,7 +2476,6 @@ body.modal-open {
   background-color: rgba(156, 163, 175, 0.5);
 }
 
-/* Hide scrollbar for hashtag container */
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -2889,7 +2485,6 @@ body.modal-open {
   display: none;
 }
 
-/* Animation for dropdown */
 @keyframes slideDown {
   from {
     opacity: 0;
@@ -2912,13 +2507,10 @@ body.modal-open {
   overflow: hidden;
 }
 
-/* Wrapper for the form to place it above the background */
 .form-wrapper {
   @apply w-full max-w-md p-8 rounded-xl shadow-2xl;
   background-color: rgba(17, 17, 17, 0.8);
-  /* Dark, semi-transparent background */
   backdrop-filter: blur(10px);
-  /* Frosted glass effect */
   border: 1px solid rgba(255, 255, 255, 0.1);
   position: relative;
   z-index: 10;
@@ -2937,14 +2529,11 @@ body.modal-open {
   @apply text-blue-500 hover:underline;
 }
 
-/* --- Background Doodle Styles --- */
 
 .doodle-text {
   position: absolute;
   color: rgba(255, 255, 255, 0.04);
-  /* Very faint text color */
   font-weight: 800;
-  /* Bold font for better shape */
   white-space: nowrap;
   user-select: none;
   z-index: 1;
@@ -2953,9 +2542,7 @@ body.modal-open {
   animation-iteration-count: infinite;
 }
 
-/* --- Animations --- */
 
-/* Drifting animation for background doodles */
 @keyframes drift {
   from {
     transform: translateX(-150px) rotate(-10deg);
@@ -2966,7 +2553,6 @@ body.modal-open {
   }
 }
 
-/* Simple slide-down animation for conditional fields */
 @keyframes slideDown {
   from {
     opacity: 0;
@@ -3022,8 +2608,6 @@ body.modal-open {
   animation: slideDown 0.3s ease-out forwards;
 }
 
-/* Scrollbar for Modal Panels */
-/* Refined scrollbar for modal panes */
 .modal-scrollbar::-webkit-scrollbar {
   width: 4px;
 }
@@ -3054,18 +2638,14 @@ body.modal-open {
   scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
 }
 
-/* Custom styles for Glassmorphism Emoji Picker */
 .glass-emoji-picker {
-  /* Main container styling */
   background-color: rgba(36, 35, 35, 0.7) !important;
   backdrop-filter: blur(12px) !important;
   border: 1px solid rgba(192, 132, 252, 0.3) !important;
   box-shadow: 0 0 20px rgba(192, 132, 252, 0.4) !important;
-  /* Neon glow */
   border-radius: 0.5rem !important;
 }
 
-/* Reduce emoji picker header & search area footprint */
 .glass-emoji-picker .EmojiPickerReact-search {
   padding: 4px 6px !important;
   height: 38px !important;
@@ -3084,21 +2664,16 @@ body.modal-open {
 }
 
 .glass-emoji-picker .EmojiPickerReact-search {
-  /* Search input styling */
   background-color: rgba(255, 255, 255, 0.1) !important;
   border-color: rgba(192, 132, 252, 0.3) !important;
   color: white !important;
 }
 
 .glass-emoji-picker .EmojiPickerReact-categoryName {
-  /* Category name styling */
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
-/* v4 emoji-picker-react specific class overrides */
-/* Reduce header/search and hide sticky category labels to gain more rows */
 .glass-emoji-picker .EmojiPickerReact {
-  /* Tighter grid spacing for more rows */
   --epr-emoji-gap: 6px;
   --epr-emoji-size: 24px;
 }
@@ -3116,16 +2691,10 @@ body.modal-open {
   display: none !important;
 }
 
-/* Utility class to prevent body scrolling when a modal is open */
 body.modal-open {
   overflow: hidden;
 }
 
-/* PrimeReact and third-party portal theme alignment.
-   PrimeReact still uses the static Lara light theme as its structural base.
-   These unlayered overrides intentionally load after vendor CSS from main.tsx
-   and bind Prime/Sonner surfaces to ARU's root theme tokens, including
-   overlays appended directly to document.body. */
 html,
 body {
   --p-primary-color: var(--brand-primary);
@@ -3452,7 +3021,6 @@ html.dark .p-toast .p-toast-message {
   color: var(--text-primary) !important;
 }
 
-/* PrimeReact Breadcrumb Custom Styling */
 .breadcrumb-wrapper .p-breadcrumb {
   background: transparent !important;
   border: none !important;
@@ -3500,14 +3068,11 @@ html.dark .p-toast .p-toast-message {
   margin-right: 0.25rem;
 }
 
-/* Glassmorphism Redesign Utilities */
 
-/* Noise texture overlay */
 .bg-noise {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
 }
 
-/* Glass input styles - Dark Mode Default */
 .input-glass {
   background: rgba(0, 0, 0, 0.4);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -3528,15 +3093,12 @@ html.dark .p-toast .p-toast-message {
   outline: none;
 }
 
-/* Glass input styles - Light Mode Variant */
 .dark .input-glass {
-  /* Re-assert dark mode styles if needed, or rely on base class if default is dark */
   background: rgba(0, 0, 0, 0.4);
   border: 1px solid rgba(255, 255, 255, 0.08);
   color: #fff;
 }
 
-/* Light mode specific overrides */
 html:not(.dark) .input-glass {
   background: rgba(255, 255, 255, 0.6);
   border: 1px solid rgba(0, 0, 0, 0.1);
@@ -3556,7 +3118,6 @@ html:not(.dark) .input-glass:focus {
   outline: none;
 }
 
-/* Neon Shadows */
 .shadow-neon {
   box-shadow: 0 0 20px rgba(147, 51, 234, 0.3);
 }
@@ -3565,12 +3126,10 @@ html:not(.dark) .input-glass:focus {
   box-shadow: 0 0 30px rgba(147, 51, 234, 0.5);
 }
 
-/* Inner shadow utility */
 .inner-shadow {
   box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
 }
 
-/* Animated gradient for headers */
 @keyframes gradient-x {
   0% {
     background-position: 0% 50%;
@@ -3599,16 +3158,6 @@ html:not(.dark) .input-glass:focus {
   line-height: 1;
 }
 
-/* The chip carries an infinite transform animation AND the emoji glyph.
-   That combination promotes it to its own compositor layer, and the layer can
-   be rasterized before the emoji has a glyph to paint — leaving an empty white
-   chip that only fills in when some unrelated repaint (a hover background
-   change) invalidates the tile. That is the "emoji appears when I hover it"
-   report. Declaring `will-change` builds the layer deliberately and up front,
-   and `backface-visibility` keeps it on the fast path once built.
-
-   `font-size` comes from the icon's own size (see BagPulseIcon.tsx) instead of
-   whatever the surrounding card inherits. */
 .bag-pulse-core {
   position: relative;
   z-index: 1;
@@ -3728,7 +3277,6 @@ html:not(.dark) .input-glass:focus {
   }
 }
 
-/* Catalog visibility tabs — keep react-masonry-css columns from collapsing/overlapping on mobile */
 .catalog-masonry-grid {
   width: 100%;
   margin-left: 0;
@@ -3742,21 +3290,6 @@ html:not(.dark) .input-glass:focus {
   break-inside: avoid;
 }
 
-/* Profile "My fittings" marquee: two stacked rows of measurement chips drift
-   horizontally under the fittings box. The track holds its content twice, so
-   translating -50% loops seamlessly. Compositor-only (transform), pauses on
-   hover, and stops entirely for reduced-motion users. */
-/* Live viewport height for full-height app screens (the messages pane).
-
-   Declared as a variable with a `vh` fallback so a browser without `dvh` keeps
-   the old behaviour instead of losing its height entirely, and so the value is
-   set in ONE place rather than as two competing utility classes whose winner
-   depends on stylesheet order.
-
-   `100vh` on a mobile browser measures the viewport with the URL bar retracted.
-   While the bar is visible the element is taller than the screen, which pushes
-   the top under the header and leaves the bottom unreachable — and because the
-   page itself does not overflow, there is nothing to scroll back. */
 :root {
   --messages-viewport: 100vh;
 }
@@ -3768,27 +3301,11 @@ html:not(.dark) .input-glass:focus {
 }
 
 
-/* PrimeReact's lara theme points :root and --font-family at its bundled
-   "Inter var" (339 kB InterVariable woff2 + italic — the largest non-image
-   asset on the landing page). ARU text is Plus Jakarta Sans; repointing the
-   theme variables means that font face is never used, so the browser never
-   downloads it. This file loads after theme.css (main.tsx import order), so
-   these same-specificity declarations win the cascade. */
 :root {
   font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
   --font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
 }
 
-/* Jump-to-message highlight.
-
-   Replaces a hard `ring-2 ring-orange-400` that landed on the full-width
-   message row and drew a warning-coloured rectangle across the whole
-   conversation pane. A soft accent band that blooms and decays reads as
-   attention rather than alarm, and leaves nothing behind.
-
-   Drawn on a pseudo-element so only OPACITY animates — background-color
-   transitions repaint, this composites. Inset negatively so the band hugs the
-   bubble with a little air rather than clipping it. */
 .wiez-message-jump {
   position: relative;
 }
@@ -3814,7 +3331,6 @@ html:not(.dark) .input-glass:focus {
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Hold the band instead of pulsing it; the timeout still clears the class. */
   .wiez-message-jump::before {
     animation: none;
     opacity: 1;
@@ -3829,8 +3345,6 @@ html:not(.dark) .input-glass:focus {
   .queue-tab[aria-selected="true"] { @apply border-violet-600 text-violet-800 dark:border-violet-400 dark:text-violet-200; }
 }
 
-/* Native Studio WebViews use the same 0-or-2px border policy as native controls.
-   Scope through the document so portal dialogs follow the same rule. */
 html[data-embedded-surface="mobile-app"] .border { border-width: 2px; }
 html[data-embedded-surface="mobile-app"] .border-t { border-top-width: 2px; }
 html[data-embedded-surface="mobile-app"] .border-r { border-right-width: 2px; }
@@ -3842,7 +3356,6 @@ html[data-embedded-surface="mobile-app"] .divide-y > :not([hidden]) ~ :not([hidd
 html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidden]) { border-left-width: 2px; }
 
 
-/* ARU Lumina Input & Field Active State Architecture */
 .wiez-field-input {
   background-color: var(--surface-control, #fcfaff);
   color: var(--text-primary);
@@ -3882,12 +3395,7 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   box-shadow: 0 0 26px 3px rgba(244, 63, 94, 0.40), 0 6px 20px -2px rgba(225, 29, 72, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
 }
 
-/* =========================================================================
-   ARU STUDIO LUMINA MULTI-SHADE CARD PALETTE (10+ CURATED PURPLE SHADES)
-   Zero physical borders, specular rim lighting, scaling light-reflecting shadows
-   ========================================================================= */
 
-/* Base scaling card architecture */
 .wiez-card-base {
   border: 0 solid transparent !important;
   outline: none;
@@ -3914,8 +3422,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   box-shadow: 0 14px 38px -4px rgba(168, 85, 247, 0.40), 0 6px 18px -2px rgba(147, 51, 234, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(168, 85, 247, 0.20);
 }
 
-/* 10+ Curated Luminous Purple Shade Variants */
-/* Shade 1: Porcelain Lavender (Total Revenue) */
 .wiez-shade-1 {
   background: linear-gradient(145deg, #ffffff 0%, #f7efff 45%, #ecdbff 100%);
 }
@@ -3924,7 +3430,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #201338 0%, #180e2b 50%, #120921 100%);
 }
 
-/* Shade 2: Amethyst Mist (Orders) */
 .wiez-shade-2 {
   background: linear-gradient(145deg, #ffffff 0%, #f9f0ff 45%, #e8d5ff 100%);
 }
@@ -3933,7 +3438,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #24143f 0%, #1a0f30 50%, #130a24 100%);
 }
 
-/* Shade 3: Orchid Pearl (Conversion Rate) */
 .wiez-shade-3 {
   background: linear-gradient(145deg, #ffffff 0%, #f6ecff 45%, #e4cbff 100%);
 }
@@ -3942,7 +3446,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #281546 0%, #1c0f34 50%, #140a26 100%);
 }
 
-/* Shade 4: Lilac Shimmer (Avg Order Value) */
 .wiez-shade-4 {
   background: linear-gradient(145deg, #ffffff 0%, #f8edff 45%, #e6ceff 100%);
 }
@@ -3951,7 +3454,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #251341 0%, #1b0e31 50%, #120922 100%);
 }
 
-/* Shade 5: Iris Glow (Store Views) */
 .wiez-shade-5 {
   background: linear-gradient(145deg, #ffffff 0%, #f5e8ff 45%, #e0c2ff 100%);
 }
@@ -3960,7 +3462,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #2c174d 0%, #1e1037 50%, #150a29 100%);
 }
 
-/* Shade 6: Heather Silk (Patches) */
 .wiez-shade-6 {
   background: linear-gradient(145deg, #ffffff 0%, #f7eeff 45%, #e7d2ff 100%);
 }
@@ -3969,7 +3470,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #22123a 0%, #190d2d 50%, #110820 100%);
 }
 
-/* Shade 7: Royal Mauve (Active Products) */
 .wiez-shade-7 {
   background: linear-gradient(145deg, #ffffff 0%, #f4e6ff 45%, #dec0ff 100%);
 }
@@ -3978,7 +3478,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #2e1750 0%, #201039 50%, #160a2b 100%);
 }
 
-/* Shade 8: Luminous Plum (Reviews) */
 .wiez-shade-8 {
   background: linear-gradient(145deg, #ffffff 0%, #f6e7ff 45%, #e2c5ff 100%);
 }
@@ -3987,7 +3486,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #291547 0%, #1d0f35 50%, #140a27 100%);
 }
 
-/* Shade 9: Celestial Violet (Store Banner / Header) */
 .wiez-shade-9 {
   background: linear-gradient(135deg, #ffffff 0%, #f8f0ff 30%, #eee0ff 65%, #e2ccff 100%);
 }
@@ -3996,7 +3494,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(135deg, #261444 0%, #1d0f35 40%, #150a27 75%, #0f061e 100%);
 }
 
-/* Shade 10: Lavender Pearl (Quick Action Cards / Form Surfaces) */
 .wiez-shade-10 {
   background: linear-gradient(145deg, #ffffff 0%, #f8f2ff 50%, #eee4fc 100%);
 }
@@ -4005,7 +3502,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #1e1133 0%, #160c27 50%, #10071d 100%);
 }
 
-/* Shade 11: Velvet Amethyst (Action Required Panel) */
 .wiez-shade-11 {
   background: linear-gradient(145deg, #ffffff 0%, #f7efff 45%, #ead8fc 100%);
 }
@@ -4014,7 +3510,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #271442 0%, #1c0e32 50%, #130823 100%);
 }
 
-/* Shade 12: Radiant Heliotrope (Store Health Panel) */
 .wiez-shade-12 {
   background: linear-gradient(145deg, #ffffff 0%, #f6eeff 45%, #e5d0fc 100%);
 }
@@ -4023,7 +3518,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   background: linear-gradient(145deg, #25133f 0%, #1a0d30 50%, #120822 100%);
 }
 
-/* Persistent Action Notice Card */
 .wiez-notice-card {
   border: 0 solid transparent !important;
   border-radius: 1rem;
@@ -4036,7 +3530,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   box-shadow: 0 4px 24px -2px rgba(244, 63, 94, 0.25), 0 2px 8px -2px rgba(234, 88, 12, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
-/* No borders on hover/active rule */
 .wiez-card-base:hover,
 .wiez-card-base:focus,
 .wiez-card-base:active {
@@ -4044,7 +3537,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 }
 
 
-/* GPU-composited heartbeat keyframes (zero-worker, zero-memory) */
 @keyframes wiezHeartbeat {
   0%, 70%, 100% {
     transform: scale(1);
@@ -4102,18 +3594,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   will-change: transform;
 }
 
-/* ── Bag It: one mark, one heartbeat, on every product card ──────────────────
-   The chip is the Shop tab's bag mark: the shopping-bags emoji on a light
-   plate, sized on its own so it never shrinks to the label's text size. The
-   font stack names colour-emoji faces first so no installed symbol font can
-   substitute a monochrome outline glyph for U+1F6CD.
-
-   The heartbeat is a double beat then a rest — the rhythm reads as "alive",
-   which is the point: it is what draws a shopper's eye to the control. It only
-   animates `transform` on the button and `opacity` on a pre-painted glow
-   layer, so a grid of thirty pulsing cards stays on the compositor instead of
-   repainting a box-shadow every frame (which is what `wiezHeartbeatPulse`
-   does, and why it is not reused here). */
 .wiez-bag-it-chip {
   display: inline-flex;
   height: 22px;
@@ -4172,14 +3652,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   }
 }
 
-/*
- * Global Strong Lens rollout (15 Nov 2026): the legacy tactile classes are
- * aliased to the glass material, so every remaining chip, segment, tag and
- * supporting button that still uses them (admin, custom orders, Studio store,
- * sizing, filters, side bar) is the same glass as the rest of the app. They
- * stay frosted (the lens layer refracts .wiez-lg-surface controls); migrate
- * a surface to liquidGlassClasses() to give it refraction.
- */
 @layer components {
   .neu-pressed-button,
   :is(.dark) .neu-pressed-button {
@@ -4192,14 +3664,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
       inset 0 -1px 0 var(--wiez-lg-specular-bottom),
       var(--wiez-lg-shadow);
   }
-  /*
-    Unselected chips only. Applied to every chip, `:is(.dark) .neu-inset-chip`
-    matched `.neu-inset-chip.selected` in specificity and came later, so in
-    dark mode it painted selected tags plain glass; only `.selected:focus`
-    outranked it, so the chip just tapped turned purple and every other
-    selected chip went grey, which read as the states being reversed. A
-    selected chip keeps its brand fill (`.neu-inset-chip.selected` above).
-  */
   .neu-inset-chip:not(.selected),
   .chip-inset:not(.selected),
   :is(.dark) .neu-inset-chip:not(.selected),
@@ -4231,7 +3695,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   }
 }
 
-/* Only Settings section containers lose decoration. Inputs and selectable controls retain it. */
 .wiez-settings-screen [data-settings-section] {
   border: 0 !important;
   border-radius: 0 !important;
@@ -4245,16 +3708,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   border-bottom-width: 0;
 }
 
-/*
-  Admin glass layer (16 Nov 2026). The admin screens are hand-built with
-  Tailwind recipes (36 solid purple, 169 grey-outlined, ~240 rounded-full chips
-  across 47 files) rather than the shared Button/Tag primitives, so they never
-  picked up the Strong Lens rollout. Scoped to the admin shell
-  (AdminScaffold adds .wiez-admin-glass), this maps each recipe to the same
-  glass material and tones as the rest of the product, matching EXACT class
-  tokens ([class~=...]) so hover-only purples are not mistaken for purple
-  buttons. Borderless like the rest of the glass; widths kept for layout.
-*/
 .wiez-admin-glass :is(button, [role="tab"], a[role="button"]):is(
     [class~="border"], [class~="bg-white"], [class~="bg-gray-50"], [class~="bg-gray-100"],
     [class~="bg-white/5"], [class~="bg-white/10"], [class~="neu-pressed-button"]
@@ -4269,7 +3722,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   box-shadow: var(--wiez-lg-shadow);
   transition: background-color 160ms ease, box-shadow 160ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* Soft brand: active tabs and selected chips. */
 .wiez-admin-glass :is(button, [role="tab"], a[role="button"]):is(
     [class~="bg-purple-50"], [class~="bg-purple-100"], [class~="bg-purple-500/10"],
     [class~="bg-purple-500/15"], [class~="bg-purple-500/20"]
@@ -4277,7 +3729,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   --wiez-admin-glass-bg: color-mix(in srgb, var(--wiez-action-brand) 22%, transparent);
   --wiez-admin-glass-hover: color-mix(in srgb, var(--wiez-action-brand) 30%, transparent);
 }
-/* Strong tones: primary, success, danger, info and ink actions keep white text. */
 .wiez-admin-glass :is(button, [role="tab"], a[role="button"]):is(
     [class~="bg-purple-500"], [class~="bg-purple-600"], [class~="bg-purple-700"], [class~="bg-violet-600"]
   ) {
@@ -4337,7 +3788,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 .wiez-admin-glass :is(button, [role="tab"], a[role="button"])[class*="bg-"]:active:not(:disabled) {
   transform: scale(0.975);
 }
-/* Status pills and badges: soft glass tinted with their own text colour. */
 .wiez-admin-glass span[class~="rounded-full"][class*="px-"][class*="bg-"] {
   background-color: color-mix(in srgb, currentColor 14%, transparent);
   background-image: var(--wiez-lg-sheen);
@@ -4352,12 +3802,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   }
 }
 
-/*
-  wiez-light-control-ink (16 Nov 2026). On the light theme, neutral glass is
-  white over a white page, so secondary buttons and chips ("Share") barely read
-  as controls. Neutral INTERACTIVE glass gets a faint ink tint instead (dark
-  theme unchanged); toned, active and stage controls keep their own fills.
-*/
 :root:not(.dark) .wiez-lg-surface.wiez-lg-interactive:not([class*="wiez-lg-tone-"]):not(.wiez-lg-active):not(.wiez-lg-stage) {
   --wiez-lg-local-bg: color-mix(in srgb, var(--wiez-text-primary, #0a0a0a) 7%, rgba(255, 255, 255, 0.55));
   --wiez-lg-local-hover-bg: color-mix(in srgb, var(--wiez-text-primary, #0a0a0a) 11%, rgba(255, 255, 255, 0.6));

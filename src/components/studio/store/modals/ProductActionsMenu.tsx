@@ -18,7 +18,6 @@ interface ProductActionsMenuProps {
   actions: ProductAction[];
   triggerElement?: HTMLElement | null;
   position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
-  /** Render inline within the parent container instead of a portal */
   renderInline?: boolean;
 }
 
@@ -153,7 +152,6 @@ const ProductActionsMenu: React.FC<ProductActionsMenuProps> = ({
     </React.Fragment>
   );
 
-  // Inline mode: render as a dropdown within the card, near the trigger
   if (renderInline) {
     return (
       <div

@@ -9,8 +9,6 @@ import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHea
 import Switch from '@/components/ui/Switch';
 import { useConfirm } from '@/components/ui/useConfirm';
 
-// Control names and descriptions follow the Privacy Policy §3.4 wording
-// (owner-approved, v1.8). Change them only together with the policy.
 const COPY = {
   heading: 'Personalisation',
   adultPrompt: 'Personalisation starts only after you confirm, once, that you are 18 or over.',
@@ -88,7 +86,6 @@ export function MarketPersonalisationSection({
   const { confirm, ConfirmDialog } = useConfirm();
   const [busy, setBusy] = useState<BusyKey | null>(null);
 
-  // Nothing to control until the owner switches a feature on.
   if (!preferences.personalizationAvailable && !preferences.regionalAvailable) return null;
 
   const save = async (key: BusyKey, payload: UpdateMarketPreferencesRequest) => {
@@ -155,7 +152,6 @@ export function MarketPersonalisationSection({
                 title={COPY.regionalTitle}
                 description={hasState ? COPY.regionalDescription : COPY.regionalNeedsState}
                 checked={preferences.regionalOptIn}
-                // Opting out always works; opting in needs a declared state.
                 disabled={busy !== null || (!hasState && !preferences.regionalOptIn)}
                 onChange={(next) => void save('regional', { regionalOptIn: next })}
               />

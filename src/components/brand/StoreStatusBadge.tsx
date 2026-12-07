@@ -55,10 +55,6 @@ export const STORE_STATUS_DESCRIPTORS: Record<
   },
 };
 
-/**
- * Resolves authoritative store availability independently from subscription tier,
- * brand verification status, or owner authentication lockouts.
- */
 export function resolveStoreAvailabilityState({
   storeStatus,
   isStoreOpen,
@@ -89,7 +85,6 @@ export function resolveStoreAvailabilityState({
 export interface StoreStatusBadgeProps {
   storeStatus?: StoreStatusInput;
   isStoreOpen?: boolean | null;
-  /** Icon size in px (seal mode enforces >= 20px; pill mode allows compact >= 14px). */
   size?: number;
   showLabel?: boolean;
   fullText?: boolean;

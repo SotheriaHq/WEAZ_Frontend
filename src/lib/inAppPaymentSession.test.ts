@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   IN_APP_PAYMENT_SESSION_ERROR,
   PAYMENT_ALREADY_DECLINED_MESSAGE,
+  UNAPPROVED_PAYMENT_DESTINATION_MESSAGE,
+  approvedHostedPaymentUrl,
   resolveInAppPaymentSession,
   resolvePaymentGateway,
   resolvePaymentLaunchPlan,
@@ -41,13 +43,6 @@ describe('resolvePaymentLaunchPlan', () => {
     ).toEqual({ kind: 'INLINE', accessCode: 'ACCESS-CODE' });
   });
 
-  /*
-    The regression this exists for. A saved card is charged through Paystack's
-    `/charge` endpoint, which returns no access code — only `/transaction/
-    initialize` does. The old code demanded one unconditionally, so every
-    saved-card checkout ended in "ARU only supports secure in-app checkout
-    sessions" AFTER the card had already been charged.
-  */
   it('confirms a saved-card charge that was accepted with nothing left to open', () => {
     expect(
       resolvePaymentLaunchPlan({
@@ -68,10 +63,6 @@ describe('resolvePaymentLaunchPlan', () => {
     ).toEqual({ kind: 'REDIRECT', url: 'https://checkout.paystack.com/3ds/abc' });
   });
 
-  /*
-    Terminal beats every launch shape: a stale access code hanging off a settled
-    or declined attempt must never reopen a payment window and charge twice.
-  */
   it('never reopens a payment window for a settled attempt', () => {
     expect(
       resolvePaymentLaunchPlan({
@@ -92,5 +83,29 @@ describe('resolvePaymentLaunchPlan', () => {
 
   it('waits on confirmation when the gateway said nothing useful at all', () => {
     expect(resolvePaymentLaunchPlan({})).toEqual({ kind: 'CONFIRM' });
+  });
+
+  it.each([
+    'http://checkout.paystack.com/abc',
+    'https://checkout.paystack.com.evil.example/abc',
+    'https://evil.example/checkout.paystack.com',
+    'https://user:pass@checkout.paystack.com/abc',
+    'https://checkout.paystack.com:8443/abc',
+    'javascript:alert(1)',
+    'not a url',
+  ])('refuses to open an unapproved payment destination %s', (authorizationUrl) => {
+    expect(resolvePaymentLaunchPlan({ status: 'REQUIRES_ACTION', authorizationUrl })).toEqual({
+      kind: 'FAILED',
+      message: UNAPPROVED_PAYMENT_DESTINATION_MESSAGE,
+    });
+  });
+});
+
+describe('approvedHostedPaymentUrl', () => {
+  it('accepts approved Paystack hosted origins only', () => {
+    expect(approvedHostedPaymentUrl('https://standard.paystack.co/charge/x')).toBe('https://standard.paystack.co/charge/x');
+    expect(approvedHostedPaymentUrl('https://CHECKOUT.paystack.com/x')).toBe('https://checkout.paystack.com/x');
+    expect(approvedHostedPaymentUrl(undefined)).toBeNull();
+    expect(approvedHostedPaymentUrl(`https://checkout.paystack.com/${'a'.repeat(2100)}`)).toBeNull();
   });
 });

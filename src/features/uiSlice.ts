@@ -3,9 +3,6 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 
 export type SidebarMode = 'RAIL' | 'DRAWER' | 'OVERLAY' | 'HIDDEN';
 
-// Breakpoint constant - single source of truth.
-// Keep JS layout decisions aligned with Tailwind `lg`: desktop rail from lg up,
-// bottom navigation below lg.
 export const MOBILE_BREAKPOINT = 768;
 
 interface UiState {
@@ -14,7 +11,6 @@ interface UiState {
     viewportWidth: number; // Centralized viewport width
 }
 
-// Get initial viewport width safely (SSR-safe)
 const getInitialViewportWidth = () => {
     if (typeof window !== 'undefined') {
         return window.innerWidth;
@@ -34,7 +30,6 @@ const uiSlice = createSlice({
     reducers: {
         setSidebarMode: (state, action: PayloadAction<SidebarMode>) => {
             state.sidebarMode = action.payload;
-            // Reset open state when mode changes to HIDDEN
             if (action.payload === 'HIDDEN') {
                 state.isSidebarOpen = false;
             }
@@ -54,7 +49,6 @@ const uiSlice = createSlice({
     },
 });
 
-// Selector helpers
 export const selectIsMobile = (state: { ui: UiState }) => state.ui.viewportWidth < MOBILE_BREAKPOINT;
 export const selectViewportWidth = (state: { ui: UiState }) => state.ui.viewportWidth;
 

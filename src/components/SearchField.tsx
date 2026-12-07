@@ -25,7 +25,6 @@ interface SearchFieldProps {
   ariaActiveDescendant?: string;
   ariaExpanded?: boolean;
   ariaAutocomplete?: 'list' | 'none';
-  /** When true, the field starts collapsed as an emoji icon and expands on click. Default: true */
   collapsible?: boolean;
 }
 
@@ -60,7 +59,6 @@ const SearchField: React.FC<SearchFieldProps> = ({
   const resolvedInputRef = inputRef ?? fallbackInputRef;
   const hasFilterItems = Boolean(showFilter && filterItems && filterItems.length > 0);
 
-  // Field is expanded when focused, has a value, or collapsible is disabled
   const isExpanded = !collapsible || isFocused || Boolean(inputValue);
   const comboboxExpanded = ariaExpanded ?? isFocused;
 
@@ -88,13 +86,11 @@ const SearchField: React.FC<SearchFieldProps> = ({
   const handleExpand = () => {
     setIsFocused(true);
     onFocus?.();
-    // Focus the input after a tick so the DOM is ready
     requestAnimationFrame(() => {
       resolvedInputRef.current?.focus();
     });
   };
 
-  // Collapsed state: just the emoji button
   if (!isExpanded) {
     return (
       <div ref={wrapperRef} className={containerClassName} role="search">
@@ -110,7 +106,6 @@ const SearchField: React.FC<SearchFieldProps> = ({
     );
   }
 
-  // Expanded state: full input field
   return (
     <div ref={wrapperRef} className={containerClassName} role="search">
       <div className="relative flex items-center transition-all duration-200">

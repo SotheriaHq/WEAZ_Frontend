@@ -23,7 +23,6 @@ const StoreHoursSettings: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [seeded, setSeeded] = useState(false);
 
-  // Seed once from the server's saved hours (or sensible defaults).
   useEffect(() => {
     if (seeded || !status) return;
     if (status.profile?.workingHours) {

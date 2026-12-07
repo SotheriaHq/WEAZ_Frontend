@@ -1,7 +1,6 @@
 import { apiClient } from './httpClient';
 
 export const ReactionsApi = {
-  // Collection-level threads
   async toggleCollectionThread(collectionId: string) {
     const clientEventId = (globalThis.crypto && 'randomUUID' in globalThis.crypto)
       ? (globalThis.crypto as any).randomUUID()
@@ -20,7 +19,6 @@ export const ReactionsApi = {
     return data as { threaded: boolean };
   },
 
-  // Media-level threads
   async toggleCollectionMediaThread(mediaId: string) {
     const clientEventId = (globalThis.crypto && 'randomUUID' in globalThis.crypto)
       ? (globalThis.crypto as any).randomUUID()

@@ -35,7 +35,6 @@ const suppressionTypeLabel: Record<MarketSuppressionType, string> = {
   SHOW_LESS: 'Show less often',
 };
 
-// First sentence is the Privacy Policy §3.4 wording (owner-approved, v1.8).
 const RESET_DESCRIPTION =
   'Deletes your taste profile and starts it again from new activity only. It does not delete your account, orders, saved items or hidden content list.';
 
@@ -106,7 +105,6 @@ export const HiddenContentSettings: React.FC = () => {
 
       setIsLoading(true);
       setLoadError(null);
-      // Personalisation choices load alongside; if they fail the section stays hidden.
       void marketApi
         .getMarketPreferences({ signal })
         .then((next) => {

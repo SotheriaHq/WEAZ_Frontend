@@ -178,7 +178,6 @@ export interface AdminReviewAnalytics {
   }>;
 }
 
-// ── Dashboard ──
 export const adminDashboardApi = {
   getStats: () =>
     apiClient.get<{
@@ -211,7 +210,6 @@ export const adminDashboardApi = {
       }[];
     }>('/admin/dashboard/stats'),
 
-  /** Cheap live badges for 20s polling (not the full stats fan-out). */
   getLiveBadges: () =>
     apiClient.get<{
       customOrdersNeedingAttention: number;
@@ -222,7 +220,6 @@ export const adminDashboardApi = {
     }>('/admin/dashboard/badges'),
 };
 
-// ── Users ──
 export const adminUsersApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<Paginated<AdminUser>>('/admin/users', { params }),
@@ -262,7 +259,6 @@ export const adminUsersApi = {
     apiClient.patch(`/admin/users/reactivation-requests/${requestId}`, data),
 };
 
-// ── Brands ──
 export const adminBrandsApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<Paginated<AdminBrand>>('/admin/brands', { params }),
@@ -301,20 +297,12 @@ export const adminBrandsApi = {
     apiClient.get<{ notes: VerificationNote[] }>(`/admin/brands/${id}/verification/notes`),
   addVerificationNote: (id: string, text: string) =>
     apiClient.post<VerificationNote>(`/admin/brands/${id}/verification/notes`, { text }),
-  /**
-   * Audit trail of every information request sent on this verification and
-   * every submission the brand filed in response. The live `infoRequested*`
-   * columns only ever hold the most recent OPEN request — they are overwritten
-   * by the next request and cleared when the brand replies — so this is the
-   * only place the full back-and-forth can be read.
-   */
   getVerificationHistory: (id: string) =>
     apiClient.get<VerificationHistoryResponse>(
       `/admin/brands/${id}/verification/history`,
     ),
 };
 
-// ── Products ──
 export const adminProductsApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<Paginated<AdminProduct>>('/admin/products', { params }),
@@ -322,7 +310,6 @@ export const adminProductsApi = {
     apiClient.patch(`/admin/products/${id}/moderate`, data),
 };
 
-// ── Featured ──
 export const adminFeaturedApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<Paginated<FeaturedItem>>('/admin/featured', { params }),
@@ -361,7 +348,6 @@ export const adminFeaturedApi = {
     apiClient.patch('/admin/featured/block/brand/' + id),
 };
 
-// ── Collections ──
 export const adminCollectionsApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<Paginated<AdminCollection>>('/admin/collections', { params }),
@@ -467,7 +453,6 @@ export const contentIntegrityApi = {
   }) => apiClient.post<AdminContentReport>('/content-integrity/reports', data),
 };
 
-// ── Taxonomy ──
 export const adminTaxonomyApi = {
   listCategories: (includeInactive?: boolean) =>
     apiClient.get<AdminCategory[]>('/admin/categories', { params: includeInactive ? { includeInactive: 'true' } : undefined }),
@@ -498,14 +483,6 @@ export const adminTaxonomyApi = {
     apiClient.patch(`/admin/categories/${id}/deactivate`),
   deleteCategory: (id: string) =>
     apiClient.delete(`/admin/categories/${id}`),
-  /**
-   * Brand-proposed garment categories awaiting a decision.
-   *
-   * `CategorySuggestionsApi` was stubbed to `[]` at some point ("legacy client
-   * removed"), but the backend never went away — `CategorySuggestionsAdminController`
-   * still serves these under TAXONOMY_READ. The result was a moderation queue
-   * that accrued submissions with no surface anywhere in the admin app.
-   */
   listCategorySuggestions: (status: AdminCategorySuggestionStatus = 'PENDING', cursor?: string) =>
     apiClient.get<{ items: AdminCategorySuggestion[]; nextCursor: string | null }>('/admin/categories/suggestions', {
       params: { status, cursor, limit: 25 },
@@ -535,7 +512,6 @@ export type AdminCategorySuggestion = {
   updatedAt: string;
 };
 
-// ── Tags ──
 export const adminTagsApi = {
   list: (params?: Record<string, string | number>) =>
     apiClient.get<AdminTagItem[] | Paginated<AdminTagItem>>('/tags/admin', {
@@ -566,7 +542,6 @@ export const adminTagsApi = {
   reindex: () => apiClient.post('/tags/admin/reindex'),
 };
 
-// ── Payouts ──
 export const adminPayoutsApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<AdminPayout[] | Paginated<AdminPayout>>('/admin/payouts', { params }),
@@ -592,7 +567,6 @@ export const adminOrdersApi = {
     apiClient.get<AdminStandardOrderDetail>(`/admin/orders/${id}`),
 };
 
-// ── Disputes ──
 export const adminDisputesApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<Paginated<AdminDispute>>('/admin/disputes', { params }),
@@ -607,7 +581,6 @@ export const adminDisputesApi = {
     apiClient.post(`/admin/disputes/${id}/reopen`, { reason }),
 };
 
-// ── Moderation ──
 export const adminModerationApi = {
   getQueue: (params?: Record<string, string>) =>
     apiClient.get('/admin/moderation/queue', { params }),
@@ -655,13 +628,11 @@ export const adminReviewsApi = {
     apiClient.patch<AdminLifecycleReview>(`/admin/reviews/${reviewId}/flag`, data),
 };
 
-// ── Audit Logs ──
 export const adminAuditApi = {
   list: (params?: Record<string, string>) =>
     apiClient.get<Paginated<AdminAuditLog>>('/admin/audit-logs', { params }),
 };
 
-// ── Market Governance ──
 export const adminAlertsApi = {
   list: (params?: AdminAlertListParams, options?: RequestOptions) =>
     apiClient.get<AdminOperationalAlertListResponse>('/admin/alerts', {
@@ -771,7 +742,6 @@ export const adminMarketGovernanceApi = {
       { params, signal: options?.signal },
     ),
 
-  // Section publishing. Preview runs the full pipeline, so it gets the long timeout.
   getSectionTemplates: (options?: RequestOptions) =>
     apiClient.get<AdminMarketSectionTemplate[]>(
       '/admin/market-governance/section-templates',
@@ -823,7 +793,6 @@ function sectionPath(sectionKey: string): string {
   return `/admin/market-governance/sections/${encodeURIComponent(sectionKey)}`;
 }
 
-// ── SLA Config ──
 export const adminSlaApi = {
   list: () =>
     apiClient.get<AdminSlaConfig[]>('/admin/sla-config'),
@@ -835,7 +804,6 @@ export const adminSlaApi = {
     apiClient.delete(`/admin/sla-config/${id}`),
 };
 
-// ── Feature Flags ──
 export const adminFeatureFlagsApi = {
   list: () =>
     apiClient.get<FeatureFlag[]>('/admin/feature-flags'),
@@ -845,7 +813,6 @@ export const adminFeatureFlagsApi = {
     apiClient.patch(`/admin/feature-flags/${id}/toggle`),
 };
 
-// ── Notifications ──
 export const adminNotificationsApi = {
   getTemplates: () =>
     apiClient.get<NotificationTemplate[]>('/admin/notifications/templates'),
@@ -858,7 +825,6 @@ export const adminNotificationsApi = {
   }) => apiClient.post('/admin/notifications/send', data),
 };
 
-// ── Break Glass ──
 export const adminBreakGlassApi = {
   attempt: (code: string) =>
     apiClient.post('/admin/break-glass', { code }),
@@ -870,7 +836,6 @@ export const adminBreakGlassApi = {
   }) => apiClient.post('/admin/break-glass/recover-superadmin', data),
 };
 
-// —— Finance ——
 export const adminFinanceApi = {
   getOverview: () =>
     apiClient.get<AdminFinanceOverview>('/admin/finance/overview'),
@@ -998,7 +963,6 @@ export const adminFinanceApi = {
     apiClient.get<AdminLedgerTransaction[]>('/admin/ledger', { params }),
 };
 
-// ── Admin Email Change (admin self-service + super admin review) ──
 export type AdminEmailChangeStatus = 'PENDING_VERIFICATION' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export interface AdminEmailChangeRequest {

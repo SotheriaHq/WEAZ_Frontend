@@ -1,7 +1,6 @@
 const KEY = 'wiez.security-device.v1';
 let device: string | null = null;
 
-/** Browser-profile hint for the owner's session list; never grants trust. */
 export function getSecurityDeviceId(): string | null {
   if (device) return device;
   if (typeof window === 'undefined') return null;

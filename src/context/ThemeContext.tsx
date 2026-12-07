@@ -52,19 +52,12 @@ const getEmbeddedTheme = (): ResolvedTheme | null => {
 };
 
 interface ThemeProviderState {
-  /**
-   * Compatibility alias for the saved preference. Prefer `themePreference`
-   * in new code so the saved preference is not confused with resolved theme.
-   */
   theme: ThemePreference;
   themePreference: ThemePreference;
   resolvedTheme: ResolvedTheme;
   systemScheme: ResolvedTheme;
   setThemePreference: (theme: ThemePreference) => void;
   syncThemePreferenceFromBackend: (theme: unknown) => void;
-  /**
-   * Compatibility alias for `setThemePreference`.
-   */
   setTheme: (theme: ThemePreference) => void;
 }
 
@@ -219,7 +212,6 @@ export function ThemeProvider({
     };
   }, []);
 
-  // Sync when system theme changes (only when theme is 'system') and across tabs
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') {
       return undefined;

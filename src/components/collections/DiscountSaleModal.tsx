@@ -22,14 +22,11 @@ const DiscountSaleModal: React.FC<Props> = ({ open, onClose, collectionId, curre
 
   useEffect(() => {
     if (open) {
-      // Reset fields on open
       setSaleMin('');
       setSaleMax('');
-      // Default start to now (minus 1 minute to ensure immediate start)
       const now = new Date();
       now.setMinutes(now.getMinutes() - now.getTimezoneOffset() - 1);
       setStartDate(now.toISOString().slice(0, 16));
-      // Default end to 24h from now
       const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
       setEndDate(tomorrow.toISOString().slice(0, 16));
     }

@@ -18,28 +18,15 @@ import {
 } from '@/constants/adminPermissions';
 import { toast } from 'sonner';
 
-/**
- * Unified account lifecycle modal for the admin Users console.
- *
- * A brand account IS a user (`type === 'BRAND'`), so this one modal manages the
- * full lifecycle of shoppers, brands, and admins. It fetches the rich
- * `getById` payload (suspension/deactivation reasons + timestamps, brand,
- * permissions) so the surface is never limited to the lean list row, and — for
- * brand accounts — adds store open/close, brand suspend, and a jump into the
- * verification review. Supersedes the old thin BrandDetailModal.
- */
 
 interface Props {
   open: boolean;
   onClose: () => void;
   onUpdated: () => void;
-  /** Seed for a shopper/admin row. */
   seedUser?: AdminUser | null;
-  /** Seed for a brand row (its owner is the managed account). */
   seedBrand?: AdminBrand | null;
 }
 
-/** Rich shape returned by `GET /admin/users/:id` (superset of the list row). */
 type AccountDetail = Omit<AdminUser, 'permissions'> & {
   mustResetPassword?: boolean;
   adminSuspendedAt?: string | null;
@@ -92,30 +79,12 @@ interface PermissionColumnTone {
   empty: string;
 }
 
-/**
- * One column of the permissions editor.
- *
- * Rows are grouped by area, written in human words, and each group collapses.
- * Fifty-five checkboxes in one scroller is a list nobody reads; a dozen named
- * sections is something an operator can navigate.
- *
- * The raw code is NOT rendered — it was a second line under every label, which
- * doubled the height of the list to restate what the label already said. It
- * stays in the row's tooltip, because it is what appears in the audit log and in
- * support conversations, and losing the mapping entirely would be worse.
- */
 const PermissionColumn: React.FC<{
   title: string;
   codes: string[];
-  /** True when this column lists what the admin already holds. */
   granted: boolean;
   loading: boolean;
   emptyLabel?: string;
-  /**
-   * Whether groups start open. Granted opens (it is short, and what an admin
-   * already holds is the thing you came to check); Available starts closed,
-   * since it is the long list and the point of collapsing is to scan it.
-   */
   defaultExpanded: boolean;
   tone: PermissionColumnTone;
   onToggle: (code: PermissionCode) => void;
@@ -130,14 +99,11 @@ const PermissionColumn: React.FC<{
       if (bucket) bucket.push(code);
       else buckets.set(group, [code]);
     }
-    // Catalogue order, with anything unrecognised collected at the end.
     return [...ADMIN_PERMISSION_GROUPS, 'Other']
       .filter((group) => buckets.has(group))
       .map((group) => ({ group, items: buckets.get(group) ?? [] }));
   }, [codes]);
 
-  // Keyed by group name rather than index: toggling a permission moves it
-  // between the columns, so the sections either side re-order under the state.
   const isOpen = (group: string) => overrides[group] ?? defaultExpanded;
   const toggleGroup = (group: string) =>
     setOverrides((prev) => ({ ...prev, [group]: !(prev[group] ?? defaultExpanded) }));
@@ -177,8 +143,6 @@ const PermissionColumn: React.FC<{
                 <div id={panelId} className="mb-1 mt-1 grid grid-cols-1 gap-1.5 pl-1 sm:grid-cols-2">
                   {section.items.map((code) => {
                     const definition = describeAdminPermission(code);
-                    // The API refuses SuperAdmin-only codes on an Admin account,
-                    // so offering them as a live checkbox only ever produced a 400.
                     const blocked = !granted && isSuperAdminOnlyPermission(code);
                     return (
                       <label
@@ -226,12 +190,6 @@ const normalizePermissions = (
 const actionButtonClass =
   'neu-pressed-button inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-inherit dark:focus-visible:ring-offset-black';
 
-/**
- * Query param that reopens this modal for a brand. It is written into the
- * history entry we leave behind before navigating to a store / order /
- * verification review, so pressing Back returns to the screen the admin was
- * actually on — the console with this brand open — instead of a bare list.
- */
 export const BRAND_MANAGE_PARAM = 'manageBrand';
 
 const VERIFICATION_META: Record<string, { emoji: string; label: string; tone: string }> = {
@@ -314,7 +272,6 @@ const AccountManageModal: React.FC<Props> = ({
     action: () => Promise<void>;
   } | null>(null);
 
-  // Fetch the rich detail whenever the modal opens for a target account.
   useEffect(() => {
     if (!open || !targetUserId) return;
     let mounted = true;
@@ -340,10 +297,6 @@ const AccountManageModal: React.FC<Props> = ({
     };
   }, [open, targetUserId]);
 
-  // Brand overview: storefront reachability, verification reviewability,
-  // content counts, transactions, reminders and disputes in one read. Only
-  // brand accounts have one, and `brandId` may only resolve after the detail
-  // fetch when the modal was opened from the Shoppers/Team tabs.
   const overviewBrandId = seedBrandId ?? detail?.brand?.id ?? null;
   useEffect(() => {
     if (!open || !overviewBrandId) {
@@ -360,8 +313,6 @@ const AccountManageModal: React.FC<Props> = ({
         const payload = unwrapApiResponse<AdminBrandOverview>(res.data as any);
         if (mounted) setOverview(payload);
       } catch {
-        // Fail open: the overview is enrichment, not a gate. Losing it must not
-        // strip an admin of controls this modal has always offered.
         if (mounted) {
           setOverview(null);
           setOverviewFailed(true);
@@ -377,12 +328,6 @@ const AccountManageModal: React.FC<Props> = ({
 
   const currentPerms = useMemo(() => new Set(livePermissions), [livePermissions]);
 
-  /*
-    Held codes first in catalogue order, then anything the server granted that
-    this build does not know about. Filtering strictly by the catalogue would
-    hide such a grant entirely — the admin would hold a permission with no way
-    to see or revoke it.
-  */
   const grantedCodes = useMemo(() => {
     const known = ALL_ADMIN_PERMISSION_CODES.filter((code) => currentPerms.has(code));
     const unknown = Array.from(currentPerms).filter(
@@ -396,7 +341,6 @@ const AccountManageModal: React.FC<Props> = ({
     [currentPerms],
   );
 
-  // Header falls back to the seed row while the detail is loading.
   const seedName = seedUser
     ? `${seedUser.firstName ?? ''} ${seedUser.lastName ?? ''}`.trim() || seedUser.email
     : seedBrand
@@ -444,8 +388,6 @@ const AccountManageModal: React.FC<Props> = ({
   const canStoreOverride = hasPermission('BRANDS_STORE_OVERRIDE');
   const canSuspendBrand = hasPermission('BRANDS_SUSPEND');
   const canReviewVerification = hasPermission('BRANDS_VERIFY');
-  // Drill-through targets are permission-guarded routes; don't offer a link
-  // that would bounce the admin back to the dashboard.
   const canViewOrders = hasPermission('PAYOUTS_READ');
   const canViewCustomOrders = hasPermission('MODERATION_READ');
 
@@ -623,7 +565,6 @@ const AccountManageModal: React.FC<Props> = ({
     }
   };
 
-  // ── Brand-specific controls ──────────────────────────────────────────────
   const handleStoreToggle = () => {
     if (!brandId) return;
     const nextOpen = !isStoreOpen;
@@ -661,16 +602,6 @@ const AccountManageModal: React.FC<Props> = ({
     }
   };
 
-  // ── Drill-through navigation ─────────────────────────────────────────────
-  /**
-   * Push the destination carrying the console URL as its `returnTo`.
-   *
-   * The console URL already holds `?manageBrand=<id>` while this modal is open,
-   * so the entry we leave behind reopens the modal: browser Back, a swipe, or
-   * the destination's own back link all land on the screen the admin was on —
-   * this brand, still open — instead of some other list. Deliberately does NOT
-   * call `onClose()`, which would strip that param from the entry we're leaving.
-   */
   const navigateAway = useCallback(
     (to: string) => {
       const params = new URLSearchParams(location.search);
@@ -695,11 +626,6 @@ const AccountManageModal: React.FC<Props> = ({
         tone: 'text-gray-500 dark:text-gray-400',
       })
     : null;
-  // Nothing was ever submitted → there is no review to open. A closed review
-  // (approved/rejected/cancelled) still has a record worth reading, so it stays
-  // reachable but is relabelled so the button never implies pending work.
-  // When the overview itself failed we keep the button live rather than
-  // stranding the admin behind a read that is only meant to inform.
   const canOpenVerification = Boolean(
     brandId &&
       !overviewLoading &&
@@ -718,10 +644,6 @@ const AccountManageModal: React.FC<Props> = ({
     navigateAway(`/admin/brands/${brandId}/verification-review`);
   }, [brandId, canOpenVerification, navigateAway]);
 
-  // The public storefront resolves by owner username and 404s while the store
-  // is closed; the server returns null for the slug in that case. The local
-  // fallback applies the same two conditions so the button is usable on the
-  // first paint (and if the overview read fails) instead of dead.
   const ownerUsername =
     detail?.username || seedBrand?.owner?.username || seedUser?.username || null;
   const storefrontSlug =

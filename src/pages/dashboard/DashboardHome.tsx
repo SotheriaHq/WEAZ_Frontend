@@ -17,7 +17,6 @@ import { financeIconDef } from '@/components/icons/definitions/finance';
 import { ordersIconDef } from '@/components/icons/definitions/orders';
 import { analyticsIconDef } from '@/components/icons/definitions/analytics';
 
-/** Keep an Action Required link inside Studio rather than the buyer surfaces. */
 const normalizeBrandDashboardRoute = (route?: string | null) => {
   if (!route) return undefined;
 
@@ -50,7 +49,6 @@ const DashboardHome: React.FC = () => {
     overview: any;
     draftStats: DraftExpiryStats | null;
     storeOpenStatus: boolean | null;
-    /** Zeros shown because nothing real has loaded yet. Never persisted. */
     isFallback?: boolean;
   };
   const queryClient = useQueryClient();
@@ -94,9 +92,6 @@ const DashboardHome: React.FC = () => {
         const [overviewData, , draftStatsData, statusData] = await Promise.all([
           brandApi.getDashboardOverview(user.id),
           brandApi.getDashboardAnalytics(user.id, range),
-          // STORE-scoped on purpose: the card's "View All" opens the store
-          // collections list, so counting design drafts here produced a number
-          // that led straight to an empty screen.
           getDraftExpiryStats('STORE').catch(() => null),
           getStoreStatus().catch(() => null),
         ]);
@@ -107,16 +102,6 @@ const DashboardHome: React.FC = () => {
           storeOpenStatus: statusData?.isStoreOpen ?? null,
         };
       } catch (error) {
-        /*
-          A failed refresh keeps the numbers already on screen.
-
-          This used to return all-zero "demo data" on ANY failure, including
-          the 20-second poll — so one dropped request blanked a real dashboard
-          to zeros until the next poll, and once the cache is persisted those
-          zeros would come back on the next cold start too. Throwing lets the
-          query keep its last good data; zeros only stand in when there has
-          never been anything real to show.
-        */
         const previous = queryClient.getQueryData<DashboardHomeData>(dashboardKey);
         if (previous && !previous.isFallback) throw error;
         console.warn('Failed to fetch dashboard data, showing empty overview', error);
@@ -129,7 +114,6 @@ const DashboardHome: React.FC = () => {
       }
     },
     enabled: Boolean(user?.id),
-    // Near-real-time studio metrics: poll every 20s, paused when tab is hidden.
     refetchInterval: 20_000,
   });
 

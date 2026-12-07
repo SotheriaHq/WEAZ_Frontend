@@ -15,7 +15,6 @@ export interface SystemConfigEntry {
 }
 
 export const configApi = {
-  /** Public: fetch upload limits (no auth required). */
   async getUploadLimits(options?: { forceRefresh?: boolean }): Promise<UploadLimits> {
     const forceRefresh = options?.forceRefresh === true;
     if (!forceRefresh && uploadLimitsCache && uploadLimitsCache.expiresAt > Date.now()) {
@@ -40,7 +39,6 @@ export const configApi = {
     }
   },
 
-  /** Admin: list all system config entries. */
   async listSystemConfig(): Promise<SystemConfigEntry[]> {
     const response = await apiClient.get('/admin/system-config');
     const payload = unwrapApiResponse<SystemConfigEntry[] | { items?: SystemConfigEntry[] }>(
@@ -55,14 +53,12 @@ export const configApi = {
     return [];
   },
 
-  /** Admin: get upload limits map. */
   async getAdminUploadLimits(): Promise<UploadLimits> {
     const response = await apiClient.get('/admin/system-config/upload-limits');
     const payload = unwrapApiResponse<UploadLimits>(response.data as any);
     return payload && typeof payload === 'object' ? (payload as UploadLimits) : {};
   },
 
-  /** Admin: bulk update config entries. */
   async bulkUpdateConfig(entries: { key: string; value: string }[]): Promise<void> {
     await apiClient.patch('/admin/system-config', { entries });
   },

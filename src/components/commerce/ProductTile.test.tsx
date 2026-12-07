@@ -9,7 +9,6 @@ describe('BagItButton', () => {
     const onClick = vi.fn();
     render(<BagItButton onClick={onClick} />);
     const button = screen.getByRole('button', { name: BAG_IT_LABEL });
-    // `bag-it` resolves through ARU_ICON_ALIASES to canonical `bag`
     expect(button.querySelector('svg[data-aru-icon="bag"]')).not.toBeNull();
     expect(button.textContent).not.toContain(BAG_IT_EMOJI);
     expect(button.className).toContain('wiez-bag-heartbeat');

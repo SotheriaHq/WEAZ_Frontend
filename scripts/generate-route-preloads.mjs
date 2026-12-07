@@ -18,7 +18,6 @@ export function collectRouteAssets(manifest, entry) {
     if (!chunk) throw new Error(`Missing initial-route manifest entry: ${key}`);
     add(chunk.file);
     for (const css of chunk.css ?? []) add(css);
-    // Dynamic imports are unopened interactions/routes, not render dependencies.
     for (const dependency of chunk.imports ?? []) visit(dependency);
   };
   visit(entry);
@@ -60,7 +59,6 @@ export function generateRoutePreloads(root) {
     if (!fs.existsSync(path.join(dist, href.slice(1)))) throw new Error(`Missing built route asset: ${href}`);
   }
   fs.writeFileSync(path.join(dist, 'boot', 'route-preload.js'), renderRoutePreloads({ '/': runway, '/runway': runway, '/market': market }));
-  // This is build metadata; the public bootstrap contains only necessary URLs.
   fs.unlinkSync(manifestPath);
   console.log(`Initial-route preloads generated: Runway ${runway.length}, Market ${market.length}.`);
 }

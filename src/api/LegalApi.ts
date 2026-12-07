@@ -94,13 +94,6 @@ export async function getRequiredLegalAcceptances(
   });
 }
 
-/**
- * True when a request failed specifically because the current legal terms were
- * not accepted (backend `assertRequiredCurrentAcceptances` throws a 400 whose
- * message starts with "Accept the current legal terms before continuing:").
- * Used to trigger a consent step and retry — e.g. a new user signing in with
- * Google from the Login page, where consent isn't collected up front.
- */
 export function isLegalAcceptanceRequiredError(error: unknown): boolean {
   const response = (error as { response?: { status?: number; data?: unknown } } | null)?.response;
   if (response?.status !== undefined && response.status !== 400) return false;

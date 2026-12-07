@@ -21,10 +21,6 @@ type FetchFn<T> = (
   limit: number,
 ) => Promise<{ items: T[]; nextCursor?: string }>;
 
-/**
- * Cursor-based infinite scroll hook using IntersectionObserver.
- * Attach `sentinelRef` to a <div> at the bottom of the list.
- */
 export function useInfiniteScroll<T>(
   fetchFn: FetchFn<T>,
   options?: UseInfiniteScrollOptions,
@@ -40,7 +36,6 @@ export function useInfiniteScroll<T>(
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Monotonic version counter to discard stale fetches
   const versionRef = useRef(0);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const sentinelNodeRef = useRef<HTMLDivElement | null>(null);
@@ -56,7 +51,6 @@ export function useInfiniteScroll<T>(
 
       try {
         const res = await fetchFn(pageCursor, limit);
-        // Discard stale response
         if (ver !== versionRef.current) return;
 
         setItems((prev) => (append ? [...prev, ...res.items] : res.items));
@@ -68,8 +62,6 @@ export function useInfiniteScroll<T>(
         setError(err?.response?.data?.message || err?.message || 'Failed to load');
         setHasMore(false);
       } finally {
-        // Only reset guards for the current version — prevents stale fetches
-        // from reopening the fetch window under React StrictMode double-mount
         if (ver === versionRef.current) {
           if (append) setIsLoadingMore(false);
           else setIsLoading(false);
@@ -80,7 +72,6 @@ export function useInfiniteScroll<T>(
     [fetchFn, limit],
   );
 
-  // Initial fetch + reset when fetchFn identity changes (e.g. search/filter changed)
   useEffect(() => {
     if (!enabled) {
       setItems([]);
@@ -96,7 +87,6 @@ export function useInfiniteScroll<T>(
     fetchPage(undefined, false, ver);
   }, [fetchPage, enabled]);
 
-  // IntersectionObserver callback — load next page
   const handleIntersect = useCallback(
     (entries: IntersectionObserverEntry[]) => {
       if (
@@ -112,7 +102,6 @@ export function useInfiniteScroll<T>(
     [cursor, hasMore, fetchPage, enabled],
   );
 
-  // Observe / unobserve sentinel node
   useEffect(() => {
     if (observerRef.current) {
       observerRef.current.disconnect();
@@ -126,7 +115,6 @@ export function useInfiniteScroll<T>(
     return () => observerRef.current?.disconnect();
   }, [handleIntersect, rootMargin]);
 
-  // Ref callback so we can swap the sentinel DOM node at any time
   const sentinelRef = useCallback(
     (node: HTMLDivElement | null) => {
       if (sentinelNodeRef.current && observerRef.current) {

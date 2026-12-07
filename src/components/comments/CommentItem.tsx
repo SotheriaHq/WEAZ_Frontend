@@ -211,12 +211,10 @@ const CommentItem: React.FC<Props> = ({ comment, onThread, onReply, onDelete, cu
     </div>
   );
 };
-// Relative time helper (seconds/minutes/hours/days/weeks/months/years)
 function formatRelativeTime(dateInput: string | number | Date): string {
   const now = Date.now();
   const ts = new Date(dateInput).getTime();
   const diff = Math.max(0, (now - ts) / 1000); // seconds
-  // Map diff to appropriate unit boundary
   if (diff < 60) return `${Math.floor(diff)}s`;
   if (diff < 3600) return `${Math.floor(diff / 60)}m`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h`;

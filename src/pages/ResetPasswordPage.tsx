@@ -69,7 +69,6 @@ const ResetPasswordPage: React.FC = () => {
     }
   };
 
-  // No token state
   if (!token) {
     return (
       <div className="min-h-screen w-full bg-[var(--surface-primary)] text-[var(--text-primary)] font-sans antialiased overflow-x-hidden">

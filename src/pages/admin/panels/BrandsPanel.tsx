@@ -14,13 +14,6 @@ import { AruIcon } from '@/components/icons/AruIcon';
 import { StoreStatusBadge } from '@/components/brand/StoreStatusBadge';
 import AccountManageModal, { BRAND_MANAGE_PARAM } from '../modals/AccountManageModal';
 
-/**
- * Brand directory for the unified admin Users console (Brands tab).
- *
- * Brand accounts are users of `type=BRAND`; each row opens the shared
- * AccountManageModal (owner lifecycle + storefront controls). Extracted from
- * the old AdminBrandsPage (the verification-queue block moved to InReviewPanel).
- */
 
 type StoreFilter = 'ALL' | 'OPEN' | 'CLOSED';
 type StatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
@@ -48,15 +41,6 @@ const SORT_OPTIONS: Array<{ value: SortBy; label: string }> = [
   { value: 'status', label: 'Account state' },
 ];
 
-/**
- * Verification state for the directory row.
- *
- * "Approved" and "shows a verified badge" are NOT the same thing — the badge
- * also needs an open store and an active owner. An approved brand with a closed
- * store therefore reads "Verified · store closed" rather than a flat "Verified",
- * because that combination is exactly the case that had admins believing an
- * approval had silently failed.
- */
 const verificationState = (
   brand: AdminBrand,
 ): { label: string; tone: string; hint: string; approved: boolean } => {
@@ -124,20 +108,6 @@ const verificationState = (
   };
 };
 
-/**
- * The store override is only offered where it can do something.
- *
- * Closing is offered on an open store. Opening is offered only once the brand
- * has published a storefront at least once (`storePublishedAt`) — that is the
- * same completeness signal `/store/status` reports as `isPublished`, and it
- * means bank details, policy and profile are all in place. Forcing a store open
- * before then publishes a storefront the brand never finished, which then fails
- * every downstream gate anyway (`resolvePublicStorefrontBySlug` returns null,
- * and orders are blocked by the verification gate).
- *
- * A brand that has published and later closed its store keeps the button — the
- * setup did not un-happen.
- */
 const canOverrideStore = (brand: AdminBrand): boolean =>
   Boolean(brand.isStoreOpen) || Boolean(brand.storePublishedAt);
 
@@ -228,14 +198,6 @@ const BrandsPanel: React.FC = () => {
     return { total, open, closed, suspended };
   }, [uniqueBrands]);
 
-  /**
-   * Reopen the manage modal when the URL carries `?manageBrand=<id>`.
-   *
-   * The modal writes that param into the history entry it leaves behind before
-   * drilling through to a storefront / order / verification review, so coming
-   * Back returns the admin to this brand rather than a bare list. It is a
-   * genuine user-driven deep link, never an auto-prompt.
-   */
   const requestedBrandId = searchParams.get(BRAND_MANAGE_PARAM);
   useEffect(() => {
     if (!requestedBrandId || selectedBrand) return;
@@ -450,15 +412,6 @@ const BrandsPanel: React.FC = () => {
             </table>
           </div>
         ) : (
-          /*
-            A directory card identifies a brand and offers two actions; it is not
-            a place to display artwork. The logo was a 144px-tall full-bleed
-            banner above every card, which pushed the name, state and controls
-            below the fold, held the grid to three columns, and made a page of
-            brands read as a page of pictures. It is now a 48px tile beside the
-            name — the same treatment the table row uses — so a card costs about
-            a third of the height and four or five fit per row.
-          */
           <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {filteredBrands.map((brand) => {
               const visual = getBrandVisual(brand);

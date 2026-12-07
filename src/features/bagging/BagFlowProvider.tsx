@@ -163,9 +163,6 @@ export function BagFlowProvider({ children }: BagFlowProviderProps) {
         : status.ui.defaultAction;
 
       if (!status.canBag || action === 'DISABLED') {
-        // Must-read refusal (unverified store, closed store, own content...):
-        // a toast auto-dismissed before slower readers finished the sentence,
-        // leaving only a dead button. This one waits to be dismissed.
         showNotice({
           title: 'Not available',
           message: status.ui.disabledReason || 'This product cannot be bagged.',

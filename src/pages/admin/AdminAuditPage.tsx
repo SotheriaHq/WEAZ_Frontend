@@ -6,9 +6,6 @@ import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { unwrapApiResponse } from '@/types/auth';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 
-/* ------------------------------------------------------------------ */
-/*  Human-readable helpers                                             */
-/* ------------------------------------------------------------------ */
 
 const humanAction = (action: string): string => {
   const map: Record<string, string> = {
@@ -76,7 +73,6 @@ const humanTargetType = (type: string | null): string => {
   return map[type] || type;
 };
 
-/** Render state diff as human-readable key-value pairs instead of raw JSON */
 const renderState = (state: Record<string, unknown> | null): React.ReactNode => {
   if (!state) return <span className="text-gray-400 dark:text-gray-500 italic">No data</span>;
   const entries = Object.entries(state);
@@ -148,9 +144,6 @@ const relativeTime = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString();
 };
 
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
 
 const AdminAuditPage: React.FC = () => {
   const navigate = useNavigate();

@@ -1,18 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-/**
- * Floating scroll-assist FABs for long feeds (e.g. a brand with 200+ designs).
- *
- * - ⬆️ appears once the user has scrolled past ~one viewport and jumps back to
- *   the top (profile metadata) in one tap.
- * - ⬇️ appears while there is at least a viewport of content left below and
- *   jumps to the end of the page.
- * - Renders nothing at all on short pages (< ~2.5 viewports), so it never
- *   clutters small profiles.
- *
- * Emoji markers per Rule 5; rounded-full glass buttons; passive listeners with
- * rAF throttling so scroll tracking never causes jank.
- */
 const ScrollAssist: React.FC = () => {
   const [showUp, setShowUp] = useState(false);
   const [showDown, setShowDown] = useState(false);

@@ -55,11 +55,6 @@ export interface SubscriptionHistoryItem
   purpose?: string;
   cancelRequestedAt?: string | null;
 }
-/**
- * The Payment Policy version the server enforces. Sending it (as signup and
- * mobile already do) keeps an open tab working across a policy update; the
- * bundled version is only the fallback.
- */
 async function paymentLegalVersion(): Promise<string> {
   try {
     const versions = await getLegalVersions();

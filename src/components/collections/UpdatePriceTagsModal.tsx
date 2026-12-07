@@ -40,9 +40,6 @@ const UpdatePriceTagsModal: React.FC<Props> = ({ open, onClose, collectionId, cu
     return () => { mounted = false; };
   }, []);
 
-  // The server refuses an inverted range with PRICE_RANGE_INVALID, which used
-  // to arrive here as a bare "Failed to update collection" toast with no clue
-  // which field was wrong. Same rule, same wording as the mobile editor.
   const priceRangeError = useMemo(
     () => getRangeError(minPrice, maxPrice, { label: 'price' }),
     [maxPrice, minPrice],

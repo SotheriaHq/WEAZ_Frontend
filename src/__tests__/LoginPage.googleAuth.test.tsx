@@ -141,7 +141,6 @@ const enterEmailAndContinue = async (
 describe('LoginPage Google progressive auth', () => {
   beforeEach(() => {
     localStorage.clear();
-    // These cases are a visitor who accepted optional cookies: Google preloads.
     saveConsent(OPTIONAL_ON);
     vi.clearAllMocks();
     googleMountState.onToken = undefined;
@@ -183,8 +182,6 @@ describe('LoginPage Google progressive auth', () => {
   });
 
   it('offers code sign-in from the password step when the server gives its uniform answer', async () => {
-    // The server now answers every address with the same methods, so a
-    // Google-only account also lands on the password step and needs this path.
     await enterEmailAndContinue({
       password: true,
       google: true,
@@ -376,7 +373,6 @@ describe('LoginPage Google progressive auth', () => {
     saveConsent(OPTIONAL_OFF);
     renderLogin();
 
-    // Nothing from Google loads just because the page opened.
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mountGoogleSignInButton).not.toHaveBeenCalled();
 

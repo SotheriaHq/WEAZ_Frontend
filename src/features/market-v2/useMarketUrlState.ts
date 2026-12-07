@@ -7,19 +7,11 @@ import {
 } from './marketFilterState';
 
 export interface MarketUrlStateApi extends MarketUrlState {
-  /**
-   * Write a new state. Filter and sort changes replace the current history
-   * entry (the Market convention: navigation pushes, refinements replace), so
-   * Back leaves the page instead of undoing chips one at a time. Pass
-   * `{ replace: false }` for a change that is a navigation.
-   */
   readonly commit: (next: MarketUrlState, options?: { replace?: boolean }) => void;
-  /** Some Market parameters in the opened link could not be used. */
   readonly linkCorrected: boolean;
   readonly dismissLinkCorrection: () => void;
 }
 
-/** Filters and sort live in the URL, so reload, Back/Forward and a shared link all restore them. */
 export function useMarketUrlState(): MarketUrlStateApi {
   const [searchParams, setSearchParams] = useSearchParams();
   const parsed = useMemo(() => parseMarketUrlState(searchParams), [searchParams]);
@@ -38,7 +30,6 @@ export function useMarketUrlState(): MarketUrlStateApi {
   const { filters, sort, dropped } = parsed;
   useEffect(() => {
     if (!dropped) return;
-    // Rewrite the address to what is actually applied, without a new entry.
     setLinkCorrected(true);
     commit({ filters, sort }, { replace: true });
   }, [commit, dropped, filters, sort]);

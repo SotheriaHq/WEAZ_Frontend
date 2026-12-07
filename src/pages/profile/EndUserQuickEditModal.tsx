@@ -9,37 +9,13 @@ import {
   type StateOption,
 } from '@/services/LocationService';
 
-/**
- * The shopper's own profile edit.
- *
- * ## Location used to be one text box
- *
- * A single "Location" input with a `City, State, Country` placeholder. Whatever
- * was typed went straight into `UserProfile.address` and came back as the
- * display line, so nothing could read it back — no picker could be populated
- * from it, no field could be corrected without retyping the whole sentence, and
- * two shoppers in the same city could store it three different ways.
- *
- * It is the cascade now, matching the brand editor and the native profile
- * screen: country and state and city are picked, and the street address is its
- * own field. The parts are stored separately; `location` is composed by the
- * server for display, and the street address is deliberately not part of it.
- *
- * ## Why the pickers can never dead-end
- *
- * The option lists come from a third-party API. `LocationCascadeSelect` swaps to
- * a plain text input when a list comes back empty and settled, so an upstream
- * outage costs the shopper a dropdown, not the ability to finish the form.
- */
 
 export interface EndUserQuickEditValues {
   firstName: string;
   lastName: string;
-  /** Street address only — the administrative levels are their own fields. */
   address: string;
   country: string;
   state: string;
-  /** Same administrative level Nigeria calls a Local Government Area. */
   city: string;
 }
 
@@ -106,8 +82,6 @@ export const EndUserQuickEditModal: React.FC<EndUserQuickEditModalProps> = ({
     }
     let cancelled = false;
     setLoadingLocations(true);
-    // ISO2 goes through so the bundled fallback can resolve the country even
-    // when the remote display name is not one of its known aliases.
     void locationService.getStates(country, countryIso2).then((next) => {
       if (cancelled) return;
       setStates(next);
@@ -147,11 +121,6 @@ export const EndUserQuickEditModal: React.FC<EndUserQuickEditModalProps> = ({
     };
   }, [open]);
 
-  /*
-    A stored value always appears in its own list. A profile saved before the
-    country list changed — or saved from the free-text fallback — must still
-    show what it holds rather than opening blank.
-  */
   const withCurrent = (
     options: { value: string; label: string }[],
     current: string,

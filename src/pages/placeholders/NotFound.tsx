@@ -3,12 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home, ArrowLeft, MapPin } from 'lucide-react';
 
-/**
- * NotFound - Premium 404 page with engaging design
- * 
- * Shows when users navigate to a non-existent route.
- * Features animated elements and helpful navigation options.
- */
 const NotFound: React.FC = () => {
   const navigate = useNavigate();
 

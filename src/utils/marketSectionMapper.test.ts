@@ -10,7 +10,6 @@ describe('getSectionItemClipType', () => {
     expect(getSectionItemClipType(itemOf(entityType))).toBe(entityType);
   });
 
-  // Asking the API about these answered 500 for every signed-in Market visit.
   it.each(['BRAND', 'CATEGORY'] as const)('never treats %s as clippable', (entityType) => {
     expect(getSectionItemClipType(itemOf(entityType))).toBeNull();
   });

@@ -50,7 +50,6 @@ describe('storePolicyConstraints', () => {
     expect(incomplete.missing.length).toBeGreaterThan(0);
   });
 
-  // OD-FG-3: checkout never applies a free-shipping threshold, so it is not offered.
   describe('retired free-shipping threshold (OD-FG-3)', () => {
     const complete: Parameters<typeof getStorePoliciesStepValidation>[0] = {
       shippingRegions: ['nigeria'],

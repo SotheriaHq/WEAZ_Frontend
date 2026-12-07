@@ -13,11 +13,6 @@ interface FrostedButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   loading?: boolean;
 }
 
-/**
- * LiquidButton Component
- * Implements ARU Liquid Glass button treatments with optical clarity,
- * specular edge definition, and tactile state feedback.
- */
 export const LiquidButton: React.FC<FrostedButtonProps> = ({
   children,
   className,

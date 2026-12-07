@@ -10,16 +10,6 @@ import {
 } from '@/constants/adminPermissions';
 import { canAccessAdminPath } from '@/components/admin/adminNavigation';
 
-/**
- * The backend owns admin permissions; this repo owns their wording. The two
- * cannot import each other (separate repos), and a comment saying "keep these in
- * sync" had already failed — the web list had drifted to 47 of the 55 real
- * codes, and the eight missing ones were simply not grantable from the UI.
- *
- * So this reads the sibling repo's source and compares it. It SKIPS with a
- * printed reason when the sibling is not checked out, so a standalone clone of
- * the frontend still passes.
- */
 const BACKEND_PERMISSIONS_FILE = process.env.WIEZ_BACKEND_PERMISSIONS_FILE ? path.resolve(process.env.WIEZ_BACKEND_PERMISSIONS_FILE) : path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../bthreadly/src/admin/constants/permissions.ts',
@@ -73,7 +63,6 @@ describe('admin permission catalogue', () => {
     expect(new Set(keys).size).toBe(keys.length);
     for (const entry of ADMIN_PERMISSION_CATALOGUE) {
       expect(entry.label.trim().length).toBeGreaterThan(0);
-      // A label that is just the code back again defeats the point of the file.
       expect(entry.label).not.toBe(entry.code);
       expect(entry.description.trim().length).toBeGreaterThan(0);
     }
@@ -128,28 +117,16 @@ describe('canAccessAdminPath', () => {
     expect(canAccessAdminPath('/admin/audit', admin('AUDIT_READ'))).toBe(true);
   });
 
-  /*
-    The verification AGENT.
-
-    The whole point of splitting these permissions off `brands.verify` is an
-    account that can carry out visits and nothing else. If `/admin/verification`
-    matched the visits path first, that account would be locked out of its own
-    queue — and if the visits path were left ungated, anyone in the console
-    could record a verdict. Longest-prefix matching is what keeps both true, so
-    it is worth pinning.
-  */
   it('lets a verification agent reach their queue and nothing else', () => {
     const agent = admin('VERIFICATION_PHYSICAL_READ');
     expect(canAccessAdminPath('/admin/verification/visits', agent)).toBe(true);
     expect(canAccessAdminPath('/admin/verification/visits/abc', agent)).toBe(true);
-    // No brand console, no users, no audit.
     expect(canAccessAdminPath('/admin/users', agent)).toBe(false);
     expect(canAccessAdminPath('/admin/verification', agent)).toBe(false);
     expect(canAccessAdminPath('/admin/audit', agent)).toBe(false);
   });
 
   it('does not let a document reviewer record a visit outcome by route alone', () => {
-    // `brands.verify` opens the review console but not the visits queue.
     expect(
       canAccessAdminPath('/admin/verification/visits', admin('BRANDS_VERIFY')),
     ).toBe(false);
@@ -159,11 +136,6 @@ describe('canAccessAdminPath', () => {
     expect(canAccessAdminPath('/admin/users', admin('BRANDS_VERIFY'))).toBe(true);
   });
 
-  /*
-    The redirects are the trap: `/admin/brands` renders nothing itself, it
-    forwards to `/admin/users?tab=brands`. If it carried no requirement the
-    dashboard would offer the link to an admin the destination then bounces.
-  */
   it('holds redirect paths to their destination requirement', () => {
     expect(canAccessAdminPath('/admin/brands', admin())).toBe(false);
     expect(canAccessAdminPath('/admin/brands', admin('BRANDS_READ'))).toBe(true);
@@ -179,11 +151,6 @@ describe('canAccessAdminPath', () => {
     ).toBe(true);
   });
 
-  /*
-    `/admin/custom-orders` must not be matched by the `/admin/orders` rule and
-    must not match it either — they are different consoles behind different
-    permissions, and prefix matching is exactly where that goes wrong.
-  */
   it('keeps custom orders separate from orders', () => {
     expect(canAccessAdminPath('/admin/custom-orders', admin('PAYOUTS_READ'))).toBe(
       false,

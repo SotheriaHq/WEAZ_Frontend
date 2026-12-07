@@ -25,7 +25,6 @@ import {
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 
-// Types
 export interface ProductDetailData {
   id: string;
   name: string;
@@ -61,7 +60,6 @@ interface ProductDetailModalProps {
   onViewProduct?: (product: ProductDetailData) => void;
 }
 
-// Color name to hex mapping
 const COLOR_HEX_MAP: Record<string, string> = {
   'Black': '#000000',
   'White': '#FFFFFF',
@@ -83,20 +81,6 @@ const COLOR_HEX_MAP: Record<string, string> = {
   'Multi': 'linear-gradient(135deg, #EC4899, #8B5CF6, #3B82F6, #10B981)',
 };
 
-/**
- * ProductDetailModal Component
- * 
- * A full-featured product detail modal with:
- * - Image gallery with thumbnail navigation
- * - Color & size selection
- * - Stock availability indicators
- * - Add to cart with quantity
- * - Wishlist toggle
- * - Related products carousel
- * - Reviews summary link
- * 
- * Design: Matches the provided Figma mockup
- */
 const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   isOpen,
   onClose,
@@ -111,14 +95,12 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const currentUser = useSelector((s: RootState) => s.user.profile);
   const { bagProduct } = useBagging();
 
-  // Local state
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   
-  // Accordion states
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     description: true,
     sizeGuide: false,
@@ -126,7 +108,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     care: false,
   });
   
-  // Share menu state
   const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const shareMenuRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -137,7 +118,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     onEscape: onClose,
   });
 
-  // Close share menu when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (shareMenuRef.current && !shareMenuRef.current.contains(e.target as Node)) {
@@ -148,7 +128,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Reset state when product changes
   useEffect(() => {
     if (product) {
       setSelectedImage(0);
@@ -158,7 +137,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   }, [product]);
 
-  // Update main image when color changes (if colorImages available)
   useEffect(() => {
     if (product?.colorImages && selectedColor) {
       const colorImage = product.colorImages[selectedColor];
@@ -171,7 +149,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   }, [selectedColor, product]);
 
-  // Scroll Locking
   useEffect(() => {
     if (isOpen) {
       const originalBodyOverflow = document.body.style.overflow;
@@ -199,7 +176,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     ? Math.round(((product.price - product.salePrice!) / product.price) * 100)
     : 0;
 
-  // Stock helpers
   const getSizeStock = (size: string): number => {
     if (product.sizeStock && product.sizeStock[size] !== undefined) {
       return product.sizeStock[size];
@@ -270,12 +246,10 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   };
 
-  // Toggle accordion section
   const toggleSection = (section: string) => {
     setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
   };
 
-  // Share handlers
   const getShareUrl = () => `${window.location.origin}/products/${product.id}`;
   
   const handleCopyLink = async () => {
@@ -285,7 +259,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   };
 
   const handleShareInstagram = () => {
-    // Instagram doesn't have direct URL sharing, open profile/DM
     window.open('https://www.instagram.com/', '_blank');
     setIsShareMenuOpen(false);
   };
@@ -303,7 +276,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     setIsShareMenuOpen(false);
   };
 
-  // Calculate estimated delivery date (5-8 business days from now)
   const getEstimatedDelivery = () => {
     const today = new Date();
     const minDays = 5;

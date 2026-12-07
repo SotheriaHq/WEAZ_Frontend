@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { daysLeft, lagosDay, planNotice } from './subscriptionPlanNotice';
 
-/*
- * A plan ending must never surprise a brand (owner, Nov 2026: "ensure the
- * user is notified as much as possible … at least be aware on all fronts").
- */
 const tiers = [
   { tierKey: 'THREAD', maxActive: 2 },
   { tierKey: 'ASO_OKE', maxActive: 3 },

@@ -1,21 +1,6 @@
 import React from 'react';
 import MediaRenderer from './MediaRenderer';
 
-/**
- * PinchZoomImage — lightweight pinch + double-tap zoom for a single inline
- * image. Designed for the mobile design modal: the image keeps its natural
- * aspect ratio (`w-full h-auto object-contain`, no letterbox background) and
- * only transforms on gesture.
- *
- * PERFORMANCE / GESTURE NOTES:
- * - Gestures mutate `transform` imperatively (no per-frame setState) → 60fps,
- *   and the underlying <img> is never re-decoded.
- * - `touch-action` is `pan-y` at 1x so the parent card still scrolls vertically
- *   and a one-finger drag never hijacks scroll; it flips to `none` only while
- *   zoomed so panning the enlarged image works. Two-finger pinch is captured at
- *   any zoom level.
- * - Resets to identity when the source changes.
- */
 
 export interface PinchZoomImageProps {
   src: string;
@@ -47,7 +32,6 @@ const PinchZoomImage: React.FC<PinchZoomImageProps> = ({
   const syncTouchAction = () => {
     const el = containerRef.current;
     if (!el) return;
-    // At 1x let the parent scroll (pan-y). Zoomed → take over for free panning.
     el.style.touchAction = view.current.scale > 1.01 ? 'none' : 'pan-y';
   };
 
@@ -193,8 +177,6 @@ const PinchZoomImage: React.FC<PinchZoomImageProps> = ({
     <div
       ref={containerRef}
       className={[
-        // Center the contained image inside a possibly height-constrained
-        // region (aspect-aware modal): the full image is always visible.
         'relative flex w-full items-center justify-center overflow-hidden',
         className || '',
       ].join(' ')}

@@ -18,7 +18,6 @@ export interface ModalProps {
   className?: string;
   scope?: 'viewport' | 'parent';
   backdropStyle?: 'default' | 'light';
-  /** Use the unified glass backdrop style */
   glassBackdrop?: boolean;
 }
 
@@ -58,7 +57,6 @@ const Modal: React.FC<ModalProps> = ({
     full: 'max-w-[95vw]',
   };
 
-  // Scroll Locking
   React.useEffect(() => {
     if (open && scope === 'viewport') {
       const originalBodyOverflow = document.body.style.overflow;
@@ -120,9 +118,6 @@ const Modal: React.FC<ModalProps> = ({
               transition={{ type: 'spring', damping: 30, stiffness: 300 }}
               className="absolute inset-0 flex items-center justify-center p-4"
               onClick={onClose}
-              // Shrink the centring box by the keyboard's height so the panel
-              // centres in the space that is actually visible, instead of
-              // centring in a viewport whose bottom half the keyboard covers.
               style={{ paddingBottom: keyboardInset ? keyboardInset + 16 : undefined }}
             >
               <div

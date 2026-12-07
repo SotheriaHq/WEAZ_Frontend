@@ -2,11 +2,8 @@ import React from 'react';
 
 export interface TabsProps {
   tabs: string[];
-  /** Optional display labels; tab keys stay stable for routing/state. */
   labels?: Record<string, string | React.ReactNode>;
-  /** Optional icons for each tab. */
   icons?: Record<string, React.ReactNode>;
-  /** Optional badges / counts for each tab. */
   badges?: Record<string, number | string | React.ReactNode>;
   activeTab: string;
   onTabChange: (tab: string) => void;
@@ -16,17 +13,6 @@ export interface TabsProps {
   ariaLabel?: string;
 }
 
-/**
- * Tab strip with an exact subpixel-measured, smooth sliding indicator.
- *
- * Measurements calculate the precise bounding geometry of the active tab's
- * inner label relative to the scrolling navigation container.
- * This guarantees the indicator line aligns strictly with the visible label
- * without bleeding into flex gaps or overflowing into adjacent tabs.
- *
- * Transitions use GPU-composited `transform: translateX(...)` and `width: ...px`
- * with a natural iOS/macOS spring curve (`cubic-bezier(0.25, 1, 0.5, 1)`).
- */
 const Tabs: React.FC<TabsProps> = ({
   tabs,
   labels,
@@ -112,7 +98,6 @@ const Tabs: React.FC<TabsProps> = ({
     window.addEventListener('resize', handleMeasure);
     document.fonts?.ready.then(handleMeasure).catch(() => undefined);
 
-    // Initial rAF to ensure layout is settled
     const rafId = window.requestAnimationFrame(measure);
 
     return () => {
@@ -122,7 +107,6 @@ const Tabs: React.FC<TabsProps> = ({
     };
   }, [measure, tabs]);
 
-  // Keep the selected tab reachable when the strip overflows on small screens
   React.useEffect(() => {
     const active = tabRefs.current.get(activeTab);
     if (typeof active?.scrollIntoView === 'function') {

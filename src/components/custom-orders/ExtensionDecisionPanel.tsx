@@ -1,18 +1,3 @@
-/**
- * The shopper's decision on a request for more time.
- *
- * This used to be a `<select>` and a "Send response" button at the bottom of a
- * "Support and actions" card, below the delivery-confirmation form — which is why
- * a shopper who tapped the notification landed on the order and reported that
- * there was nothing to interact with. There was; it was just the last thing on
- * the page and looked like a setting.
- *
- * So the open request is a banner at the TOP of the order, it says what declining
- * actually does before anyone presses it, and the decision itself happens in a
- * dialog where the only two things on screen are the two answers. Resolved
- * requests collapse into a history list, because after the fact the only
- * interesting part is what was asked, what was granted, and what either side said.
- */
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type {
   CustomOrderExtensionRequest,
@@ -28,7 +13,6 @@ const formatDateTime = (value?: string | null) => {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
 };
 
-/** "in 9 hours" / "2 hours ago", for a deadline a shopper has to feel. */
 const formatCountdown = (value?: string | null): string | null => {
   if (!value) return null;
   const target = new Date(value);
@@ -64,7 +48,6 @@ const statusTone = (status: string) => {
   }
 };
 
-/** What each resolved state means, in the shopper's terms rather than the enum's. */
 const statusExplanation = (request: CustomOrderExtensionRequest): string => {
   const days = request.appliedExtraDays ?? request.requestedExtraDays;
   switch (request.buyerResponseStatus) {
@@ -154,9 +137,7 @@ export const ExtensionDecisionPanel: React.FC<{
   request: CustomOrderExtensionRequest;
   brandName: string;
   busy?: boolean;
-  /** Resolves once the response has been recorded. */
   onRespond: (decision: Decision, note: string) => Promise<void>;
-  /** True when the notification brought the shopper straight here. */
   autoOpen?: boolean;
 }> = ({ request, brandName, busy = false, onRespond, autoOpen = false }) => {
   const [decision, setDecision] = useState<Decision | null>(null);
@@ -171,13 +152,11 @@ export const ExtensionDecisionPanel: React.FC<{
     [request.respondByAt],
   );
 
-  // A notification deep-link should land the shopper looking AT the decision.
   useEffect(() => {
     if (!autoOpen) return;
     panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [autoOpen]);
 
-  // Focus the confirm button when the dialog opens, and close on Escape.
   useEffect(() => {
     if (!decision) return;
     confirmRef.current?.focus();

@@ -91,7 +91,6 @@ const isBrandReminderEvent = (event: CustomOrderTimelineEvent) => {
 const shortRef = (value?: string | null) => {
   const raw = String(value || '').trim();
   if (!raw) return null;
-  // Never show full UUID/session-like ids in UI.
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw)) {
     return `#${raw.slice(0, 8).toUpperCase()}`;
   }
@@ -100,7 +99,6 @@ const shortRef = (value?: string | null) => {
 
 const NOT_RECORDED = 'Not recorded';
 
-/** Who a private admin notice goes to. Never both parties in one thread. */
 type NoticeAudience = 'BUYER' | 'BRAND' | 'BOTH';
 
 const textOrFallback = (value?: string | null, fallback = NOT_RECORDED) => {
@@ -108,7 +106,6 @@ const textOrFallback = (value?: string | null, fallback = NOT_RECORDED) => {
   return raw.length > 0 ? raw : fallback;
 };
 
-/** Two letters for the buyer tile when there is no profile photo. */
 const initialsOf = (name?: string | null) => {
   const parts = String(name ?? '')
     .trim()
@@ -121,14 +118,6 @@ const initialsOf = (name?: string | null) => {
     .join('');
 };
 
-/**
- * The delivery address as lines, from whatever the checkout stored.
- *
- * It is a free-form JSON column, so read the keys the checkout writes
- * (`ShippingAddress` in `StoreApi`) and fall back to printing any remaining
- * string values rather than dropping an address an older order spelled
- * differently.
- */
 const formatAddressLines = (address?: Record<string, unknown> | null): string[] => {
   if (!address || typeof address !== 'object') return [];
   const read = (key: string) => {
@@ -149,15 +138,6 @@ const formatAddressLines = (address?: Record<string, unknown> | null): string[] 
     .map((value) => value.trim());
 };
 
-/**
- * The pricing engine's own numbers, read as money lines instead of as JSON.
- *
- * `internalPriceBreakdownJson` mixes three unrelated kinds of value — currency
- * amounts, enum tokens, and uuids — and the old screen rendered all of them as
- * identical grey cards, so a chart-version id looked exactly like a fabric
- * charge. These tables name each key, say what it means, and leave the uuids to
- * the references section where they belong.
- */
 const PRICING_LINES: Array<{
   key: string;
   label: string;
@@ -186,7 +166,6 @@ const CHART_LOCK_LINES: Array<{ key: string; label: string }> = [
   { key: 'quoteStatus', label: 'Quote status' },
 ];
 
-/** Keys the designed tables already explain — the rest still gets shown raw. */
 const EXPLAINED_BREAKDOWN_KEYS = new Set<string>([
   ...PRICING_LINES.map((line) => line.key),
   'chartLock',
@@ -206,8 +185,6 @@ const renderFlag = (value: unknown) => (value === true ? 'Yes' : value === false
 const AdminCustomOrderDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const { orderId } = useParams<{ orderId: string }>();
-  // Reachable from the custom-orders table and from the brand manage modal —
-  // honour the origin that sent us here instead of always popping to the table.
   const backTarget = useReturnTo(BACK_TO_TABLE, 'Back to custom orders');
 
   const [selected, setSelected] = useState<CustomOrderDetail | null>(null);
@@ -253,7 +230,6 @@ const AdminCustomOrderDetailPage: React.FC = () => {
       setLoading(true);
     }
 
-    // Single detail fetch includes capped ledgerAllocations — no second RTT.
     try {
       const detail = await customOrdersAdminApi.getById(orderId);
       if (refreshSequenceRef.current !== sequence) return;
@@ -281,7 +257,6 @@ const AdminCustomOrderDetailPage: React.FC = () => {
     void refresh();
   }, [refresh]);
 
-  // Seed the retention-hold editor from the loaded order.
   useEffect(() => {
     if (!selected) {
       setRetentionHoldType('SUPPORT');
@@ -305,9 +280,6 @@ const AdminCustomOrderDetailPage: React.FC = () => {
     try {
       await work();
       toast.success(successMessage);
-      // Clear the transient inputs after a successful submit so a note isn't
-      // accidentally reused on the next action. Retention-hold fields re-seed
-      // from the refreshed order, so they're left to the load effect.
       setReminderNote('');
       setRiskReason('');
       setRiskNote('');
@@ -315,7 +287,6 @@ const AdminCustomOrderDetailPage: React.FC = () => {
       setRefundNote('');
       setCancelReason('');
       setCancelNote('');
-      // Optimistic banner clear for resolving actions (feels instant).
       if (options?.clearsAttention !== false) {
         setSelected((prev) =>
           prev
@@ -323,7 +294,6 @@ const AdminCustomOrderDetailPage: React.FC = () => {
             : prev,
         );
       }
-      // Background revalidate — don't block the UI on the full detail reload.
       void refresh({ background: true });
       return true;
     } catch (error: any) {
@@ -343,10 +313,6 @@ const AdminCustomOrderDetailPage: React.FC = () => {
   };
 
   const needsAttention = Boolean(selected?.adminAttentionRequiredAt);
-  /**
-   * Attention says "look at this"; an intervention says "somebody owns this
-   * until it is settled". A rejected or unanswered extension raises both.
-   */
   const interventionOpen = Boolean(
     selected?.intervention?.isOpen ??
       (selected?.adminInterventionAt && !selected?.adminInterventionResolvedAt),
@@ -369,8 +335,6 @@ const AdminCustomOrderDetailPage: React.FC = () => {
     [selected?.shippingAddress],
   );
 
-  // The delivery contact the shopper typed is only worth a line of its own when
-  // it DIFFERS from the account — otherwise it is the same fact twice.
   const checkoutContactDiffers = useMemo(() => {
     const snapshot = buyer?.checkoutContact;
     if (!snapshot) return false;

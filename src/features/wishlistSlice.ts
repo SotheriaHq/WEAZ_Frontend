@@ -7,7 +7,6 @@ import { queryKeys } from '@/query/queryKeys';
 
 const WISHLIST_READ_TTL_MS = 30 * 1000;
 
-// Types
 export interface WishlistProduct {
   id: string;
   collectionId: string;
@@ -64,7 +63,6 @@ export interface WishlistState {
   isLoading: boolean;
   isDrawerOpen: boolean;
   error: string | null;
-  // Track wishlisted product IDs for quick lookup
   wishlistedIds: Set<string>;
   lastFetchedAt: number;
   lastFetchKey: string | null;
@@ -97,7 +95,6 @@ const getWishlistFetchKey = (params: FetchWishlistArgs = {}) =>
     limit: params.limit ?? null,
   });
 
-// Async thunks
 export const fetchWishlist = createAsyncThunk(
   'wishlist/fetchWishlist',
   async (params: FetchWishlistArgs = {}, { getState, rejectWithValue }) => {
@@ -195,7 +192,6 @@ export const wishlistSlice = createSlice({
       state.priceChangeNotices = [];
     },
     resetWishlistState: () => initialState,
-    // Optimistic update for toggle
     toggleWishlistOptimistic: (state, action: PayloadAction<string>) => {
       const productId = action.payload;
       if (state.wishlistedIds.has(productId)) {
@@ -211,7 +207,6 @@ export const wishlistSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    // Fetch wishlist
     builder
       .addCase(fetchWishlist.pending, (state, action) => {
         const requestKey = getWishlistFetchKey(action.meta.arg);
@@ -261,7 +256,6 @@ export const wishlistSlice = createSlice({
         state.total = typeof payload?.total === 'number' ? payload.total : items.length;
         state.lastFetchedAt = Date.now();
         state.lastFetchKey = getWishlistFetchKey(action.meta.arg);
-        // Rebuild wishlisted IDs set
         state.wishlistedIds = new Set(
           items
             .map((item) => item?.product?.id)
@@ -273,7 +267,6 @@ export const wishlistSlice = createSlice({
         state.error = action.payload as string;
       });
 
-    // Add to wishlist
     builder
       .addCase(addToWishlist.pending, (state) => {
         state.error = null;
@@ -291,7 +284,6 @@ export const wishlistSlice = createSlice({
         state.error = action.payload as string;
       });
 
-    // Remove from wishlist
     builder
       .addCase(removeFromWishlist.pending, (state) => {
         state.error = null;
@@ -308,7 +300,6 @@ export const wishlistSlice = createSlice({
         state.error = action.payload as string;
       });
 
-    // Check wishlist status
     builder.addCase(checkWishlistStatus.fulfilled, (state, action) => {
       const { productId, isWishlisted } = action.payload;
       if (isWishlisted) {
@@ -329,7 +320,6 @@ export const {
   toggleWishlistOptimistic,
 } = wishlistSlice.actions;
 
-// Selectors
 export const selectWishlistItems = (state: { wishlist: WishlistState }) => state.wishlist.items;
 export const selectWishlistTotal = (state: { wishlist: WishlistState }) => state.wishlist.total;
 export const selectWishlistIsLoading = (state: { wishlist: WishlistState }) => state.wishlist.isLoading;

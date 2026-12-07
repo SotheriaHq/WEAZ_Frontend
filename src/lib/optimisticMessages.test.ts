@@ -31,11 +31,6 @@ describe('withPendingLocalMessages', () => {
     expect(result.map((item) => item.id)).toEqual(['server-1', 'client-1']);
   });
 
-  /*
-    The duplicate: the refresh that follows a successful send brings the real
-    row back while the placeholder is still held, so the thread showed the same
-    message twice and snapped to one a beat later.
-  */
   it('drops the placeholder in the SAME update that brings its real row in', () => {
     const result = withPendingLocalMessages(
       [

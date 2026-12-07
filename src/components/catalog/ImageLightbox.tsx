@@ -94,11 +94,8 @@ export default function ImageLightbox({
   onNext,
   onSelectIndex,
 }: ImageLightboxProps) {
-  // Rule 29: a Back gesture closes the lightbox in place (stacked overlays
-  // each consume one Back before the route is ever popped).
   useOverlayBackClose(true, onClose);
 
-  // Keyboard navigation
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     switch (e.key) {
       case 'Escape':
@@ -123,9 +120,6 @@ export default function ImageLightbox({
     };
   }, [handleKeyDown]);
 
-  // Touch swipe navigation. Previously the only way to move between images on a
-  // touch device was the arrow buttons — which were invisible (opacity-0 until
-  // :hover, and touch has no hover), so users felt "stuck".
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
 
@@ -145,7 +139,6 @@ export default function ImageLightbox({
       const t = e.changedTouches[0];
       const dx = t.clientX - startX;
       const dy = t.clientY - startY;
-      // Only treat as a horizontal swipe (ignore vertical scroll/close intent).
       if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy)) return;
       if (dx < 0) onNext();
       else onPrevious();
@@ -270,6 +263,5 @@ export default function ImageLightbox({
     </div>
   );
 
-  // Use portal to render at document root
   return createPortal(lightboxContent, document.body);
 }

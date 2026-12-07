@@ -10,12 +10,6 @@ import {
   QUERY_CACHE_STORAGE_KEY,
 } from './queryPersistor';
 
-/*
- * Studio inside the app is a WebView whose document starts fresh on every app
- * launch. Two things decide whether that fresh document paints cached content
- * or a skeleton: what is on disk, and whether it is in the cache before the
- * first render. These pin both.
- */
 
 const NOW = Date.UTC(2026, 10, 9, 12, 0, 0);
 const DASHBOARD_KEY = ['dashboard', 'home', 'user_1', '30d'];

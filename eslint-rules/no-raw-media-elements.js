@@ -1,15 +1,3 @@
-/**
- * Enforce global media invariant: forbid raw <img> and <video> usage.
- *
- * Rationale:
- * - Raw media elements invite object-fit boxing, fixed-size wrappers, and background letterboxing.
- * - All media must go through the single abstraction (MediaRenderer) which encodes intrinsic sizing
- *   + max-height scrolling.
- *
- * Allowed exceptions:
- * - Within MediaRenderer.tsx itself.
- * - Optional allowlist for specific files/components can be provided via rule options.
- */
 
 function normalizePath(filename) {
   return String(filename || '').replace(/\\/g, '/');
@@ -46,12 +34,10 @@ export default {
       (options.allowFiles || []).map((p) => normalizePath(p))
     );
 
-    // Always allow inside the abstraction itself.
     if (filename.endsWith('/src/components/media/MediaRenderer.tsx')) {
       return {};
     }
 
-    // Allow specific files when explicitly configured.
     for (const allowed of allowFiles) {
       if (allowed && filename.endsWith(allowed)) {
         return {};
@@ -63,7 +49,6 @@ export default {
         const name = node.name;
         if (!name) return;
 
-        // Only handle simple identifiers: <img>, <video>
         if (name.type !== 'JSXIdentifier') return;
 
         if (name.name === 'img') {

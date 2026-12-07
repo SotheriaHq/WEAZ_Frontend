@@ -1,24 +1,11 @@
 import React from 'react';
 
-/**
- * AdminInsightPanel — a compact, inline console panel whose body scrolls inside
- * itself instead of stretching the page (Rule 10).
- *
- * Deliberately borderless on the inside: rows are separated by rhythm and tone,
- * not by rules between every line. Use it anywhere an admin surface needs a
- * titled list/summary block (brand overview, account drill-downs, queues).
- */
 export interface AdminInsightPanelProps {
-  /** Emoji marker for the section (Rule 5 — no icon libraries). */
   emoji?: string;
   title: string;
-  /** Small count/summary chip rendered next to the title. */
   badge?: React.ReactNode;
-  /** Right-aligned header slot for a link or control. */
   action?: React.ReactNode;
-  /** Tailwind max-height for the scroll body. Defaults to a ~5-row window. */
   maxHeightClass?: string;
-  /** Rendered instead of children when there is nothing to show. */
   empty?: React.ReactNode;
   isEmpty?: boolean;
   loading?: boolean;

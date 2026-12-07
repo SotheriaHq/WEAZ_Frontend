@@ -109,9 +109,6 @@ export const ProfileLayout: React.FC = () => {
   const visitorProfileQuery = usePublicUserProfileQuery(routeBrandId, {
     enabled: Boolean(isVisitorRoute && routeBrandId),
   });
-  // Resolve brand profile in PARALLEL with public user profile. Sequential
-  // fallback waited on a failed/hung user lookup and left a permanent skeleton
-  // (client reported 30+ minutes of skeleton on brand→brand catalog open).
   const visitorBrandProfileQuery = useBrandProfileQuery(routeBrandId, {
     enabled: Boolean(isVisitorRoute && routeBrandId),
   });
@@ -121,8 +118,6 @@ export const ProfileLayout: React.FC = () => {
     if (visitorBrandProfileQuery.data) return 'BRAND' as const;
     return null;
   }, [visitorBrandProfileQuery.data, visitorProfileQuery.data]);
-  // Only block on initial pending. Never use isFetching — background refetch
-  // would re-trap the whole shell on skeleton.
   const visitorIdentityPending =
     Boolean(isVisitorRoute && routeBrandId) &&
     !visitorType &&
@@ -288,10 +283,6 @@ export const ProfileLayout: React.FC = () => {
     }
   };
 
-  /**
-   * `silent` runs from the automatic watchers below, where a toast on every
-   * poll would be noise — only a deliberate press should announce a result.
-   */
   const refreshVerificationStatus = async (options?: { silent?: boolean }) => {
     const silent = options?.silent === true;
     if (!user || isCheckingVerification) return;
@@ -331,16 +322,6 @@ export const ProfileLayout: React.FC = () => {
     }
   };
 
-  /**
-   * The banner verifies its own premise, so nobody has to press "check".
-   *
-   * Verification happens outside this tab by definition — in a mail client,
-   * often on another device — so a cached `isEmailVerified: false` cannot be
-   * trusted while it is the thing putting a banner on screen. Refreshing when
-   * the tab regains focus covers the ordinary path (leave, click the link, come
-   * back); the slow poll covers verifying elsewhere. Both stop the moment the
-   * prompt goes away, because the effect is gated on it being shown.
-   */
   useEffect(() => {
     if (!showEmailVerificationPrompt) return;
 

@@ -19,7 +19,6 @@ type OptionalPurpose = {
   description: string;
 };
 
-/** Plain-language purposes. Each maps to code in privacy/thirdPartyLoaders. */
 const OPTIONAL_PURPOSES: OptionalPurpose[] = [
   {
     key: 'analytics',
@@ -35,11 +34,6 @@ const OPTIONAL_PURPOSES: OptionalPurpose[] = [
   },
 ];
 
-/**
- * Cookie choice. Shown until the visitor decides, and again whenever they ask
- * to review it. Rejecting is exactly as easy as accepting, nothing optional is
- * pre-selected, and nothing optional runs before a choice is saved.
- */
 export default function CookieConsent() {
   const { decided, settingsOpen, record } = useConsent();
   const [view, setView] = useState<'summary' | 'choices'>('summary');
@@ -49,7 +43,6 @@ export default function CookieConsent() {
   const bodyId = useId();
   const visible = !decided || settingsOpen;
 
-  // Reopened to review: start on the switches, showing what was saved.
   useEffect(() => {
     if (!settingsOpen) return;
     setChoices(record ? { analytics: record.analytics, thirdPartySignIn: record.thirdPartySignIn } : OPTIONAL_OFF);
@@ -57,7 +50,6 @@ export default function CookieConsent() {
     headingRef.current?.focus();
   }, [settingsOpen, record]);
 
-  // Escape closes a review; a first visit still needs an answer.
   useEffect(() => {
     if (!settingsOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -70,7 +62,6 @@ export default function CookieConsent() {
   if (!visible) return null;
 
   const showChoices = view === 'choices';
-  // Do Not Track / Global Privacy Control keep analytics off whatever is chosen.
   const browserOptOut = browserOptsOutOfTracking();
 
   return (

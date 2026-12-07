@@ -8,17 +8,6 @@ import { patchUser } from '@/features/userSlice';
 import type { AppDispatch, RootState } from '@/store';
 import type { ThemePreference } from '@/types/theme';
 
-/**
- * Theme preference, applied locally at once and synced to the account.
- *
- * A theme switch must never touch anything else on screen. The account copy
- * is written with `patchUser({ themePreference })` — that one field — and
- * only when it differs. It used to dispatch `setUser({ ...user, ... })` with
- * the profile captured before the request, which put every field of that
- * snapshot back: a store membership created meanwhile disappeared, the
- * brand-setup modal (which needs one) closed, and the user landed on the
- * catalogue mid-edit.
- */
 export const useSyncedThemePreference = () => {
   const themeState = useTheme();
   const { loading } = useAuth();
@@ -37,7 +26,6 @@ export const useSyncedThemePreference = () => {
 
       try {
         const updated = await UserPreferencesApi.updateThemePreference(themePreference);
-        // Read the profile NOW, not from the render that started the request.
         const current = store.getState().user.profile;
         if (!current || current.id !== userId) return;
         if (current.themePreference === updated.themePreference) return;

@@ -18,20 +18,13 @@ export interface MarketCatalogGridProps {
   context: MarketSignalContext;
   onTrackSignal: (event: MarketSignalEvent) => void;
   onOpen: MarketCardOpen;
-  /** Shown when the list is complete and empty. */
   empty: React.ReactNode;
-  /** Shown under the last card when the list is complete. */
   exhausted: React.ReactNode;
   columnsClassName?: string;
 }
 
 const DEFAULT_COLUMNS = 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
 
-/**
- * The keyset list as a grid: infinite scroll from a sentinel, a footer row of
- * skeletons while the next page loads, an inline retry that keeps every loaded
- * card, and an explicit end of list (never an endless spinner).
- */
 export function MarketCatalogGrid({
   items,
   loading,

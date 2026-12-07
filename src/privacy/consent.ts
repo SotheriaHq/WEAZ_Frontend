@@ -1,28 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
-/**
- * The visitor's cookie choice: one versioned record, kept on this device.
- *
- * Essential storage (sign-in, security, the bag, theme) never needs consent and
- * is not modelled here. Everything optional starts off and stays off until the
- * visitor chooses: nothing that measures, profiles or loads a third-party
- * service early may run while `decided` is false.
- *
- * Raise `CONSENT_VERSION` when a new optional purpose is added, so everyone is
- * asked again instead of the new purpose inheriting an old "yes".
- */
 export const CONSENT_VERSION = 1;
 export const PRIMARY_CONSENT_STORAGE_KEY = 'aru.consent';
 export const LEGACY_CONSENT_STORAGE_KEY = 'wiez.consent';
-/** @deprecated Use PRIMARY_CONSENT_STORAGE_KEY */
 export const STORAGE_KEY = PRIMARY_CONSENT_STORAGE_KEY;
-/** A choice is kept for twelve months, then the visitor is asked again. */
 export const CONSENT_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 
 export type ConsentChoices = {
-  /** Page-view analytics and performance measurement. */
   analytics: boolean;
-  /** Load Google sign-in when a sign-in page opens, not only on request. */
   thirdPartySignIn: boolean;
 };
 
@@ -33,9 +18,7 @@ export type ConsentRecord = ConsentChoices & {
 
 export type ConsentState = {
   record: ConsentRecord | null;
-  /** True when a current-version choice exists. */
   decided: boolean;
-  /** The visitor asked to review their choice (footer, policy page). */
   settingsOpen: boolean;
 };
 
@@ -70,7 +53,6 @@ const parseRecord = (raw: string | null): ConsentRecord | null => {
 const readRecord = (): ConsentRecord | null => {
   if (typeof window === 'undefined') return null;
 
-  // 1. Dual-read primary key first
   try {
     const primaryRecord = parseRecord(window.localStorage.getItem(PRIMARY_CONSENT_STORAGE_KEY));
     if (primaryRecord) return primaryRecord;
@@ -78,12 +60,10 @@ const readRecord = (): ConsentRecord | null => {
     // Primary storage read failed, fall through to legacy fallback
   }
 
-  // 2. Dual-read legacy fallback
   try {
     const legacyRecord = parseRecord(window.localStorage.getItem(LEGACY_CONSENT_STORAGE_KEY));
     if (!legacyRecord) return null;
 
-    // Opportunistically migrate to primary key with read-back verification
     try {
       const serialized = JSON.stringify(legacyRecord);
       window.localStorage.setItem(PRIMARY_CONSENT_STORAGE_KEY, serialized);
@@ -117,11 +97,9 @@ const publish = (next: ConsentState) => {
 
 export const getConsentState = (): ConsentState => state;
 
-/** True only for a purpose the visitor has explicitly allowed. */
 export const isAllowed = (purpose: keyof ConsentChoices): boolean =>
   state.record?.[purpose] === true;
 
-/** The browser asks sites not to track it (Global Privacy Control or Do Not Track). */
 export const browserOptsOutOfTracking = (): boolean => {
   if (typeof navigator === 'undefined') return false;
   const browser = navigator as Navigator & { globalPrivacyControl?: boolean };
@@ -133,10 +111,6 @@ export const browserOptsOutOfTracking = (): boolean => {
   );
 };
 
-/**
- * Analytics may run: the visitor allowed them and their browser does not ask
- * otherwise. The cookie policy treats Do Not Track as declining analytics.
- */
 export const analyticsPermitted = (): boolean =>
   isAllowed('analytics') && !browserOptsOutOfTracking();
 
@@ -176,7 +150,6 @@ export const closeConsentSettings = () => {
   publish({ ...state, settingsOpen: false });
 };
 
-// A choice made in another tab applies here too.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key !== PRIMARY_CONSENT_STORAGE_KEY && event.key !== LEGACY_CONSENT_STORAGE_KEY) return;

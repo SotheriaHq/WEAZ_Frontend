@@ -14,17 +14,8 @@ import {
   LEGAL_CONTENT_PUBLISH_DOCUMENT_KEYS,
 } from '@/api/LegalApi';
 
-/**
- * Product create/update are heavy transactional writes (media validation,
- * taxonomy + filter checks, content submission). The global 15s axios default
- * in `config/env.ts` aborts them on mobile connections, which silently strands
- * a listing as a DRAFT — match the media-upload override instead.
- */
 const PRODUCT_WRITE_TIMEOUT_MS = 90_000;
 
-// =====================
-// Types
-// =====================
 
 export interface ProductVariant {
   id?: string;
@@ -35,12 +26,6 @@ export interface ProductVariant {
   price?: number;
   stock: number;
   lowStock?: boolean;
-  /**
-   * UI-only stable identity for the color group in the editor. Lets two
-   * as-yet-unnamed colors stay separate cards (grouping otherwise collapses by
-   * color string). Never sent to the backend — `buildStoreProductPayload`
-   * only forwards size/color/colorHex/sku/price/stock.
-   */
   colorGroupId?: string;
 }
 
@@ -54,8 +39,6 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
   const payload: any = {};
   if (data.expectedStockVersion !== undefined) payload.expectedStockVersion = data.expectedStockVersion;
 
-  // Backend expects: collectionId, name, subCategoryId/categoryTypeId, price, salePrice, sizes, sizeStock, colors, images, thumbnail,
-  // totalStock, lowStockThreshold, tags, gender, isActive, isFeatured
 
   if (data.title !== undefined) payload.name = data.title;
   if (data.description !== undefined) payload.description = data.description;
@@ -71,8 +54,6 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
   }
   if (data.price !== undefined) payload.price = data.price;
 
-  // Frontend uses compareAtPrice+onSale; backend uses salePrice.
-  // Use compareAtPrice as salePrice when supplied (best-effort compatibility).
   if (data.compareAtPrice !== undefined)
     payload.salePrice = data.compareAtPrice;
 
@@ -82,7 +63,6 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
     payload.filterValueIds = data.filterValueIds;
   }
 
-  // Extra metadata fields now supported by backend
   if (data.sku !== undefined) payload.sku = data.sku;
   if (data.weight !== undefined) payload.weight = data.weight;
   if (data.weightUnit !== undefined) payload.weightUnit = data.weightUnit;
@@ -122,7 +102,6 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
   if (Array.isArray(data.customMeasurementKeys)) {
     payload.customMeasurementKeys = data.customMeasurementKeys;
   }
-  // Variants mapping (store schema uses arrays + sizeStock map)
   if (Array.isArray(data.variants) && data.variants.length > 0) {
     payload.variants = data.variants.map((v) => ({
       size: v.size,
@@ -168,14 +147,12 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
       payload.colorHexCodes = colorHexCodes;
     }
   } else {
-    // No variants: best-effort stock mapping
     if (data.stock !== undefined) payload.totalStock = data.stock;
   }
 
   if (data.lowStockThreshold !== undefined)
     payload.lowStockThreshold = data.lowStockThreshold;
 
-  // Keep any images/thumbnail if caller provided them (edit mode)
   if ((data as any).images !== undefined) payload.images = (data as any).images;
   if ((data as any).thumbnail !== undefined)
     payload.thumbnail = (data as any).thumbnail;
@@ -194,7 +171,6 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
       .filter(Boolean);
   }
 
-  // Status mapping
   if (data.status !== undefined) payload.isActive = data.status === "ACTIVE";
 
   return payload;
@@ -207,7 +183,6 @@ export interface ProductCreateDto {
   collectionId?: string;
   categoryId?: string;
   subCategoryId?: string;
-  /** @deprecated Use subCategoryId */
   categoryTypeId?: string;
   gender?: "MALE" | "FEMALE" | "EVERYBODY";
   tags?: string[];
@@ -257,7 +232,6 @@ export interface ProductDto {
   collectionIds?: string[];
   categoryId?: string;
   subCategoryId?: string;
-  /** @deprecated Use subCategoryId */
   categoryTypeId?: string;
   gender?: "MALE" | "FEMALE" | "EVERYBODY";
   tags?: string[];
@@ -404,14 +378,8 @@ export const normalizeProductDto = (raw: ProductDto | null | undefined): Product
   };
 };
 
-// =====================
-// Product API
-// =====================
 
 export const productApi = {
-  /**
-   * Get a single product by ID
-   */
   async getProduct(
     productId: string,
     options?: { includeDeleted?: boolean },
@@ -432,9 +400,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Create a new product
-   */
   async createProduct(data: ProductCreateDto): Promise<ProductDto> {
     try {
       const payload = buildStoreProductPayload(data);
@@ -443,8 +408,6 @@ export const productApi = {
         data: ProductDto;
       }>("/products", payload, {
         headers: { "Idempotency-Key": createIdempotencyKey() },
-        // The global 15s default is too tight for this write on mobile data —
-        // a timeout here strands a half-created listing. See updateProduct.
         timeout: PRODUCT_WRITE_TIMEOUT_MS,
       });
       return response.data?.data ?? (response.data as unknown as ProductDto);
@@ -454,9 +417,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Update an existing product
-   */
   async updateProduct(
     productId: string,
     data: Partial<ProductCreateDto>,
@@ -467,11 +427,6 @@ export const productApi = {
         status: string;
         data: ProductDto;
       }>(`/products/${productId}`, payload, {
-        // This is the go-live finalize call: the server validates structured
-        // media, taxonomy and filters, then opens a content submission — all
-        // in one transaction. On mobile data it regularly runs past the global
-        // 15s axios default, and an aborted request leaves the product sitting
-        // in DRAFT instead of IN_REVIEW.
         timeout: PRODUCT_WRITE_TIMEOUT_MS,
       });
       return response.data?.data ?? (response.data as unknown as ProductDto);
@@ -481,9 +436,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Delete a product
-   */
   async deleteProduct(productId: string): Promise<void> {
     try {
       await apiClient.delete(`/products/${productId}`);
@@ -493,9 +445,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Bulk delete products (soft delete)
-   */
   async bulkDeleteProducts(
     productIds: string[],
     options?: { cancelPendingOrders?: boolean },
@@ -512,9 +461,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Bulk archive products
-   */
   async bulkArchiveProducts(
     productIds: string[],
   ): Promise<BulkArchiveProductsResponse> {
@@ -529,9 +475,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Bulk unpublish products
-   */
   async bulkUnpublishProducts(
     productIds: string[],
   ): Promise<BulkUnpublishProductsResponse> {
@@ -546,9 +489,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Permanently delete a product (hard delete)
-   */
   async permanentlyDeleteProduct(productId: string): Promise<void> {
     try {
       await apiClient.delete(`/products/${productId}/permanent`);
@@ -558,9 +498,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Restore a soft-deleted product
-   */
   async restoreProduct(productId: string): Promise<ProductDto> {
     try {
       const response = await apiClient.post<{
@@ -574,10 +511,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Get delete impact for a product
-   * Returns info about active orders, carts, wishlists, etc.
-   */
   async getDeleteImpact(productId: string): Promise<{
     productName: string;
     hasActiveOrders: boolean;
@@ -600,9 +533,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Archive a product (sets archivedAt, 60-day auto-delete)
-   */
   async archiveProduct(productId: string): Promise<ProductDto> {
     try {
       const response = await apiClient.post<{
@@ -616,9 +546,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Unarchive/restore a product
-   */
   async unarchiveProduct(productId: string): Promise<ProductDto> {
     const attempts: Array<{
       method: "post" | "patch";
@@ -649,7 +576,6 @@ export const productApi = {
       } catch (error: any) {
         lastError = error;
         const status = error?.response?.status;
-        // Retry only for route/method mismatches across environments.
         if (status !== 404 && status !== 405) {
           console.error("Failed to unarchive product", error);
           throw error;
@@ -661,9 +587,6 @@ export const productApi = {
     throw lastError;
   },
 
-  /**
-   * Duplicate a product
-   */
   async duplicateProduct(productId: string): Promise<ProductDto> {
     try {
       const response = await apiClient.post<{
@@ -677,9 +600,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Get products for a brand
-   */
   async getBrandProducts(
     brandId: string,
     params?: {
@@ -714,12 +634,8 @@ export const productApi = {
     }
   },
 
-  /**
-   * Get product categories
-   */
   async getCategories(): Promise<Category[]> {
     try {
-      // Backend source of truth is collection categories; expose via /collections/categories.
       const response = await apiClient.get<Category[]>(
         "/collections/categories",
       );
@@ -731,7 +647,6 @@ export const productApi = {
       return filterV1GarmentCategories(categories);
     } catch (error) {
       console.error("Failed to fetch categories", error);
-      // Return default categories as fallback
       return [
         { id: "tshirts", name: "T-Shirts", slug: "tshirts" },
         { id: "hoodies", name: "Hoodies", slug: "hoodies" },
@@ -741,9 +656,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Upload product media
-   */
   async uploadProductMedia(
     productId: string,
     file: File,
@@ -751,32 +663,12 @@ export const productApi = {
     viewSlot?: MediaViewSlot | string | null,
   ): Promise<{ id: string; url: string; viewSlot?: string | null }> {
     try {
-      /*
-        iPad and iPhone cameras write HEIC.
-
-        The server's POST_IMAGE policy accepts jpg/jpeg/png/webp/gif and nothing
-        else, and the web policy mirrors it — so a photo straight off an iPad was
-        rejected before it ever left the browser, and the product was created
-        with no media. Designs never hit this because `CreateDesign` runs every
-        file through `getNormalizedImageFile` first; product media simply never
-        got the same treatment.
-
-        Two cases, one fix. A file that declares itself HEIC fails validation on
-        type. A file that is HEIC DATA carrying a .jpg name and an image/jpeg
-        MIME — which is what iOS produces when sharing rather than picking —
-        passes validation here and fails server-side instead. Normalising on any
-        validation failure covers both: the transcode endpoint accepts HEIC,
-        returns JPEG, and shrinks oversized photos on the way through, so it also
-        rescues the 12MP shot that breaks the 8MB cap.
-      */
       let uploadable = file;
       try {
         assertValidUploadFile(uploadable, WEB_UPLOAD_POLICIES.productMedia);
       } catch (validationError) {
         try {
           uploadable = await getNormalizedImageFile(file);
-          // Re-validate: if the normalized JPEG still fails, that is a real
-          // problem worth surfacing, and the ORIGINAL error is the useful one.
           assertValidUploadFile(uploadable, WEB_UPLOAD_POLICIES.productMedia);
         } catch {
           throw validationError;
@@ -795,7 +687,6 @@ export const productApi = {
         data: { id: string; url: string; viewSlot?: string | null };
       }>(`/products/${productId}/media`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
-        // Mobile browsers need longer than the global 15s for multi-MB photos.
         timeout: 90_000,
       });
       return (
@@ -808,9 +699,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Delete product media
-   */
   async deleteProductMedia(productId: string, mediaId: string): Promise<void> {
     try {
       await apiClient.delete(`/products/${productId}/media/${mediaId}`);
@@ -820,9 +708,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Reorder product media
-   */
   async reorderProductMedia(
     productId: string,
     mediaIds: string[],
@@ -837,9 +722,6 @@ export const productApi = {
     }
   },
 
-  /**
-   * Set primary media for product
-   */
   async setPrimaryMedia(productId: string, mediaId: string): Promise<void> {
     try {
       await apiClient.patch(`/products/${productId}/media/${mediaId}/primary`);

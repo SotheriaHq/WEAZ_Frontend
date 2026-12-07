@@ -31,23 +31,14 @@ export interface TextProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 const variantStyles: Record<TextVariant, string> = {
-  // Editorial Display headline (Playfair Display serif)
   display: 'font-serif text-3xl sm:text-4xl font-bold tracking-tight leading-tight',
-  // Top-level screen title (Plus Jakarta Sans)
   screenTitle: 'font-sans text-2xl sm:text-3xl font-bold tracking-tight leading-snug',
-  // Section grouping title
   sectionTitle: 'font-sans text-lg sm:text-xl font-bold leading-normal',
-  // Container / Card heading
   cardTitle: 'font-sans text-base font-semibold leading-normal',
-  // Standard UI text
   body: 'font-sans text-sm font-medium leading-normal',
-  // Long-form readable body copy
   bodyReadable: 'font-sans text-sm sm:text-base font-normal leading-relaxed',
-  // Secondary metadata / timestamp / caption
   caption: 'font-sans text-xs font-normal leading-normal',
-  // Standard price / numerical display with tabular figures
   money: 'font-sans text-sm font-semibold tabular-nums tracking-tight',
-  // Hero price / major currency display
   moneyLarge: 'font-sans text-2xl sm:text-3xl font-bold tabular-nums tracking-tight',
 };
 

@@ -249,17 +249,13 @@ export default function CatalogShopTab({
     [collectionTargetIds],
   );
   
-  // Inline product detail state - when set, shows product detail instead of grid
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
-  // Inline collection view state — when set, shows collection detail instead of grid
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
-  // Track navigation context so the back button from product returns correctly
   const [viewContext, setViewContext] = useState<'store' | 'collection'>('store');
   const requestedProductId = searchParams.get('productId')?.trim() || null;
   const requestedCollectionId = searchParams.get('collectionId')?.trim() || null;
   const storeView = searchParams.get('storeView') === 'collections' ? 'collections' : 'products';
 
-  // Auto-collapse filters when entering product/collection view, expand when leaving
   useEffect(() => {
     if (selectedProduct || selectedCollectionId) {
       setFiltersCollapsed(true);
@@ -284,7 +280,6 @@ export default function CatalogShopTab({
     setSearchParams(next, { replace: true });
   }, [loading, navigate, products, requestedProductId, searchParams, selectedProduct, setSearchParams]);
 
-  // Deep-link: ?collectionId=xxx opens the inline collection view
   useEffect(() => {
     if (!requestedCollectionId || selectedCollectionId) return;
     setSelectedCollectionId(requestedCollectionId);
@@ -310,12 +305,10 @@ export default function CatalogShopTab({
     }
   }, [collectionTargetIds.length, collectionTargetIdsKey, isAuth, savedStatusQuery.data]);
 
-  // Click-outside handler for search field
   useEffect(() => {
     if (searchCollapsed) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        // Only collapse if search is empty
         if (!search.trim()) {
           setSearchCollapsed(true);
         }
@@ -480,7 +473,6 @@ export default function CatalogShopTab({
     });
   };
 
-  // Combine hardcoded and dynamic categories
   const displayCategories = useMemo(() => {
     const staticCats = [
       { slug: 'ALL', label: 'All Items' },
@@ -488,13 +480,11 @@ export default function CatalogShopTab({
       // { slug: 'TRENDING', label: 'Trending' }, // Removed to follow improved design or keep if needed
     ];
     
-    // Map dynamic categories
     const dynamicCats = categories.map(c => ({ slug: c.slug, label: c.name }));
     
     return [...staticCats, ...dynamicCats];
   }, [categories]);
 
-  // Collect available colors and sizes from loaded products
   const availableColors = useMemo(() => {
     const colorSet = new Set<string>();
     for (const p of products) {
@@ -515,7 +505,6 @@ export default function CatalogShopTab({
     return Array.from(sizeSet);
   }, [products]);
 
-  // Client-side filtering for color, size, and in-stock
   const filteredProducts = useMemo(() => {
     let result = products;
     if (selectedColors.length > 0) {
@@ -560,7 +549,6 @@ export default function CatalogShopTab({
     return visibleCollections.slice(0, 3);
   }, [visibleCollections]);
 
-  // Only show 'no-collections' empty state if both collections and products are empty
   const showCollectionsEmpty = !collectionsLoading && visibleCollections.length === 0 && !loading && products.length === 0;
 
   const handleSwitchStoreView = useCallback((nextView: 'products' | 'collections') => {
@@ -571,7 +559,6 @@ export default function CatalogShopTab({
     } else {
       next.delete('storeView');
     }
-    // View toggle is UI state — replace so mobile back doesn't replay it.
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
@@ -719,8 +706,6 @@ export default function CatalogShopTab({
     );
   }
 
-  // Move selectedProduct check inside the specific content area
-  // instead of replacing the whole component return
 
   return (
     <div className="w-full">
@@ -737,7 +722,6 @@ export default function CatalogShopTab({
           </div>
         </section>
       ) : featuredCollections.length > 0 && (
-        /* Featured Collections - Only show if there are collections */
         <section className="mb-8">
           <div className="mb-4 flex items-end justify-between">
             <div>
@@ -771,7 +755,6 @@ export default function CatalogShopTab({
           <StoreEmptyState type="no-collections" isOwner={isOwner} />
         </section>
       ) : !collectionsLoading && featuredCollections.length === 0 && products.length > 0 && (
-        /* Show an exciting prompt to create collections when products exist */
         <section className="mb-8">
           <div className="relative overflow-hidden rounded-2xl border border-gray-200/60 dark:border-white/10 bg-gradient-to-br from-purple-50 via-white to-fuchsia-50 dark:from-purple-950/30 dark:via-black dark:to-fuchsia-950/20 p-6">
             {/* Background decoration */}
@@ -1088,8 +1071,6 @@ export default function CatalogShopTab({
                 product={selectedProduct}
                 onBack={() => {
                   setSelectedProduct(null);
-                  // If the product was opened from a collection, return to collection view
-                  // Otherwise return to the product grid
                   if (viewContext !== 'collection') {
                     setViewContext('store');
                   }

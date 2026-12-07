@@ -3,18 +3,6 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 
-/**
- * Everything trending TODAY — the whole list behind the hero's "See all".
- *
- * Deliberately today only. The hero shows what is trending now, so "see all"
- * has to mean "all of that", not "the catalogue". A shopper who opens this and
- * finds last month's pieces has been told the hero was arbitrary; one who finds
- * the same day's set, in the same order, has been told it was a selection.
- *
- * The list therefore takes the SAME array the hero is drawing from, extended
- * to however many the day actually has, rather than running its own query with
- * its own idea of what is trending.
- */
 
 const currency = new Intl.NumberFormat('en-NG', {
   style: 'currency',
@@ -52,7 +40,6 @@ export const MarketTrendingTodayModal: React.FC<MarketTrendingTodayModalProps> =
     };
     window.addEventListener('keydown', onKeyDown);
 
-    // The page behind must not scroll under the sheet.
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();

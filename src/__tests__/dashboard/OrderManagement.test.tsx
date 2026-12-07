@@ -18,14 +18,12 @@ const createTestQueryClient = () =>
     },
   });
 
-// Mock MessagingApi
 vi.mock('../../api/MessagingApi', () => ({
   messagingApi: {
     getBulkOrderSummariesForBrand: vi.fn().mockResolvedValue({ items: [] }),
   },
 }));
 
-// Mock StoreApi
 vi.mock('../../api/StoreApi', () => ({
   getStoreStatus: vi.fn().mockResolvedValue({ brandId: 'user-123', isConfigured: true }),
 
@@ -38,12 +36,10 @@ vi.mock('../../api/BrandApi', () => ({
   },
 }));
 
-// Mock OrderDetailsModal
 vi.mock('../../components/dashboard/OrderDetailsModal', () => ({
   default: () => <div data-testid="order-details-modal">Order Details Modal</div>,
 }));
 
-// Mock RealtimeProvider
 vi.mock('@/realtime/RealtimeProvider', () => ({
   useRealtime: () => ({
     onNotification: vi.fn(),
@@ -151,10 +147,7 @@ describe('OrderManagement', () => {
       </QueryClientProvider>
     );
 
-    // Initial loading state
-    // expect(screen.getByRole('status')).toBeInTheDocument(); // If spinner has role status
 
-    // Wait for orders to load
     await waitFor(() => {
       expect(screen.getAllByText('Customer 1')[0]).toBeInTheDocument();
       expect(screen.getAllByText('Customer 2')[0]).toBeInTheDocument();
@@ -190,9 +183,6 @@ describe('OrderManagement', () => {
       expect(screen.getAllByText('Customer 1')[0]).toBeInTheDocument();
     });
 
-    // Filter by status tab
-
-
     const pendingTab = screen.getByTitle('Pending');
     fireEvent.click(pendingTab);
 
@@ -202,11 +192,9 @@ describe('OrderManagement', () => {
       }));
     });
 
-    // Search
     const searchInput = screen.getByPlaceholderText(/Search order ID/i);
     fireEvent.change(searchInput, { target: { value: 'Cust' } });
 
-    // Wait for debounce
     await waitFor(() => {
       expect(brandApi.getOrders).toHaveBeenCalledWith('user-123', expect.objectContaining({
         q: 'Cust',

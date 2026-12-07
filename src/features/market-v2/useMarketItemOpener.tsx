@@ -13,11 +13,6 @@ import { marketCardSignal, type MarketSignalContext } from './marketTelemetry';
 
 const MarketProductOverlay = React.lazy(() => import('@/components/market/MarketProductOverlay'));
 
-/**
- * Opening a Market card: products open in the quick-view overlay (Back closes
- * it in place, focus returns to the card), everything else navigates to its
- * web route. The OPEN signal carries the card's telemetry.
- */
 export function useMarketItemOpener({
   track,
   flush,

@@ -5,10 +5,8 @@ import { BRAND_ASSETS, LOGO_ACCESSIBILITY_LABEL } from '@/brand/identity';
 import { useTheme } from '@/context/ThemeContext';
 
 export type AruMarkProps = {
-  /** Rendered height in px. */
   height?: number;
   className?: string;
-  /** Omit to render decoratively when adjacent text already names the brand. */
   title?: string;
 };
 

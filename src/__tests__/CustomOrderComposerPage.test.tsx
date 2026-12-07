@@ -231,15 +231,6 @@ describe('CustomOrderComposerPage', () => {
     });
   });
 
-  /*
-    A failed submit has to say WHICH field, under that field.
-
-    The toast used to be the entire error report - it named the section and
-    left the reader to find the input, which on this form is usually off
-    screen. scrollIntoView and focus are not assertable in jsdom, so this
-    covers the part that carries the meaning: the per-field flag, its wording,
-    and that it clears the moment the field is corrected.
-  */
   it('flags each incomplete delivery field by name instead of only toasting', async () => {
     getById.mockResolvedValue({
       id: 'configuration-1',
@@ -280,7 +271,6 @@ describe('CustomOrderComposerPage', () => {
       expect(screen.getByText('Bespoke blazer')).toBeInTheDocument();
     });
 
-    // Lock a preview so the bag button is reachable at all.
     fireEvent.change(screen.getAllByPlaceholderText('0')[0], { target: { value: '70' } });
     fireEvent.click(
       screen
@@ -288,7 +278,6 @@ describe('CustomOrderComposerPage', () => {
         .closest('label')!
         .querySelector('input')!,
     );
-    // Only rendered when the saved profile is stale enough to need re-confirming.
     const recency = screen.queryByText(/I confirm these measurements were reviewed/i);
     if (recency) {
       fireEvent.click(recency.closest('label')!.querySelector('input')!);
@@ -296,7 +285,6 @@ describe('CustomOrderComposerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Lock price preview/i }));
     await waitFor(() => expect(previewPrice).toHaveBeenCalled());
 
-    // Empty two fields the profile had filled, then try to bag it.
     const street = document.getElementById('custom-order-delivery-street') as HTMLInputElement;
     const phone = document.getElementById('custom-order-delivery-contactPhone') as HTMLInputElement;
     fireEvent.change(street, { target: { value: '' } });
@@ -307,10 +295,8 @@ describe('CustomOrderComposerPage', () => {
       expect(screen.getByText('Street is required')).toBeInTheDocument();
     });
     expect(street.getAttribute('aria-invalid')).toBe('true');
-    // The phone flag is its own wording, not the generic required line.
     expect(screen.queryByText('Phone is required')).not.toBeInTheDocument();
 
-    // Correcting the field clears its flag without another submit.
     fireEvent.change(street, { target: { value: '42 Allen Avenue' } });
     await waitFor(() => {
       expect(screen.queryByText('Street is required')).not.toBeInTheDocument();

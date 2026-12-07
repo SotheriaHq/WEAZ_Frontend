@@ -39,8 +39,6 @@ const CollectionsSettings: React.FC = () => {
   const brandId = getActiveBrandId(me) ?? me?.id;
   const isBrand = hasActiveBrandMembership(me);
   
-  // Brand tabs: requests (pending) | approved
-  // User tabs: myRequests (all statuses) | myAccess (granted)
   const [tab, setTab] = useState<'requests' | 'approved' | 'myRequests' | 'myAccess'>(
     isBrand ? 'requests' : 'myRequests'
   );
@@ -57,7 +55,6 @@ const CollectionsSettings: React.FC = () => {
   const [pageSize, setPageSize] = useState(20);
   const [totalCount, setTotalCount] = useState(0);
 
-  // Debounce search
   useEffect(() => {
     const h = setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => clearTimeout(h);
@@ -69,7 +66,6 @@ const CollectionsSettings: React.FC = () => {
     setLoading(true);
     try {
       if (isBrand) {
-        // Brand view: manage incoming requests
         if (tab === 'requests') {
           const res = await brandApi.listBrandAccessRequests(brandId, { status: 'pending', q: debouncedSearch || undefined, page, pageSize });
           setPending(res.items as any);
@@ -80,7 +76,6 @@ const CollectionsSettings: React.FC = () => {
           setTotalCount(res.totalCount || 0);
         }
       } else {
-        // Regular user view: manage own requests
         if (tab === 'myRequests') {
           const res = await brandApi.listMyAccessRequests({ page, pageSize });
           console.log('[CollectionsSettings] myRequests data:', res.items);
@@ -97,7 +92,6 @@ const CollectionsSettings: React.FC = () => {
       console.error('Failed to load data:', e);
       toast.error('Failed to load data');
       
-      // Clear data on error
       setPending([]);
       setApproved([]);
       setMyRequests([]);
@@ -152,7 +146,6 @@ const CollectionsSettings: React.FC = () => {
     }
   };
 
-  // User actions
   const cancelRequest = async (requestId: string) => {
     try {
       await brandApi.cancelAccessRequest(requestId);
@@ -226,18 +219,15 @@ const CollectionsSettings: React.FC = () => {
       ) : (
         <div className="space-y-3" role="list" aria-label="Access items">
           {items.map((it) => {
-            // Determine display info based on brand vs user view
             let displayName: string;
             let collectionTitle: string;
             let itemKey: string;
 
             if (isBrand) {
-              // Brand view: show viewer info and collection title
               displayName = it.viewer?.username || it.viewer?.id || 'Unknown';
               collectionTitle = it.collection?.title || 'Untitled';
               itemKey = `${it.collectionId}:${it.viewer?.id}`;
             } else {
-              // User view: show brand info and collection title
               displayName = it.brand?.name || 'Unknown Brand';
               collectionTitle = it.title || 'Untitled';
               itemKey = it.id || `${it.collectionId}:${Math.random()}`;
@@ -253,20 +243,17 @@ const CollectionsSettings: React.FC = () => {
               </span>
             );
 
-            // Get profile image for display
             let profileImageUrl: string | null;
             let profileImageFileId: string | null;
             let fallbackName: string;
 
             if (isBrand) {
-              // Brand view: show viewer's info
               profileImageUrl = it.viewer?.profileImage || it.viewer?.profileImageFile?.s3Url || null;
               profileImageFileId = it.viewer?.profileImageId || it.viewer?.profileImageFile?.id || null;
               fallbackName = it.viewer?.firstName && it.viewer?.lastName 
                 ? `${it.viewer.firstName} ${it.viewer.lastName}`
                 : (it.viewer?.username || displayName);
             } else {
-              // User view: show brand's info
               profileImageUrl = it.brand?.profileImage || it.brand?.profileImageFile?.s3Url || null;
               profileImageFileId = it.brand?.profileImageId || it.brand?.profileImageFile?.id || null;
               fallbackName = it.brand?.name || displayName;
@@ -298,7 +285,6 @@ const CollectionsSettings: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   {isBrand ? (
-                    // Brand actions
                     tab === 'requests' ? (
                       <>
                         <button className="text-xs px-3 py-1.5 rounded-md bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => approveOne(it)}>Approve</button>
@@ -308,7 +294,6 @@ const CollectionsSettings: React.FC = () => {
                       <button className="text-xs px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700" onClick={() => revokeOne(it)}>Revoke</button>
                     )
                   ) : (
-                    // User actions
                     tab === 'myRequests' ? (
                       it.state === 'PENDING' && (
                         <button className="text-xs px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700" onClick={() => cancelRequest(it.id)}>Cancel</button>

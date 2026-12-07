@@ -2,21 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { resolveBagNotificationLinks } from '@/utils/notificationRouting';
 import { normalizeNotification } from '@/utils/notificationAdapter';
 
-/**
- * The two nouns in a bag notification are destinations, and the payloads they
- * are derived from are written by THREE different backend emitters with three
- * different shapes:
- *
- *  - `store.service.notifyBuyerBagItemAdded`      → productId + productName
- *  - `collection-bagging.notifyCollectionBagged`  → collectionId + collectionName
- *                                                   (plus productIds/productNames)
- *  - `custom-orders.notifyBuyerCustomOrderBagged` → sourceType/sourceId + productName
- *
- * These cases are built from those payloads, because the failure mode is silent:
- * `brandId` is stripped by the registry's `stripUnknown` if it is ever removed
- * from the Joi schema, and the brand link would simply stop rendering with
- * nothing to indicate why.
- */
 const bagNotification = (payload: Record<string, unknown>) =>
   normalizeNotification({
     id: 'n1',
@@ -42,11 +27,6 @@ describe('resolveBagNotificationLinks', () => {
     expect(links.brand).toEqual({ to: '/profile/brand-1', label: 'Aso Studio' });
   });
 
-  /*
-    The regression this file exists for. The collection payload carries BOTH a
-    collection name and a product id array; a title picked independently of the
-    link named the collection while opening the first product.
-  */
   it('keeps label and destination describing the same thing for a collection', () => {
     const links = resolveBagNotificationLinks(
       bagNotification({
@@ -84,7 +64,6 @@ describe('resolveBagNotificationLinks', () => {
   });
 
   it('still renders the item when the brand cannot be named', () => {
-    // Rows written before `brandId` was carried in the payload.
     const links = resolveBagNotificationLinks(
       bagNotification({
         productId: 'product-2',

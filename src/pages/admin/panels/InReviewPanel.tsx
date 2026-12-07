@@ -9,12 +9,6 @@ import { generateUserUid } from '@/utils/userUid';
 import FilterDropdown from '@/components/ui/FilterDropdown';
 import useDebounce from '@/hooks/useDebounce';
 
-/**
- * Store Verifications panel for the unified admin Users console (Store Verifications tab).
- *
- * Displays brand store verification requests waiting for admin review, with metrics,
- * search/filter controls, brand logos, copyable UID links, and links to the review workflow.
- */
 
 const RETURN_TO = '/admin/users?tab=in-review';
 
@@ -53,11 +47,6 @@ const formatStatusLabel = (status: string) => {
   return upper.replace(/_/g, ' ') || 'Pending';
 };
 
-/**
- * The column used to render a bare "#1", which reads like an ID rather than a
- * count of how many times this brand has submitted. Spell it out: a first
- * submission and a fourth are very different signals for a reviewer.
- */
 const formatAttemptLabel = (attempt: number) => {
   if (attempt <= 1) return '1st submission';
   if (attempt === 2) return '2nd submission';
@@ -70,15 +59,6 @@ const attemptTone = (attempt: number) =>
     ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
     : 'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300';
 
-/**
- * Whether the brand currently carries a public verified badge.
- *
- * Deliberately NOT the same thing as "verification approved": the badge also
- * requires the store to be open and the owner active
- * (`getBrandVerificationTruth` on the backend). Admins kept approving a brand
- * and then finding no badge on the storefront, with nothing on screen saying
- * why — so the queue names the state instead of leaving it to be inferred.
- */
 const verifiedStateLabel = (status: string) => {
   const upper = String(status || '').toUpperCase();
   if (upper === 'APPROVED') return { label: 'Verified', tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200' };

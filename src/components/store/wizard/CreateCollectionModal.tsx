@@ -24,7 +24,6 @@ interface CreateCollectionModalProps {
   availableProducts: WizardProduct[];
 }
 
-// Collection types
 const COLLECTION_TYPES = [
   { id: 'standard', label: 'Standard Collection', icon: Layers },
   { id: 'seasonal', label: 'Seasonal Drop', icon: Calendar },
@@ -32,10 +31,6 @@ const COLLECTION_TYPES = [
   { id: 'capsule', label: 'Capsule Collection', icon: Box },
 ] as const;
 
-/**
- * Create Collection Modal (Screen 1.7)
- * Modal for creating a new collection with products
- */
 const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
   isOpen,
   onClose,
@@ -50,7 +45,6 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
     onEscape: onClose,
   });
 
-  // Form state
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [coverImage, setCoverImage] = useState<string | null>(null);
@@ -65,7 +59,6 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
   const [featured, setFeatured] = useState(false);
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
 
-  // Filter products by search
   const filteredProducts = useMemo(() => {
     if (!searchQuery) return availableProducts;
     return availableProducts.filter((p) =>
@@ -73,7 +66,6 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
     );
   }, [availableProducts, searchQuery]);
 
-  // Toggle product selection
   const toggleProduct = useCallback((product: WizardProduct) => {
     setSelectedProducts((prev) => {
       const index = prev.findIndex((p) => p.id === product.id);
@@ -84,18 +76,15 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
     });
   }, []);
 
-  // Check if product is selected
   const isSelected = useCallback(
     (productId: string) => selectedProducts.some((p) => p.id === productId),
     [selectedProducts]
   );
 
-  // Remove product from selection
   const removeProduct = useCallback((productId: string) => {
     setSelectedProducts((prev) => prev.filter((p) => p.id !== productId));
   }, []);
 
-  // Handle cover image upload
   const handleImageUpload = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -111,10 +100,8 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
     []
   );
 
-  // Form validation
   const isValid = name.trim() && coverImage;
 
-  // Handle save
   const handleSave = useCallback(() => {
     if (!isValid) return;
 

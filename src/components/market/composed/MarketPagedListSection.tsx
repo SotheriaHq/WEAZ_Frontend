@@ -27,7 +27,6 @@ export interface MarketPagedListSectionProps {
   readonly heading: string;
   readonly headingRef?: RefObject<HTMLHeadingElement | null>;
   readonly list: MarketPagedList<unknown>;
-  /** Facets for the filter panel; the list's own first-page facets when omitted. */
   readonly facets?: MarketFacets | null;
   readonly filters: MarketFilters;
   readonly sort: MarketSort | null;
@@ -35,17 +34,10 @@ export interface MarketPagedListSectionProps {
   readonly context: MarketSignalContext;
   readonly onOpen: MarketCardOpen;
   readonly onTrackSignal: (event: MarketSignalEvent) => void;
-  /** Shown when the unfiltered list is empty. */
   readonly emptyTitle?: string;
-  /** Label for the list's own order when it has one (see `MarketListToolbar`). */
   readonly defaultOrderLabel?: string;
 }
 
-/**
- * One server-ordered, filterable keyset list: notices, toolbar, desktop filter
- * panel, grid and the small-screen filter sheet. The Market home's catalogue
- * and See All both render through it, so they behave the same.
- */
 export function MarketPagedListSection({
   id,
   heading,
@@ -84,14 +76,12 @@ export function MarketPagedListSection({
   );
   const [panelFilters, setPanelFilters] = useDebouncedMarketFilters(filters, commitFilters);
 
-  // A shared link may carry a sort this list cannot offer; drop it once and say so.
   useEffect(() => {
     if (list.errorKind !== 'unsupported-sort' || !sort) return;
     setSortDropped(sort);
     commit({ filters, sort: null });
   }, [list.errorKind, commit, filters, sort]);
 
-  // When the server restarts the list order, bring the shopper back to its top.
   const restartCount = list.restartCount;
   useEffect(() => {
     if (restartCount === 0) return;

@@ -166,8 +166,6 @@ describe('step routing', () => {
       expect(PRODUCT_PUBLISH_FIELD_LABEL[field]).toBeTruthy();
       expect(PRODUCT_PUBLISH_FIELD_ANCHOR[field]).toBeTruthy();
     }
-    // A missing entry would silently drop a blocker from the "still needed"
-    // bar while still disabling the button — the worst of both.
     const everythingMissing = validateProductForPublish({
       title: '',
       description: '',

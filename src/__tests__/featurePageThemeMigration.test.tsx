@@ -28,13 +28,6 @@ const patchStateMock = vi.hoisted(() => ({
   toggleStatus: vi.fn(),
 }));
 
-/**
- * Runway reads the feed through the NAMED `marketApi` export — `getRunwayFeed`
- * for the grid, `getFeedCategories` for the chip row. The old mock supplied
- * only a default export with a `getFeed` method, so `marketApi` was
- * `undefined`, the page threw on its first query, and the error boundary
- * rendered "Something went wrong" in place of everything this file asserts on.
- */
 vi.mock('@/api/MarketApi', () => ({
   marketApi: {
     getRunwayFeed: getFeedMock,
@@ -130,7 +123,6 @@ vi.mock('@/components/ui/TourOverlay', () => ({
   TourOverlay: () => null,
 }));
 
-// Idle-time Market warm-up needs the auth session; not part of theming.
 vi.mock('@/hooks/useMarketSurfacePrefetch', () => ({
   useMarketSurfacePrefetch: () => undefined,
   default: () => undefined,
@@ -163,11 +155,6 @@ const setSystemDark = (matches: boolean) => {
   });
 };
 
-/**
- * The `ui` slice is not optional furniture: Runway reads
- * `state.ui.viewportWidth` to pick masonry vs reels, so a store without it
- * crashes on the first render rather than failing an assertion.
- */
 const createStore = () =>
   configureStore({
     reducer: {
@@ -182,13 +169,6 @@ const createStore = () =>
     },
   });
 
-/**
- * Every page under test needs the same four contexts. They are wrapped here
- * rather than per-case because the pages keep acquiring dependencies — redux,
- * React Query, the media store — and each acquisition silently reddened this
- * file until the whole suite was failing for reasons that had nothing to do
- * with theme tokens, which is what it exists to guard.
- */
 const renderPage = (
   ui: React.ReactNode,
   { initialEntries }: { initialEntries?: string[] } = {},
@@ -237,9 +217,6 @@ describe('feature page theme token migration', () => {
     apiPostMock.mockResolvedValue({ data: { items: [] } });
   });
 
-  // `featured-section` was the old assertion target; Runway no longer renders
-  // FeaturedSection at all. The filter chip row is what it always paints, feed
-  // or no feed, so that is what proves the page rendered rather than erroring.
   it('renders the market feed under ThemeProvider in light mode', async () => {
     renderRunway('light');
 
@@ -267,8 +244,6 @@ describe('feature page theme token migration', () => {
       { initialEntries: ['/profile/collections/create'] },
     );
 
-    // Design creation now opens on the same slot grid as product creation —
-    // the four required views are named on screen with nothing uploaded yet.
     expect(await screen.findByText('Design Details')).toBeInTheDocument();
     expect(screen.getAllByText(/Front/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Back/i).length).toBeGreaterThan(0);
@@ -288,22 +263,6 @@ describe('feature page theme token migration', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
-  /**
-   * SKIPPED, and not to make the suite green: mounting this page under
-   * MemoryRouter never returns, so it takes the whole FILE down with it — no
-   * other case in here can report while it spins.
-   *
-   * Cause: `StoreCollectionCreate`'s draft-restore effect (~line 660) depends on
-   * `searchParams` and calls `setSearchParams` in its body. React Router hands
-   * back a fresh `URLSearchParams` instance on every write, so the dependency
-   * changes even when the query string does not, and the effect re-arms itself
-   * forever. It only surfaced now because the page previously crashed on a
-   * missing QueryClient before any effect could run.
-   *
-   * Whether that loop can also fire in a browser is a real question and needs
-   * its own look — it is a page bug, not a test bug, so it is left visible here
-   * rather than papered over.
-   */
   it.skip('renders the store collection creation page in dark mode', async () => {
     localStorage.setItem('vite-ui-theme', 'dark');
 

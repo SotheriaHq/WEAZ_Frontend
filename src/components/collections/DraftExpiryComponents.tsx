@@ -1,17 +1,6 @@
 import React from 'react';
 import { Clock, AlertTriangle, Trash2, Edit3, ArrowRight } from 'lucide-react';
 
-/**
- * Draft Expiry Warning Components (Item #5 Screens)
- * 
- * Shows warnings for drafts that are approaching expiration.
- * The backend sends notifications at 7 days and 1 day before expiry.
- * 
- * USAGE:
- * - DraftExpiryBanner: Show at top of draft edit page
- * - DraftExpiryListItem: Show in the drafts list view
- * - DraftExpiryNotification: Toast notification format
- */
 
 interface DraftExpiryProps {
   draftId: string;
@@ -47,9 +36,6 @@ const getUrgencyLevel = (expiresAt: Date): 'critical' | 'warning' | 'notice' => 
   return 'notice';
 };
 
-/**
- * Banner component for draft edit page
- */
 export const DraftExpiryBanner: React.FC<DraftExpiryProps> = ({
   draftTitle,
   expiresAt,
@@ -120,9 +106,6 @@ export const DraftExpiryBanner: React.FC<DraftExpiryProps> = ({
   );
 };
 
-/**
- * List item component for drafts list view
- */
 export const DraftExpiryListItem: React.FC<DraftExpiryProps & { mediaCount?: number }> = ({
   draftId,
   draftTitle,
@@ -197,9 +180,6 @@ export const DraftExpiryListItem: React.FC<DraftExpiryProps & { mediaCount?: num
   );
 };
 
-/**
- * Notification toast content
- */
 export const DraftExpiryNotificationContent: React.FC<{
   draftTitle: string;
   expiresAt: Date;
@@ -241,9 +221,6 @@ export const DraftExpiryNotificationContent: React.FC<{
   );
 };
 
-/**
- * Empty state for no expiring drafts
- */
 export const NoDraftsExpiringState: React.FC = () => (
   <div className="text-center py-8">
     <div className="w-12 h-12 mx-auto rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-3">
@@ -258,9 +235,6 @@ export const NoDraftsExpiringState: React.FC = () => (
   </div>
 );
 
-/**
- * Stats summary component for admin/dashboard
- */
 export const DraftExpiryStats: React.FC<{
   total: number;
   expiringSoon: number; // < 7 days

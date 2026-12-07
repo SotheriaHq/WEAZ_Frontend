@@ -5,11 +5,6 @@ import { browserOptsOutOfTracking, openConsentSettings, useConsent } from '@/pri
 
 const describe = (on: boolean) => (on ? 'On' : 'Off');
 
-/**
- * Privacy home: what this browser allows, in plain words, and where to change
- * it. The choices themselves live in the cookie banner, so there is one place
- * that edits them.
- */
 export default function PrivacySettings() {
   const { record, decided } = useConsent();
   const browserOptOut = browserOptsOutOfTracking();

@@ -1,26 +1,15 @@
 import React, { forwardRef } from 'react';
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
-  /** Label text displayed above the textarea */
   label?: string;
-  /** Whether the field is required (shows asterisk) */
   required?: boolean;
-  /** Error message to display below the textarea */
   error?: string;
-  /** Helper text displayed below the textarea */
   helperText?: string;
-  /** Current character count for counter display */
   charCount?: number;
-  /** Maximum character count for counter display */
   maxCharCount?: number;
-  /** Full width */
   fullWidth?: boolean;
 }
 
-/**
- * Reusable Textarea component with theme-aware styling
- * Supports labels, error states, and character counters
- */
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
   (
     {
@@ -38,7 +27,6 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     },
     ref
   ) => {
-    // Base textarea classes - Google-style elevated, soft shadow, scale on focus, no border lighting
     const baseClasses = `
       ${fullWidth ? 'w-full' : ''}
       px-4 py-3 text-sm font-medium

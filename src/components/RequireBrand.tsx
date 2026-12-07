@@ -9,16 +9,6 @@ import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 
 interface RequireBrandProps {
   children?: React.ReactNode;
-  /**
-   * 'store' (default): the account must be able to manage a store right now
-   * (an active membership, or a brand whose store exists).
-   * 'brand': the account must BE a brand (or brand staff), store or not. The
-   * Studio shell uses this: a brand that has just signed up has no store yet,
-   * and store setup itself lives inside Studio — gating Studio on having a
-   * store sent every new brand away with "session expired". Store-dependent
-   * Studio screens are still guarded by RequireStoreSetup, which routes a
-   * brand without a store to setup.
-   */
   access?: 'store' | 'brand';
 }
 
@@ -29,13 +19,6 @@ const RequireBrand: React.FC<RequireBrandProps> = ({ children, access = 'store' 
   const isEmbeddedMobile = embeddedSurface === 'mobile-app';
 
   if (!user) {
-    /*
-      Still restoring the session (cookie refresh + /auth/profile). The Studio
-      WebView often opens on an existing document without a fresh handoff code,
-      so the user arrives a few seconds after first paint. Declaring "no user"
-      before restoration finished posted AUTH_REQUIRED and the app showed
-      "Studio session expired" to a brand that was signed in all along.
-    */
     if (loading) {
       return (
         <div className="flex min-h-[240px] items-center justify-center">
@@ -56,12 +39,9 @@ const RequireBrand: React.FC<RequireBrandProps> = ({ children, access = 'store' 
         </div>
       );
     }
-    // If not logged in, redirect to login
     return <Navigate to="/login" replace />;
   }
 
-  // If persisted user is stale/partial, wait for AuthProvider hydration
-  // to avoid incorrect redirects.
   const allowed = access === 'brand' ? isBrandAccount(user) : hasActiveBrandMembership(user);
   if (!allowed) {
     if (loading && (user.type as any) == null) {

@@ -7,25 +7,10 @@ interface GlassBackdropProps {
   onClick?: () => void;
   children?: React.ReactNode;
   className?: string;
-  /** Use lighter variant for non-modal overlays like sidebars */
   variant?: 'default' | 'light' | 'dark';
   layer?: 'overlay' | 'drawer' | 'modal';
 }
 
-/**
- * GlassBackdrop Component
- * 
- * A unified gradient blur backdrop for modals and overlays.
- * Implements the ARU design system with:
- * - Multi-layer gradient (purple → indigo → blue)
- * - Backdrop blur for glassmorphism effect
- * - Dark overlay for content contrast
- * 
- * @example
- * <GlassBackdrop isVisible={isOpen} onClick={onClose}>
- *   <ModalContent />
- * </GlassBackdrop>
- */
 const GlassBackdrop: React.FC<GlassBackdropProps> = ({
   isVisible,
   onClick,
@@ -81,15 +66,6 @@ const GlassBackdrop: React.FC<GlassBackdropProps> = ({
   );
 };
 
-/**
- * useGlassBackdrop Hook
- * 
- * Returns the CSS classes needed for the glass backdrop effect.
- * Use this when you can't use the GlassBackdrop component directly.
- * 
- * @example
- * const { backdropClasses, gradientClass, blurClass, overlayClass } = useGlassBackdrop();
- */
 export const useGlassBackdrop = (variant: 'default' | 'light' | 'dark' = 'default') => {
   const gradientStyles = {
     default: {
@@ -121,17 +97,9 @@ export const useGlassBackdrop = (variant: 'default' | 'light' | 'dark' = 'defaul
   };
 };
 
-/**
- * Glass Panel Classes
- *
- * Standard Liquid Glass classes for elevated glass panels (modals, drawers, cards)
- */
 export const glassPanelClasses = {
-  /** Light mode panel */
   light: 'wiez-lg-surface wiez-lg-prominent wiez-lg-light',
-  /** Dark mode panel */
   dark: 'wiez-lg-surface wiez-lg-prominent wiez-lg-dark',
-  /** Auto mode (responds to theme) */
   auto: 'wiez-lg-surface wiez-lg-prominent',
 };
 

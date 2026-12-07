@@ -48,7 +48,6 @@ export default function MyReviewsPage() {
   const [deleteReview, setDeleteReview] = useState<ReviewDto | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Cache-first: render the last loaded reviews instantly, revalidate in background.
   const reviewsQuery = useCachedQuery<ReviewDto[]>({
     key: queryKeys.reviews.mine(),
     fetcher: () => reviewApi.getMyReviews({ limit: 50 }).then((response) => response.items),

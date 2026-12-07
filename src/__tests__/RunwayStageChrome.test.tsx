@@ -2,14 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RunwayStageChrome from '@/components/runway/RunwayStageChrome';
 
-/**
- * The rules here are load-bearing, not cosmetic.
- *
- * This pill replaced five controls — wordmark, hamburger, search, bell and
- * avatar — on the one route where chrome sits on a photograph. Two of the
- * things it replaced were the only resting-state signal that something was
- * waiting, so the badge has to survive refactors that treat it as decoration.
- */
 
 const navigate = vi.fn();
 const dispatch = vi.fn();
@@ -35,8 +27,6 @@ describe('RunwayStageChrome', () => {
     unreadCount = 3;
     render(<RunwayStageChrome />);
 
-    // Visible without opening anything — a count you only see after opening a
-    // drawer is not a count, and the bell it replaced did not need a tap.
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(
       screen.getByLabelText('Open menu, 3 unread notifications'),
@@ -57,13 +47,8 @@ describe('RunwayStageChrome', () => {
 
   it('carries the drawn wordmark, and only once', () => {
     render(<RunwayStageChrome />);
-    // On this route the wordmark's usual destination IS this screen, so a link
-    // would be a dead tap target sitting on the photograph.
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
-    // The name is artwork, not bold text — and because the muse stands in for
-    // the "I", the wordmark already contains the mark. A second mark beside it
-    // would draw the figure twice.
     const marks = screen.getAllByRole('img');
     expect(marks).toHaveLength(1);
     expect(marks[0]).toHaveAccessibleName('ARU');
@@ -72,8 +57,6 @@ describe('RunwayStageChrome', () => {
 
   it('does not repeat the active destination', () => {
     render(<RunwayStageChrome />);
-    // The island bar already shows Runway is active; saying it again here is a
-    // second answer to a question nobody asked, laid over the image.
     expect(screen.queryByText(/runway/i)).not.toBeInTheDocument();
   });
 

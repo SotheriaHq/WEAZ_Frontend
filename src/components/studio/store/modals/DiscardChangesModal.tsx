@@ -9,10 +9,6 @@ interface DiscardChangesModalProps {
   message?: string;
 }
 
-/**
- * Premium styled discard changes modal
- * Use instead of browser confirm() for better UX
- */
 const DiscardChangesModal: React.FC<DiscardChangesModalProps> = ({
   isOpen,
   onClose,

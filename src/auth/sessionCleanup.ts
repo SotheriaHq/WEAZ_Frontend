@@ -54,16 +54,6 @@ export const clearWebRealtimeSession = () => {
   disconnectSocket();
 };
 
-/**
- * Everything one account cached, in memory and on disk, minus the credentials.
- *
- * Shared by sign-out and by an account change that arrives WITHOUT a sign-out
- * in this document: the app's Studio WebView is handed an account by code, so
- * when a different brand signs in on the phone, the WebView still holds the
- * previous brand's Studio caches (primed from disk at boot) and its selected
- * brand. Keys carry the user id, so nothing rendered across, but the previous
- * account's data must not stay on the device under the new one.
- */
 export const clearWebPrivateCaches = (client?: QueryClient) => {
   if (client) {
     purgeWebPrivateQueryCache(client);
@@ -89,7 +79,6 @@ export const clearWebPrivateCaches = (client?: QueryClient) => {
   ]);
 };
 
-/** The account stored in this document before a handoff, if any. */
 export const readStoredWebUserId = (): string | null => {
   if (typeof window === 'undefined') return null;
   try {

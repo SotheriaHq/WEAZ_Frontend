@@ -119,8 +119,6 @@ function buildTargetParams(target: BrandLifecycleBreakdownTargetDto | null) {
 }
 
 export default function BrandReviewsDashboardPage() {
-  // Hybrid cache-first dashboard: cached revisits paint instantly; local state
-  // stays the working copy so the report action can update rows optimistically.
   const [dashboard, setDashboard] = useState<BrandLifecycleDashboardDto>(emptyDashboard);
   const [filters, setFilters] = useState<DashboardFilters>({
     status: 'ALL',

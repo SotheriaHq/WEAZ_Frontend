@@ -1,10 +1,4 @@
-/**
- * Filter-driven hashtag suggestions.
- * These are social/search tags only; structured metadata remains the source of
- * truth for category, audience, style, heritage, occasion, fabric, color, and fit.
- */
 export const FILTER_TAG_SUGGESTIONS: Record<string, string[]> = {
-  // Style
   "casual-streetwear": ["street-style", "casual-style", "daily-wear"],
   "formal-corporate": ["office-style", "corporate-style", "work-outfit"],
   "evening-luxury": ["luxury-style", "evening-wear", "statement-piece"],
@@ -16,7 +10,6 @@ export const FILTER_TAG_SUGGESTIONS: Record<string, string[]> = {
   everyday: ["daily-wear", "everyday-style", "easy-style"],
   contemporary: ["modern-fashion", "contemporary-style", "modern-african"],
 
-  // Heritage
   "african-cultural": ["african-fashion", "modern-african", "cultural-style"],
   ankara: ["ankara-fashion", "african-prints", "bold-prints"],
   "aso-ebi": ["aso-ebi", "owambe", "wedding-guest"],
@@ -33,7 +26,6 @@ export const FILTER_TAG_SUGGESTIONS: Record<string, string[]> = {
   "coral-beads-royal-traditional": ["coral-beads", "royal-traditional", "bridal"],
   "afro-modern": ["afro-modern", "modern-african", "afro-fusion"],
 
-  // Occasion
   "office-work": ["office-style", "work-outfit", "corporate-style"],
   wedding: ["wedding-guest", "aso-ebi", "bridal"],
   "owambe-party": ["owambe", "party-wear", "aso-ebi"],
@@ -47,7 +39,6 @@ export const FILTER_TAG_SUGGESTIONS: Record<string, string[]> = {
   "naming-ceremony": ["naming-ceremony", "family-event", "traditional-style"],
   "traditional-ceremony": ["traditional-style", "cultural-style", "aso-ebi"],
 
-  // Fabric
   silk: ["silk-luxury", "premium-fabric", "smooth-finish"],
   cotton: ["cotton-wear", "casual-comfort", "easy-style"],
   linen: ["linen-style", "breathable-fabric", "summer-style"],
@@ -58,7 +49,6 @@ export const FILTER_TAG_SUGGESTIONS: Record<string, string[]> = {
   satin: ["satin-glam", "smooth-finish", "bridal"],
   organza: ["organza-fashion", "sheer-fabric", "formal-style"],
 
-  // Color family
   black: ["black-fashion", "classic-black", "evening-wear"],
   white: ["white-fashion", "clean-style", "bridal"],
   neutral: ["neutral-palette", "minimalist-fashion", "understated"],
@@ -75,7 +65,6 @@ export const FILTER_TAG_SUGGESTIONS: Record<string, string[]> = {
   "earth-tones": ["earth-tones", "natural-colors", "warm-palette"],
   pastels: ["pastel-colors", "soft-tones", "light-hues"],
 
-  // Fit
   slim: ["slim-fit", "tailored", "clean-lines"],
   regular: ["regular-fit", "easy-fit", "daily-wear"],
   loose: ["loose-fit", "relaxed-fit", "comfortable"],
@@ -86,11 +75,6 @@ export const FILTER_TAG_SUGGESTIONS: Record<string, string[]> = {
   relaxed: ["relaxed-fit", "comfortable", "easy-style"],
 };
 
-/**
- * A general starter pool of popular hashtags shown before the creator has
- * picked any filters. Ensures the "Popular hashtags" list is useful even on a
- * fresh database where `/tags/trending` only returns a handful of used tags.
- */
 export const DEFAULT_HASHTAG_SUGGESTIONS: string[] = [
   "streetwear",
   "luxury",

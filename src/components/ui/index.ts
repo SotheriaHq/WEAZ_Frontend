@@ -1,4 +1,3 @@
-// UI Component Library - Reusable primitives
 export { default as Card } from './Card';
 export type { CardProps } from './Card';
 

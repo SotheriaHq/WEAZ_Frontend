@@ -82,7 +82,6 @@ const TagPicker: React.FC<Props> = ({ suggestions, value, onChange, allowCustom 
     if (!validation.valid) return;
     
     if (tagExists(normalized, value)) {
-      // Remove the tag (case-insensitive match)
       onChange(value.filter((x) => normalizeTag(x) !== normalized));
       if (tagError) setTagError(null);
     } else if (value.length < max) {

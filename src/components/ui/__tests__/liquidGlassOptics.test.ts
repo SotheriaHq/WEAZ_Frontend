@@ -39,8 +39,6 @@ describe('Strong Lens spec', () => {
     const o = resolveLensOptics(SHAPES.chip);
     const edge = sampleLens(0, -o.hy + 0.25, o);
     expect(edge).not.toHaveProperty('shade');
-    // The outermost pixel is no brighter than a pixel slightly inside it:
-    // there is no bright outline drawn along the edge.
     const inside = sampleLens(0, -o.hy + 1.5, o);
     expect(edge?.highlight ?? 0).toBeLessThanOrEqual((inside?.highlight ?? 0) + 0.25);
   });
@@ -50,7 +48,6 @@ describe('Strong Lens surface model', () => {
   it.each(Object.entries(SHAPES))('%s: sampling never folds and the rim really refracts', (_, shape) => {
     const o = resolveLensOptics(shape);
     expect(o.maxShift).toBeGreaterThan(2);
-    // Walk inward from the top edge along the vertical centre line.
     const step = 0.25;
     let previous: number | null = null;
     for (let y = -o.hy + step / 2; y <= 0; y += step) {
@@ -68,8 +65,6 @@ describe('Strong Lens surface model', () => {
   });
 
   it('keeps the highlight contour on the control corners (no capsule ring inside a rounded rect)', () => {
-    // Regression (16 Nov 2026): a 12px-corner dialog button showed a capsule-shaped
-    // highlight ring inside its corners because the bezel ran to the half-height.
     const button = resolveLensOptics({ w: 220, h: 48, r: 12 });
     expect(button.bezel).toBeLessThanOrEqual(12);
     expect(button.r2).toBe(12);

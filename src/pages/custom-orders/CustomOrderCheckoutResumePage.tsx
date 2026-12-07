@@ -48,8 +48,6 @@ const CustomOrderCheckoutResumePage: React.FC = () => {
       return;
     }
     if (session.resumePath) {
-      // Validate that resumePath is a relative path before navigating to prevent
-      // open-redirect issues if the stored value is an absolute URL.
       const path = session.resumePath;
       const safePath = typeof path === 'string' && path.startsWith('/') ? path : '/profile?tab=orders';
       navigate(safePath, { replace: true });

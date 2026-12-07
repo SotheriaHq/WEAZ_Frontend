@@ -15,7 +15,6 @@ const CatalogEntityCard: React.FC<CatalogEntityCardProps> = ({
   compact,
   ...props
 }) => {
-  // `impliedStatus` rides along in ...props to whichever branch renders.
   const fallback = fallbackEntityType ?? (collection.isAvailableInStore ? 'COLLECTION' : 'DESIGN');
   const branch = resolveCatalogEntityCardBranch(collection, fallback);
 
@@ -31,9 +30,6 @@ const CatalogEntityCard: React.FC<CatalogEntityCardProps> = ({
   }
 
   if (branch === 'product') {
-    // Product rows should normally render through StoreProductCard/ProductCard. If a legacy
-    // product-shaped row reaches this collection-backed surface, preserve the compatible
-    // collection rendering instead of guessing a product payload shape.
     return (
       <CollectionCard
         {...props}

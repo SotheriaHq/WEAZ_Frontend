@@ -81,7 +81,6 @@ const AdminContentManagementPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | undefined>(undefined);
 
-  // Designs-specific filters
   const [designVisibility, setDesignVisibility] = useState<'' | 'PUBLIC' | 'PRIVATE'>('');
   const [designStatus, setDesignStatus] = useState<'' | 'PUBLISHED' | 'ARCHIVED' | 'DRAFT'>('');
   const [designSortBy, setDesignSortBy] = useState<'' | 'recent' | 'oldest' | 'views' | 'orders'>('');

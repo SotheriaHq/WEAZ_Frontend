@@ -9,7 +9,6 @@ import { withDiscoveryAttribution } from '@/services/discoveryAttribution';
 
 const CART_READ_TTL_MS = 30 * 1000;
 
-// Types
 export interface ProductBrand {
   id: string;
   name: string;
@@ -123,11 +122,8 @@ const normalizeCartPayload = (payload: Partial<CartState> | null | undefined): C
   };
 };
 
-// Helper: unwrap NestJS TransformInterceptor response wrapper
-// The interceptor wraps responses as { statusCode, message, data: actualPayload }
 const unwrapResponse = (responseData: any) => responseData?.data ?? responseData;
 
-// Async thunks
 export const fetchCart = createAsyncThunk<
   CartState,
   FetchCartArgs,
@@ -314,7 +310,6 @@ export const cartSlice = createSlice({
     resetCartState: () => initialState,
   },
   extraReducers: (builder) => {
-    // Fetch cart
     builder
       .addCase(fetchCart.pending, (state, action) => {
         const force = action.meta.arg?.force === true;
@@ -365,7 +360,6 @@ export const cartSlice = createSlice({
         state.error = action.payload as string;
       });
 
-    // Add to cart
     builder
       .addCase(addToCart.pending, (state) => {
         state.isLoading = true;
@@ -387,7 +381,6 @@ export const cartSlice = createSlice({
         state.error = action.payload as string;
       });
 
-    // Update cart item
     builder
       .addCase(updateCartItem.pending, (state) => {
         state.error = null;
@@ -404,7 +397,6 @@ export const cartSlice = createSlice({
         state.error = action.payload as string;
       });
 
-    // Remove from cart
     builder
       .addCase(removeFromCart.pending, (state) => {
         state.error = null;
@@ -421,7 +413,6 @@ export const cartSlice = createSlice({
         state.error = action.payload as string;
       });
 
-    // Clear cart
     builder
       .addCase(clearCart.fulfilled, (state) => {
         state.items = [];
@@ -456,7 +447,6 @@ export const {
   resetCartState,
 } = cartSlice.actions;
 
-// Selectors
 export const selectCartItems = (state: { cart: CartState }) => state.cart.items;
 export const selectCartItemCount = (state: { cart: CartState }) => state.cart.itemCount;
 export const selectCartTotalQuantity = (state: { cart: CartState }) => state.cart.totalQuantity;

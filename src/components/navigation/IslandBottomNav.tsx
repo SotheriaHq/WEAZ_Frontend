@@ -15,7 +15,6 @@ export type IslandBottomNavItem = {
   icon?: React.ReactNode;
   active?: boolean;
   disabled?: boolean;
-  /** Unread count rendered as a dot-badge over the icon. 0 hides it. */
   badge?: number;
 };
 
@@ -32,19 +31,6 @@ export const ISLAND_BOTTOM_NAV_MOBILE_CLEARANCE_CLASS =
 export const ISLAND_BOTTOM_NAV_CLEARANCE_CLASS =
   `${ISLAND_BOTTOM_NAV_MOBILE_CLEARANCE_CLASS} lg:pb-8`;
 
-/**
- * Lets a full-screen view suppress the island for as long as it is mounted.
- *
- * An open message thread owns the bottom of the screen: the composer, the
- * attachment control and the quick replies all live there, and a floating pill
- * on top of them means every send is a near-miss. The native app already hides
- * its island on a thread; the web island had no way to be told.
- *
- * Reference-counted, because more than one view can legitimately ask at once
- * (a thread behind a media viewer) and the LAST one to unmount must be the one
- * that restores it — a plain boolean would let the first unmount bring the
- * island back underneath the view still covering the screen.
- */
 type IslandSuppressionListener = (suppressed: boolean) => void;
 
 let islandSuppressionCount = 0;
@@ -80,7 +66,6 @@ export const useIslandBottomNavSuppressed = (): boolean => {
   return suppressed;
 };
 
-/** Mount-scoped helper: hides the island while `active` is true. */
 export const useSuppressIslandBottomNav = (active: boolean): void => {
   useEffect(() => {
     if (!active) return;
@@ -88,36 +73,10 @@ export const useSuppressIslandBottomNav = (active: boolean): void => {
   }, [active]);
 };
 
-/**
- * The island renders below `lg`. Above it, the rail takes over.
- *
- * Exported so a page that has to leave room for the island can ask the same
- * question the island itself answers, instead of guessing a breakpoint. Getting
- * this wrong is not cosmetic: reserving island space on a viewport that has no
- * island is dead space at the bottom of a full-height screen, and on a tablet
- * that dead space is what pushed the conversation up under the navbar.
- */
 export const ISLAND_BOTTOM_NAV_BREAKPOINT_PX = 1024;
 
-/** Height of the pill (h-14) plus its bottom offset and a little breathing room. */
 export const ISLAND_BOTTOM_NAV_RESERVED_PX = 84;
 
-/**
- * Declares that this view sizes itself to the viewport and scrolls internally.
- *
- * The app shell adds `min-h-screen` plus bottom clearance for the island to
- * every page, which is right for a document that scrolls and wrong for a screen
- * that must not. A messages view measures itself to fill exactly what is left
- * below the navbar; the shell's clearance was then added UNDER it, so the
- * document was always ~96px taller than the viewport. Scrolling that overflow
- * is what slid the conversation header up under the fixed navbar and left a
- * band of empty space at the bottom — on an iPad, where there is no island at
- * all, that space was reserved for a control that never renders.
- *
- * Reference-counted for the same reason the island suppression is: nested or
- * overlapping full-screen views must not have the first one to unmount hand the
- * padding back while another is still on screen.
- */
 type ViewportLockListener = (locked: boolean) => void;
 
 let viewportLockCount = 0;
@@ -153,7 +112,6 @@ export const useShellViewportLocked = (): boolean => {
   return locked;
 };
 
-/** Mount-scoped helper: locks the shell to the viewport while `active`. */
 export const useLockShellViewport = (active: boolean): void => {
   useEffect(() => {
     if (!active) return;
@@ -161,45 +119,11 @@ export const useLockShellViewport = (active: boolean): void => {
   }, [active]);
 };
 
-/**
- * Every chip is on screen, or it is in the More sheet. Nothing is half-visible.
- *
- * The strip used to be `overflow-x-auto` with `min-w-[64px]` chips, which meant
- * the dock silently became a scroller the moment the items stopped fitting: the
- * main dock's last item (Profile) and the Studio dock's last three sat past the
- * right edge with no affordance saying so. A nav you have to discover by
- * swiping is a nav whose last entry does not exist.
- *
- * So the row no longer scrolls. Chips divide the width evenly, and anything
- * that cannot get a fair share moves into a sheet behind one More chip — which
- * is a thing you can see, unlike content parked off-screen.
- */
 
-/**
- * The narrowest a chip may get before it stops being readable.
- *
- * A 17px glyph over a 10px label needs roughly this much to render the label
- * as a word rather than two letters and an ellipsis. It is the ONLY number in
- * the fitting maths — how many chips the dock shows is measured, never
- * declared, because neither input is fixed: the item list is built at render
- * time (setup locks, role, unread state, `DESKTOP_ONLY_ITEM_KEYS`) and the
- * width is whatever the device and the `maxWidthClassName` cap agree on. A
- * hard-coded "show five" is wrong in both directions — it hides items that fit
- * on a 430px phone and squeezes five illegible chips onto a 320px one.
- */
 const MIN_ITEM_WIDTH_PX = 58;
 
-/** `gap-1` on the row, in px — part of the same fitting maths. */
 const ITEM_GAP_PX = 4;
 
-/**
- * Movement past this is not a tap.
- *
- * Comfortably under the platform slop (~10px). A steady finger still counts
- * as a press. A finger that travels — scrolling the page, or sweeping the
- * dock looking for another section — must not activate the chip it started on.
- * Mobile browsers still synthesize a `click` after that movement.
- */
 export const ISLAND_PRESS_SLOP_PX = 8;
 
 export const islandPointerMovedPastSlop = (
@@ -211,32 +135,9 @@ export const islandPointerMovedPastSlop = (
   Math.abs(x - originX) > ISLAND_PRESS_SLOP_PX ||
   Math.abs(y - originY) > ISLAND_PRESS_SLOP_PX;
 
-/**
- * The most chips the row will ever show, however much width there is.
- *
- * Width is not the only constraint, and on the wide end it stops being the
- * binding one. The Studio dock is nine sections and grows with the product; a
- * 560px strip can fit eight 64px chips, and eight chips is a wall of targets a
- * thumb cannot pick from at a glance — the reader ends up reading the dock
- * instead of using it. Past six, an extra chip costs more in scanning than the
- * tap it saves, so the surplus goes to the More sheet where the items get full
- * labels and full-width rows.
- *
- * So the fit is `min(what fits, this)`: measurement sets the ceiling on small
- * screens, this sets it on large ones, and the dock never grows into a menu bar.
- */
 const MAX_ITEM_SLOTS = 6;
 
-/**
- * How many chips a row of `rowWidth` can show, given `itemCount` to place.
- *
- * Pure and exported so the fit can be asserted at the widths that actually
- * matter (320, 360, 430, 560) without mounting anything and guessing at
- * `clientWidth` in jsdom, where every element measures 0.
- */
 export const resolveIslandCapacity = (rowWidth: number, itemCount: number): number => {
-  // Before the first measurement, assume everything fits (up to the slot cap).
-  // The layout effect corrects it pre-paint, so this is never a visible state.
   if (rowWidth <= 0) return Math.min(itemCount, MAX_ITEM_SLOTS);
   const fits = Math.floor(
     (rowWidth + ITEM_GAP_PX) / (MIN_ITEM_WIDTH_PX + ITEM_GAP_PX),
@@ -244,15 +145,6 @@ export const resolveIslandCapacity = (rowWidth: number, itemCount: number): numb
   return Math.max(1, Math.min(fits, MAX_ITEM_SLOTS));
 };
 
-/**
- * Split the dock into what is shown and what the More sheet holds.
- *
- * The selected item is PROMOTED into the visible row when it would otherwise
- * fall into the sheet. A dock whose highlight is hidden behind a menu tells the
- * reader nothing about where they are, which is the dock's whole job — so
- * Analytics or Finance, once open, takes the last visible slot and the item it
- * displaced moves into the sheet.
- */
 export const splitIslandItems = (
   items: IslandBottomNavItem[],
   capacity: number,
@@ -262,7 +154,6 @@ export const splitIslandItems = (
     return { visibleItems: items, overflowItems: [] };
   }
 
-  // One of the slots the row can fit has to be the More chip itself.
   const visibleCount = Math.max(1, capacity - 1);
   const head = items.slice(0, visibleCount);
   const tail = items.slice(visibleCount);
@@ -278,10 +169,6 @@ export const splitIslandItems = (
   const demoted = head[head.length - 1];
   return {
     visibleItems: [...head.slice(0, -1), promoted],
-    // The demoted item goes to the FRONT of the sheet, not into the hole the
-    // promoted one left. Both lists then still read in the order the caller
-    // declared, so an item never appears to jump its neighbours just because
-    // something further down happens to be open.
     overflowItems: [
       demoted,
       ...tail.slice(0, selectedInTail),
@@ -292,40 +179,15 @@ export const splitIslandItems = (
 
 const ITEM_BASE_CLASS =
   'flex h-11 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10px] font-semibold leading-none ' +
-  // The browser's own tap highlight is the third indicator nobody asked for: a
-  // translucent rectangle painted over a pill-shaped button, on top of the
-  // press feedback and the active state this component already draws.
   '[-webkit-tap-highlight-color:transparent] touch-manipulation select-none ' +
-  // A press reads as a press, not as a second background. The colour change is
-  // already carried by the optimistic active state below.
   'transition-[background-color,color,box-shadow,transform] duration-150 motion-safe:active:scale-[0.94]';
 
-/**
- * The one active treatment: frosted purple.
- *
- * Three overlays used to land on a pressed chip at once — the sticky `:hover`
- * grey (mobile browsers latch `:hover` on tap and never release it), the tap
- * highlight rectangle, and the selected background. `hover:` is now fenced
- * behind `(hover: hover)` so a finger can never trigger it, the highlight is
- * off, and this is what is left.
- */
-// The selected item no longer draws its own pill (that read as the selection
-// jumping). One shared `IslandGlide` droplet slides under it instead; the item
-// keeps only the active ink.
 const ITEM_SELECTED_CLASS = 'text-[color:var(--wiez-lg-active-text)]';
 
 const MORE_GLIDE_KEY = '__island_more__';
 
 type GlideFrame = { x: number; y: number; w: number; h: number };
 
-/**
- * The island's active indicator: ONE brand-tinted Strong Lens droplet that
- * glides to the pressed/active item (it follows `optimisticActiveKey`, which is
- * set at pointer-down) with a slightly springy transform/width transition.
- * Nested inside the island glass it cannot refract the page, so it carries the
- * Strong Lens material map instead: system colour inside, glass highlights on
- * top.
- */
 function IslandGlide({
   targetKey,
   itemRefs,
@@ -410,19 +272,6 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
     }
   }, [itemMatchesLocation, items, optimisticActiveKey]);
 
-  /**
-   * Press-time feedback that a drag can take back.
-   *
-   * Touch-down lights the chip immediately. The row itself does not scroll —
-   * anything that does not fit is in More — but a finger still starts on a
-   * chip when the reader is scrolling the page, or sweeping the dock because
-   * the section they want is not in view. That sweep is not a choice.
-   *
-   * Withdrawing the highlight is not enough. Mobile browsers fire `click`
-   * after a short drag, and that click was opening the chip under the finger.
-   * A move past the slop, or the browser cancelling the pointer, suppresses
-   * that click. A still finger still selects on click.
-   */
   const pendingPressRef = useRef<{ key: string; x: number; y: number } | null>(null);
   const pressMovedPastSlopRef = useRef(false);
 
@@ -459,14 +308,6 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
     [withdrawCandidate],
   );
 
-  /**
-   * How many chips actually fit, measured from the rendered row.
-   *
-   * `useLayoutEffect` rather than `useEffect`: the measurement lands before the
-   * browser paints, so the corrected row is the first thing drawn instead of a
-   * frame of squeezed chips. A `ResizeObserver` keeps it true through rotation,
-   * a resized window, and the `maxWidthClassName` cap changing between docks.
-   */
   const rowRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef(new Map<string, HTMLButtonElement>());
   const [rowWidth, setRowWidth] = useState(0);
@@ -502,8 +343,6 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
     0,
   );
 
-  // Route changes are what close the sheet; a tab that is already open closes
-  // it too, because the tap still means "I am done here".
   useEffect(() => {
     setMoreOpen(false);
   }, [currentLocation]);
@@ -521,8 +360,6 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
     return null;
   }
 
-  // A full-screen view that owns the bottom of the screen (an open message
-  // thread) has asked for the island to stand down.
   if (islandSuppressed) return null;
 
   const isItemSelected = (item: IslandBottomNavItem) =>
@@ -539,8 +376,6 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
     }
     pendingPressRef.current = null;
     setMoreOpen(false);
-    // Re-tapping the current tab must not stack another history entry
-    // (mobile back-button pollution).
     if (itemMatchesLocation(item)) return;
     setOptimisticActiveKey(item.key);
     onSelect(item);
@@ -570,9 +405,6 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
             id="island-more-sheet"
             data-lg-lens="off"
             className={clsx(
-              // `max-h` + scroll so a dock that grows past what the screen can
-              // show above the pill stays reachable rather than running off the
-              // top of the viewport. Keep frosted material even for a single overflow item.
               'wiez-lg-surface wiez-lg-prominent island-dock-pill pointer-events-auto mb-2 max-h-[55dvh] w-[calc(100vw-32px)] overflow-y-auto scrollbar-hide rounded-3xl p-1.5 motion-safe:animate-slide-up-fade',
               maxWidthClassName,
             )}
@@ -646,9 +478,6 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
                   }}
                   type="button"
                   disabled={item.disabled}
-                  // Pointer events only: they cover mouse and touch, and the old
-                  // trio (pointerdown + mousedown + touchstart) fired the same
-                  // handler up to three times for one press.
                   onPointerDown={item.disabled ? undefined : (event) => beginPress(item, event)}
                   onClick={item.disabled ? undefined : () => chooseItem(item)}
                   aria-current={isSelected ? 'page' : undefined}

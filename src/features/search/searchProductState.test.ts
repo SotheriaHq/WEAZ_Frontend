@@ -14,7 +14,6 @@ vi.mock('@/api/SearchApi', () => ({ default: { search: (...args: Parameters<type
 
 const { default: useSearch } = await import('@/hooks/useSearch');
 
-/** Garment types travel by category-type id. */
 const GOWN_TYPE_ID = '3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607';
 
 describe('product search refinements in the URL', () => {

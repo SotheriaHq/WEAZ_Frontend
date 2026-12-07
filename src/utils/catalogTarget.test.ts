@@ -55,9 +55,6 @@ describe('catalogTarget', () => {
   });
 
   it('strips the mapper breadcrumb out of a /saved request body', () => {
-    // The backend validates this body with `forbidNonWhitelisted: true`, so an
-    // extra property is a 400 rather than a field the server ignores. Clipping
-    // a design sent `legacyCollectionId` and got exactly that.
     const request = toSavedItemRequest(
       mapCatalogTargetForLegacyApi({
         targetType: 'DESIGN',

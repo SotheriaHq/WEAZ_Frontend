@@ -8,26 +8,14 @@ import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { bagIconDef } from '@/components/icons/definitions/bag';
 
 interface AuthRequiredPromptProps {
-  /** Whether the prompt is visible */
   isOpen: boolean;
-  /** Close handler */
   onClose: () => void;
-  /** Title override */
   title?: string;
-  /** Description override */
   description?: string;
-  /** Feature that requires auth */
   feature?: 'cart' | 'wishlist' | 'checkout' | 'profile' | 'default';
-  /** Optional close behavior for login/signup navigation when the pending action must persist. */
   onAuthNavigate?: () => void;
 }
 
-/**
- * AuthRequiredPrompt - Beautiful authentication prompt modal
- * 
- * Shows when unauthenticated users try to access protected features.
- * Design: Glassmorphism with animated gradients and engaging copy.
- */
 const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
   isOpen,
   onClose,
@@ -45,7 +33,6 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
     onEscape: onClose,
   });
 
-  // Feature-specific content
   const featureContent: Record<string, { icon: React.ReactNode; title: string; description: string; emoji: string }> = {
     cart: {
       icon: <AruIconGlyph def={bagIconDef} size={32} active />,

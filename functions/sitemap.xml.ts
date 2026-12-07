@@ -1,17 +1,11 @@
 import { fetchWithTimeout, resolveApiBaseUrl } from './seo-shared';
 
-/**
- * Sitemap proxy. On upstream failure we return 503 + Retry-After rather
- * than an empty urlset: crawlers keep their previously fetched sitemap on
- * a 5xx, whereas a cached EMPTY sitemap would hint every URL disappeared.
- */
 export const onRequest: PagesFunction = async (context) => {
   try {
     const apiBase = resolveApiBaseUrl(context.env as Record<string, string>);
     const response = await fetchWithTimeout(
       `${apiBase}/public/seo/sitemap.xml`,
       { headers: { Accept: 'application/xml' } },
-      // Sitemap generation walks four tables; give it more headroom.
       10_000,
     );
 

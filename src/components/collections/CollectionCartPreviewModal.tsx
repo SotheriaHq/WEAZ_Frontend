@@ -14,24 +14,6 @@ import { Select } from '@/components/ui/Select';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import ImageWithFallback from '@/components/ImageWithFallback';
 
-/**
- * Collection Cart Preview Modal (Item #3 Frontend)
- * 
- * Shows which items from a collection can/cannot be added to bag.
- * Allows users to review availability before bulk-adding to bag.
- * 
- * USAGE:
- * const { data } = useQuery(['cart-preview', collectionId], () => 
- *   collectionsApi.getCartPreview(collectionId)
- * );
- * <CollectionCartPreviewModal
- *   isOpen={showPreview}
- *   collection={{ id: '...', title: '...' }}
- *   previewData={data}
- *   onAddToCart={(selectedProducts) => handleAddToCart(selectedProducts)}
- *   onClose={() => setShowPreview(false)}
- * />
- */
 
 interface ProductVariant {
   size?: string;
@@ -521,7 +503,6 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
     return models;
   }, [previewProducts]);
 
-  // Initialize selection with all available products
   React.useEffect(() => {
     if (previewData) {
       const availableProducts = previewProducts

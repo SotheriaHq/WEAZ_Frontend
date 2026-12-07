@@ -1,9 +1,5 @@
 import React from 'react';
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// COMING SOON MODAL
-// Displayed for bulk operations and features not yet implemented
-// ═══════════════════════════════════════════════════════════════════════════════
 
 interface ComingSoonModalProps {
   isOpen: boolean;

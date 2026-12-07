@@ -16,7 +16,6 @@ export interface EntityQrModalProps {
   downloadFileName: string;
   logoUrl?: string | null;
   logoFileId?: string | null;
-  /** Username to embed visually in the QR code */
   username?: string | null;
 }
 

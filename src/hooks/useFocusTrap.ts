@@ -36,7 +36,6 @@ export function useFocusTrap(opts: {
       (first ?? container).focus?.();
     };
 
-    // Focus after paint so portal content is present.
     queueMicrotask(focusInitial);
 
     const onKeyDown = (e: KeyboardEvent) => {

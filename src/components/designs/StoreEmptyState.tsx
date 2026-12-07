@@ -132,10 +132,6 @@ const EMPTY_STATES: Record<EmptyStateType, {
   },
 };
 
-/**
- * Reusable empty state component for store-related pages
- * Provides consistent messaging and visual design across the store experience
- */
 const StoreEmptyState: React.FC<StoreEmptyStateProps> = ({
   type,
   brandName,
@@ -146,7 +142,6 @@ const StoreEmptyState: React.FC<StoreEmptyStateProps> = ({
   const navigate = useNavigate();
   const state = EMPTY_STATES[type];
 
-  // Customize for owner view
   const getContent = () => {
     if (type === 'no-products' && isOwner) {
       return {
@@ -187,7 +182,6 @@ const StoreEmptyState: React.FC<StoreEmptyStateProps> = ({
       return;
     }
 
-    // Default actions
     switch (type) {
       case 'no-results':
         onClearFilters?.();

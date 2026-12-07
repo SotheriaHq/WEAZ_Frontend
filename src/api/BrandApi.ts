@@ -29,21 +29,12 @@ import { prepareImageForUpload } from './UploadApi';
 export type DraftCollectionDto = CollectionDto & { pendingCategoryName?: string };
 export type DraftCollectionPage = { items: DraftCollectionDto[]; nextCursor: string | null };
 
-/**
- * What `requestPayout` returns instead of a payout.
- *
- * A session alone cannot move money off the platform: the request is
- * validated, a time-limited code is emailed to the account, and the payout is
- * created only when that code comes back.
- */
 export interface PayoutChallenge {
   challengeRequired: true;
-  /** What the code authorises. The server will not accept any other figure. */
   amount: number;
   expiresInSeconds: number;
   maxAttempts: number;
   resendAfterSeconds: number;
-  /** Masked, e.g. `br***@example.com` — enough to recognise the inbox. */
   emailHint: string;
   message: string;
 }
@@ -54,7 +45,6 @@ export interface UpdateBrandProfilePayload {
   brandCountry?: string;
   brandState?: string;
   brandCity?: string;
-  /** Exact street address. '' clears it; `undefined` leaves it untouched. */
   brandStreetAddress?: string;
   brandTags?: string[];
   socialInstagram?: string;
@@ -152,12 +142,6 @@ type SignedUrlResolveOptions = {
   forceRefresh?: boolean;
 };
 
-// ── Public-URL micro-batching ────────────────────────────────────────────
-// A screen full of cards resolves many fileIds in the same tick; instead of
-// one API round trip PER image (~300-400ms each before the image download can
-// even start), collect ids for a short window and resolve them in ONE
-// POST /uploads/public-urls call. Falls back to the per-id endpoint when the
-// batch endpoint is unavailable (older deployed API).
 const PUBLIC_URL_BATCH_WINDOW_MS = 25;
 const PUBLIC_URL_BATCH_MAX = 50;
 const PUBLIC_URL_BATCH_FAILED = Symbol('public-url-batch-failed');
@@ -199,7 +183,6 @@ const flushPublicUrlBatch = async () => {
         ? (error as { response?: { status?: number } }).response?.status
         : undefined;
     if (status === 404 || status === 405) {
-      // Older API without the batch endpoint — stop batching this session.
       publicUrlBatchEndpointUnavailable = true;
     }
     queue.forEach((entry) => entry.resolve(PUBLIC_URL_BATCH_FAILED));
@@ -332,8 +315,6 @@ export type BrandPatchHistoryItem = {
   createdAt: string;
 };
 
-// Brand Profile API
-// In‑memory cache for categories to improve perceived reliability and reduce re-fetch churn
 const categoriesCache: {
   items: CategoryOption[];
   lastFetched: number;
@@ -426,7 +407,6 @@ const mapRatingDistribution = (
 
 export const brandApi = {
   async getCategories(force = false): Promise<CategoryOption[]> {
-    // Serve cached categories if fresh and not forcing a reload
     if (!force && categoriesCache.items.length && Date.now() - categoriesCache.lastFetched < CATEGORIES_TTL_MS) {
       return categoriesCache.items;
     }
@@ -486,7 +466,6 @@ export const brandApi = {
     } catch (e: any) {
       const isNetworkError = !e?.response;
       console.error('Error fetching categories', e);
-      // If we have a stale cache, surface it rather than returning empty so UI remains populated
       if (categoriesCache.items.length) {
         return categoriesCache.items;
       }
@@ -649,10 +628,6 @@ export const brandApi = {
     );
   },
 
-  /**
-   * Fetch all active categories with their sub-categories from the public endpoint.
-   * Falls back to the existing getCategories() if the public endpoint is unavailable.
-   */
   async getCategoriesWithSubCategories(force = false): Promise<CategoryOption[]> {
     if (!force && categoriesCache.items.length && Date.now() - categoriesCache.lastFetched < CATEGORIES_TTL_MS) {
       return categoriesCache.items;
@@ -683,16 +658,11 @@ export const brandApi = {
       const fallback = await this.getCategories(force);
       return fallback.length > 0 ? fallback : categoriesCache.items;
     } catch {
-      // Fall back to existing endpoint
       const fallback = await this.getCategories(force);
       return fallback.length > 0 ? fallback : categoriesCache.items;
     }
   },
 
-  /**
-   * Fetch all active filter dimensions with values.
-   * Used by creation forms to populate filter selectors.
-   */
   async getFilterDimensions(): Promise<FilterDimensionOption[]> {
     const response = await apiClient.get('/categories/filters');
     const payload = response?.data;
@@ -773,7 +743,6 @@ export const brandApi = {
     return res.data?.data ?? res.data;
   },
 
-  // Request access to a private collection
   async requestPrivateAccess(collectionId: string): Promise<{ state: 'PENDING' | 'APPROVED'; cooldownActive?: boolean; nextAllowedAt?: string } | null> {
     try {
       const response = await apiClient.post(`/collections/${collectionId}/access-requests`);
@@ -785,7 +754,6 @@ export const brandApi = {
     }
   },
 
-  // Viewer access states for a brand's private collections
   async getBrandPrivateStates(brandId: string): Promise<Array<{ collectionId: string; title: string; coverUrl?: string | null; coverFileId?: string | null; itemCount?: number; state: 'APPROVED' | 'PENDING' | 'REVOKED' | 'NONE' }>> {
     try {
       const response = await apiClient.get(`/brands/${brandId}/private-access/my-states`);
@@ -805,11 +773,7 @@ export const brandApi = {
     }
   },
 
-  // ===================== User-scoped Private Access Management =====================
 
-  /**
-   * List all access requests sent by the current user
-   */
   async listMyAccessRequests(args?: {
     status?: 'pending' | 'approved' | 'rejected';
     page?: number;
@@ -849,9 +813,6 @@ export const brandApi = {
     };
   },
 
-  /**
-   * List all granted accesses for the current user
-   */
   async listMyGrantedAccesses(args?: {
     page?: number;
     pageSize?: number;
@@ -887,23 +848,16 @@ export const brandApi = {
     };
   },
 
-  /**
-   * Cancel a pending access request
-   */
   async cancelAccessRequest(requestId: string) {
     const res = await apiClient.patch(`/users/me/private-access/requests/${requestId}/cancel`);
     return res.data?.data ?? res.data;
   },
 
-  /**
-   * Revoke own access to a private collection
-   */
   async revokeMyAccess(accessId: string) {
     const res = await apiClient.patch(`/users/me/private-access/granted/${accessId}/revoke`);
     return res.data?.data ?? res.data;
   },
 
-  // Fetch brand profile details
   async getBrandProfile(brandId: string, opts?: CollectionReadOptions): Promise<BrandProfileDto | null> {
     try {
       const cacheKey = String(brandId ?? '').trim();
@@ -964,7 +918,6 @@ export const brandApi = {
     brandProfilePending.clear();
   },
 
-  // Update brand profile
   async updateBrandProfile(brandId: string, data: UpdateBrandProfilePayload): Promise<AuthUserDto | null> {
     try {
       const response = await apiClient.patch(`/brands/${brandId}`, data);
@@ -977,7 +930,6 @@ export const brandApi = {
     }
   },
 
-  // Fetch collections
   async getCollections(
     ownerId: string,
     opts?: {
@@ -1040,7 +992,6 @@ export const brandApi = {
         );
       const data = unwrapApiResponse<{ items: unknown[]; hasNextPage: boolean; endCursor?: string }>(response.data);
 
-      // Transform backend data to frontend format
       const items = Array.isArray(data?.items) ? data.items : [];
       const mapped = items.map((item: unknown) => {
         const backendItem = item as Record<string, unknown>;
@@ -1136,7 +1087,6 @@ export const brandApi = {
             : typeof countObj?.products === 'number'
               ? countObj.products
               : productLinks.length;
-        // Aggregate total threads/comments: include media-level counts if available
         const baseThreads = (backendItem as any)?.threadsCount as number | undefined;
         const baseComments = (backendItem as any)?.commentsCount as number | undefined;
         const mediaThreadsSum = Array.isArray(medias) ? medias.reduce((sum, m) => sum + (m?.threadsCount || 0), 0) : 0;
@@ -1188,7 +1138,6 @@ export const brandApi = {
           title: (backendItem.title as string) || '',
           description: (backendItem.description as string) || '',
           ownerId: backendItem.ownerId as string,
-          // Public/private derives from Collection.visibility, not publish status
           isPublic: visibility === 'PUBLIC',
           visibility,
           type: (backendItem as any).type as any,
@@ -1219,7 +1168,6 @@ export const brandApi = {
           commentsCount: totalComments,
           minPrice: (backendItem.minPrice as number) || 0,
           maxPrice: (backendItem.maxPrice as number) || 0,
-          // Include sale fields so profile cards reflect active sales
           saleMinPrice: (backendItem as any)?.saleMinPrice ?? null,
           saleMaxPrice: (backendItem as any)?.saleMaxPrice ?? null,
           saleStartAt: (backendItem as any)?.saleStartAt ?? null,
@@ -1292,7 +1240,6 @@ export const brandApi = {
     }
   },
 
-  // Fetch draft collections (PHASE 6)
   async getMyDraftCollectionsPage(options: { cursor?: string; limit?: number; signal?: AbortSignal; expectedIdentity?: string } = {}): Promise<DraftCollectionPage> {
     const parseDraftItems = (payload: any): any[] => {
       const items = Array.isArray(payload)
@@ -1372,7 +1319,6 @@ export const brandApi = {
           brandLogo: '',
           brandLogoFileId: undefined,
           tags: [],
-          // Extra fields for drafts
           pendingCategoryName: item.pendingCategoryName,
           draftReason: item.draftReason,
         };
@@ -1393,8 +1339,6 @@ export const brandApi = {
       nextCursor: typeof payload?.nextCursor === 'string' ? payload.nextCursor : null };
   },
 
-  /** The catalogue's existing flat cache/optimistic-update contract remains
-   * intact; every network response still uses the bounded canonical page API. */
   async getMyDraftCollections(options: { signal?: AbortSignal } = {}): Promise<CollectionDto[]> {
     const expectedIdentity = securityIdentityFromToken(getStoredAccessToken(), atob);
     if (!expectedIdentity) throw new SecurityVerificationCancelled();
@@ -1413,7 +1357,6 @@ export const brandApi = {
     return [...items.values()];
   },
 
-  // Create collection
   async createCollection(data: { name: string; description?: string; isPublic?: boolean; categoryId?: string; subCategoryId?: string; categoryTypeId?: string; type?: 'MALE' | 'FEMALE' | 'EVERYBODY' }): Promise<CollectionDto | null> {
     try {
       const visibility = data.isPublic === false ? 'PRIVATE' : 'PUBLIC';
@@ -1458,10 +1401,6 @@ export const brandApi = {
     }
   },
 
-  // =====================
-  // Stores (basic CRUD)
-  // Frontend helpers for managing brand stores. Backend endpoints may vary.
-  // =====================
   async getStores(brandId?: string): Promise<any[]> {
     try {
       const url = brandId ? `/stores?brandId=${encodeURIComponent(brandId)}` : `/stores`;
@@ -1506,7 +1445,6 @@ export const brandApi = {
     }
   },
 
-  // Update collection
   async updateCollection(
     collectionId: string,
     data: Partial<CollectionDto>,
@@ -1523,7 +1461,6 @@ export const brandApi = {
     }
   },
 
-  // Delete collection
   async deleteCollection(
     collectionId: string,
     opts?: { scope?: CollectionScope },
@@ -1613,7 +1550,6 @@ export const brandApi = {
       return null;
     }
   },
-  // Delete a single item (media) from a collection
   async deleteCollectionItem(collectionId: string, itemId: string): Promise<boolean> {
     try {
       await apiClient.delete(`/collections/${collectionId}/items/${itemId}`);
@@ -1625,7 +1561,6 @@ export const brandApi = {
     }
   },
 
-  // Fetch reviews
   async getReviews(brandId: string): Promise<{ reviews: ProductReviewResponse[]; averageRating: number; totalReviews: number; ratingDistribution: ReviewRatingDistributionItem[] }> {
     try {
       const data = await reviewsApi.getBrandReviews(brandId, {
@@ -1647,7 +1582,6 @@ export const brandApi = {
     }
   },
 
-  // Upload banner image
   async uploadBanner(_brandId: string, file: File): Promise<UploadAssetDto | null> {
     const uploadable = await prepareImageForUpload(file, WEB_UPLOAD_POLICIES.bannerImage);
     assertValidUploadFile(uploadable, WEB_UPLOAD_POLICIES.bannerImage);
@@ -1667,7 +1601,6 @@ export const brandApi = {
     }
   },
 
-  // Upload logo image
   async uploadLogo(_brandId: string, file: File): Promise<UploadAssetDto | null> {
     const uploadable = await prepareImageForUpload(file, WEB_UPLOAD_POLICIES.profileImage);
     assertValidUploadFile(uploadable, WEB_UPLOAD_POLICIES.profileImage);
@@ -1696,7 +1629,6 @@ export const brandApi = {
     return this.getPrivateSignedFileUrl(fileId, options);
   },
 
-  /** Renew the exact source through trusted-origin parsing and file authorization. */
   async getSignedMediaSourceUrl(source: string, options?: SignedUrlResolveOptions & { allowSignedFallback?: boolean }): Promise<string | null> {
     if (!source || !isRenewableMediaUrl(source)) return null;
     const epoch = getMediaSessionEpoch();
@@ -1723,8 +1655,6 @@ export const brandApi = {
             }
             continue;
           }
-          // Compatibility fallback when the deployed API lacks source batching.
-          // Do not put expiring bearer credentials in API query strings/logs.
           const response = await apiClient.get(path, {
             params: { url: identity, ...(options?.forceRefresh ? { _cb: Date.now() } : {}) },
             ...(options?.forceRefresh ? { headers: { 'Cache-Control': 'no-cache' } } : {}),
@@ -1776,7 +1706,6 @@ export const brandApi = {
 
     const request = Promise.resolve().then(async (): Promise<string | null> => {
       try {
-        // Batched resolution first — one round trip for the whole screen.
         if (!publicUrlBatchEndpointUnavailable && !forceRefresh) {
           const batched = await requestPublicUrlBatched(cacheKey);
           if (epoch !== getMediaSessionEpoch()) return null;
@@ -1788,7 +1717,6 @@ export const brandApi = {
               });
               return batched;
             }
-            // Batch answered authoritatively: file not publicly resolvable.
             signedUrlMissingCache.set(
               publicCacheKey,
               Date.now() + MISSING_SIGNED_URL_TTL_MS,
@@ -1912,11 +1840,6 @@ export const brandApi = {
     return request;
   },
 
-  /**
-   * Resolve a storage key via public endpoint, then authenticated owner/admin
-   * endpoint. Public-first keeps market rails guest-friendly; auth fallback
-   * covers content-review drafts that public-url-by-key used to 400 on.
-   */
   async resolveSignedUrlForStorageKey(
     s3Key: string,
     cacheKey: string,
@@ -1953,11 +1876,6 @@ export const brandApi = {
     return null;
   },
 
-  /**
-   * Resolve a raw unsigned S3 URL into a signed/accessible URL.
-   * Extracts the S3 key from the URL and calls public then authenticated key signers.
-   * Returns null if signing fails so private/raw bucket URLs are not rendered.
-   */
   async getSignedS3Url(
     rawS3Url: string,
     options?: SignedUrlResolveOptions,
@@ -1972,7 +1890,6 @@ export const brandApi = {
       signedUrlPending.delete(cacheKey);
     }
 
-    // Check cache using the raw URL as key
     const existing = signedUrlCache.get(cacheKey);
     if (existing && existing.expiresAt > Date.now()) {
       return existing.url;
@@ -1983,7 +1900,6 @@ export const brandApi = {
 
     const request = (async (): Promise<string | null> => {
       try {
-        // Accept only a canonical R2 account URL; never repair retired AWS snapshots.
         const s3Key = extractR2ObjectKey(cacheKey);
         if (!s3Key) return null;
         return this.resolveSignedUrlForStorageKey(s3Key, cacheKey);
@@ -2057,7 +1973,6 @@ export const brandApi = {
     signedUrlPending.delete(getPrivateSignedUrlCacheKey(normalizedKey));
     signedUrlMissingCache.delete(getPrivateSignedUrlCacheKey(normalizedKey));
   },
-  // Get one collection with medias
   async getCollectionDetail(
     collectionId: string,
     opts?: { scope?: CollectionScope; forceRefresh?: boolean },
@@ -2109,19 +2024,13 @@ export const brandApi = {
       });
     } catch (error: any) {
       console.error('Error fetching collection detail:', error);
-      // Propagate the error so components can handle permission/not-found cases
-      // Don't return null - throw the error to allow proper error handling
       if (error?.response?.status === 404 || error?.response?.status === 403) {
         throw error;
       }
-      // For other errors, return null for backward compatibility
       return null;
     }
   },
 
-  // ============================================
-  // BRAND PATCHES
-  // ============================================
 
   async getBrandPatches(
     brandId: string,
@@ -2167,9 +2076,6 @@ export const brandApi = {
     return unwrapApiResponse<{ status: 'CANCELLED' | 'REMOVED'; message: string }>(response.data);
   },
 
-  // ============================================
-  // DASHBOARD
-  // ============================================
 
   async getDashboardOverview(brandId: string) {
     try {
@@ -2203,9 +2109,6 @@ export const brandApi = {
     }
   },
 
-  // ============================================
-  // ORDERS
-  // ============================================
 
   async getOrders(brandId: string, params?: { page?: number; limit?: number; status?: string; q?: string }) {
     try {
@@ -2243,9 +2146,6 @@ export const brandApi = {
     }
   },
 
-  // ============================================
-  // PAYOUTS
-  // ============================================
 
   async getPayouts(brandId: string) {
     const response = await apiClient.get(`/brands/${brandId}/payouts`);
@@ -2275,11 +2175,6 @@ export const brandApi = {
     return unwrapApiResponse<any>(response.data);
   },
 
-  /**
-   * Start a payout. This creates NOTHING — it validates the request and emails
-   * a confirmation code. The payout exists only once `confirmPayoutRequest`
-   * spends that code.
-   */
   async requestPayout(brandId: string, amount: number): Promise<PayoutChallenge> {
     try {
       const response = await apiClient.post(`/brands/${brandId}/payouts/request`, { amount });
@@ -2290,12 +2185,6 @@ export const brandApi = {
     }
   },
 
-  /**
-   * Spend the emailed code and create the payout.
-   *
-   * No amount is sent. The server takes it from the code, so a client cannot
-   * confirm one figure and submit another.
-   */
   async confirmPayoutRequest(brandId: string, code: string) {
     try {
       const response = await apiClient.post(

@@ -1,11 +1,8 @@
 import type { CatalogEntityType } from '@/constants/catalogDomain';
 import type { ContentPublicationStatus } from '@/utils/contentIntegrity';
 import type { ProfilePhotoViewState } from './profilePhoto';
-// One definition of the verification states, so a new one cannot be added
-// to the domain type and silently missed here.
 import type { VerificationStatusValue } from './verification';
 
-// Collection Types
 export interface CollectionDto {
   id: string;
   entityType?: CatalogEntityType;
@@ -50,7 +47,6 @@ export interface CollectionDto {
   tags?: string[];
   isThreaded?: boolean; // Backend includes this for authenticated users
   draftReason?: string;
-  // Client-only status metadata for optimistic publish/progress states
   clientStatus?: 'publishing' | 'publish-failed';
   clientStatusMessage?: string;
   clientStatusMeta?: {
@@ -70,7 +66,6 @@ export interface ReviewRatingDistributionItem {
   percentage: number;
 }
 
-// Brand Profile Types
 export interface BrandMediaAssetDto {
   fileId: string;
   url: string;
@@ -82,7 +77,6 @@ export interface BrandMediaAssetDto {
 
 export interface BrandProfileDto {
   id: string;
-  /** Public handle for `/u/:username` links. */
   username?: string | null;
   brandFullName: string;
   description: string | null;
@@ -91,7 +85,6 @@ export interface BrandProfileDto {
   state: string | null;
   city: string | null;
   location: string | null;
-  /** Exact street address. Owner-only, and null when "show my location" is off. */
   streetAddress?: string | null;
   bannerImage: string | null;
   bannerImageMeta?: BrandMediaAssetDto | null;
@@ -106,7 +99,6 @@ export interface BrandProfileDto {
     website?: string | null;
   };
   contactInfo: {
-    /** Null for public/QR viewers — account email is owner-only. */
     email: string | null;
     phone?: string | null;
     businessType?: string | null;
@@ -137,10 +129,8 @@ export interface BrandProfileDto {
   updatedAt: string;
 }
 
-// Tab Types
 export type ProfileTabType = 'Collections' | 'About' | 'Reviews';
 
-// API Response Types
 export interface CollectionsResponse {
   collections: CollectionDto[];
   total: number;

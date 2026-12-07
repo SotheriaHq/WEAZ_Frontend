@@ -35,17 +35,6 @@ interface PrePublishConfirmModalProps {
 
 type ModalState = 'confirm' | 'loading' | 'success';
 
-/**
- * PrePublishConfirmModal
- * 
- * A premium modal that appears when the user clicks "Publish Collection".
- * Shows a summary of the collection before final submission.
- * 
- * States:
- * - confirm: Shows collection summary with Edit/Publish buttons
- * - loading: Shows the brand loader while publishing
- * - success: Shows success animation with View/Create Another buttons
- */
 const PrePublishConfirmModal: React.FC<PrePublishConfirmModalProps> = ({
   isOpen,
   onClose,
@@ -62,7 +51,6 @@ const PrePublishConfirmModal: React.FC<PrePublishConfirmModalProps> = ({
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
 
-  // Reset state when modal opens
   useEffect(() => {
     if (isOpen) {
       setState('confirm');
@@ -71,7 +59,6 @@ const PrePublishConfirmModal: React.FC<PrePublishConfirmModalProps> = ({
     }
   }, [isOpen]);
 
-  // Auto-redirect countdown after success
   useEffect(() => {
     if (state === 'success' && redirectCountdown > 0) {
       const timer = setTimeout(() => {
@@ -87,8 +74,6 @@ const PrePublishConfirmModal: React.FC<PrePublishConfirmModalProps> = ({
     }
   }, [state, redirectCountdown, onViewPublished]);
 
-  // Scroll Locking — always hard-clear on close/unmount so SPA navigation after
-  // go-live cannot leave body overflow:hidden (freezes island nav taps).
   useEffect(() => {
     if (!isOpen) {
       document.body.style.overflow = '';
@@ -267,9 +252,6 @@ const PrePublishConfirmModal: React.FC<PrePublishConfirmModalProps> = ({
   );
 };
 
-/**
- * Confirm Content - Shows collection summary
- */
 const ConfirmContent: React.FC<{
   summary: CollectionSummary;
   entityLabel: 'Collection' | 'Design';
@@ -434,9 +416,6 @@ const ConfirmContent: React.FC<{
   </motion.div>
 );
 
-/**
- * SummaryRow - Label/value pair for the summary grid
- */
 const SummaryRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="flex justify-between items-center">
     <span className="text-xs text-gray-500 uppercase tracking-wide">{label}</span>
@@ -444,9 +423,6 @@ const SummaryRow: React.FC<{ label: string; value: string }> = ({ label, value }
   </div>
 );
 
-/**
- * Loading Content - Shows thread loader while publishing
- */
 const LoadingContent: React.FC<{ progress?: number | null }> = ({ progress = null }) => (
   <motion.div
     initial={{ opacity: 0 }}
@@ -477,9 +453,6 @@ const LoadingContent: React.FC<{ progress?: number | null }> = ({ progress = nul
   </motion.div>
 );
 
-/**
- * Success Content - Shows success animation
- */
 const SuccessContent: React.FC<{ 
   title: string; 
   entityLabel: 'Collection' | 'Design';

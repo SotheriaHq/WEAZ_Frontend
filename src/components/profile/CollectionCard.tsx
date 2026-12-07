@@ -39,16 +39,7 @@ export interface CollectionCardProps {
   onToggleSave?: (id: string) => void;
   saveBusy?: boolean;
   compact?: boolean;
-  /**
-   * The review status the surrounding list is already filtered to. Cards whose
-   * status matches it suppress their status chip — the tab heading has said it
-   * once already.
-   */
   impliedStatus?: string | null;
-  /**
-   * The entity kind the surrounding list is already known to be ("Design" on
-   * the design tab). Cards matching it drop their entity chip.
-   */
   impliedEntityLabel?: string | null;
 }
 
@@ -125,16 +116,6 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
     progress: publishProgress,
   });
   const backendStatus = String(collection.publicationStatus ?? collection.status ?? '').toUpperCase();
-  /**
-   * A status badge earns its place only when the status is NOT already implied.
-   *
-   * Every card in the In Review tab wore an "In Review" chip, every card in
-   * Changes Requested wore "Changes" — restating the heading the user just
-   * tapped, on every tile, in the one corner the artwork needed. `impliedStatus`
-   * is the bucket the surrounding list is already filtered to, so the chip now
-   * appears only when a card's status differs from its surroundings, which is
-   * the only time it carries information.
-   */
   const statusIsImplied =
     Boolean(impliedStatus) &&
     String(impliedStatus).toUpperCase() === backendStatus;
@@ -159,13 +140,11 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   useEffect(() => {
     let mounted = true;
     const maybeResolve = async () => {
-      // Guard: skip empty-string coverImage so coverFileId branch is reached
       if (coverImage && coverImage.length > 0 && (coverImage.includes('?') || !coverImage.includes('s3'))) {
          setResolvedCover(coverImage);
          return;
       }
 
-      // Handle raw unsigned S3 URLs (contain '.s3.' but no '?' query params)
       if (coverImage && coverImage.length > 0 && coverImage.includes('.s3.') && !coverImage.includes('?')) {
         try {
           const signedUrl = await brandApi.getSignedS3Url(coverImage);
@@ -192,12 +171,10 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
     };
   }, [coverImage, coverFileId]);
 
-  // Reset loaded flag when image source changes
   useEffect(() => {
     setImgLoaded(false);
   }, [resolvedCover]);
 
-  // ─── Preview images & hover cycling ───────────────────────────────
   const previewSources = useMemo(() => {
     const sources: Array<{ src: string | null; fileId: string | null; productName?: string }> = [];
     const seen = new Set<string>();
@@ -258,7 +235,6 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
     return () => { mounted = false; };
   }, [hoverFrame, previewSources]);
 
-  // The image to actually display: hover preview takes priority over resolved cover
   const displaySrc = resolvedHoverSrc || resolvedCover;
   const resolvedDisplaySrc = displaySrc || clientPreviewUrl;
   const [accessOpen, setAccessOpen] = useState(false);
@@ -266,7 +242,6 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   const needsReviewDecision =
     backendStatus === 'CHANGES_REQUESTED' || backendStatus === 'REJECTED';
 
-  // Compute compact price bands (align with MarketCard)
   const baseBand = (() => {
     const hasMin = typeof minPrice === 'number' && Number.isFinite(minPrice) && minPrice > 0;
     const hasMax = typeof maxPrice === 'number' && Number.isFinite(maxPrice) && maxPrice > 0;
@@ -280,7 +255,6 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
 
   const now = Date.now();
   const saleWindowOk = (() => {
-    // Allow 5 minute clock skew buffer for start time
     const startOk = !saleStartAt || (new Date(saleStartAt).getTime() <= now + 5 * 60 * 1000);
     const endOk = !saleEndAt || (new Date(saleEndAt).getTime() >= now);
     return startOk && endOk;
@@ -723,7 +697,6 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
                 )}
               </>
             ) : isDraft ? (
-              /* Draft completion indicator */
               <>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-amber-500/20 border border-amber-400/30 backdrop-blur-sm">
@@ -763,7 +736,6 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
                 )}
               </>
             ) : (
-              /* Normal entity footer with comment input */
               <>
                 <div className="flex-1 min-w-0">
                   <input

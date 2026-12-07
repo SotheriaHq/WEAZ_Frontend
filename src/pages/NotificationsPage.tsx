@@ -1,24 +1,3 @@
-/**
- * Full-page notifications history.
- *
- * `/notifications` was declared in `seoPaths.ts` but never actually built, so
- * the ONLY way to read a notification was the bell dropdown — which was
- * `hidden sm:flex`. On a phone that left no reachable surface at all: no bell,
- * no island-dock entry, no profile-menu entry, no route. A brand could be told
- * by an admin to change a submitted product and never see it.
- *
- * This is the destination for the profile-menu entry and for any deep link that
- * wants "the list" rather than a specific target. It shares
- * `resolveNotificationClickRoute` with the dropdown so tapping the same
- * notification lands in the same place on both surfaces.
- *
- * Unlike the dropdown — which is a peek at the newest few — this page is the
- * archive, so it is grouped into age sections (`notificationSections.ts`) and
- * pages backwards through server history from a single "Show more" at the
- * bottom. That one control does double duty: it first reveals the collapsed
- * tail of the `Older` section, then keeps pulling further pages, so the reader
- * only ever has one thing to press to keep going.
- */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -62,14 +41,6 @@ const NotificationsPage: React.FC = () => {
 
   const [visibleOlderCount, setVisibleOlderCount] = useState(OLDER_SECTION_INITIAL_COUNT);
 
-  /**
-   * Back returns to whatever opened this page. `navigate(-1)` is the default so
-   * the browser's own Back button and this control stay in step (and so a
-   * second Back from the entry screen still leaves the app, as it always did).
-   * The explicit `notificationsReturnTo` handed over by the navbar is only used
-   * when there is no history to step back through — a deep link straight to
-   * /notifications, where `navigate(-1)` would leave the site entirely.
-   */
   const returnTo = (location.state as { notificationsReturnTo?: string | null } | null)
     ?.notificationsReturnTo;
   const handleBack = useCallback(() => {
@@ -94,9 +65,6 @@ const NotificationsPage: React.FC = () => {
     [items],
   );
 
-  // Bucketing is pinned to the render's clock rather than recomputed per item,
-  // so a list cannot straddle midnight mid-pass and place two adjacent rows in
-  // sections that disagree about what "now" is.
   const sections = useMemo(
     () => groupNotificationsBySection(normalizedItems, Date.now()),
     [normalizedItems],
@@ -116,9 +84,6 @@ const NotificationsPage: React.FC = () => {
       return;
     }
     if (!hasNextPage || loadingList) return;
-    // Reveal the page we're about to receive as well — otherwise arriving rows
-    // land inside the collapsed tail and the reader has to press twice for one
-    // batch of history.
     setVisibleOlderCount((count) => count + OLDER_SECTION_STEP_COUNT);
     void dispatch(
       fetchNotifications({ cursor: endCursor || undefined, limit: NOTIFICATIONS_PAGE_SIZE }),
@@ -145,11 +110,6 @@ const NotificationsPage: React.FC = () => {
     [isAdminConsoleUser, navigate],
   );
 
-  /*
-    Hand the destination a way back. Product and catalogue pages are reachable
-    from many places, so they read the origin off route state rather than
-    guessing — see `useReturnTo`.
-  */
   const handleOpenEntity = useCallback(
     (to: string) => {
       navigate(to, {
@@ -175,9 +135,6 @@ const NotificationsPage: React.FC = () => {
     [dispatch],
   );
 
-  // `loadingList` is also true for the background refresh above, so gate the
-  // skeleton on having nothing to show. Otherwise revisiting this page would
-  // blank a list that is already on screen.
   const showBlockingLoader = loadingList && normalizedItems.length === 0;
 
   return (

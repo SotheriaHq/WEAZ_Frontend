@@ -1,6 +1,5 @@
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-// Build helper is plain JavaScript so the same implementation runs in Node CI.
 // @ts-expect-error build helper has no declaration file
 import { collectMarketFonts, collectRouteAssets, renderRoutePreloads } from '../../scripts/generate-route-preloads.mjs';
 

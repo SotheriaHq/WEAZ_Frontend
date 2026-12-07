@@ -62,7 +62,6 @@ const findMappedColorValue = (
   return null;
 };
 
-// Helper component to render signed media
 function SignedMediaItem({ 
   media, 
   alt, 
@@ -134,7 +133,6 @@ function SignedMediaItem({
     />
   );
 }
-// Skeleton Component
 function ProductDetailsSkeleton() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 animate-pulse">
@@ -172,7 +170,6 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const id = resolvedProductId ?? routeProductId;
   const navigate = useNavigate();
   const location = useLocation();
-  // Declared with the other hooks, above the loading/error early returns.
   const returnTarget = useOptionalReturnTo();
   const dispatch = useDispatch<AppDispatch>();
   const currentUser = useSelector((s: RootState) => s.user.profile);
@@ -209,7 +206,6 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const [showMeasurementModal, setShowMeasurementModal] = useState(false);
   const [modalMeasurementValues, setModalMeasurementValues] = useState<Record<string, string>>({});
   const [savingMeasurements, setSavingMeasurements] = useState(false);
-  /* showQr disabled — only brand profile QR codes active */
   const [startingCustomOrder, setStartingCustomOrder] = useState(false);
   const [customOrderComposerOpen, setCustomOrderComposerOpen] = useState(false);
   
@@ -224,7 +220,6 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     }
   }, [product]);
 
-  // Derived media list
   const mediaList = useMemo(() => {
     if (!product) return [];
     if (Array.isArray((product as any).media) && (product as any).media.length > 0) {
@@ -258,9 +253,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     return mediaList[selectedMediaIndex] ?? null;
   }, [colorImageUrl, mediaList, selectedColor, selectedMediaIndex]);
 
-  /* canOpenQr disabled — only brand profile QR codes active */
 
-  // Variants Logic
   const variants = useMemo(() => product?.variants || [], [product]);
   
   const colors = useMemo(() => {
@@ -555,9 +548,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     navigate(`/collections/${sourceCollectionId}`);
   };
 
-  // Handle saving modal measurements and retrying add-to-bag
   const handleModalSaveAndAdd = async () => {
-    // Build normalised values from modal inputs
     const normalised: Record<string, { value: number; unit: 'CM' }> = {};
     const combinedMeasurementValues = {
       ...measurementValues,
@@ -578,16 +569,13 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
 
     setSavingMeasurements(true);
     try {
-      // Persist to user profile so they don't have to enter again
       await SizeFitApi.updateProfile({ measurements: normalised });
-      // Update local state so the inline form also reflects the values
       setMeasurementValues((prev) => ({
         ...prev,
         ...modalMeasurementValues,
       }));
       setShowMeasurementModal(false);
 
-      // Now add to bag with the updated measurements
       const variant = variants.find(v =>
         (!selectedColor || v.color === selectedColor) &&
         (!selectedSize || v.size === selectedSize),
@@ -608,7 +596,6 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     }
   };
 
-  // Count missing measurements for modal display
   const missingMeasurementKeys = requiredMeasurementKeys.filter((key) => {
     const raw = modalMeasurementValues[key];
     const parsed = Number(raw);

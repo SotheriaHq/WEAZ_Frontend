@@ -1,6 +1,5 @@
 const TRANSCODE_IMAGE_TYPES = new Set(['image/heic', 'image/heif', 'image/avif']);
 
-/** Formats <img> renders natively everywhere — eligible for the raw data: URL fallback. */
 const RAW_PREVIEW_DISPLAYABLE_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -11,24 +10,17 @@ const RAW_PREVIEW_DISPLAYABLE_TYPES = new Set([
 
 export const MAX_PREVIEW_SOURCE_BYTES = 32 * 1024 * 1024;
 export const MAX_RAW_PREVIEW_SOURCE_BYTES = 12 * 1024 * 1024;
-/** Camera JPEGs above this on mobile skip local data-URL preview (Android probe failures). */
 export const MOBILE_PROACTIVE_NORMALIZE_MIN_BYTES = 1024 * 1024;
 export const MAX_PREVIEW_DIMENSION = 1600;
 export const JPEG_PREVIEW_QUALITY = 0.82;
 export const PREVIEW_STRATEGY_TIMEOUT_MS = 12_000;
 
-/** Gray 64×64 JPEG used when every decode strategy fails (never use blob: on mobile). */
 export const IMAGE_PREVIEW_UNAVAILABLE_DATA_URL =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCABAAEADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k=';
 
 export const isPreviewUnavailableDataUrl = (url?: string | null): boolean =>
   typeof url === 'string' && url === IMAGE_PREVIEW_UNAVAILABLE_DATA_URL;
 
-/**
- * True when useMediaStore (or equivalent) already produced a displayable preview.
- * LocalMediaPreview must not re-sniff, re-probe, or re-upload these — that doubled
- * Safari latency and re-failed Android data-URL probes on previews that worked once.
- */
 export const isTrustedUpstreamImagePreview = (url?: string | null): boolean => {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
@@ -54,23 +46,6 @@ export const prefersCanvasImagePreview = (): boolean => {
   const coarsePointer = matchMedia?.('(pointer: coarse)').matches ?? false;
   const narrowViewport = matchMedia?.('(max-width: 1024px)').matches ?? false;
 
-  /*
-    A COARSE PRIMARY POINTER is what identifies a phone or tablet. Touch
-    capability is not — every touchscreen laptop reports `maxTouchPoints > 0`
-    while driving a mouse, and the old test (`touchCapable && (coarse ||
-    narrow)`) classified one as mobile the moment its window went under 1024px.
-
-    That misclassification is expensive, not cosmetic. It is the switch that
-    sends `useMediaStore` down the proactive branch, where every selected image
-    at or above 1MB is UPLOADED TO THE SERVER and transcoded before its preview
-    settles — a full-file round trip per image, on the 15s client default, to
-    produce a thumbnail the browser had already produced locally as a blob.
-    Pick four photos on a windowed touchscreen laptop and that is four uploads
-    before anything appears.
-
-    `coarse && (touch || narrow)` keeps every real phone and tablet on the safe
-    path — they report both — and takes desktops back off it.
-  */
   return coarsePointer && (touchCapable || narrowViewport);
 };
 
@@ -221,7 +196,6 @@ const createBitmapFromFile = async (file: File): Promise<ImageBitmap> => {
     throw new Error('createImageBitmap unavailable');
   }
 
-  // iOS Safari can hang on resize/orientation options for HEIC camera rolls.
   if (prefersCanvasImagePreview()) {
     return createImageBitmap(file);
   }
@@ -296,11 +270,6 @@ const shouldForceCanvasOutput = (file: File): boolean => {
   return file.size > 2 * 1024 * 1024;
 };
 
-/**
- * Builds a browser-displayable preview URL for local image files.
- * Prefer a small blob: JPEG preview so Android does not have to render the
- * original camera file or a large inline base64 string.
- */
 export const buildDisplayableImagePreview = async (
   file: File,
 ): Promise<string> => {
@@ -353,10 +322,6 @@ export const buildDisplayableImagePreview = async (
     }
   }
 
-  // Every strategy above requires canvas READBACK (toDataURL), which privacy
-  // browsers (Brave shields, fingerprint protection) can block wholesale — a
-  // plain JPEG then fails all three. Formats <img> renders natively fall back
-  // to the raw file bytes as a data: URL: no canvas involved, works anywhere.
   if (
     RAW_PREVIEW_DISPLAYABLE_TYPES.has(mime) &&
     normalizedFile.size <= MAX_RAW_PREVIEW_SOURCE_BYTES
@@ -387,7 +352,6 @@ export const buildDisplayableImagePreview = async (
     : new Error('Unable to build image preview');
 };
 
-/** Returns true when an <img> can decode the URL on this device. */
 export const probeImagePreviewUrl = (
   src: string,
   timeoutMs = 5_000,

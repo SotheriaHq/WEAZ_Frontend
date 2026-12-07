@@ -205,12 +205,6 @@ const mergeAddressLists = (
   return Array.from(byId.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 };
 
-/**
- * Server-backed address book sync: the backend (`/users/me/delivery-addresses`)
- * is the cross-device source so web and the native app see the same saved
- * addresses. Local storage stays as the offline/latency cache; merges favor
- * the newest updatedAt per address id.
- */
 export const syncDeliveryAddressBook = async (
   userId?: string | null,
 ): Promise<SavedDeliveryAddress[]> => {
@@ -243,7 +237,6 @@ export const syncDeliveryAddressBook = async (
   }
 };
 
-/** Fire-and-forget upload of the current book so other devices can pull it. */
 export const pushDeliveryAddressBook = (
   userId: string | null | undefined,
   addresses: SavedDeliveryAddress[],

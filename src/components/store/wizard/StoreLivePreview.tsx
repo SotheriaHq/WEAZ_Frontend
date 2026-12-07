@@ -21,10 +21,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   'modest-fashion': 'Modest fashion',
 };
 
-/**
- * Live Preview component for Store Creation
- * Shows real-time preview of store as user fills the form
- */
 const StoreLivePreview: React.FC<StoreLivePreviewProps> = ({ data }) => {
   const hasName = Boolean(data.name.trim());
   const hasTagline = Boolean(data.tagline.trim());

@@ -4,11 +4,6 @@ import {
   verificationInfoItemMessage,
 } from './verification';
 
-/**
- * Requested items are `{ field, label, message? }` objects. The request-history
- * panel rendered them straight into JSX and printed "[object Object]" where the
- * reviewer's requested fields should have been.
- */
 describe('verificationInfoItemLabel', () => {
   it('reads the label off an item object', () => {
     expect(
@@ -23,8 +18,6 @@ describe('verificationInfoItemLabel', () => {
   });
 
   it('still renders bare-string rows already in the audit log', () => {
-    // The trail is retroactive, so it can contain rows written before the
-    // object shape settled. Never let one of those print as "[object Object]".
     expect(verificationInfoItemLabel('CAC_CERTIFICATE')).toBe('CAC CERTIFICATE');
   });
 

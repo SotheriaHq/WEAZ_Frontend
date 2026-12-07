@@ -18,14 +18,6 @@ function readDismissed(): string | null {
   }
 }
 
-/**
- * Studio's plan banner (owner, Nov 2026: a plan ending must reach the owner
- * "on all fronts"). Only the owner sees it, and only when it matters soon:
- * a cancelled plan in its last week, a failed renewal, a lapsed plan, or a
- * smaller plan starting within three days. Dismissing hides it for this
- * session until the message changes (the day count is in the title), so it
- * comes back as the date gets closer.
- */
 export function StudioPlanNotice() {
   const profile = useSelector((state: RootState) => state.user.profile);
   const brandId = getActiveBrandId(profile);
@@ -34,7 +26,6 @@ export function StudioPlanNotice() {
     queryKey: ['brand-queue-subscription', brandId],
     queryFn: () => brandSubscriptionApi.get(brandId!),
     enabled: owner,
-    // Shared with the billing page; the message changes by the day.
     staleTime: 5 * 60_000,
   });
   const [dismissed, setDismissed] = useState(readDismissed);
@@ -46,7 +37,6 @@ export function StudioPlanNotice() {
         tiers,
         (key) =>
           tiers.find((tier) => tier.tierKey === key)?.label ?? key ?? 'paid',
-        // Days are counted on the server's clock, not the device's.
         billing.data?.serverNow ? Date.parse(billing.data.serverNow) : undefined,
       )
     : null;

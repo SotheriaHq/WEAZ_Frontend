@@ -1,4 +1,3 @@
-// Legacy client removed. Keep a tiny stub to avoid import churn.
 export interface CategorySuggestionDto {
   id: string;
   name: string;

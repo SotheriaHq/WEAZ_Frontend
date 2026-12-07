@@ -10,13 +10,9 @@ import { getAruIconDefinition, type AruIconLookupName } from './aruIconRegistry'
 import { ARU_SHARED_GRADIENTS } from './sharedGradients';
 
 export interface AruIconBaseProps {
-  /** Logical edge size in px. */
   size?: number;
-  /** Selected / active visual state. */
   active?: boolean;
-  /** Optional explicit theme override (used by side-by-side previews); otherwise tracks root `.dark`. */
   theme?: IconThemeMode;
-  /** Accessible title; omit when adjacent label already describes the control. */
   label?: string;
   className?: string;
   style?: React.CSSProperties;
@@ -113,11 +109,6 @@ function renderWebPrimitive(
   }
 }
 
-/**
- * Low-level canonical ARU SVG glyph renderer.
- * Callers needing only 1 icon can import this + a single `definitions/*.ts` file
- * to avoid bundling the full 40-icon registry.
- */
 export const AruIconGlyph: React.FC<AruIconGlyphProps> = React.memo(function AruIconGlyph({
   def,
   size = 22,
@@ -208,7 +199,6 @@ export const AruIconGlyph: React.FC<AruIconGlyphProps> = React.memo(function Aru
   );
 });
 
-/** Registry-backed icon helper for dynamic navigation lists and previews. */
 export const AruIcon: React.FC<AruIconProps> = React.memo(function AruIcon({ name, ...rest }) {
   return <AruIconGlyph def={getAruIconDefinition(name)} {...rest} />;
 });

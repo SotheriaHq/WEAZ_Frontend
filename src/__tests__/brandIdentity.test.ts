@@ -5,15 +5,6 @@ import {
   isBrandAccount,
 } from '../lib/brandAccess';
 
-/**
- * The distinction these tests exist to protect: CAPABILITY ("can this account
- * manage a store right now?") versus IDENTITY ("whose UI is this?").
- *
- * Collapsing them is what sent a freshly verified brand to the shopper profile.
- * Widening the capability predicate instead would have hidden the store-setup
- * modal from exactly the accounts that need it, so both must keep their own
- * answer.
- */
 const brandWithNoStoreYet = {
   type: 'BRAND',
   storeId: null,
@@ -54,8 +45,6 @@ const staffOnSomeoneElsesBrand = {
 
 describe('isBrandAccount — identity', () => {
   it('is true for a brand that has NOT finished store setup', () => {
-    // The reported bug: this account signed up, verified its email, clicked
-    // "Go to Profile", and was shown the end-user profile.
     expect(isBrandAccount(brandWithNoStoreYet)).toBe(true);
   });
 
@@ -79,8 +68,6 @@ describe('isBrandAccount — identity', () => {
 
 describe('hasActiveBrandMembership — capability, deliberately narrower', () => {
   it('stays FALSE for a brand with no store', () => {
-    // GlobalModalRouter shows the brand-setup modal on this false. Making it
-    // true would hide setup from every new brand.
     expect(hasActiveBrandMembership(brandWithNoStoreYet)).toBe(false);
   });
 

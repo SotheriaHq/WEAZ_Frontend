@@ -1,11 +1,6 @@
 import { apiClient } from './httpClient';
 
-// Design creation/upload moved to the design domain (`DesignApi` +
-// `useDesignUpload`); store collections use the store-collections endpoints.
-// This module keeps only the live collection reads: cart preview and draft
-// expiry stats.
 
-// ===================== Cart Preview Types =====================
 export interface CartPreviewProduct {
   id: string;
   name: string;
@@ -64,7 +59,6 @@ type RawCartPreviewEnvelope = {
     availableSubtotal?: number;
     currency?: string;
   };
-  // Client-ready shape fallback
   totalProducts?: number;
   availableCount?: number;
   unavailableCount?: number;
@@ -202,11 +196,6 @@ const normalizeCollectionCartPreview = (
   };
 };
 
-// ===================== Cart Preview API =====================
-/**
- * Get cart preview showing available and unavailable products in a collection
- * Used before "Add Entire Collection to Bag"
- */
 export async function getCollectionCartPreview(collectionId: string): Promise<CollectionCartPreviewResponse> {
   const resp = await apiClient.get(`/collections/${collectionId}/cart-preview`);
   let data: unknown = resp.data;
@@ -219,7 +208,6 @@ export async function getCollectionCartPreview(collectionId: string): Promise<Co
   return normalizeCollectionCartPreview((data ?? {}) as RawCartPreviewEnvelope);
 }
 
-// ===================== Draft Stats API =====================
 export interface DraftExpiryStats {
   totalDrafts: number;
   expiringIn7Days: number;
@@ -230,14 +218,6 @@ export interface DraftExpiryStats {
   warningThresholdDays: number;
 }
 
-/**
- * Draft expiry statistics for the CURRENT user (JWT subject; no id is sent).
- *
- * `domain` scopes the count to one kind of draft. `Collection` backs both
- * designs and store collections, so an unscoped count mixes them — and a
- * surface that only links to one of the two then shows a number it cannot
- * account for. Pass the domain that matches wherever "View All" goes.
- */
 export async function getDraftExpiryStats(
   domain?: 'DESIGN' | 'STORE',
 ): Promise<DraftExpiryStats> {

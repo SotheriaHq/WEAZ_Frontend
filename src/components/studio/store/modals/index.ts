@@ -1,4 +1,3 @@
-// Modal exports for Studio Store
 export { default as DeleteProductModal } from './DeleteProductModal';
 export { default as ArchiveProductModal } from './ArchiveProductModal';
 export { default as RestoreDeletedProductModal } from './RestoreDeletedProductModal';

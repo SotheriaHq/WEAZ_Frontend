@@ -2,11 +2,6 @@ export interface PagesEnv {
   VITE_API_BASE_URL?: string;
 }
 
-/**
- * Crawlers that should receive server-rendered bot HTML.
- * Covers: search engines, social/link-preview unfurlers, and AI crawlers
- * (industry-standard set as of 2026). Keep lowercase-insensitive.
- */
 const CRAWLER_UA_PATTERN =
   /googlebot|google-inspectiontool|googleother|storebot-google|bingbot|duckduckbot|slurp|yandexbot|baiduspider|applebot|facebookexternalhit|meta-externalagent|twitterbot|linkedinbot|whatsapp|telegrambot|discordbot|slackbot|pinterest|embedly|semrushbot|ahrefsbot|mj12bot|rogerbot|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-web|anthropic-ai|perplexitybot|amazonbot|bytespider|ccbot|cohere-ai|youbot/i;
 
@@ -28,11 +23,6 @@ const PRIVATE_PATH_PREFIXES = [
   '/assets/',
 ];
 
-/**
- * Requests for real files (images, scripts, fonts, manifests…) must NEVER be
- * answered with bot HTML — a crawler fetching /brand/logo.svg needs the SVG,
- * not an HTML page, or image/favicon indexing breaks.
- */
 const STATIC_FILE_EXTENSION_PATTERN =
   /\.(?:js|mjs|css|map|json|xml|txt|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|eot|mp4|webm|mp3|wasm|pdf|zip|webmanifest)$/i;
 
@@ -69,12 +59,6 @@ export const shouldServeBotHtml = (pathname: string): boolean => {
   return true;
 };
 
-/**
- * Headers for crawler HTML served by the Pages middleware. Same policy as the
- * API's bot-html response (bthreadly `seo.controller.ts`): the document runs
- * no script, loads only images, and cannot be framed. Encoding brand text in
- * the API stays the primary defence; this is the browser backstop.
- */
 export const BOT_HTML_SECURITY_HEADERS: Readonly<Record<string, string>> =
   Object.freeze({
     'Content-Security-Policy':
@@ -84,7 +68,6 @@ export const BOT_HTML_SECURITY_HEADERS: Readonly<Record<string, string>> =
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   });
 
-/** Fetch with a hard timeout so a slow origin can never hang an edge request. */
 export const fetchWithTimeout = (
   url: string,
   init: RequestInit,

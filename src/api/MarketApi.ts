@@ -14,7 +14,6 @@ export interface GetMarketFeedParams {
   cursor?: string;
   limit?: number;
   tag?: string;
-  // Optional category filter; backend may ignore until supported
   category?: string;
   counts?: 'combined';
 }
@@ -247,11 +246,6 @@ export interface GetMarketSuggestionsParams {
   excludeIds?: string[];
 }
 
-// ── Early-flight adoption ────────────────────────────────────────────────
-// /boot/early-data.js (classic script, runs before the React bundle even
-// downloads) starts the primary market fetches for anonymous visitors and
-// stashes the promises on window.__WIEZ_EARLY__. Fetchers adopt them once
-// instead of paying the full boot-then-fetch waterfall.
 const consumeEarlyFlight = async (key: string): Promise<unknown | null> => {
   try {
     const early = (window as unknown as {
@@ -268,7 +262,6 @@ const consumeEarlyFlight = async (key: string): Promise<unknown | null> => {
   }
 };
 
-/** The early flight only covers the default anonymous feed request shape. */
 const isDefaultFeedParams = (params?: GetMarketFeedParams): boolean => {
   if (!params) return false;
   const activeKeys = Object.entries(params as Record<string, unknown>)
@@ -448,16 +441,8 @@ export interface MarketSignalEvent {
   sessionId?: string | null;
   position?: number | null;
   metadata?: Record<string, unknown>;
-  /**
-   * Optional telemetry, sent only when known. Servers that do not know these
-   * fields refuse the batch, so the queue strips them and resends (see
-   * `marketSignalQueue`).
-   */
-  /** Device-clock instant of the interaction (ISO 8601). */
   occurredAt?: string;
-  /** Milliseconds the card was visible when the impression was recorded. */
   visibleMs?: number;
-  /** Feature epoch the item was served from, echoed from the server. */
   epoch?: string;
   policyVersion?: string;
   explore?: boolean;
@@ -467,7 +452,6 @@ export interface MarketSignalBatchRequest {
   batchId?: string;
   anonymousSessionId?: string;
   sessionId?: string;
-  /** Device-clock send instant; present only when events carry `occurredAt`. */
   sentAt?: string;
   events: MarketSignalEvent[];
 }
@@ -531,7 +515,6 @@ export interface ResetFeedPreferencesRequest {
   reason?: string | null;
 }
 
-/** The shopper's Market personalisation choices (GET/PATCH /user/preferences/market). */
 export interface MarketPreferences {
   personalization: boolean;
   regionalOptIn: boolean;
@@ -541,7 +524,6 @@ export interface MarketPreferences {
   regionalAvailable: boolean;
 }
 
-/** `confirmAdult` is one-way: it can only be sent as true. */
 export interface UpdateMarketPreferencesRequest {
   personalization?: boolean;
   regionalOptIn?: boolean;
@@ -623,7 +605,6 @@ export const toMarketItem = (raw: RawMarketItem): MarketItem => {
       optionalNumber(collection.minPrice) ?? optionalNumber(raw.minPrice),
     maxPrice:
       optionalNumber(collection.maxPrice) ?? optionalNumber(raw.maxPrice),
-    // Include sale fields if provided by backend; accept number or numeric string
     saleMinPrice: optionalNumber((collection as any).saleMinPrice ?? (raw as any).saleMinPrice),
     saleMaxPrice: optionalNumber((collection as any).saleMaxPrice ?? (raw as any).saleMaxPrice),
     saleStartAt:
@@ -713,18 +694,10 @@ export const marketApi = {
     };
   },
 
-  /**
-   * Design feed for the Runway UI.
-   * Backend path is still GET /collections/market (legacy name); domain is Design.
-   * Prefer `getRunwayFeed` at call sites.
-   */
   async getRunwayFeed(
     params?: GetMarketFeedParams,
     options?: { signal?: AbortSignal },
   ): Promise<MarketFeedResponse> {
-    // Early flight: /boot/early-data.js starts this exact fetch during JS boot
-    // for anonymous visitors, so the payload is often already downloading (or
-    // done) by the time React mounts. Adopt it instead of refetching.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let responseData: any = null;
     if (isDefaultFeedParams(params)) {
@@ -752,8 +725,6 @@ export const marketApi = {
       return mapped;
     }) : [];
 
-    // Safety net: collapse any duplicate media rows so every design collection
-    // renders as a single card using its cover media.
     const byCollection = new Map<string, MarketItem>();
     mappedItems.forEach((entry) => {
       if (!entry.collectionId) return;
@@ -779,7 +750,6 @@ export const marketApi = {
     };
   },
 
-  /** @deprecated Prefer getRunwayFeed — this is the design/Runway feed, not commerce Market. */
   async getFeed(
     params?: GetMarketFeedParams,
     options?: { signal?: AbortSignal },
@@ -787,11 +757,6 @@ export const marketApi = {
     return this.getRunwayFeed(params, options);
   },
 
-  /**
-   * SEARCH-CORE-4/5: Runway search-pinned design feed. Reuses the same item DTO mapping
-   * as the default feed (the backend emits identical item shapes) and surfaces
-   * the additive pinned-feed metadata (anchor, exhaustion, route hints).
-   */
   async getRunwayPinnedFeed(
     params: {
       query: string;

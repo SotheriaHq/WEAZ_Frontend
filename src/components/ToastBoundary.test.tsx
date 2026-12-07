@@ -6,10 +6,6 @@ vi.mock('../observability/sentry', () => ({ captureClientException: capture }));
 
 import { ToastBoundary } from './ToastBoundary';
 
-/**
- * WIEZ-P01B-0001: a toast that threw while rendering reached the root error
- * boundary and replaced every screen. It must now stay inside the toaster.
- */
 describe('ToastBoundary', () => {
   let failing = true;
   const Toasts = () => {

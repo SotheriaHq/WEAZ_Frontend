@@ -128,10 +128,6 @@ import {
   type ProductPublishField,
 } from "./productPublishValidation";
 
-// The media grid only renders the first 6 view-slots (one per allowed image).
-// Every media item must map to one of these, uniquely — otherwise an item lands
-// on a non-rendered slot (or collides with another) and silently disappears,
-// which reads to users as a lost/duplicated image on drag-and-drop.
 const RENDERABLE_MEDIA_SLOTS: MediaViewSlot[] = MEDIA_VIEW_SLOT_OPTIONS.slice(
   0,
   6,
@@ -159,7 +155,6 @@ function brandInitialsFromProfile(profile: any): string {
 }
 
 function randomSkuSuffix(length = 5): string {
-  // Base36, uppercase, stable enough for UX (not a security token)
   let out = "";
   while (out.length < length) {
     out += Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)
@@ -176,16 +171,10 @@ function buildBaseSku(opts: { brandInitials: string; title?: string }): string {
   return `${prefix}-${shortTitle}-${randomSkuSuffix(5)}`;
 }
 
-// ── Variant color-group identity (UI only) ──────────────────────────────────
-// The editor groups size rows under a color. Grouping used to key purely on the
-// color STRING, so two not-yet-named colors both collapsed into one group (and
-// every keystroke re-grouped, dropping focus). A stable per-group id fixes both.
 let colorGroupIdSeq = 0;
 const nextColorGroupId = (): string =>
   `cg_${Date.now().toString(36)}_${(colorGroupIdSeq++).toString(36)}`;
 
-/** Backfill a stable colorGroupId onto loaded variants — one per distinct color,
- *  and a unique group for each blank color so unnamed colors never merge. */
 const withColorGroupIds = (variants: ProductVariant[]): ProductVariant[] => {
   const byColor = new Map<string, string>();
   return variants.map((v) => {
@@ -382,9 +371,6 @@ const normalizeFilterSelectionFromProduct = (raw: any): FilterSelection => {
   return next;
 };
 
-// =====================
-// Types
-// =====================
 
 interface FormState {
   title: string;
@@ -486,9 +472,6 @@ const defaultFormState: FormState = {
 
 const STANDALONE_COLLECTION_VALUE = "__standalone__";
 
-// =====================
-// Currency Formatting
-// =====================
 
 const formatCurrency = (amount: number, currency = "NGN"): string => {
   try {
@@ -531,9 +514,6 @@ const createCustomOrderConfigurationWithBasis = async (
   });
 };
 
-// =====================
-// Component
-// =====================
 
 const EditProduct: React.FC = () => {
   const navigate = useNavigate();
@@ -653,12 +633,9 @@ const EditProduct: React.FC = () => {
       gcTime: 30 * 60 * 1000,
     });
 
-  // State
   const [form, setForm] = useState<FormState>(defaultFormState);
   const [contentStatus, setContentStatus] = useState<string | null>(null);
   const [reviewSearchParams] = useSearchParams();
-  // Reviewer note carried on the notification deep link — display fallback
-  // only; the banner itself is gated on the server-side review state.
   const reviewNoteParam = reviewSearchParams.get('reviewNote')?.trim() || '';
   const categories = productEditorSupportData?.categories ?? EMPTY_STORE_COLLECTIONS;
   const collectionCategoryById = productEditorSupportData?.collectionCategoryById ?? EMPTY_COLLECTION_CATEGORIES;
@@ -683,8 +660,6 @@ const EditProduct: React.FC = () => {
   const stockVersionRef = useRef<string | undefined>(undefined);
   const [hasChanges, setHasChanges] = useState(false);
 
-  // Warn before tab close/refresh with unsaved edits — protects long forms
-  // (incl. custom-order settings that attach on save).
   useEffect(() => {
     if (!hasChanges) return;
     const handler = (event: BeforeUnloadEvent) => {
@@ -708,15 +683,8 @@ const EditProduct: React.FC = () => {
     fulfillment: true,
     additional: true,
   });
-  // 3-step wizard: 1 = Details (media + basics), 2 = Operations
-  // (pricing/variants/inventory/sizing/fulfillment/additional), 3 = Review.
-  // Steps are toggled by visibility only — every section stays mounted so no
-  // state, ref, preview, or drag-drop handler is ever lost between steps.
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const wizardTopRef = useRef<HTMLDivElement | null>(null);
-  // Auto-start the tour the first time a user opens the create-product page.
-  // The seen-flag is persisted the moment it is shown (not only on close), so
-  // ignoring it or navigating away is as permanent as pressing "Skip tour".
   const { isActive: isTourActive, close: handleTourClose } = useOneTimeTour(
     'wiez_tour_product_create',
     { enabled: !isEditMode },
@@ -727,7 +695,6 @@ const EditProduct: React.FC = () => {
   const [filterSelection, setFilterSelection] = useState<FilterSelection>({});
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
 
-  // Media state (simplified - using URLs for display)
   const [mediaUrls, setMediaUrls] = useState<ProductMediaPreview[]>([]);
 
   const mediaFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -746,7 +713,6 @@ const EditProduct: React.FC = () => {
   const pendingPreviewUrlsRef = useRef<Map<string, string>>(new Map());
   const [carouselIndex, setCarouselIndex] = useState(0);
 
-  // Price change preview state
   const [originalPrice, setOriginalPrice] = useState<number | null>(null);
   const [showPricePreview, setShowPricePreview] = useState(false);
   const [pricePreviewData, setPricePreviewData] = useState<{
@@ -756,16 +722,8 @@ const EditProduct: React.FC = () => {
     newPrice: number;
   } | null>(null);
   const [pendingSaveDraft, setPendingSaveDraft] = useState(false);
-  // Custom order: on new product, hidden by default. On edit, shown if a
-  // configuration already exists (resolved via the editor's own load logic).
   const [showCustomOrderForm, setShowCustomOrderForm] = useState(false);
   const customOrderSectionRef = useRef<HTMLDivElement | null>(null);
-  /**
-   * What the custom-order setup is still waiting for, reported as it is typed.
-   *
-   * Drives the warning on the summary card, so the incomplete state is visible
-   * BEFORE "Go live" is pressed rather than only as a toast afterwards.
-   */
   const [customOrderMissingFields, setCustomOrderMissingFields] = useState<string[]>([]);
   const [publishValidationNotice, setPublishValidationNotice] = useState<{
     title: string;
@@ -776,32 +734,10 @@ const EditProduct: React.FC = () => {
   const customOrderEditorRef =
     useRef<CustomOrderConfigurationEditorHandle | null>(null);
 
-  /**
-   * If custom orders are on, the setup section is open. Always.
-   *
-   * `showCustomOrderForm` started `false` and was only ever set by the checkbox
-   * `onChange`, so opening a SAVED product that already has custom orders
-   * enabled left the section closed — and with it the editor unmounted and
-   * `customOrderEditorRef.current` null. Pressing "Go live" then found no
-   * draft, and the whole gate collapsed into one toast: no field errors,
-   * no focus, and the section it was talking about not even on screen. That is
-   * the "why didn't it tell me which field, why didn't it take me there"
-   * report — there was nothing mounted to ask.
-   *
-   * Keeping the section bound to the setting means the editor is always there
-   * to be validated, which is what makes everything below possible.
-   */
   useEffect(() => {
     if (form.customOrderEnabled) setShowCustomOrderForm(true);
   }, [form.customOrderEnabled]);
 
-  /**
-   * Takes the brand to the custom-order setup and marks up what is missing.
-   *
-   * Order matters: `buildConfigurationDraft()` (non-silent) is what populates
-   * the inline field errors and focuses the first one, so it runs first and the
-   * scroll only fills in for the case where nothing could be focused.
-   */
   const revealCustomOrderProblems = useCallback(() => {
     setWizardStep((current) => {
       if (current !== 2) return 2;
@@ -833,11 +769,6 @@ const EditProduct: React.FC = () => {
     [mediaUrls],
   );
 
-  // Assign every media item a UNIQUE, rendered slot. If an item's stored slot is
-  // not one of the 6 rendered slots, or is already taken by an earlier item, it
-  // spills to the next free rendered slot instead of overwriting (Map collision)
-  // and vanishing. This keeps what the user sees consistent with drag/drop, which
-  // identifies items by the slot they are actually DISPLAYED in.
   const mediaBySlot = useMemo(() => {
     const bySlot = new Map<MediaViewSlot, ProductMediaPreview>();
     const used = new Set<MediaViewSlot>();
@@ -873,7 +804,6 @@ const EditProduct: React.FC = () => {
     mediaFileInputRef.current?.click();
   }, []);
 
-  // Calculate profit margin
   const profitMargin = useMemo(() => {
     if (form.price <= 0 || form.costPerItem <= 0)
       return { margin: 0, profit: 0 };
@@ -890,7 +820,6 @@ const EditProduct: React.FC = () => {
     );
   }, [form.variants]);
 
-  /** Fallback base price so drafts priced only at variant level don't render ₦0 on catalog cards. */
   const minVariantPrice = useMemo(() => {
     const prices = form.variants
       .map((v) => (typeof v.price === "number" && v.price > 0 ? v.price : null))
@@ -934,10 +863,6 @@ const EditProduct: React.FC = () => {
     [filterSelection],
   );
 
-  // Live publish readiness — one evaluation of the backend contract, reused for
-  // the stepper fillers, the Continue/Submit gates, the inline field errors and
-  // the "still needed" summary. Before this, the wizard checked title + cover
-  // and let the server discover the other eleven rules mid-submit.
   const publishErrors = useMemo(
     () =>
       validateProductForPublish({
@@ -992,10 +917,6 @@ const EditProduct: React.FC = () => {
   const step1Complete = step1Missing.length === 0;
   const step2Complete = step2Missing.length === 0;
 
-  // A blank new product should not open covered in red. Errors surface once a
-  // field has been touched, or immediately when editing an existing product —
-  // there, an empty required field is a real defect the brand has to fix, not
-  // a form they have not filled in yet.
   const [touchedPublishFields, setTouchedPublishFields] = useState<
     Set<ProductPublishField>
   >(() => new Set());
@@ -1015,15 +936,12 @@ const EditProduct: React.FC = () => {
     [isEditMode, publishErrors, touchedPublishFields],
   );
 
-  /** Jump to the field behind a "still needed" chip and reveal its error. */
   const focusPublishField = useCallback(
     (field: ProductPublishField) => {
       markPublishFieldTouched(field);
       const targetStep = PRODUCT_PUBLISH_FIELD_STEP[field];
       setWizardStep(targetStep);
       const anchorId = PRODUCT_PUBLISH_FIELD_ANCHOR[field];
-      // One frame so the step's container is visible before we measure it —
-      // steps are toggled with `hidden`, and a hidden element has no position.
       requestAnimationFrame(() => {
         const node = document.getElementById(anchorId);
         if (!node) return;
@@ -1088,7 +1006,6 @@ const EditProduct: React.FC = () => {
       return undefined;
     }
 
-    // Drafts must not require shipping countries — only go-live does.
     if (normalizedShippingRegions.length === 0) {
       if (options?.requireRegions === false) {
         return undefined;
@@ -1145,9 +1062,6 @@ const EditProduct: React.FC = () => {
     };
   }, [revokeBlobUrl]);
 
-  // =====================
-  // Data Loading
-  // =====================
 
   useEffect(() => {
     if (!storePolicyDefaults) return;
@@ -1163,7 +1077,6 @@ const EditProduct: React.FC = () => {
 
 
 
-  // Load product if editing
   useEffect(() => {
     if (!isEditMode || !productId) {
       setLoading(false);
@@ -1200,7 +1113,6 @@ const EditProduct: React.FC = () => {
           String((product as any).publicationStatus || (product as any).status || resolvedStatus),
         );
 
-        // Track original price for change detection
         setOriginalPrice(product.price || 0);
         stockVersionRef.current = product.stockVersion;
 
@@ -1279,12 +1191,10 @@ const EditProduct: React.FC = () => {
 
         setFilterSelection(normalizeFilterSelectionFromProduct(product));
 
-        // Set media for display - resolve signed URLs
         if (product.media?.length) {
           const mediaWithSignedUrls = await Promise.all(
             product.media.map(async (m, index) => {
               let signedUrl = m.url;
-              // Check if URL needs signing (S3 reference without query params)
               const remoteFileId = m.fileUploadId || m.id;
               if (
                 remoteFileId &&
@@ -1520,9 +1430,6 @@ const EditProduct: React.FC = () => {
     selectedTaxonomyCategoryTypes,
   ]);
 
-  // =====================
-  // Form Handlers
-  // =====================
 
   const updateForm = useCallback(
     <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -1544,8 +1451,6 @@ const EditProduct: React.FC = () => {
     [updateForm],
   );
 
-  // "+ Add Color" — always a brand-new, independent color group (its own stable
-  // id), so a second unnamed color does NOT merge into the first empty one.
   const addColorGroup = useCallback(() => {
     const next: ProductVariant = {
       size: "",
@@ -1575,8 +1480,6 @@ const EditProduct: React.FC = () => {
 
   const setGroupColor = useCallback(
     (group: { colorGroupId?: string; color: string }, newColor: string) => {
-      // Update every size row in this group at once, keyed by the stable group
-      // id — grouping no longer shifts mid-type, so the field keeps focus.
       const next = form.variants.map((v) =>
         variantMatchesGroup(v, group) ? { ...v, color: newColor } : v,
       );
@@ -1654,12 +1557,6 @@ const EditProduct: React.FC = () => {
     [form.variants, updateForm],
   );
 
-  /**
-   * Group variants into color cards for the editor. Keyed by the stable
-   * colorGroupId (falling back to color string for any legacy variant) so
-   * multiple unnamed colors stay as separate cards and renaming a color never
-   * re-shuffles the cards mid-keystroke.
-   */
   const variantColorGroups = useMemo(() => {
     const groups: Array<{
       stableKey: string;
@@ -1756,8 +1653,6 @@ const EditProduct: React.FC = () => {
 
   const goToStep = useCallback((next: 1 | 2 | 3) => {
     setWizardStep(next);
-    // Scroll the wizard back to the top so each step opens from its start,
-    // without jumping the page around during the transition.
     requestAnimationFrame(() => {
       wizardTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -1786,9 +1681,6 @@ const EditProduct: React.FC = () => {
           'Set the selling price, an optional compare-at price, and decide whether to go live now or keep this as a draft.',
         emoji: '💳',
         onEnter: () => {
-          // Pricing now lives in Operations (step 2) — reveal it before the
-          // tour measures the target, otherwise the spotlight has nothing to
-          // anchor to (the section is display:none on step 1).
           setWizardStep(2);
           setCollapsedSections((prev) =>
             prev.pricing ? { ...prev, pricing: false } : prev,
@@ -1807,12 +1699,6 @@ const EditProduct: React.FC = () => {
         productId: targetProductId,
         reason,
       });
-      // The Store panel only hears the window event while it is mounted. A
-      // cover/media change made here and then a reroute back to the Store would
-      // otherwise paint STALE cached data (global refetchOnMount is off), which
-      // is why the old cover stuck until a manual browser refresh. Invalidate
-      // AND refetch (`refetchType: 'all'` reaches the now-inactive list query)
-      // so the fresh cover is in cache before the panel remounts.
       void queryClient.invalidateQueries({
         queryKey: ['store', 'panel'],
         refetchType: 'all',
@@ -1844,9 +1730,6 @@ const EditProduct: React.FC = () => {
     [notifyProductStudioSync],
   );
 
-  // =====================
-  // Save / Submit
-  // =====================
 
   const handleSave = useCallback(
     async (
@@ -1916,7 +1799,6 @@ const EditProduct: React.FC = () => {
             ? `Supported sizes: ${PRODUCT_VARIANT_SIZE_LABELS}`
             : null,
           !form.title.trim() ? 'Please enter a product title' : null,
-          // Description is optional — do not block go-live/draft when empty.
           !form.taxonomyCategoryId ? 'Choose what this item is.' : null,
           !form.categoryTypeId ? 'Choose a garment type.' : null,
           !form.gender ? 'Choose who this item is for.' : null,
@@ -1981,7 +1863,6 @@ const EditProduct: React.FC = () => {
         }
       }
 
-      // Check if price changed in edit mode - show preview before saving
       if (
         isEditMode &&
         productId &&
@@ -2007,7 +1888,6 @@ const EditProduct: React.FC = () => {
             return; // Wait for user confirmation
           }
         } catch (e) {
-          // If preview fails, proceed with save anyway
           console.warn("Failed to load price change preview", e);
         }
       }
@@ -2077,7 +1957,6 @@ const EditProduct: React.FC = () => {
           await productApi.acknowledgeContentPolicy();
         }
         const resolvedCustomsRegion = await syncShippingRegions({
-          // Collection flow should not block on store policy updates.
           persistPolicy: !isCollectionContext && !effectiveDraft,
           requireRegions: !effectiveDraft,
         });
@@ -2200,8 +2079,6 @@ const EditProduct: React.FC = () => {
             return;
           }
         } else {
-          // Ordered pending media uploads — shared by the instant-reroute path
-          // and the legacy inline path below.
           const pendingUploads = (() => {
             if (pendingMediaFiles.length === 0)
               return [] as Array<{
@@ -2232,21 +2109,10 @@ const EditProduct: React.FC = () => {
             return normalizePrimary(orderedPending);
           })();
 
-          // ── New product (go-live OR draft): reroute NOW, finish in a job ──
-          // Parity with design creation — the store shows a live filler card
-          // while create → upload → publish runs in the background instead of
-          // blocking on the button loader. The synchronous inline path below is
-          // kept ONLY for the collection builder, which must hand the new
-          // product id straight back to the collection (async can't do that).
           if (!isCollectionContext && !isCollectionFlow) {
             const goingLive = !effectiveDraft;
             const productTitle =
               payload.title || form.title.trim() || "New product";
-            // Mint a preview URL that belongs to the publish task. Reusing the
-            // editor's `previewUrl` looked equivalent but was not: this page
-            // revokes every pending preview blob on unmount, and the reroute
-            // below unmounts it immediately — so the store's new card pointed
-            // at a dead blob and rendered broken until a manual refresh.
             const coverUpload =
               pendingUploads.find((u) => u.isPrimary) ?? pendingUploads[0];
             const coverPreviewUrl = coverUpload?.file
@@ -2285,7 +2151,6 @@ const EditProduct: React.FC = () => {
                 viewSlot: u.viewSlot,
               })),
               pendingCustomOrderDraft,
-              // ack + shipping policy already ran synchronously above.
               acknowledgeContentPolicy: false,
               shippingRegionsToPersist: null,
               publishTaskScope: { ownerId: user?.id },
@@ -2449,8 +2314,6 @@ const EditProduct: React.FC = () => {
         : null;
 
     if (form.customOrderEnabled && !pendingCustomOrderDraft) {
-      // This used to `return` with nothing at all — confirming the price change
-      // simply did nothing and the dialog sat there.
       setShowPricePreview(false);
       revealCustomOrderProblems();
       toast.dismiss();
@@ -2458,7 +2321,6 @@ const EditProduct: React.FC = () => {
     }
 
     setShowPricePreview(false);
-    // Continue with save
     setSaving(true);
     try {
       const normalizedPendingStatus: FormState["status"] | null =
@@ -2685,7 +2547,6 @@ const EditProduct: React.FC = () => {
     [handleSave, saving, submitLocked],
   );
 
-  // Auto-generate SKU (product + variants). Users shouldn't type SKUs manually.
   useEffect(() => {
     if (!user) return;
     if (!form.title.trim()) return;
@@ -2707,7 +2568,6 @@ const EditProduct: React.FC = () => {
       return { ...v, sku: buildVariantSku(baseSku, v, idx) };
     });
 
-    // Avoid setState loops
     const changed = nextVariants.some(
       (v, idx) => (v.sku ?? "") !== (form.variants[idx]?.sku ?? ""),
     );
@@ -2749,11 +2609,6 @@ const EditProduct: React.FC = () => {
     }> => {
       if (!files.length) return [];
 
-      // A replacement refills the slot it just emptied, so it is net-zero
-      // against the cap. `mediaUrls` here is captured from the render BEFORE
-      // that delete, so without the bonus a replace-at-cap computed `remaining`
-      // as 0, bailed out with the cap toast, and left the slot permanently
-      // empty — the delete had already gone through.
       const remaining = Math.max(
         0,
         maxMediaCount - mediaUrls.length + (replacingSlot ? 1 : 0),
@@ -2823,39 +2678,21 @@ const EditProduct: React.FC = () => {
   );
 
   const preprocessProductMediaFiles = useCallback(async (files: File[]) => {
-    /**
-     * Two limits, not one.
-     *
-     * `maxSizeBytes` is what the API will accept (8MB, matching POST_IMAGE);
-     * `targetSizeBytes` is what we would LIKE the file to be. This function used
-     * a single number for both, so a photo compressed to 2.4MB against a 2MB
-     * target was counted as "could not be prepared" and dropped — even though
-     * uploading it would have worked. That is the size-dependent product upload
-     * failure: it hit exactly the photos that would not squeeze that far.
-     */
     const policy = WEB_UPLOAD_POLICIES.productMedia;
     const maxSizeBytes = policy.maxSizeBytes;
     const targetSizeBytes = policy.preferredSizeBytes ?? maxSizeBytes;
     const isGif = (file: File) =>
       file.type.trim().toLowerCase() === 'image/gif' || /\.gif$/i.test(file.name);
-    /*
-     * Derived from the policy rather than a second hardcoded list. The regex
-     * here used to accept `avif`, which the policy no longer does and the server
-     * never did — so an AVIF skipped preprocessing and went straight to a
-     * rejection. Two lists that must agree should not be written twice.
-     */
     const prepareFile = async (file: File) => {
         if (isGif(file) && file.size <= maxSizeBytes) {
           return { ok: true as const, file, optimized: false };
         }
 
         try {
-          // Aim for the target...
           const processed = await preprocessImageFile(file, {
             maxSizeBytes,
             preferredSizeBytes: targetSizeBytes,
           });
-          // ...but accept anything the API will take.
           if (processed.file.size <= maxSizeBytes) {
             return { ok: true as const, file: processed.file, optimized: !processed.skipped };
           }
@@ -2877,8 +2714,6 @@ const EditProduct: React.FC = () => {
         return { ok: false as const, file };
     };
 
-    // Two-at-a-time prevents a six-photo iPad selection from exhausting the
-    // browser tab while canvas decoding is in progress.
     const prepResults: Awaited<ReturnType<typeof prepareFile>>[] = [];
     for (let index = 0; index < files.length; index += 2) {
       prepResults.push(
@@ -2901,8 +2736,6 @@ const EditProduct: React.FC = () => {
     }
 
     if (failedCount > 0) {
-      // Name the limit. "Could not be prepared" gave a brand nothing to act on,
-      // and the reason is always the same one: the file is still too big.
       const limitMb = Math.round(maxSizeBytes / (1024 * 1024));
       toast.error(
         failedCount === 1
@@ -2919,9 +2752,6 @@ const EditProduct: React.FC = () => {
     targetSlot?: MediaViewSlot,
     options?: { replacingSlot?: boolean },
   ) => {
-    // See `pushMediaPreviews`: every capacity read in this function is captured
-    // from the render before the slot was cleared, so a replacement has to be
-    // told it is one or it gets rejected for exceeding a cap it cannot exceed.
     const replacingSlot = options?.replacingSlot === true;
 
     if (!canAddMoreMedia && !replacingSlot) {
@@ -2985,15 +2815,6 @@ const EditProduct: React.FC = () => {
             return { ok: true as const, reason: null };
           } catch (err) {
             console.error("Upload failed", err);
-            /**
-             * Keep the server's reason. It is the only one that is specific.
-             *
-             * Every upload failure was collapsed into "Failed to upload N
-             * images", which discarded messages the brand could actually act on
-             * — "Product media already has a FRONT view. Replace or delete that
-             * media before uploading another", "You can upload up to 6 images".
-             * Losing them is why a failed upload looked arbitrary.
-             */
             const reason =
               (err as any)?.response?.data?.message ??
               (err as any)?.response?.data?.error ??
@@ -3039,8 +2860,6 @@ const EditProduct: React.FC = () => {
       if (failedCount > 0) {
         const summary =
           failedCount === 1 ? "Failed to upload 1 image" : `Failed to upload ${failedCount} images`;
-        // One distinct reason reads better as the whole message; several get
-        // listed, because they are genuinely different problems.
         toast.error(
           failureReasons.length === 1
             ? failureReasons[0]
@@ -3075,11 +2894,6 @@ const EditProduct: React.FC = () => {
       const targetSlotNormalized = normalizeMediaViewSlot(targetSlot) as MediaViewSlot;
       if (sourceSlotNormalized === targetSlotNormalized) return;
 
-      // Identify the items by the slot they are actually displayed in, then move
-      // each to the other's slot. A missing side means the target slot is empty,
-      // so we simply move the dragged item there. Reassigning viewSlot by item id
-      // (never touching array order) makes this a true swap — no duplication and
-      // no dependence on fragile index-based fallbacks.
       const sourceItem = mediaBySlot.get(sourceSlotNormalized);
       const targetItem = mediaBySlot.get(targetSlotNormalized);
       if (!sourceItem && !targetItem) return;
@@ -3099,8 +2913,6 @@ const EditProduct: React.FC = () => {
         return normalized;
       });
 
-      // Pending items live in mediaUrls keyed by their tempId, so the same id map
-      // applies here to keep both arrays consistent.
       setPendingMediaFiles((prev) => {
         if (!prev.some((item) => slotUpdates.has(item.tempId))) return prev;
         return normalizePending(
@@ -3120,12 +2932,6 @@ const EditProduct: React.FC = () => {
     [mediaBySlot, normalizePending, syncPersistedMediaIds],
   );
 
-  /**
-   * Slot map in the shape `MediaSlotGrid` renders. Product media is already
-   * uploaded, so no local `file` is attached — the grid uses the plain remote
-   * renderer for those, and only design creation's pre-upload files take the
-   * local preview path.
-   */
   const slotGridMedia = useMemo(() => {
     const grid = new Map<MediaViewSlot, MediaSlotGridItem>();
     mediaBySlot.forEach((item, slot) => {
@@ -3208,23 +3014,12 @@ const EditProduct: React.FC = () => {
     ],
   );
 
-  /**
-   * Dropping a photo onto an occupied slot replaces what is there.
-   *
-   * Order matters: this deletes the occupant to free the slot, and a delete in
-   * edit mode is a server delete that cannot be undone. So nothing is removed
-   * until we know there is a usable image to put in its place — this used to
-   * delete first and validate afterwards, which turned every rejected drop into
-   * silent data loss.
-   */
   const handleDropFilesOnSlot = useCallback(
     async (targetSlot: MediaViewSlot, files: File[]) => {
       const images = files.filter((file) => file.type.startsWith("image/"));
       if (!images.length) return;
 
       const existing = mediaBySlot.get(targetSlot);
-      // Only a drop onto an EMPTY slot can push us past the cap; a replacement
-      // is net-zero. Checking here means the occupant survives a rejection.
       if (!existing && !canAddMoreMedia) {
         toast.error(`You can upload up to ${maxMediaCount} images`);
         return;
@@ -3237,9 +3032,6 @@ const EditProduct: React.FC = () => {
         replacingSlot: Boolean(existing),
       });
     },
-    // `processAndUploadFiles` is a plain function redefined every render, so it
-    // is deliberately not a dependency — including it would rebuild this on
-    // every keystroke elsewhere in the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [handleDeleteMedia, mediaBySlot, canAddMoreMedia],
   );
@@ -3344,31 +3136,6 @@ const EditProduct: React.FC = () => {
     navigateBack();
   }, [hasChanges, navigateBack]);
 
-  /**
-   * Where this product sits in the review lifecycle, from the server's own
-   * status rather than the local form status. `CHANGES_REQUESTED` / `REJECTED`
-   * mean the owner is answering the review team, and the action bar has to say
-   * so — "Save Changes" reads as a metadata edit and left owners believing
-   * their resubmission never went anywhere.
-   *
-   * THESE TWO `useMemo`s MUST STAY ABOVE THE EARLY RETURNS BELOW.
-   *
-   * They used to sit after `if (loading) return <StudioPageSkeleton/>`, which
-   * made the hook count depend on `loading`. In create mode `loading` starts
-   * false, so nothing ever went wrong. In EDIT mode it starts true (see the
-   * `useState` initialiser: `isEditMode && cachedProductDetail === undefined`)
-   * — first render took the early return with N hooks, the product arrived,
-   * `loading` flipped, and the next render ran N+2. React throws #310
-   * ("Rendered more hooks than during the previous render") and the error
-   * boundary paints the 500 screen.
-   *
-   * That is not a corner case: `/studio/store/products/:id/edit` is exactly
-   * where "Retry" on a failed product upload sends the owner
-   * (`StoreProductsPanel.handleRetryProductPublish` — a draft already exists
-   * server-side, so retrying opens it rather than creating a duplicate). So a
-   * brand whose upload died could never reach the screen that would have let
-   * them finish it.
-   */
   const productReviewStatus = useMemo(
     () => normalizeContentReviewStatus(contentStatus),
     [contentStatus],
@@ -3378,9 +3145,6 @@ const EditProduct: React.FC = () => {
     [productReviewStatus],
   );
 
-  // =====================
-  // Loading State
-  // =====================
 
   if (requiresCatalogEmailVerification) {
     return <Navigate to={catalogVerificationRedirect} replace />;
@@ -3394,16 +3158,9 @@ const EditProduct: React.FC = () => {
     return <StudioPageSkeleton variant="form" />;
   }
 
-  // =====================
-  // Render
-  // =====================
   const isDraftEditMode = isEditMode && form.status === "DRAFT";
   const isResubmission = needsResubmission(productReviewStatus);
 
-  // Drafts are allowed to be incomplete — that is what a draft is for. Only
-  // submissions that will actually reach the server's publish validation are
-  // gated: the collection flow saves as DRAFT, and editing an existing product
-  // without forcing a status leaves DRAFT/ARCHIVED products where they are.
   const submitKeepsCurrentStatus =
     isEditMode && !isDraftEditMode && !isCollectionContext && !isCollectionFlow;
   const isDraftOnlySubmit =
@@ -3421,23 +3178,6 @@ const EditProduct: React.FC = () => {
         : step2Missing;
   const canAdvanceFromCurrentStep = currentStepMissing.length === 0;
 
-  /**
-   * Continue is ALWAYS pressable, and answers when it cannot advance.
-   *
-   * It used to be `disabled={!canAdvanceFromCurrentStep}`. On a fresh product
-   * the first blocker is Description — a step-1 field — so the very first thing
-   * a brand meets is a primary button that does nothing at all when pressed.
-   * There is no click event on a disabled button, so no toast, no focus, no
-   * scroll, no cursor feedback on touch (`:disabled` cursor rules mean nothing
-   * to a finger); the only hint was 40% opacity on a purple pill and a `title`
-   * tooltip that phones do not render. Reported exactly as "the button was not
-   * functional, user pressed and pressed, but no effect".
-   *
-   * The gate itself is right — step 2 asks for pricing and variants that only
-   * make sense once step 1 is real. What was wrong is a control that refuses
-   * silently. Now the press reveals the field errors, scrolls to the first
-   * blocker and names it.
-   */
   const handleContinue = () => {
     if (canAdvanceFromCurrentStep) {
       setPublishValidationNotice(null);
@@ -3470,14 +3210,6 @@ const EditProduct: React.FC = () => {
   };
 
   return (
-    /*
-      `min-h-dvh` so a short step still fills the viewport and the sticky action
-      bar lands at the bottom of the screen rather than floating halfway up it
-      with dead space underneath. `pb-28` on the main column is the sticky
-      footer's own height plus a little air — `pb-48` (192px) was reserving more
-      than twice what the bar occupies, which read as yet more empty space at
-      the end of the form.
-    */
     <div className={`flex flex-col bg-transparent text-theme font-sans ${isEmbeddedMobile ? 'flex-1' : 'min-h-dvh'}`}>
       {/* Main Content Area */}
       <main className={`flex-1 w-full max-w-7xl mx-auto px-3 py-3 sm:px-5 sm:py-5 md:pb-16 ${isEmbeddedMobile ? 'pb-6' : 'pb-28 sm:pb-28'}`}>
@@ -4449,26 +4181,6 @@ const EditProduct: React.FC = () => {
 
                               {/* Size rows */}
                               {group.variants.length > 0 && (
-                                /*
-                                  A grid that fits, instead of a row that does not.
-
-                                  These columns were fixed widths (`w-20`,
-                                  `w-24`, `w-16`) inside a flex row that also
-                                  carried the SKU and a remove button. On a phone
-                                  — which is what the Studio WebView is — that
-                                  totals more than the viewport, so the row
-                                  overflowed and the container scrolled
-                                  sideways. Focusing the Stock input made the
-                                  browser scroll it into view, which pushed Size
-                                  off the left edge with no way back short of a
-                                  refresh. That is the reported bug, and it is
-                                  caused entirely by the widths.
-
-                                  Fractional columns cannot overflow: they divide
-                                  whatever width there is. The SKU is a generated
-                                  placeholder for most rows, so it earns its
-                                  column only from `sm` up.
-                                */
                                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_auto] items-center gap-2 px-3 pt-1.5 text-[9px] font-semibold uppercase tracking-wide text-gray-400 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto]">
                                   <span>Size</span>
                                   <span>Price (₦)</span>
@@ -4610,10 +4322,6 @@ const EditProduct: React.FC = () => {
                   onCustomMeasurementKeysChange={(keys) =>
                     updateForm("customMeasurementKeys", keys)
                   }
-                  // Must match what the design form passes, or the two screens
-                  // scope the measurement registry differently again: without
-                  // this the product picker showed the FULL registry while the
-                  // design picker showed an audience-scoped subset.
                   measurementGender={
                     form.gender === "MALE"
                       ? "MEN"
@@ -4666,11 +4374,6 @@ const EditProduct: React.FC = () => {
                         sourceId={isEditMode ? productId : undefined}
                         sourceTitle={form.title}
                         measurementKeys={form.customMeasurementKeys}
-                        // Filter measurement points by the product's audience,
-                        // exactly like the design creation flow — otherwise the
-                        // product form showed the full (unfiltered) registry while
-                        // designs showed a gendered subset, so the two screens
-                        // rendered different measurement points for the same brand.
                         measurementGender={
                           form.gender === "MALE"
                             ? "MEN"
@@ -5457,19 +5160,9 @@ const EditProduct: React.FC = () => {
                       ? "ACTIVE"
                       : isDraftEditMode
                         ? "ACTIVE"
-                        // Answering a change request is a SUBMISSION. Leaving
-                        // this undefined kept the product on its existing
-                        // CHANGES_REQUESTED/REJECTED status, so the owner's
-                        // edits never re-entered the review queue and the
-                        // content sat stuck with nobody waiting on it.
                         : isResubmission
                           ? "ACTIVE"
                           : !isEditMode
-                          // A first-time "Create Product" submit is always a
-                          // submission — it must resolve to IN_REVIEW server-
-                          // side, never fall back to whatever `form.status`
-                          // happens to hold. Drafts are an explicit choice
-                          // ("Save as Draft"), not a submit outcome.
                           ? "ACTIVE"
                           : undefined,
                   })

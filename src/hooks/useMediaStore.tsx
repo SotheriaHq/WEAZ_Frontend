@@ -53,8 +53,6 @@ function detectKind(file: File): MediaItemKind {
 function createItemFromFile(f: File, index = 0): MediaItem {
   const id = genId();
   const kind = detectKind(f);
-  // Instant local blob preview for images so the form paints on the next frame.
-  // Background effect upgrades HEIC/large mobile photos when needed.
   const previewUrl =
     kind === 'video'
       ? buildVideoPreviewUrl(f)
@@ -62,23 +60,6 @@ function createItemFromFile(f: File, index = 0): MediaItem {
   return { id, file: f, previewUrl, kind, viewSlot: normalizeMediaViewSlot(null, index) };
 }
 
-/**
- * View slots are POSITIONAL: slot N belongs to whatever image sits at index N.
- * That is already how the UI presents them ("1. Front, 2. Back, 3. Left...").
- *
- * They used to be stamped onto an item once, at add time, and never revisited —
- * so any structural edit desynced slot from position. Deleting the first image
- * left the survivors still tagged Back/Left/Right with NOTHING tagged Front, and
- * a replacement file was slotted by its append position, so it could not become
- * Front either: the required slot was simply unreachable and the design could
- * never satisfy "fill Front, Back, Left, and Right".
- *
- * Re-deriving after every structural change keeps slot and position in agreement
- * by construction, and makes drag-to-reorder double as slot assignment.
- *
- * Item identity is preserved when the slot is already correct, so this does not
- * churn renders or invalidate preview URLs.
- */
 const withPositionalViewSlots = (items: MediaItem[]): MediaItem[] =>
   items.map((item, index) => {
     const viewSlot = normalizeMediaViewSlot(null, index);
@@ -103,8 +84,6 @@ function reducer(state: State, action: Action): State {
       };
     case 'clear':
       return { items: [] };
-    // `set` hydrates from the server in edit mode and must preserve the slots the
-    // server actually stored; only user-driven structural edits re-derive.
     case 'set':
       return { items: action.items };
     case 'reorder':
@@ -116,8 +95,6 @@ function reducer(state: State, action: Action): State {
         ),
       };
     case 'setNormalized':
-      // The normalized JPEG replaces the original file: preview, upload
-      // preprocessing, and size validation all consume the same bytes.
       return {
         items: state.items.map((it) =>
           it.id === action.id
@@ -210,9 +187,6 @@ export const MediaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             return;
           }
           displayable = isBrowserDisplayableSniff(format);
-          // Native browser decoding is the fast path on phones, tablets and
-          // laptops. File size or pointer type alone must never trigger a
-          // network transcode or replace an already displayable source file.
           if (displayable && previousPreview?.startsWith('blob:')) {
             try {
               await probeImagePreviewUrl(previousPreview);
@@ -225,7 +199,6 @@ export const MediaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           if (displayable) {
             let timer: ReturnType<typeof setTimeout> | undefined;
             const local = buildDisplayableImagePreview(file);
-            // A timed-out encode can still finish and allocate an object URL.
             let abandoned = false;
             void local.then((url) => { if (abandoned) revokeObjectPreviewUrl(url); }, () => undefined);
             try {
@@ -248,8 +221,6 @@ export const MediaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           const normalized = await getNormalizedImageFile(file);
           if (!isCurrent()) return;
           const previewUrl = URL.createObjectURL(normalized);
-          // JPEG/PNG/WebP preview recovery must not replace the upload master.
-          // Undecodable input formats retain the existing normalization flow.
           if (displayable) commit({ type: 'setPreview', id: item.id, previewUrl });
           else commit({ type: 'setNormalized', id: item.id, file: normalized, previewUrl });
         } catch {
@@ -274,8 +245,6 @@ export const MediaProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
   }, []);
 
-  // Hands a preview to something that outlives this store, without a second
-  // decode. Its URL leaves tracking, so the caller now owns revoking it.
   const keepPreview = useCallback((id: string) => {
     const url = itemsRef.current.find((item) => item.id === id)?.previewUrl;
     if (url?.startsWith('blob:')) {

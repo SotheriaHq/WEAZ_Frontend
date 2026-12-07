@@ -19,7 +19,6 @@ const DAYS: Array<{ key: WeekdayKey; label: string }> = [
 const openDay = (): DaySchedule => ({ open: '09:00', close: '18:00', closed: false });
 const closedDay = (): DaySchedule => ({ open: '09:00', close: '18:00', closed: true });
 
-/** Sensible starting point: Mon–Sat open 09:00–18:00, Sunday closed. */
 export const DEFAULT_WORKING_HOURS: WorkingHoursSchedule = {
   monday: openDay(),
   tuesday: openDay(),
@@ -66,7 +65,6 @@ function timezoneOptions(current: string) {
   return Array.from(set).map((tz) => ({ value: tz, label: tz.replace(/_/g, ' ') }));
 }
 
-/** True when every open day has close strictly after open. */
 export function isWorkingHoursValid(schedule: WorkingHoursSchedule): boolean {
   let openCount = 0;
   for (const { key } of DAYS) {

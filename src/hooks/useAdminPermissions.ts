@@ -4,10 +4,6 @@ import type { RootState } from '../store';
 import { getStoredAccessToken } from '../api/httpClient';
 import { ADMIN_PERMISSION_CODE_BY_KEY } from '@/constants/adminPermissions';
 
-/**
- * Keys that do not match a catalogue entry's name and so cannot be derived.
- * They are kept because call sites still pass them.
- */
 const LEGACY_PERMISSION_ALIASES: Record<string, string> = {
   USERS_WRITE: 'users.update',
   USERS_SUSPEND: 'users.deactivate',
@@ -15,13 +11,6 @@ const LEGACY_PERMISSION_ALIASES: Record<string, string> = {
   MODERATION_REVIEW: 'moderation.write',
 };
 
-/**
- * `USERS_READ` → `users.read`. Derived from the catalogue rather than
- * hand-written: this map used to be maintained by hand and had fallen eight
- * codes behind the backend, and because `hasPermission` falls back to the raw
- * key when a code is missing, every one of those checks silently returned false
- * instead of erroring.
- */
 const PERMISSION_ALIASES: Record<string, string> = {
   ...ADMIN_PERMISSION_CODE_BY_KEY,
   ...LEGACY_PERMISSION_ALIASES,

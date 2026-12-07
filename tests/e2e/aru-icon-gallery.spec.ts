@@ -81,7 +81,6 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
       expect(box && box.width >= 18 && box.height >= 18).toBeTruthy();
     }
 
-    // Verify 40-icon handover banner, reuse mappings section, & utility context cards
     await expect(page.getByTestId('handover-reconciliation-banner')).toBeVisible();
     await expect(page.getByText('160/160 Parity Verified')).toBeVisible();
     await expect(page.getByText('2. Mandatory Reuse Mappings (`reuse.json`)')).toBeVisible();
@@ -89,13 +88,11 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
     await expect(page.getByText('Partial Release').first()).toBeVisible();
     await expect(page.getByText('3. Utility Controls, Runway Chrome, Market Cards & Studio Context')).toBeVisible();
 
-    // Filter collection chips (Finance = 10 icons, All 40 = 40 icons)
     await page.getByRole('button', { name: 'Finance (10)' }).click();
     await expect(page.locator('[data-testid^="icon-card-"]')).toHaveCount(10);
     await page.getByRole('button', { name: 'All 40' }).click();
     await expect(page.locator('[data-testid^="icon-card-"]')).toHaveCount(40);
 
-    // Verify reduced-motion compatibility and light/dark theme toggle
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.getByTestId('gallery-theme-dark').click();
     await expect(page.locator('html')).toHaveClass(/dark/);
@@ -163,7 +160,6 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
       await page.getByTestId('gallery-theme-light').click();
     }
 
-    // Reduced motion still toggles states crisply without breakage
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await threadsDemo.click();
     await expect(threadsDemo).toContainText('Threaded · 19');
@@ -181,7 +177,6 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
     await expect(showcase).toBeVisible({ timeout: 25000 });
     await dismissOverlays(page);
 
-    // Explicitly marked simulated state & default Verified + Open + ARU state
     await expect(showcase.getByText('Simulated Preview State', { exact: true })).toBeVisible();
     const simHeader = page.getByTestId('p5-brand-sim-header');
     await expect(simHeader.locator('svg[data-aru-icon="verification-seal"]')).toBeVisible();
@@ -193,7 +188,6 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
     await expect(showcase.locator('svg[data-aru-icon="aru"]').first()).toBeVisible();
     await expect(showcase.locator('svg[data-aru-icon="igwe"]').first()).toBeVisible();
 
-    // Interactive state switches: Unverified hides verification seal in simulation header; store switches OPEN -> CLOSED -> LIMITED
     await page.getByTestId('p5-toggle-verified').click();
     await expect(simHeader.locator('svg[data-aru-icon="verification-seal"]')).toHaveCount(0);
     await page.getByTestId('p5-toggle-verified').click();
@@ -235,7 +229,6 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
 
     const shotDir = process.env.CAPTURE_ARU_SCREENSHOTS_DIR;
 
-    // Tapping a visible chip switches active state inside real IslandBottomNav
     const chartsChip = nav.getByRole('button', { name: /Charts/i });
     await chartsChip.click();
     await expect(chartsChip.locator('svg[data-aru-icon="charts"][data-aru-active="true"]')).toBeVisible();
@@ -244,7 +237,6 @@ test.describe('Phase 3 ARU 40-Icon Preview Gallery (P3-06 / P3-07)', () => {
       await page.screenshot({ path: `${shotDir}/p3-40-island-shopper-light.png` });
     }
 
-    // Switch to Studio preset & inspect More overflow sheet (reusing customers-staff)
     await page.getByRole('button', { name: 'Studio Dock + More' }).click();
     const moreBtn = nav.locator('button[aria-label^="More sections"]');
     await expect(moreBtn).toBeVisible();

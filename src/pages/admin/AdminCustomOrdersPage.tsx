@@ -194,8 +194,6 @@ const AdminCustomOrdersPage: React.FC = () => {
         customOrdersAdminApi.list({
           limit: 20,
           q: deferredSearchQuery || undefined,
-          // `HAS_DISPUTE` is not a status — it is "carries a live dispute,
-          // whatever the status says", which is a separate server-side filter.
           ...(statusFilter === 'HAS_DISPUTE'
             ? { disputed: true }
             : {
@@ -363,13 +361,6 @@ const AdminCustomOrdersPage: React.FC = () => {
               options={[
                 { value: '', label: 'All statuses' },
                     ...['PENDING', 'UP_NEXT', 'ACTIVE', 'IN_DELIVERY', 'CANCELLED'].map((lane) => ({ value: `queue:${lane}`, label: lane === 'UP_NEXT' ? 'Up Next' : lane === 'IN_DELIVERY' ? 'Delivery' : lane.charAt(0) + lane.slice(1).toLowerCase() })),
-                /*
-                  Distinct from the DISPUTED status below it, and deliberately
-                  first. A delay dispute leaves the order IN_PRODUCTION so the
-                  maker keeps working, so `status=DISPUTED` finds only the
-                  subset where the dispute happened to change the status —
-                  missing exactly the overdue orders an admin is looking for.
-                */
                 { value: 'HAS_DISPUTE', label: '🚩 Has an open dispute' },
                 { value: 'DISPUTED', label: 'Disputed (status)' },
                 { value: 'REFUND_IN_PROGRESS', label: 'Refund in progress' },

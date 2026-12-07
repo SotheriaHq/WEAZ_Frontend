@@ -116,17 +116,6 @@ const stageDisplayOrder: CustomOrderProgressStage[] = [
   'READY_FOR_DELIVERY',
 ];
 
-/**
- * The one word each stage is, for a column ~45px wide.
- *
- * "Fabric And Piece Purchase Gathering" is a sentence, and a six-step strip
- * sized to hold six of those is 560px — which is why this strip used to be a
- * hidden horizontal scroller that showed four and a half steps on a phone and
- * cut the current one in half. The reader does not need the full sentence to
- * follow a progress rail; they need to see all six steps and which one is lit.
- * The sentence is still there from `sm:` up, and the stage is named in full by
- * the "Current display" panel below regardless.
- */
 const stageShortLabels: Partial<Record<CustomOrderProgressStage, string>> = {
   ORDER_PLACED: 'Placed',
   ORDER_RECEIVED: 'Received',
@@ -151,8 +140,6 @@ const textValue = (value: unknown, fallback = '—') =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-// Human title for a read-only admin notice (reminder / risk flag / escalation)
-// derived from the ADMIN-authored timeline event's payload.
 const describeAdminNoticeTitle = (
   payload: Record<string, unknown> | null | undefined,
 ): string => {
@@ -173,7 +160,6 @@ const hashToTab = (hash: string): StudioDetailTab | null => {
   if (key === 'operations') return 'operations';
   if (key === 'timeline') return 'timeline';
   if (key === 'overview') return 'overview';
-  // Admin reminder emails/notifications can deep-link straight to the notice.
   if (key === 'notices') return 'notices';
   return null;
 };
@@ -227,15 +213,6 @@ const getStageTone = (stage: CustomOrderProgressStage, currentStage: CustomOrder
   };
 };
 
-/**
- * Six steps, always all six, at any width.
- *
- * The rail is inset by half a column at each end (`100% / 6 / 2` = 8.333%) so
- * it starts under the centre of the first dot and ends under the centre of the
- * last, and the filled portion is that same span scaled by how far along the
- * order is. The old fixed `left-4 right-4` was tuned for a 560px strip and drew
- * a rail that missed its own dots at every other width.
- */
 const STAGE_RAIL_INSET = '8.3333%';
 
 const StageStatusStrip: React.FC<{ currentStage: CustomOrderProgressStage }> = ({ currentStage }) => {
@@ -297,14 +274,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const profile = useSelector((state: RootState) => state.user.profile);
-  /*
-    Cached, not fetched per visit (Item 3, Nov 2026). The page fetched the
-    store status, then the order, then — because `loadOrder` changed with the
-    brand id — both again, behind a skeleton on every open. The status shares
-    the Store tab's entry; the order is cached per brand and order, in memory
-    only (contact and shipping details never go to disk). Actions below write
-    the server's answer straight into the cache, so the page updates in place.
-  */
   const queryClient = useQueryClient();
   const storeStatusResource = useCachedResource<StoreStatusResponse>({
     queryKey: ['store', 'management', 'status', profile?.id ?? 'anon'],
@@ -361,8 +330,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     );
   }, [storeStatusError]);
 
-  // A failed first load leaves for the queue, as before. A failed background
-  // refresh of an order already on screen keeps it there.
   const orderError = orderResource.error;
   const hasOrder = Boolean(order);
   useEffect(() => {
@@ -459,8 +426,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     [order?.measurementSnapshot],
   );
 
-  // Read-only admin notices: reminders / risk flags / escalations authored by
-  // the admin team (actorType ADMIN), newest first. Brands never reply here.
   const adminNotices = useMemo(
     () =>
       (order?.timelineEvents ?? [])
@@ -475,15 +440,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   const disputes = useMemo(() => order?.disputes ?? [], [order?.disputes]);
   const hasAdminNoticeContent = adminNotices.length > 0 || disputes.length > 0;
 
-  /**
-   * Notices live in their own tab so they survive being acknowledged.
-   *
-   * The panel used to sit inline above the tabs and, once "Mark as seen" was
-   * pressed, there was nowhere to go back and re-read what admin had actually
-   * said — which matters when the notice is "act on this order or it will be
-   * cancelled". An open dispute or an unread notice raises the urgency marker
-   * on the tab label so it still demands attention without shouting forever.
-   */
   const openDisputeCount = useMemo(
     () => disputes.filter((dispute) => !disputeIsClosed(String(dispute.status))).length,
     [disputes],
@@ -521,17 +477,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
       !lockedStatuses.has(order.status),
   );
 
-  /**
-   * Why the production controls are locked, in words a maker can act on.
-   *
-   * Both selects correctly refuse to open once an order reaches a locked status
-   * — but a disabled select gives no feedback at all when you tap it, and the
-   * helper underneath only said the update was "not available in current
-   * state". A brand whose order had gone into dispute tapped the dropdowns,
-   * got nothing, and reasonably concluded the page was broken.
-   *
-   * The lock is right; the silence is the defect. Name the cause.
-   */
   const productionLockReason = useMemo((): string | null => {
     if (!order) return null;
     if (openDisputeCount > 0) {
@@ -659,11 +604,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     [order?.extensionRequests],
   );
 
-  /**
-   * Why the request form is not available, in the brand's terms. Null means it
-   * is. Checked here as well as server-side so a brand is not asked to write a
-   * reason only to be refused on submit.
-   */
   const extensionBlockedReason = useMemo(() => {
     if (!order) return null;
     if (extensionPolicy?.rushBlocked) {
@@ -735,7 +675,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     }
   };
 
-  // Read-only acknowledgement — clears the 📣 badge; brands never reply here.
   const handleAckAdminNotices = async () => {
     if (!brandId || !order) return;
     setAckingNotices(true);
@@ -758,7 +697,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     }
   };
 
-  // One-time brand response to an admin-adjudicated dispute (locked afterward).
   const handleRespondToDispute = async (disputeId: string) => {
     if (!brandId || !order) return;
     const text = (disputeResponses[disputeId] ?? '').trim();
@@ -804,7 +742,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     }
   };
 
-  // Filter out non-human-readable fields from timeline payloads
   const filterTimelinePayload = (payload: Record<string, unknown>): Record<string, unknown> => {
     const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const skipKeys = new Set([
@@ -832,15 +769,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     return 'border-black/10 bg-white/80 dark:border-white/10 dark:bg-white/[0.04]';
   };
 
-  /**
-   * Notices tab.
-   *
-   * Previously an inline panel above the tabs: once the brand pressed
-   * "Mark as seen" the block lost its unread styling and there was no durable
-   * place to re-read what admin had said - which matters when the notice is
-   * "act on this order or it will be cancelled". Living in a tab, the history
-   * stays available and the urgency marker rides on the tab label instead.
-   */
   const renderNotices = () => {
     if (!order) return null;
     if (!hasAdminNoticeContent) {

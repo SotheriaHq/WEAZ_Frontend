@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios';
 import { toToastMessage } from './errorMessage';
 
-/**
- * WIEZ-P01B-0001: handlers passed whatever was thrown straight to
- * toast.error(). An object there crashed <Toaster> and, through the root
- * boundary, the whole app. Whatever is thrown, a toast now gets a string.
- */
 const axiosFailure = (status: number, data: unknown) => {
   const config = { headers: new AxiosHeaders() };
   const response = { status, statusText: '', headers: {}, config, data } as AxiosResponse;

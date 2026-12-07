@@ -1,13 +1,5 @@
 import { apiClient } from '@/api/httpClient';
 
-/**
- * The visit — the last step of brand verification.
- *
- * Two audiences, two prefixes: an agent works under `/verification/physical`
- * and a brand answers under `/brand/verification/physical`. Keeping them apart
- * here mirrors the server, where they are separate controllers with separate
- * guards, so a call cannot accidentally be made from the wrong side.
- */
 
 export type PhysicalVerificationStatus =
   | 'PENDING_ASSIGNMENT'
@@ -27,11 +19,6 @@ export type PhysicalVerificationBrandResponse =
   | 'RESCHEDULE_REQUESTED'
   | 'DECLINED';
 
-/**
- * How the check happens. VIDEO_CALL is for brands on the free plan: a live
- * call where the brand shows its workstation and tools, with the agent taking
- * screenshots as proof (owner, Nov 2026).
- */
 export type PhysicalVerificationMode = 'IN_PERSON' | 'VIDEO_CALL';
 
 export type PhysicalVerificationProofKind =
@@ -69,7 +56,6 @@ export interface PhysicalVerificationSummary {
   brandResponseNote: string | null;
   rescheduleCount: number;
   mode: PhysicalVerificationMode;
-  /** The call link, for a video call. */
   meetingUrl: string | null;
   videoCallRequestedAt: string | null;
   visitCompletedAt: string | null;
@@ -84,15 +70,12 @@ export interface PhysicalVerificationSummary {
 
 export interface PhysicalVerificationDetail extends PhysicalVerificationSummary {
   proofs: PhysicalVerificationProof[];
-  /** The brand is on the free plan, so this may run as a video call. */
   videoCallAllowed: boolean;
 }
 
-/** What a brand sees: no agent identity, no evidence — just their own visit. */
 export interface BrandVisitView extends Omit<PhysicalVerificationSummary, 'assignedAgentId'> {
   canRespond: boolean;
   remainingReschedules: number;
-  /** Free plan, before the check: the brand may switch to a video call. */
   canRequestVideoCall: boolean;
 }
 
@@ -102,7 +85,6 @@ const unwrap = <T,>(payload: unknown): T => {
 };
 
 export const physicalVerificationApi = {
-  /* ── agent ─────────────────────────────────────────────────────────── */
 
   async list(params?: {
     status?: PhysicalVerificationStatus;
@@ -145,7 +127,6 @@ export const physicalVerificationApi = {
     input: {
       slots: string[];
       note?: string;
-      /** VIDEO_CALL needs `meetingUrl` and a brand on the free plan. */
       mode?: PhysicalVerificationMode;
       meetingUrl?: string;
     },
@@ -207,7 +188,6 @@ export const physicalVerificationApi = {
     return unwrap<PhysicalVerificationDetail>(response.data);
   },
 
-  /* ── brand ─────────────────────────────────────────────────────────── */
 
   async mine(): Promise<BrandVisitView | null> {
     const response = await apiClient.get('/brand/verification/physical');
@@ -229,7 +209,6 @@ export const physicalVerificationApi = {
     return unwrap<BrandVisitView>(response.data);
   },
 
-  /** Free plan: verify on a live video call instead of a visit. */
   async requestVideoCall(id: string, note?: string): Promise<BrandVisitView> {
     const response = await apiClient.post(
       `/brand/verification/physical/${encodeURIComponent(id)}/video-call`,

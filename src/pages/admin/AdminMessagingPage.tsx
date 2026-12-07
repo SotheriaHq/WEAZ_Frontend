@@ -8,9 +8,6 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import ImageWithFallback from '@/components/ImageWithFallback';
 
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
 
 type ContextFilter = 'all' | 'STANDARD_ORDER' | 'CUSTOM_ORDER' | 'INQUIRY';
 
@@ -63,16 +60,12 @@ const resolveAvatarMediaSource = (value?: string | null) => {
   return { fileId: undefined, src: raw };
 };
 
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
 
 const AdminMessagingPage: React.FC = () => {
   const { hasPermission, isSuperAdmin } = useAdminPermissions();
   const canModerate = isSuperAdmin || hasPermission('MESSAGING_MODERATE');
   const [params, setParams] = useSearchParams();
 
-  /* ---- Inbox state ---- */
   const [inbox, setInbox] = useState<AdminInboxItem[]>([]);
   const [inboxLoading, setInboxLoading] = useState(true);
   const [searchQ, setSearchQ] = useState('');
@@ -80,13 +73,11 @@ const AdminMessagingPage: React.FC = () => {
   const [hasMore, setHasMore] = useState(false);
   const [endCursor, setEndCursor] = useState<{ cursorLastMessageAt: string; cursorThreadId: string } | null>(null);
 
-  /* ---- Active thread state ---- */
   const [activeThreadId, setActiveThreadId] = useState<string | null>(params.get('threadId'));
   const [messages, setMessages] = useState<ThreadMessage[]>([]);
   const [threadInfo, setThreadInfo] = useState<any>(null);
   const [messagesLoading, setMessagesLoading] = useState(false);
 
-  /* ---- Moderation state ---- */
   const [moderateTarget, setModerateTarget] = useState<string | null>(null);
   const [moderateAction, setModerateAction] = useState<'hide' | 'redact' | null>(null);
   const [moderateReason, setModerateReason] = useState('');
@@ -95,7 +86,6 @@ const AdminMessagingPage: React.FC = () => {
   const [sendingSystem, setSendingSystem] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  /* ---- Bulk selection state ---- */
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<'hide' | 'redact' | null>(null);
@@ -135,7 +125,6 @@ const AdminMessagingPage: React.FC = () => {
     requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }));
   }, []);
 
-  /* ---- Fetch inbox ---- */
   const fetchInbox = useCallback(async (append = false) => {
     setInboxLoading(true);
     try {
@@ -160,7 +149,6 @@ const AdminMessagingPage: React.FC = () => {
     void fetchInbox(false);
   }, [contextFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* ---- Fetch thread messages ---- */
   const loadThread = useCallback(async (threadId: string) => {
     setActiveThreadId(threadId);
     setMessagesLoading(true);
@@ -187,13 +175,11 @@ const AdminMessagingPage: React.FC = () => {
     }
   }, [scrollToBottom, setParams]);
 
-  /* Auto-load from URL param on mount */
   useEffect(() => {
     const tid = params.get('threadId');
     if (tid) void loadThread(tid);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* ---- Message grouping by date ---- */
   const groupedMessages = useMemo(() => {
     const groups: { date: string; msgs: ThreadMessage[] }[] = [];
     let lastDate = '';
@@ -209,7 +195,6 @@ const AdminMessagingPage: React.FC = () => {
     return groups;
   }, [messages]);
 
-  /* ---- Moderation handlers ---- */
   const handleModerate = async () => {
     if (!moderateTarget || !moderateAction || !moderateReason.trim()) {
       toast.error('Reason is required');
@@ -286,9 +271,6 @@ const AdminMessagingPage: React.FC = () => {
     }
   };
 
-  /* ================================================================ */
-  /*  RENDER                                                           */
-  /* ================================================================ */
 
   return (
     <div className="space-y-4">

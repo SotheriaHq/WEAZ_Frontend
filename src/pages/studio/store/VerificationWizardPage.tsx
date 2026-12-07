@@ -137,14 +137,6 @@ function VerificationWizardContent() {
     userRef.current = user;
   }, [user]);
 
-  // Blob previews must outlive every re-render, and die only with the page.
-  //
-  // This cleanup used to depend on `localObjectUrls`, and React runs an effect's
-  // cleanup on every dependency change — not just unmount. So uploading a second
-  // document ran the previous cleanup, which revoked the FIRST document's blob
-  // while its <img> was still pointing at it. That image broke instantly, and
-  // broke permanently: `syncPreviewUrls` skipped any field that already had a
-  // local URL, so no signed S3 replacement was ever fetched for it.
   const localObjectUrlsRef = useRef(localObjectUrls);
   useEffect(() => {
     localObjectUrlsRef.current = localObjectUrls;
@@ -170,10 +162,6 @@ function VerificationWizardContent() {
   );
 
   const getPreviewUrl = (fieldKey: UploadFieldKey): string | undefined => {
-    // Prefer the current file's renewable delivery URL once it arrives. It survives remounts, step
-    // changes and revocation; the blob is only a 0ms stand-in until the first
-    // fetch returns. Preferring the blob meant a dead object URL kept winning
-    // over a perfectly good signed one.
     const signed = uploadPreviewUrls[fieldKey];
     return (signed?.sourceKey === String(form[fieldKey] ?? '') ? signed.url : undefined) ?? localObjectUrls[fieldKey];
   };
@@ -310,9 +298,6 @@ function VerificationWizardContent() {
       }).filter((item) => item.s3Key.length > 0);
 
       for (const item of uploads) {
-        // Only skip when a DURABLE url already exists. Skipping because a blob
-        // was present left every uploaded document with no signed fallback, so
-        // the moment that blob died the preview had nothing to fall back to.
         if (uploadPreviewUrls[item.key]?.sourceKey === item.s3Key) {
           continue;
         }
@@ -409,11 +394,6 @@ function VerificationWizardContent() {
   ) => {
     if (!brandId || !file) return;
 
-    // Cache local blob URL for instant 0ms preview rendering without network
-    // overhead. Images only: the preview picks its renderer with a regex whose
-    // `blob:` branch matches any object URL, so a PDF blob was handed to an
-    // <img> and rendered as a broken image instead of falling back to the
-    // document glyph.
     if (file.type.startsWith('image/')) {
       const localUrl = URL.createObjectURL(file);
       setLocalObjectUrls((prev) => {
@@ -991,8 +971,6 @@ function VerificationWizardContent() {
                         required
                         value={form.ownerPhoneNumber ?? ''}
                         onChange={(next) => setField('ownerPhoneNumber', next)}
-                        // Dial code follows the business address country, which
-                        // is locked to the brand's registered country.
                         defaultCountry={verificationPhoneCountry}
                         menuLayer="dropdown"
                         helperText="Syncs with your profile; used for verification notifications."

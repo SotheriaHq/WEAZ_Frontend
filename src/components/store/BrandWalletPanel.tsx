@@ -41,7 +41,6 @@ const BrandWalletPanel: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [wallet, setWallet] = useState<StoreWalletResponse | null>(null);
   const [requesting, setRequesting] = useState(false);
-  /** The live payout challenge, or null when no payout is awaiting a code. */
   const [payoutChallenge, setPayoutChallenge] = useState<PayoutChallenge | null>(null);
 
   const loadWallet = useCallback(async () => {
@@ -91,13 +90,6 @@ const BrandWalletPanel: React.FC = () => {
       toast.error('Minimum payout amount is NGN 5,000');
       return;
     }
-    /*
-      This panel sits directly above the payout account form, so the remedy is
-      on screen already — sending the brand somewhere would be sending them
-      here. Point down the page instead, in words that say what to do rather
-      than naming internal state ("complete account sync", "transfer recipient
-      is active" — neither is a thing a brand owner has ever heard of).
-    */
     if (!payoutAccountReady) {
       toast.error('Finish setting up your payout account below, then request the payout.');
       return;
@@ -105,19 +97,12 @@ const BrandWalletPanel: React.FC = () => {
 
     setRequesting(true);
     try {
-      // Validates and emails a code; the dialog below creates the payout.
       const challenge = await brandApi.requestPayout(wallet.brandId, availableForPayout);
       setPayoutChallenge(challenge);
       toast.success(`Confirmation code sent to ${challenge.emailHint}`);
     } catch (err: any) {
       const issue = resolvePayoutAccountIssue(err);
       if (issue) {
-        /*
-          The form is on this page, just below — so the action does not leave.
-          It sets the same `focus` param the Finance screen links with, and the
-          payout panel answers it by scrolling itself into view and marking
-          itself, which is the arrival a brand gets from anywhere else too.
-        */
         showNotice({
           tone: 'action',
           emoji: '🏦',

@@ -196,22 +196,15 @@ export const queryKeys = {
     brand: (brandId?: string | null) => ['reviews', 'brand', normalizeId(brandId)] as const,
     mine: () => ['reviews', 'mine'] as const,
   },
-  /**
-   * Runway = design feed UI (backend Design domain).
-   * Keys use `runway` so they are not confused with commerce `market.*`.
-   */
   runway: {
     feedCategories: () =>
       ['runway', 'feedCategories'] as const,
     feed: (params?: object | null) =>
       ['runway', 'feed', normalizeRecord(params)] as const,
   },
-  /** Commerce Market (products, sections, suggestions) — not Runway/design feed. */
   market: {
-    /** @deprecated Prefer queryKeys.runway.feedCategories */
     feedCategories: () =>
       ['runway', 'feedCategories'] as const,
-    /** @deprecated Prefer queryKeys.runway.feed */
     feed: (params?: object | null) =>
       ['runway', 'feed', normalizeRecord(params)] as const,
     sections: (params?: object | null) =>
@@ -222,11 +215,6 @@ export const queryKeys = {
       ['market', 'fallbackProducts', normalizeRecord(params)] as const,
     suggestions: (params?: object | null) =>
       ['market', 'suggestions', normalizeRecord(params)] as const,
-    /*
-      Server-composed Market. Deliberately not persisted to storage: the
-      payloads are private (viewer suppressions), carry short-lived media
-      capabilities and signed cursors that expire with the server epoch.
-    */
     v2Page: (params?: object | null) =>
       ['market', 'v2Page', normalizeRecord(params)] as const,
     v2Catalog: (params?: object | null) =>
@@ -240,8 +228,6 @@ export const queryKeys = {
   },
 };
 
-// Single source of truth for which query roots hold user/brand-private data and
-// must be purged on logout. sessionCleanup imports this instead of re-listing.
 export const PRIVATE_QUERY_ROOTS = new Set<string>([
   'design',
   'designs',
@@ -256,16 +242,10 @@ export const PRIVATE_QUERY_ROOTS = new Set<string>([
   'sizeFit',
   'customOrders',
   'reviews',
-  // Inline-keyed screen caches (MyOrders, OrderDetail, profile OrdersPanel,
-  // studio OrderManagement) — user-private, must not survive logout.
   'orders',
   'profile',
   'studio',
-  // PatchesTab keys inline as ['patches', profileId, scope]. It was missing
-  // here, so the previous account's patched brands survived logout in memory —
-  // and would have survived to disk the moment `patches` became persistable.
   'patches',
-  // Financial and queue payloads must never survive a session change.
   'brand-queue-subscription',
   'subscription-store',
   'subscription-compensations',
@@ -277,12 +257,7 @@ export const PRIVATE_QUERY_ROOTS = new Set<string>([
   'queue-admin-campaigns',
   'queue-admin-notices',
   'brand-runway-queue-notices',
-  // Studio dashboard and analytics (inline keys in DashboardHome and
-  // AnalyticsPage). Brand-private, and now persisted, so logout must purge it.
   'dashboard',
-  // Inline-keyed roots that were missing, so they outlived a sign-out or an
-  // account switch in memory (Studio audit, Nov 2026). Memory-only, but the
-  // customer list carries names and contacts, and the rest is one account's.
   'brand-customers',
   'brand-commerce-access',
   'brand-verification-status',
@@ -292,31 +267,8 @@ export const PRIVATE_QUERY_ROOTS = new Set<string>([
   'design-create',
 ]);
 
-/**
- * Which cached queries are written to storage and rehydrated on the next load.
- *
- * Reload/tab-discard behaviour, NOT freshness: rehydrated data still obeys
- * staleTime and revalidates silently, so the only thing persistence changes is
- * whether a returning user sees their content immediately or a cold skeleton.
- * Mobile browsers discard backgrounded tabs aggressively, which makes every
- * non-persisted screen a full cold load with a skeleton and a layout jump.
- *
- * Two things keep this safe rather than "persist everything":
- *  - every root listed here is also in PRIVATE_QUERY_ROOTS above, so logout
- *    purges it from disk;
- *  - payloads with real PII stay OUT. Orders (addresses, payment references),
- *    brand finance and the reviews dashboard are deliberately memory-only.
- */
 export const isPersistableWiezQueryKey = (queryKey: readonly unknown[]) => {
   const [root, scope] = queryKey;
-  /*
-    Studio's own screens. Inside the app, Studio is a WebView whose document
-    starts fresh after every app launch (and after Android reclaims the app
-    overnight); with none of these on disk the brand saw the dashboard and the
-    store skeleton on every first entry. Store status, the product panel, a
-    product being edited, and the dashboard/analytics figures carry no personal
-    data. Orders (`studio`), customers, messages and finance stay memory-only.
-  */
   if (root === 'store') {
     return scope === 'management' || scope === 'panel' || scope === 'product';
   }
@@ -328,9 +280,6 @@ export const isPersistableWiezQueryKey = (queryKey: readonly unknown[]) => {
       scope === 'profile' ||
       scope === 'collections' ||
       scope === 'collectionDetail' ||
-      // The owner's Drafts tab. Left out originally, so it was the one catalog
-      // tab that always cold-loaded after a reload while Public/Private
-      // repainted instantly from `brand.collections`.
       scope === 'drafts' ||
       scope === 'draft-collections'
     );
@@ -342,17 +291,10 @@ export const isPersistableWiezQueryKey = (queryKey: readonly unknown[]) => {
   if (root === 'media') {
     return scope === 'publicUrl';
   }
-  // Profile tabs the user actually round-trips between. These are read-only
-  // display data with no PII, and they are exactly the tabs that came back
-  // empty-then-flickering after a reload.
   if (root === 'reviews' || root === 'patches') {
     return true;
   }
   if (root === 'saved') {
-    // The Saved TAB list only. `saved.status` / `saved.batch` are per-target
-    // booleans probed for every card the user scrolls past — hundreds of tiny
-    // entries that would crowd real content out of the 4MB storage budget for
-    // no visible benefit (they re-resolve in one batched request).
     return scope === 'me';
   }
   if (root === 'market') {
@@ -364,9 +306,6 @@ export const isPersistableWiezQueryKey = (queryKey: readonly unknown[]) => {
       scope === 'fallbackProducts'
     );
   }
-  // Runway used to share the `market.feed` key. It has its own root now so the
-  // design feed cannot be conflated with commerce, but it is still public
-  // display data and must survive a browser tab discard like the former key.
   if (root === 'runway') {
     return scope === 'feed' || scope === 'feedCategories';
   }

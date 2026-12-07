@@ -1,4 +1,3 @@
-/** @type {import('lighthouse').Flags} */
 module.exports = {
   ci: {
     collect: {
@@ -13,8 +12,6 @@ module.exports = {
     assert: {
       assertions: {
         'categories:performance': ['warn', { minScore: 0.6 }],
-        // Temporary release budget approved for Runway/Market. The 2.5-second
-        // objective remains a follow-up; use the median of three cold runs.
         'largest-contentful-paint': ['warn', { maxNumericValue: 7500, aggregationMethod: 'median' }],
         'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
         'interaction-to-next-paint': ['warn', { maxNumericValue: 200 }],

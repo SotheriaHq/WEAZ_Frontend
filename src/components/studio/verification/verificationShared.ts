@@ -150,8 +150,6 @@ export const verificationStatusLabel = (status?: string) => {
       return 'In review';
     case 'ADDITIONAL_INFO_REQUESTED':
       return 'More information needed';
-    // Documents accepted; the visit is what is left. Deliberately not
-    // "Approved" — nothing is verified until somebody has been and looked.
     case 'PHYSICAL_PENDING':
       return 'Visit pending';
     case 'APPROVED':
@@ -165,16 +163,6 @@ export const verificationStatusLabel = (status?: string) => {
   }
 };
 
-/**
- * Status tone as a border/fill/text triplet.
- *
- * The three have to move together. A pastel border reads correctly against a
- * pastel fill and wrong against anything else, so the dark half is a matching
- * set — the hue at low alpha for the fill, a little more for the border, and
- * the 300-step for text, which is the pairing used everywhere else in the app.
- * Correcting a border on its own would have left a dark rule around a block
- * that was still mint, which looks more broken than the loud border did.
- */
 export const verificationStatusTone = (status?: string) => {
   switch (status) {
     case 'APPROVED':
@@ -209,8 +197,6 @@ export const getVerificationCallToAction = (
     };
   }
 
-  // Mid-visit there is nothing to re-submit; the action lives in the visit
-  // panel on this same page.
   if (status.verificationStatus === 'PHYSICAL_PENDING') {
     return {
       primaryLabel: 'View visit status',

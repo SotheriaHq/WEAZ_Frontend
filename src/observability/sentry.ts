@@ -7,7 +7,6 @@ type ScrubbableEvent = {
   transaction?: string;
 };
 
-/** Reports carry the page, never the tokens, emails or references in its URL. */
 const scrubEvent = <T extends ScrubbableEvent>(event: T): T => {
   if (event.request) {
     if (event.request.url) event.request.url = telemetryUrl(event.request.url);
@@ -30,14 +29,8 @@ const scrubBreadcrumb = (breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrumb => {
   return scrubSecurityTelemetry(breadcrumb);
 };
 
-// Keep the absent configuration statically removable in public builds.
 const dsn = import.meta.env.VITE_SENTRY_DSN?.trim();
 
-/**
- * Error reports are essential (no cookies, no personal data) and start at
- * boot. Performance tracing measures how people use pages, so it is added
- * only after the visitor allows analytics — see `privacy/thirdPartyLoaders`.
- */
 export function initSentry(): void {
   if (!dsn) {
     return;
@@ -60,7 +53,6 @@ export function initSentry(): void {
 
 let tracingEnabled = false;
 
-/** Called once the visitor allows analytics. */
 export function enableSentryTracing(): void {
   if (!dsn || tracingEnabled) {
     return;

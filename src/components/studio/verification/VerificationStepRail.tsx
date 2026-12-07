@@ -1,18 +1,3 @@
-/**
- * Compact horizontal step rail for the verification wizard on narrow screens.
- *
- * The wizard's step list is a vertical sidebar — correct at `lg` and up, where
- * it sits beside the form. Below `lg` that same sidebar stretched to full width
- * and rendered all five steps with their descriptions stacked, which pushed the
- * actual form a whole screen down: on a phone the user saw a title card, then a
- * progress card, then a path card, and had to scroll past all of it before
- * reaching the first input.
- *
- * This replaces it under `lg` with a single sticky row: five tappable nodes on
- * a connecting line, plus the active step's name. It stays pinned while the
- * form scrolls, so the "where am I" signal is MORE present than the old list
- * was, not less — the old one scrolled away the moment you started typing.
- */
 import React, { useEffect, useRef } from 'react';
 
 export type VerificationStepRailItem = {
@@ -24,7 +9,6 @@ export type VerificationStepRailItem = {
 type Props = {
   steps: readonly VerificationStepRailItem[];
   currentIndex: number;
-  /** Percent of required fields filled, shown alongside the step count. */
   completionPercent: number;
   onSelect: (index: number) => void;
   className?: string;
@@ -39,9 +23,6 @@ export const VerificationStepRail: React.FC<Props> = ({
 }) => {
   const activeRef = useRef<HTMLButtonElement | null>(null);
 
-  // Five nodes fit a 360px viewport, but the row scrolls rather than shrinking
-  // the tap targets below 44px. Keep the active node in view when the step
-  // changes from the Continue/Back buttons rather than from a tap here.
   useEffect(() => {
     activeRef.current?.scrollIntoView({
       behavior: 'smooth',
@@ -83,7 +64,6 @@ export const VerificationStepRail: React.FC<Props> = ({
                 aria-label={`Step ${index + 1} of ${steps.length}: ${item.title}${
                   isComplete ? ', completed' : isActive ? ', current' : ''
                 }`}
-                // 44px tap target via padding, while the visible node stays 24px.
                 className="flex shrink-0 items-center justify-center p-2.5 -m-1 transition-transform active:scale-95"
               >
                 <span

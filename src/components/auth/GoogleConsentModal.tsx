@@ -7,20 +7,11 @@ import {
 
 type Props = {
   open: boolean;
-  /** True while the parent completes googleAuth after the user accepts. */
   loading?: boolean;
   onCancel: () => void;
-  /** Called when the user affirmatively accepts the current terms. */
   onAccept: () => void;
 };
 
-/**
- * Shown when a brand-new user signs in with Google from the Login page. Google
- * account creation requires affirmative acceptance of the current Terms & Privacy
- * (see backend `assertRequiredCurrentAcceptances`), which the Login page does not
- * collect up front. This modal captures that consent, then the parent retries
- * googleAuth with the built `legalAcceptances`.
- */
 export default function GoogleConsentModal({ open, loading = false, onCancel, onAccept }: Props) {
   const [agreed, setAgreed] = useState(false);
   const [documents, setDocuments] = useState<LegalDocumentDefinition[]>([]);

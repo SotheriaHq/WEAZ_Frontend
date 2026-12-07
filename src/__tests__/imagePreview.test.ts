@@ -70,16 +70,6 @@ describe('imagePreview', () => {
     window.matchMedia = originalMatchMedia;
   });
 
-  /*
-    A windowed touchscreen laptop: touch capable, viewport under 1024px, but a
-    MOUSE — so the primary pointer is fine, not coarse.
-
-    This must stay false. It is the switch that sends `useMediaStore` down the
-    proactive branch, where every picked image at or above 1MB is uploaded to
-    the server and transcoded before its preview settles. Classifying a desktop
-    as mobile here costs a full-file round trip per image, on the 15s client
-    default, to rebuild a thumbnail the browser already made locally.
-  */
   it('does not prefer canvas output on a windowed touchscreen laptop (fine pointer)', () => {
     const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, 'matchMedia', {
@@ -112,7 +102,6 @@ describe('imagePreview', () => {
     vi.stubGlobal('createImageBitmap', () =>
       Promise.reject(new Error('canvas blocked')),
     );
-    // Image that never decodes — simulates canvas/fingerprint-blocked browsers.
     class FailingImage {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;

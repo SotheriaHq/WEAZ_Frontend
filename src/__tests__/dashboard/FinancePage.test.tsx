@@ -84,7 +84,6 @@ describe('FinancePage', () => {
     );
 
     await waitFor(() => {
-      // Balance = Total Sales (20000) - Completed Payouts (5000) = 15000
       expect(screen.getByText('₦15,000.00')).toBeInTheDocument();
       expect(screen.getByText('Payout History')).toBeInTheDocument();
       expect(screen.getByText('COMPLETED')).toBeInTheDocument();
@@ -123,7 +122,6 @@ describe('FinancePage', () => {
   });
 
   it('validates minimum payout amount', async () => {
-    // Low balance scenario
     (brandApi.getDashboardOverview as any).mockResolvedValue({ kpis: { totalSales: 4000 } });
     (brandApi.getPayouts as any).mockResolvedValue([]);
 
@@ -144,8 +142,6 @@ describe('FinancePage', () => {
       expect(screen.getByText('Request Payout')).toBeDisabled();
     });
     
-    // Even if we force click (if not disabled in DOM but logic check), or check logic
-    // The button is disabled in UI code: disabled={requesting || availableBalance < 5000}
     expect(screen.getByText('Request Payout')).toBeDisabled();
   });
 });

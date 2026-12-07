@@ -81,7 +81,6 @@ describe('consent-gated third parties', () => {
     const { initConsentEffects } = await import('@/privacy/thirdPartyLoaders');
     const { trackPageView } = await import('@/observability/analytics');
     initConsentEffects();
-    // The router reports the same first page the loader already counted.
     trackPageView('/runway');
     trackPageView('/market');
     trackPageView('/market?tab=new');
@@ -156,7 +155,6 @@ describe('consent-gated third parties', () => {
     expect(consent.isAllowed('analytics')).toBe(true);
     expect(consent.isAllowed('thirdPartySignIn')).toBe(false);
 
-    // Verified opportunistic migration: aru.consent populated, wiez.consent retired
     expect(localStorage.getItem('aru.consent')).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('aru.consent')!)).toMatchObject({
       version: 1,
@@ -165,7 +163,6 @@ describe('consent-gated third parties', () => {
     });
     expect(localStorage.getItem('wiez.consent')).toBeNull();
 
-    // Saving updates aru.consent and keeps wiez.consent cleared
     consent.saveConsent(consent.OPTIONAL_OFF);
     expect(JSON.parse(localStorage.getItem('aru.consent')!)).toMatchObject({
       analytics: false,

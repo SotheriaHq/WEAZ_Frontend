@@ -4,7 +4,6 @@ import { EMPTY_MARKET_FILTERS } from '@/features/market-v2/marketFilterState';
 import type { SearchResponse } from '@/types/search';
 import { SearchProductRefine } from './SearchProductRefine';
 
-/** What a lexicon product search shows above its results. */
 
 const response = (extra: Partial<SearchResponse>): SearchResponse => ({
   query: 'rde dress',

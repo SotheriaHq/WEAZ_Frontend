@@ -3,23 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { brandApi, type PayoutChallenge } from '@/api/BrandApi';
 
-/**
- * The second factor on a payout, asked for at the moment it matters.
- *
- * A payout moves money off the platform, and until now a session alone could
- * do it — one left-open laptop, one stolen token, one staff account nobody
- * revoked. The server now validates the request, emails a six-digit code, and
- * creates nothing until that code comes back.
- *
- * The dialog's job is to make the waiting legible. Three things change under
- * the person while they use it — the code expires, attempts run down, and the
- * resend unlocks — and a confirmation screen that hides any of them turns a
- * slow email into "it's broken". So all three are on screen, counting.
- *
- * The amount is shown and is NOT editable. It is fixed to the code server-side;
- * showing it here is what lets someone notice they are confirming the wrong
- * figure before they spend the code, not after.
- */
 
 const formatClock = (totalSeconds: number) => {
   const safe = Math.max(0, totalSeconds);
@@ -39,7 +22,6 @@ export type PayoutConfirmDialogProps = {
   challenge: PayoutChallenge | null;
   onCancel: () => void;
   onConfirmed: () => void;
-  /** Re-issues a code. Resolves with the new challenge, or null if it failed. */
   onResend: () => Promise<PayoutChallenge | null>;
 };
 
@@ -59,7 +41,6 @@ const PayoutConfirmDialog: React.FC<PayoutConfirmDialogProps> = ({
   const [resendIn, setResendIn] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  /* A new challenge resets everything: a fresh code, a fresh clock, no stale error. */
   useEffect(() => {
     if (!challenge) return;
     setCode('');
@@ -70,12 +51,10 @@ const PayoutConfirmDialog: React.FC<PayoutConfirmDialogProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    // Autofocus after the entrance animation, or the caret lands mid-flight.
     const timer = window.setTimeout(() => inputRef.current?.focus(), 180);
     return () => window.clearTimeout(timer);
   }, [open]);
 
-  /* One ticker drives both counters — two intervals would drift apart on screen. */
   useEffect(() => {
     if (!open) return;
     const interval = window.setInterval(() => {
@@ -100,8 +79,6 @@ const PayoutConfirmDialog: React.FC<PayoutConfirmDialogProps> = ({
       const message =
         err?.response?.data?.message || 'That code could not be confirmed.';
       setError(message);
-      // The code is spent or wrong either way; clear it so the next attempt
-      // starts from an empty field rather than an edit of a failed one.
       setCode('');
       inputRef.current?.focus();
     } finally {

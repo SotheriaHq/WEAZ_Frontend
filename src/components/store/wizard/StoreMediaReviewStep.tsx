@@ -26,7 +26,6 @@ interface StoreMediaReviewStepProps {
   isSaving?: boolean;
 }
 
-// Requirements checklist - dynamically computed
 const getRequirements = (mediaItems: MediaItem[]) => {
   const hasMinResolution = mediaItems.every(m => m.status !== 'failed' || !m.issues?.some(i => i.type === 'resolution'));
   const hasEnoughAngles = mediaItems.length >= 3;
@@ -43,10 +42,6 @@ const getRequirements = (mediaItems: MediaItem[]) => {
   ];
 };
 
-/**
- * Store Media Review Step (Screen 1.9)
- * Step 5 of 6: Review uploaded media against quality standards
- */
 const StoreMediaReviewStep: React.FC<StoreMediaReviewStepProps> = ({
   data,
   onChange,
@@ -57,13 +52,11 @@ const StoreMediaReviewStep: React.FC<StoreMediaReviewStepProps> = ({
   const [isAutoFixing, setIsAutoFixing] = useState(false);
   const [deferredIssues, setDeferredIssues] = useState(false);
 
-  // Build media items from actual product images
   const mediaItems: MediaItem[] = useMemo(() => {
     if (!data.products || data.products.length === 0) {
       return [];
     }
     
-    // Extract images from products
     return data.products.map((product, index) => ({
       id: product.id,
       url: product.image,
@@ -80,17 +73,13 @@ const StoreMediaReviewStep: React.FC<StoreMediaReviewStepProps> = ({
   const allPassed = issueCount === 0;
   const requirements = getRequirements(mediaItems);
 
-  // Can continue if no failed items OR user clicked "Fix Later"
   const canContinue = failedCount === 0 || deferredIssues;
 
-  // Handle Auto-fix All
   const handleAutoFixAll = useCallback(async () => {
     setIsAutoFixing(true);
     
-    // Simulate AI processing
     await new Promise(resolve => setTimeout(resolve, 1500));
     
-    // Mark all warnings as passed
     const fixedMedia = mediaItems.map(item => ({
       ...item,
       status: item.status === 'warning' ? 'passed' as const : item.status,
@@ -102,13 +91,11 @@ const StoreMediaReviewStep: React.FC<StoreMediaReviewStepProps> = ({
     toast.success('Auto-fix complete! Warnings have been resolved.');
   }, [mediaItems, onChange]);
 
-  // Handle Fix Later
   const handleFixLater = useCallback(() => {
     setDeferredIssues(true);
     toast.info('Issues deferred. You can fix them later from your dashboard.');
   }, []);
 
-  // Empty state - no products to review
   if (mediaItems.length === 0) {
     return (
       <div className="flex flex-col min-h-[calc(100vh-4rem)]">

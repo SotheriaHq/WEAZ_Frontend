@@ -1,9 +1,6 @@
 import React from 'react';
 import ComingSoon from './ComingSoon';
 
-/**
- * SubscriptionsPlaceholder - Coming soon page for Subscriptions
- */
 const SubscriptionsPlaceholder: React.FC = () => (
   <ComingSoon
     title="Patches"

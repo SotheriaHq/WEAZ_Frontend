@@ -15,20 +15,6 @@ const DesignDetailsPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  /**
-   * Where closing this design should land.
-   *
-   * It went to `/runway` unconditionally, which is fine when the design WAS
-   * opened from the runway and wrong everywhere else. Following a design
-   * reference out of a conversation and being dropped into the feed costs the
-   * reader their place in the thread and gives them no way back to it — the
-   * exact reason a reference is easier to ignore than to follow.
-   *
-   * `returnTo` is set by whoever navigated here. It is validated as a
-   * same-origin PATH before use: a caller-supplied destination that could carry
-   * an absolute URL is an open-redirect, and this one arrives through router
-   * state that anything on the page can set.
-   */
   const returnTo = (() => {
     const candidate = (location.state as { returnTo?: unknown } | null)?.returnTo;
     if (typeof candidate !== 'string') return null;
@@ -37,11 +23,6 @@ const DesignDetailsPage: React.FC = () => {
   })();
 
   const closeTo = returnTo ?? '/runway';
-  /*
-    Name the destination on the chip. A reader who opened this from their Tags
-    is going back to their Tags, and the control should say so rather than
-    offering to close the design.
-  */
   const backLabel = (() => {
     if (!returnTo) return null;
     if (returnTo.startsWith('/profile')) return 'Tags';
@@ -78,30 +59,6 @@ const DesignDetailsPage: React.FC = () => {
     [detail, openMediaId],
   );
 
-  /*
-    DO NOT seed the viewer's media cache from this page.
-
-    A previous attempt here wrote this page's payload into
-    `queryKeys.design.detail(...)` and `queryKeys.brand.collectionDetail(...)`,
-    meaning to save the viewer a second fetch. It broke the carousel instead,
-    and this is the shape of the trap:
-
-    `fetchCollectionDetailQuery` SHORT-CIRCUITS on `design.detail(collectionId)`
-    and returns whatever it finds there without fetching. `DesignViewModal`
-    builds its media list by calling it with `item.collectionId` — the
-    COLLECTION the design belongs to, which is what carries every frame. This
-    page fetched by the ROUTE id. Writing the route id's payload under the
-    collection's key handed the viewer the wrong media set, so the carousel
-    collapsed to the cover and the arrows (gated on `mediaItems.length > 1`)
-    disappeared with it.
-
-    `design` is also a PERSISTED query root, so that write reached localStorage
-    and survived reloads — a wrong answer that could not be cleared by
-    refreshing.
-
-    The viewer owns its own media fetch. Leave it alone: one extra request is
-    worth far less than the carousel.
-  */
 
   const error = useMemo(() => {
     if (!id) return 'Design reference is missing.';

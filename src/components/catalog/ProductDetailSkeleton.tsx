@@ -1,7 +1,3 @@
-/**
- * Skeleton loading state for InlineProductDetail component.
- * Matches the product detail layout with shimmer animations.
- */
 export default function ProductDetailSkeleton() {
   return (
     <div className="w-full animate-pulse">

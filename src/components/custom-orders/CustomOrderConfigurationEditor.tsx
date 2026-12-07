@@ -26,15 +26,6 @@ interface CustomOrderConfigurationEditorProps {
   defaultProductionLeadLabel?: string | null;
   disabled?: boolean;
   onRequiredMeasurementKeysChange?: (keys: string[]) => void;
-  /**
-   * Fires whenever the set of still-missing required fields changes.
-   *
-   * The parent needs this to warn BEFORE the brand presses "Go live". Until
-   * now the only thing that knew the setup was incomplete was the gate, and the
-   * gate runs after the click — so the product summary showed a cheerful
-   * "Custom order: Enabled" for a configuration that could not be published.
-   * An empty array means ready.
-   */
   onCompletenessChange?: (missingFieldLabels: string[]) => void;
 }
 
@@ -137,20 +128,6 @@ type FieldErrors = Partial<Record<
 
 const REQUIRED_FIELDS_SUMMARY = 'Some required fields need attention.';
 
-/**
- * Field labels, so a blocked draft save can name what it is waiting for.
- *
- * A draft save runs the same completeness check a publish does, and when it
- * fails it saves NOTHING — the whole custom-order configuration, base
- * production charge and rush fee included. That part is forced by the API: the
- * create endpoint requires the full set and the columns behind it are NOT NULL,
- * so there is no partial record to write on a first save.
- *
- * What was wrong was the silence. The check ran with toasts and inline errors
- * suppressed (correctly — a draft save must not steal focus), so the brand saw
- * "Draft saved", came back, and found the prices they had typed were gone with
- * nothing to explain it. The list below is what turns that into an answer.
- */
 const CONFIGURATION_FIELD_LABELS: Record<keyof FieldErrors, string> = {
   buyerInstructionText: 'Buyer instructions',
   baseProductionCharge: 'Base production charge',
@@ -398,23 +375,8 @@ const requiredFieldLabelClassName =
 const infoBadgeClassName =
   'inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/[0.06] text-[10px] leading-none dark:bg-white/[0.1]';
 
-/**
- * The required mark that sits on each field's own label.
- *
- * Requirements belong to the field they constrain. Listing them in a banner at
- * the bottom — "Some required fields need attention", then a roll-call of names
- * — asks the reader to hold a list in their head and go hunting for each entry,
- * and it only appears AFTER a failed submit, so until then nothing on the form
- * says which fields are obligatory at all.
- *
- * A mark on the label says it up front, in place, for every field, and turns
- * red on the one that is actually blocking. Nothing to match up, nothing to
- * scroll back to.
- */
 const REQUIRED_MARK_BASE =
   'ml-0.5 select-none text-sm font-bold leading-none transition-colors';
-// Same purple mark `UniversalSelect`/`TextField`/`Input` use, so the app has
-// ONE required indicator rather than a different one per form.
 const REQUIRED_MARK_RESTING = 'text-purple-500 dark:text-purple-400';
 const REQUIRED_MARK_ERROR = 'text-rose-500 dark:text-rose-400';
 
@@ -494,13 +456,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   const [showAllPoolKeys, setShowAllPoolKeys] = useState(false);
   const [validationMessage, setValidationMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  /**
-   * What a silent (draft) save could not persist, and why.
-   *
-   * Kept apart from `validationMessage`/`fieldErrors` because those belong to an
-   * explicit save: they colour fields red and pull focus, which is exactly what
-   * a background draft save must not do. This one only renders a banner.
-   */
   const [draftBlockedFields, setDraftBlockedFields] = useState<string[]>([]);
   const [draftBlockedReason, setDraftBlockedReason] = useState<string | null>(null);
   const containerRef = useRef<HTMLElement | null>(null);
@@ -993,8 +948,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         (key) => key.trim().toUpperCase() === candidateKey.trim().toUpperCase(),
       );
 
-    // Reuse an existing point (system, approved-global, or this brand's own
-    // freeform) instead of resubmitting it — match by key or display label.
     const existing = measurementPoints.find((point) => {
       const keyUpper = String(point.key ?? '').trim().toUpperCase();
       const labelUpper = String(point.label ?? '').trim().toUpperCase();
@@ -1019,11 +972,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       return;
     }
 
-    // Genuinely new key: register it as a freeform measurement point so admins
-    // can review it for the shared standards, AND add it to this order. Adding
-    // it locally only (the old behavior) meant brand-invented keys like this
-    // never reached the admin approval queue. Use the server-assigned key so the
-    // config references the exact point that was created.
     const genderForSubmit =
       measurementGender === 'MEN' ||
       measurementGender === 'WOMEN' ||
@@ -1049,8 +997,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       const message = String(
         error?.response?.data?.message ?? error?.message ?? '',
       );
-      // Already exists globally (e.g. a system/approved point outside this
-      // gender filter). Add the key so the order still works.
       if (/already exists/i.test(message)) {
         updateForm('requiredMeasurementKeys', [
           ...form.requiredMeasurementKeys,
@@ -1144,16 +1090,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     }
   };
 
-  /**
-   * The required-field gate, as a pure read.
-   *
-   * `buildConfigurationDraft` owns the authoritative version, but it has side
-   * effects (banner, field errors, focus) so it cannot be called during render.
-   * This mirrors only the COMPLETENESS half - the same list, in the same order -
-   * so the parent can show the state of the section without anything being
-   * clicked. Value-sanity checks (ranges, min <= max) stay in the builder; they
-   * are about correctness, not about being finished.
-   */
   const missingRequiredFieldLabels = useMemo(() => {
     const missing = new Set<keyof FieldErrors>();
     if (!form.baseProductionCharge.trim()) missing.add('baseProductionCharge');
@@ -1180,8 +1116,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   }, [missingRequiredFieldLabels, onCompletenessChange]);
 
   const buildConfigurationDraft = useCallback((buildOptions?: { silent?: boolean }) => {
-    // Silent mode is used by draft saves: an incomplete custom-order config must
-    // never block, toast, or steal focus while saving a draft.
     const silent = buildOptions?.silent === true;
     const failDraftValidation = (
       message: string,
@@ -1189,9 +1123,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       options?: { showBanner?: boolean },
     ) => {
       if (silent) {
-        // Say what is missing, quietly. No toast, no red fields, no focus jump —
-        // but no longer nothing, which is what let a draft swallow a brand's
-        // pricing without a word.
         setDraftBlockedFields(errors ? describeMissingConfigurationFields(errors) : []);
         setDraftBlockedReason(message);
         return null;
@@ -1341,7 +1272,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       }, { showBanner: false });
     }
 
-    // Phase 2B: delivery range locked to 1-7 days (was 2-14).
     const deliveryMinDaysValue = Number(form.deliveryMinDays);
     const deliveryMaxDaysValue = Number(form.deliveryMaxDays);
     const isDeliveryDayValid = (value: number) =>
@@ -1527,13 +1457,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     `custom-order-${key}-error`;
   const getFieldInputClassName = (key: keyof FieldErrors) =>
     `${fieldClassName} ${fieldErrors[key] ? 'wiez-field-input-error' : ''}`;
-  /**
-   * `*` on a required field's label; rose while that field is the problem.
-   *
-   * `aria-hidden` because the input itself already carries `required`/
-   * `aria-invalid` and the error text is wired through `aria-describedby` —
-   * a screen reader announcing a literal asterisk adds noise, not information.
-   */
   const renderRequiredMark = (key: keyof FieldErrors) => (
     <span
       aria-hidden="true"

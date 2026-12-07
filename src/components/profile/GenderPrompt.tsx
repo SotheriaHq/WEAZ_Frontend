@@ -14,19 +14,6 @@ import {
 } from '@/lib/profileGender';
 import type { RootState } from '@/store';
 
-/**
- * Screens the prompt must never cover.
- *
- * These are all mid-flow: the person is proving who they are, not shopping, and
- * a modal asking how to size their clothes lands on top of the thing they were
- * actually doing. `/verify-email` is the case that reached SIT — the list said
- * `/verify`, and the matcher only accepted an exact hit or a `/verify/` prefix,
- * so `/verify-email` fell straight through and the prompt opened over the
- * "your email is verified" screen.
- *
- * Matching is a plain prefix, so a route and everything nested under it are
- * both covered without needing a second entry.
- */
 export const SKIP_PATH_PREFIXES = [
   '/login',
   '/signup',

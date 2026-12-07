@@ -76,13 +76,11 @@ describe('publishTracker identifiers', () => {
   });
 
   it('returns verb-only label when progress is undefined (indeterminate case)', () => {
-    // No progress available — UI should render an indeterminate skeleton, not a stuck %
     expect(getCompactPublishTaskStatusLabel({ status: 'uploading', kind: 'publish' })).toBe('Uploading…');
     expect(getCompactPublishTaskStatusLabel({ status: 'uploading', kind: 'draft' })).toBe('Saving…');
   });
 
   it('clamps progress to 99 max so the UI layer can detect and render indeterminate', () => {
-    // progress=100 is clamped to 99 — CollectionCard renders shimmer skeleton for >=99
     expect(getCompactPublishTaskStatusLabel({ status: 'uploading', kind: 'publish', progress: 100 })).toBe('99%');
     expect(getCompactPublishTaskStatusLabel({ status: 'uploading', kind: 'publish', progress: 99 })).toBe('99%');
   });
@@ -93,10 +91,6 @@ describe('publishTracker identifiers', () => {
   });
 
   it('resolves server design id after reconciliation (dedup invariant)', () => {
-    // After a successful upload the server assigns a real ID. updatePublishTask sets
-    // designId = server-id. getPublishTaskDesignId must return the server id, NOT
-    // the local publish_ prefixed task id — this is what Catalog uses to key
-    // publishingStates so the dedup check (decoratedIds.has(key)) fires correctly.
     const task = normalizePublishTaskIdentifiers(baseTask({
       id: 'publish_abc123',
       designId: 'server-design-xyz',
@@ -107,8 +101,6 @@ describe('publishTracker identifiers', () => {
 
     expect(getPublishTaskDesignId(task)).toBe('server-design-xyz');
     expect(task.id).toBe('publish_abc123');
-    // The server id and local task id must differ — if they were the same the
-    // dedup would fail to distinguish between the placeholder and the real card.
     expect(task.id).not.toBe(getPublishTaskDesignId(task));
   });
 
@@ -126,9 +118,7 @@ describe('publishTracker identifiers', () => {
       coverPreviewUrl: dataUrl,
     });
 
-    // In-memory read rehydrates session preview so catalog cards can show cover.
     expect(readPublishTasks({ ownerId: 'owner-1' })[0]?.coverPreviewUrl).toBe(dataUrl);
-    // Persistence layer must never store data: / blob: URLs (Safari quota).
     const persisted = JSON.parse(window.localStorage.getItem('wiez.publish.designTasks.v2') || '[]') as Array<{
       id: string;
       coverPreviewUrl?: string;
@@ -191,8 +181,6 @@ describe('publishTracker failed-publish markers', () => {
 
     const ids = readPublishFailedDesignIds(scope);
     expect(ids.has('design-1')).toBe(true);
-    // Survives the local-task reconcile invariant: the marker lives in its own
-    // store, independent of the ephemeral publish task list.
     expect(readPublishTasks(scope)).toHaveLength(0);
   });
 

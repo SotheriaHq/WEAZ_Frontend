@@ -10,7 +10,6 @@ import StorePaymentAccountPanel from '@/components/store/StorePaymentAccountPane
 import BrandSettlementNoteFlag from '@/components/store/BrandSettlementNoteFlag';
 import { buildStorefrontUrl } from '@/utils/publicUrlBuilder';
 
-// Step type for navigation
 type WizardStep = 'social' | 'policies' | 'hours' | 'review';
 
 interface StoreReviewStepProps {
@@ -55,10 +54,6 @@ const CUSTOM_ORDER_LEAD_TIME_LABELS: Record<StoreWizardData['customOrderLeadTime
   '4-7': '4-7 days',
 };
 
-/**
- * Store Review Step (Screen 1.10)
- * Final review before publishing
- */
 const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
   data,
   onChange,
@@ -72,8 +67,6 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
   const [expandedSection, setExpandedSection] = useState<string | null>('payments');
   const [paymentAccount, setPaymentAccount] = useState<StorePaymentAccountSummary | null>(null);
   const [isCopyingPreview, setIsCopyingPreview] = useState(false);
-  // Hours live on the server, not in the wizard draft (the hours step saves them
-  // directly), so this panel has to ask rather than read `data`.
   const [hoursComplete, setHoursComplete] = useState(false);
   const [hoursRequired, setHoursRequired] = useState(true);
 
@@ -96,7 +89,6 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
     };
   }, []);
 
-  // Check if all requirements are met (minimal requirements)
   const descriptionComplete = data.description.trim().length > 0;
   const basicComplete = Boolean(
     data.name &&
@@ -105,12 +97,8 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
     descriptionComplete
   );
   const socialComplete = Boolean(data.instagram || data.tiktok || data.twitter || data.website);
-  // Policies are optional - just need to have passed through the step
   const policiesComplete = true; // Always true - policies page visited
   const paymentAccountComplete = paymentAccount?.isReady === true;
-  // Mirrors the server's `computeStoreCompleteness`. Publishing without hours is
-  // rejected by `POST /store/open`, so leaving them out of this gate would just
-  // move the failure to after the button press.
   const workingHoursComplete = !hoursRequired || hoursComplete;
   const allRequirementsMet =
     basicComplete && paymentAccountComplete && workingHoursComplete;
@@ -537,7 +525,6 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
   );
 };
 
-// Helper Components
 
 interface SectionCardProps {
   title: string;

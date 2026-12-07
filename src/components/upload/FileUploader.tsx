@@ -41,16 +41,6 @@ const mapAccepted = (file: File, accept?: string[]) => {
 
 type FileUploaderHandle = { open: () => void };
 
-/**
- * FileUploader
- * A small, reusable uploader UI that supports drag-and-drop and an optional
- * external picker (returned from `useFilePicker`) so multiple uploader instances
- * can share a single hidden input and validation logic.
- *
- * Props:
- * - onFilesUpload(files): called with validated File[] when files are selected/dropped
- * - picker: optional external picker object (see useFilePicker)
- */
 const baseContainerClasses =
   'rounded-lg border-2 border-dashed transition-colors duration-200 ease-out';
 const variantPadding: Record<NonNullable<FileUploaderProps['variant']>, string> = {
@@ -89,7 +79,6 @@ const FileUploader = forwardRef<FileUploaderHandle, FileUploaderProps>((
     const accepted: File[] = [];
     const errs: string[] = [];
 
-    // Validate each incoming file against the accepted patterns and size.
     for (const f of incoming) {
       if (!mapAccepted(f, accept)) {
         errs.push(`${f.name}: unsupported file type`);
@@ -120,12 +109,8 @@ const FileUploader = forwardRef<FileUploaderHandle, FileUploaderProps>((
       setErrors(errs);
       onError?.(errs);
       onFilesUpload(sliced);
-      // Also produce MediaItem wrappers and call the optional handler so
-      // callers can work with MediaItem objects (ids, types, previewUrl)
       try {
         const items = createMediaItems(sliced);
-        // allow consumers to receive MediaItem[] for integration with stores
-        // or context-managed flows.
         (onMediaItems as ((items: MediaItem[]) => void) | undefined)?.(items);
       } catch {
         // non-fatal: if createMediaItems fails, we still call onFilesUpload
@@ -137,15 +122,11 @@ const FileUploader = forwardRef<FileUploaderHandle, FileUploaderProps>((
   }, [accept, maxFiles, maxSizeBytes, disabled, onError, onFilesUpload, onMediaItems]);
 
   const onInputChange: React.ChangeEventHandler<HTMLInputElement> = (e) => {
-    // User selected files via native dialog
     handleFiles(e.target.files);
-    // Clear the native input value so the same file can be selected again later
     const ref = picker ? picker.inputRef : internalInputRef;
     if (ref && ref.current) ref.current.value = '';
   };
 
-  // Programmatically open the file dialog. If a shared picker is provided,
-  // delegate to it so a single input is reused across components.
   const openDialog = useCallback(() => {
     if (disabled) return;
     if (picker) picker.open();
@@ -154,7 +135,6 @@ const FileUploader = forwardRef<FileUploaderHandle, FileUploaderProps>((
 
   useImperativeHandle(ref, () => ({ open: openDialog }), [openDialog]);
 
-  // Handle native drop events when not using an external picker
   const onDrop: React.DragEventHandler<HTMLDivElement> = (e) => {
     e.preventDefault();
     if (disabled) return;

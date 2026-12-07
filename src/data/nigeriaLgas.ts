@@ -1,10 +1,3 @@
-/**
- * Complete list of official Local Government Areas (LGAs) for Nigeria,
- * mapped by State / FCT.
- *
- * Provides instant 0ms offline-ready cascade for Nigeria's 36 states + FCT
- * without relying on flaky third-party APIs or network latency.
- */
 
 export const NIGERIA_LGAS: Record<string, string[]> = {
   Abia: [
@@ -865,7 +858,6 @@ export const NIGERIA_LGAS: Record<string, string[]> = {
   ],
 };
 
-/** Normalizes a state name to look up in NIGERIA_LGAS */
 export const getNigeriaLgasForState = (stateName: string): string[] => {
   if (!stateName) return [];
   const normalized = stateName.trim().toLowerCase();
@@ -874,7 +866,6 @@ export const getNigeriaLgasForState = (stateName: string): string[] => {
       return lgas;
     }
   }
-  // Try partial match (e.g. "Abuja" matching "Abuja FCT" or "Federal Capital Territory")
   if (normalized.includes('abuja') || normalized.includes('fct')) {
     return NIGERIA_LGAS['Federal Capital Territory'];
   }

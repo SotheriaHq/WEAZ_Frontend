@@ -4,27 +4,20 @@ const path = require('path');
 const filePath = path.join(__dirname, 'src', 'components', 'store', 'wizard', 'StorePoliciesStep.tsx');
 let content = fs.readFileSync(filePath, 'utf8');
 
-// 1. Extract the Customer Contact Card
 const contactStartIdx = content.indexOf('{/* Customer Contact Card */}');
-// find the end of the div for the contact card
-// it ends right before standard div ending block:
 const contactEndMarker = `                    </p>\n                  </div>\n                </div>`;
 const contactEndIdx = content.indexOf(contactEndMarker, contactStartIdx) + contactEndMarker.length;
 const contactCardOriginal = content.substring(contactStartIdx, contactEndIdx);
 
-// 2. Extract the Size Chart Card
 const sizeChartStartIdx = content.indexOf('{/* Size Chart Card - Collapsible */}');
 const sizeChartEndMarker = `                  </div>\n                  )}\n                </div>`;
 const sizeChartEndIdx = content.indexOf(sizeChartEndMarker, sizeChartStartIdx) + sizeChartEndMarker.length;
 const sizeChartCardOriginal = content.substring(sizeChartStartIdx, sizeChartEndIdx);
 
-// 3. Assemble the big replace block (from the start of Size chart to the end of Contact card)
-// Check their original order
 const originalBlockStartIdx = Math.min(sizeChartStartIdx, contactStartIdx);
 const originalBlockEndIdx = Math.max(sizeChartEndIdx, contactEndIdx);
 const originalBlock = content.substring(originalBlockStartIdx, originalBlockEndIdx);
 
-// 4. Create the new Size Chart Card code
 const newSizeChartCard = `{/* Size Chart Card - Collapsible - lg:col-span-2 for wide modern layout */}
                 <div className="lg:col-span-2 rounded-2xl bg-gradient-to-br from-gray-50/80 to-white/50 dark:from-white/[0.02] dark:to-white/[0.01] border border-gray-200/80 dark:border-white/10 p-6 space-y-6 shadow-sm overflow-hidden relative">
                   {/* Decorative modern background element */}
@@ -232,7 +225,6 @@ const newSizeChartCard = `{/* Size Chart Card - Collapsible - lg:col-span-2 for 
                   )}
                 </div>`;
 
-// Combine in new order: Contact Card first, then Size Chart Card
 const newBlock = contactCardOriginal + '\n\n' + newSizeChartCard;
 
 if (originalBlockStartIdx === -1 || contactStartIdx === -1 || sizeChartStartIdx === -1) {

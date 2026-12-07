@@ -21,20 +21,6 @@ import {
   visitNeedsAgent,
 } from '@/components/verification/visitPresentation';
 
-/**
- * The verification agent's console: the queue, and one visit at a time.
- *
- * Laid out as a fixed two-column shell rather than a list that swaps itself
- * for a detail view. Selecting a visit changes only the right column, so the
- * queue never re-lays-out under the cursor and the page keeps its height
- * through every action. The same reason every button below carries a fixed
- * height and a minimum width: a control that resizes when its own label
- * changes moves whatever is next to it.
- *
- * Borders: the two columns are the only bordered boxes on the screen. Rows are
- * separated by hairlines, blocks inside the detail by a soft fill. Nothing is
- * a box inside a box.
- */
 
 const BTN =
   'inline-flex h-9 min-w-[92px] items-center justify-center rounded-lg px-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60';
@@ -52,7 +38,6 @@ const PROOF_KINDS: PhysicalVerificationProofKind[] = [
   'OTHER',
 ];
 
-/** Local datetime input value → ISO. Empty stays empty. */
 const toIso = (local: string): string => {
   if (!local) return '';
   const parsed = new Date(local);
@@ -67,8 +52,6 @@ const QueueRow: React.FC<{
   <button
     type="button"
     onClick={onSelect}
-    /* Selection is a fill, never a border — a border appearing on the active
-       row would shift every row below it by a pixel. */
     className={`flex w-full items-center gap-3 px-4 py-3 text-left transition ${
       active
         ? 'bg-black/[0.05] dark:bg-white/[0.08]'
@@ -122,7 +105,6 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const ordered = useMemo(
     () =>
       [...queue].sort((a, b) => {
-        // What needs a person first, oldest first within that.
         const aNeeds = visitNeedsAgent(a) ? 0 : 1;
         const bNeeds = visitNeedsAgent(b) ? 0 : 1;
         if (aNeeds !== bNeeds) return aNeeds - bNeeds;
@@ -147,15 +129,10 @@ const AdminVerificationVisitsPage: React.FC = () => {
     [refetchDetail, refetchQueue],
   );
 
-  /* ── scheduling ─────────────────────────────────────────────────────── */
   const [slotDrafts, setSlotDrafts] = useState<string[]>(['', '']);
   const [proposeNote, setProposeNote] = useState('');
   const usableSlots = slotDrafts.map(toIso).filter(Boolean);
 
-  /*
-    Visit or live video call (owner, Nov 2026). Only a brand on the free plan
-    can be verified by video; the call needs a link the brand will join.
-  */
   const [offerModeChoice, setOfferModeChoice] =
     useState<PhysicalVerificationMode | null>(null);
   const [meetingUrlDraft, setMeetingUrlDraft] = useState('');
@@ -169,12 +146,10 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const meetingUrl = meetingUrlDraft.trim() || detail?.meetingUrl || '';
   const meetingUrlValid = /^https:\/\/\S+$/i.test(meetingUrl);
 
-  /* ── evidence ───────────────────────────────────────────────────────── */
   const [proofKey, setProofKey] = useState('');
   const [proofKind, setProofKind] = useState<PhysicalVerificationProofKind>('WORKSPACE');
   const [proofCaption, setProofCaption] = useState('');
 
-  /* ── verdict ────────────────────────────────────────────────────────── */
   const [failureReason, setFailureReason] = useState('');
   const [decisionNotes, setDecisionNotes] = useState('');
 
@@ -208,8 +183,6 @@ const AdminVerificationVisitsPage: React.FC = () => {
         <section className={`${PANEL} overflow-hidden`}>
           <div className={`${ROW_DIVIDER} max-h-[70vh] overflow-y-auto`}>
             {queueLoading ? (
-              // Same row height as a real row, so the list does not jump when
-              // the data lands.
               [0, 1, 2, 3].map((key) => (
                 <div key={key} className="flex h-[62px] items-center px-4">
                   <div className="h-4 w-40 animate-pulse rounded bg-black/[0.06] dark:bg-white/10" />

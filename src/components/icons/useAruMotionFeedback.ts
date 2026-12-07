@@ -31,11 +31,6 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/**
- * Triggers compositor-only ARU engagement icon feedback via Web Animations API,
- * cancelling any prior in-flight motion cleanly on rapid repeat taps and leaving
- * DOM dimensions untouched.
- */
 export function useAruMotionFeedback<T extends HTMLElement = HTMLSpanElement>(
   kind: AruEngagementMotionKind = 'bounce',
 ) {
