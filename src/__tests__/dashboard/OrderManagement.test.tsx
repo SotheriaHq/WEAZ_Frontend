@@ -28,6 +28,8 @@ vi.mock('../../api/MessagingApi', () => ({
 // Mock StoreApi
 vi.mock('../../api/StoreApi', () => ({
   getStoreStatus: vi.fn().mockResolvedValue({ brandId: 'user-123', isConfigured: true }),
+
+  getCachedStoreStatus: vi.fn().mockReturnValue(null),
 }));
 vi.mock('../../api/BrandApi', () => ({
   brandApi: {
@@ -189,7 +191,9 @@ describe('OrderManagement', () => {
     });
 
     // Filter by status tab
-    const pendingTab = screen.getByRole('button', { name: /^PENDING$/i });
+
+
+    const pendingTab = screen.getByTitle('Pending');
     fireEvent.click(pendingTab);
 
     await waitFor(() => {

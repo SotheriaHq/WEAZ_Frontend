@@ -15,12 +15,14 @@ const DESIGN_DETAIL_TTL_MS = 30 * 1000;
 const designDetailCache = new Map<string, { data: unknown; expiresAt: number }>();
 const designDetailPending = new Map<string, Promise<unknown>>();
 
-const clearDesignDetailCache = (designId?: string) => {
+let designCacheEpoch = 0;
+export const clearDesignDetailCache = (designId?: string) => {
   if (designId) {
     designDetailCache.delete(designId);
     designDetailPending.delete(designId);
     return;
   }
+  designCacheEpoch += 1;
   designDetailCache.clear();
   designDetailPending.clear();
 };
@@ -234,6 +236,7 @@ export async function getDesignDetail(
     return pending;
   }
 
+  const epoch = designCacheEpoch;
   const request = (async () => {
     const response = await apiClient.get(
       `/designs/${cacheKey}`,
@@ -248,13 +251,14 @@ export async function getDesignDetail(
         : undefined,
     );
     const data = unwrapData<unknown>(response.data);
+    if (epoch !== designCacheEpoch) throw new Error('Session changed while loading design');
     designDetailCache.set(cacheKey, { data, expiresAt: Date.now() + DESIGN_DETAIL_TTL_MS });
     return data;
   })();
 
   designDetailPending.set(cacheKey, request);
   return await request.finally(() => {
-    designDetailPending.delete(cacheKey);
+    if (designDetailPending.get(cacheKey) === request) designDetailPending.delete(cacheKey);
   });
 }
 

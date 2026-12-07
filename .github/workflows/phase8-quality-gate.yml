@@ -58,6 +58,9 @@ jobs:
       - name: Product draft save and retry regression
         run: npx vitest run src/features/products/productPublishJob.test.ts
 
+      - name: H I J private cache regressions
+        run: npx vitest run --maxWorkers=3 src/auth/sessionCleanup.test.ts src/api/DesignApi.cache.test.ts src/__tests__/dashboard/OrderManagement.test.tsx
+
       - name: Composed Market URL state, page merging, Island navigation & Liquid Glass optics
         run: npx vitest run src/features/market-v2/marketV2.test.ts src/features/market-v2/marketPhase1.test.tsx src/__tests__/marketComposedPageLayout.test.tsx src/__tests__/marketSectionComposedPage.test.tsx src/__tests__/searchSuggestions.test.ts src/components/search/SearchProductRefine.test.tsx src/components/navigation/islandBottomNav.test.ts src/components/ui/__tests__/liquidGlassOptics.test.ts
 

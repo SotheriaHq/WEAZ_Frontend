@@ -243,6 +243,8 @@ export const queryKeys = {
 // Single source of truth for which query roots hold user/brand-private data and
 // must be purged on logout. sessionCleanup imports this instead of re-listing.
 export const PRIVATE_QUERY_ROOTS = new Set<string>([
+  'design',
+  'designs',
   'auth',
   'user',
   'brand',

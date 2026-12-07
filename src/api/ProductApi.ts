@@ -52,6 +52,7 @@ export interface ProductMediaSlotInput {
 
 function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
   const payload: any = {};
+  if (data.expectedStockVersion !== undefined) payload.expectedStockVersion = data.expectedStockVersion;
 
   // Backend expects: collectionId, name, subCategoryId/categoryTypeId, price, salePrice, sizes, sizeStock, colors, images, thumbnail,
   // totalStock, lowStockThreshold, tags, gender, isActive, isFeatured
@@ -200,6 +201,7 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
 }
 
 export interface ProductCreateDto {
+  expectedStockVersion?: string;
   title: string;
   description?: string;
   collectionId?: string;
@@ -246,6 +248,7 @@ export interface ProductCreateDto {
 }
 
 export interface ProductDto {
+  stockVersion?: string;
   id: string;
   title: string;
   name?: string; // Alias for title
