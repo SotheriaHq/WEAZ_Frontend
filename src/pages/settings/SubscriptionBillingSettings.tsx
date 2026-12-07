@@ -27,7 +27,11 @@ import {
 } from '@/components/custom-orders/CustomOrderQueue';
 import { useQueueConfirm } from '@/components/custom-orders/useQueueConfirm';
 import { openPaystackInline } from '@/lib/paystackInline';
-import { resolvePaymentLaunchPlan } from '@/lib/inAppPaymentSession';
+import {
+  UNAPPROVED_PAYMENT_DESTINATION_MESSAGE,
+  approvedHostedPaymentUrl,
+  resolvePaymentLaunchPlan,
+} from '@/lib/inAppPaymentSession';
 import { SubscriptionHistory } from '@/components/custom-orders/SubscriptionHistory';
 import { BrandQueueSettings } from '@/components/custom-orders/QueueBrandControls';
 import { SubscriptionPaymentMethods } from '@/components/custom-orders/SubscriptionPaymentMethods';
@@ -251,10 +255,7 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
           ),
       });
     } else if (plan.kind === 'REDIRECT') {
-      const target = new URL(plan.url);
-      if (target.protocol !== 'https:')
-        throw new Error('The secure payment address is invalid.');
-      window.location.assign(target.toString());
+      window.location.assign(plan.url);
     } else if (plan.kind === 'FAILED') throw new Error(plan.message);
     else if (result.reference) await verify(result.reference);
   }
@@ -1169,9 +1170,9 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                           size="sm"
                           disabled={busy}
                           onClick={() => {
-                            const target = new URL(invoice.authorizationUrl!);
-                            if (target.protocol === 'https:')
-                              window.location.assign(target.toString());
+                            const target = approvedHostedPaymentUrl(invoice.authorizationUrl);
+                            if (target) window.location.assign(target);
+                            else toast.error(UNAPPROVED_PAYMENT_DESTINATION_MESSAGE);
                           }}
                         >
                           Complete Authorization

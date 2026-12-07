@@ -5,10 +5,16 @@ import type { RootState, AppDispatch } from '@/store';
 import { getMyOrders } from '@/api/StoreApi';
 import type { PaystackPaymentData, ShippingAddress } from '@/api/StoreApi';
 import {
+  CHECKOUT_TOTAL_CHANGED,
   paymentApi,
   type CardValidationSessionSummary,
   type SavedPaymentCardSummary,
 } from '@/api/PaymentApi';
+import {
+  estimateUnifiedShipping,
+  toMinorUnits,
+  useUnifiedCheckoutQuote,
+} from '@/pages/checkout/useUnifiedCheckoutQuote';
 import {
   getRequiredLegalAcceptances,
   LEGAL_PAYMENT_DOCUMENT_KEYS,
@@ -651,14 +657,45 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     [blockedCustomBagItems.length],
   );
 
-  const shippingCost = address.state ? getShippingCost(address.state) : 0;
-  const discountAmount = 0;
-  const customSubtotal = payableCustomBagItems.reduce(
+  const bagSignature = useMemo(
+    () =>
+      [
+        ...cart.items.map((item) => `${item.id}:${item.quantity}:${item.itemTotal}`),
+        ...payableCustomBagItems.map(
+          (item) => `${item.sessionId}:${item.buyerPriceSummary?.grandTotal ?? ''}`,
+        ),
+      ].join(','),
+    [cart.items, payableCustomBagItems],
+  );
+  const hasPayableLines = cart.items.length > 0 || payableCustomBagItems.length > 0;
+  const {
+    quote: serverQuote,
+    status: quoteStatus,
+    refresh: refreshQuote,
+  } = useUnifiedCheckoutQuote({
+    shippingState: address.state,
+    bagSignature,
+    enabled: hasPayableLines,
+  });
+  const estimatedShippingCost = address.state
+    ? estimateUnifiedShipping(
+        cart.items.map((item) => item.brand.id),
+        getShippingCost(address.state),
+      )
+    : 0;
+  const discountAmount = serverQuote?.discountAmount ?? 0;
+  const estimatedCustomSubtotal = payableCustomBagItems.reduce(
     (sum, item) => sum + Number(item.buyerPriceSummary?.grandTotal ?? 0),
     0,
   );
-  const standardGrandTotal = Math.max(0, cart.subtotal + shippingCost - discountAmount);
-  const grandTotal = standardGrandTotal + customSubtotal;
+  const storeSubtotal = serverQuote?.standardSubtotal ?? cart.subtotal;
+  const customSubtotal = serverQuote?.customSubtotal ?? estimatedCustomSubtotal;
+  const shippingCost = serverQuote?.shippingCost ?? estimatedShippingCost;
+  const grandTotal =
+    serverQuote?.grandTotal ??
+    Math.max(0, cart.subtotal + estimatedShippingCost - discountAmount) + estimatedCustomSubtotal;
+  const shippingBrandCount =
+    serverQuote?.shippingBrandCount ?? new Set(cart.items.map((item) => item.brand.id)).size;
   const brandGroups = useMemo(() => groupByBrand(cart.items), [cart.items]);
   const activePaymentData = paymentMethod === 'PENDING_SELECTION' ? null : paymentState[paymentMethod];
   const isHostedNewCardSelection =
@@ -1051,11 +1088,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         navigate(returnPath);
       },
       onCancel: () => {
-        setCheckoutProgressStage('FAILED');
-        setCheckoutProgressMessage(
-          'Secure checkout was cancelled before completion. Retry the secure window to continue payment.',
-        );
-        toast.error('Payment was cancelled before completion.');
+        clearCheckoutProgress();
+        navigate(`${returnPath}&closed=1`);
       },
       onError: (inlineError) => {
         if (isPopupBlockedInlineError(inlineError)) {
@@ -1185,6 +1219,27 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
 
       const paymentSubmissionData = buildPaymentSubmissionData(activePaymentData, address);
+      const usesSavedCard =
+        paymentMethod === 'PAYSTACK' &&
+        (paymentSubmissionData as PaystackPaymentData).channel === 'CARD' &&
+        Boolean((paymentSubmissionData as PaystackPaymentData).useSavedCard);
+      if (!serverQuote && usesSavedCard) {
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Confirming your total. Try again in a moment.');
+        refreshQuote();
+        toast.error('We are confirming your total before charging your saved card. Try again in a moment.');
+        return;
+      }
+      if (serverQuote && !serverQuote.payable) {
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('This bag cannot be paid in one checkout.');
+        toast.error(
+          serverQuote.exceedsCheckoutLimit
+            ? 'The maximum checkout total, including shipping, is NGN 5,000,000.'
+            : 'Your bag has no payable items.',
+        );
+        return;
+      }
       let cardValidationSessionId: string | undefined;
 
       if (paymentMethod === 'PAYSTACK') {
@@ -1242,6 +1297,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         paymentData: paymentSubmissionData,
         idempotencyKey: paymentInitIdempotencyKey,
         validationSessionId: cardValidationSessionId,
+        ...(serverQuote
+          ? {
+              expectedTotalMinor: serverQuote.grandTotalMinor ?? toMinorUnits(serverQuote.grandTotal),
+              expectedCurrency: serverQuote.currency,
+            }
+          : {}),
       });
 
       if (blockedCustomBagMessage) {
@@ -1259,6 +1320,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         paymentInitIdempotencyKeyRef.current = null;
         paymentInitIdempotencySessionRef.current = null;
         setCardValidationSession(null);
+      }
+      if (error?.response?.data?.code === CHECKOUT_TOTAL_CHANGED) {
+        refreshQuote();
+        const changedTotal = Number(error.response.data.grandTotal);
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Your total changed. Review the new total and confirm again.');
+        toast.error(
+          Number.isFinite(changedTotal)
+            ? `Your total changed to ${formatPrice(changedTotal)}. Review it and confirm again.`
+            : 'Your total changed. Review it and confirm again.',
+        );
+        return;
       }
       setCheckoutProgressStage('FAILED');
       setCheckoutProgressMessage('Checkout could not be completed. Review the payment state and retry.');
@@ -1278,6 +1351,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     getFirstPaymentErrorMessage,
     paymentMethod,
     payableCustomBagItems,
+    refreshQuote,
+    serverQuote,
     user?.id,
   ]);
 
@@ -2013,7 +2088,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="space-y-3 border-t border-slate-200/80 pt-4 text-sm dark:border-white/[0.08]">
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>Store items</span>
-                  <span className="text-slate-950 dark:text-white">{formatPrice(cart.subtotal)}</span>
+                  <span className="text-slate-950 dark:text-white">{formatPrice(storeSubtotal)}</span>
                 </div>
                 {payableCustomBagItems.length > 0 && (
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
@@ -2022,8 +2097,11 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   </div>
                 )}
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Store shipping</span>
-                  <span className="text-slate-950 dark:text-white">{address.state ? formatPrice(shippingCost) : '—'}</span>
+                  <span>
+                    Store shipping
+                    {shippingBrandCount > 1 ? ` · ${shippingBrandCount} brands` : ''}
+                  </span>
+                  <span className="text-slate-950 dark:text-white tabular-nums">{address.state ? formatPrice(shippingCost) : '—'}</span>
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-emerald-600 dark:text-emerald-300">
@@ -2036,7 +2114,14 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="flex items-end justify-between border-t border-slate-200/80 pt-5 dark:border-white/[0.08]">
                 <div>
                   <p className="text-sm uppercase tracking-[0.2em] text-slate-500 dark:text-slate-500">Total</p>
-                  <p className="mt-1 text-3xl font-black tracking-tight">{formatPrice(grandTotal)}</p>
+                  <p className="mt-1 text-3xl font-black tracking-tight tabular-nums">{formatPrice(grandTotal)}</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+                    {quoteStatus === 'loading'
+                      ? 'Confirming total…'
+                      : quoteStatus === 'error'
+                        ? 'Estimated total. Final amount is confirmed before payment.'
+                        : null}
+                  </p>
                 </div>
                 <div className="rounded-full border border-slate-200/80 bg-white/65 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.28em] text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
                   Secure checkout

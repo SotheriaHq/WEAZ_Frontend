@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   IN_APP_PAYMENT_SESSION_ERROR,
   PAYMENT_ALREADY_DECLINED_MESSAGE,
+  UNAPPROVED_PAYMENT_DESTINATION_MESSAGE,
+  approvedHostedPaymentUrl,
   resolveInAppPaymentSession,
   resolvePaymentGateway,
   resolvePaymentLaunchPlan,
@@ -81,5 +83,29 @@ describe('resolvePaymentLaunchPlan', () => {
 
   it('waits on confirmation when the gateway said nothing useful at all', () => {
     expect(resolvePaymentLaunchPlan({})).toEqual({ kind: 'CONFIRM' });
+  });
+
+  it.each([
+    'http://checkout.paystack.com/abc',
+    'https://checkout.paystack.com.evil.example/abc',
+    'https://evil.example/checkout.paystack.com',
+    'https://user:pass@checkout.paystack.com/abc',
+    'https://checkout.paystack.com:8443/abc',
+    'javascript:alert(1)',
+    'not a url',
+  ])('refuses to open an unapproved payment destination %s', (authorizationUrl) => {
+    expect(resolvePaymentLaunchPlan({ status: 'REQUIRES_ACTION', authorizationUrl })).toEqual({
+      kind: 'FAILED',
+      message: UNAPPROVED_PAYMENT_DESTINATION_MESSAGE,
+    });
+  });
+});
+
+describe('approvedHostedPaymentUrl', () => {
+  it('accepts approved Paystack hosted origins only', () => {
+    expect(approvedHostedPaymentUrl('https://standard.paystack.co/charge/x')).toBe('https://standard.paystack.co/charge/x');
+    expect(approvedHostedPaymentUrl('https://CHECKOUT.paystack.com/x')).toBe('https://checkout.paystack.com/x');
+    expect(approvedHostedPaymentUrl(undefined)).toBeNull();
+    expect(approvedHostedPaymentUrl(`https://checkout.paystack.com/${'a'.repeat(2100)}`)).toBeNull();
   });
 });
