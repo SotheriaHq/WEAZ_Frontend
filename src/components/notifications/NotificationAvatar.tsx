@@ -1,8 +1,3 @@
-/**
- * NotificationAvatar - Avatar component for notifications
- * 
- * Displays the actor's profile image or initials with unread indicator.
- */
 
 import React from 'react';
 import ImageWithFallback from '@/components/ImageWithFallback';
@@ -36,7 +31,6 @@ export const NotificationAvatar = React.memo<NotificationAvatarProps>(
   ({ actor, isRead, size = 'md' }) => {
     const sizeClass = sizeClasses[size];
     
-    // Get display name for alt text and initials fallback
     const displayName = actor?.username 
       || [actor?.firstName, actor?.lastName].filter(Boolean).join(' ')
       || 'ARU';

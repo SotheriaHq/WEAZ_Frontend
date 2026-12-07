@@ -1,10 +1,3 @@
-/**
- * Magic-byte sniffing for picked files. File pickers lie: Android gallery apps
- * hand over HEIC bytes named `.jpg` with `type: image/jpeg`, and cloud-backed
- * photos can arrive unreadable or empty. Sniffing the real container is the
- * only way to route a file correctly (local decode vs server transcode) and
- * the only diagnostic that explains "Image probe failed" in the field.
- */
 
 export type SniffedImageFormat =
   | 'jpeg'
@@ -69,7 +62,6 @@ export const readBlobBytes = async (blob: Blob): Promise<ArrayBuffer> => {
   if (typeof blob.arrayBuffer === 'function') {
     return blob.arrayBuffer();
   }
-  // Safari 14.0 / jsdom lack Blob.arrayBuffer.
   return new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -91,8 +83,6 @@ export const sniffImageFormat = async (
     const head = await readBlobBytes(file.slice(0, 32));
     return sniffImageFormatFromBytes(new Uint8Array(head));
   } catch {
-    // The picker returned a handle whose bytes cannot be read (cloud-only
-    // photo, revoked content:// URI). Nothing downstream can succeed.
     return 'unreadable';
   }
 };
@@ -108,13 +98,6 @@ const fnv1a = (hash: number, bytes: Uint8Array): number => {
   return next;
 };
 
-/**
- * Content fingerprint (FNV-1a over head + tail samples). File METADATA is not
- * identity: Android content:// picks can stamp the same lastModified (pick
- * time, or 0) on every file, so name/size/date keys can collide across
- * different photos. Sampling the bytes makes cache keys track actual content.
- * Returns 'unreadable' when the bytes cannot be read at all.
- */
 export const fingerprintFileBytes = async (file: File): Promise<string> => {
   try {
     let hash = 0x811c9dc5;
@@ -134,7 +117,6 @@ export const fingerprintFileBytes = async (file: File): Promise<string> => {
   }
 };
 
-/** Formats browsers decode natively in <img> across the board. */
 export const isBrowserDisplayableSniff = (
   format: SniffedImageFormat,
 ): boolean =>
@@ -145,6 +127,5 @@ export const isBrowserDisplayableSniff = (
   format === 'bmp' ||
   format === 'avif';
 
-/** True when the file's bytes cannot be read at all — skip every fallback. */
 export const isUnreadableSniff = (format: SniffedImageFormat): boolean =>
   format === 'empty' || format === 'unreadable';

@@ -2,7 +2,6 @@ import React from 'react';
 import { UserMinus } from 'lucide-react';
 
 const SubscriptionsSettings: React.FC = () => {
-  // Mock data
   const subscriptions = [
     { id: 1, name: 'John Doe', username: '@johndoe', date: '2024-03-10' },
     { id: 2, name: 'Jane Smith', username: '@janesmith', date: '2024-03-12' },

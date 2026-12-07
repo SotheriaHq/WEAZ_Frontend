@@ -7,7 +7,6 @@ type Props = {
   className?: string;
   rounded?: boolean;
   controls?: boolean;
-  /** Deprecated: object-fit boxing/cropping violates the global media invariant. */
   objectFit?: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
 };
 

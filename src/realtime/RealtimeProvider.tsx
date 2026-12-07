@@ -56,8 +56,6 @@ export const useRealtime = () => {
   return ctx;
 };
 
-// Room naming mirrors backend: COLLECTION:{id}, COLLECTION_MEDIA:{id}, USER:{id}
-// Fallback derive WS endpoint from axios baseURL config.
 const buildUrl = () => {
   const raw = (env.api.defaultConfig.baseURL || '').trim();
   if (!raw) return 'ws://localhost:3000';
@@ -74,8 +72,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
   const socketRef = useRef<Socket | null>(null);
   const threadSubs = useRef<SubscriptionMap<ThreadHandler>>({});
   const commentSubs = useRef<SubscriptionMap<CommentHandler>>({});
-  // Every room ever requested this session; re-emitted on each (re)connect
-  // because the server forgets memberships on disconnect.
   const desiredRooms = useRef<Set<string>>(new Set());
   const pendingJoins = useRef<Set<string>>(new Set());
   const pendingJoinTimeouts = useRef<Map<string, number>>(new Map());
@@ -113,8 +109,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
     pendingJoinTimeouts.current.clear();
   }, []);
 
-  // Clear the previous account before child passive subscription effects bind
-  // the new account. Ordinary token rotation keeps the existing subscriptions.
   useLayoutEffect(() => {
     if (previousUserId.current && previousUserId.current !== userId) {
       desiredRooms.current.clear(); threadSubs.current = {}; commentSubs.current = {};
@@ -122,7 +116,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
     previousUserId.current = userId;
   }, [userId]);
 
-  // Establish socket
   useEffect(() => {
     if (!userId) {
       const current = socketRef.current;
@@ -141,11 +134,8 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
       setDegraded(false);
       return;
     }
-    // Persisted profile state may precede cookie restoration. Never connect as
-    // another tab's cookie identity while this tab still shows the old user.
     if (!identity || identity.split(':')[0] !== userId) return;
 
-    // Drop any other user's room from a previous session on this tab.
     for (const room of [...desiredRooms.current]) {
       if (room.startsWith('USER:') && room !== `USER:${userId}`) {
         desiredRooms.current.delete(room);
@@ -153,11 +143,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
     }
 
     const url = buildUrl();
-    // Reconnection must survive mobile-browser life: tabs get backgrounded,
-    // radios drop, servers restart. The previous config (3 attempts, 500ms
-    // apart, then a permanent "degraded" latch that disabled reconnection)
-    // meant ANY blip killed realtime for the rest of the session — approval
-    // status updates, notifications, everything.
     const s = io(url, {
       withCredentials: true,
       transports: ['polling', 'websocket'],
@@ -175,9 +160,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
       failureCountRef.current = 0;
       degradedRef.current = false;
       setDegraded(false);
-      // Server-side room membership is lost on every disconnect; rejoin all
-      // rooms components still care about, then let listeners catch up on
-      // anything missed while offline.
       clearAllPendingJoins();
       for (const room of desiredRooms.current) {
         s.emit('join', { room });
@@ -193,8 +175,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
 
     const onConnErr = () => {
       failureCountRef.current += 1;
-      // Degraded is a UI signal only; reconnection keeps running with
-      // exponential backoff, and connectivity events below nudge it.
       if (failureCountRef.current >= 5 && !degradedRef.current) {
         degradedRef.current = true;
         setDegraded(true);
@@ -227,12 +207,9 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
 
   const safeJoin = useCallback((room: string) => {
     if (!room || room.length > 64) return;
-    // Validate basic room formats to avoid backend errors
     const [type, id, extra] = room.split(':');
     const uuidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
     if (extra || !['USER', 'POST', 'COLLECTION', 'COLLECTION_MEDIA', 'DESIGN', 'PRODUCT', 'COMMENT'].includes(type) || !uuidRe.test(id)) return;
-    // Record intent even while disconnected: the connect handler flushes
-    // desired rooms, so a join requested during an outage still lands.
     desiredRooms.current.add(room);
     const s = socketRef.current;
     if (!s || !s.connected) return;
@@ -276,10 +253,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
     if (socketRef.current?.connected) socketRef.current.emit('leave', { room });
   }, [clearPendingJoin]);
 
-  // Generic event router.
-  // Keyed to `socketConnected` for the same reason as the on* subscribers above:
-  // this effect used to run once, before the socket existed, bail on the null
-  // check, and never re-run — so comment/thread fan-out was dead on arrival.
   useEffect(() => {
     const s = socketRef.current;
     if (!s) return;
@@ -289,7 +262,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
       s.on(ev, (payload: ThreadEventPayload) => {
         const room = `${payload.contentType}:${payload.contentId}`;
         
-        // Dispatch Redux action for thread count update
         dispatch(wsApplied({ 
           contentType: payload.contentType, 
           contentId: payload.contentId, 
@@ -304,14 +276,12 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
     const commentEvents = ['comment.created', 'comment.deleted', 'comment.threaded'] as const;
     for (const ev of commentEvents) {
       s.on(ev, (payload: CommentEventPayload & { room?: string; targetType?: string; targetId?: string }) => {
-        // Normalize keys and compute room
         const normType = (payload.contentType || payload.targetType) as string | undefined;
         const normId = (payload.contentId || payload.targetId) as string | undefined;
         const room = payload.room || (normType && normId ? `${normType}:${normId}` : undefined);
         if (!room) return;
         const enriched = { ...payload, event: ev, contentType: normType, contentId: normId } as any;
 
-        // Dispatch Redux actions for comment count updates
         if (ev === 'comment.created' && normType && normId) {
           dispatch(incrementCommentCount({ contentType: normType, contentId: normId }));
         } else if (ev === 'comment.deleted' && normType && normId) {
@@ -355,12 +325,6 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
     };
   }, [safeJoin, releaseRoom, userId]);
 
-  // These three read socketRef at call time and no-op when it is still null.
-  // Child effects run BEFORE the provider's own socket effect on first mount, so
-  // with empty dep arrays their identity never changed and a consumer that
-  // subscribed on mount silently never attached a listener for the whole
-  // session. Keying them to `socketConnected` makes the identity change once the
-  // socket exists, which re-runs consumer effects and lands the subscription.
   const onNotification = useCallback((handler: (payload: any) => void) => {
     const s = socketRef.current;
     if (!s) return () => void 0;

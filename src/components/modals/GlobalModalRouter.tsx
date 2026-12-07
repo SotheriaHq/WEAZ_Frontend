@@ -54,12 +54,6 @@ export const GlobalModalRouter: React.FC = () => {
     [searchParams],
   );
 
-  // Kill reopen-on-refresh: an auto-prompt modal (modalOrigin=prompt) present at
-  // MOUNT means the user hard-refreshed while the nudge was open. These are
-  // ephemeral and must never survive a reload. Captured once via lazy initial
-  // state so it suppresses the very first render (no flash) but never suppresses
-  // an in-session prompt opened later. Paired with the session-scoped catalog
-  // auto-prompt, this guarantees the nudge shows at most once per session.
   const [suppressCarriedInPromptModal] = useState(
     () =>
       searchParams.get('modal') === 'brand-setup' &&
@@ -79,14 +73,12 @@ export const GlobalModalRouter: React.FC = () => {
     setSearchParams((prev) => clearModalSearchParams(prev), { replace: true });
   }, [setSearchParams]);
 
-  // Clean the carried-in auto-prompt param out of the URL after suppressing it.
   useEffect(() => {
     if (suppressCarriedInPromptModal) {
       setSearchParams((prev) => clearModalSearchParams(prev), { replace: true });
     }
   }, [suppressCarriedInPromptModal, setSearchParams]);
 
-  // Lazily fetch brand profile when the brand setup modal opens.
   useEffect(() => {
     if (!isBrandSetupOpen) return;
     if (!user || !hasActiveBrandMembership(user)) return;
@@ -158,9 +150,6 @@ export const GlobalModalRouter: React.FC = () => {
           invalidateStoreSetupStatusCache();
           localStorage.removeItem(BRAND_SETUP_DISMISS_KEY);
           try {
-            // Refresh the cached brand profile BEFORE closing. Catalog's
-            // setup-completeness check reads this cache; leaving it stale
-            // made the auto-prompt re-open this modal right after save.
             await fetchBrandProfileQuery(
               queryClient,
               getActiveBrandId(updatedUser) ?? updatedUser.id,
@@ -180,6 +169,5 @@ export const GlobalModalRouter: React.FC = () => {
     );
   }
 
-  // Unknown modal key cleanup is handled by effect above.
   return null;
 };

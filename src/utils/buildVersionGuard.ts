@@ -1,13 +1,5 @@
 import { toast } from 'sonner';
 
-/**
- * Live stale-build detection (industry-standard SPA pattern): the build emits
- * /version.json with a unique buildId (vite.config.ts) and stamps the same id
- * into the bundle. Long-lived tabs check the manifest when they wake up
- * (visibility/focus) and on an interval; when a newer deploy is detected the
- * app refreshes itself on the NEXT route navigation — before the user ever
- * hits a dead lazy chunk.
- */
 
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 const MIN_CHECK_GAP_MS = 60 * 1000;

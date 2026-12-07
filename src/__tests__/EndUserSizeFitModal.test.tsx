@@ -63,7 +63,6 @@ describe('EndUserSizeFitModal', () => {
     const saveBtn = screen.getByRole('button', { name: /save changes/i });
     expect(saveBtn).toBeInTheDocument();
 
-    // Verify footer is rendered as sibling holding the action buttons
     const footer = saveBtn.closest('footer');
     expect(footer).toBeInTheDocument();
   });

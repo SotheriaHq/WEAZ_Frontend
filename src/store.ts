@@ -9,7 +9,6 @@ import cartReducer from './features/cartSlice';
 import wishlistReducer from './features/wishlistSlice';
 import adminReducer from './features/adminSlice';
 
-// Required for reducers that mutate Set/Map values (wishlist.wishlistedIds).
 enableMapSet();
 
 export const store = configureStore({
@@ -26,14 +25,12 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        // Ignore Set serialization warnings for wishlist
         ignoredPaths: ['wishlist.wishlistedIds'],
         ignoredActions: ['wishlist/fetchWishlist/fulfilled'],
       },
     }),
 });
 
-// Infer the `RootState` and `AppDispatch` types from the store itself
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
 

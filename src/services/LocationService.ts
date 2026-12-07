@@ -5,17 +5,7 @@ import { getCountryFlagEmoji } from '@/components/ui/CountryFlag';
 
 export { getCountryFlagEmoji };
 
-/**
- * Location cascade source for profile/settings forms.
- * Country (name) → State/Province → City/LGA.
- * Keep in parity with `threadly-mobile/src/services/locationService.ts`.
- *
- * Everything comes from the ARU API (`/locations/*`). The browser used to call
- * restcountries.com, countriesnow.space and flagcdn.com directly, which showed
- * every visitor's IP address to them. Flags are the self-hosted `/flags/` set.
- */
 
-// Interfaces
 export interface CountryOption {
     name: string;
     iso2: string; // Used for flags and API calls
@@ -32,7 +22,6 @@ export interface CityOption {
     name: string;
 }
 
-/** Shared field labels for profile location cascade (anti-truncation-friendly). */
 export const LOCATION_FIELD_LABELS = {
     country: 'Country',
     state: 'State / Province',
@@ -48,7 +37,6 @@ const toCountryOption = (iso2: string, name: string): CountryOption => ({
     flagImage: `/flags/${iso2.toLowerCase()}.svg`,
 });
 
-/** Platform operating markets when the country list is unavailable. */
 export const FALLBACK_COUNTRIES: CountryOption[] = [
     toCountryOption('GH', 'Ghana'),
     toCountryOption('KE', 'Kenya'),
@@ -65,12 +53,10 @@ const listFrom = <T,>(response: unknown): T[] => {
 };
 
 class LocationService {
-    // Cache
     private countriesCache: CountryOption[] | null = null;
     private statesCache: Record<string, StateOption[]> = {};
     private citiesCache: Record<string, string[]> = {};
 
-    /** All countries, sorted by name. */
     async getCountries(): Promise<CountryOption[]> {
         if (this.countriesCache) return this.countriesCache;
 
@@ -89,13 +75,6 @@ class LocationService {
         return this.countriesCache;
     }
 
-    /**
-     * States for a country (by ISO code when known, else name).
-     *
-     * Falls back to bundled data rather than an empty list. An empty list is
-     * rendered as a DISABLED dropdown by every caller, so returning `[]` on a
-     * network failure silently strands the user on a form they cannot finish.
-     */
     async getStates(countryName: string, iso2?: string): Promise<StateOption[]> {
         if (!countryName) return [];
         if (this.statesCache[countryName]) return this.statesCache[countryName];
@@ -121,31 +100,22 @@ class LocationService {
             iso2: '',
         }));
         if (offline.length > 0) {
-            // Cached so a flaky connection does not re-await the timeout on
-            // every keystroke that re-runs the cascade.
             this.statesCache[countryName] = offline;
         }
         return offline;
     }
 
-    /**
-     * Cities/LGAs for a country and state.
-     * Bundled offline data (e.g. Nigeria's 774 LGAs) is checked first for 0ms offline readiness.
-     * Remote calls have a responsive timeout and automatic retry before falling back to manual entry.
-     */
     async getCities(countryName: string, stateName: string): Promise<string[]> {
         if (!countryName || !stateName) return [];
         const key = `${countryName}-${stateName}`;
         if (this.citiesCache[key]) return this.citiesCache[key];
 
-        // 1. Instant bundled offline check (covers Nigeria's LGAs + major hubs)
         const offlineCities = getCitiesForState(countryName, stateName);
         if (offlineCities && offlineCities.length > 0) {
             this.citiesCache[key] = offlineCities;
             return offlineCities;
         }
 
-        // 2. Fetch with responsive timeout and 1 automatic retry
         const fetchRemote = async (): Promise<string[]> => {
             const response = await apiClient.get('/locations/cities', {
                 params: { country: countryName, state: stateName },
@@ -163,7 +133,6 @@ class LocationService {
                 return cities;
             }
         } catch {
-            // Retry once after brief backoff
             try {
                 await new Promise((resolve) => setTimeout(resolve, 500));
                 const retryCities = await fetchRemote();

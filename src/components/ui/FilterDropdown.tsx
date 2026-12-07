@@ -16,9 +16,6 @@ interface FilterDropdownProps {
   className?: string;
 }
 
-/**
- * Premium styled filter dropdown using the standard Dropdown component
- */
 export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   value,
   options,

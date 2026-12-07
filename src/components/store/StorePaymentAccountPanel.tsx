@@ -67,13 +67,6 @@ const metaCardClassName =
 const inputClassName =
   'w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-black/40 dark:text-white';
 
-/**
- * The mark, in whatever ink the row it sits in is already using.
- *
- * `tone="current"` throughout this panel: these appear inside filled buttons
- * and inside tinted status chips, where the system violet is either the ground
- * itself or a third colour competing with the chip's own.
- */
 const InlineSpinner: React.FC<{ className?: string }> = ({ className = '' }) => (
   <span className={`inline-flex ${className}`} aria-hidden="true">
     <MuseLoader size={14} tone="current" />
@@ -238,11 +231,6 @@ function resolveUserFacingMessage(message: unknown, fallback: string) {
   return normalizeVerificationCopy(source);
 }
 
-/**
- * An account-name lookup. It finds the name the bank holds for a number; it
- * never proves the account belongs to this brand, so nothing here may say
- * "verified". `key` is the bank + number that produced the result.
- */
 interface AccountLookupState {
   status: 'idle' | 'looking_up' | 'found' | 'error';
   key: string;
@@ -310,28 +298,14 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const [primaryContactPhone, setPrimaryContactPhone] = useState('');
   const [bankChangeConfirmOpen, setBankChangeConfirmOpen] = useState(false);
   const [lookupState, setLookupState] = useState<AccountLookupState>(IDLE_LOOKUP);
-  /** The brand's explicit "this is my payout account" for the current lookup. */
   const [destinationConfirmed, setDestinationConfirmed] = useState(false);
-  /**
-   * Monotonic lookup generation. Every material edit, incomplete input, scope
-   * change and unmount advances it, so a late answer for an older account can
-   * never repopulate the form, show another account's name or start a save.
-   */
   const lookupRunRef = useRef(0);
   const lookupAbortRef = useRef<AbortController | null>(null);
-  /** Session + workspace this form belongs to; a change invalidates everything typed. */
   const scopeKey = useSelector(
     (state: RootState) =>
       `${state.user.profile?.id ?? ''}:${state.user.profile?.activeBrandId ?? ''}`,
   );
 
-  /**
-   * Bring this panel forward when something sent the brand here to fix it.
-   *
-   * Only in settings: the wizard shows one step at a time, so there is nothing
-   * to scroll past and nothing to pick out. The param is cleared once consumed
-   * so a refresh, or a later visit from the sidebar, is an ordinary one.
-   */
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [focused, setFocused] = useState(false);
@@ -497,8 +471,6 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     // `scopeKey` reloads the panel when the session or workspace changes.
   }, [applyLoadedPanelData, scopeKey]);
 
-  // A different session or workspace must not inherit a number, a looked-up
-  // name, a confirmation or a pending lookup from the previous one.
   const loadedScopeRef = useRef(scopeKey);
   useEffect(() => {
     if (loadedScopeRef.current === scopeKey) return;
@@ -549,12 +521,10 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     bankCode && normalizedAccountNumber.length === 10
       ? `${bankCode}:${normalizedAccountNumber}`
       : '';
-  /** A lookup result only counts for the exact bank + number on screen now. */
   const currentLookup =
     lookupState.status === 'found' && lookupState.key === currentLookupKey
       ? lookupState
       : null;
-  // New or replacement destination: needs a current lookup and an explicit confirmation.
   const destinationChanging = accountNumberProvided;
   const lookedUpAccountName = currentLookup?.accountName ?? null;
   const ownership = account?.ownership ?? null;
@@ -611,8 +581,6 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       return;
     }
 
-    // A new destination is saved only for the exact account the brand looked up
-    // and confirmed. Re-checked here so no path (dialog, double tap) can skip it.
     let confirmationToken: string | undefined;
     if (!useExistingAccountNumber) {
       const lookupKey = `${resolvedBankCode}:${resolvedAccountNumber}`;
@@ -704,12 +672,6 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     await executeSync(primarySyncConfig);
   };
 
-  /*
-    Account-name lookup. Runs only on the bank + number; it never saves, never
-    syncs and never writes into the contact fields. Every change of either
-    input (including dropping below 10 digits) and unmount runs the cleanup,
-    which advances the generation and aborts the request in flight.
-  */
   useEffect(() => {
     setDestinationConfirmed(false);
 
@@ -738,7 +700,6 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         if (!isCurrent()) return;
 
         const accountName = String(result.accountName ?? '').trim();
-        // An answer for another bank, or with no usable name, is not a result.
         if (!accountName || (result.bankCode && result.bankCode !== lookupBankCode)) {
           setLookupState({
             ...IDLE_LOOKUP,
@@ -803,15 +764,6 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       data-settings-section={mode === 'settings' ? true : undefined}
       data-settings-highlighted={mode === 'settings' && focused ? 'true' : undefined}
       ref={rootRef}
-      /*
-        Arriving from a failed payout has to LAND somewhere. Without this the
-        brand presses "Add payout account" on a toast and is dropped at the top
-        of a settings page to go looking for the thing they were just told to
-        fix. The ring holds for a few seconds and fades — long enough to say
-        "this one", short enough not to become decoration — and is skipped
-        entirely under `prefers-reduced-motion`, where the scroll alone does
-        the job.
-      */
       className={`${panelClassName} space-y-6 scroll-mt-24 transition-shadow duration-500 ${
         focused
           ? 'ring-2 ring-fuchsia-400 ring-offset-2 ring-offset-white motion-safe:animate-pulse dark:ring-offset-slate-950'

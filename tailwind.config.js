@@ -1,4 +1,3 @@
-/** @type {import('tailwindcss').Config} */
 export default {
   darkMode: "class",
   content: [
@@ -44,7 +43,6 @@ export default {
           dark: '#000000',
           gold: '#D4AF37',
         },
-        // Additive ARU brand color aliases (non-breaking forward-compatibility bridge)
         aru: {
           mark: 'var(--aru-brand-mark, var(--wiez-brand-mark))',
           'mark-ondark': 'var(--aru-brand-mark-ondark, var(--wiez-brand-mark-ondark))',
@@ -79,34 +77,11 @@ export default {
           DEFAULT: 'var(--border-default)',
           strong: 'var(--border-strong)',
         },
-        // Editorial text scale
         ink: {
           primary: 'var(--text-primary)',
           secondary: 'var(--text-secondary)',
           muted: 'var(--text-muted)',
         },
-        /**
-         * The four grey shades that actually carry body text, made THEME-AWARE.
-         *
-         * Roughly 3,500 text colours in this app are hardcoded Tailwind greys
-         * rather than our `--text-*` tokens, so deepening the tokens alone moved
-         * about 8% of the text. These four shades are ~2,400 of that total and
-         * are used almost exclusively on text (`gray-500`: 1034 text vs 9 bg vs
-         * 2 border), which makes remapping them safe.
-         *
-         * They cannot be remapped to a FIXED value, though: `gray-500` is a
-         * light-mode workhorse (931 light / 95 dark) while `gray-400` is a
-         * dark-mode one (258 light / 668 dark). Darkening both would fix one
-         * theme and wreck the other. Pointing them at CSS variables lets each
-         * shade resolve deeper on light and lighter on dark — which is what
-         * "deeper" means in each theme — and it reaches every call site,
-         * `dark:`-prefixed or not, without touching 245 files.
-         *
-         * The variables hold SPACE-SEPARATED RGB CHANNELS, not hex, and are
-         * wrapped in `rgb(… / <alpha-value>)`. A bare `var(--x)` breaks every
-         * opacity modifier in the codebase — `dark:bg-gray-600/20` fails to
-         * compile at all, which is how this was caught.
-         */
         gray: {
           300: 'rgb(var(--ink-gray-300) / <alpha-value>)',
           400: 'rgb(var(--ink-gray-400) / <alpha-value>)',
@@ -118,24 +93,10 @@ export default {
           500: 'rgb(var(--ink-slate-500) / <alpha-value>)',
         },
 
-        // Legacy/Direct overrides
         dark: '#000000',
         'light-gray': '#f5f5f4',
         primary: '#9333EA',
 
-        /**
-         * Material 3 names used by the brand-verification screens.
-         *
-         * Five files were written against this vocabulary and it was never
-         * defined here, so `bg-surface-container-lowest`, `text-on-surface`
-         * and `border-outline-variant/20` emitted NO CSS at all — 192 dead
-         * classes. The cards had no background, no text colour, and a border
-         * that fell through to Tailwind's preflight default (see borderColor
-         * below). That is the screen in the bug report.
-         *
-         * Aliased onto the WIEZ tokens rather than given their own palette:
-         * the point is one source of truth, not a second theme.
-         */
         'outline-variant': 'rgb(var(--m3-outline-variant) / <alpha-value>)',
         outline: 'rgb(var(--m3-outline-variant) / <alpha-value>)',
         'surface-container-lowest': 'rgb(var(--m3-surface-lowest) / <alpha-value>)',
@@ -149,34 +110,6 @@ export default {
         tertiary: 'rgb(var(--m3-tertiary) / <alpha-value>)',
       },
 
-      /**
-       * Borders are themed SEPARATELY from text and fills.
-       *
-       * Two defects lived here, and both showed up as "the borders shout in
-       * dark mode" while the sidebar beside them looked right.
-       *
-       * 1. `DEFAULT` is what Tailwind's preflight assigns to every element
-       *    (`border-color: theme('borderColor.DEFAULT', currentColor)`), and
-       *    it falls back to `colors.gray.200` — #e5e7eb. So any element with
-       *    `border` / `border-t` and no colour class drew a near-WHITE line
-       *    in both themes: 241 of them across 105 files, plus the 44 dead
-       *    `border-outline-variant/*` above. It now follows the theme token,
-       *    whose light value (#e5e5e5) is a neutral shade off the one it
-       *    replaces, so light mode does not move.
-       *
-       * 2. The named shades resolved to `colors`, which the `--ink-*` remap
-       *    above tunes for TEXT — `border-gray-300` was painting a hairline
-       *    in rgb(223 227 233) on a near-black ground. The comment on
-       *    `--ink-gray-600` records that collision being noticed and worked
-       *    around by holding one text shade back from where it wanted to go.
-       *    Pointing `borderColor` at its own `--bd-*` ramp ends the conflict:
-       *    text and borders no longer share a knob, and every neutral family
-       *    collapses to one NEUTRAL ramp in dark, so hairlines stop carrying
-       *    the blue cast that `gray`/`slate`/`zinc` have at their dark steps.
-       *
-       * Both are config-only. No component changed, and light mode is
-       * unchanged by construction — see the `--bd-*` block in index.css.
-       */
       borderColor: {
         DEFAULT: 'var(--border-default)',
         gray: {
@@ -210,34 +143,16 @@ export default {
         },
       },
       fontSize: {
-        // Editorial scale — Playfair Display sizes
         'display-xl': ['4rem',   { lineHeight: '1.05', letterSpacing: '-0.03em'  }],
         'display-lg': ['3rem',   { lineHeight: '1.08', letterSpacing: '-0.025em' }],
         'display-md': ['2.25rem',{ lineHeight: '1.1',  letterSpacing: '-0.02em'  }],
         'display-sm': ['1.75rem',{ lineHeight: '1.15', letterSpacing: '-0.015em' }],
-        // UI scale — Plus Jakarta Sans
         'ui-xl': ['1.25rem',  { lineHeight: '1.4',  letterSpacing: '-0.01em'  }],
         'ui-lg': ['1.125rem', { lineHeight: '1.45', letterSpacing: '-0.005em' }],
         'ui-md': ['1rem',     { lineHeight: '1.5',  letterSpacing: '0'        }],
         'ui-sm': ['0.875rem', { lineHeight: '1.5',  letterSpacing: '0.005em'  }],
         'ui-xs': ['0.75rem',  { lineHeight: '1.5',  letterSpacing: '0.01em'   }],
 
-        /*
-          Tracking on the DEFAULT steps, because those are the ones in use.
-          -------------------------------------------------------------------
-          The two scales above were tuned with real optical tracking and then
-          referenced by nothing: `grep -rl "text-display-\|text-ui-" src` returns
-          zero files. Every heading in the app is a plain `text-2xl font-bold`,
-          and Tailwind's built-in steps carry no letter-spacing at all — so Plus
-          Jakarta Sans is set at its default sidebearing at every size, which at
-          24px and up reads loose and soft. That is the flatness.
-
-          Redefining the built-in steps fixes it everywhere at once without
-          touching a single call site. Sizes and line-heights are Tailwind's own
-          values, unchanged, so nothing reflows: the ONLY difference is tracking,
-          tightening as type gets larger and opening slightly for small text,
-          which is the same curve the scales above already describe.
-        */
         xs:   ['0.8125rem', { lineHeight: '1.125rem', letterSpacing: '0.01em'   }],
         sm:   ['0.9375rem', { lineHeight: '1.375rem', letterSpacing: '0.005em'  }],
         base: ['1.0625rem', { lineHeight: '1.625rem', letterSpacing: '0'        }],
@@ -297,11 +212,6 @@ export default {
           '0%, 100%': { opacity: '1' },
           '50%': { opacity: '0.5' },
         },
-        // The loading system. Constant angular velocity on purpose: an easing
-        // curve stutters where the loop seams, and a spinner loops forever.
-        // Light rising through the mark and clearing, on a loop. Linear on
-        // purpose: an eased loop stutters where it seams, and a loader repeats
-        // forever.
         'wiez-rise': {
           '0%': { clipPath: 'inset(100% 0 0 0)' },
           '55%': { clipPath: 'inset(0 0 0 0)' },

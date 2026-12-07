@@ -3,22 +3,6 @@
 const fs = require('fs');
 const path = require('path');
 
-/**
- * Generate `legalDocuments.ts` from the user-facing markdown.
- *
- * This script runs in TWO layouts:
- *   1. Local workspace: `threadly/fthreadly` with sibling `threadly/docs/legal/`
- *   2. Isolated clone (Cloudflare Pages / GitHub Actions): the frontend repo
- *      IS the checkout root. There is no parent `docs/` and no `fthreadly/`
- *      wrapper. Looking at `path.resolve('..')/docs/...` is what crashed
- *      Pages with ENOENT `/opt/buildhome/docs/legal/user-facing/...`.
- *
- * Resolution order:
- *   1. Workspace sibling `../docs/legal/user-facing` (local edits)
- *   2. In-repo `docs/legal/user-facing` (what CI actually has)
- *   3. If neither exists, keep the committed generated file and exit 0
- *      so `npm run build` still deploys.
- */
 const frontendRoot = path.resolve(__dirname, '..');
 const workspaceRoot = path.resolve(frontendRoot, '..');
 
@@ -42,9 +26,6 @@ const FILES = [
 const ver = '2026.11.28-v1.8';
 const eff = 'December 13, 2026';
 
-// Contact mailboxes and the web address are build-time settings, so the texts
-// follow a domain change without an edit (owner, 28 Nov 2026: weaz.me until
-// aru.com is live). Only bare host names are accepted.
 const HOST_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 function legalHost(name, fallback) {
   const value = String(process.env[name] || fallback).trim().toLowerCase();
@@ -155,7 +136,6 @@ writeIfDirExists(frontendVersionOut,
   '// AUTO-GENERATED - DO NOT EDIT DIRECTLY\n' +
   'export const LEGAL_PAGE_VERSION = ' + JSON.stringify(ver) + ';\n' +
   'export const LEGAL_PAGE_EFFECTIVE_DATE = ' + JSON.stringify(eff) + ';\n');
-// Keep isolated frontend builds on the same source policies as the workspace.
 const repoDocsDir = path.join(frontendRoot, 'docs', 'legal', 'user-facing');
 if (path.resolve(docsDir) !== path.resolve(repoDocsDir)) {
   fs.mkdirSync(repoDocsDir, { recursive: true });

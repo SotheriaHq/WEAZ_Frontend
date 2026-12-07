@@ -25,12 +25,6 @@ export interface LiquidGlassClassOptions {
   className?: string;
 }
 
-/**
- * Web Liquid Glass material. `lens` is the Strong Lens spec that refracting
- * controls use (see `liquidGlassOptics.ts` and `LiquidGlassLensLayer`); the
- * blur/saturation buckets are the frosted material for panels, menus, and
- * browsers that cannot refract the backdrop.
- */
 export const LIQUID_GLASS_OPTICAL_SPEC = {
   lens: LIQUID_GLASS_LENS,
   specularAngleDeg: 148,
@@ -68,10 +62,6 @@ const SHAPE_CLASS_MAP: Record<LiquidGlassShape, string> = {
   none: '',
 };
 
-/**
- * Returns the canonical Liquid Glass CSS class composition for any eligible UI
- * container or control across Web themes and media stages.
- */
 export function liquidGlassClasses({
   intensity = 'regular',
   tone = 'auto',

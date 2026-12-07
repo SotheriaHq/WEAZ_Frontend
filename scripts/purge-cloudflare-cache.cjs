@@ -1,39 +1,4 @@
 #!/usr/bin/env node
-/**
- * Purge Cloudflare edge cache for the WIEZ web app after a frontend deploy.
- *
- * Why this exists
- * ---------------
- * Vite hashes live under /assets/* with long-lived Cache-Control. That is correct
- * for real JS/CSS. During a deploy race Cloudflare Pages can briefly SPA-fallback
- * index.html for a missing hashed path, and that HTML was historically stamped
- * with the same immutable header — so the EDGE and the browser cached poison
- * under a .js URL (MIME "text/html" boot failure). Incidents: 2026-07-10, 2026-07-31.
- *
- * Pages eventually points at the new deployment, but zone/edge cache and
- * poisoned immutable entries need an explicit purge so every POP serves the
- * new build immediately.
- *
- * Required env
- * ------------
- *   CF_API_TOKEN   API token with Zone.Cache Purge (and Pages Read if waiting)
- *   CF_ZONE_ID     Zone id for weaz.me
- *
- * Optional env
- * ------------
- *   CF_PURGE_HOSTS          Comma-separated hosts (default: weaz.me,www.weaz.me)
- *   CF_PURGE_EVERYTHING     "true" to purge the entire zone (heavier)
- *   CF_ACCOUNT_ID           Needed to wait for Pages deploy
- *   CF_PAGES_PROJECT_NAME   Needed to wait for Pages deploy (e.g. weaz-frontend)
- *   CF_WAIT_COMMIT_SHA      Git SHA that must become the latest successful deploy
- *   CF_WAIT_TIMEOUT_SEC     Default 600
- *   CF_WAIT_POLL_SEC        Default 15
- *
- * Usage
- * -----
- *   node scripts/purge-cloudflare-cache.cjs
- *   CF_WAIT_COMMIT_SHA=$GITHUB_SHA node scripts/purge-cloudflare-cache.cjs
- */
 
 const CF_API = 'https://api.cloudflare.com/client/v4';
 
@@ -116,8 +81,6 @@ async function waitForPagesDeploy(sha) {
       );
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      // The token already verified as active, so a 401/403 here is about this
-      // account or this project, not the token value.
       if (/\b(401|403)\b/.test(detail)) {
         fail(
           [
@@ -141,9 +104,6 @@ async function waitForPagesDeploy(sha) {
       const status = match.latest_stage?.status || match.status || 'unknown';
       console.log(`[purge-cloudflare] Found deployment ${match.id}: stage=${stage} status=${status}`);
 
-      // Cloudflare reports the CURRENT STAGE: clone/build success and any
-      // active stage are not a deployed release. Preview deployments cannot
-      // establish that the production custom domain has updated either.
       if (stage === 'deploy' && status === 'success' && match.is_skipped !== true) {
         console.log('[purge-cloudflare] Pages deploy is live.');
         return;
@@ -182,21 +142,6 @@ async function purgeCache() {
   console.log('[purge-cloudflare] Purge accepted:', JSON.stringify(body.result || body));
 }
 
-/**
- * Ask Cloudflare whether the token itself is usable BEFORE spending the run on
- * an account-scoped call.
- *
- * Without this, a dead token surfaced as `401 … {"code":10000,"message":
- * "Authentication error"}` on the Pages deployments endpoint — which reads like
- * a permissions problem and sent us auditing token scopes for two days. The
- * real cause on 2026-08-09 was that `gh secret set` had been given the token
- * where the NAME goes, so the repo grew secrets literally called
- * `CFUT_<token>` while `CF_API_TOKEN` still held the pre-rotation value.
- *
- * `/user/tokens/verify` needs no permissions at all, so it separates the two
- * cases cleanly: fail here and the token is wrong or revoked; pass here and a
- * later 401 really is a missing scope or the wrong account id.
- */
 async function assertTokenUsable() {
   let verified;
   try {

@@ -15,17 +15,6 @@ import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { getActiveBrandId, hasActiveBrandMembership, isBrandAccount } from '@/lib/brandAccess';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 
-/**
- * `/store/status` has always returned `profileMissingFields` — the server
- * computes exactly which of the three checks failed — and no client has ever
- * read it. Both the web card and the native toast said only that setup was
- * required, so someone who believed they had filled the form in had no way to
- * find out which field the server disagreed about, or that it disagreed at all.
- *
- * The server's vocabulary is 'description' | 'tags' | 'location'; these say the
- * same thing in the terms the form uses, including the 20-character minimum,
- * which is the one rule a filled-in-looking description can still fail.
- */
 const PROFILE_FIELD_LABELS: Record<string, string> = {
   description: 'a description of at least 20 characters',
   tags: 'at least one tag',
@@ -43,7 +32,6 @@ export const describeMissingProfileFields = (
   return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 };
 
-/** Keep mutation callers on the same cache used by every Studio screen. */
 export function invalidateRequireStoreSetupCache(): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.store.status() });
 }
@@ -153,20 +141,6 @@ const RequireStoreSetup: React.FC<{ children: React.ReactNode }> = ({ children }
   }
 
 
-  // Business Hours hard gate, for ALREADY-PUBLISHED stores only.
-  //
-  // Hours are part of `isSetupComplete` now, so an unpublished brand missing
-  // them is handled below by the normal setup redirect — the wizard collects
-  // hours as a step. A brand that published BEFORE hours were required has no
-  // such path: sending it to the wizard would bounce off `ShopSetupWizardPage`,
-  // which redirects any open store back to `/studio/store`, and this guard would
-  // send it to the wizard again — an infinite loop. Route those brands straight
-  // at the hours settings instead, which lives outside this guard.
-  //
-  // Gated on `isPublished` for the other direction too: a brand that has not
-  // started setup must land in the wizard, not in a working-hours form for a
-  // store that does not exist yet. Only acts on a cleanly loaded status so a
-  // failed request never gates anyone.
   if (
     status &&
     status.isPublished === true &&
@@ -176,8 +150,6 @@ const RequireStoreSetup: React.FC<{ children: React.ReactNode }> = ({ children }
     return <Navigate to="/settings?tab=store-hours" replace />;
   }
 
-  // Setup complete → allow Studio regardless of open/paused, so a paused store is
-  // never redirected back into the setup flow. Clear pending only once truly open.
   if (status?.isSetupComplete === true) {
     if (status.isStoreOpen) clearStoreOpenPending(user?.id);
     return <>{children}</>;

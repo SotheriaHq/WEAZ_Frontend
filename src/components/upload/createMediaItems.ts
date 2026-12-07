@@ -6,19 +6,8 @@ function detectKind(file: File): MediaItemKind {
   return 'image';
 }
 
-/**
- * Create MediaItem wrappers for a set of File objects.
- * - Deduplicates by name-size-lastModified fingerprint
- * - Assigns a stable id (uuid)
- * - Detects media type
- * - Does NOT create object URLs here (previewUrl left undefined)
- *
- * This keeps logic centralized so other upload flows can reuse the same
- * deduplication and id semantics.
- */
 const genId = () => {
   try {
-    // Prefer browser/Node crypto if available
     const g = (globalThis as unknown) as { crypto?: { randomUUID?: () => string } };
     if (g && g.crypto && typeof g.crypto.randomUUID === 'function') return g.crypto.randomUUID();
   } catch {

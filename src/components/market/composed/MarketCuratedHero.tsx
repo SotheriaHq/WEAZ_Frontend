@@ -12,11 +12,6 @@ export interface MarketCuratedHeroProps {
   onTrackSignal: (event: MarketSignalEvent) => void;
 }
 
-/**
- * The curated lead: shown only when the server's first section is a curated
- * list, with its first item. The card keeps the shared frame and Bag It; the
- * editorial copy sits beside it on wide screens and under it on phones.
- */
 function MarketCuratedHeroImpl({ section, epoch, onOpen, onTrackSignal }: MarketCuratedHeroProps) {
   const item = section.items[0];
   const context = useMemo<MarketSignalContext>(

@@ -4,11 +4,6 @@ import { productApi } from '@/api/ProductApi';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import MediaRenderer from '@/components/media/MediaRenderer';
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// DELETE PRODUCT MODAL
-// 2-screen flow: Impact Preview → Type Confirmation
-// Follows NN Group best practices for destructive actions
-// ═══════════════════════════════════════════════════════════════════════════════
 
 interface DeleteProductModalProps {
   isOpen: boolean;
@@ -61,7 +56,6 @@ const DeleteProductModal: React.FC<DeleteProductModalProps> = ({
     } catch (e: any) {
       const message = e?.response?.data?.message || 'Failed to check delete impact';
       setError(message);
-      // Fallback impact data
       setImpact({
         productName: product.name,
         hasActiveOrders: false,
@@ -77,7 +71,6 @@ const DeleteProductModal: React.FC<DeleteProductModalProps> = ({
     }
   }, [product?.id, product?.name]);
 
-  // Reset state when modal opens/closes
   useEffect(() => {
     if (isOpen && product?.id) {
       setScreen('impact');

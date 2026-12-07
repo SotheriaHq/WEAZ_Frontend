@@ -1,9 +1,6 @@
 import React from 'react';
 import ComingSoon from './ComingSoon';
 
-/**
- * TrendingPlaceholder - Coming soon page for trending content
- */
 const TrendingPlaceholder: React.FC = () => (
   <ComingSoon
     title="Trending Now"

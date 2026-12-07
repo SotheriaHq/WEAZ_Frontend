@@ -15,10 +15,6 @@ interface ScrollRestoreContextType {
 
 const ScrollRestoreContext = React.createContext<ScrollRestoreContextType | null>(null);
 
-/**
- * Provider to restore scroll position and filter state when navigating back.
- * Preserves position per route/key pair.
- */
 export const ScrollRestoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const scrollPositions = useRef<Map<string, ScrollEntry>>(new Map());
 
@@ -53,10 +49,6 @@ export const ScrollRestoreProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-/**
- * Hook to manage scroll restoration for a screen.
- * Call this in useEffect with a stable key for each screen.
- */
 export const useScrollRestore = (key: string, containerSelector?: string) => {
   const context = React.useContext(ScrollRestoreContext);
   const containerRef = useRef<HTMLElement | null>(null);
@@ -67,7 +59,6 @@ export const useScrollRestore = (key: string, containerSelector?: string) => {
 
   const { saveScrollPosition, getScrollPosition } = context;
 
-  // Restore scroll on mount
   useEffect(() => {
     const restore = () => {
       const container = containerSelector
@@ -88,7 +79,6 @@ export const useScrollRestore = (key: string, containerSelector?: string) => {
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [key, containerSelector, getScrollPosition]);
 
-  // Save scroll on scroll event
   const handleScroll = useCallback(() => {
     const container = containerSelector ? (document.querySelector(containerSelector) as HTMLElement) : null;
     const y = container ? container.scrollTop : window.scrollY;

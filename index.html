@@ -2,12 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Warm the API connection during JS boot: saves DNS+TCP+TLS (~300-600ms)
-         on the first data request of every session. -->
     <link rel="preconnect" href="https://api.weaz.me" crossorigin />
     <link rel="dns-prefetch" href="https://api.weaz.me" />
-    <!-- The lockup, as a raster. The mark's vector is 381 KB and a favicon is
-         fetched on every page; at 32px the difference is invisible. -->
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/aru-favicon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="/brand/aru-favicon-48.png" />
@@ -29,32 +25,13 @@
     <meta name="twitter:title" content="ARU" />
     <meta name="twitter:description" content="When you think WEARS, you think ARU. African fashion social commerce marketplace." />
     <meta name="twitter:image" content="https://weaz.me/brand/aru-og.png" />
-    <!-- CSP NOTE: production script-src is 'self' with NO 'unsafe-inline'.
-         Never add inline script blocks here; they are silently blocked on
-         weaz.me (this froze the boot splash on mobile once already).
-         Pre-paint logic lives in external files under /boot/. -->
-    <!-- theme-init must stay sync (prevents theme FOUC). Everything else is
-         deferred so it does not block HTML parse / first paint. -->
     <script src="/boot/theme-init.js"></script>
-    <!-- Kick off primary data fetches in parallel with the JS bundle
-         (anonymous visitors) — adopted by the app via window.__WIEZ_EARLY__. -->
     <script src="/boot/early-data.js" defer></script>
     <script src="/boot/route-preload.js" async></script>
-    <!-- No analytics here: they load from src/privacy/thirdPartyLoaders.ts,
-         and only after the visitor accepts them in the cookie banner. -->
-    <!-- Identical font families/weights, served with the app. Preload the
-         primary Latin subset; CSS requests other scripts only when needed. -->
     <link rel="preload" as="font" type="font/woff2" href="/fonts/wiez-web/plus-jakarta-sans-latin-153fc85b7029.woff2" crossorigin />
-    <!-- The splash draws this before React exists, so it is preloaded to be
-         on screen at first paint. It must stay in step with the <img> below:
-         this pointed at the favicon after the splash switched to the mark, so
-         it was warming a file the splash no longer used. -->
     <link rel="preload" as="image" href="/brand/aru-loader-mark-light.png" />
   </head>
   <body>
-    <!-- Brand boot gauge: a seal-shaped (curly-edged) filler ring that fills
-         toward completion around the spinning thread — no text, the fill IS
-         the progress. Driven by /boot/boot-splash.js (external for CSP). -->
     <div
       id="boot-splash"
       role="status"

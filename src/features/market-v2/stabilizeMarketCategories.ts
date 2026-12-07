@@ -1,15 +1,5 @@
 import type { MarketFacetOption, MarketFacets } from '@/api/MarketV2Api';
 
-/**
- * Keep Market category options in a stable order and prevent options from
- * vanishing when active filters narrow results or produce an empty list.
- *
- * Baseline options come from the unfiltered catalogue/section facets. Each
- * baseline option keeps its slot; live counts come from the latest filtered
- * facets, and categories omitted due to zero filtered matches remain visible as
- * disabled (except already-selected categories, which remain toggleable so the
- * shopper can deselect them).
- */
 export function mergeStableMarketCategories(
   baseline: readonly MarketFacetOption[],
   current: readonly MarketFacetOption[] | undefined,
@@ -51,11 +41,6 @@ export function mergeStableMarketCategories(
   return merged;
 }
 
-/**
- * Return facets with a stable category list backed by `baselineCategories`.
- * When filtered results return empty and `facets` is null, still surfaces the
- * baseline categories (disabled with count 0 unless selected) if any exist.
- */
 export function withStableMarketCategoryFacets(
   facets: MarketFacets | null,
   baselineCategories: readonly MarketFacetOption[],

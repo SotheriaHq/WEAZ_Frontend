@@ -51,7 +51,6 @@ describe('Phase 5 Verification, Store Availability & Membership Tier Badges', ()
         <ProfileHeader profile={baseProfile} isStoreOpen />
       </MemoryRouter>,
     );
-    // Paid tier + OPEN store MUST NOT imply verified brand status
     expect(container.querySelector('svg[data-aru-icon="verification-seal"]')).toBeNull();
     expect(container.querySelector('svg[data-aru-icon="store-open"]')).toBeTruthy();
     expect(container.querySelector('svg[data-aru-icon="igwe"]')).toBeTruthy();
@@ -124,7 +123,6 @@ describe('Phase 5 Verification, Store Availability & Membership Tier Badges', ()
     expect(container.querySelector('svg[data-aru-icon="igwe"]')).toBeTruthy();
     expect(container.querySelector('svg[data-aru-icon="verification-seal"]')).toBeNull();
 
-    // Unknown renders readable pill text without wrong SVG artwork
     rerender(<SubscriptionTierBadge tierKey="CORRUPTED_VALUE" />);
     expect(container.querySelector('svg')).toBeNull();
     expect(screen.getByText('CORRUPTED VALUE')).toBeTruthy();

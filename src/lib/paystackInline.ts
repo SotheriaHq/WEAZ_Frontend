@@ -25,8 +25,6 @@ const loadPaystackInstance = async (): Promise<PaystackInlineInstance> => {
   try {
     return await paystackInstancePromise;
   } catch (err) {
-    // Reset so the next call retries the dynamic import instead of
-    // immediately re-throwing the same rejected promise forever.
     paystackInstancePromise = null;
     throw err;
   }

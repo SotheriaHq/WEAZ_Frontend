@@ -8,7 +8,6 @@ import MediaRenderer from "@/components/media/MediaRenderer";
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 
-// Minimal shape derived from backend /collections/:id
 type CollectionDetail = {
   id: string;
   title: string;
@@ -37,7 +36,6 @@ const CollectionViewModal: React.FC<Props> = ({ open, collection, media, onClose
     onEscape: onClose,
   });
 
-  // Scroll Locking
   useEffect(() => {
     if (open) {
       const originalBodyOverflow = document.body.style.overflow;
@@ -53,10 +51,8 @@ const CollectionViewModal: React.FC<Props> = ({ open, collection, media, onClose
     }
   }, [open]);
 
-  // Early return if not open or no collection
   if (!open || !collection) return null;
 
-  // Use collection data
   const title = collection.title;
   const mediaCount = media?.length || 0;
   const priceRange = (() => {

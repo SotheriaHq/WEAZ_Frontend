@@ -4,7 +4,6 @@ import { brandApi, type CategoryOption, type FilterDimensionOption } from '@/api
 export const EMPTY_CREATOR_CATEGORIES: CategoryOption[] = [];
 export const EMPTY_CREATOR_FILTERS: FilterDimensionOption[] = [];
 
-// Public taxonomy is shared by all creators; private collections use account keys.
 export const creatorCategoriesOptions = queryOptions({
   queryKey: ['creator-metadata', 'categories'] as const,
   queryFn: () => brandApi.getCategoriesWithSubCategories(false),

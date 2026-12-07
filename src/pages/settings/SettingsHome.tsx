@@ -28,7 +28,6 @@ import type { RootState } from '@/store';
 import { isBrandAccount, getActiveBrandId } from '@/lib/brandAccess';
 import { useStoreStatusQuery } from '@/query/queries';
 
-/* ── Coming Soon placeholder ─────────────────────────────────────── */
 const ComingSoon: React.FC<{ title: string; description: string }> = ({
   title,
   description,
@@ -57,7 +56,6 @@ const ComingSoon: React.FC<{ title: string; description: string }> = ({
   </div>
 );
 
-/* ── Location settings ───────────────────────────────────────────── */
 const LocationSettings: React.FC = () => {
   const handleShareLocation = () => {
     toast.info('Location sharing is coming soon.');
@@ -183,9 +181,7 @@ const StoreDangerZone: React.FC = () => (
   </div>
 );
 
-/* ── Section map ─────────────────────────────────────────────────── */
 const sections: Record<string, React.ReactNode> = {
-  // Personal
   account: <AccountSecuritySettings />,
   security: <AccountSecuritySettings />,
   'account-security': <AccountSecuritySettings />,
@@ -206,11 +202,9 @@ const sections: Record<string, React.ReactNode> = {
     />
   ),
 
-  // Brand
   patches: <PatchesSettings />,
   subscriptions: <SubscriptionBillingSettings />,
 
-  // Studio
   'store-general': <StoreGeneralSettings />,
   'store-category-requests': <CategorySuggestionsSettings />,
   'store-customers': <CustomerSettings />,
@@ -228,7 +222,6 @@ const sections: Record<string, React.ReactNode> = {
   'store-danger': <StoreDangerZone />,
 };
 
-/* ── Breadcrumbs ─────────────────────────────────────────────────── */
 const Breadcrumbs: React.FC<{
   activeKey: string;
   onNavigate: (key: string) => void;
@@ -268,7 +261,6 @@ const Breadcrumbs: React.FC<{
   );
 };
 
-/* ── Main component ──────────────────────────────────────────────── */
 const SettingsHome: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const me = useSelector((s: RootState) => s.user.profile);
@@ -296,7 +288,6 @@ const SettingsHome: React.FC = () => {
   }, [active, isBrandUser, resolvedActive, setSearchParams]);
 
   const setActive = (key: string) => {
-    // Tab switches are UI state — replace so mobile back doesn't replay them.
     setSearchParams({ tab: key }, { replace: true });
   };
 

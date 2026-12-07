@@ -333,8 +333,6 @@ const OrderMessagesPanel: React.FC<OrderMessagesPanelProps> = ({
     return () => window.clearTimeout(timer);
   }, [highlightMessageId, messages]);
 
-  // The thread itself is closed (order concluded / archived / blocked) — a real
-  // "no more messages" state that applies to buyer + brand.
   const threadConcluded = useMemo(
     () =>
       threadStatus === 'READ_ONLY' ||
@@ -348,9 +346,6 @@ const OrderMessagesPanel: React.FC<OrderMessagesPanelProps> = ({
     [readOnly, threadConcluded],
   );
 
-  // An admin surface is read-only because the admin only observes the thread —
-  // NOT because the order has concluded. Keep the two reasons distinct so an
-  // active order never shows a misleading "order has concluded" banner.
   const adminObserving = actorSurface === 'ADMIN' && readOnly && !threadConcluded;
 
   const canSend = useMemo(() => {

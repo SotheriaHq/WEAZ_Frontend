@@ -1,4 +1,3 @@
-﻿// DefaultAvatar.tsx (FINAL FIX)
 
 import React from 'react';
 
@@ -8,11 +7,6 @@ interface DefaultAvatarProps {
   className?: string;
 }
 
-/**
- * DefaultAvatar
- * - Renders initials from `name` inside an SVG square with a gradient background.
- * - Relies on the parent component's `overflow-hidden` and `rounded-X` classes for corner shaping.
- */
 const DefaultAvatar: React.FC<DefaultAvatarProps> = ({ name = 'User', size = 192, className }) => {
   const getInitials = (fullName: string) => {
     const parts = fullName.trim().split(/\s+/).filter(Boolean);

@@ -62,7 +62,6 @@ describe('WebSessionStorageAdapter — AUTH-T01 through AUTH-T08 Contract Suite'
   it('AUTH-T06: Durable Write Interruption Simulation preserves legacy token when primary write fails', () => {
     localStorage.setItem('WIEZ_ACCESS_TOKEN', 'legacy-protected-token');
 
-    // Simulate primary write failure (e.g. quota exceeded)
     const originalSetItem = localStorage.setItem.bind(localStorage);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation((key, val) => {
       if (key === WebSessionStorageAdapter.PRIMARY_TOKEN_KEY) {
@@ -72,18 +71,14 @@ describe('WebSessionStorageAdapter — AUTH-T01 through AUTH-T08 Contract Suite'
     });
 
     const token = WebSessionStorageAdapter.getAccessToken();
-    // Must return the legacy token without losing it
     expect(token).toBe('legacy-protected-token');
-    // Legacy key must NOT be deleted
     expect(localStorage.getItem('WIEZ_ACCESS_TOKEN')).toBe('legacy-protected-token');
-    // Primary key was not persisted
     expect(localStorage.getItem(WebSessionStorageAdapter.PRIMARY_TOKEN_KEY)).toBeNull();
   });
 
   it('AUTH-T07: Legacy Deletion Failure Handling retains primary credential and logs warning', () => {
     localStorage.setItem('WIEZ_ACCESS_TOKEN', 'legacy-token-undeletable');
 
-    // Simulate legacy deletion failure
     const originalRemoveItem = localStorage.removeItem.bind(localStorage);
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation((key) => {
       if (key === 'WIEZ_ACCESS_TOKEN') {
@@ -96,20 +91,16 @@ describe('WebSessionStorageAdapter — AUTH-T01 through AUTH-T08 Contract Suite'
 
     const token = WebSessionStorageAdapter.getAccessToken();
     expect(token).toBe('legacy-token-undeletable');
-    // Primary key was persisted
     expect(localStorage.getItem(WebSessionStorageAdapter.PRIMARY_TOKEN_KEY)).toBe('legacy-token-undeletable');
-    // Warning logged about failed deletion
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('Failed to delete legacy key WIEZ_ACCESS_TOKEN'),
     );
   });
 
   it('AUTH-T08: Emergency Binary Downgrade finds null legacy key after migration and initiates clean login', () => {
-    // 1. App runs migrated version and purges legacy key
     WebSessionStorageAdapter.setAccessToken('aru-migrated-token');
     expect(localStorage.getItem('WIEZ_ACCESS_TOKEN')).toBeNull();
 
-    // 2. Simulated downgraded binary checks only legacy key
     const legacyKeyInOldBinary = 'WIEZ_ACCESS_TOKEN';
     const oldBinaryToken = localStorage.getItem(legacyKeyInOldBinary);
     expect(oldBinaryToken).toBeNull();

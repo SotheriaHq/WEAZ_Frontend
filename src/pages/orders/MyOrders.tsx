@@ -123,9 +123,6 @@ const MyOrders: React.FC = () => {
     navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state, navigate]);
 
-  // Cached aggregate: standard + custom orders and their message summaries paint
-  // instantly on revisit and revalidate silently. `refetch` (loadOrders) is reused
-  // after review save/delete to refresh the list.
   const {
     data: ordersData,
     loading,

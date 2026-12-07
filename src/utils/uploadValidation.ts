@@ -1,13 +1,5 @@
 const MB = 1024 * 1024;
 
-/*
- * What the API really enforces is the smaller of `upload.maxSize.*` in
- * SystemConfig and `DIRECT_UPLOAD_HARD_LIMIT_BYTES`. The policies below used to
- * copy the hard limits (5, 8, 10MB), while the live setting is 2MB for every
- * image except product media. A 3MB photo therefore passed every check here and
- * was refused by the server, and because the compressor only acts above the
- * policy ceiling it was never compressed at all.
- */
 const IMAGE_CEILING_BYTES = 2 * MB;
 const IMAGE_TARGET_BYTES = 1 * MB;
 
@@ -15,25 +7,7 @@ export type UploadPolicy = {
   label: string;
   allowedMimeTypes: readonly string[];
   allowedExtensions: readonly string[];
-  /**
-   * The hard ceiling — above this the upload is refused.
-   *
-   * This must match what the server enforces for the endpoint, which is the
-   * smaller of its `upload.maxSize.*` setting and
-   * `DIRECT_UPLOAD_HARD_LIMIT_BYTES` in `bthreadly/src/upload/upload-policy.ts`.
-   * Tighter refuses files the API would accept; looser lets a file skip
-   * compression and be refused by the API instead.
-   */
   maxSizeBytes: number;
-  /**
-   * What the preprocessor aims for, when that is smaller than the ceiling.
-   *
-   * These are two different numbers and conflating them is what broke product
-   * uploads: `preprocessProductMediaFiles` compressed toward the target and
-   * then REJECTED anything that did not reach it, so a photo that squeezed down
-   * to 2.4MB was thrown away even though the API takes 8MB. Compress hard, but
-   * refuse only at the ceiling.
-   */
   preferredSizeBytes?: number;
   videoMaxSizeBytes?: number;
   maxFiles?: number;
@@ -49,19 +23,6 @@ export class UploadValidationError extends Error {
   }
 }
 
-/**
- * No AVIF. Not a preference — no server endpoint accepts it.
- *
- * `bthreadly/src/upload/upload-policy.ts` lists the allowed types per
- * `FileType`, and `image/avif` appears in none of them: not POST_IMAGE, not
- * PROFILE_IMAGE, not REVIEW_IMAGE, not MESSAGE_IMAGE. It was listed here, so an
- * AVIF passed every check the browser makes and was then rejected by multer
- * with a message the upload UI has no way to explain. Keeping the two lists
- * honest is the fix; adding AVIF support is a server change, not a client one.
- *
- * The preprocessor only ever emits webp/png/jpeg, so this affects the
- * pass-through path — a small AVIF chosen straight from a photo library.
- */
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif'] as const;
 const VIDEO_MIME_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'] as const;
@@ -88,14 +49,8 @@ export const WEB_UPLOAD_POLICIES = {
     label: 'Product media',
     allowedMimeTypes: IMAGE_MIME_TYPES,
     allowedExtensions: IMAGE_EXTENSIONS,
-    // Matches DIRECT_UPLOAD_HARD_LIMIT_BYTES[POST_IMAGE] = 8MB on the server.
-    // It was 2MB, which is why "some" product uploads failed: exactly the ones
-    // whose photos would not compress that far.
     maxSizeBytes: 8 * MB,
     preferredSizeBytes: IMAGE_TARGET_BYTES,
-    // `StoreService.maxProductMediaCount` is 6, and there are exactly 6 view
-    // slots (front/back/left/right/detail/on-model) to put them in. 12 here
-    // meant the client's own error message quoted a cap the API does not have.
     maxFiles: 6,
   },
   collectionMedia: {
@@ -222,11 +177,6 @@ export const assertValidUploadFile = (file: File, policy: UploadPolicy) => {
   }
 };
 
-/**
- * For the moment a file is chosen, before compression has had its chance. The
- * size limit applies to what is sent, so checking it here would refuse a photo
- * the compressor can bring inside it.
- */
 export const assertSupportedUploadType = (file: File, policy: UploadPolicy) => {
   const errors = validateUploadType(file, policy);
   if (errors.length > 0) {

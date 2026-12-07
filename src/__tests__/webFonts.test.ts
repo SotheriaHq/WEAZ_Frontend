@@ -12,7 +12,6 @@ describe('self-hosted production fonts', () => {
     expect(manifest.files).toHaveLength(8);
     expect(css.match(/@font-face/g)).toHaveLength(28);
     expect(css).not.toContain('url(https:');
-    // Extended Latin retains accented African names and the NGN currency sign.
     expect(css).toContain('U+20A0-20AB');
     for (const file of manifest.files) {
       const bytes = readFileSync(resolve(root, file.name));

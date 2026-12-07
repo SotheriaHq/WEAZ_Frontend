@@ -1,9 +1,6 @@
 import React from 'react';
 import ComingSoon from './ComingSoon';
 
-/**
- * WatchLaterPlaceholder - Coming soon page for saved items
- */
 const WatchLaterPlaceholder: React.FC = () => (
   <ComingSoon
     title="Watch Later"

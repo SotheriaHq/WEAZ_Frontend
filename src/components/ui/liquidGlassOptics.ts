@@ -1,27 +1,4 @@
-/**
- * ARU Strong Lens: the single optical spec and surface model for refracting
- * glass on the Web (owner-approved 14 Nov 2026 for the island, circular
- * controls, buttons and chips).
- *
- * The numbers are the same as `tokens.liquidGlass.optics` in the mobile app,
- * which drives the Android AGSL shader; keep the two identical.
- *
- * Model
- * - Geometry: a rounded-rect signed distance field gives exact normals for
- *   circles, capsules and rounded rects. Normals come from a corner radius at
- *   least as large as the bezel, so corners never crease.
- * - Refraction: inside a bezel up to the full short half-axis, the backdrop is
- *   sampled inward along the normal by S·(1 − t)^k, plus a slight pull toward
- *   the medial axis (magnification). S is hard-clamped so the sampling map can
- *   never fold (local derivative ≥ 0.15).
- * - Reflection: the normal is lifted to 3D with a bezel tilt; Schlick Fresnel, a
- *   key-light specular lobe and a weaker exit caustic follow the real curvature.
- * - Borderless (owner, 15 Nov 2026), like the system media island: no rim
- *   filament and no darkened edge ring. The edge reads only through Fresnel
- *   falloff and refraction.
- */
 export const LIQUID_GLASS_LENS = {
-  /** Fraction of the short half-axis that is curved (1 = full dome). */
   curvature: 1,
   opticalThickness: 0.75,
   chromaticAberration: 0,
@@ -41,16 +18,12 @@ export const LIQUID_GLASS_LENS = {
     bezelMaxDp: 36,
   },
   web: {
-    /** Light frost under the displacement (CSS px). */
     frostBlurPx: 0.6,
-    /** Surfaces whose short side is larger than this stay frosted panels. */
     maxControlPx: 64,
-    /** Surfaces with smaller corner radii (bars, sheets) stay frosted. */
     minRadiusPx: 8,
   },
 } as const;
 
-/** Key light direction in screen space (y down): top-left. Same as the AGSL shader. */
 const LIGHT_X = -0.616;
 const LIGHT_Y = -0.788;
 
@@ -99,10 +72,6 @@ export function resolveLensOptics(shape: LensShape, spec = LIQUID_GLASS_LENS): L
   const minHalf = Math.min(hx, hy);
   const r = clamp(shape.r, 0, minHalf);
   const thickness = clamp(spec.opticalThickness, 0, 1);
-  // The curved edge never reaches past the control's own corner radius. A
-  // capsule (r = short half-axis) still gets a full dome; a 12px-corner button
-  // gets a 12px bezel, so its highlight contour follows ITS corners instead of
-  // drawing a capsule-shaped ring inside them (the "extra edges" defect).
   const bezel = clamp(
     minHalf * spec.curvature * mix(0.6, 1.2, thickness),
     3,
@@ -138,18 +107,11 @@ export function sdRoundRect(px: number, py: number, hx: number, hy: number, r: n
 }
 
 export interface LensSample {
-  /** Backdrop sample offset (CSS px) relative to this pixel. */
   ox: number;
   oy: number;
-  /** White highlight alpha (Fresnel + specular). */
   highlight: number;
 }
 
-/**
- * Evaluates the lens at a point relative to the shape centre. With
- * `extendEdge`, points outside the shape return the edge displacement so the
- * filtered displacement map never blends a full edge shift with "no shift".
- */
 export function sampleLens(px: number, py: number, o: LensOptics, extendEdge = false): LensSample | null {
   if (sdRoundRect(px, py, o.hx, o.hy, o.r) > 0 && !extendEdge) return null;
 
@@ -194,18 +156,14 @@ export function sampleLens(px: number, py: number, o: LensOptics, extendEdge = f
 }
 
 export interface LensMaps {
-  /** RG displacement map for <feDisplacementMap> (CSS px resolution). */
   displacement: string;
-  /** feDisplacementMap `scale` matching the map encoding. */
   scale: number;
-  /** RGBA white highlight overlay at device resolution. */
   material: string;
 }
 
 const MAX_CACHED_MAPS = 160;
 const mapCache = new Map<string, LensMaps>();
 
-/** Displacement + material maps for one geometry (cached; theme independent). */
 export function buildLensMaps(shape: LensShape, devicePixelRatio = 1): LensMaps {
   const w = Math.max(1, Math.round(shape.w));
   const h = Math.max(1, Math.round(shape.h));

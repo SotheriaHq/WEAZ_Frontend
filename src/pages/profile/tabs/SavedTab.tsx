@@ -19,16 +19,7 @@ interface SavedItem {
   productId?: string;
   collectionId?: string;
   legacyCollectionId?: string;
-  /** Present on COLLECTION_MEDIA rows: the exact frame that was clipped. */
   mediaId?: string;
-  /**
-   * COLLECTION rows only: which KIND of collection this is.
-   *
-   * A clipped design is stored as a COLLECTION row, so `targetType` alone
-   * cannot tell a design clip from a store collection. The API sends the
-   * collection's own `domain` / `isAvailableInStore` so the clip can open the
-   * right screen without the client probing for it.
-   */
   domain?: string;
   isAvailableInStore?: boolean;
   title: string;
@@ -110,8 +101,6 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   const queryClient = useQueryClient();
   const { toggleClip } = useClipTarget();
 
-  // Cached fetch: on revisit within the retention window, clipped items paint
-  // instantly (no skeleton) and revalidate silently. See useCachedResource.
   const {
     data: savedItems = [],
     loading,
@@ -127,14 +116,6 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   });
   const error = fetchError ? 'Failed to load your clips' : null;
 
-  /**
-   * Closing the viewer comes back HERE.
-   *
-   * `DesignDetailsPage` falls back to `/runway` when nobody tells it where the
-   * reader came from, so opening a clip and pressing back dropped the shopper
-   * into the feed with their tab, their scroll position and their place in the
-   * list all gone. That is the broken flow.
-   */
   const openItem = useCallback(
     (item: SavedItem) => {
       const to = routeForSavedItem(item);
@@ -147,7 +128,6 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
 
   const unclip = useCallback(
     async (item: SavedItem) => {
-      // Drop it from the visible list first — the grid IS the confirmation.
       queryClient.setQueryData<SavedItem[]>(['saved', 'me'], (current) =>
         Array.isArray(current) ? current.filter((row) => row.id !== item.id) : current,
       );
@@ -157,7 +137,6 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
         clipped: true,
       });
       if (result === null) {
-        // The server refused; put the row back rather than leave a hole.
         await refetch();
       }
     },
@@ -230,9 +209,6 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
           priority={index < 2}
           onOpen={() => openItem(item)}
           actions={
-            /* The bookmark here used to be decoration — a badge that looked
-               like a control and did nothing. It unclips now, which is the one
-               thing a shopper wants from this grid. */
             <button
               type="button"
               onClick={(event) => {

@@ -16,8 +16,6 @@ describe('isRunwayStagePath', () => {
   it.each(['/market', '/profile', '/runway/123', '/runways', '/studio'])(
     'leaves %s alone',
     (pathname) => {
-      // A nested route is a different screen and keeps the bar; matching by
-      // prefix here would strip navigation from pages that need it.
       expect(isRunwayStagePath(pathname)).toBe(false);
     },
   );
@@ -35,8 +33,6 @@ describe('stage chrome', () => {
   });
 
   it('gives a phone viewport back a meaningful share of its height', () => {
-    // The reported complaint was the screen "looking short". 108px of a ~640px
-    // viewport is a sixth of the stage; this pins that the saving is real.
     const PHONE_VIEWPORT_PX = 640;
     const reclaimedShare =
       (RUNWAY_CHROME_HEIGHT_PX - RUNWAY_STAGE_CHROME_HEIGHT_PX) / PHONE_VIEWPORT_PX;

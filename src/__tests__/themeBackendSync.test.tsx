@@ -351,10 +351,6 @@ describe('web theme backend sync', () => {
   );
 
   it('never reverts profile changes made while the theme request was in flight', async () => {
-    // A brand mid-setup: the store membership is created while the theme
-    // request is outstanding. The sync used to write back the whole profile it
-    // captured before the request, removing the membership — which closed the
-    // open brand-setup modal and dropped the user on the catalogue.
     const store = createStore({ ...baseUser, type: 'BRAND', themePreference: 'system' });
     let resolvePatch: (value: unknown) => void = () => undefined;
     patchMock.mockReturnValue(new Promise((resolve) => { resolvePatch = resolve; }));

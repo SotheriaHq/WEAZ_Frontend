@@ -1,13 +1,5 @@
 import React from 'react';
 
-/**
- * Status Badge Primitive (Non-interactive)
- *
- * Dedicated to system status, indicators, and metadata tags:
- * Verified, New, Sold, Pending, Draft, Active.
- *
- * Separated from interactive selection chips (Tag, SegmentChips, FilterSelector).
- */
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: 'default' | 'success' | 'warning' | 'error' | 'outline' | 'brand' | 'primary';
   size?: 'sm' | 'md';

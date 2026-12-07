@@ -117,12 +117,6 @@ const statusBadge = (status: string | null | undefined) => {
   return <span className={`inline-flex rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${style}`}>{label}</span>;
 };
 
-/*
-  Tile styling is split so a tile that cannot be opened does not advertise
-  itself as clickable: the lift, scale and shadow live only on the interactive
-  variant. The figure is still shown — an admin is allowed to know the platform
-  totals; what is gated is the route out of here.
-*/
 const PRIMARY_CARD_BASE =
   'group relative overflow-hidden rounded-2xl border border-purple-200/30 bg-gradient-to-br from-white/90 to-purple-50/70 p-5 text-left backdrop-blur-sm dark:border-white/10 dark:from-white/[0.06] dark:to-purple-900/20';
 const PRIMARY_CARD_INTERACTIVE =
@@ -141,23 +135,14 @@ const AdminDashboard: React.FC = () => {
     [hasPermission, isSuperAdmin],
   );
 
-  /** Can this admin actually open that destination? Drives every link here. */
   const canOpen = useCallback(
     (route: string) => canAccessAdminPath(route, access),
     [access],
   );
 
-  /*
-    New admins are seeded `dashboard.read` at creation, so this is the edge case:
-    an account that predates the seed, or one a SuperAdmin has stripped back to
-    nothing. Firing the request anyway would 403 and paint a page of em-dashes,
-    which reads as an outage rather than as a permission boundary — so the fetch
-    is skipped and the page says plainly what is missing.
-  */
   const canReadDashboard = hasPermission('DASHBOARD_READ');
 
 
-  // Heavy platform totals — slower poll. Not re-run every 20s.
   const { data: stats, loading } = useCachedResource<DashboardStats>({
     queryKey: ['admin', 'dashboard', 'stats'],
     queryFn: async () => {
@@ -169,7 +154,6 @@ const AdminDashboard: React.FC = () => {
     refetchInterval: 60_000,
   });
 
-  // Live action badges — cheap counts only, 20s poll.
   const { data: badges } = useCachedResource<LiveBadges>({
     queryKey: ['admin', 'dashboard', 'badges'],
     queryFn: async () => {
@@ -190,7 +174,6 @@ const AdminDashboard: React.FC = () => {
   const customAttentionCount =
     badges?.customOrdersNeedingAttention ?? stats?.customOrdersNeedingAttention ?? 0;
 
-  // Deltas are derived from real stats only — no fabricated growth numbers.
   const primaryCards = [
     { label: 'Total Users', value: stats?.totalUsers, change: stats?.activeUsers30d != null ? `${stats.activeUsers30d.toLocaleString()} active in 30d` : 'Registered users', changeType: 'up' as const, color: 'indigo', route: '/admin/users' },
     { label: 'Active Brands', value: stats?.totalBrands, change: 'Active on platform', changeType: 'neutral' as const, color: 'fuchsia', route: '/admin/brands' },
@@ -217,12 +200,6 @@ const AdminDashboard: React.FC = () => {
     ];
   }, [stats, pendingPayouts, ordersNeedingAttention, pendingVerifications]);
 
-  /**
-   * Link lists, filtered to what this admin can actually open. A section that
-   * empties out is dropped rather than rendered as a heading over nothing, and a
-   * link that would only bounce the admin back to this page is worse than no
-   * link at all.
-   */
   const linkSections = useMemo(() => {
     const sections: Array<{
       title: string;
@@ -273,7 +250,6 @@ const AdminDashboard: React.FC = () => {
       .filter((section) => section.items.length > 0);
   }, [canOpen, stats]);
 
-  /** Audit rows can point at consoles this admin cannot open; fall back home. */
   const openLogTarget = useCallback(
     (targetRoute: string | null | undefined) => {
       const target = targetRoute && canOpen(targetRoute) ? targetRoute : '/admin/audit';
@@ -308,11 +284,6 @@ const AdminDashboard: React.FC = () => {
     return `${days}d ago`;
   };
 
-  /*
-    The empty admin state. An admin with no dashboard grant has nothing to read
-    and nowhere to go, so the page says that in words and names the remedy,
-    rather than rendering the full layout with every figure as an em-dash.
-  */
   if (!canReadDashboard) {
     return (
       <div className="space-y-8">

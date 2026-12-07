@@ -73,8 +73,6 @@ const SizeFitSettings: React.FC = () => {
       const response = await apiClient.patch('/users/me/profile', { gender });
       const payload = response.data?.data ?? response.data;
       const updated = payload?.user ?? payload;
-      // Only the field this save owns; a spread of `user` from before the
-      // request would put back anything that changed meanwhile.
       dispatch(patchUser({ id: user.id, gender: updated?.gender ?? gender }));
       toast.success('Saved.');
     } catch {

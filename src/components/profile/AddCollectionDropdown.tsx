@@ -4,10 +4,6 @@ import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@/compone
 import { buildDesignRoute } from '@/utils/catalogRoutes';
 
 interface AddCollectionDropdownProps {
-  // Variants available:
-  // - Button variants: 'primary' | 'ghost' | 'outline'
-  // - Sizes: 'xs' | 'sm' | 'md' | 'lg'
-  // You can switch by changing the className on DropdownTrigger (btn-frost-*, btn-tight-*)
   variant?: 'primary' | 'ghost' | 'outline';
   asLink?: boolean;
 }

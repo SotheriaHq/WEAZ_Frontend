@@ -87,9 +87,6 @@ describe('UploadApi server normalization', () => {
   });
 
   it('never collides files that share metadata but differ in content', async () => {
-    // Android content:// picks can stamp identical name/size/lastModified on
-    // DIFFERENT photos — the content fingerprint must keep them apart, or one
-    // photo's bytes would silently serve as the other's preview and upload.
     const metadata = { type: 'image/jpeg', lastModified: 777 } as const;
     const photoA = new File(
       [new Uint8Array(64).fill(0x01)],

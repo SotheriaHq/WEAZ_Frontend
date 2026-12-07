@@ -165,12 +165,6 @@ const submission = {
   reports: [],
 };
 
-/**
- * The page calls `useQueryClient()` to invalidate catalog caches after a review
- * action, so it cannot render outside a provider. A fresh client per test keeps
- * cached submissions from one case leaking into the next, and retries are off so
- * a rejected mock surfaces immediately instead of after three backoffs.
- */
 const renderPage = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

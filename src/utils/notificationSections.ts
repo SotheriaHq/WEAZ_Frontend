@@ -1,19 +1,3 @@
-/**
- * Time-bucketing for the notifications history list.
- *
- * The full-page list used to be one flat run of rows, which is fine for the
- * dropdown (it only ever shows the newest handful) but unreadable as history:
- * a notification from this morning and one from five weeks ago looked
- * identical apart from a "5d ago" caption nobody scans for.
- *
- * Buckets are age-based, not calendar-based — "Last 3 days" means "younger
- * than 72 hours", not "since Monday". Calendar boundaries would put a
- * notification from 11pm last night into a different section from one at 1am
- * today, which reads as a bug to anyone checking their phone in the morning.
- *
- * Pure module (no React, no date library) so the boundary behaviour can be
- * unit-tested against a fixed `now` instead of the wall clock.
- */
 
 export type NotificationSectionKey =
   | 'highlights'
@@ -24,10 +8,6 @@ export type NotificationSectionKey =
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Exclusive upper bound on age for each bucket, oldest bound last. `older` is
- * the open-ended remainder and deliberately has no entry.
- */
 export const NOTIFICATION_SECTION_MAX_AGE_MS: Record<
   Exclude<NotificationSectionKey, 'older'>,
   number
@@ -46,11 +26,6 @@ export const NOTIFICATION_SECTION_ORDER: readonly NotificationSectionKey[] = [
   'older',
 ];
 
-/**
- * The labels name an AGE, because that is all these buckets encode. The newest
- * one was called "Highlights", which promises editorial selection the list does
- * not do — everything from the last 24 hours is in it, in arrival order.
- */
 export const NOTIFICATION_SECTION_LABELS: Record<NotificationSectionKey, string> = {
   highlights: 'Today',
   last3days: 'Last 3 days',
@@ -59,21 +34,9 @@ export const NOTIFICATION_SECTION_LABELS: Record<NotificationSectionKey, string>
   older: 'Older',
 };
 
-/**
- * How many `older` rows are visible before the reader asks for more, and how
- * many each "Show more" press adds. Older history is the part you scroll past,
- * so it starts collapsed; everything newer renders in full.
- */
 export const OLDER_SECTION_INITIAL_COUNT = 5;
 export const OLDER_SECTION_STEP_COUNT = 10;
 
-/**
- * Which bucket a timestamp belongs to.
- *
- * Unparseable and future-dated timestamps resolve to `highlights`. A bad clock
- * or a malformed row should surface at the top where it can be noticed, never
- * be silently buried thirty days deep.
- */
 export function resolveNotificationSection(
   createdAt: string | number | Date | null | undefined,
   now: number = Date.now(),
@@ -97,12 +60,6 @@ export interface NotificationSection<T> {
   items: T[];
 }
 
-/**
- * Groups newest-first notifications into the ordered, non-empty sections the
- * page renders. Input order is preserved inside each bucket, so an already
- * sorted list stays sorted and an unsorted one is not silently "fixed" — the
- * slice owns sorting.
- */
 export function groupNotificationsBySection<T extends { createdAt: string }>(
   items: readonly T[],
   now: number = Date.now(),

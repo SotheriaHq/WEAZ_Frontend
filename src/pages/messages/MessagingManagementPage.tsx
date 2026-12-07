@@ -36,9 +36,6 @@ import { notifyMessagingRead } from '@/hooks/useMessagingUnreadCount';
 import { queryKeys } from '@/query/queryKeys';
 import { resolveParticipantDisplayName } from '@/utils/participantDisplayName';
 
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
 
 type ConversationContext = 'DIRECT' | 'INQUIRY' | 'STANDARD_ORDER' | 'CUSTOM_ORDER';
 type Surface = 'BRAND' | 'BUYER';
@@ -52,7 +49,6 @@ type ConversationItem = {
   orderId?: string | null;
   customOrderId?: string | null;
   targetUrl?: string | null;
-  /** Canonical order-detail page URL — use this for the "View Order" action. */
   orderDetailUrl?: string | null;
   title: string;
   subtitle: string;
@@ -69,17 +65,7 @@ type ConversationItem = {
   archivedAt?: string | null;
 };
 
-/* ------------------------------------------------------------------ */
-/*  Constants                                                          */
-/* ------------------------------------------------------------------ */
 
-/**
- * How long the "jumped to this message" wash stays on screen.
- *
- * Must be >= the `wiez-message-jump` keyframe duration in `index.css`, or the
- * class is pulled mid-animation and the band disappears in a step instead of a
- * fade.
- */
 const MESSAGE_JUMP_HIGHLIGHT_MS = 2400;
 
 const FILTERS = [
@@ -91,7 +77,6 @@ const FILTERS = [
   { label: 'Archived', value: 'archived' },
 ] as const;
 
-/** Narrows the orders linked to the open thread. Mutable so it satisfies `UniversalSelectOption[]`. */
 const ORDER_FILTER_OPTIONS = [
   { label: 'All', value: 'all' },
   { label: 'Active', value: 'active' },
@@ -110,9 +95,6 @@ const DISPUTE_ISSUE_TYPES = [
   { label: 'Other', value: 'OTHER' },
 ] as const;
 
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
 
 const formatRelative = (value?: string | null) => {
   if (!value) return '';
@@ -157,12 +139,6 @@ const mapInboxItem = (item: InboxItem): ConversationItem => ({
   archivedAt: item.archivedAt ?? null,
 });
 
-/**
- * Build a minimal ConversationItem from a resolved thread route so a thread that
- * isn't in the inbox list can still be opened. Message + attached-order loading
- * both key off `threadId` (thread transport), so the conversation renders fully;
- * the inbox refetch later replaces this with the enriched item (participant, etc.).
- */
 const synthesizeConversationFromRoute = (route: ResolvedThreadRoute): ConversationItem => ({
   id: route.threadId,
   threadId: route.threadId,
@@ -191,18 +167,8 @@ const synthesizeConversationFromRoute = (route: ResolvedThreadRoute): Conversati
   archivedAt: null,
 });
 
-/**
- * A send, held whole so it can be repeated exactly.
- *
- * The `clientMessageId` is part of the draft rather than regenerated per
- * attempt: the backend dedupes on (thread, sender, clientMessageId), so
- * retrying with the SAME id is what makes "the message went through but the
- * response was lost" resolve to one message instead of two.
- */
 type OutgoingDraft = {
   conversation: ConversationItem;
-  /* `MessageContentContext` so a retry re-sends the order reference the first
-     attempt carried, rather than a bare message that lost its subject. */
   payload: MessageContentContext & {
     bodyText?: string;
     clientMessageId: string;
@@ -241,9 +207,6 @@ const resolveAvatarMediaSource = (value?: string | null) => {
   return { fileId: undefined, src: raw };
 };
 
-/* ------------------------------------------------------------------ */
-/*  Inline Action Panels (bot-pattern cards)                           */
-/* ------------------------------------------------------------------ */
 
 const ExtensionRequestPanel: React.FC<{
   onSubmit: (days: number, reason: string) => void;
@@ -449,9 +412,6 @@ const DisputePanel: React.FC<{
   );
 };
 
-/* ------------------------------------------------------------------ */
-/*  Main Component                                                     */
-/* ------------------------------------------------------------------ */
 
 const MessagingManagementPage: React.FC = () => {
   const navigate = useNavigate();
@@ -465,17 +425,6 @@ const MessagingManagementPage: React.FC = () => {
   const queryClient = useQueryClient();
   const { onNotification, onMessageEvent, socketConnected } = useRealtime();
 
-  /**
-   * Which side of the conversation a message belongs to.
-   *
-   * `senderUserId === actorId` alone is not enough on the BRAND surface: the
-   * backend nulls `senderUserId` on moderated messages, and a brand thread can
-   * legitimately be answered by a staff member whose user id is not the viewing
-   * owner's — both cases collapsed every bubble to "received", which is why the
-   * sender/receiver colours never appeared for brands. Falling back to
-   * `senderRole` keeps the two sides distinct in those cases: on the brand
-   * surface BRAND_OWNER is "us", on the buyer surface BUYER is "us".
-   */
   const isOwnMessage = useCallback(
     (msg: { senderUserId?: string | null; senderRole?: string }) => {
       if (actorId && msg.senderUserId) return msg.senderUserId === actorId;
@@ -487,24 +436,14 @@ const MessagingManagementPage: React.FC = () => {
     [actorId, surface],
   );
 
-  /* ---- Conversation state ---- */
   const [filter, setFilter] = useState<'all' | 'unread' | 'orders' | 'custom' | 'inquiry' | 'archived'>('all');
   const [query, setQuery] = useState('');
-  // Hybrid cache-first inbox: the cached resource paints instantly on revisits,
-  // while local state stays the working copy for optimistic updates
-  // (thread prefs, sent-message previews). Cache updates re-seed local state.
   const [conversations, setConversations] = useState<ConversationItem[]>(() =>
     actorId
       ? queryClient.getQueryData<ConversationItem[]>(queryKeys.messaging.inbox(actorId)) ?? []
       : [],
   );
   const [activeId, setActiveId] = useState<string>('');
-  // Safety net: a thread resolved from an order/custom-order/thread reference that
-  // is NOT present in the inbox list (e.g. archived, beyond the inbox window, or a
-  // freshly-linked buyer<->brand thread). Without this, "Open conversation" would
-  // land on the empty home screen because activeConversation is derived solely from
-  // the inbox. We synthesize a conversation item from the resolved route so the
-  // exact thread (and its attached order) opens regardless.
   const [resolvedThreadFallback, setResolvedThreadFallback] = useState<ResolvedThreadRoute | null>(null);
   const highlightedMessageId = params.get('messageId');
 
@@ -530,10 +469,8 @@ const MessagingManagementPage: React.FC = () => {
     toast.error((inboxError as any)?.response?.data?.message || 'Unable to load conversations');
   }, [inboxError]);
 
-  /* ---- Message state ---- */
   const [messages, setMessages] = useState<ThreadMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
-  /** Payloads for messages that failed to send, keyed by `clientMessageId`. */
   const failedDraftsRef = useRef<Map<string, OutgoingDraft>>(new Map());
   const sending = false;
   const [customOrderDetail, setCustomOrderDetail] = useState<CustomOrderDetail | null>(null);
@@ -573,23 +510,9 @@ const MessagingManagementPage: React.FC = () => {
     };
   }, [surface]);
 
-  /* ---- Refs ---- */
   const bottomRef = useRef<HTMLDivElement>(null);
   const messageNodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  /* ---- Derived ---- */
-  /**
-   * Memoized, because its IDENTITY is a dependency of five effects.
-   *
-   * This was recomputed inline every render, and the fallback branch built a
-   * brand-new object each time. Every re-render therefore produced a new
-   * `activeConversation`, which produced new `fetchMessages` /
-   * `fetchThreadOrders` / `fetchCustomOrderDetail` / `refresh` callbacks, which
-   * tore down and re-established both socket subscriptions and the 25s poll
-   * timer. Since `refresh()` sets state, it re-entered that cycle every time it
-   * ran — the churn behind 87 message fetches and 85 order fetches in one
-   * window, against a 120/min budget shared by the whole app.
-   */
   const activeConversation = useMemo(
     () =>
       conversations.find((item) => item.id === activeId) ||
@@ -655,17 +578,6 @@ const MessagingManagementPage: React.FC = () => {
   );
   const showOrderActions = threadOrders.length > 0 && Boolean(selectedOrder);
 
-  /* ---- The order, referenced the way the Runway references a design ----
-     A message composed from a design card carries that design with it
-     (`contextDesign*`), and `MessageBubble` draws it as a tappable card above
-     the bubble. An order thread earns the same treatment — not a banner pinned
-     over the whole conversation, which says the same thing once and then keeps
-     saying it. A custom order is made FROM a design or a product, and that
-     source is the thing a shopper recognises, so it is what gets attached.
-     `OrderChatDrawer` already does this; this is the inbox's copy of it.
-
-     Primitives in the deps, not `selectedOrder`: that object is rebuilt on
-     every `threadOrders` change, and this effect issues a request. */
   const selectedOrderId = selectedOrder?.id ?? '';
   const selectedOrderType = selectedOrder?.type ?? null;
   const selectedOrderTitle = selectedOrder?.title ?? '';
@@ -677,10 +589,6 @@ const MessagingManagementPage: React.FC = () => {
       return;
     }
 
-    /* A standard order names its item without linking to it: the thread's order
-       list carries no product id, so there is nowhere to send a tap.
-       `MessageBubble` renders exactly this shape as a static card rather than a
-       button that goes nowhere. */
     if (selectedOrderType === 'STANDARD_ORDER') {
       setOrderContentContext(selectedOrderTitle ? { contextProductTitle: selectedOrderTitle } : null);
       return;
@@ -713,8 +621,6 @@ const MessagingManagementPage: React.FC = () => {
               },
         );
       } catch {
-        // The order's own title still says what the message is about; losing the
-        // cover and the link is far better than losing the reference.
         if (!cancelled) {
           setOrderContentContext(selectedOrderTitle ? { contextDesignTitle: selectedOrderTitle } : null);
         }
@@ -726,23 +632,12 @@ const MessagingManagementPage: React.FC = () => {
     };
   }, [brandId, selectedOrderId, selectedOrderTitle, selectedOrderType, surface]);
 
-  /* ---- The reference is spent by the first message that carries it ----
-     Opening a thread from an order says "this next thing I say is about this
-     order" — once. Leaving it armed stamped every later message in the same
-     window with the same card, which is how a reference stops meaning anything.
-
-     Armed only by `OrderConversationButton`, which sets `referenceOrder` in
-     navigation state; the URL alone cannot be the signal, because clicking a
-     row in the inbox rewrites the same params and would re-arm it forever.
-     `location.key` is per history entry, so pressing the button again — even on
-     the same order — is a new arrival and arms it again. */
   const referenceArrivalKey =
     (location.state as { referenceOrder?: boolean } | null)?.referenceOrder === true ? location.key : '';
   const [spentReferenceKey, setSpentReferenceKey] = useState<string | null>(null);
   const activeOrderContext =
     referenceArrivalKey && spentReferenceKey !== referenceArrivalKey ? orderContentContext : null;
 
-  /** The same reference, rendered in the composer so it is seen before it ships. */
   const orderContextChip = useMemo(() => {
     if (!activeOrderContext) return null;
     const title = activeOrderContext.contextDesignTitle ?? activeOrderContext.contextProductTitle;
@@ -780,7 +675,6 @@ const MessagingManagementPage: React.FC = () => {
     });
 
     rows.sort((a, b) => {
-      // Unread first
       if ((a.unreadCount > 0) !== (b.unreadCount > 0)) return a.unreadCount > 0 ? -1 : 1;
       const aTs = new Date(a.lastMessageAt || a.createdAt).getTime();
       const bTs = new Date(b.lastMessageAt || b.createdAt).getTime();
@@ -790,14 +684,12 @@ const MessagingManagementPage: React.FC = () => {
     return rows;
   }, [conversations, filter, query]);
 
-  /* ---- Scroll helpers ---- */
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     });
   }, []);
 
-  /* ---- Load conversations ---- */
   const refreshInbox = useCallback(async () => {
     try {
       await refetchInboxResource();
@@ -806,20 +698,7 @@ const MessagingManagementPage: React.FC = () => {
     }
   }, [refetchInboxResource]);
 
-  /* ---- Auto-select from URL params ----
-     When a specific order/custom order/thread is requested we must open THAT
-     conversation. Custom-order chats are buyer<->brand (DIRECT) threads linked
-     to the order, so they never match by contextType==='CUSTOM_ORDER'; we
-     resolve the reference to its real thread server-side (actor-scoped) instead
-     of silently selecting conversations[0] — which was opening the wrong
-     brand's chat. Only default to the first conversation when NO specific
-     context was requested. */
   const contextResolveKeyRef = useRef<string | null>(null);
-  // Bumped only by the failure toast's Retry. The resolve key is latched so the
-  // inbox poll cannot re-fire (and re-toast) a failed resolution on every tick,
-  // which also meant a second press of "Go to conversation" — same URL, same key
-  // — did nothing at all. Folding this counter into the key makes a deliberate
-  // retry a genuinely new attempt while polls stay silent.
   const [contextRetryNonce, setContextRetryNonce] = useState(0);
   useEffect(() => {
     const queryOrderId = params.get('orderId');
@@ -827,13 +706,6 @@ const MessagingManagementPage: React.FC = () => {
     const queryThreadId = params.get('threadId') || params.get('thread');
     const hasExplicitContext = Boolean(queryOrderId || queryCustomOrderId || queryThreadId);
 
-    // An empty inbox must NOT short-circuit context resolution. This guard used
-    // to sit at the top of the effect, so a shopper arriving from an order
-    // notification's "Open conversation" — who had never messaged anyone, and
-    // therefore had an empty inbox — bailed out before any resolution ran and
-    // landed on the blank general messages screen. That is the worst case for
-    // this deep link: the person who most needs to be dropped into the right
-    // thread is the one least able to find the brand by hand.
     if (conversations.length === 0 && !hasExplicitContext) {
       setActiveId('');
       return;
@@ -854,9 +726,6 @@ const MessagingManagementPage: React.FC = () => {
       if (contextResolveKeyRef.current !== resolveKey) {
         contextResolveKeyRef.current = resolveKey;
         void messagingApi.resolveThreadRoute(queryThreadId).then((resolved) => {
-          // Open the thread directly (synthesizing it if it's outside the inbox
-          // window) rather than only rewriting the URL, which could loop without
-          // ever selecting anything.
           setResolvedThreadFallback(resolved);
           setActiveId(resolved.threadId);
         }).catch(() => {});
@@ -864,16 +733,6 @@ const MessagingManagementPage: React.FC = () => {
       return;
     }
 
-    // Explicit order/custom-order that didn't directly match an inbox item:
-    // open its conversation. Never fall through to conversations[0] here — that
-    // opened an unrelated brand's chat.
-    //
-    // `resolveConversation` only matched a thread already LINKED to the order,
-    // so a buyer who had never written about this order — every custom order
-    // paid through unified checkout, which links nothing — got a 404 and a
-    // blank screen even with a live chat with that brand. `openOrderConversation`
-    // reuses the one buyer<->brand thread (creating it only if none exists) and
-    // links the order into it, so this always lands in the brand's window.
     if (queryOrderId || queryCustomOrderId) {
       const resolveKey = `co:${queryCustomOrderId ?? ''}|o:${queryOrderId ?? ''}|r:${contextRetryNonce}`;
       if (contextResolveKeyRef.current !== resolveKey) {
@@ -881,8 +740,6 @@ const MessagingManagementPage: React.FC = () => {
         void messagingApi.openOrderConversation(
           queryCustomOrderId ? { customOrderId: queryCustomOrderId } : { orderId: queryOrderId as string },
         ).catch((error: { response?: { status?: number } }) => {
-          // Brand staff can read a thread they participate in without being the
-          // order's buyer or brand owner; the resolver still serves them.
           if (error?.response?.status !== 403) throw error;
           return messagingApi.resolveConversation({
             orderId: queryOrderId ?? undefined,
@@ -890,9 +747,6 @@ const MessagingManagementPage: React.FC = () => {
           });
         }).then((resolved) => {
           if (!resolved?.threadId) return;
-          // Carry the requested order reference into the resolved route so the
-          // conversation opens with that specific order attached (the thread's own
-          // customOrderId column is null for buyer<->brand DIRECT threads).
           const enriched: ResolvedThreadRoute = {
             ...resolved,
             orderId: resolved.orderId ?? queryOrderId ?? null,
@@ -900,19 +754,10 @@ const MessagingManagementPage: React.FC = () => {
           };
           setResolvedThreadFallback(enriched);
           setActiveId(resolved.threadId);
-          // The synthesized row is titled "Conversation"; a thread that was
-          // just created is not in the inbox yet, so nothing else would ever
-          // replace that placeholder with the brand's name and avatar.
           if (!conversations.some((i) => i.id === resolved.threadId)) {
             void refreshInbox();
           }
         }).catch(() => {
-          // Leave nothing selected rather than opening the wrong conversation —
-          // but say so, instead of leaving a blank pane to be read as a bug. The
-          // resolve key stays set: this effect re-runs on every inbox poll, and
-          // clearing it would retry (and toast) on each one. Retry therefore has
-          // to be explicit, and it lives on the toast rather than in copy that
-          // tells the reader to press a button that would do nothing.
           toast.error('Could not open the conversation for this order.', {
             action: {
               label: 'Retry',
@@ -929,15 +774,6 @@ const MessagingManagementPage: React.FC = () => {
     }
   }, [activeId, contextRetryNonce, conversations, params, refreshInbox, setParams]);
 
-  /**
-   * Reflect a completed mark-read locally.
-   *
-   * The server-side read landed, but nothing told the list row or the nav badge,
-   * so the "new message" dot survived opening the thread until a full inbox
-   * refetch happened to run. Clearing the row optimistically and firing
-   * `messaging:read` keeps the dot, the row and the badge in agreement
-   * immediately; the socket `message.read` echo then confirms it.
-   */
   const clearLocalUnread = useCallback((conversationId: string) => {
     setConversations((prev) =>
       prev.map((item) =>
@@ -949,19 +785,8 @@ const MessagingManagementPage: React.FC = () => {
     notifyMessagingRead();
   }, []);
 
-  /**
-   * Messages already fetched, per conversation.
-   *
-   * Switching threads used to show a spinner every single time, because the
-   * pane had nothing to draw until the network came back. Every messaging app
-   * people compare this to paints the last known conversation instantly and
-   * reconciles behind it — the request still happens, it just stops being the
-   * thing the reader waits on. A ref, not state: writing it must never itself
-   * cause a render.
-   */
   const messagesCacheRef = useRef<Map<string, ThreadMessage[]>>(new Map());
 
-  /* ---- Load messages when active conversation changes ---- */
   const fetchMessages = useCallback(async () => {
     if (!activeConversation) return;
     const contextId = getContextId(activeConversation);
@@ -983,13 +808,6 @@ const MessagingManagementPage: React.FC = () => {
       setMessages((current) => withPendingLocalMessages(sorted, current));
       const lastId = sorted.at(-1)?.id;
       if (lastId) {
-        /*
-          Fire-and-forget. Marking read is a WRITE the reader is not waiting on:
-          awaiting it kept `messagesLoading` true for an extra round trip after
-          the messages were already on screen, so the spinner outlived the data
-          it was covering. `clearLocalUnread` updates the row immediately and the
-          socket echo confirms it.
-        */
         void messagingApi.markThreadReadById(threadId, lastId).catch(() => undefined);
         clearLocalUnread(activeConversation.id);
       }
@@ -1014,7 +832,6 @@ const MessagingManagementPage: React.FC = () => {
 
     const lastId = sorted.at(-1)?.id;
     if (lastId) {
-      // Fire-and-forget, same reasoning as the thread-transport branch above.
       const markRead =
         ct === 'INQUIRY'
           ? messagingApi.markThreadReadById(contextId, lastId)
@@ -1061,9 +878,6 @@ const MessagingManagementPage: React.FC = () => {
       const response = await messagingApi.listThreadOrders(activeConversation.threadId, { filter: orderFilter });
       const nextOrders = response.items || [];
       setThreadOrders(nextOrders);
-      // When the conversation was opened from a specific order/custom-order (the
-      // deep-link case), attach THAT order by default so messages carry its
-      // reference — even if the thread has several linked orders.
       const requestedOrderId = params.get('orderId');
       const requestedCustomOrderId = params.get('customOrderId');
       const requestedKey = requestedCustomOrderId
@@ -1087,7 +901,6 @@ const MessagingManagementPage: React.FC = () => {
   }, [activeConversation?.threadId, orderFilter, params]);
 
   const refresh = useCallback(async () => {
-    // Nothing selected: nothing to fetch, and nothing below can be keyed.
     if (!activeConversation) return;
     if (
       surface === 'BRAND' &&
@@ -1097,20 +910,6 @@ const MessagingManagementPage: React.FC = () => {
     ) {
       return;
     }
-    /*
-      Only the MESSAGES gate the message pane.
-
-      This awaited all three fetches together, so the pane stayed on a spinner
-      until the slowest of them finished — a conversation's messages could be in
-      hand for a second while the reader watched a loader, because the custom
-      order detail or the thread's order list had not answered yet. Those two
-      feed side panels; they now resolve on their own schedule and update their
-      own regions.
-
-      The spinner is also skipped entirely when there is something cached to
-      draw: replacing readable content with a loader is a downgrade, not
-      feedback.
-    */
     const hasCachedMessages = (messagesCacheRef.current.get(activeConversation.id)?.length ?? 0) > 0;
     if (!hasCachedMessages) setMessagesLoading(true);
 
@@ -1120,13 +919,6 @@ const MessagingManagementPage: React.FC = () => {
     try {
       await fetchMessages();
     } catch (error: any) {
-      /*
-        A 429 here is the app rate-limiting ITSELF, and it arrives once per
-        in-flight request — which is how one screen produced a stack of
-        identical toasts. Say it at most once per window, and never in the
-        server's words: "ThrottlerException: Too Many Requests" means nothing
-        to a shopper.
-      */
       if (isRateLimited(error)) {
         if (shouldAnnounceRateLimit()) {
           toast.error('Refreshing too quickly — pausing for a moment.');
@@ -1156,16 +948,6 @@ const MessagingManagementPage: React.FC = () => {
     setSelectedOrderKey('');
     setReplyToMessage(null);
 
-    /*
-      Paint on the same tick as the click.
-
-      Whatever is known about this conversation goes up immediately — the cached
-      transcript if we have one, an empty pane if we do not — and the refresh
-      reconciles underneath. Crucially this ALSO clears the previous thread's
-      messages synchronously: leaving them up while the next fetch ran meant a
-      switch showed one person's conversation under another person's name, which
-      is far worse than a brief empty pane.
-    */
     setMessages(messagesCacheRef.current.get(activeConversation.id) ?? []);
     void refresh();
   }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1175,61 +957,15 @@ const MessagingManagementPage: React.FC = () => {
     void fetchThreadOrders();
   }, [orderFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /**
-   * Always-current handles for the effects below.
-   *
-   * `refresh` and `refreshInbox` are rebuilt whenever their inputs change, which
-   * is often. Listing them as effect dependencies meant the poll timer and both
-   * socket subscriptions were torn down and rebuilt constantly — and a timer
-   * re-armed on every render never survives long enough to reach its interval,
-   * while a subscription replaced mid-flight can deliver the same event twice.
-   * Reading them through a ref keeps every call on the latest closure while the
-   * effects depend only on the conversation actually changing.
-   */
-  /*
-    An open thread owns the bottom of the screen — composer, attachments and
-    quick replies all live there — so the floating island must stand down while
-    it is open. The thread LIST keeps the island, matching the native app.
-  */
   useSuppressIslandBottomNav(Boolean(activeId));
 
-  /**
-   * The referenced design, shown in place on a desktop.
-   *
-   * On a wide screen the conversation stays useful while you look at what it is
-   * about, so the reference opens over the thread and closes back onto it. On a
-   * phone there is no room for both, so the same tap routes to the design view
-   * and `state.returnTo` brings the reader back — see `handleOpenDesignContext`.
-   */
   const isMobileViewport = useSelector(selectIsMobile);
   const [designContextItem, setDesignContextItem] = useState<MarketItem | null>(null);
   const [designContextLoading, setDesignContextLoading] = useState(false);
 
-  /**
-   * The shell's height, measured against where it actually starts.
-   *
-   * It was `calc(viewport - 4rem)` — a hard-coded guess at the navbar. Whenever
-   * the real chrome is taller than 4rem (it is, on a laptop, once the header and
-   * page padding are counted) the shell is too tall, the DOCUMENT gains a
-   * scrollbar, and scrolling slides the whole conversation — header and all —
-   * up underneath the fixed navbar. Then it springs back, because the panes
-   * inside have nowhere to go. That is the "pushes itself under the navbar and
-   * won't stay down" report.
-   *
-   * Measuring the distance from the top of the viewport to the top of this
-   * element makes the shell exactly fill what is left, whatever the chrome
-   * happens to be, on any device.
-   */
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [shellHeight, setShellHeight] = useState<number | null>(null);
 
-  /*
-    This page sizes itself to the viewport, so the app shell must stop adding
-    `min-h-screen` and island clearance underneath it. Without the lock the
-    document is permanently ~96px taller than the screen and every drag scrolls
-    that overflow — the conversation header disappears under the fixed navbar
-    and a dead band opens at the bottom. See `useShellViewportLocked`.
-  */
   useLockShellViewport(true);
 
   useEffect(() => {
@@ -1238,17 +974,6 @@ const MessagingManagementPage: React.FC = () => {
       if (!node) return;
       const top = node.getBoundingClientRect().top;
 
-      /*
-        Room for the island is reserved only when the island is actually there.
-
-        It renders below `lg` and hides itself while a thread is open, so the
-        cases are: phone + conversation list, leave room; phone + open thread,
-        none needed because the island has stood down and the composer owns the
-        bottom; tablet or desktop, none needed because the island never renders
-        at that width. Reserving unconditionally is what left an empty strip
-        under the conversation on an iPad, and reserving nothing would put the
-        island on top of the last row of the list on a phone.
-      */
       const islandVisible =
         !activeId && window.innerWidth < ISLAND_BOTTOM_NAV_BREAKPOINT_PX;
       const bottomInset = islandVisible ? ISLAND_BOTTOM_NAV_RESERVED_PX : 12;
@@ -1282,22 +1007,6 @@ const MessagingManagementPage: React.FC = () => {
     activeConversationRef.current = activeConversation;
   });
 
-  /* ---- Polling ---- */
-  /*
-    The poll is a FALLBACK, not the delivery mechanism.
-
-    It ran unconditionally at 25s alongside a working socket that already
-    delivers `message.created` and `thread.updated` instantly — so every open
-    conversation spent a request every 25 seconds re-fetching what it had
-    already been pushed, on a 120/min budget shared with the entire app. That is
-    what kept the throttler tripping and putting "refreshing too quickly" in
-    front of people who were doing nothing wrong.
-
-    While the socket is connected there is nothing for a poll to add, so it does
-    not run. When the socket is down it is the only thing keeping the thread
-    current, so it does — at a calmer interval, since it is now a safety net
-    rather than a heartbeat.
-  */
   const POLL_WITHOUT_SOCKET_MS = 20000;
   const POLL_WITH_SOCKET_MS = 120000;
 
@@ -1322,8 +1031,6 @@ const MessagingManagementPage: React.FC = () => {
     return () => { document.removeEventListener('visibilitychange', onVis); if (intervalId) window.clearInterval(intervalId); };
   }, [activeId, socketConnected]);
 
-  /* ---- Real-time ---- */
-  // Direct socket events — immediate, no worker dependency
   useEffect(() => {
     const handleMessageEvent = (payload: any) => {
       const pThreadId = String(payload?.threadId ?? '');
@@ -1344,28 +1051,6 @@ const MessagingManagementPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onMessageEvent]);
 
-  /*
-    Receipts move the ticks IN PLACE — they never trigger a fetch.
-
-    A tick change is one field on messages already on screen, so re-downloading
-    the conversation to discover it is both the slow way and the expensive way
-    to find out. That refetch is what the delay was: the recipient opened the
-    thread, the server recorded delivery and read within milliseconds of each
-    other, and the sender's client learned about each one on a separate round
-    trip — one tick, pause, two ticks, pause, read.
-
-    Applied to the cache as well as to state, so the ticks survive switching
-    away from the thread and back.
-  */
-  /*
-    Receipts that arrived before the message they describe.
-
-    The delivered event can beat the send response back: the server pushes it
-    the instant presence resolves, while the sender is still waiting on its own
-    POST to return the message it applies to. Holding the ids means an early
-    receipt is applied the moment the bubble exists instead of being dropped and
-    left to a later refetch — which is precisely the stuck first tick.
-  */
   const pendingDeliveredIdsRef = useRef<Set<string>>(new Set());
   const pendingReadRef = useRef<{ conversationId: string; lastReadMessageId: string } | null>(null);
 
@@ -1379,13 +1064,9 @@ const MessagingManagementPage: React.FC = () => {
     setMessages((items) => {
       if (items.length === 0) return items;
 
-      // Read implies delivered, so it is applied second and wins outright.
       const readLimit =
         pendingRead && pendingRead.conversationId === current.id
           ? (() => {
-              // The reader acknowledges up to the newest message they hold.
-              // When that id is not in view it is newer than anything loaded
-              // here, so every own message on screen has been read.
               const index = pendingRead.lastReadMessageId
                 ? items.findIndex((message) => message.id === pendingRead.lastReadMessageId)
                 : -1;
@@ -1400,7 +1081,6 @@ const MessagingManagementPage: React.FC = () => {
           changed = true;
           return { ...message, deliveryStatus: 'READ' as const };
         }
-        // A late delivery event must never walk a read tick backwards.
         if (
           deliveredIds.has(message.id) &&
           message.deliveryStatus !== 'READ' &&
@@ -1437,7 +1117,6 @@ const MessagingManagementPage: React.FC = () => {
 
     const handleRead = (payload: any) => {
       if (!conversationMatches(payload)) return;
-      // Our own read of somebody else's messages says nothing about our ticks.
       if (actorId && String(payload?.readByUserId ?? '') === actorId) return;
       const current = activeConversationRef.current;
       if (!current) return;
@@ -1453,20 +1132,15 @@ const MessagingManagementPage: React.FC = () => {
     return () => { unsubDelivered(); unsubRead(); };
   }, [onMessageEvent, actorId, applyReceiptsToActiveThread, getContextId]);
 
-  // Re-apply held receipts whenever the transcript changes, so one that landed
-  // before its message still reaches it.
   useEffect(() => {
     applyReceiptsToActiveThread();
   }, [messages, applyReceiptsToActiveThread]);
 
-  // Receipts are per-conversation; carrying them across a switch would stamp
-  // another thread's bubbles.
   useEffect(() => {
     pendingDeliveredIdsRef.current = new Set();
     pendingReadRef.current = null;
   }, [activeId]);
 
-  // notification.created — backup path via notification worker
   useEffect(() => {
     const unsubscribe = onNotification((payload: any) => {
       const type = String(payload?.type ?? '');
@@ -1484,28 +1158,12 @@ const MessagingManagementPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onNotification]);
 
-  /* ---- Highlight message ---- */
   useEffect(() => {
     if (!highlightedMessageId) return;
     const node = messageNodeRefs.current[highlightedMessageId];
     if (!node) return;
     node.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-    /*
-      A wash, not an outline.
-
-      This used to add `ring-2 ring-orange-400`, and because the node it lands on
-      is the full-width message ROW rather than the bubble, it drew a hard orange
-      rectangle across the entire conversation pane. Orange is this app's warning
-      colour, so arriving from "you have a new message" looked like arriving at an
-      error — and a static 1.8s box gives no sense of "here, this one".
-
-      Messenger, WhatsApp and Slack all do the same thing instead: a soft band in
-      the product's own accent that blooms and fades. It reads as attention rather
-      than alarm, and because it decays it does not leave the transcript looking
-      permanently marked up. The animation is opacity-only on a pseudo-element, so
-      it stays on the compositor, and `prefers-reduced-motion` gets a plain hold.
-    */
     node.classList.add('wiez-message-jump');
     const t = window.setTimeout(
       () => node.classList.remove('wiez-message-jump'),
@@ -1517,10 +1175,8 @@ const MessagingManagementPage: React.FC = () => {
     };
   }, [highlightedMessageId, messages]);
 
-  /* ---- Scroll on new messages ---- */
   useEffect(() => { if (messages.length > 0) scrollToBottom(); }, [messages.length, scrollToBottom]);
 
-  /* ---- Extension request detection ---- */
   const latestOpenExtensionRequest = useMemo(() => {
     if (!activeConversation) return null;
     if (activeConversation.contextType === 'CUSTOM_ORDER') {
@@ -1541,7 +1197,6 @@ const MessagingManagementPage: React.FC = () => {
     return { id: extMsg.id, requestedExtraDays: Number.isFinite(days) ? days : 0 };
   }, [activeConversation, customOrderDetail, messages]);
 
-  /* ---- Handlers ---- */
 
   const selectConversation = (item: ConversationItem) => {
     setActiveId(item.id);
@@ -1584,14 +1239,6 @@ const MessagingManagementPage: React.FC = () => {
     if (payload.markRead) notifyMessagingRead();
   };
 
-  /**
-   * Send one prepared draft, reporting its progress in the thread.
-   *
-   * Split out from `handleSend` because a retry has to run the exact same
-   * request again — same `clientMessageId`, so the backend's idempotency check
-   * recognises a replay rather than posting the message twice if the first
-   * attempt actually landed and only the response was lost.
-   */
   const dispatchSend = useCallback(async (draft: OutgoingDraft) => {
     const { conversation, payload } = draft;
     const contextId = getContextId(conversation);
@@ -1619,11 +1266,6 @@ const MessagingManagementPage: React.FC = () => {
         else await messagingApi.sendOrderMessage(contextId, payload);
       }
     } catch (error) {
-      /*
-        The bubble stays, marked failed, and the draft is kept for the retry.
-        Removing it would take the writing with it — the one outcome a person
-        who just typed a paragraph cannot recover from.
-      */
       failedDraftsRef.current.set(payload.clientMessageId, draft);
       setMessages((items) =>
         items.map((message) =>
@@ -1636,27 +1278,16 @@ const MessagingManagementPage: React.FC = () => {
       return;
     }
 
-    /*
-      The send already succeeded. A refresh that trips the rate limit must not
-      surface as a send failure — the message IS delivered, and the socket will
-      deliver it back anyway.
-    */
     try {
       await refresh();
     } catch (refreshError) {
       if (!isRateLimited(refreshError)) throw refreshError;
     }
 
-    /*
-      Drop the placeholder only AFTER the refresh has brought the real message
-      in. Clearing it first would empty the space it occupies for the length of
-      a round trip, so the thread would visibly lose a line and get it back.
-    */
     setMessages((items) =>
       items.filter((message) => message.id !== payload.clientMessageId),
     );
 
-    // Update conversation list card with latest message preview
     setConversations((prev) => prev.map((c) =>
       c.id !== conversation.id ? c : {
         ...c,
@@ -1668,16 +1299,6 @@ const MessagingManagementPage: React.FC = () => {
     ));
   }, [brandId, getContextId, refresh, surface, useThreadTransport]);
 
-  /**
-   * Put the message in the thread, then send it.
-   *
-   * `ComposeArea` used to await this whole function before clearing, so between
-   * pressing Enter and the server answering there was no evidence anything had
-   * happened: the text sat in the box, the thread was unchanged, and on a slow
-   * connection people press Enter again. The bubble now appears on the
-   * keystroke and reports its own state from the thread — sending, sent,
-   * delivered, read, or failed with a way to try again.
-   */
   const handleSend = useCallback(async (bodyText: string, attachmentFileIds: string[], replyToMessageId?: string) => {
     if (!activeConversation) return;
     const conversation = activeConversation;
@@ -1686,14 +1307,9 @@ const MessagingManagementPage: React.FC = () => {
       clientMessageId: nextClientMessageId(),
       attachmentFileIds,
       replyToMessageId,
-      // The reference travels with the message. The thread is one row among many
-      // in the recipient's inbox, so the message itself has to say what it is
-      // about — the same contract a Runway-composed message ships under.
       ...(activeOrderContext ?? {}),
     };
 
-    // Spent, whatever happens next: the draft keeps the reference, so a retry
-    // re-sends this same message with its card rather than arming a new one.
     if (activeOrderContext && referenceArrivalKey) setSpentReferenceKey(referenceArrivalKey);
 
     setMessages((items) => [
@@ -1708,7 +1324,6 @@ const MessagingManagementPage: React.FC = () => {
         bodyText: bodyText || null,
         createdAt: new Date().toISOString(),
         attachments: [],
-        // So the card is there on the keystroke, not one round trip later.
         metadataJson: activeOrderContext ?? null,
         quotedMessage: replyToMessage
           ? {
@@ -1726,7 +1341,6 @@ const MessagingManagementPage: React.FC = () => {
     await dispatchSend({ conversation, payload });
   }, [actorId, activeConversation, activeOrderContext, dispatchSend, referenceArrivalKey, replyToMessage, surface]);
 
-  /** Re-send a message that failed, from the bubble it failed in. */
   const handleRetryMessage = useCallback((messageId: string) => {
     const draft = failedDraftsRef.current.get(messageId);
     if (!draft) return;
@@ -1734,29 +1348,11 @@ const MessagingManagementPage: React.FC = () => {
     void dispatchSend(draft);
   }, [dispatchSend]);
 
-  /** Discard a message that never sent. Unreachable on a delivered message. */
   const handleDiscardMessage = useCallback((messageId: string) => {
     failedDraftsRef.current.delete(messageId);
     setMessages((items) => items.filter((message) => message.id !== messageId));
   }, []);
 
-  /**
-   * Open the design a message refers to, and be able to come back.
-   *
-   * `state.returnTo` carries the exact thread URL, so the design view's back
-   * affordance — the on-screen arrow, the Android hardware button, or a browser
-   * Back — lands the reader back in the conversation they were reading rather
-   * than at the top of a feed. Without it, following a reference costs you your
-   * place in the thread, which is why the reference was worth avoiding.
-   */
-  /**
-   * Open the product a message refers to, and be able to come back.
-   *
-   * Same contract as `handleOpenDesignContext` — `state.returnTo` carries the
-   * thread URL so following the reference does not cost the reader their place
-   * in the conversation. Products go straight to the product page; there is no
-   * in-place modal for them the way there is for designs.
-   */
   const handleOpenProductContext = useCallback(
     (productId: string) => {
       if (!productId) return;
@@ -1788,9 +1384,6 @@ const MessagingManagementPage: React.FC = () => {
       try {
         const raw = await getDesignDetail(designId);
         const item = toMarketItem((raw ?? {}) as Record<string, unknown>);
-        // A design that cannot be mapped to something the viewer can render is
-        // not worth opening an empty modal for — fall back to the full page,
-        // which has its own loading and error states.
         if (!item?.id) {
           routeToDesign();
           return;
@@ -1870,7 +1463,6 @@ const MessagingManagementPage: React.FC = () => {
     }
   }, [activeConversation, brandId, refresh, selectedOrder, surface]);
 
-  /* ---- Message grouping by date ---- */
   const groupedMessages = useMemo(() => {
     const groups: { date: string; msgs: ThreadMessage[] }[] = [];
     let lastDate = '';
@@ -1886,7 +1478,6 @@ const MessagingManagementPage: React.FC = () => {
     return groups;
   }, [messages]);
 
-  /* ---- Context badge color ---- */
   const contextDotColor = (ct: ConversationContext) => {
     switch (ct) {
       case 'DIRECT': return 'bg-emerald-500';
@@ -1896,35 +1487,10 @@ const MessagingManagementPage: React.FC = () => {
     }
   };
 
-  /* ================================================================ */
-  /*  RENDER                                                           */
-  /* ================================================================ */
 
   return (
-    /*
-      `dvh`, not `vh`.
-
-      On a mobile browser `100vh` is the viewport with the URL bar RETRACTED, so
-      while it is showing, the container is taller than what you can actually
-      see. The top slid under the header, the composer sat below the fold, and
-      because the page itself did not overflow there was nothing to scroll back
-      — exactly the "screen pushes itself up and won't come back" report. `dvh`
-      tracks the live viewport, and the fallback keeps older browsers on the old
-      behaviour rather than on nothing.
-    */
     <>
     <div
-      /*
-        Height comes from a CSS custom property with a `vh` fallback, not from
-        two competing Tailwind `h-` classes. Emitting both let the STYLESHEET's
-        order decide which won rather than the source's, so which unit applied
-        was an implementation detail of the build.
-
-        `dvh` matters because `100vh` on a mobile browser is the viewport with
-        the URL bar retracted — while it is showing, the container is taller than
-        what you can see, which pushed the header up and left the composer below
-        an unscrollable fold.
-      */
       ref={shellRef}
       style={{
         height: shellHeight
@@ -2033,23 +1599,6 @@ const MessagingManagementPage: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => selectConversation(item)}
-                  /*
-                    Unread has to LOOK unread.
-
-                    A read row and an unread row used to differ by
-                    `border-transparent` vs `border-transparent` — that is, by
-                    nothing at all except the weight of the name — so scanning
-                    the list for what needed answering meant reading every line.
-                    Messenger, Instagram DMs and WhatsApp all separate the two
-                    states with a filled surface plus a solid dot, and they carry
-                    the signal on THREE channels at once (surface, weight, dot)
-                    so it survives colour-blindness and a dimmed screen.
-
-                    Order matters: active beats unread beats read. A conversation
-                    you are looking at is by definition read, so the two never
-                    actually collide, but the ordering keeps it that way if the
-                    read receipt is slow.
-                  */
                   className={`group w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all mb-0.5 ${
                     isActive
                       ? 'bg-gradient-to-r from-purple-500/18 via-purple-500/10 to-transparent shadow-[0_4px_16px_rgba(168,85,247,0.18)] dark:shadow-[0_4px_20px_rgba(168,85,247,0.25)] font-semibold text-purple-700 dark:text-purple-300'
@@ -2126,8 +1675,6 @@ const MessagingManagementPage: React.FC = () => {
                           {item.unreadCount > 99 ? '99+' : item.unreadCount}
                         </span>
                       ) : item.hasUnread ? (
-                        /* Unread, but the server did not send a count — the dot
-                           is the honest form of "there is something here". */
                         <span
                           className="shrink-0 h-2 w-2 rounded-full bg-purple-600"
                           aria-label="Unread"

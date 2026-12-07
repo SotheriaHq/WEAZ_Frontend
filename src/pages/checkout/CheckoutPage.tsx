@@ -73,7 +73,6 @@ import {
 } from '@/pages/checkout/paymentFlow';
 import { AruIcon } from '@/components/icons/AruIcon';
 
-/* ─── Constants ─── */
 
 const NIGERIAN_STATES = [
   'Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno',
@@ -115,9 +114,7 @@ type InlinePaymentLaunchSession = {
   reference: string;
   gateway?: string;
   providerAccessCode?: string;
-  /** Issuer challenge URL, when the card needs 3-D Secure. */
   authorizationUrl?: string;
-  /** Gateway outcome — a saved-card charge can already be accepted or declined. */
   status?: string;
 };
 
@@ -172,7 +169,6 @@ const isPopupBlockedInlineError = (error: { message?: string } | null | undefine
   );
 };
 
-/* ─── Helpers ─── */
 
 function getShippingCost(state: string): number {
   return SHIPPING_RATES[state] ?? DEFAULT_SHIPPING;
@@ -268,8 +264,6 @@ function isActiveCardValidationSession(
   return Number.isFinite(expiry) && expiry > Date.now();
 }
 
-// Shared, stable back affordance (see components/ui/BackLink). Kept as a local
-// alias so the existing call sites below read unchanged.
 const CheckoutBackLink = BackLink;
 
 const CheckoutPanel: React.FC<{
@@ -303,18 +297,7 @@ interface CheckoutPageProps {
   onClose?: () => void;
 }
 
-/*
-  There is no promo code anywhere in checkout, by decision.
 
-  A notice explaining that promo codes are unavailable is still a promo code
-  feature: it puts the idea on the screen, gives the buyer something to go
-  looking for, and asks them to read a sentence about a thing that does not
-  exist. Nothing here applies a discount — `discountAmount` is a hard zero and
-  totals are the server's — so there is nothing to explain. When promo codes
-  ship, they ship as a field.
-*/
-
-/* ─── Component ─── */
 
 const CheckoutPage: React.FC<CheckoutPageProps> = ({
   embedded = false,
@@ -328,21 +311,10 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const user = useSelector((s: RootState) => s.user.profile);
   const submittingRef = useRef(false);
   const paymentInitIdempotencyKeyRef = useRef<string | null>(null);
-  /*
-    The card-validation session id rides in the initialize body, and the
-    idempotency interceptor hashes the WHOLE body. A retry that mints a fresh
-    validation session therefore changes the payload under a key that was never
-    reset — the server answers 409 "Idempotency-Key reuse with different request
-    payload" and the buyer is stuck. The session id cannot go in the reset
-    effect's deps (it is a local inside the submit handler), so the key is
-    rotated against the session it was minted for instead.
-  */
   const paymentInitIdempotencySessionRef = useRef<string | null>(null);
 
-  /* ── Step state ── */
   const [step, setStep] = useState<Step>('shipping');
 
-  /* ── Shipping form ── */
   const [address, setAddress] = useState<ShippingAddress>({
     firstName: user?.firstName ?? '',
     lastName: user?.lastName ?? '',
@@ -358,22 +330,9 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [savedAddresses, setSavedAddresses] = useState<SavedDeliveryAddress[]>([]);
   const [savedAddressesLoading, setSavedAddressesLoading] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
-  /**
-   * Whether the delivery form is on screen at all.
-   *
-   * A returning buyer already gave us this. Showing them nine prefilled fields
-   * asks them to re-read their own address and decide whether anything needs
-   * doing, on the step whose only real question is "send it to the usual
-   * place?" — so the saved cards answer it and the form stays folded until
-   * something actually needs typing.
-   *
-   * It opens on its own for the one person who has nothing saved (see the
-   * effect below), because for them the form IS the step.
-   */
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [openAddressMenuId, setOpenAddressMenuId] = useState<string | null>(null);
 
-  /* ── Payment state ── */
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentSelection>('PENDING_SELECTION');
   const [paymentState, setPaymentState] = useState(() =>
     createInitialPaymentState(user?.email ?? '', user?.phoneNumber ?? ''),
@@ -395,7 +354,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [cardValidationLoading, setCardValidationLoading] = useState(false);
   const [customCardEntryEnabled, setCustomCardEntryEnabled] = useState(false);
 
-  /* ── Submission state ── */
   const [submitting, setSubmitting] = useState(false);
   const [cartLoading, setCartLoading] = useState(!cart.items.length);
   const [customBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
@@ -495,7 +453,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     }
   }, []);
 
-  /* ── Fetch cart on mount if empty; redirect if still empty after fetch ── */
   useEffect(() => {
     if (!cart.items.length) {
       setCartLoading(true);
@@ -671,7 +628,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     };
   }, [user?.email, user?.id]);
 
-  /* ── Derived ── */
   const priceNoticeByItemId = useMemo(
     () => new Map(priceChangeNotices.map((n) => [n.itemId, n])),
     [priceChangeNotices],
@@ -705,8 +661,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const grandTotal = standardGrandTotal + customSubtotal;
   const brandGroups = useMemo(() => groupByBrand(cart.items), [cart.items]);
   const activePaymentData = paymentMethod === 'PENDING_SELECTION' ? null : paymentState[paymentMethod];
-  // With custom card entry enabled (SIT/test keys), new cards are collected on
-  // this page and follow the standard Review flow instead of the hosted CTA.
   const isHostedNewCardSelection =
     paymentMethod === 'PAYSTACK' &&
     activePaymentData?.channel === 'CARD' &&
@@ -775,7 +729,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     [currentAddressDraft],
   );
 
-  /* ── Validation ── */
   const validateShipping = useCallback((): boolean => {
     const errors: Partial<Record<keyof ShippingAddress, string>> = {};
     if (!address.firstName.trim()) errors.firstName = 'First name is required';
@@ -861,7 +814,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     [cardValidationSession],
   );
 
-  /* ── Step navigation ── */
   const goNext = useCallback(async () => {
     if (step === 'shipping') {
       if (!validateShipping()) return;
@@ -937,14 +889,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const goToStep = useCallback((target: Step) => {
     const targetIdx = STEPS.indexOf(target);
     const currentIdx = STEPS.indexOf(step);
-    // Only allow going back to already-completed steps
     if (targetIdx < currentIdx) {
       setStep(target);
       clearCheckoutProgress();
     }
   }, [clearCheckoutProgress, step]);
 
-  /* ── Address field updater ── */
   const updateField = useCallback(<K extends keyof ShippingAddress>(field: K, value: ShippingAddress[K]) => {
     setAddress((prev) => ({ ...prev, [field]: value }));
     setShippingErrors((prev) => {
@@ -974,8 +924,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       setEditingAddressId(nextAddresses[0].id);
     }
     setOpenAddressMenuId(null);
-    // Saving is the end of editing: fold the form away and let the card that
-    // now holds this address speak for it.
     setAddressFormOpen(false);
     toast.success(editingAddressId ? 'Shipping address updated.' : 'Shipping address saved.');
   }, [currentAddressDraft, editingAddressId, isCurrentAddressComplete, user?.id]);
@@ -998,7 +946,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     setAddressFormOpen(true);
   }, [address.firstName, address.lastName, address.phone, user?.firstName, user?.lastName, user?.phoneNumber]);
 
-  /** Edit the address that is currently selected, with its values already in. */
   const handleEditSelectedAddress = useCallback(() => {
     const selected =
       savedAddresses.find((entry) => entry.id === editingAddressId) ?? savedAddresses[0];
@@ -1006,7 +953,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     setAddressFormOpen(true);
   }, [applySavedAddress, editingAddressId, savedAddresses]);
 
-  /** Abandon an edit and go back to the saved list, reselecting what was chosen. */
   const handleCancelAddressForm = useCallback(() => {
     const selected =
       savedAddresses.find((entry) => entry.id === editingAddressId) ?? savedAddresses[0];
@@ -1014,13 +960,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     setAddressFormOpen(false);
   }, [applySavedAddress, editingAddressId, savedAddresses]);
 
-  /*
-    Nothing saved means there is nothing to choose between, and a collapsed
-    form would be a dead end — the buyer would have to find a button to reach
-    the only thing this step does. Opens on the empty case, and again if the
-    last saved address is deleted. Never forces itself CLOSED: that would yank
-    the form away from someone mid-edit.
-  */
   useEffect(() => {
     if (savedAddressesLoading) return;
     if (savedAddresses.length === 0) setAddressFormOpen(true);
@@ -1085,13 +1024,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       return;
     }
 
-    /*
-      Nothing left for the buyer to do. A saved card is charged server-side and
-      comes back accepted with no access code and no challenge URL, so there is
-      no window to open — the return page polls the reference every 10s and
-      resolves it. Demanding an inline session here is what made saved-card
-      checkout fail after the card had already been charged.
-    */
     if (plan.kind === 'CONFIRM' || plan.kind === 'SETTLED') {
       clearCheckoutProgress();
       navigate(returnPath);
@@ -1101,13 +1033,10 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     if (plan.kind === 'REDIRECT') {
       setCheckoutProgressStage('OPENING_SECURE_WINDOW');
       setCheckoutProgressMessage('Opening secure card verification...');
-      // The issuer challenge is hosted by the gateway; the callback URL brings
-      // the buyer back to the return page.
       window.location.assign(plan.url);
       return;
     }
 
-    // Only an inline popup can be retried, so only this branch arms that UI.
     setPendingInlineSession(paymentInit);
     setCheckoutProgressStage('OPENING_SECURE_WINDOW');
     setCheckoutProgressMessage(
@@ -1220,7 +1149,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     }
   }, [launchInitializedPayment, pendingInlineSession]);
 
-  /* ── Place order flow ── */
   const handlePlaceOrder = useCallback(async () => {
     if (submittingRef.current) return;
     submittingRef.current = true;
@@ -1324,8 +1252,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         toast.error(getBlockedCustomBagMessage(unifiedPaymentInit.blockedLines!.length));
       }
 
-      // The launch stage is set per outcome inside launchInitializedPayment —
-      // not every initialized payment opens a window.
       await launchInitializedPayment(unifiedPaymentInit);
       return;
     } catch (error: any) {
@@ -1355,7 +1281,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     user?.id,
   ]);
 
-  /* ─── Step Indicator ─── */
   const stepIdx = STEPS.indexOf(step);
   const shellClassName = embedded
     ? 'wiez-shell-bg min-h-full'

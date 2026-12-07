@@ -70,15 +70,6 @@ export type DesignViewModalProps = {
   item: MarketItem | null;
   onClose: () => void;
   onCommentCountChange?: (newCount: number) => void;
-  /**
-   * Where closing goes, in one word, when it is not "away".
-   *
-   * Opened over a grid, this is a dismiss and × is right. Opened as a ROUTE —
-   * from a clip, a notification, a shared link — closing navigates somewhere,
-   * and × tells the reader their content is being thrown away rather than that
-   * they are going back to their clips. Pass the destination's name and the chip
-   * becomes a back arrow labelled with it.
-   */
   backLabel?: string | null;
 };
 
@@ -89,25 +80,10 @@ type ModalMedia = {
   fileId?: string | null;
 };
 
-/**
- * Metadata-panel action tiles.
- *
- * `h-14` is fixed on purpose: the tiles hold their box while their labels change
- * ("Save"→"Saved", "Bag It"→"Loading"), so the grid never reflows and the panel
- * never jumps under the cursor mid-interaction.
- */
 const ACTION_TILE_CLASS =
   'neu-pressed-button flex h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center transition-colors';
 const ACTION_TILE_NEUTRAL_CLASS =
   'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/[0.08] dark:text-slate-200 dark:hover:bg-white/[0.14]';
-/**
- * A toggle that is ON is FILLED. The glyph never changes.
- *
- * The clip control used to swap its emoji between two silhouettes, so the shape
- * the eye tracks moved on every press and the shopper had to know both symbols
- * to read one state. The mark now says what the button does and the fill says
- * whether it is on — the same grammar as every other toggle here.
- */
 const ACTION_TILE_ACTIVE_CLASS =
   'bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400';
 const ACTION_TILE_LABEL_CLASS = 'w-full truncate text-[9px] font-bold leading-none';
@@ -144,11 +120,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const isMobile = useSelector(selectIsMobile);
   const currentUserId = authProfile?.id;
   const dialogRef = React.useRef<HTMLDivElement>(null);
-  // Mobile modal keeps a compact, image-first view: brand/price/actions are
-  // always visible and the heavier metadata (description, tags, comments)
-  // collapses. Starts collapsed so the design dominates.
   const [mobileDetailsOpen, setMobileDetailsOpen] = React.useState(false);
-  // Swipe up/down on the meta header expands/collapses the details section.
   const metaSwipeStartYRef = React.useRef<number | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -175,10 +147,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     enabled: Boolean(open && activeMediaId && isAuth),
   });
 
-  // Every image in this creation already had its display URL resolved once by
-  // loadAllDesignMedia. Warm the browser cache + decode for ALL of them up front
-  // so flipping left/right is instant and swiping back never re-downloads an
-  // already-viewed image (fixes the "swipe stalls / repeated per-image calls").
   const mediaPreloadUrls = React.useMemo(
     () => mediaItems.map((m) => m.url),
     [mediaItems],
@@ -199,19 +167,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const isOwnBrandContent = ownsDesignBrand(authProfile, item?.brandId);
   const canMessageBrand = Boolean(brandId) && !isOwnBrandContent;
 
-  /*
-    Message the brand, from the thing you are looking at.
-
-    The viewer had Bag It, Clip, Share, Report and Store and no way to ask the
-    maker a question — the one action a shopper most wants on a piece that is
-    made to order. The grid card underneath it has had a composer all along, so
-    opening a design to look at it properly REMOVED the ability to talk to whom
-    made it.
-
-    Send and stay, exactly as the card does: the message is delivered and the
-    reply lands in the inbox, so navigating to the thread would only cost the
-    reader the design they were looking at.
-  */
   const handleSendBrandMessage = React.useCallback(async () => {
     if (!isAuth) {
       toast.info('Please sign in to message this brand.');
@@ -257,9 +212,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     onEscape: onClose,
   });
 
-  // On mobile, the back gesture must close this overlay in place rather than
-  // popping the underlying route (which used to dump the user into their
-  // catalog when a design was opened from the Runway).
 
   React.useEffect(() => {
     if (!open || !itemId) return;
@@ -272,7 +224,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       url: itemMediaUrl || '',
     };
 
-    // Avoid setting identical media state repeatedly when parent re-renders the same item object.
     setMediaItems((current) => {
       const existing = current[0];
       if (
@@ -307,26 +258,11 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
             const rawType = String(m?.mediaType ?? file?.mimeType ?? '').toUpperCase();
             const mediaType: 'POST_IMAGE' | 'POST_VIDEO' = rawType.includes('VIDEO') ? 'POST_VIDEO' : 'POST_IMAGE';
             const fileId = typeof file?.id === 'string' ? file.id : null;
-            // Don't seed raw S3 URLs when fileId exists — they bypass API URL resolution at line 171
             const url = fileId ? '' : String(file?.s3Url ?? file?.url ?? '');
             return { id: mediaId, type: mediaType, url, fileId };
           })
           .filter((m: ModalMedia | null): m is ModalMedia => Boolean(m));
 
-        /*
-          Show the frames NOW, resolve their URLs after.
-
-          This used to `await Promise.all(...)` before calling `setMediaItems`,
-          so every angle waited on the slowest signed-URL request. On a phone
-          on 3G that is the whole carousel held hostage: the counter said
-          "1 / 5" only once the last request landed, and any request that
-          failed left its frame permanently blank — there was no second
-          attempt, because hydration ran once per open.
-
-          Seeding first means the carousel is navigable immediately; each frame
-          fills in as its URL arrives, and `resolveActiveMediaUrl` below picks
-          up whatever this pass could not get.
-        */
         if (!mounted) return;
         if (parsed.length > 0) {
           setMediaItems(parsed);
@@ -414,7 +350,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
         setCustomConfigurationId(activeConfiguration?.id ?? null);
       } catch {
         if (!mounted) return;
-        // 404 is expected for designs without completed custom-order setup.
         setCustomConfigurationId(null);
       } finally {
         if (mounted) {
@@ -439,7 +374,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     onCommentCountChangeRef.current?.(commentCount);
   }, [commentCount, open]);
 
-  // Fresh open (or navigating to a new item) starts the mobile drawer collapsed.
   React.useEffect(() => {
     if (open) setMobileDetailsOpen(false);
   }, [open, itemId]);
@@ -473,16 +407,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     void ensureStatus(brandId);
   }, [brandId, canPatchBrand, ensureStatus, open]);
 
-  /*
-    Whatever the opening pass could not resolve, resolve when it is looked at.
-
-    A frame whose signed URL failed - a 3G timeout, or a private file an
-    anonymous shopper cannot sign for - used to stay blank for the life of the
-    modal, because hydration ran once. Swiping onto it showed a skeleton and
-    nothing ever changed that. Resolving on demand means the second look works
-    even when the first pass did not, and costs one request only for frames
-    that are actually reached.
-  */
   React.useEffect(() => {
     if (!open) return;
 
@@ -523,26 +447,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     [mediaItems.length],
   );
 
-  /*
-    Left and right walk the images.
-
-    A viewer that shows "1 / 5" and answers nothing when you press the key that
-    obviously means "next" reads as broken, and it is the one input a person on
-    a keyboard reaches for first.
-
-    Bound to the window rather than to the dialog because focus after opening
-    sits wherever the trigger left it, and a handler on a container only fires
-    once something inside it is focused — which is exactly the case where the
-    keys appeared dead.
-
-    A text field keeps its own arrows: moving the caret in the comment box must
-    not flip the image out from under what is being written about.
-
-    These two sit ABOVE the `!open` return with every other hook. Below it they
-    ran only while the modal was open, so opening it rendered two hooks more
-    than the closed render had — React #310, which is the crash this file
-    shipped with for one commit.
-  */
   React.useEffect(() => {
     if (!open || mediaItems.length < 2) return;
 
@@ -668,20 +572,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     }
   };
 
-  /*
-    Clipping goes through the one writer, like every other surface.
-
-    This used to call `/saved` itself and write ONLY
-    `queryKeys.saved.status(...)` — the per-target flag. So the control here
-    flipped and the toast fired, but the shopper's Clips tab was never told
-    anything had changed: they clipped a design in the viewer, walked to their
-    profile, and the tab showed the list it had cached before the clip.
-
-    `useClipTarget` writes the flag AND invalidates `saved.me`. The query
-    client's `refetchOnMount` returns 'always' for an invalidated query
-    (`query/queryClient.ts`), which is precisely what makes the tab correct on
-    arrival even when the shopper reroutes the instant they clip.
-  */
   const handleToggleSave = async () => {
     if (isOwnBrandContent) {
       toast.info(CLIP_OWN_CONTENT_TOAST);
@@ -718,7 +608,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const showMediaNav = mediaItems.length > 1;
   const isVideoMedia = activeMedia?.type === 'POST_VIDEO';
 
-  // Shared bag-button semantics (identical on desktop + mobile).
   const bagDisabled =
     openingCustomComposer ||
     resolvingCustomConfiguration ||
@@ -742,8 +631,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
         ? 'disabled'
         : 'not_bagged';
 
-  // Custom-order composer overlay — shared between the desktop and mobile
-  // layouts so the composer logic lives in exactly one place.
   const customComposerOverlay =
     customComposerOpen && customConfigurationId ? (
       <OverlayPortal>
@@ -775,19 +662,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       </OverlayPortal>
     ) : null;
 
-  // ------------------------------------------------------------------
-  // MOBILE: keep a true MODAL (open/close, backdrop). ASPECT-AWARE layout:
-  // the media region is sized by the image's natural aspect ratio and
-  // SHRINKS (object-contain — never cropped, never pushed down) so the
-  // metadata always sits BELOW the image, never covering it while
-  // collapsed. Vertical and horizontal images are both fully visible.
-  // Tap the image (outside controls) closes the modal. Back gesture
-  // closes the overlay in place via useOverlayBackClose.
-  // ------------------------------------------------------------------
   if (isMobile) {
     const mobileActionBtn =
       'neu-pressed-button inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200';
-    // Clipped is the same pill, filled — see ACTION_TILE_ACTIVE_CLASS.
     const mobileActionBtnActive =
       'chip-inset inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-white transition bg-indigo-600 dark:bg-indigo-500';
 
@@ -829,7 +706,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
             <div
               className="relative min-h-0 flex-auto"
               onClick={(e) => {
-                // Tap image background closes; ignore interactive controls.
                 const t = e.target as HTMLElement | null;
                 if (t?.closest('button, a, input, textarea, video')) {
                   return;

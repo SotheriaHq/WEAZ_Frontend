@@ -1,14 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { apiClient } from '@/api/httpClient';
 
-/**
- * The currency a shopper reads prices in. Display only: everything is priced,
- * charged and settled in Naira, and other currencies are estimates.
- *
- * Chosen in this order: the shopper's own choice (kept on this device), their
- * country (Cloudflare's edge country from `/api/location`, never stored), then
- * Naira. A country with several currencies asks instead of guessing.
- */
 export const BASE_CURRENCY = 'NGN';
 export const AUTO_CURRENCY = 'AUTO';
 const PREFERENCE_KEY = 'wiez.displayCurrency.v1';
@@ -28,7 +20,6 @@ export type DisplayRates = {
 };
 
 export type DisplayCurrencyState = {
-  /** `AUTO`, or the ISO code the shopper picked. */
   preference: string;
   data: DisplayRates | null;
   loadedAt: number;
@@ -67,7 +58,6 @@ export const subscribeDisplayCurrency = (listener: () => void) => {
 
 let countryHint: Promise<string | null> | null = null;
 
-/** The visitor's country as Cloudflare sees it; nothing is stored. */
 const loadCountryHint = (): Promise<string | null> => {
   if (!countryHint) {
     countryHint = fetch('/api/location', {
@@ -86,7 +76,6 @@ const loadCountryHint = (): Promise<string | null> => {
 
 let loading: Promise<void> | null = null;
 
-/** Loads rates once an hour, or after the preference changes. Never throws. */
 export const ensureDisplayCurrency = (force = false): Promise<void> => {
   if (!force && state.data && Date.now() - state.loadedAt < REFRESH_MS) return Promise.resolve();
   if (loading && !force) return loading;
@@ -101,7 +90,6 @@ export const ensureDisplayCurrency = (force = false): Promise<void> => {
         },
       });
       const data = (response?.data?.data ?? response?.data) as DisplayRates | undefined;
-      // A newer choice made while this loaded wins.
       if (data && isCurrencyCode(data.displayCurrency) && state.preference === preference) {
         publish({ ...state, data, loadedAt: Date.now() });
       }
@@ -126,7 +114,6 @@ export const setDisplayCurrencyPreference = (preference: string) => {
   return ensureDisplayCurrency(true);
 };
 
-/** The shopper's currency, or null when it is Naira or rates are unavailable. */
 export const foreignDisplayCurrency = (current: DisplayCurrencyState): string | null => {
   const display = current.data?.displayCurrency;
   if (!display || display === BASE_CURRENCY || !current.data?.rates[display]) return null;
@@ -145,7 +132,6 @@ export const formatMoneyAmount = (amount: number, currency: string): string => {
   }
 };
 
-/** "£27.53" for a Naira amount, or null when no estimate should be shown. */
 export const estimateInDisplayCurrency = (
   current: DisplayCurrencyState,
   amount: number | null | undefined,

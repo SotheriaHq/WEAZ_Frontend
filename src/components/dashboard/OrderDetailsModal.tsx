@@ -154,7 +154,6 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     }
   }, [isOpen, orderId, brandId, fetchOrderDetails]);
 
-  // Scroll Locking
   useEffect(() => {
     if (isOpen) {
       const originalBodyOverflow = document.body.style.overflow;

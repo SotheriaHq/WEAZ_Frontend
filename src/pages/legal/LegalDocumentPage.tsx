@@ -8,44 +8,9 @@ import { openConsentSettings } from '@/privacy/consent';
 
 import { LEGAL_PAGE_BY_SLUG } from './legalDocuments';
 
-/**
- * One legal document, set as a document.
- *
- * ## What was wrong
- *
- * Two things, and only one of them was styling.
- *
- * 1. **No GFM plugin.** `react-markdown` parses CommonMark, which has no
- *    tables. The `table`/`th`/`td` overrides below existed and had never once
- *    been reached: every pipe table in these documents rendered as a paragraph
- *    of `|` characters. That is why the source had taken to DRAWING its tables
- *    with box characters inside fenced blocks — and a fenced block is a code
- *    block, so the renderer did the only thing it could and gave a schedule of
- *    retention periods a black terminal panel in a monospace face. The tables
- *    are real tables now (see `docs/legal/user-facing/`) and `remarkGfm` is
- *    what makes them parse.
- *
- * 2. **Nothing to navigate with.** The privacy policy is thirty thousand
- *    characters and cites its own clauses — "as per §11.1" — with no way to
- *    reach one. The contents rail is the fix, and it is built from the H2s the
- *    document already has rather than a second list that can drift.
- *
- * ## The rules the styling follows
- *
- * Rules, not boxes. A cell grid draws three lines to separate two rows; one
- * hairline does it, and the columns then line up down the page because nothing
- * else is competing for the eye. Same reason the contents rail is a list with
- * an active mark rather than a panel of buttons.
- *
- * Nothing here observes the scroll. A reading position that re-renders the page
- * as it passes each heading is how a long document starts to shudder under the
- * finger; anchors do the whole job with no listener at all.
- */
 
-/** The body measure. Legal prose is read in long runs, not scanned. */
 const MEASURE = 'max-w-[72ch]';
 
-/** Hairline, at the one opacity every rule on this page uses. */
 const RULE = 'border-black/[0.08] dark:border-white/[0.08]';
 
 const toText = (node: React.ReactNode): string => {
@@ -58,12 +23,6 @@ const toText = (node: React.ReactNode): string => {
   return '';
 };
 
-/**
- * "## 11. Retention and Deletion Schedules" -> "11-retention-and-deletion-schedules".
- *
- * The section number is kept in the slug deliberately: these documents cite
- * each other by number, so a URL that carries it can be pasted into a dispute.
- */
 const slugify = (text: string): string =>
   text
     .toLowerCase()
@@ -72,10 +31,6 @@ const slugify = (text: string): string =>
 
 type Section = { id: string; label: string };
 
-/**
- * The H2s, in order. Read off the markdown rather than off the DOM, so the
- * rail is right on the first paint and never moves afterwards.
- */
 const readSections = (markdown: string): Section[] => {
   const found: Section[] = [];
   for (const line of markdown.split('\n')) {
@@ -87,7 +42,6 @@ const readSections = (markdown: string): Section[] => {
   return found;
 };
 
-/** Anchored, and offset so a jump does not land under the app's header. */
 const heading = (level: 2 | 3 | 4, className: string) =>
   function Heading({ children }: { children?: React.ReactNode }) {
     const Tag = `h${level}` as 'h2' | 'h3' | 'h4';
@@ -111,7 +65,6 @@ export default function LegalDocumentPage() {
   const components = useMemo(
     () => ({
       h1: ({ children }: { children?: React.ReactNode }) => (
-        // The document's own H1 repeats the title in the page header above it.
         <span className="sr-only">{children}</span>
       ),
       h2: heading(
@@ -149,12 +102,6 @@ export default function LegalDocumentPage() {
           {children}
         </blockquote>
       ),
-      /*
-        Rules between rows, and nothing else. A bordered cell grid puts a line
-        on all four sides of every cell, so a six-row schedule draws about
-        forty lines to convey five separations, and the content stops being the
-        loudest thing in it.
-      */
       table: ({ children }: { children?: React.ReactNode }) => (
         <div
           className={`mt-6 overflow-x-auto rounded-2xl border ${RULE} bg-[color:var(--surface-primary)]`}
@@ -183,12 +130,6 @@ export default function LegalDocumentPage() {
         </td>
       ),
       hr: () => <hr className={`mt-10 border-t ${RULE}`} />,
-      /*
-        A quiet panel, never a terminal. Nothing in these documents is code —
-        the last fenced blocks were tables and flow charts, and they are now a
-        table and an ordered list — but a policy could one day quote a payload,
-        and when it does it should look like a quotation.
-      */
       pre: ({ children }: { children?: React.ReactNode }) => (
         <pre
           className={`mt-5 overflow-x-auto rounded-2xl border ${RULE} bg-black/[0.02] p-4 text-[0.8125rem] leading-relaxed text-[color:var(--text-secondary)] dark:bg-white/[0.03]`}

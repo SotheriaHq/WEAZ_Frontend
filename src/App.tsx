@@ -5,7 +5,6 @@ import { SubscriptionNotice } from '@/components/custom-orders/SubscriptionNotic
 import React, { Suspense, useEffect, lazy, useRef, useState } from 'react';
 import { createBrowserRouter, RouterProvider, Outlet, Navigate, useParams, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
-// Removed separate BrandPublic visitor page; unified profile view handles both owner & visitor modes
 import ProtectedRoute, { RequireAuthenticated } from './components/ProtectedRoute';
 import GuestRoute from './components/GuestRoute';
 import { AuthProvider } from './context/AuthContext';
@@ -73,8 +72,6 @@ const GlobalModalRouter = lazy(() =>
     default: module.GlobalModalRouter,
   })),
 );
-// The server-composed Market is the only Market (owner, 30 Nov 2026: "Switch
-// both on by default. I dont think we should allow any use the old endpoints").
 const loadMarketHome = () => import('./pages/MarketComposedPage');
 const MarketHome = lazy(loadMarketHome);
 const MarketSectionPage = lazy(() => import('./pages/MarketSectionComposedPage'));
@@ -112,7 +109,6 @@ const AruIconGalleryPage = import.meta.env.DEV
   ? lazy(() => import('./pages/dev/AruIconGalleryPage'))
   : null;
 
-// Admin pages — lazy loaded for code splitting
 const AdminScaffold = lazy(() => import('./components/admin/AdminScaffold'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
@@ -142,7 +138,6 @@ const AdminCustomOrdersPage = lazy(() => import('./pages/admin/AdminCustomOrders
 const AdminCustomOrderDetailPage = lazy(() => import('./pages/admin/AdminCustomOrderDetailPage'));
 const AdminMessagingPage = lazy(() => import('./pages/admin/AdminMessagingPage'));
 
-// Password reset pages — lazy loaded
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const EmailVerifyPage = lazy(() => import('./pages/EmailVerify'));
@@ -151,8 +146,6 @@ const LegalIndexPage = lazy(() => import('./pages/legal/LegalIndexPage'));
 const LegalDocumentPage = lazy(() => import('./pages/legal/LegalDocumentPage'));
 
 const AppRouteFallback: React.FC = () => (
-  /* Route chunk fallback that stays inside content flow instead of rendering
-     a global full-screen overlay over navigation/chrome. */
   <div className="px-4 pb-8 pt-20 sm:px-6 lg:px-8">
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="h-10 w-44 animate-pulse rounded-full bg-gray-200/90 dark:bg-gray-800/85" />
@@ -189,8 +182,6 @@ const StudioRouteFallback: React.FC = () => {
 
 const noopStudioSelect = () => {};
 
-// Studio opens for any brand account, store or not: store setup lives inside
-// Studio, and RequireStoreSetup sends a brand without a store there.
 const StudioProtected: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <StudioHandoffGate>
     <RequireBrand access="brand">{children}</RequireBrand>
@@ -261,18 +252,6 @@ const RequireAdminPermission: React.FC<{
   return <Navigate to="/admin" replace />;
 };
 
-/**
- * Root layout component that wraps all routes
- * Contains global overlays like CartDrawer and WishlistDrawer
- * that need Router context (useNavigate)
- */
-/**
- * Applies a detected new deploy (see utils/buildVersionGuard) on the next
- * route navigation — a full document reload picks up the fresh build before
- * the user can hit a dead lazy chunk. Never fires mid-screen, and waits for any
- * running upload: its job lives in memory, so a reload would lose it. The next
- * navigation after the upload finishes picks the new build up.
- */
 const BuildVersionReload: React.FC<{ pathname: string }> = ({ pathname }) => {
   const lastPathRef = React.useRef(pathname);
   useEffect(() => {
@@ -326,22 +305,7 @@ const RootLayout: React.FC = () => {
   const embeddedSurface = useEmbeddedSurface();
   const isEmbeddedMobile = embeddedSurface === 'mobile-app';
 
-  // The ONE notification bootstrap for the whole app.
-  //
-  // This used to live in `Layout` (labelled "mount global notifications
-  // bootstrap once") and again in `AdminScaffold` — but `StudioScaffold` does
-  // not render `Layout`, it composes `Navbar`/`Sidebar` directly. So for the
-  // entire time a brand was inside /studio/* there was NO socket subscription,
-  // no unread fetch and no polling fallback: an admin could request changes on
-  // a product and the brand sat in Studio seeing nothing, with the bell badge
-  // frozen at whatever it was when they entered (0 on a direct load).
-  //
-  // Mounting it at the root instead of per-shell is what makes "every
-  // authenticated surface receives notifications" true by construction rather
-  // than by remembering to add a line to each new shell.
   useNotificationsBootstrap();
-  // Lets the native Studio dock switch sections with a client-side route change
-  // instead of `location.assign` (a full document reload). See the hook.
   useStudioNativeNavBridge();
   const [showRouteIntentProgress, setShowRouteIntentProgress] = useState(false);
   const routeIntentTimeoutRef = useRef<number | null>(null);
@@ -495,8 +459,6 @@ const LegacyProfileDesignEditRedirect: React.FC = () => {
   );
 };
 
-// Every tab here is account data, so a guest would only see failing requests.
-// Guests change cookie choices from the sign-in and sign-up pages.
 const accountSettingsRoutes = [
   { path: 'verification/applicant/:brandId', element: <RequireAuthenticated><InvitedIdentityCheck/></RequireAuthenticated> },
   { path: 'settings', element: <RequireAuthenticated><SettingsHome /></RequireAuthenticated> },
@@ -538,11 +500,6 @@ const LegacyBuyerCustomOrdersRedirect: React.FC = () => {
   return <Navigate to="/profile?tab=orders" replace />;
 };
 
-/**
- * An extension notification deep-links to the REQUEST, not just the order, so
- * the shopper arrives looking at the decision. The request id is carried into
- * the profile panel, which scrolls it into view.
- */
 const BuyerExtensionRequestRedirect: React.FC = () => {
   const { orderId, requestId } = useParams<{
     orderId?: string;
@@ -578,7 +535,6 @@ const profileChildren = [
 
 const router = createBrowserRouter([
   {
-    // Root wrapper that provides Router context to global drawers
     element: <RootLayout />,
     errorElement: withRouteFallback(<ErrorPage />),
     children: [
@@ -586,12 +542,9 @@ const router = createBrowserRouter([
         path: '/',
         element: <Layout />,
         children: [
-          // Runway = design feed UI (backend Design). Market = commerce discover.
           { index: true, element: withRouteFallback(<Runway mode="designs" />) },
           { path: 'runway', element: withRouteFallback(<Runway mode="designs" />) },
-          // MARKET (commerce discover) is the primary Market surface.
           { path: 'market', element: withRouteFallback(<MarketHome />) },
-          // Legacy alias kept so old /market-place links still open Market.
           { path: 'market-place', element: <Navigate to="/market" replace /> },
           { path: 'market/sections/:sectionKey', element: withRouteFallback(<MarketSectionPage />) },
           { path: 'search', element: withRouteFallback(<SearchResultsPage />) },
@@ -921,9 +874,6 @@ const router = createBrowserRouter([
           { path: '/bag/payment-return', element: <Layout><PaymentReturnPage /></Layout> },
           { path: '/bag/confirmation', element: <Layout><OrderConfirmation /></Layout> },
           { path: '/orders', element: <Layout><MyOrders /></Layout> },
-          // Declared in seoPaths.ts long before it existed. Until now the bell
-          // dropdown was the only way to read a notification, and it is hidden
-          // below 640px — so this is the reachable surface on a phone.
           { path: '/notifications', element: <Layout>{withRouteFallback(<NotificationsPage />)}</Layout> },
           { path: '/account/reviews', element: <Layout><MyReviewsPage /></Layout> },
           { path: '/messages', element: <Layout><MessagingManagementPage /></Layout> },
@@ -963,22 +913,18 @@ const router = createBrowserRouter([
         element: <LegacyStoreRedirect />,
       },
       {
-        // Legacy store essentials route (moved into Studio)
         path: '/store/essentials',
         element: <Navigate to="/studio/store/essentials" replace />,
       },
       {
-        // Legacy store wizard route (moved into Studio)
         path: '/store/create',
         element: <Navigate to="/studio/store/setup" replace />,
       },
       {
-        // Legacy owner's store view (moved into Studio)
         path: '/store/my',
         element: <Navigate to="/studio/store" replace />,
       },
       {
-        // Redirect /store/dashboard to Studio shop
         path: '/store/dashboard',
         element: <Navigate to="/studio/store" replace />,
       },
@@ -1012,7 +958,6 @@ const router = createBrowserRouter([
           </RequireAdmin>
         ),
       },
-      // ── Admin Console (lazy-loaded, guarded) ──
       {
         path: '/admin',
         element: (
@@ -1028,7 +973,6 @@ const router = createBrowserRouter([
           { path: 'custom-orders/:orderId', element: <RequireAdminPermission permission="MODERATION_READ"><AdminCustomOrderDetailPage /></RequireAdminPermission> },
           { path: 'users', element: <RequireAdminPermission permission={['USERS_READ', 'BRANDS_READ', 'BRANDS_VERIFY']}><AdminUsersPage /></RequireAdminPermission> },
           { path: 'security/mfa-recovery', element: <RequireAdminPermission permission="USERS_MFA_RECOVER">{withRouteFallback(<AdminMfaRecoveryPage />)}</RequireAdminPermission> },
-          // Brands + Verification are now tabs inside the unified Users console.
           { path: 'brands', element: <Navigate to="/admin/users?tab=brands" replace /> },
           { path: 'verification', element: <Navigate to="/admin/users?tab=in-review" replace /> },
           { path: 'brands/:id/verification-review', element: <RequireAdminPermission permission="BRANDS_VERIFY"><AdminBrandVerificationReviewPage /></RequireAdminPermission> },
@@ -1039,9 +983,6 @@ const router = createBrowserRouter([
           { path: 'taxonomy', element: <RequireAdminPermission permission="TAXONOMY_READ"><AdminTaxonomyPage /></RequireAdminPermission> },
           { path: 'tags', element: <RequireAdminPermission permission="TAGS_READ"><AdminTagsPage /></RequireAdminPermission> },
           {
-            /* The visit queue. Behind its OWN permission, not `brands.verify`
-               — the point of the agent role is an account that can do this and
-               nothing else in the brand console. */
             path: 'verification/visits',
             element: (
               <RequireAdminPermission permission="VERIFICATION_PHYSICAL_READ">
@@ -1076,7 +1017,6 @@ const router = createBrowserRouter([
           { path: 'settings/sla', element: <RequireAdminPermission superAdminOnly permission={['SYSTEM_SLA_READ', 'SYSTEM_FEATURE_FLAGS_WRITE', 'SYSTEM_SETTINGS_WRITE']}><AdminSettingsPage /></RequireAdminPermission> },
         ],
       },
-      // Catch-all 404 route - must be last
       {
         path: '*',
         element: withRouteFallback(<NotFound />),
@@ -1085,22 +1025,11 @@ const router = createBrowserRouter([
   },
 ]);
 
-/**
- * Idle-time warmup of the route chunks reachable from the persistent chrome
- * (navbar search emoji, bottom dock). React Router v7 wraps navigations in
- * startTransition, and a suspending React.lazy chunk inside a transition
- * keeps the OLD screen on screen (no Suspense fallback) until the chunk
- * finishes downloading — on cold mobile caches that reads as a 10-20s dead
- * tap. Warming these chunks makes those navigations instant. Vite dedupes
- * the dynamic imports against the lazy() declarations above.
- */
 const HotRouteChunkPrefetch: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType ?? '')) return;
-    // First paint owns the network and CPU. Warm one route at a time only
-    // after page load; an idle deadline must never force work onto a busy boot.
     const routes = [
       () => import('./pages/SearchResultsPage'),
       loadMarketHome,
@@ -1135,10 +1064,6 @@ const HotRouteChunkPrefetch: React.FC = () => {
   return null;
 };
 
-/**
- * Pulls a fresh auth profile when an admin approves/rejects this brand's
- * verification, so the verified badge and studio state flip without a reload.
- */
 const VerificationStateSync: React.FC = () => {
   useVerificationStateSync();
   return null;

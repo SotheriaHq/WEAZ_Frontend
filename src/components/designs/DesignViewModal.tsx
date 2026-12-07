@@ -9,7 +9,6 @@ const DesignViewModalContent = lazy(() => import('./DesignViewModalContent'));
 
 export default function DesignViewModal(props: DesignViewModalProps) {
   const isMobile = useSelector(selectIsMobile);
-  // Arm Back immediately, including while the viewer chunk is downloading.
   useOverlayBackClose(props.open, props.onClose, isMobile);
   return <DeferredOverlay open={props.open}><DesignViewModalContent {...props} /></DeferredOverlay>;
 }

@@ -48,13 +48,6 @@ export function isCachedQueryFresh(
   policy: CachePolicy = cachePolicies.defaultQuery,
   client: QueryClient = defaultQueryClient,
 ) {
-  // An invalidated entry is never fresh, whatever its age. invalidateQueries
-  // sets state.isInvalidated but leaves dataUpdatedAt untouched, so an age-only
-  // check reported "fresh" for data we had explicitly declared stale — making
-  // every invalidation through this layer a no-op until the TTL elapsed,
-  // including its own invalidateCache/invalidateByPrefix, which pass
-  // refetchType: 'none' precisely because they rely on this check to force the
-  // revalidation on the next read. Mirrors threadly-mobile/src/cache/cachedQuery.ts.
   const state = client.getQueryState(key);
   if (!state || state.isInvalidated) return false;
   const ageMs = getCachedQueryAgeMs(key, client);
@@ -313,8 +306,6 @@ export function useCachedQuery<T>({
     };
   }, [cancelOnUnmount, client, enabled, forceRefresh, policy, stableKey]);
 
-  // Optimistic local mutation that also writes through to the query cache so
-  // sibling readers and later revalidations start from the updated value.
   const mutate = useCallback(
     (updater: T | ((current: T | undefined) => T)) => {
       const next =

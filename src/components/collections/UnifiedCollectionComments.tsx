@@ -36,9 +36,7 @@ const UnifiedCollectionComments: React.FC<Props> = ({ collectionId, onCommentAdd
   React.useEffect(() => { busyRef.current = busy; }, [busy]);
   React.useEffect(() => { cursorRef.current = cursor; }, [cursor]);
   
-  // 🔧 FIX #3: Add state for reply functionality
   const me = React.useMemo(() => {
-    // Get current user from Redux store if available
     try {
       const state = (window as any).__REDUX_STATE__ || {};
       return state.user?.profile || null;
@@ -76,7 +74,6 @@ const UnifiedCollectionComments: React.FC<Props> = ({ collectionId, onCommentAdd
     void load(true);
   }, [collectionId, load]);
 
-  // Scroll to highlighted comment when items load
   React.useEffect(() => {
     if (highlightCommentId && items.length > 0) {
       const el = document.getElementById(`comment-${highlightCommentId}`);
@@ -90,7 +87,6 @@ const UnifiedCollectionComments: React.FC<Props> = ({ collectionId, onCommentAdd
     }
   }, [highlightCommentId, items]);
 
-  // Click outside handler for emoji picker
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target as Node)) {
@@ -200,7 +196,6 @@ const UnifiedCollectionComments: React.FC<Props> = ({ collectionId, onCommentAdd
                   onThread={handleThread} 
                   onDelete={handleDelete} 
                   onReply={(parentId) => {
-                    // Auto-expand replies when user clicks Reply
                     if (!expanded.has(parentId)) {
                       toggleReplies(parentId);
                     }
@@ -208,7 +203,6 @@ const UnifiedCollectionComments: React.FC<Props> = ({ collectionId, onCommentAdd
                   currentUserId={me?.id}
                   enableReplyComposer={true}
                   onCreateReply={async (parentId: string, content: string) => {
-                    // Use the parent's own target to avoid backend mismatch (collection vs media)
                     const targetType = c.targetType;
                     const targetId = c.targetId;
                     const created = await CommentsApi.create(targetType, targetId, content, parentId);

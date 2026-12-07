@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 
-/** Keep previously issued payment returns and receipts working after the move. */
 export function LegacyStudioBillingRedirect({
   children,
 }: {

@@ -1,4 +1,3 @@
-/* The empty/error state retains its motion without a per-frame JS driver. */
 .runway-state-enter { animation: runway-state-enter 500ms ease-out both; }
 .runway-state-glow { animation: runway-state-glow 6s ease-in-out infinite; }
 .runway-state-float { animation: runway-state-float 3s ease-in-out infinite; }

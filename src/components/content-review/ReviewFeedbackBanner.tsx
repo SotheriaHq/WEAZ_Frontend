@@ -41,32 +41,9 @@ const formatWhen = (value: string | null) => {
 interface ReviewFeedbackBannerProps {
   productId?: string | null;
   designId?: string | null;
-  /** Reviewer note carried on the notification deep link — shown until the
-   *  authoritative history loads, and as fallback when a cycle has no note. */
   fallbackNote?: string | null;
 }
 
-/**
- * Reviewer-feedback banner for content edit screens.
- *
- * Authoritative by design: driven entirely by the server-side review history,
- * never by a URL flag — stale or shared links cannot fabricate feedback.
- *
- * Renders once the content has EVER had a changes-requested cycle, in one of
- * two tones:
- *  - outstanding (amber) — the current state is CHANGES_REQUESTED, act on it;
- *  - answered (muted)    — the owner has resubmitted, kept visible for
- *                          reference.
- *
- * The second case exists because the gate used to be "current state is
- * CHANGES_REQUESTED or render nothing", which erased the request the moment it
- * was answered: the owner held a notification saying changes were needed and
- * the page showed nothing about what they were.
- *
- * Multiple review cycles on the same content are preserved: the relevant
- * request is shown prominently and the full timeline (every submit /
- * changes-requested / approval with its notes) expands below it.
- */
 export default function ReviewFeedbackBanner({
   productId,
   designId,
@@ -110,21 +87,11 @@ export default function ReviewFeedbackBanner({
     [cycles],
   );
 
-  // The most recent request the review team actually made, whatever the
-  // CURRENT state is.
   const lastChangeRequest = useMemo(
     () => (cycles ?? []).find((cycle) => cycle.status === 'CHANGES_REQUESTED') ?? null,
     [cycles],
   );
 
-  // Two states, not one.
-  //
-  // The gate used to be `latest.status !== 'CHANGES_REQUESTED' -> render
-  // nothing`, so the instant an owner resubmitted, the request they were
-  // answering vanished from the screen. They were left editing content with a
-  // notification saying changes were needed and nothing on the page saying
-  // WHAT. Once there has been a request, it stays visible — active while it is
-  // outstanding, muted and past-tense once it has been answered.
   if (!latest || !lastChangeRequest) return null;
   const isOutstanding = latest.status === 'CHANGES_REQUESTED';
   const shown = isOutstanding ? latest : lastChangeRequest;

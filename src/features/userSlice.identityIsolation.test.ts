@@ -40,8 +40,6 @@ describe('userSlice identity isolation', () => {
 
   it('does not merge fields across different user ids (prevents navbar franken-identity)', () => {
     const loggedIn = userReducer(undefined, setUser(baseUser()));
-    // Simulate a bug path that previously merged brand-B public fields into
-    // the authenticated session via setUser(partial with different id).
     const contaminated = userReducer(
       loggedIn,
       setUser(
@@ -58,7 +56,6 @@ describe('userSlice identity isolation', () => {
 
     expect(contaminated.profile?.id).toBe('brand-owner-b');
     expect(contaminated.profile?.email).toBe('private-owner@example.com');
-    // Must NOT retain user-a's identity fields after an id switch.
     expect(contaminated.profile?.username).toBe('hovercovers');
     expect(contaminated.profile?.firstName).toBe('Hover');
   });

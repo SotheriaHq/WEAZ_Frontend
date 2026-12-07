@@ -191,7 +191,6 @@ const StorePoliciesSettingsContent: React.FC = () => {
       toast.error('Failed to update store policies. Please try again.');
     } finally {
       setIsSaving(false);
-      // Re-read both resources even after a partial failure; never invent a saved state.
       void client.invalidateQueries({ queryKey: policiesKey });
       void client.invalidateQueries({ queryKey: generalKey });
       void client.invalidateQueries({ queryKey: queryKeys.store.status(actor?.id, brandId) });

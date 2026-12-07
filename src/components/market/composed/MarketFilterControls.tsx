@@ -23,7 +23,6 @@ interface ChipProps {
   onToggle: () => void;
 }
 
-/** A filter chip: one value, pressed or not, with its count in a fixed-width slot. */
 export function MarketFilterChip({ label, count, pressed, disabled = false, disabledReason, onToggle }: ChipProps) {
   return (
     <button
@@ -49,7 +48,6 @@ export function MarketFilterChip({ label, count, pressed, disabled = false, disa
   );
 }
 
-/** One facet as a chip group; hidden when the facet has no values. */
 export function MarketFacetChipGroup({
   legend,
   options,
@@ -66,7 +64,6 @@ export function MarketFacetChipGroup({
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   if (options.length === 0) return null;
-  // Selected values stay visible even when they fall outside the first twelve.
   const visible = expanded
     ? options
     : options.filter((option, index) => index < VISIBLE_CHIPS || selected.includes(option.value));
@@ -104,7 +101,6 @@ export function MarketFacetChipGroup({
   );
 }
 
-/** Price bands (when the facets have them) and a min/max range form. */
 export function MarketPriceGroup({
   filters,
   facets,
@@ -216,19 +212,11 @@ export interface MarketFilterControlsProps {
   filters: MarketFilters;
   facets: MarketFacets | null;
   onChange: (next: MarketFilters) => void;
-  /** Audience lives in the page header on Market home. */
   showAudience?: boolean;
-  /** Sync price inputs directly into draft filters as the user types (used inside sheets). */
   syncPriceOnChange?: boolean;
   onPriceValidityChange?: (valid: boolean) => void;
 }
 
-/**
- * Every server facet as filter chips, in one place for the side panel and the
- * phone sheet. Values with no pieces stay visible but disabled, so the list
- * does not shift as filters change; limits the server enforces are enforced
- * here before a request is built.
- */
 export function MarketFilterControls({
   filters,
   facets,

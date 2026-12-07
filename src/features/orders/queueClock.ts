@@ -4,7 +4,6 @@ const receivedAt = new Map<string, number>();
 const snapshotKey = (queue: Pick<QueuePresenter, 'serverNow' | 'orderRevision' | 'queueExpiresAt'>) =>
   `${queue.serverNow}|${queue.orderRevision}|${queue.queueExpiresAt ?? ''}`;
 
-/** Anchor each server snapshot when received, never when a cached card mounts. */
 export function registerQueuePayload<T>(payload: T): T {
   if (!payload || typeof payload !== 'object') return payload;
   const value = payload as Record<string, unknown>;

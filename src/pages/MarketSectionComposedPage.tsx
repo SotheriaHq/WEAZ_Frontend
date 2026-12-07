@@ -27,12 +27,6 @@ import { useIsOnline } from '@/features/market-v2/useMarketFreshness';
 const FACETS_STALE_TIME_MS = 3 * 60 * 1000;
 const asListPage = (page: MarketSectionPageResult) => (page.kind === 'v2' ? page : null);
 
-/**
- * See All for one server section: the section's own order, server sorts,
- * section-scoped facets and keyset paging, through the same list as the
- * Market home. A key the server does not compose (an old link) shows that
- * the list has moved; the established section page is never used.
- */
 export default function MarketSectionComposedPage() {
   const { sectionKey = '' } = useParams<{ sectionKey: string }>();
   const dispatch = useDispatch<AppDispatch>();
@@ -56,7 +50,6 @@ export default function MarketSectionComposedPage() {
   const first = list.firstPage;
   const section = first?.kind === 'v2' ? first.section : null;
 
-  // Facets ride their own request so the first page is never held up by them.
   const facetsQuery = useQuery({
     queryKey: queryKeys.market.v2SectionFacets(sectionKey, { filters: filtersKey, viewer, anonymous }),
     queryFn: ({ signal }) =>

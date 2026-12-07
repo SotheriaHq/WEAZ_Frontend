@@ -3,24 +3,16 @@ import type { MarketSignalEvent, MarketSignalSurface } from '@/api/MarketApi';
 import type { MarketV2Item } from '@/api/MarketV2Api';
 import { getSectionItemTargetId } from '@/utils/marketSectionMapper';
 
-/** Same shapes the signal endpoint validates; anything else is left out. */
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})$/;
 const POLICY_VERSION = /^[A-Za-z0-9][A-Za-z0-9_.@:-]{0,39}$/;
 
 export interface MarketSignalContext {
   readonly surface: MarketSignalSurface;
   readonly sectionKey?: string;
-  /** Feature epoch of the response, when the server sent one. */
   readonly epoch?: string | null;
   readonly policyVersion?: string | null;
 }
 
-/**
- * The signal for one card, carrying only telemetry that is actually known:
- * the server's position (else the rendered one), the epoch and policy version
- * when they are in a shape the server accepts, and `explore` only when the
- * server disclosed it.
- */
 export function marketCardSignal(
   item: MarketV2Item,
   index: number,
@@ -47,7 +39,6 @@ export function marketCardSignal(
   };
 }
 
-/** A card counts as seen when at least half of it stays visible this long. */
 export const MARKET_IMPRESSION_DWELL_MS = 500;
 const IMPRESSION_MEMORY_LIMIT = 2000;
 const impressed = new Set<string>();
@@ -62,16 +53,10 @@ const rememberImpression = (key: string): boolean => {
   return true;
 };
 
-/** Test seam. */
 export const resetMarketImpressions = () => impressed.clear();
 
 type Watched = { item: MarketV2Item; index: number; since: number | null; timer: number | null };
 
-/**
- * Impressions for one list: one per card per section per epoch, recorded when
- * the card has been at least half visible for 500 ms. Returns a ref callback
- * factory for the card cells; one observer serves the whole list.
- */
 export function useMarketImpressions(
   context: MarketSignalContext,
   track: (event: MarketSignalEvent) => void,
@@ -133,11 +118,6 @@ export function useMarketImpressions(
     };
   }, []);
 
-  /**
-   * Ref callback for one card cell. Memoise it per card (item and index) so a
-   * re-render does not restart the dwell timer; React runs the returned
-   * cleanup when the cell leaves the list.
-   */
   return useCallback(
     (item: MarketV2Item, index: number) => (node: Element | null) => {
       if (!node || impressed.has(keyOf(item))) return undefined;

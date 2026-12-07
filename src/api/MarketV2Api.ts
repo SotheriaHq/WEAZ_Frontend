@@ -14,15 +14,6 @@ import {
 import type { MarketListNotice, MarketListPage } from '@/features/market-v2/mergeMarketPages';
 import { stableMarketMediaUrl } from '@/features/market-v2/marketMediaIdentity';
 
-/**
- * Client for the server-composed Market (`/market/page`, `/market/catalog`,
- * `/market/sections/:key`, `/market/facets`).
- *
- * Every response is parsed defensively: malformed items are dropped one by
- * one, and a payload whose overall shape is wrong raises
- * `MarketV2ContractError` so the page can fall back to the established Market
- * instead of rendering half a contract. Server order is preserved exactly.
- */
 
 export class MarketV2ContractError extends Error {
   constructor(endpoint: string) {
@@ -42,7 +33,6 @@ export type MarketV2ErrorKind =
   | 'network'
   | 'server';
 
-/** What went wrong, in the terms the screens act on. */
 export function marketV2ErrorKind(error: unknown): MarketV2ErrorKind {
   if (error instanceof MarketV2ContractError) return 'contract';
   if (isAxiosError(error)) {
@@ -61,10 +51,6 @@ export function marketV2ErrorKind(error: unknown): MarketV2ErrorKind {
   return 'server';
 }
 
-/**
- * Retry only failures an immediate second attempt can fix. A 503 is not one:
- * the server is shedding load, and repeating the request adds to it.
- */
 export const retryMarketV2Request = (failureCount: number, error: unknown): boolean => {
   const kind = marketV2ErrorKind(error);
   return (kind === 'network' || kind === 'server') && failureCount < 1;
@@ -75,14 +61,12 @@ export interface MarketFacetOption {
   readonly label: string;
   readonly count: number;
   readonly disabled: boolean;
-  /** The category a garment type belongs to, when the server sends it. */
   readonly categoryId: string | null;
 }
 
 export interface MarketFacetDimension {
   readonly key: string;
   readonly name: string;
-  /** A single-choice style detail accepts one value at a time. */
   readonly isMulti: boolean;
   readonly values: readonly MarketFacetOption[];
 }
@@ -108,7 +92,6 @@ export interface MarketFacets {
   readonly customFitCount: number | null;
 }
 
-/** A Market card, with the ranking context the server chose to disclose. */
 export type MarketV2Item = MarketSectionItem & {
   readonly position?: number;
   readonly explore?: boolean;
@@ -133,9 +116,7 @@ export interface MarketV2Section {
 
 export interface MarketV2PageResponse {
   readonly generatedAt: string | null;
-  /** Feature epoch the page was ranked in, when the server had one. */
   readonly epoch: string | null;
-  /** The server omitted one or more sections it could not compose in time. */
   readonly partial: boolean;
   readonly sections: readonly MarketV2Section[];
 }
@@ -147,7 +128,6 @@ export interface MarketV2ListPage extends MarketListPage<MarketV2Item> {
   readonly availableSorts: readonly MarketSort[];
   readonly sortRequested: string | null;
   readonly sortEffective: string | null;
-  /** `INSUFFICIENT_EVIDENCE` when a requested ranking could not be honoured. */
   readonly fallbackReason: string | null;
   readonly total: number | null;
   readonly facets: MarketFacets | null;
@@ -184,7 +164,6 @@ const finite = (value: unknown): number | null =>
 const count = (value: unknown): number | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 
-/** The API wraps payloads as `{ data, message, statusCode }`; accept both forms. */
 const unwrap = (raw: unknown): unknown =>
   isRecord(raw) && 'data' in raw && 'statusCode' in raw ? raw.data : raw;
 
@@ -291,7 +270,6 @@ const parseItem = (raw: unknown): MarketV2Item | null => {
   };
 };
 
-/** Malformed cards are dropped; a card appearing twice keeps its first slot. */
 const parseItems = (raw: unknown): MarketV2Item[] => {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -322,7 +300,6 @@ const parseSection = (raw: unknown): MarketV2Section | null => {
   const title = text(raw.title);
   if (!key || !title) return null;
   const items = parseItems(raw.items);
-  // A rail with nothing renderable is omitted, never padded.
   if (items.length === 0) return null;
   const viewAll = isRecord(raw.viewAll) ? raw.viewAll : {};
   return {
@@ -467,11 +444,6 @@ export function parseMarketCatalogResponse(raw: unknown): MarketV2ListPage {
   return parseListPage(data, data.pagination, '/market/catalog');
 }
 
-/**
- * See All answers with the server-composed list, which carries
- * `availableSorts` and `meta`. Any other section shape is an old list the
- * server no longer composes, so the page shows that it has moved.
- */
 export function parseMarketSectionResponse(raw: unknown): MarketSectionPageResult {
   const data = unwrap(raw);
   if (!isRecord(data) || !isRecord(data.section)) throw new MarketV2ContractError('/market/sections');
@@ -505,7 +477,6 @@ export interface MarketListRequest {
 
 const ANONYMOUS_SESSION = /^[A-Za-z0-9_-]{16,128}$/;
 
-/** One query builder for every list request, so filters always match the URL. */
 export function buildMarketListQuery(request: MarketListRequest): URLSearchParams {
   const params = marketFiltersToParams(request.filters);
   if (request.sort) params.set('sort', request.sort);
@@ -559,8 +530,6 @@ export const marketV2Api = {
       });
       return parseMarketSectionResponse(response.data);
     } catch (error) {
-      // A key the server does not compose answers 404: an old link, not a fault.
-      // Only the first page can be "moved"; a later page's 404 stays an error.
       if (!request.cursor && isAxiosError(error) && error.response?.status === 404) return { kind: 'moved' };
       throw error;
     }

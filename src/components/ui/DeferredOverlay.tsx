@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 
-/** Keep the original mounted lifecycle (including exit animation) after use. */
 export function DeferredOverlay({ open, children }: { open: boolean; children: ReactNode }) {
   const [opened, setOpened] = useState(open);
   useEffect(() => { if (open) setOpened(true); }, [open]);

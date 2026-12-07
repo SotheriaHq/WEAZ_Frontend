@@ -25,8 +25,6 @@ const FeaturedSection: React.FC<FeaturedSectionProps> = ({
   const [activeIndex, setActiveIndex] = useState(0);
   const railRef = useRef<HTMLDivElement | null>(null);
 
-  // One shared cache entry for every screen that mounts this section (Runway +
-  // Market filter it locally), so a visit to either warms both.
   const { data: allItems } = useCachedResource<PublicFeaturedItem[]>({
     queryKey: ['featured', 'active'],
     queryFn: async () => {
@@ -35,7 +33,6 @@ const FeaturedSection: React.FC<FeaturedSectionProps> = ({
         const data = unwrapApiResponse<PublicFeaturedItem[]>(res.data as any);
         return Array.isArray(data) ? data : [];
       } catch {
-        // silently fail — empty section
         return [];
       }
     },
@@ -46,7 +43,6 @@ const FeaturedSection: React.FC<FeaturedSectionProps> = ({
     return filterType ? list.filter((i) => i.entityType === filterType) : list;
   }, [allItems, filterType]);
 
-  // Auto-rotate spotlight
   useEffect(() => {
     if (items.length <= 1) return;
     const interval = window.setInterval(() => {
@@ -77,9 +73,6 @@ const FeaturedSection: React.FC<FeaturedSectionProps> = ({
     }).format(price);
   };
 
-  // No skeleton here on purpose: this is an optional promo section that often
-  // resolves to empty. A placeholder that can collapse to nothing shoves the
-  // whole feed up when it disappears — render nothing until items exist.
   if (items.length === 0) return null;
 
   const spotlight = items[activeIndex] ?? items[0];
@@ -88,7 +81,6 @@ const FeaturedSection: React.FC<FeaturedSectionProps> = ({
     return item.entityThumbnail;
   };
 
-  // Single spotlight hero when ≤ 2 items, rail when more
   if (items.length <= 2) {
     return (
       <section className="space-y-3">
@@ -170,7 +162,6 @@ const FeaturedSection: React.FC<FeaturedSectionProps> = ({
     );
   }
 
-  // Rail view for 3+ items
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-4">

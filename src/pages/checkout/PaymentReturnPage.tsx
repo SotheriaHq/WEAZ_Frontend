@@ -165,19 +165,7 @@ const PaymentReturnPage: React.FC = () => {
   ) => {
     if (status === 'PAID') {
       await dispatch(fetchCart({ force: true }));
-      /*
-        The bag badge is `totalQuantity + customBagCount`, and `fetchCart` only
-        refreshes the standard half. A unified checkout that paid for CUSTOM
-        lines therefore left the badge showing the pre-order number until the
-        30s read TTL lapsed — the "bag count did not clear after placing the
-        order" report. `force` is required because the thunk short-circuits
-        inside that same TTL.
-      */
       await dispatch(fetchCustomBagCount({ force: true }));
-      // A new order now exists. The Orders tab uses a cache-first resource with
-      // refetchOnMount:false, so without this it paints the pre-order cache and
-      // the buyer had to hard-refresh to see the order they just placed. Force a
-      // fresh fetch (active + inactive) so the tab is populated on arrival.
       void queryClient.invalidateQueries({
         queryKey: ['profile', 'orders', 'me'],
         refetchType: 'all',
@@ -194,8 +182,6 @@ const PaymentReturnPage: React.FC = () => {
       failureReason ||
       'Payment failed before completion. Please restart checkout.';
     toast.error(resolvedFailureReason);
-    // Keep user on the return page for FAILED/CANCELLED/EXPIRED so they can see
-    // the exact gateway response and retry explicitly.
     return;
   }, [dispatch, navigate, reference]);
 

@@ -9,11 +9,6 @@ export interface UseRunwayPinnedFeedParams {
   limit?: number;
 }
 
-/**
- * SEARCH-CORE-5: fetch the Runway search-pinned feed for a query/anchor.
- * Backend owns relevance + visibility; this hook only fetches and caches.
- * Disabled automatically when there is no query.
- */
 export const useRunwayPinnedFeed = (
   params: UseRunwayPinnedFeedParams,
   options?: { enabled?: boolean },

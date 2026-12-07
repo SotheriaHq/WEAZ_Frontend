@@ -58,11 +58,6 @@ export function facetOptionsFor(facets: MarketFacets | null, key: MarketListFilt
   }
 }
 
-/**
- * Each applied filter as a removable chip, labelled from the facets the
- * server sent. Identifiers without a known label fall back to their kind
- * ("Category") rather than showing a raw id.
- */
 export function describeAppliedMarketFilters(
   filters: MarketFilters,
   facets: MarketFacets | null,

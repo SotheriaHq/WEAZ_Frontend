@@ -141,9 +141,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
   const isAdminConsoleUser = user?.role === 'SuperAdmin' || user?.role === 'Admin';
   const storeSetupComplete = useStoreSetupStatus();
   const { unreadCount: unreadMessages } = useMessagingUnreadCount();
-  // Notifications only — deliberately NOT combined with unreadMessages. The
-  // island Inbox owns the message count; merging the two would tell a reader
-  // something is unread without telling them where.
   const notificationsUnread = useSelector(
     (state: RootState) => state.notifications.unreadCount,
   );
@@ -157,7 +154,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
     if (isSidebarOpen) dispatch(closeSidebar());
   };
 
-  // Brands without complete store setup should keep the same nav shape.
   const hasBrandAccess = hasActiveBrandMembership(user);
   const isBrandWithIncompleteSetup = hasBrandAccess && storeSetupComplete === false;
   const studioFeaturesLocked = Boolean(isBrandWithIncompleteSetup);
@@ -187,11 +183,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
       path: '/subscriptions',
       active: location.pathname === '/subscriptions',
     },
-    // Messages is NOT brand-only. `/messages` renders a BUYER surface for
-    // shoppers, but the nav entry used to be gated behind brand access — so a
-    // shopper who messaged a brand had no way to reach the reply except by
-    // catching a notification deep link. The setup lock still applies to brands
-    // only; a shopper has no store to finish setting up.
     ...(user
       ? [
           {
@@ -215,15 +206,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
   ];
 
   const youLinks = [
-    /*
-      Notifications lives here because the phone Runway no longer has a bell.
-      That route's menu pill carries the unread badge, and this is what the
-      badge is FOR — a count on a control that opens a menu with no way to
-      reach the notifications is worse than the bell it replaced, because the
-      reader now has to hunt for something the old glyph handed them directly.
-      The count is repeated on the row so the drawer confirms what the badge
-      claimed.
-    */
     {
       emoji: '🔔',
       label: 'Notifications',
@@ -241,8 +223,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
 
   const mobileDockLinks = [
     ...mainLinks.map((link) =>
-      // Dock chips are ~60px wide — "Subscriptions" clips to "Subscri…";
-      // show the short label on the phone dock only.
       link.label === 'Subscriptions' ? { ...link, label: 'Subs' } : link,
     ),
     {

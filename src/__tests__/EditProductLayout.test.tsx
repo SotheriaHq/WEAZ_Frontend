@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configureStore } from '@reduxjs/toolkit';
 
-// Mock useEmbeddedSurface
 let mockSurface = 'mobile-app';
 vi.mock('@/hooks/useEmbeddedSurface', () => ({
   useEmbeddedSurface: () => mockSurface,
@@ -62,7 +61,6 @@ describe('StudioScaffold & Product Creation Layout Contracts', () => {
     const child = screen.getByTestId('child-content');
     expect(child).toBeInTheDocument();
 
-    // Find the container div that wraps the surface
     const surfaceContainer = container.querySelector('.embedded-studio-surface')?.closest('.min-h-dvh');
     expect(surfaceContainer).toBeTruthy();
     expect(surfaceContainer?.className).toContain('pb-0');

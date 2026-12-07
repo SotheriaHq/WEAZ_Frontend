@@ -297,24 +297,20 @@ test.describe('Cycle B Checkout Session Reset E2E (B.02)', () => {
     await page.getByText('Card payment', { exact: true }).click();
     await page.getByLabel(/I confirm these payment details are correct/i).check();
 
-    // Attempt 1 -> backend returns 409 Conflict
     await page.getByRole('button', { name: /Add new card securely/i }).click();
     await expect.poll(() => capturedInits.length).toBe(1);
 
-    // Attempt 2 after 409 Conflict -> must send a newly generated idempotencyKey
     await page.getByRole('button', { name: /Add new card securely/i }).click();
     await expect.poll(() => capturedInits.length).toBe(2);
     expect(capturedInits[1].idempotencyKey).toBeTruthy();
     expect(capturedInits[1].idempotencyKey).not.toBe(capturedInits[0].idempotencyKey);
     expect(capturedInits[1].shippingState).toBe('Lagos');
 
-    // Navigate back to shipping and change state Lagos -> FCT
     await page.getByRole('button', { name: /Back to shipping/i }).click();
     await page.getByRole('button', { name: /^State/i }).click();
     await page.getByRole('option', { name: 'FCT', exact: true }).click();
     await page.getByRole('button', { name: /Continue to Payment/i }).click();
 
-    // Attempt 3 after shipping state mutation -> must send another fresh idempotencyKey
     await page.getByRole('button', { name: /Add new card securely/i }).click();
     await expect.poll(() => capturedInits.length).toBe(3);
     expect(capturedInits[2].idempotencyKey).toBeTruthy();

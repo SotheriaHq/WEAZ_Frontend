@@ -45,10 +45,6 @@ vi.mock('../../services/LocationService', () => ({
     getStates: vi.fn(async () => []),
     getCities: vi.fn(async () => []),
   },
-  // The factory replaces the WHOLE module, so every named export the component
-  // imports has to be listed here. This one was missing, and the component has
-  // imported it all along — the suite failed on module init before reaching a
-  // single assertion.
   LOCATION_FIELD_LABELS: {
     country: 'Country',
     state: 'State / Province',
@@ -149,8 +145,6 @@ describe('EditProfileModal brand setup blocker flow', () => {
     userState.profile = makeBrandUser();
     brandApiMock.getBrandProfile.mockResolvedValue(null);
 
-    // A user-opened / deep-linked modal (no modalOrigin=prompt) survives a load;
-    // only the ephemeral auto-prompt is stripped on refresh.
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={['/profile?modal=brand-setup']}>
@@ -178,7 +172,6 @@ describe('EditProfileModal brand setup blocker flow', () => {
       </QueryClientProvider>,
     );
 
-    // The auto-prompt modal must not reopen after a reload.
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Brand setup' })).not.toBeInTheDocument(),
     );
@@ -249,14 +242,12 @@ describe('EditProfileModal brand setup blocker flow', () => {
       'Tell the world about your vision, heritage, and what makes your fashion unique...',
     );
 
-    // User types in the brand story textarea midway
     fireEvent.change(storyTextarea, {
       target: { value: 'My custom newly typed fashion brand story in progress...' },
     });
 
     expect(storyTextarea).toHaveValue('My custom newly typed fashion brand story in progress...');
 
-    // Simulate async brandProfile arriving from API
     const incomingProfile = {
       id: 'brand-1',
       brandFullName: 'ARU Atelier',
@@ -279,7 +270,6 @@ describe('EditProfileModal brand setup blocker flow', () => {
       />,
     );
 
-    // Content typed by the user must remain intact
     expect(storyTextarea).toHaveValue('My custom newly typed fashion brand story in progress...');
   });
 
@@ -287,12 +277,10 @@ describe('EditProfileModal brand setup blocker flow', () => {
     const user = makeBrandUser();
     const { rerender } = renderModal({ user, brandProfile: null });
 
-    // User toggles a tag
     const ankaraTag = screen.getByRole('button', { name: '#Ankara' });
     fireEvent.click(ankaraTag);
     expect(ankaraTag).toHaveAttribute('aria-pressed', 'true');
 
-    // Simulate async brandProfile arriving with different tags
     const incomingProfile = {
       id: 'brand-1',
       brandFullName: 'ARU Atelier',
@@ -312,7 +300,6 @@ describe('EditProfileModal brand setup blocker flow', () => {
       />,
     );
 
-    // User selected tag must still be pressed
     expect(screen.getByRole('button', { name: '#Ankara' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -324,7 +311,6 @@ describe('EditProfileModal brand setup blocker flow', () => {
       'Tell the world about your vision, heritage, and what makes your fashion unique...',
     );
 
-    // User has NOT typed yet
     const incomingProfile = {
       id: 'brand-1',
       brandFullName: 'ARU Atelier',
@@ -344,7 +330,6 @@ describe('EditProfileModal brand setup blocker flow', () => {
       />,
     );
 
-    // Form defaults are safely populated with the loaded profile
     await waitFor(() => {
       expect(storyTextarea).toHaveValue('Loaded brand story from database');
     });

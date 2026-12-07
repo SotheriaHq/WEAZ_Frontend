@@ -4,34 +4,18 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Bell, Sparkles, Clock, Rocket } from 'lucide-react';
 
 interface ComingSoonProps {
-  /** Page title */
   title: string;
-  /** Page description */
   description: string;
-  /** Primary emoji to display */
   emoji: string;
-  /** Feature highlights */
   features?: string[];
-  /** Expected launch timeframe */
   eta?: string;
-  /** Show notify button */
   showNotify?: boolean;
-  /** Custom back path */
   backPath?: string;
-  /** Theme variant */
   variant?: 'default' | 'marketplace' | 'social' | 'creator';
-  /** Custom className for the root container */
   className?: string;
-  /** Minimum height override (default: min-h-screen) */
   minHeight?: string;
 }
 
-/**
- * ComingSoon - Premium placeholder for features under development
- * 
- * Design: Glassmorphism with animated gradients, floating elements,
- * and engaging micro-interactions. Supports both dark and light themes.
- */
 const ComingSoon: React.FC<ComingSoonProps> = ({
   title,
   description,
@@ -46,7 +30,6 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
 }) => {
   const navigate = useNavigate();
 
-  // Variant-based configurations
   const variantConfig = {
     default: {
       gradientDark: 'from-purple-600/20 via-indigo-600/20 to-blue-600/20',
@@ -83,9 +66,6 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
   };
 
   const config = variantConfig[variant];
-  // Determine if we should show the back button.
-  // If embedded (e.g. backPath is empty string or '#'), hide it? 
-  // Or just always show unless explicit hide prop? For now, keep as is.
 
   return (
     <div className={`${minHeight} relative overflow-hidden transition-colors duration-300 ${className}`}>
@@ -260,7 +240,6 @@ const ComingSoon: React.FC<ComingSoonProps> = ({
               <button
                 className={`flex items-center gap-2 px-6 py-3 rounded-full text-white font-medium transition-all ${config.buttonDark} shadow-lg hover:shadow-xl hover:-translate-y-0.5`}
                 onClick={() => {
-                  // TODO: Implement notification signup
                   alert('You\'ll be notified when this feature launches! 🎉');
                 }}
               >

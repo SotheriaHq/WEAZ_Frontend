@@ -21,8 +21,6 @@ describe('uploadValidation', () => {
     );
   });
 
-  // These mirror `upload.maxSize.*` on the live server. They once mirrored its
-  // larger hard limits, so a 3MB photo skipped compression and was then refused.
   it('holds every image kind to the limit the API enforces', () => {
     const MB = 1024 * 1024;
     const { productMedia, ...twoMegabyteKinds } = WEB_UPLOAD_POLICIES;
@@ -78,9 +76,6 @@ describe('uploadValidation', () => {
     expect(() => assertValidUploadFiles([file], WEB_UPLOAD_POLICIES.productMedia)).not.toThrow();
   });
 
-  // AVIF is rejected by every server FileType (see upload-policy.ts), so the
-  // client must reject it here rather than at multer, where the upload UI has
-  // no way to explain what happened. This test used to assert the opposite.
   it('rejects AVIF images, which no upload endpoint accepts', () => {
     const file = makeFile('look.avif', 'image/avif', 1024);
 

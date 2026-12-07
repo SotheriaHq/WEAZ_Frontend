@@ -1,12 +1,3 @@
-/**
- * NotificationsDropdown
- *
- * - Portal-based overlay (prevents layout collisions)
- * - Named z-layer usage (no arbitrary z-index values)
- * - Viewport-bounded height with internal scrolling
- * - Keyboard accessible with focus trap
- * - Icon glyphs (lucide)
- */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useCallback, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -36,7 +27,6 @@ interface Props {
   anchorRef: React.RefObject<HTMLElement | null>; 
 }
 
-// Set to track pending mark-read operations for idempotency
 const pendingMarkIds = new Set<string>();
 const pendingDeleteIds = new Set<string>();
 
@@ -68,12 +58,10 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
     restoreFocusTo: triggerRef,
   });
 
-  // Normalize notifications for the new component model
   const normalizedItems = useMemo(() => {
     return items.map(item => normalizeNotification(item as unknown as Record<string, unknown>));
   }, [items]);
 
-  // Compute placement below the bell, clamped within viewport
   useLayoutEffect(() => {
     if (!open) return;
     const update = () => {
@@ -109,7 +97,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
     };
   }, [open, anchorRef]);
 
-  // Initial fetch when opening - also track telemetry
   useEffect(() => { 
     if (open && isAuthenticated) { 
       dispatch(fetchNotifications({ limit: 30 })); 
@@ -118,14 +105,12 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
     } 
   }, [open, isAuthenticated, dispatch]);
 
-  // Track close
   useEffect(() => {
     if (!open) {
       trackDropdownClose();
     }
   }, [open]);
 
-  // Outside click handler
   useEffect(() => { 
     if (!open) return; 
     
@@ -140,7 +125,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
     return () => document.removeEventListener('mousedown', handler); 
   }, [open, onClose, anchorRef]);
 
-  // Escape key handler
   useEffect(() => {
     if (!open) return;
     
@@ -155,7 +139,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
   }, [open, onClose]);
 
   const handleBodyClick = useCallback((notification: NormalizedNotification) => {
-    // Shared with the /notifications page — see resolveNotificationClickRoute.
     navigate(
       resolveNotificationClickRoute(notification, {
         isBrand: hasActiveBrandMembership(currentUser),
@@ -166,7 +149,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
   }, [currentUser, isAdminConsoleUser, navigate, onClose]);
 
   const handleMarkRead = useCallback((id: string) => {
-    // Idempotency guard
     if (pendingMarkIds.has(id)) return;
     
     const notification = items.find(n => n.id === id);
@@ -218,11 +200,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
     [handleMarkRead, isAdminConsoleUser, navigate, onClose],
   );
 
-  /*
-    Opening the bagged item or its brand from the dropdown. The panel has to
-    close itself first, and the destination is handed an origin so its back
-    control returns here rather than guessing — see `useReturnTo`.
-  */
   const handleOpenEntity = useCallback(
     (notificationId: string, to: string) => {
       handleMarkRead(notificationId);
@@ -272,9 +249,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
   const contentTitleFor = (n: NormalizedNotification): string => {
     const payload = (n.payload as Record<string, unknown> | undefined) ?? {};
     const fromTarget = typeof n.target?.preview === 'string' ? n.target.preview.trim() : '';
-    // `target.preview` is a human content title for content notifications, but
-    // system notifications reuse it to carry a route path (e.g.
-    // "/admin/custom-orders/:id"). Never surface that raw path as a title.
     const isRouteyPreview = fromTarget.startsWith('/') || /^https?:\/\//i.test(fromTarget);
     if (fromTarget && !isRouteyPreview) return fromTarget;
 
@@ -398,7 +372,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
 
   if (!open) return null;
 
-  // Determine display state
   const showLoading = loadingList && items.length === 0;
   const showEmpty = items.length === 0 && !loadingList && !error;
   const showError = error && items.length === 0;

@@ -3,37 +3,11 @@ import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 const CommentThread = React.lazy(() => import('@/components/comments/CommentThread'));
 
-/**
- * Comments over the live reel, as a draggable bottom sheet.
- *
- * The 💬 button used to open the full `DesignViewModal`: the whole screen was
- * replaced, the design was squeezed into a strip at the top of a document, and
- * closing meant leaving and re-entering the feed. Nothing about that read as
- * "look at this and talk about it".
- *
- * Here the reel stays on screen and keeps playing. The sheet takes the bottom
- * portion, the design scales into the band above it, and a downward drag
- * hands the whole screen back.
- *
- * ── Why it does not judder ────────────────────────────────────────────────
- * Everything that moves is a `transform`. Height, `top` and `bottom` are never
- * animated: each of those relayouts the sheet AND the comment list inside it
- * on every frame, which on a phone browser is the "cracking" that was
- * reported. The sheet is laid out ONCE at full open height and then translated
- * up and down over it, so the browser can keep it on the compositor.
- *
- * During a drag the transition is removed entirely and `translateY` tracks the
- * finger exactly; it is restored on release so the settle is animated. Mixing
- * the two is what makes a sheet feel like it is fighting the hand.
- */
 
-/** Fraction of the viewport the open sheet covers. */
 export const RUNWAY_COMMENTS_SHEET_HEIGHT_RATIO = 0.72;
 
-/** Past this fraction of its own height, a release closes instead of resettling. */
 const CLOSE_DRAG_THRESHOLD_RATIO = 0.3;
 
-/** A fast downward flick closes regardless of distance. */
 const CLOSE_VELOCITY_PX_PER_MS = 0.5;
 
 const SETTLE_TRANSITION = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
@@ -60,8 +34,6 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
   const [dragging, setDragging] = useState(false);
   useOverlayBackClose(open, onClose);
 
-  // Reset any residual drag when the sheet is dismissed, so reopening starts
-  // from rest rather than from wherever the last gesture ended.
   useEffect(() => {
     if (!open) {
       setDragOffset(0);
@@ -96,12 +68,6 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
     [onClose],
   );
 
-  /*
-    Pointer events rather than touch events: one code path covers finger, mouse
-    and stylus, and `setPointerCapture` keeps the gesture attached to the
-    handle even when the finger slides outside it — without capture, a fast
-    drag silently stops tracking partway down.
-  */
   const handlePointerDown = useCallback((event: React.PointerEvent) => {
     dragStartYRef.current = event.clientY;
     dragStartAtRef.current = Date.now();
@@ -112,8 +78,6 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
   const handlePointerMove = useCallback((event: React.PointerEvent) => {
     const startY = dragStartYRef.current;
     if (startY == null) return;
-    // Downward only. An upward drag on an already-open sheet has nowhere to go,
-    // and letting it translate negative lifts the sheet off the bottom edge.
     setDragOffset(Math.max(0, event.clientY - startY));
   }, []);
 
@@ -153,7 +117,6 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
           height: `${Math.round(RUNWAY_COMMENTS_SHEET_HEIGHT_RATIO * 100)}dvh`,
           transform: `translate3d(0, ${translateY}px, 0)`,
           transition: dragging ? 'none' : SETTLE_TRANSITION,
-          // Keeps the sheet on its own compositor layer for the whole gesture.
           willChange: 'transform',
           visibility: open || dragOffset > 0 ? 'visible' : 'hidden',
         }}

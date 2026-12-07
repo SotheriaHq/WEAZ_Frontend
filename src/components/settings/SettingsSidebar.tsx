@@ -478,7 +478,6 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   );
 
   return (
-    // Resizable responsive fixed sidebar with persistent width & zero text truncation
     <aside
       style={{ width: `var(--settings-sidebar-width, ${sidebarWidth}px)` }}
       className={`fixed left-0 top-16 z-20 block h-[calc(100vh-64px)] overflow-y-auto border-r border-border/40 bg-surface-primary text-theme scrollbar-hide px-1 md:px-2 ${isDragging ? 'transition-none select-none' : 'transition-[width] duration-75'}`}

@@ -1,17 +1,3 @@
-/**
- * The dispute queue.
- *
- * This page used to read only the generic `Dispute` table — the one an admin
- * populates by hand — while every dispute the PLATFORM raises lands in
- * `CustomOrderDispute`. A shopper rejecting a request for more time opened a
- * dispute, flipped the order to DISPUTED, and raised an admin intervention,
- * and none of it appeared here. The page was not broken; it was reading the
- * wrong half of the system.
- *
- * It now shows both, worst-first, with the claim state on the row. Ownership is
- * the point: a dispute nobody holds is a dispute nobody answers for, and the
- * queue exists to make that visible before a SuperAdmin has to be told about it.
- */
 import React, { useMemo, useState } from 'react';
 
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';

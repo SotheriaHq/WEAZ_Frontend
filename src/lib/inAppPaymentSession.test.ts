@@ -41,13 +41,6 @@ describe('resolvePaymentLaunchPlan', () => {
     ).toEqual({ kind: 'INLINE', accessCode: 'ACCESS-CODE' });
   });
 
-  /*
-    The regression this exists for. A saved card is charged through Paystack's
-    `/charge` endpoint, which returns no access code — only `/transaction/
-    initialize` does. The old code demanded one unconditionally, so every
-    saved-card checkout ended in "ARU only supports secure in-app checkout
-    sessions" AFTER the card had already been charged.
-  */
   it('confirms a saved-card charge that was accepted with nothing left to open', () => {
     expect(
       resolvePaymentLaunchPlan({
@@ -68,10 +61,6 @@ describe('resolvePaymentLaunchPlan', () => {
     ).toEqual({ kind: 'REDIRECT', url: 'https://checkout.paystack.com/3ds/abc' });
   });
 
-  /*
-    Terminal beats every launch shape: a stale access code hanging off a settled
-    or declined attempt must never reopen a payment window and charge twice.
-  */
   it('never reopens a payment window for a settled attempt', () => {
     expect(
       resolvePaymentLaunchPlan({

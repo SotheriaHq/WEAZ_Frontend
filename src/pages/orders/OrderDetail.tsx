@@ -156,7 +156,6 @@ const OrderDetail: React.FC = () => {
     navigate('/profile?tab=orders');
   }, [navigate, orderError]);
 
-  // Buyer can confirm delivery once the brand has shipped (new flow) or marked delivered (legacy)
   const canConfirmDelivery =
     (order?.status === 'SHIPPED' || order?.status === 'DELIVERED') &&
     order.paymentStatus === 'PAID' &&

@@ -5,14 +5,6 @@ import {
   queryKeys,
 } from './queryKeys';
 
-/**
- * What survives a reload, and what must never reach localStorage.
- *
- * The persistence list is the difference between a returning user seeing their
- * content immediately and seeing a cold skeleton, so it is worth pinning. It is
- * also the only place where a careless addition would write order addresses or
- * payout data to disk, so the exclusions are pinned just as hard.
- */
 describe('isPersistableWiezQueryKey', () => {
   it('persists the profile tabs users round-trip between', () => {
     expect(isPersistableWiezQueryKey(queryKeys.reviews.brand('brand_1'))).toBe(true);
@@ -22,8 +14,6 @@ describe('isPersistableWiezQueryKey', () => {
   });
 
   it('persists every owner catalog tab, drafts included', () => {
-    // Drafts was the one catalog tab left out, so it cold-loaded after a reload
-    // while Public/Private repainted instantly from `brand.collections`.
     expect(isPersistableWiezQueryKey(queryKeys.brand.myDrafts('user_1'))).toBe(true);
     expect(isPersistableWiezQueryKey(['brand', 'draft-collections'])).toBe(true);
     expect(
@@ -46,8 +36,6 @@ describe('isPersistableWiezQueryKey', () => {
   });
 
   it("persists Studio's own screens so a fresh WebView document paints them", () => {
-    // Inside the app every launch starts a fresh Studio document; without these
-    // on disk the dashboard and store skeletoned on every first entry.
     expect(isPersistableWiezQueryKey(['store', 'management', 'status', 'user_1'])).toBe(true);
     expect(isPersistableWiezQueryKey(['store', 'panel', 'products', 'user_1', 1, 12])).toBe(true);
     expect(isPersistableWiezQueryKey(['store', 'product', 'product_1'])).toBe(true);
@@ -62,14 +50,11 @@ describe('isPersistableWiezQueryKey', () => {
   });
 
   it('does not persist per-card saved probes', () => {
-    // Hundreds of tiny entries would crowd real content out of the 4MB budget.
     expect(isPersistableWiezQueryKey(queryKeys.saved.status('DESIGN', 'd_1'))).toBe(false);
     expect(isPersistableWiezQueryKey(queryKeys.saved.batch('DESIGN', ['d_1']))).toBe(false);
   });
 
   it('purges on logout everything it is willing to persist', () => {
-    // The invariant that makes persisting user-scoped data safe at all: if it
-    // can reach disk, logout has to be able to take it off disk.
     const persistablePrivateSamples: ReadonlyArray<readonly unknown[]> = [
       queryKeys.reviews.brand('brand_1'),
       queryKeys.reviews.mine(),

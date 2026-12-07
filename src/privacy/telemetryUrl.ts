@@ -1,16 +1,5 @@
-/**
- * Addresses as analytics and error reports may see them.
- *
- * Live ARU URLs carry secrets: password-reset, email-verification and invite
- * tokens and email addresses in the query, payment references on the return
- * pages, and a resume token in `/custom-orders/resume/:token`. None of that may
- * leave the browser in telemetry. Query strings and fragments are dropped
- * entirely, and path segments that look like ids or opaque tokens become
- * placeholders, so a page is identified without identifying a person or order.
- */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Opaque tokens: long unbroken runs, or very long runs that may contain dashes.
 const OPAQUE = /^(?:[A-Za-z0-9_]{24,}|[A-Za-z0-9_-]{40,})$/;
 const NUMERIC = /^\d{6,}$/;
 
@@ -32,7 +21,6 @@ export const telemetryPath = (pathname: string): string =>
     })
     .join('/');
 
-/** Origin and cleaned path only; empty when the input is not a URL. */
 export const telemetryUrl = (href: string | undefined | null): string => {
   if (!href) return '';
   try {

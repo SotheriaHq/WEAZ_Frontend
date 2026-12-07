@@ -4,7 +4,6 @@ import { resolveCachedMediaUrl } from '@/utils/mediaUrlCache';
 import { getMediaUrlExpiryMs, getMediaUrlIdentity, isRenewableMediaUrl, isUsableMediaUrl, MEDIA_URL_REFRESH_SKEW_MS } from '@/utils/mediaUrlPolicy';
 import { getMediaSessionEpoch, subscribeMediaSession } from '@/utils/mediaUrlSession';
 
-/** URL-only surfaces renew through server-side metadata authorization. */
 export function useMediaCapabilityUrl(source?: string | null, beforeRenew?: () => void) {
   const epoch = useSyncExternalStore(subscribeMediaSession, getMediaSessionEpoch, getMediaSessionEpoch);
   const input = source?.trim() || null;
@@ -12,7 +11,6 @@ export function useMediaCapabilityUrl(source?: string | null, beforeRenew?: () =
   const current = useRef({ input, epoch });
   const mounted = useRef(true);
   const prepare = useRef(beforeRenew);
-  // An instance surviving an account change must authorize later payloads too.
   const mountEpoch = useRef(epoch);
   current.current = { input, epoch };
   prepare.current = beforeRenew;

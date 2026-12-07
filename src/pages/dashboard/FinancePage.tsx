@@ -210,7 +210,6 @@ const FinancePage: React.FC = () => {
   const navigate = useNavigate();
   const user = useSelector((state: RootState) => state.user.profile);
   const [requesting, setRequesting] = useState(false);
-  /** The live payout challenge, or null when no payout is awaiting a code. */
   const [payoutChallenge, setPayoutChallenge] = useState<PayoutChallenge | null>(null);
   const [selectedTransaction, setSelectedTransaction] = useState<IncomingTransaction | null>(null);
   const [selectedHeldFund, setSelectedHeldFund] = useState<HeldFundsItem | null>(null);
@@ -219,8 +218,6 @@ const FinancePage: React.FC = () => {
   const [heldDetailLoading, setHeldDetailLoading] = useState(false);
   const [heldDetailError, setHeldDetailError] = useState<string | null>(null);
 
-  // Cache-first screen data: cached revisits paint instantly (no loader flash)
-  // while a silent background revalidation runs when stale.
   const financeResource = useCachedResource<FinancePageData>({
     queryKey: queryKeys.brand.finance(user?.id),
     queryFn: async () => {
@@ -569,29 +566,10 @@ const FinancePage: React.FC = () => {
 
     setRequesting(true);
     try {
-      /*
-        This no longer creates the payout. It validates the request and emails
-        a code; the dialog below spends it. A session that can press this button
-        should not, on its own, be able to move money off the platform.
-      */
       const challenge = await brandApi.requestPayout(brandId, availableBalance);
       setPayoutChallenge(challenge);
       toast.success(`Confirmation code sent to ${challenge.emailHint}`);
     } catch (error: any) {
-      /*
-        A payout that fails because of the payout account is not news, it is a
-        task. The brand is one screen away from fixing it.
-
-        A notice, not a toast. The toast carried the fix as a small button in a
-        corner that disappears on its own — and many people never press a
-        button inside a toast at all, because toasts read as announcements, not
-        as things you act on. The brand read the sentence, it went away, and
-        they were left with a payout button that "does nothing". A dialog stays
-        until it is answered, and its primary button IS the fix.
-
-        The detail line answers the question a refused payout actually raises —
-        "is my money gone?" — which the message alone does not.
-      */
       const issue = resolvePayoutAccountIssue(error);
       if (issue) {
         showNotice({
@@ -1312,12 +1290,6 @@ const FinancePage: React.FC = () => {
           setPayoutChallenge(null);
           void refetchFinance();
         }}
-        /*
-          Resending re-runs the request, which re-validates the payout from
-          scratch: the balance or the payout account may have changed in the
-          ten minutes the first code was alive, and a fresh code for a payout
-          that can no longer happen would be a lie.
-        */
         onResend={async () => {
           if (!brandId) return null;
           try {

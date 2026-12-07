@@ -1,21 +1,3 @@
-/**
- * feedMixer — presentation-level scored rotation for product grids.
- *
- * WHY: the Market grid was rendered in plain recency order, so every visit
- * showed the exact same stack. Product rule: content must be MIXED on every
- * login / refresh / re-route while still favouring fresh + engaging items.
- *
- * Scoring (mirrors the backend Runway feed rules):
- *   recency    = exp(-ageDays / 5)                     // half-life ≈ 3.5 days
- *   engagement = log1p(2*threads + 0.2*views) / 8      // log-scaled
- *   score      = 0.6*recency + 0.4*engagement, floor 0.6 for < 48h old items
- *
- * Rotation: Efraimidis–Spirakis weighted sampling — sortKey =
- * u^(1/score) with u = seededUnit(seed, id). Deterministic for a given seed
- * (stable while the screen is mounted), reshuffled on every fresh mount.
- *
- * Diversity: greedy pass avoids two consecutive cards from the same brand.
- */
 
 export interface MixableItem {
   id: string;
@@ -31,7 +13,6 @@ const NEW_CONTENT_WINDOW_MS = 48 * 60 * 60 * 1000;
 const NEW_CONTENT_SCORE_FLOOR = 0.6;
 const MIN_SAMPLING_SCORE = 0.05;
 
-/** Deterministic 32-bit FNV-1a hash of seed+id mapped to (0, 1). */
 export const seededUnit = (seed: string, itemId: string): number => {
   const input = `${seed}:${itemId}`;
   let hash = 0x811c9dc5;
@@ -69,11 +50,6 @@ export const scoreMixableItem = (item: MixableItem, nowMs: number): number => {
   return score;
 };
 
-/**
- * Deterministic (per seed) score-weighted shuffle with a brand-diversity
- * pass. Same (items, seed) always yields the same order — so React renders
- * stay stable while the screen is mounted — and a new seed remixes the grid.
- */
 export const mixFeedItems = <T extends MixableItem>(
   items: T[],
   seed: string,

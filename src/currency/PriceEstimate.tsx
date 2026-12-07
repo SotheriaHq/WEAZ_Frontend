@@ -13,7 +13,6 @@ type PriceEstimateProps = {
   className?: string;
 };
 
-/** "≈ £27" under a Naira price, for shoppers who read another currency. */
 export function PriceEstimate({ amount, currency, className }: PriceEstimateProps) {
   const current = useDisplayCurrency();
   const estimate = estimateInDisplayCurrency(current, amount, currency);
@@ -30,7 +29,6 @@ export function PriceEstimate({ amount, currency, className }: PriceEstimateProp
   );
 }
 
-/** States the Naira charge at checkout whenever prices are read in another currency. */
 export function ChargeCurrencyNotice({ total, currency }: { total: number; currency?: string | null }) {
   const current = useDisplayCurrency();
   const display = foreignDisplayCurrency(current);

@@ -1,26 +1,3 @@
-/**
- * Client-side mirror of the backend's product publish contract.
- *
- * `StoreService.assertPublishReady` (plus `assertProductStructuredFiltersForPublish`)
- * is the authority on what a publishable product needs. The wizard used to
- * check only two of those thirteen rules — title and a cover image — so the
- * remaining eleven were discovered by the server, mid-submit, as a toast: a
- * brand answering an admin's change request got "Product description is
- * required" AFTER pressing Submit on step 3, with nothing marking the field
- * back on step 1. (SIT, 2026-08-09: two consecutive `HTTP 400 - PATCH
- * /products/943b12ff…` with exactly that message.)
- *
- * Keeping the rules here — as data, not scattered `&&` chains — lets the wizard
- * disable Continue/Submit, point at the offending field, and name what's
- * missing, all from one source. This does NOT replace the server checks; it
- * makes hitting them the exception rather than the normal way to learn what a
- * product needs.
- *
- * When `assertPublishReady` changes, change this too — `MIN_PRODUCT_MEDIA`,
- * `MAX_PRODUCT_MEDIA` and `MIN_PRODUCT_VARIANTS` intentionally repeat the
- * backend's private fields so a drift shows up as a failing test rather than a
- * mid-submit 400.
- */
 
 export const MIN_PRODUCT_MEDIA = 4;
 export const MAX_PRODUCT_MEDIA = 6;
@@ -42,7 +19,6 @@ export type ProductPublishField =
   | 'variants'
   | 'stock';
 
-/** Which wizard step owns each field, so a failure can be pointed at. */
 export const PRODUCT_PUBLISH_FIELD_STEP: Record<ProductPublishField, 1 | 2> = {
   media: 1,
   cover: 1,
@@ -58,10 +34,6 @@ export const PRODUCT_PUBLISH_FIELD_STEP: Record<ProductPublishField, 1 | 2> = {
   stock: 2,
 };
 
-/**
- * Short names for the "still needed" summary. The full sentence lives in the
- * inline error next to the field; this is what fits on a chip.
- */
 export const PRODUCT_PUBLISH_FIELD_LABEL: Record<ProductPublishField, string> = {
   media: 'Product images',
   cover: 'Cover image',
@@ -77,11 +49,6 @@ export const PRODUCT_PUBLISH_FIELD_LABEL: Record<ProductPublishField, string> = 
   stock: 'Inventory',
 };
 
-/**
- * DOM ids the wizard anchors to when the reader taps a missing-field chip.
- * Kept next to the field list so adding a rule forces a decision about where
- * it points.
- */
 export const PRODUCT_PUBLISH_FIELD_ANCHOR: Record<ProductPublishField, string> = {
   media: 'product-media-section',
   cover: 'product-media-section',
@@ -105,13 +72,11 @@ export interface ProductPublishInput {
   gender: string;
   tags: string[];
   price: number;
-  /** Lowest variant price, used when the base price is left at 0. */
   minVariantPrice?: number;
   variantCount: number;
   hasDuplicateVariants?: boolean;
   mediaCount: number;
   hasCover: boolean;
-  /** Required view slots (front/left/right/back) not yet filled. */
   missingMediaSlots?: string[];
   styleDetailCount: number;
   trackInventory: boolean;
@@ -167,9 +132,6 @@ export function validateProductForPublish(
     errors.cover = 'Pick one image as the cover.';
   }
 
-  // The server accepts a base price OR variant-level pricing, so the wizard
-  // must too — gating on `price > 0` alone would block a perfectly valid
-  // product that prices every size individually.
   const effectivePrice = input.price > 0 ? input.price : (input.minVariantPrice ?? 0);
   if (!Number.isFinite(effectivePrice) || effectivePrice <= 0) {
     errors.price = 'Set a price above 0.';
@@ -196,7 +158,6 @@ export function validateProductForPublish(
   return errors;
 }
 
-/** Field keys for one wizard step, in the order they appear on screen. */
 export function fieldsForStep(
   errors: ProductPublishErrors,
   step: 1 | 2,
@@ -206,7 +167,6 @@ export function fieldsForStep(
   );
 }
 
-/** Earliest step still holding a blocker, or null when ready to submit. */
 export function firstIncompleteStep(errors: ProductPublishErrors): 1 | 2 | null {
   if (fieldsForStep(errors, 1).length > 0) return 1;
   if (fieldsForStep(errors, 2).length > 0) return 2;

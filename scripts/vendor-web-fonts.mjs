@@ -3,8 +3,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Explicit maintenance command; normal builds use the committed artifacts and
-// require no Google connection. Keep every original weight and Unicode subset.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cssUrl = 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
 const headers = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36' };

@@ -8,9 +8,6 @@ import { IconButton } from '@/components/ui/FrostedButton';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
-// ----------------------------------------------------------------------------
-// Zod Schema
-// ----------------------------------------------------------------------------
 const schema = z.object({
   brandFullName: z.string().trim().min(2, { message: 'Brand name must be at least 2 characters' }).max(120),
   brandCountry: z.string().trim().max(120).optional(),
@@ -20,9 +17,6 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-// ----------------------------------------------------------------------------
-// Component Props
-// ----------------------------------------------------------------------------
 interface ProfileHeaderQuickEditModalProps {
   open: boolean;
   initialValues: {
@@ -41,9 +35,6 @@ interface ProfileHeaderQuickEditModalProps {
 
 const MAX_TAGS = BRAND_TAG_SELECTION_LIMIT;
 
-// ----------------------------------------------------------------------------
-// Main Component
-// ----------------------------------------------------------------------------
 const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = ({
   open,
   initialValues,
@@ -115,7 +106,6 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
     await onSubmit({ ...values, brandTags: selectedTags });
   });
 
-  // Scroll Locking
   useEffect(() => {
     if (open) {
       const originalBodyOverflow = document.body.style.overflow;

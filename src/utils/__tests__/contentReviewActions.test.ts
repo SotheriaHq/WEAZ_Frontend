@@ -27,11 +27,6 @@ describe('normalizeContentReviewStatus', () => {
 });
 
 describe('primaryActionLabel', () => {
-  /**
-   * The reported defect: an owner who had just made the changes an admin asked
-   * for saw "Update Design" and believed it only saved text edits. The button
-   * has to name the thing they came to do.
-   */
   it('promises resubmission after a change request, not a metadata update', () => {
     expect(
       primaryActionLabel({ status: 'CHANGES_REQUESTED', isEditMode: true, entity: 'design' }),
@@ -56,7 +51,6 @@ describe('primaryActionLabel', () => {
     expect(
       primaryActionLabel({ status: 'PUBLISHED', isEditMode: true, entity: 'collection' }),
     ).toBe('Update Collection');
-    // A DRAFT being edited is not an update — it has never been live.
     expect(primaryActionLabel({ status: 'DRAFT', isEditMode: true, entity: 'design' })).toBe(
       'Go live',
     );
@@ -64,11 +58,6 @@ describe('primaryActionLabel', () => {
 });
 
 describe('action availability', () => {
-  /**
-   * Save Draft used to be REPLACED by "Call back from review" while a
-   * submission was pending, which left owners with no way to park work.
-   * They are independent controls.
-   */
   it('offers Save Draft in every state except published', () => {
     for (const status of ['DRAFT', 'IN_REVIEW', 'CHANGES_REQUESTED', 'REJECTED'] as const) {
       expect(canSaveDraft(status)).toBe(true);

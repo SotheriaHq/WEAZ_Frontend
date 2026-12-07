@@ -48,7 +48,6 @@ interface DesignCardProps {
   isPatched?: boolean;
   onTogglePatch?: (brandId: string) => void;
   patchBusy?: boolean;
-  /** First-row / LCP cards: eager + high fetch priority. Default lazy. */
   priority?: boolean;
 }
 
@@ -100,19 +99,6 @@ export const DesignCard: React.FC<DesignCardProps> = ({
   } = useBrandPatchState();
   const isSaveControlled = typeof isSavedProp === 'boolean' && typeof onToggleSave === 'function';
   const isPatchControlled = typeof isPatchedProp === 'boolean' && typeof onTogglePatch === 'function';
-  /*
-    Clip state comes from the shared cache, not from this card.
-
-    It used to be a `useState` filled by this card's OWN `GET /saved/check` on
-    mount. Two consequences, both of which the shopper sees as the clip not
-    sticking: clipping the same piece in the viewer left this card saying the
-    opposite until it remounted, and every remount (the feed virtualises, so
-    scrolling away and back IS a remount) fired another request and started
-    again from `false` — a clipped card that flickers to unclipped and back.
-
-    `useSavedStatusQuery` is keyed on the target, so every surface showing this
-    piece reads one answer, and `useClipTarget` writes to that key.
-  */
   const savedStatusQuery = useSavedStatusQuery('COLLECTION_MEDIA', item.id, {
     enabled: Boolean(!isSaveControlled && isAuth),
   });
@@ -126,7 +112,6 @@ export const DesignCard: React.FC<DesignCardProps> = ({
     ? Boolean(patchBusyProp)
     : isPatchLoading(item.brandId);
   
-  // Check if item is hidden in local storage on mount
   useEffect(() => {
     const hiddenItems = JSON.parse(localStorage.getItem('hiddenMarketItems') || '[]');
     if (hiddenItems.includes(item.id)) {
@@ -141,7 +126,6 @@ export const DesignCard: React.FC<DesignCardProps> = ({
     void ensureStatus(item.brandId);
   }, [ensureStatus, isAuth, isPatchCapable, item.brandId, isPatchControlled]);
 
-  // Use Redux selector for real-time comment count synchronization
   const handleHideContent = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isAuth) { toast.info('Please sign in to manage content preferences.'); return; }
@@ -275,10 +259,6 @@ export const DesignCard: React.FC<DesignCardProps> = ({
           />
         ) : (
           <ImageWithFallback
-              /* Grid cards must use the small 640px CARD variant (previewUrl),
-                 NOT the 1440–2048px full-screen `url` — loading the high-res
-                 image into a ~300px card is what made the runway render one
-                 card at a time. The modal still opens the full-res `url`. */
               src={item.media.previewUrl ?? item.media.url ?? ''}
               fileId={item.media.fileId || null}
               alt={item.collectionTitle}
@@ -288,8 +268,6 @@ export const DesignCard: React.FC<DesignCardProps> = ({
               maxHeightClassName="max-h-none"
               className="h-full w-full object-cover"
               fallbackName={item.collectionTitle}
-              /* Document-scrolled feed: first-row LCP cards use eager+high;
-                 the rest lazy so they don't contend for the connection pool. */
               loading={priority ? 'eager' : 'lazy'}
               fetchPriority={priority ? 'high' : 'low'}
             />
@@ -563,20 +541,6 @@ export const DesignCard: React.FC<DesignCardProps> = ({
                       contextDesignCoverFileId: item.coverMediaId ?? item.media.fileId ?? undefined,
                       contextDesignCoverUrl: item.media.url ?? item.media.previewUrl ?? undefined,
                     });
-                    /*
-                      Send and stay. The runway is a feed, not a funnel.
-
-                      This used to `navigate()` to the thread the moment the
-                      message landed, which tore the shopper out of a scroll
-                      position they cannot get back and made a one-line question
-                      cost them their whole browsing session. The message is
-                      already delivered by this point and the reply arrives in
-                      the inbox either way, so the navigation bought nothing and
-                      charged everything.
-
-                      `result` is still awaited — the toast must only fire on a
-                      real send — the thread id simply is not needed here.
-                    */
                     void result;
                     setDirectMessageText('');
                     toast.success('Message sent — the reply lands in your inbox.');

@@ -1,6 +1,5 @@
 const PROBE_ORIGIN = 'https://wiez.invalid';
 
-/** Backslash, or a control character a URL parser would silently drop. */
 function hasUnsafeCharacter(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
@@ -9,17 +8,6 @@ function hasUnsafeCharacter(value: string): boolean {
   return false;
 }
 
-/**
- * A path on this site taken from untrusted input (`?returnTo=`, `?next=`), or
- * `fallback`.
- *
- * Prefix checks are not enough. Browsers read `\` as `/` and drop tabs and
- * newlines, so `/\evil.com` and `/\t/evil.com` both mean `//evil.com`. And
- * react-router's `navigate()` is not a guard: when `pushState` refuses a
- * cross-origin URL, its history falls back to `window.location.assign`, so
- * `navigate('//evil.com')` leaves the site. The URL parser decides instead,
- * against a probe origin, and only a result on that origin is returned.
- */
 export function toInternalPath<T extends string | null = null>(
   raw: unknown,
   fallback: T = null as T,

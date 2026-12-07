@@ -28,10 +28,6 @@ interface Hotspot {
   productId: string;
 }
 
-/**
- * Create Look Modal (Screen 1.8)
- * Modal for creating styled "looks" with product hotspots
- */
 const CreateLookModal: React.FC<CreateLookModalProps> = ({
   isOpen,
   onClose,
@@ -46,7 +42,6 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
     onEscape: onClose,
   });
 
-  // Form state
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [styledBy, setStyledBy] = useState('ARU Official');
@@ -56,14 +51,12 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
   const [allowSizeSwap, setAllowSizeSwap] = useState(true);
   const [discount] = useState(10);
 
-  // Get tagged products from hotspots
   const taggedProducts = useMemo(() => {
     return hotspots
       .map((h) => availableProducts.find((p) => p.id === h.productId))
       .filter(Boolean) as WizardProduct[];
   }, [hotspots, availableProducts]);
 
-  // Calculate pricing
   const subtotal = useMemo(() => {
     return taggedProducts.reduce((sum, p) => sum + p.price, 0);
   }, [taggedProducts]);
@@ -71,7 +64,6 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
   const discountAmount = subtotal * (discount / 100);
   const total = subtotal - discountAmount;
 
-  // Handle image upload
   const handleImageUpload = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -86,7 +78,6 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
     []
   );
 
-  // Handle click on image to add hotspot
   const handleImageClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (availableProducts.length === 0) return;
@@ -95,7 +86,6 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
       const x = ((e.clientX - rect.left) / rect.width) * 100;
       const y = ((e.clientY - rect.top) / rect.height) * 100;
 
-      // For now, add first available product as default
       const newHotspot: Hotspot = {
         id: `hotspot-${Date.now()}`,
         x,
@@ -108,15 +98,12 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
     [availableProducts]
   );
 
-  // Remove tagged product
   const handleRemoveProduct = useCallback((productId: string) => {
     setHotspots((prev) => prev.filter((h) => h.productId !== productId));
   }, []);
 
-  // Form validation
   const isValid = name.trim() && lookImage && taggedProducts.length > 0;
 
-  // Handle save
   const handleSave = useCallback(() => {
     if (!isValid) return;
 

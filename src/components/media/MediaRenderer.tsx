@@ -11,31 +11,20 @@ export interface MediaRendererProps {
   kind: MediaKind;
   src: string;
 
-  /**
-   * How the media should fit inside its container.
-   * Default is `contain` to ensure media is always fully visible (no cropping).
-   */
   fit?: 'contain' | 'cover';
 
-  /** Required for images that convey information. Use "" for decorative. */
   alt?: string;
 
-  /** Wrapper className. Avoid background/padding here to preserve the invariant. */
   className?: string;
 
-  /** Applied to the underlying <img>/<video>. */
   mediaClassName?: string;
 
-  /** Constrain height only; allows tall media to scroll instead of letterboxing. */
   maxHeightClassName?: string;
 
-  /** Constrain width only; avoids huge wide media breaking layouts. */
   maxWidthClassName?: string;
 
-  /** Opt-in vertical scrolling for very tall media (default: false). */
   allowScroll?: boolean;
 
-  /** Video options (ignored for images). */
   controls?: boolean;
   autoPlay?: boolean;
   playsInline?: boolean;
@@ -44,45 +33,23 @@ export interface MediaRendererProps {
   preload?: 'auto' | 'metadata' | 'none';
   poster?: string;
 
-  /** Event hooks */
   onLoad?: () => void;
   onLoadedData?: () => void;
   onError?: () => void;
 
-  /** Optional responsive image descriptors for optimized variants. */
   srcSet?: string;
   sizes?: string;
 
-  /**
-   * Native browser loading hint for images.
-   * Default is omitted (browser default: eager).
-   * Only pass "lazy" for images that are definitely below the fold in a document-scroll layout.
-   * Avoid "lazy" in SPA routes — the IntersectionObserver used by the browser targets the
-   * document viewport, not custom scroll containers, so it silently skips visible images.
-   */
   loading?: 'lazy' | 'eager';
 
-  /**
-   * Priority hint for the image fetch. "high" for above-the-fold hero/first-row
-   * media; "low" for off-screen or preload-only images so they don't contend
-   * with visible content on the (browser-capped) connection pool.
-   */
   fetchPriority?: 'high' | 'low' | 'auto';
 
-  /** Optional direct access to the underlying element (for playback control, etc.) */
   imgRef?: React.Ref<HTMLImageElement>;
   draggable?: boolean;
   mediaStyle?: React.CSSProperties;
   videoRef?: React.Ref<HTMLVideoElement>;
 }
 
-/**
- * MediaRenderer (global invariant)
- *
- * - Media should always be fully visible by default (no cropping).
- * - Container may cap dimensions (max-*) and optionally allow vertical scrolling.
- * - Cropping is only allowed via an explicit `fit="cover"` opt-in.
- */
 export const MediaRenderer: React.FC<MediaRendererProps> = ({
   kind,
   src,
@@ -112,8 +79,6 @@ export const MediaRenderer: React.FC<MediaRendererProps> = ({
   mediaStyle,
   videoRef,
 }) => {
-  // For 'contain' mode: use intrinsic sizing with max constraints - no cropping
-  // For 'cover' mode: fill container and crop overflow (avatars, banners)
   const isCover = fit === 'cover';
 
   const frameClassName = cn(
@@ -124,8 +89,6 @@ export const MediaRenderer: React.FC<MediaRendererProps> = ({
     className
   );
   
-  // For contain: use intrinsic sizing classes that scale proportionally
-  // For cover: use object-cover with full dimensions
   const elementClassName = cn(
     isCover ? 'w-full h-full object-cover' : 'media-intrinsic',
     !isCover && maxHeightClassName,
@@ -257,9 +220,6 @@ export const MediaRenderer: React.FC<MediaRendererProps> = ({
         alt={alt ?? ''}
         className={elementClassName}
         loading={loading}
-        // Decode off the main thread so a large image swapping in never blocks
-        // paint/scroll (a key cause of the "cards render one at a time" feel and
-        // the frozen-swipe stutter when flipping through gallery images).
         decoding="async"
         fetchPriority={fetchPriority}
         onLoad={onLoad}

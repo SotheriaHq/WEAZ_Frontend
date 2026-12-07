@@ -117,13 +117,10 @@ describe('Studio payout destination lookup', () => {
     expect(await screen.findByText('Account name found')).toBeInTheDocument();
     expect(screen.getByText('ADA OBI')).toBeInTheDocument();
     expect(screen.queryByText(/verified/i)).toBeNull();
-    // The full number stays in the input only; nothing renders it as text.
     expect(screen.queryByText(new RegExp(FULL_NUMBER))).toBeNull();
     expect(screen.getByText(/\*{6}6789/)).toBeInTheDocument();
-    // Contact name is not replaced by the holder name.
     expect(screen.getByDisplayValue('Owner Name')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('ADA OBI')).toBeNull();
-    // No automatic first-time sync in the wizard.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(api.updateStorePaymentAccount).not.toHaveBeenCalled();
   });

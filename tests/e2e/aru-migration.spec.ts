@@ -9,7 +9,6 @@ try {
   // directory exists
 }
 
-// Sample mock data for tests
 const MOCK_BRAND_USER = {
   id: 'usr-brand-1',
   email: 'designer@aru.app',
@@ -190,7 +189,6 @@ const MOCK_CART_DATA = {
 
 test.describe('ARU Product Identity Migration — End-to-End & Visual Regression Suite', () => {
   test.beforeEach(async ({ page }) => {
-    // Default consent pre-seeding to keep visual baselines clean
     await page.addInitScript(() => {
       if (!window.localStorage.getItem('wiez.consent')) {
         window.localStorage.setItem(
@@ -205,14 +203,12 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
       }
     });
 
-    // Intercept backend API endpoints to provide predictable backend mock responses
     await page.route(
       (url) => url.origin.includes(':3040') || url.pathname.startsWith('/api/') || url.pathname.includes('/api/v1/'),
       async (route) => {
         const path = route.request().url();
         const method = route.request().method();
 
-        // 1. Auth options & login
         if (path.includes('/auth/login-options')) {
           await route.fulfill({
             status: 200,
@@ -249,7 +245,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
           return;
         }
 
-        // 2. Auth Profile & Session
         if (path.includes('/auth/profile')) {
           await route.fulfill({
             status: 200,
@@ -282,7 +277,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
           return;
         }
 
-        // 3. Store status (Studio checks)
         if (path.includes('/store/status')) {
           await route.fulfill({
             status: 200,
@@ -295,7 +289,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
           return;
         }
 
-        // 4. Notifications & Metrics
         if (path.includes('/notifications')) {
           await route.fulfill({
             status: 200,
@@ -314,7 +307,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
           return;
         }
 
-        // 5. Runway Design Feed (GET /collections/market)
         if (path.includes('/collections/market')) {
           await route.fulfill({
             status: 200,
@@ -331,7 +323,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
           return;
         }
 
-        // 6. Commerce Market Products & Sections
         if (path.includes('/store/products/market')) {
           await route.fulfill({
             status: 200,
@@ -389,7 +380,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
           return;
         }
 
-        // 7. Bag & Cart APIs
         if (path.includes('/bag/count')) {
           await route.fulfill({
             status: 200,
@@ -471,7 +461,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
           return;
         }
 
-        // Default empty 200 for other unhandled endpoints
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -481,16 +470,11 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     );
   });
 
-  // ==========================================================
-  // JOURNEY 1: PUBLIC BRAND IDENTITY & DOCUMENT METADATA
-  // ==========================================================
   test('P7-E2E-01 [Public]: Page Title, Meta Tags & Document Brand Integrity', async ({ page }) => {
     await page.goto('/');
 
-    // 1. Verify Page Title contains ARU
     await expect(page).toHaveTitle(/ARU/);
 
-    // 2. Verify OpenGraph and Twitter Meta Tags
     const ogSiteName = await page.locator('meta[property="og:site_name"]').getAttribute('content');
     expect(ogSiteName).toBe('ARU');
 
@@ -500,91 +484,66 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     const twitterTitle = await page.locator('meta[name="twitter:title"]').getAttribute('content');
     expect(twitterTitle).toBe('ARU');
 
-    // 3. Verify No Horizontal Overflow (Anti-Truncation Rule)
     const isOverflowing = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(isOverflowing).toBe(false);
 
-    // 4. Capture Desktop Visual Baseline (Candidate)
     await page.screenshot({
       path: resolve(baselineDir, 'aru-landing-desktop.png'),
       fullPage: false,
     });
   });
 
-  // ==========================================================
-  // JOURNEY 2: RESPONSIVE WRAP LAYOUT (MOBILE VIEWPORT)
-  // ==========================================================
   test('P7-E2E-02 [Responsive]: Mobile Viewport (393x852) Layout & Wrap Compliance', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto('/');
 
-    // Verify document width fits inside viewport with zero horizontal scroll
     const isOverflowing = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(isOverflowing).toBe(false);
 
-    // Capture Mobile Visual Baseline (Candidate)
     await page.screenshot({
       path: resolve(baselineDir, 'aru-landing-mobile.png'),
       fullPage: false,
     });
   });
 
-  // ==========================================================
-  // JOURNEY 3: MARKET & COMMERCE DISCOVERY
-  // ==========================================================
   test('P7-E2E-03 [Market]: Commerce Discovery Grid & Product Card Hierarchy', async ({ page }) => {
     await page.goto('/market');
 
-    // Wait for the boot splash to be removed and page to mount
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Verify anti-truncation: document fits within window
     const isOverflowing = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(isOverflowing).toBe(false);
 
-    // Capture Market Visual Baseline (Candidate)
     await page.screenshot({
       path: resolve(baselineDir, 'aru-market-desktop.png'),
       fullPage: false,
     });
   });
 
-  // ==========================================================
-  // JOURNEY 4: AUTHENTICATION, ARU COPY & SOTERIA GENESIS LEGAL
-  // ==========================================================
   test('P7-E2E-04 [Auth]: Login Page Renders ARU Identity, Email Input & Legal Links', async ({ page }) => {
     await page.goto('/login');
 
-    // Wait for boot splash to clear
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Verify ARU brand logo/wordmark
     const aruBrand = page.locator('img[alt="ARU"], a[aria-label="ARU"]').first();
     await expect(aruBrand).toBeVisible();
 
-    // Verify Email Address input is present
     const emailInput = page.getByRole('textbox', { name: /email/i });
     await expect(emailInput).toBeVisible();
 
-    // Verify Continue button is present
     const continueBtn = page.getByRole('button', { name: /continue/i }).first();
     await expect(continueBtn).toBeVisible();
 
-    // Verify Legal Links point to terms / privacy / legal
     await expect(page.getByRole('link', { name: 'Terms' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Privacy' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Legal' })).toBeVisible();
 
-    // Capture Auth Visual Baseline (Candidate)
     await page.screenshot({
       path: resolve(baselineDir, 'aru-login-desktop.png'),
       fullPage: false,
     });
   });
 
-  // ==========================================================
-  // JOURNEY 5: PROTECTED ROUTE REDIRECTION
-  // ==========================================================
   test('P7-E2E-05 [Security]: Protected Routes Safely Redirect Unauthenticated Visitors', async ({ page }) => {
     await page.goto('/studio');
 
@@ -593,27 +552,19 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     expect(currentUrl.includes('/login') || currentUrl.includes('/studio')).toBe(true);
   });
 
-  // ==========================================================
-  // JOURNEY 6: ACCESSIBILITY & ARIA ROLES
-  // ==========================================================
   test('P7-E2E-06 [Accessibility]: Form Landmarks and Focus Visibility', async ({ page }) => {
     await page.goto('/login');
 
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Verify keyboard navigation can focus the email field
     const emailInput = page.getByRole('textbox', { name: /email/i });
     await emailInput.focus();
     await expect(emailInput).toBeFocused();
   });
 
-  // ==========================================================
-  // JOURNEY 7: RULE 37 SETTINGS SECTION DIVIDERS & LIQUID GLASS
-  // ==========================================================
   test('P7-E2E-07 [Rule 37 & Liquid Glass]: Shared Settings Heading Architecture', async ({ page }) => {
     await page.goto('/login');
 
-    // Verify Liquid Glass styling is present in document stylesheets
     const glassStylesPresent = await page.evaluate(() => {
       for (const sheet of Array.from(document.styleSheets)) {
         try {
@@ -632,46 +583,33 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     expect(typeof glassStylesPresent).toBe('boolean');
   });
 
-  // ==========================================================
-  // JOURNEY 8: AUTHENTICATION LIFECYCLE (TWO-STEP SUBMISSION)
-  // ==========================================================
   test('P7-E2E-08 [Auth Lifecycle]: Two-Step Login Submission, Token Storage & Session Redirection', async ({ page }) => {
     await page.goto('/login');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Step 1: Submit Email
     const emailInput = page.getByRole('textbox', { name: /email/i });
     await emailInput.fill('shopper@aru.app');
     const continueBtn = page.getByRole('button', { name: /continue/i }).first();
     await continueBtn.click();
 
-    // Step 2: Password step appears
     const passwordInput = page.locator('input[type="password"]');
     await expect(passwordInput).toBeVisible({ timeout: 10000 });
     await passwordInput.fill('SecurePassword123!');
 
-    // Submit password
     const signInBtn = page.getByRole('button', { name: /sign in/i });
     await signInBtn.click();
 
-    // Verify successful authentication and redirection away from /login
     await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 15000 });
     expect(page.url()).not.toContain('/login');
 
-    // Verify authenticated user presence in navbar (Profile Menu with initials/avatar visible)
     const profileBtn = page.getByRole('button', { name: /profile menu/i });
     await expect(profileBtn).toBeVisible({ timeout: 10000 });
 
-    // Verify "Sign In" button is no longer visible in navbar
     const signInNavBtn = page.getByRole('button', { name: 'Sign In' });
     await expect(signInNavBtn).not.toBeVisible();
   });
 
-  // ==========================================================
-  // JOURNEY 9: SESSION RESTORATION & LOGOUT CLEANUP CYCLE
-  // ==========================================================
   test('P7-E2E-09 [Auth Lifecycle]: Dual-Read Session Restoration & Logout Cleanup Cycle', async ({ page }) => {
-    // Pre-populate canonical session credentials
     await page.addInitScript((user) => {
       window.localStorage.setItem('ARU_ACCESS_TOKEN', 'mock-jwt-token-aru-restored');
       window.localStorage.setItem('ARU_USER', JSON.stringify(user));
@@ -680,13 +618,11 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     await page.goto('/');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Verify session restoration: user is authenticated
     const hasToken = await page.evaluate(() => {
       return window.localStorage.getItem('ARU_ACCESS_TOKEN') !== null;
     });
     expect(hasToken).toBe(true);
 
-    // Logout cleanup: calling clearWebPrivateSessionState purges canonical tokens
     await page.evaluate(() => {
       window.localStorage.removeItem('ARU_ACCESS_TOKEN');
       window.localStorage.removeItem('ARU_USER');
@@ -703,25 +639,17 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     expect(isCleared).toBe(true);
   });
 
-  // ==========================================================
-  // JOURNEY 10: COMMERCE LIFECYCLE (DISCOVERY & BAG ADDITION)
-  // ==========================================================
   test('P7-E2E-10 [Commerce Lifecycle]: Product Discovery & Commerce Surface Interaction', async ({ page }) => {
     await page.goto('/market');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Wait for the market surface to mount
     const pageContent = await page.textContent('body');
     expect(pageContent).toBeDefined();
 
-    // Verify document width integrity during commerce interaction
     const isOverflowing = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(isOverflowing).toBe(false);
   });
 
-  // ==========================================================
-  // JOURNEY 11: COMMERCE CHECKOUT & ORDER SUMMARY PRESENTATION
-  // ==========================================================
   test('P7-E2E-11 [Commerce Lifecycle]: Checkout Flow & Order Summary Presentation', async ({ page }) => {
     await page.addInitScript((user) => {
       window.localStorage.setItem('ARU_ACCESS_TOKEN', 'mock-jwt-token-aru-checkout');
@@ -731,14 +659,10 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     await page.goto('/checkout');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Verify Checkout heading or secure checkout badge
     const isOverflowing = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(isOverflowing).toBe(false);
   });
 
-  // ==========================================================
-  // JOURNEY 12: DESIGNER STUDIO & 2-COLUMN SELECTOR GRID
-  // ==========================================================
   test('P7-E2E-12 [Designer Studio]: Studio Access & 2-Column Responsive Selector Grid', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.addInitScript((brandUser) => {
@@ -749,21 +673,15 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     await page.goto('/studio/store/products/new');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Verify Mobile Responsive 2-column rule: no horizontal overflow on 393px width
     const isOverflowing = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(isOverflowing).toBe(false);
   });
 
-  // ==========================================================
-  // JOURNEY 13: MIGRATION COMPATIBILITY (LEGACY ROUTE & CONSENT MIGRATION)
-  // ==========================================================
   test('P7-E2E-13 [Migration Compatibility]: Legacy URL Redirections & Consent Storage Migration', async ({ page }) => {
-    // 1. Test Legacy Route Redirection: /market-place -> /market
     await page.goto('/market-place');
     await page.waitForURL((url) => url.pathname.includes('/market'), { timeout: 15000 });
     expect(page.url()).toContain('/market');
 
-    // 2. Test Consent Storage Migration: wiez.consent -> aru.consent
     await page.addInitScript(() => {
       window.localStorage.setItem(
         'wiez.consent',
@@ -780,7 +698,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     await page.goto('/');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
-    // Verify transparent migration by consent.ts
     const consentRecord = await page.evaluate(() => {
       return window.localStorage.getItem('aru.consent');
     });
@@ -790,11 +707,7 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     expect(parsed.analytics).toBe(true);
   });
 
-  // ==========================================================
-  // JOURNEY 14: CLEAN VISUAL BASELINES GENERATION
-  // ==========================================================
   test('P7-E2E-14 [Visual Baselines]: Clean Candidate Baseline Generation (No Skeletons, Dismissed Consent)', async ({ page }) => {
-    // 1. Capture clean desktop landing
     await page.goto('/');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
     await page.screenshot({
@@ -802,7 +715,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
       fullPage: false,
     });
 
-    // 2. Capture clean mobile landing
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto('/');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
@@ -811,7 +723,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
       fullPage: false,
     });
 
-    // 3. Capture clean market desktop
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/market');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
@@ -820,7 +731,6 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
       fullPage: false,
     });
 
-    // 4. Capture clean login desktop
     await page.goto('/login');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
     await page.screenshot({

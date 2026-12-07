@@ -38,9 +38,6 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
     postStudioNativeEvent({ type: 'READY' });
   }, [isEmbeddedMobile]);
 
-  // A plan ending or lapsed shows above every Studio page (the native Studio
-  // tab renders this page too), except where a page owns the whole viewport:
-  // the messages view and the product form's pinned footer.
   const planNotice =
     viewportLocked || isProductFormRoute ? null : <StudioPlanNotice />;
 

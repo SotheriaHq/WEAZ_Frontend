@@ -32,7 +32,6 @@ it('reports errors from boot but adds performance tracing only after analytics c
     integrations: [], tracesSampleRate: 0.1, sendDefaultPii: false,
   }));
   expect(telemetry.addIntegration).not.toHaveBeenCalled();
-  // Reports carry the page, never tokens, emails or references from its URL.
   const options = telemetry.init.mock.calls[0][0];
   const scrubbed = options.beforeSend({
     request: {

@@ -132,8 +132,6 @@ const LoaderBlock = () => (
 
 const AdminOrderDetailPage: React.FC = () => {
   const navigate = useNavigate();
-  // Reachable from finance, from the brand manage modal, and from deep links —
-  // send the admin back where they actually came from.
   const backTarget = useReturnTo('/admin/finance', 'Back to finance');
   const { orderId } = useParams<{ orderId: string }>();
   const [order, setOrder] = useState<AdminStandardOrderDetail | null>(null);

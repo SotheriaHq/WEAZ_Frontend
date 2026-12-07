@@ -1,21 +1,5 @@
 import { buildLensMaps, LIQUID_GLASS_LENS, type LensShape } from './liquidGlassOptics';
 
-/**
- * Strong Lens progressive enhancement for `.wiez-lg-surface`.
- *
- * Control-sized, rounded surfaces (island, circular controls, buttons, chips)
- * get an inline `backdrop-filter: url(#wiez-lens-…)` whose SVG displacement
- * map refracts the live page behind them, plus `--wiez-lg-material` (Fresnel
- * and specular highlights only; no edge line) and `data-lg-lens="on"` for the CSS lens rules. One
- * filter is shared by every surface of the same geometry.
- *
- * Left on the frosted material: panels and bars (larger than
- * `maxControlPx` or nearly square-cornered), surfaces nested inside another
- * glass surface (a backdrop-filter parent is a backdrop root, so a nested lens
- * could only see its parent), `data-lg-lens="off"`, browsers without SVG
- * backdrop filters (only Chromium renders them), and
- * `prefers-reduced-transparency`.
- */
 
 const SURFACE_SELECTOR = '.wiez-lg-surface';
 const LENS_ATTR = 'data-lg-lens';
@@ -29,7 +13,6 @@ export function supportsLiquidGlassLens(): boolean {
   if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return false;
   const brands = (navigator as Navigator & { userAgentData?: Brands }).userAgentData?.brands;
   if (brands?.some((b) => b.brand === 'Chromium')) return true;
-  // Chromium on platforms without UA-CH. iOS browsers are WebKit and say CriOS/EdgiOS instead.
   return /\bChrome\/\d+/.test(navigator.userAgent);
 }
 
@@ -37,7 +20,6 @@ interface Geometry extends LensShape {
   key: string;
 }
 
-/** The geometry a surface should refract with, or null if it stays frosted. */
 export function lensGeometryFor(el: HTMLElement): Geometry | null {
   if (el.getAttribute(LENS_ATTR) === 'off') return null;
   if (el.parentElement?.closest(SURFACE_SELECTOR)) return null;
@@ -150,13 +132,11 @@ function boot(): () => void {
     if (el.getAttribute(LENS_ATTR) === 'on') el.removeAttribute(LENS_ATTR);
   };
 
-  /** Read phase: layout and computed style only, no writes. */
   const measure = (el: HTMLElement): Geometry | null =>
     el.isConnected && el.matches(SURFACE_SELECTOR) && !reducedTransparency?.matches
       ? lensGeometryFor(el)
       : null;
 
-  /** Write phase: styles and attributes only, no layout reads. */
   const apply = (el: HTMLElement, geometry: Geometry | null, dpr: number) => {
     const previous = applied.get(el) ?? null;
     const next = geometry ? `${geometry.key}@${dpr}` : null;
@@ -176,7 +156,6 @@ function boot(): () => void {
       el.setAttribute(LENS_ATTR, 'on');
       applied.set(el, next);
     } catch {
-      // Canvas unavailable (privacy mode, memory pressure): keep the frosted material.
       clearLens(el);
       applied.set(el, null);
     }
@@ -187,7 +166,6 @@ function boot(): () => void {
     const batch = [...pending];
     pending.clear();
     const dpr = Math.min(Math.max(Math.ceil(window.devicePixelRatio || 1), 1), 2);
-    // Measure everything first, then write, so the batch costs one style/layout pass.
     const plans = batch.map((el) => [el, measure(el)] as const);
     for (const [el, geometry] of plans) apply(el, geometry, dpr);
   };
@@ -276,7 +254,6 @@ function boot(): () => void {
 let activeUsers = 0;
 let teardown: (() => void) | null = null;
 
-/** Starts the lens layer (idempotent, ref-counted); returns a stop function. */
 export function startLiquidGlassLens(): () => void {
   if (!supportsLiquidGlassLens() || typeof document === 'undefined' || !document.body) {
     return () => undefined;

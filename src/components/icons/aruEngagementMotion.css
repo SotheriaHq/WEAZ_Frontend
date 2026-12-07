@@ -1,13 +1,3 @@
-/**
- * Phase 4 ARU Engagement Motion Primitives (Web).
- *
- * Matches the handover motion specification in `animations/preview.js`:
- * - `threads`: horizontal 3D spool turn (rotateY 0 -> ±180deg [peak 1.16] -> ±360deg), 760ms
- * - `clip` / `comments-chat` / `bag-it` click feedback: micro-bounce
- *   (scale 1 -> 0.92 [22%] -> 1.13 [55%] -> 1), 380ms
- * - Strictly compositor-friendly (`transform`, `opacity`), zero layout shift,
- *   and silenced cleanly under `prefers-reduced-motion: reduce`.
- */
 
 .aru-motion-wrap {
   display: inline-flex;

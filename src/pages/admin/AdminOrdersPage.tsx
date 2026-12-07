@@ -113,19 +113,6 @@ const formatPercent = (value: unknown) => {
   return `${parsed.toFixed(2).replace(/\.00$/, '')}%`;
 };
 
-/**
- * How long an order has been waiting on an admin, not merely THAT it is.
- *
- * `adminAttentionRequiredAt` is a timestamp, and the row treated it as a
- * boolean — every flagged order got the same 4%-opacity rose wash, which is
- * invisible on white and gone entirely on the dark surface. An order raised
- * four minutes ago and one ignored for four days looked identical, so the one
- * signal an admin most needs (which of these is actually late) was the one the
- * table refused to show.
- *
- * Severity now comes from elapsed time, and the palette moves with it —
- * amber, then orange, then rose — at opacities that survive both themes.
- */
 const ATTENTION_OVERDUE_HOURS = 24;
 const ATTENTION_CRITICAL_HOURS = 72;
 
@@ -186,10 +173,6 @@ const attentionWaitedFor = (raisedAt?: string | null): string => {
   return `${Math.round(hours / 24)}d`;
 };
 
-/**
- * The flag alone said "something", never "how long". Pulsing is reserved for
- * critical so it means something when it happens.
- */
 const AttentionChip: React.FC<{ level: AttentionLevel; raisedAt?: string | null }> = ({
   level,
   raisedAt,

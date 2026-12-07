@@ -9,14 +9,6 @@ import useDebounce from '@/hooks/useDebounce';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import AccountManageModal from '../modals/AccountManageModal';
 
-/**
- * Account directory for the unified admin Users console.
- *
- * `mode="shoppers"` lists regular buyers (role=User, type=REGULAR);
- * `mode="team"` lists admins (role=Admin). Both open the shared
- * AccountManageModal for the full account lifecycle. Extracted from the old
- * AdminUsersPage directory so Shoppers and Team share one implementation.
- */
 
 type AccountsPanelMode = 'shoppers' | 'team';
 type StatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
@@ -156,7 +148,6 @@ const AccountsPanel: React.FC<AccountsPanelProps> = ({ mode }) => {
     const deduped: AdminUser[] = [];
     for (const user of users) {
       if (seen.has(user.id)) continue;
-      // Defensive filter: Shoppers tab strictly lists regular buyers (excludes brand accounts)
       if (mode === 'shoppers' && user.type === 'BRAND') continue;
       seen.add(user.id);
       deduped.push(user);

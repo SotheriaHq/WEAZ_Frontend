@@ -1,4 +1,3 @@
-// Placeholder page exports
 export { default as ComingSoon } from './ComingSoon';
 export { default as NotFound } from './NotFound';
 export { default as MarketplacePlaceholder } from './MarketplacePlaceholder';

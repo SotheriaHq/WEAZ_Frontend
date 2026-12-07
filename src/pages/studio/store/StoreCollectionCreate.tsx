@@ -431,10 +431,6 @@ const StoreCollectionCreate: React.FC = () => {
     "existing",
   );
 
-  /**
-   * Which half of the page a narrow screen is showing. Ignored from `lg` up,
-   * where both are visible side by side. See the step control in the layout.
-   */
   const [mobileStep, setMobileStep] = useState<"products" | "details">(
     "products",
   );
@@ -464,13 +460,6 @@ const StoreCollectionCreate: React.FC = () => {
   const [sessionFlowProductIds, setSessionFlowProductIds] = useState<string[]>(
     [],
   );
-  /**
-   * Review statuses belong here too. They used to be coerced to `null`, which
-   * made `isExistingCollectionEditMode` false for a collection sitting in
-   * CHANGES_REQUESTED — so the editor stopped recognising it as an existing
-   * collection at all, and the owner answering a change request was put back
-   * into what looks like a fresh create.
-   */
   const [existingCollectionStatus, setExistingCollectionStatus] = useState<
     | "DRAFT"
     | "PUBLISHED"
@@ -1070,8 +1059,6 @@ const StoreCollectionCreate: React.FC = () => {
     });
     setCreationMode("new");
 
-    // Eagerly link the product to the collection in the backend so it persists
-    // across navigation (e.g. when user goes to create a second product).
     if (collectionSessionId) {
       addProductsToCollection(collectionSessionId, [preselectProductId]).catch(
         (err) => {
@@ -1527,7 +1514,6 @@ const StoreCollectionCreate: React.FC = () => {
   ]);
 
   useEffect(() => {
-    // When all products are deselected, clear auto-derived fields
     if (selectedProducts.length === 0) {
       if (!hasManualFilterEdits) {
         setFilterSelection((prev) =>
@@ -1540,7 +1526,6 @@ const StoreCollectionCreate: React.FC = () => {
       return;
     }
 
-    // TAGS: re-derive from selected products (replace, not merge)
     if (!hasManualTagEdits) {
       const productTags = Array.from(
         new Set(
@@ -1565,7 +1550,6 @@ const StoreCollectionCreate: React.FC = () => {
       });
     }
 
-    // FILTERS: always re-derive from products if user hasn't manually edited
     if (!hasManualFilterEdits) {
       const inferredSelection: FilterSelection = {};
       selectedProducts.forEach((product) => {
@@ -1601,8 +1585,6 @@ const StoreCollectionCreate: React.FC = () => {
       });
     }
 
-    // CATEGORY: use majority-vote from selected products
-    // Backend returns categoryType.categoryId (nested), not top-level categoryId
     if (!hasManualCategoryEdit) {
       const categoryCounts = new Map<string, number>();
       selectedProducts.forEach((product) => {
@@ -1623,7 +1605,6 @@ const StoreCollectionCreate: React.FC = () => {
       }
     }
 
-    // SUB-CATEGORY: use majority-vote from selected products
     if (!hasManualSubCategoryEdit) {
       const subCategoryCounts = new Map<string, number>();
       selectedProducts.forEach((product) => {
@@ -1648,7 +1629,6 @@ const StoreCollectionCreate: React.FC = () => {
       }
     }
 
-    // TYPE (gender): infer from products if not manually set
     const genderCounts = new Map<string, number>();
     selectedProducts.forEach((product) => {
       const g = product.gender;
@@ -1997,9 +1977,6 @@ const StoreCollectionCreate: React.FC = () => {
         collectionMetadata: metadataPayload,
       });
 
-      // Clean up session-drafted products that were NOT selected for this
-      // collection. These products were created during the flow but the user
-      // decided not to include them.
       const selectedSet = new Set(orderedSelectedProductIds);
       const orphanedDraftIds = sessionDraftProductIds.filter(
         (id) => !selectedSet.has(id),
@@ -2080,8 +2057,6 @@ const StoreCollectionCreate: React.FC = () => {
     if (isLikelyFileId(normalized)) {
       return { src: null as string | null, fileId: normalized };
     }
-    // Keep remote URLs and raw storage keys as src so ImageWithFallback can
-    // resolve signed URLs for keys containing path segments.
     return { src: normalized, fileId: null as string | null };
   }, [isLikelyFileId]);
 
@@ -2200,10 +2175,6 @@ const StoreCollectionCreate: React.FC = () => {
       pushEntry(null, mediaId, `media-${index}`);
     });
 
-    // Only use imageValues / mediaIds as fallbacks when the authoritative
-    // media[] array produced no entries. These secondary sources often
-    // contain duplicate representations of the same uploads, inflating the
-    // displayed image count.
     if (entries.length === 0) {
       imageValues.forEach((value, index) => {
         const resolved = resolveImageCandidate(value);
@@ -2637,13 +2608,6 @@ const StoreCollectionCreate: React.FC = () => {
                     No products found.
                   </div>
                 ) : (
-                  /*
-                    Two per row on a phone. `grid-cols-1` gave each product the
-                    full width of the screen, so picking from a catalogue of any
-                    size meant scrolling past one enormous card at a time and
-                    never seeing two options together — which is the whole point
-                    of a selection grid.
-                  */
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                     {displayedProducts.map((product) =>
                       renderProductSelectionCard(product),

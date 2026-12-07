@@ -16,12 +16,6 @@ const requirementItems = [
   { icon: Camera, label: 'Media Standards Met' },
 ];
 
-/**
- * Store Creation Welcome Screen (Screen 1.1)
- * First screen users see when starting store creation
- * Features: Progress dots, requirements preview, Get Started CTA
- * Respects system theme (light/dark mode)
- */
 const StoreWelcomeScreen: React.FC<StoreWelcomeScreenProps> = ({
   onGetStarted,
   onResumeDraft,

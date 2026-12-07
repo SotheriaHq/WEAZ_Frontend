@@ -7,14 +7,6 @@ import {
   type PasswordStrength,
 } from '@/lib/passwordPolicy';
 
-/**
- * `dark` and `light` pin the feedback to one palette. They exist for surfaces
- * whose colour does NOT follow the theme (a coloured banner, a fixed-dark
- * hero). Anything sitting on a normal themed surface wants `auto`, which is
- * why `auto` is the default: a hardcoded `dark` on a panel that turns light
- * renders grey-on-white at ~2.8:1 and reads as missing text, which is exactly
- * how the auth cards lost their helper copy.
- */
 type FeedbackTone = 'dark' | 'light' | 'auto';
 
 type PasswordPolicyFeedbackProps = {

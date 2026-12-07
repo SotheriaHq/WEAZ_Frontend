@@ -14,7 +14,6 @@ const GuestRoute: React.FC = () => {
     return <AuthGateFallback fullScreen />;
   }
 
-  // If user is authenticated, redirect to their profile/home
   if (user) {
     return <Navigate to={getProfileOrHomeUrl(user)} replace />;
   }

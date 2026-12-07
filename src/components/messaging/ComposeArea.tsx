@@ -21,15 +21,8 @@ interface ComposeAreaProps {
   disabled?: boolean;
   placeholder?: string;
   maxLength?: number;
-  /** When set, shows a reply preview above the input */
   replyTo?: ReplyTo | null;
   onCancelReply?: () => void;
-  /**
-   * What the next message will reference — the order this conversation was
-   * opened from, shown the way the Runway shows the design you are writing
-   * about. Seeing it before pressing send is the point: the card lands on the
-   * message, so the composer is the only chance to notice it is wrong.
-   */
   contextRef?: { title: string; coverUrl?: string | null } | null;
   onClearContext?: () => void;
 }
@@ -60,7 +53,6 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
 
   useEffect(() => { filesRef.current = files; }, [files]);
 
-  // Cleanup preview URLs on unmount
   useEffect(() => {
     return () => {
       for (const f of filesRef.current) {
@@ -85,7 +77,6 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
     };
   }, [showEmojiPicker]);
 
-  // Auto-resize textarea
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -190,20 +181,6 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
     };
   }, [appendText, showEmojiPicker]);
 
-  /**
-   * Clear the composer on the keystroke, not on the response.
-   *
-   * The box used to hold the text until the round trip finished, which on a
-   * slow connection reads as "nothing happened" — so people press Enter again
-   * and send it twice. The message is now already in the thread by the time
-   * this returns (the parent puts it there optimistically and owns its
-   * sending/failed state), so the composer's job is done the moment it hands
-   * the text over, and there is nothing left for it to report.
-   *
-   * A failure surfaces on the message itself, with Resend and Delete, rather
-   * than as a toast over an emptied box: the words are not lost, they are in
-   * the thread marked "not sent".
-   */
   const handleSend = useCallback(async () => {
     if (!canSend) return;
     const body = text.trim();
@@ -380,10 +357,6 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
           aria-busy={sending}
         >
           {sending ? (
-            /* `current` because the button is a violet gradient: the system ink
-               would be the same colour as the ground it sits on. The button
-               already says "Sending message" and carries aria-busy, so the
-               loader is hidden rather than announcing a second time. */
             <span aria-hidden="true" className="inline-flex text-white">
               <MuseLoader size={16} tone="current" />
             </span>

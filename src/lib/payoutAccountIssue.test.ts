@@ -27,10 +27,6 @@ describe('resolvePayoutAccountIssue', () => {
     expect(issue?.ctaLabel).toBeTruthy();
   });
 
-  /*
-    The notice's heading is read first and often alone. If it repeats the
-    message, the dialog says one thing twice and the "what do I do" is lost.
-  */
   it.each([
     ['PAYOUT_ACCOUNT_MISSING'],
     ['PAYOUT_ACCOUNT_INACTIVE'],
@@ -41,10 +37,6 @@ describe('resolvePayoutAccountIssue', () => {
     expect(issue?.message.startsWith(issue?.title ?? '')).toBe(false);
   });
 
-  /*
-    The web deploys independently of the API, so the coded errors are not live
-    the moment this ships. Until they are, the old prose has to keep working.
-  */
   it('still recognises the pre-code wording, so this works before the API redeploys', () => {
     expect(
       resolvePayoutAccountIssue(

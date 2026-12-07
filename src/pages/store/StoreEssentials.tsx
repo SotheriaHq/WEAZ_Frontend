@@ -136,30 +136,7 @@ const StoreEssentials: React.FC = () => {
           return;
         }
 
-        /**
-         * Store setup STARTS at the start. This page never skips itself.
-         *
-         * It used to auto-forward to the wizard whenever it judged essentials
-         * "already done", and every version of that judgement was wrong for
-         * somebody:
-         *
-         *  - Reading the localStorage flag meant the mobile WebView, whose
-         *    storage is not the brand's, jumped straight to the Social step for
-         *    brands who had never filled essentials at all.
-         *  - Reading the server was accurate but no kinder. A brand whose
-         *    description and tags happen to be populated still expects the
-         *    first screen of setup to be the first screen of setup.
-         *  - Worst of all, the wizard's Back button lands here, so ANY forward
-         *    bounced the user straight back to Social. The start of setup was
-         *    unreachable and Back looked broken.
-         *
-         * The cost of not forwarding is one extra tap on Continue for a brand
-         * who has already filled this in — and the fields below are prefilled
-         * from the server, so there is nothing to redo. That is a far better
-         * trade than a flow that can trap someone.
-         */
 
-        // Best-effort prefill for quick-start
         const localProgress = readStoreProgressLocally<StoreEssentialsProgress>(
           user?.id,
         );
@@ -172,26 +149,6 @@ const StoreEssentials: React.FC = () => {
             )
           : [];
 
-        /**
-         * Chips come pre-selected ONLY from choices made in this flow, never
-         * from `brand.tags`.
-         *
-         * Reading the server copy assumed `brand.tags` could only have been
-         * written by this screen's own `persistAndContinue`. It cannot: the
-         * native brand-profile editor writes the same `Brand.tags` column from
-         * a much larger vocabulary (`threadly-mobile/src/data/brandTags.ts`),
-         * and `Bridal` and `Womenswear` are spelled identically in both lists.
-         * So picking them as profile hashtags silently pre-ticked them as store
-         * specialisations — choices the brand never made here, arriving already
-         * made, on the first screen of setup.
-         *
-         * That is exactly the failure the original "localStorage only" rule
-         * existed to prevent; it came back through a different door once the
-         * native editor started writing that column. The cost is that a
-         * returning brand re-picks their chips — a visible, correctable tap,
-         * unlike a selection made on their behalf that they have to notice
-         * before they can undo it.
-         */
         if (localCategories.length > 0) {
           setSelected(localCategories);
         }
@@ -216,13 +173,10 @@ const StoreEssentials: React.FC = () => {
             apiTagline: prefill.brand?.tagline,
             description: resolvedDescription,
             userBrandDescription: user?.brandDescription,
-            // Suggestion input only — it shapes proposed copy, it never ticks
-            // a chip, so this one may still read the brand's own tags.
             tags: localCategories,
           }),
         );
       } catch (error) {
-        // If this fails, still render the static brand-positioning options.
         console.error('Failed to load store essentials prefill', error);
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -237,19 +191,6 @@ const StoreEssentials: React.FC = () => {
   }, [navigate, user?.brandDescription, user?.id, activeBrandId]);
 
   useEffect(() => {
-    /**
-     * Confetti marks STARTING store setup, once.
-     *
-     * It fired on every mount of this page, and this page is where the wizard's
-     * Back button lands — so walking back from Social threw confetti again, and
-     * again on every lap. A celebration that repeats on backward navigation
-     * stops reading as a celebration and starts reading as a bug.
-     *
-     * Keyed per brand in sessionStorage: it re-arms for a genuinely new visit
-     * (new tab, or after the browser session ends) but never for movement
-     * inside the flow. Session rather than local storage so a brand who comes
-     * back another day is still greeted.
-     */
     if (!user?.id) return;
     const primarySeenKey = `aru.storeSetup.welcomed:${user.id}`;
     const legacySeenKey = `wiez.storeSetup.welcomed:${user.id}`;

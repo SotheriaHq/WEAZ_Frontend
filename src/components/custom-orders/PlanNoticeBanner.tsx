@@ -1,11 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PlanNotice } from '@/lib/subscriptionPlanNotice';
 
-/**
- * A plan that is ending, has lapsed, or is about to shrink — see
- * `planNotice`. The caller supplies the actions as children: a link to
- * billing in Studio, a jump to the plans on the billing page.
- */
 export function PlanNoticeBanner({
   notice,
   children,

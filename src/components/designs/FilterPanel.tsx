@@ -18,8 +18,6 @@ export interface FilterState {
 
 const FilterPanel: React.FC<FilterPanelProps> = ({ isOpen, onClose, onApply, initialFilters }) => {
   const [filters, setFilters] = useState<FilterState>(initialFilters);
-  // An inverted range matched nothing and rendered an empty result set, which
-  // reads as "there is nothing here" rather than "your max is below your min".
   const priceRangeError = useMemo(
     () => getRangeError(filters.minPrice, filters.maxPrice, { label: 'price' }),
     [filters.maxPrice, filters.minPrice],

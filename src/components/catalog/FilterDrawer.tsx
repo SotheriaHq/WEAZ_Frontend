@@ -48,14 +48,11 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   availableSizes,
 }) => {
   const [localFilters, setLocalFilters] = useState<FilterState>(initialFilters);
-  // An inverted range matched no product and rendered an empty result set, which
-  // reads as "there is nothing here" rather than "your max is below your min".
   const priceRangeError = useMemo(
     () => getRangeError(localFilters.minPrice, localFilters.maxPrice, { label: 'price' }),
     [localFilters.maxPrice, localFilters.minPrice],
   );
 
-  // Reset local state when drawer opens with new props
   useEffect(() => {
     if (isOpen) {
       setLocalFilters(initialFilters);
@@ -81,7 +78,6 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     setLocalFilters(cleared);
   };
 
-  // Animation variants
   const drawerVariants = {
     hidden: { x: '100%', opacity: 0 },
     visible: {

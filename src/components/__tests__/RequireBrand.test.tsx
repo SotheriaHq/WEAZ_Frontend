@@ -26,19 +26,12 @@ const renderGate = (access?: 'store' | 'brand') =>
     </MemoryRouter>,
   );
 
-// Regression (16 Nov 2026): a brand that had just signed up (no store yet) was
-// refused by the Studio shell with AUTH_REQUIRED, which the app showed as
-// "Studio session expired" — so a new brand could never reach store setup.
 describe('RequireBrand', () => {
   beforeEach(() => {
     postStudioNativeEvent.mockClear();
     state.loading = false;
   });
 
-  // Regression (17 Nov 2026): the Studio WebView often reuses its document
-  // without a fresh handoff, so the session is restored a few seconds after
-  // first paint. Reporting "no user" during that restore told a signed-in
-  // brand its Studio session had expired.
   it('waits for session restoration instead of reporting a missing user', () => {
     state.profile = null;
     state.loading = true;

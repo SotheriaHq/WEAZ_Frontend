@@ -23,7 +23,6 @@ import {
 } from '@/pages/admin/marketSectionSpecForm';
 
 interface MarketSectionPublishingPanelProps {
-  /** Keys the governance list already knows; an admin can also start a new key. */
   sectionKeys: readonly string[];
   canWrite: boolean;
   canRelease: boolean;
@@ -107,11 +106,6 @@ function Field({
   );
 }
 
-/**
- * Draft → preview → publish for one Market section (WP10 slice 10e).
- * Saving a draft never changes the Market. Publishing, pausing, archiving and
- * restoring need the separate release grant and a reason; the server checks both.
- */
 export default function MarketSectionPublishingPanel({
   sectionKeys,
   canWrite,

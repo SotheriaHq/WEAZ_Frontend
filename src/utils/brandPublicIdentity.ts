@@ -1,8 +1,3 @@
-/**
- * Public brand identity helpers for catalog headers (owner + visitor parity).
- * Visitors must see brand full name, @username, location, and tags — never
- * blank identity fields when the backend/public profile has usable data.
- */
 
 export type BrandPublicIdentitySource = {
   brandFullName?: string | null;
@@ -22,7 +17,6 @@ export type BrandPublicIdentitySource = {
 const trim = (value?: string | null): string =>
   typeof value === 'string' ? value.trim() : '';
 
-/** Extract `/u/:username` handle from absolute or relative public brand URLs. */
 export function extractUsernameFromProfileUrl(
   url?: string | null,
 ): string | null {

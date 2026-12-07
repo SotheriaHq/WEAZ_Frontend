@@ -23,11 +23,6 @@ type BrandPatchContextValue = {
   prefetchStatuses: (brandIds: Array<string | null | undefined>) => Promise<void>;
   ensureStatus: (brandId?: string | null, options?: EnsurePatchOptions) => Promise<boolean>;
   toggleStatus: (brandId?: string | null) => Promise<boolean>;
-  /**
-   * Write a known patch value into the shared cache without a network call.
-   * Used by surfaces that mutate patch state through their own API path
-   * (e.g. the profile Patches tab) so every other screen stays in sync.
-   */
   markPatched: (brandId: string | null | undefined, value: boolean) => void;
   clearCache: () => void;
 };

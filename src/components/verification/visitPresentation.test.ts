@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { brandVisitHeadline } from './visitPresentation';
 
-/*
- * Free brands may verify by live video call (owner, Nov 2026). The brand's
- * panel must say "video call" — and what to show on it — once that is the
- * mode, and read exactly as before for a visit.
- */
 describe('brandVisitHeadline', () => {
   it('reads as a visit by default', () => {
     expect(brandVisitHeadline('SCHEDULE_CONFIRMED').title).toBe(

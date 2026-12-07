@@ -43,12 +43,8 @@ interface StorePoliciesStepProps {
 
 const SHIPPING_COUNTRIES = STORE_SHIPPING_COUNTRIES;
 
-// Processing times. Capped at 7 days and shared from storePolicyConstraints —
-// this list used to be defined here and still offered "7-14 business days",
-// above the ceiling every other production promise already respected.
 const PROCESSING_TIMES = STORE_PROCESSING_TIME_OPTIONS;
 
-// Shipping methods
 const SHIPPING_METHODS = [
   { value: 'standard', label: 'Standard Shipping' },
   { value: 'express', label: 'Express Shipping' },
@@ -71,7 +67,6 @@ const SELECT_WRAP_PROPS = {
 
 const RETURN_WINDOWS = STORE_RETURN_WINDOW_OPTIONS;
 
-// Return conditions
 const RETURN_CONDITIONS = [
   { value: 'unworn', label: 'Unworn with tags attached' },
   { value: 'original-packaging', label: 'Original packaging required' },
@@ -121,7 +116,6 @@ const SIZE_CHARTS = [
 const REFUND_METHODS = STORE_REFUND_METHOD_OPTIONS;
 const RESPONSE_SLAS = STORE_RESPONSE_SLA_OPTIONS;
 
-// Recommended defaults
 const RECOMMENDED_DEFAULTS: Partial<StoreWizardData> = {
   shippingRegions: ['nigeria'],
   processingTime: '3-5',
@@ -139,10 +133,6 @@ const RECOMMENDED_DEFAULTS: Partial<StoreWizardData> = {
   customOrderRushSupported: false,
 };
 
-/**
- * Store Policies Step (Screen 1.4)
- * Configure shipping, returns, and contact policies.
- */
 const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
   data,
   onChange,
@@ -156,7 +146,6 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
   const actionLabel = primaryActionLabel || (isSettingsMode ? 'Save Policies' : 'Continue');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   
-  // Accordion state for collapsible sections
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     shipping: true,
     returns: true,
@@ -168,7 +157,6 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
     setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
   };
 
-  // Toggle region selection
   const toggleRegion = useCallback(
     (region: string) => {
       if (data.shippingRegions.includes(region)) {
@@ -182,7 +170,6 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
     [data.shippingRegions, onChange]
   );
 
-  // Toggle shipping method
   const toggleShippingMethod = useCallback(
     (method: string) => {
       if (data.shippingMethods.includes(method)) {
@@ -196,7 +183,6 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
     [data.shippingMethods, onChange]
   );
 
-  // Toggle return condition
   const toggleReturnCondition = useCallback(
     (condition: string) => {
       if (data.returnConditions.includes(condition)) {
@@ -210,12 +196,10 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
     [data.returnConditions, onChange]
   );
 
-  // Apply recommended defaults
   const applyDefaults = useCallback(() => {
     onChange(RECOMMENDED_DEFAULTS);
   }, [onChange]);
 
-  // Handle size chart upload
   const handleSizeChartUpload = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];

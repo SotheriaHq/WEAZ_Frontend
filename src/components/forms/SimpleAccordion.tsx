@@ -1,7 +1,3 @@
-/**
- * PHASE 4: Simple Accordion Component
- * Single-section collapsible with controlled state
- */
 import React, { useState, useCallback, useMemo } from 'react';
 
 interface SimpleAccordionProps {

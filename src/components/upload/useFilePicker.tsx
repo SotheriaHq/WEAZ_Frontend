@@ -9,9 +9,6 @@ export type UseFilePickerOptions = {
   disabled?: boolean;
 };
 
-/**
- * useFilePicker - lightweight centralized file picker + drag handlers
- */
 export const useFilePicker = ({
   accept,
   maxSizeBytes,
@@ -30,7 +27,6 @@ export const useFilePicker = ({
     return () => { mounted.current = false; if (resetTimer.current !== null) clearTimeout(resetTimer.current); };
   }, []);
 
-  // accept checker
   const mapAccepted = useCallback((file: File, localAccept?: string[]) => {
     const list = localAccept ?? accept;
     if (!list || list.length === 0) return true;

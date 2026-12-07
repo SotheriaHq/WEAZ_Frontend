@@ -6,9 +6,7 @@ export interface ImagePreprocessResult {
 }
 
 export interface ImagePreprocessOptions {
-  /** The hard ceiling: what the API accepts. */
   maxSizeBytes?: number;
-  /** What to aim for. A result between this and the ceiling still uploads. */
   preferredSizeBytes?: number;
 }
 
@@ -17,19 +15,11 @@ const PASSTHROUGH_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAY_BE_LOSSLESS_TYPES = new Set(['image/png', 'image/webp', 'image/avif']);
 const MAY_HAVE_ALPHA_TYPES = MAY_BE_LOSSLESS_TYPES;
 
-// Compression only: the output always keeps the source's pixel dimensions.
-// Best quality first, and the last entry is the floor for reaching the target.
 const QUALITIES = [0.95, 0.9, 0.85, 0.8];
-// The largest view served is 2048 pixels wide. A photo with far more pixels than
-// that is scaled down on the way, which hides heavier compression.
 const LARGE_PHOTO_PIXELS = 8_000_000;
 const LARGE_PHOTO_QUALITIES = [...QUALITIES, 0.7, 0.6];
-// Only ever spent to get under the ceiling, because a softer photo is better than
-// a refused one. WebP, since JPEG cannot bring 24MP and above that far down.
 const LAST_RESORT_WEBP_QUALITIES = [0.6, 0.5, 0.4];
 
-// Each encode holds a full-resolution bitmap and canvas in memory, and a design
-// prepares all its photos at once. Two at a time keeps a phone browser alive.
 const MAX_CONCURRENT_ENCODES = 2;
 let activeEncodes = 0;
 const encodeWaiters: Array<() => void> = [];
@@ -95,7 +85,6 @@ export async function preprocessImageFile(
       throw new Error('Image dimensions are too large. Choose a smaller image.');
     const fitsTarget = workingFile.size <= targetBytes && PASSTHROUGH_TYPES.has(type);
     const fitsCeiling = workingFile.size <= maxBytes && PASSTHROUGH_TYPES.has(type);
-    // An efficient source is a better master than a second lossy generation.
     if (fitsTarget && type !== 'image/png')
       return unchanged('already-optimal');
     if (fitsTarget && workingFile.size < 64 * 1024)
@@ -112,12 +101,8 @@ export async function preprocessImageFile(
       return { file: next, originalFile: file, skipped: false };
     };
 
-    // Flat artwork and screenshots can fit with no loss at all, so a lossless
-    // file that plausibly fits is worth one attempt before any quality is spent.
     if (MAY_BE_LOSSLESS_TYPES.has(type) && workingFile.size <= targetBytes * 2) {
       let blob = await canvasToBlob(canvas, 'image/webp', 1);
-      // Canvas quality=1 is not a cross-browser lossless guarantee. Inspect the
-      // WebP bitstream; PNG is the lossless fallback and preserves transparency.
       if (!blob || !(await isLosslessWebp(blob))) blob = await canvasToBlob(canvas, 'image/png');
       if (blob && !['image/png', 'image/webp'].includes(blob.type)) blob = null;
       if (!blob) return unchanged('blob-failed');
@@ -130,11 +115,9 @@ export async function preprocessImageFile(
 
     const surface = canvas;
     const mayHaveAlpha = MAY_HAVE_ALPHA_TYPES.has(type);
-    // Safari encodes no WebP at all; its canvas answers with a PNG instead.
     const encodeWebp = async (quality: number) => {
       const blob = await canvasToBlob(surface, 'image/webp', quality);
       if (!blob || blob.type === 'image/webp') return blob;
-      // JPEG has no transparency and would turn it black.
       ctx.globalCompositeOperation = 'destination-over';
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, surface.width, surface.height);
@@ -143,12 +126,10 @@ export async function preprocessImageFile(
     const encode = (quality: number) =>
       mayHaveAlpha ? encodeWebp(quality) : canvasToBlob(surface, 'image/jpeg', quality);
     if (mayHaveAlpha && fitsCeiling) {
-      // Flattening transparency is only worth it when the file cannot go up as it is.
       const probe = await canvasToBlob(surface, 'image/webp', QUALITIES[0]);
       if (probe?.type !== 'image/webp') return unchanged('alpha-preserved');
     }
 
-    // The highest quality that fits, by bisection: three encodes at most.
     const qualities = bitmap.width * bitmap.height >= LARGE_PHOTO_PIXELS ? LARGE_PHOTO_QUALITIES : QUALITIES;
     const floorRung = qualities.length - 1;
     let fit: Blob | null = null;
@@ -164,8 +145,6 @@ export async function preprocessImageFile(
     if (fit) return finished(fit);
     if (!atFloor) return unchanged('blob-failed');
 
-    // The target is only an aim, and more quality will not be spent chasing it.
-    // Anything the API accepts goes up.
     if (fitsCeiling) return unchanged('original-within-upload-limit');
     if (atFloor.size <= maxBytes) return finished(atFloor);
 

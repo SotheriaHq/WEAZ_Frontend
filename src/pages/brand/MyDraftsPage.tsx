@@ -1,7 +1,3 @@
-/**
- * PHASE 6: My Drafts Page
- * Shows collections pending category approval
- */
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { brandApi } from '@/api/BrandApi';

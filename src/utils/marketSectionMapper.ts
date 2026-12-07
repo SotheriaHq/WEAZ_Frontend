@@ -12,7 +12,6 @@ export const mapSectionProductToMarketplaceProduct = (
   const id = String(item.sourceId || item.id || '').trim();
   const mediaUrl = item.media?.url || item.media?.thumbnailUrl || null;
   const mediaFileId = item.media?.fileId ?? null;
-  // Allow product open when we have a fileId even if the raw URL is unsigned/unusable.
   if (!id || (!mediaUrl && !mediaFileId)) return null;
 
   return normalizeMarketProduct({
@@ -61,7 +60,6 @@ export const getSectionItemTargetId = (item: MarketSectionItem) => {
   return String(item.target?.id || item.sourceId || item.id || '').trim();
 };
 
-/** Market rails also carry brands and categories, which cannot be clipped. */
 export const getSectionItemClipType = (item: MarketSectionItem): ClipTargetType | null => {
   const { entityType } = item;
   return entityType === 'PRODUCT' || entityType === 'DESIGN' || entityType === 'COLLECTION'

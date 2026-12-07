@@ -12,81 +12,11 @@ import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { menuIconDef } from '@/components/icons/definitions/menu';
 import { searchIconDef } from '@/components/icons/definitions/search';
 
-/**
- * The only chrome on the phone Runway besides the category chips.
- *
- * ## Why there is anything here at all
- *
- * The previous shape removed the top bar outright. That fixed the height
- * problem — a 64px bar plus a 44px chip row was a sixth of a ~640px viewport
- * spent on chrome a browsing reader is not using — but it left a real hole:
- * search and notifications became unreachable from this one route. This is the
- * hole, closed, without giving the height back.
- *
- * ## Why it costs no height
- *
- * The old bar had a SOLID band and pushed the stage down by its own height.
- * This floats over the media on a gradient scrim, so the photograph still
- * starts at pixel zero and nothing is displaced. That is the whole difference
- * between this and the treatment that was rejected twice: not transparency
- * versus opacity, but five controls over a model's face versus two at the
- * edges, on a scrim, with the centre of the frame — where a subject's face
- * actually is — left completely clear.
- *
- * ## One pill, not two objects
- *
- * The menu glyph and the wordmark share a single frosted surface. Two floating
- * objects a few pixels apart read as two decisions; one pill reads as a
- * brand-and-navigation unit, which is what it is. It also gives the unread
- * badge a clean outer corner to sit on instead of wedging it between the glyph
- * and the letters.
- *
- * The wordmark is deliberately NOT a link here. Everywhere else it goes to
- * `/`, but on this route `/` IS the Runway — so as a link it is a tap that
- * does nothing, and a dead tap target over a photograph is worse than no
- * target. It is identity, and the glyph beside it is the control.
- *
- * There is no "· RUNWAY" label either. The island bar at the bottom already
- * shows Runway is the active destination; repeating it here is a second answer
- * to a question the reader has not asked, laid over the image.
- *
- * ## The badge counts notifications and nothing else
- *
- * This is load-bearing, not a detail. The bell is gone, so this badge is the
- * only resting-state signal that something is waiting — and it has to be on the
- * CLOSED control, because a count you only see after opening a drawer is not a
- * count. Messages keep their own badge on the island Inbox. If this ever
- * became "notifications + messages" it would tell the reader something is
- * unread without telling them where, and a count you cannot act on without
- * hunting is the same failure wearing a different hat.
- */
 
-/** Height of the control row. The chips sit directly under it. */
 export const RUNWAY_STAGE_CONTROLS_HEIGHT_PX = 48;
 
-/**
- * The chip row's height, taken from the module that owns it.
- *
- * This component draws the scrim that has to cover BOTH rows, so it needs the
- * chip height — but as an import, never a copy. A second literal here would
- * drift the moment the chips change, and the failure is silent: a scrim one
- * size too short leaves the chips sitting on bare photograph.
- */
 const RUNWAY_STAGE_CHIPS_HEIGHT_PX = RUNWAY_CHIPS_HEIGHT_PX;
 
-/**
- * Blur alone does not survive a bright photograph.
- *
- * `backdrop-blur` over a pastel trench coat on a sunlit street yields a bright
- * panel, and white glyphs on it are unreadable — this is exactly how the
- * earlier transparent bar failed. Apple's version of this effect is not blur;
- * it is blur plus a luminance adjustment that guarantees the panel darkens
- * over bright content, and CSS gives us the blur but not the guarantee.
- *
- * So every glass surface here is blur PLUS a tint floor PLUS a hairline
- * border. The tint is what makes it legible over white; the border is what
- * keeps its edge visible over black.
- */
 const GLYPH_LEGIBILITY = 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]';
 
 const RunwayStageChrome: React.FC = () => {

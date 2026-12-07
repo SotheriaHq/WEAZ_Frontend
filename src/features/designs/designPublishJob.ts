@@ -1,11 +1,3 @@
-/**
- * Module-level design publish job queue.
- *
- * Survives CreateDesign unmount after immediate catalog navigation. Holding
- * File blobs + running the upload outside React lifecycle is what prevents
- * the "progress stuck forever / refresh loses everything mid-upload" class of
- * bugs on mobile browsers.
- */
 import {
   DesignApi,
   finalizeDesignUploads,
@@ -48,9 +40,7 @@ export type DesignPublishJobInput = {
   }>;
   coverIndex: number;
   designMetadata: DesignMetadata;
-  /** When set, this is an edit-mode republish of an existing design. */
   existingDesignId?: string;
-  /** Custom-order draft to attach after initialize (requires design id first). */
   pendingCustomOrderDraft?: Record<string, unknown> | null;
   measurementGender?: 'MEN' | 'WOMEN' | 'UNISEX' | string;
   publishTaskScope?: { ownerId?: string };
@@ -77,12 +67,9 @@ const isAlreadyUploadReady = (file: File, maxSizeBytes: number) => {
     return file.size <= maxSizeBytes;
   }
   const type = file.type.trim().toLowerCase();
-  // Animated GIF must remain animated. Every other static image needs the
-  // optimizer's `.pre` marker before it can bypass this final upload boundary.
   if (file.size <= maxSizeBytes && /image\/gif/i.test(type)) {
     return true;
   }
-  // .pre.* naming from preprocessImageFile / selection pipeline
   if (file.size <= maxSizeBytes && /\.pre\.(jpe?g|png|webp)$/i.test(file.name)) {
     return true;
   }
@@ -202,13 +189,8 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
   const scope = input.publishTaskScope ?? { ownerId: input.ownerId };
   const startedAt = Date.now();
   let designId: string | undefined = input.existingDesignId;
-  // Which pipeline stage we're in, so a failure can be reported precisely and
-  // the catch can tell "draft exists but media never uploaded" apart from
-  // "nothing reached the server".
   let stage: 'initialize' | 'upload' | 'finalize' = 'initialize';
 
-  // Throttle localStorage writes: S3 progress events can fire dozens of times
-  // per second and each write re-renders Catalog via the subscribe event.
   let lastProgressWriteAt = 0;
   let lastWrittenProgress = -1;
   const setProgress = (
@@ -243,8 +225,6 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
   };
 
   try {
-    // Best-effort legal ack — never block the critical path more than necessary.
-    // Failures are non-fatal here; backend still enforces policy on finalize.
     try {
       await DesignApi.acknowledgeContentPolicy();
     } catch (ackError) {
@@ -256,8 +236,6 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
     setProgress(5, 'Preparing…');
 
     if (input.existingDesignId) {
-      // Edit-mode: metadata update + finalize publish only (media already remote
-      // or handled by caller). Keep this path lean.
       designId = input.existingDesignId;
       setProgress(40, 'Updating…');
       await DesignApi.updateDesign(designId, {
@@ -304,8 +282,6 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
     if (!designId) {
       throw new Error('Server did not return a design id');
     }
-    // Draft now exists server-side; any later failure is recoverable from the
-    // draft rather than a total loss.
     stage = 'upload';
     setProgress(20, 'Uploading…');
 
@@ -323,7 +299,6 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
         values.length === 0
           ? 0
           : values.reduce((a, b) => a + b, 0) / values.length;
-      // Map S3 progress into 20–88 so init/finalize have room on the bar.
       setProgress(20 + Math.round(avg * 0.68), 'Uploading…');
     };
 
@@ -359,10 +334,8 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
     );
 
     stage = 'finalize';
-    // Custom-order: draft finalize already ran with draftOnly, then config, then publish.
     if (input.pendingCustomOrderDraft) {
       setProgress(90, 'Setup…', 'finalizing');
-      // First finalize as draft to register media, then attach config, then publish.
       await finalizeDesignUploads(designId, completions, false, {
         action: 'draft',
         coverIndex: input.coverIndex,
@@ -397,7 +370,6 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
       input.onComplete?.({ designId, payload: finalized });
     } else {
       setProgress(92, 'Finishing…', 'finalizing');
-      // Single-shot publish finalize (media completions + publish).
       const finalized = await finalizeDesignUploads(designId, completions, true, {
         action: 'publish',
         coverIndex: input.coverIndex,
@@ -425,12 +397,6 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
       durationMs: Date.now() - startedAt,
       error: err.message,
     });
-    // A fresh go-live that got as far as creating the server draft (designId)
-    // must NOT keep haunting the In Review tab as an unopenable ghost. Flip the
-    // local task to a draft-kind failure so it leaves In Review, mark the draft
-    // as a failed publish (survives task reconcile so the Drafts card can show
-    // Open editor / Retry / Remove), and emit the durable cross-device
-    // notification that replaces the transient, unreadable error toast.
     const isFreshDraftFailure = Boolean(designId) && !input.existingDesignId;
     updatePublishTask(
       input.taskId,
@@ -479,7 +445,6 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
   }
 }
 
-/** Force-unlock any modal scroll traps left after go-live navigation. */
 export function unlockDocumentScroll() {
   if (typeof document === 'undefined') return;
   document.body.style.overflow = '';

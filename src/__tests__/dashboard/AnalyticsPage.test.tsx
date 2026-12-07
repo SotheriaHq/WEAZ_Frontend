@@ -6,14 +6,12 @@ import { Provider } from 'react-redux';
 import { configureStore, combineReducers } from '@reduxjs/toolkit';
 import userReducer from '../../features/userSlice';
 
-// Mock BrandApi
 vi.mock('../../api/BrandApi', () => ({
   brandApi: {
     getDashboardAnalytics: vi.fn(),
   },
 }));
 
-// Mock Recharts
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: any) => <div>{children}</div>,
   BarChart: () => <div data-testid="bar-chart">Bar Chart</div>,
@@ -71,8 +69,6 @@ describe('AnalyticsPage', () => {
       </Provider>
     );
 
-    // Initial loading
-    // expect(screen.getByRole('status')).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('Revenue Over Time')).toBeInTheDocument();
@@ -102,14 +98,12 @@ describe('AnalyticsPage', () => {
       expect(screen.getByText('Revenue Over Time')).toBeInTheDocument();
     });
 
-    // Click "7 Days"
     fireEvent.click(screen.getByText('7 Days'));
 
     await waitFor(() => {
       expect(brandApi.getDashboardAnalytics).toHaveBeenCalledWith('user-123', '7d');
     });
 
-    // Click "Year"
     fireEvent.click(screen.getByText('Year'));
 
     await waitFor(() => {

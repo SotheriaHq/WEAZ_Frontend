@@ -1,20 +1,3 @@
-/**
- * "ARU has suggested a way to settle this." The shopper's answer.
- *
- * This is the half of mediation that is not an admin's to press. A mediated
- * extension exists precisely because the shopper already refused more time
- * once; applying it over their head would make that refusal — and the whole
- * extension flow behind it — meaningless. So the proposal is put to them, and
- * nothing happens until they answer.
- *
- * Two things the copy has to carry before either button:
- *
- *   - what accepting actually does, in days and dates rather than in the name
- *     of a resolution enum;
- *   - that declining does not end the dispute. Shoppers read "No" next to a
- *     dispute as "give up", and the opposite is true: a refused proposal goes
- *     back to a human at ARU with the disagreement still live.
- */
 import React, { useState } from 'react';
 
 import type { CustomOrderDispute } from '@/api/CustomOrderApi';

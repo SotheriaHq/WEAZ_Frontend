@@ -56,7 +56,6 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
   onCancelSale,
   isWishlisted = false,
 }) => {
-  // Track received price data
 
   const baseBand = (() => {
     const min = formatCurrency(price?.min);
@@ -85,7 +84,6 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
 
   const now = Date.now();
   const windowActive = (() => {
-    // Allow 5 minute clock skew buffer for start time
     const startOk = !price?.saleStartAt || new Date(price?.saleStartAt).getTime() <= now + 5 * 60 * 1000;
     const endOk = !price?.saleEndAt || new Date(price?.saleEndAt).getTime() >= now;
     return startOk && endOk;
@@ -95,7 +93,6 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
   const hasPriceData = Boolean(baseBand || saleBand);
 
 
-  // 🔧 FIX #7: Enhanced countdown with color coding and urgency levels
   const [timeLeftLabel, setTimeLeftLabel] = React.useState<string | null>(null);
   const [urgencyLevel, setUrgencyLevel] = React.useState<'low' | 'medium' | 'high' | 'critical'>('low');
   const [progressPercent, setProgressPercent] = React.useState(100);
@@ -107,8 +104,6 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
     }
     
     const end = new Date(price.saleEndAt).getTime();
-    // Use start time if available, otherwise assume sale started 24h ago for progress bar visual fallback
-    // or just use current time if start is in future (which shouldn't happen due to windowActive check)
     const start = price.saleStartAt ? new Date(price.saleStartAt).getTime() : end - (24 * 60 * 60 * 1000);
     const totalDuration = Math.max(1, end - start);
 
@@ -116,8 +111,6 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
       const now = Date.now();
       const diff = end - now;
       
-      // Calculate progress percentage (0% at start, 100% at end - or inverted for "remaining")
-      // Let's do "remaining" bar: 100% full at start, 0% at end.
       const elapsed = now - start;
       const remainingPct = Math.max(0, Math.min(100, 100 - (elapsed / totalDuration) * 100));
       setProgressPercent(remainingPct);
@@ -125,7 +118,6 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
       if (diff <= 0) { 
         setTimeLeftLabel('Ended'); 
         setUrgencyLevel('critical'); 
-        // Trigger sale cancellation if expired
         if (onCancelSale) onCancelSale();
         return; 
       }
@@ -152,7 +144,6 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
     };
     
     calc();
-    // Update every second to ensure smooth progress bar and seconds countdown
     const id = window.setInterval(calc, 1000);
     return () => window.clearInterval(id);
   }, [saleBand, price?.saleEndAt, price?.saleStartAt, onCancelSale]);

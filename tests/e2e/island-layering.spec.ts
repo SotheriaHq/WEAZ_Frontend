@@ -206,9 +206,7 @@ test.describe('Island Bottom Nav Frosted Glass & Layering', () => {
     test(`keeps Island frosted, free of intermediate layers, with active droplet & scrolled clearance (${theme})`, async ({ page }) => {
       await installAppMocks(page, theme);
 
-      // 1. Market: scrolled colorful cards pass directly behind frosted Island
       await page.goto('/market', { waitUntil: 'domcontentloaded' });
-      // Dev-only TanStack Query devtools button sits at bottom-right and covers More on 393px phones.
       await page.addStyleTag({ content: '.tsqd-parent-container { display: none !important; }' });
       const nav = page.getByRole('navigation', { name: 'Primary navigation' });
       await expect(nav).toBeVisible({ timeout: 30_000 });
@@ -259,7 +257,6 @@ test.describe('Island Bottom Nav Frosted Glass & Layering', () => {
       expect(marketProbe!.hasCardBehind).toBe(true);
       expect(marketProbe!.hasOpaqueIntermediate).toBe(false);
 
-      // Scroll to bottom of Market: final caption must sit cleanly above the Island top edge
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await page.waitForTimeout(150);
       const bottomCheck = await page.evaluate(() => {
@@ -274,7 +271,6 @@ test.describe('Island Bottom Nav Frosted Glass & Layering', () => {
       });
       expect(bottomCheck.footerBottom).toBeLessThanOrEqual(bottomCheck.pillTop);
 
-      // 2. Navigate via Island (including More overflow sheet at 393px!) -> Size Charts, Subscriptions, Runway
       const sizeChartsDirect = nav.getByRole('button', { name: 'Size Charts' });
       if (await sizeChartsDirect.isVisible().catch(() => false)) {
         await sizeChartsDirect.click();

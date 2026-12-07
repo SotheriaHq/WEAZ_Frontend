@@ -80,7 +80,6 @@ export default function SubscriptionBillingSettings() {
       </div>
     );
 
-  // If not a brand owner yet, still display the plans and tiers for discovery!
   if (!hasActiveBrandMembership(profile)) {
     return <BrandSubscriptionContent isGuestView={true} />;
   }
@@ -103,10 +102,6 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
   });
   const brandId = store.data?.brandId;
   const canManage = Boolean(brandId && isBrandOwner(profile, brandId));
-  // Billing lives in Settings. A brand that has not finished store setup is
-  // never linked into Studio from here; setup is the one Studio route open to
-  // it (owner, 30 Nov 2026). Only an explicit false locks: an unknown status
-  // must not hide Studio from a brand whose store is live.
   const storeLocked = store.data?.isSetupComplete === false;
   const backToStudio = !storeLocked && params.get('from') === 'studio';
 
@@ -359,13 +354,11 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
     subscription,
     tiers,
     (key) => queueTierName(key ?? ''),
-    // Days are counted on the server's clock, not the device's.
     billing.data?.serverNow ? Date.parse(billing.data.serverNow) : undefined,
   );
 
   function showPlans() {
     setSection('plans');
-    // The tier grid exists once the Plans section has rendered.
     requestAnimationFrame(() => {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       document
@@ -608,7 +601,6 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
               </div>
             </div>
           ) : !billing.isPending && !billing.isError ? (
-            /* Favored Free Tier Hero Card with 4 Mini Cards */
             <div className="wiez-card-base wiez-shade-9 rounded-3xl p-5 sm:p-7 space-y-5 border-0" data-settings-section>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="space-y-1">

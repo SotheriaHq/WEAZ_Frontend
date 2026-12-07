@@ -11,8 +11,6 @@ import {
   wiezQueryPersister,
 } from './queryPersistor';
 
-// Once, at load, before anything renders: cached screens paint on the first
-// frame instead of after the provider's async restore. See the function.
 primeWiezQueryCacheFromStorage(queryClient);
 
 export function QueryProvider({ children }: PropsWithChildren) {

@@ -1,17 +1,11 @@
 export type CatalogTaskBucket = 'DRAFT' | 'IN_REVIEW' | 'FAILED';
 
-/** Upload failure is an owner action, never a pending moderation decision. */
 export function resolveCatalogTaskBucket(task: { status: string; action: 'draft' | 'publish' }): CatalogTaskBucket | null {
   if (task.status === 'failed') return 'FAILED';
   if (!['running', 'complete', 'publishing', 'settling'].includes(task.status)) return null;
   return task.action === 'draft' ? 'DRAFT' : 'IN_REVIEW';
 }
 
-/**
- * Whether a refetched list changes anything a card paints. The signed cover URL
- * is left out because it differs on every fetch. Comparing ids alone kept a
- * stale empty row on screen after its media landed.
- */
 export function collectionListChanged<
   T extends { id: string; coverFileId?: string | null; itemCount?: number; title?: string; draftReason?: string | null },
 >(current: readonly T[], next: readonly T[]): boolean {

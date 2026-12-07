@@ -99,7 +99,6 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
       return nextDetail;
     });
   }, [collectionId, queryClient]);
-  /* showQr disabled — only brand profile QR codes active */
 
   useEffect(() => {
     detailRef.current = detail;
@@ -168,7 +167,6 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
   const hasActiveSale = useMemo(() => {
     return (detail?.saleMinPrice != null || detail?.saleMaxPrice != null);
   }, [detail]);
-  /* canOpenQr disabled — only brand profile QR codes active */
 
   const mediaItems: CarouselMediaItem[] = useMemo(() => {
     const medias = (detail?.medias ?? []) as Array<any>;
@@ -217,7 +215,6 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
       .sort((a: any, b: any) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
   }, [detail?.products]);
 
-  // Resolve media URLs only when the API payload does not already include a usable URL.
   useEffect(() => {
     let mounted = true;
     const run = async () => {
@@ -277,7 +274,6 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
     detail?.customOrderEnabled === true || detail?.customAvailable === true,
   );
 
-  // active media id no longer needed for unified comments
 
   const handleDeleteCollection = async () => {
     if (!collectionId) return;
@@ -334,7 +330,6 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
       navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
-    // Fetch cart preview data and show modal
     setAddingAll(true);
     try {
       const preview = await getCollectionCartPreview(collectionId);
@@ -445,7 +440,6 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
     }
   };
 
-  // legacy stub (dropdown handles edit options)
 
   void brandName;
 
@@ -465,9 +459,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
     );
   }
 
-  // Show elegant permission denied UI when locked (and user is not the owner)
   if (locked) {
-    // Double-check: if we somehow have detail with owner info and user matches, don't show locked
     if (detail?.owner?.id && me?.id && detail.owner.id === me.id) {
       // User is owner - this shouldn't be locked, skip to normal view
       // This is a fallback safety check
@@ -557,7 +549,6 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                           setRequestState(res.state);
                           if (res.state === 'APPROVED') {
                             toast.success('Access approved! Reloading collection...');
-                            // Reload the collection
                             const d = await fetchCollectionDetailQuery(queryClient, collectionId, 'design', { forceRefresh: true });
                             if (d) {
                               setDetailAndCache(d);
@@ -862,7 +853,6 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
           currentTags={detail?.tags ?? []}
           onUpdated={async (p) => {
             patchDetailAndCache((prev: any) => ({ ...(prev ?? {}), minPrice: p.minPrice ?? prev?.minPrice, maxPrice: p.maxPrice ?? prev?.maxPrice, tags: p.tags ?? prev?.tags }));
-            // Notify parent to refresh collections list so cards show updated prices
             if (onPriceUpdated) {
               await onPriceUpdated();
             }

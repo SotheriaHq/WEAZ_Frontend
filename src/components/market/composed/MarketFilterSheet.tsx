@@ -30,12 +30,6 @@ export interface MarketFilterSheetProps {
   showAudience?: boolean;
 }
 
-/**
- * Phone and tablet sorting and filtering tray. All edits—including Clear all—
- * remain in draft state until "Show results" is confirmed, so cancelling or
- * closing never mutates applied filters or sort. "Reset" restores the draft to
- * the currently applied selection.
- */
 export function MarketFilterSheet({
   open,
   filters,

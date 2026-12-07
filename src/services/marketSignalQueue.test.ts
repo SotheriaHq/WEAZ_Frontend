@@ -33,7 +33,6 @@ const options = { screenContext: 'MARKET_HOME', sessionId: 'market_session_1' };
 describe('marketSignalQueue', () => {
   beforeEach(() => {
     localStorage.clear();
-    // Signals are first-party analytics: these cases are a visitor who allowed them.
     saveConsent(OPTIONAL_ON);
     sendMarketSignalBatchMock.mockReset();
     __webMarketSignalQueueTestUtils.reset();

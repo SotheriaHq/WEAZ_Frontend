@@ -150,7 +150,6 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
 
       let nonCategoryFiltered = [...ITEMS];
       if (colorFilter) {
-        // Simulate empty match when filtering by a narrow color + category or onSale combo
         nonCategoryFiltered = colorFilter === 'indigo'
           ? nonCategoryFiltered.filter((item) => item.tags.includes('indigo') || item.tags.includes('adire'))
           : [];
@@ -176,8 +175,6 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
         filtered.sort((a, b) => b.price.effectiveAmount - a.price.effectiveAmount);
       }
 
-      // Simulate backend omitting 0-count categories (and returning [] when overall filtered result is empty),
-      // while keeping disjunctive counts for sibling categories when results exist.
       const narrowedCategories =
         filtered.length === 0
           ? []
@@ -302,17 +299,14 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Market' })).toBeVisible({ timeout: 30_000 });
     await dismissCookieBanner(page);
 
-    // No redundant Shop by category nav bar in header
     await expect(page.getByRole('navigation', { name: 'Shop by category' })).toHaveCount(0);
 
-    // Standalone search control in Market header (no inline search box inside Market header)
     const marketHeader = page.locator('main header').first();
     await expect(marketHeader.getByRole('combobox')).toHaveCount(0);
     const searchBtn = marketHeader.getByRole('button', { name: 'Search the Market' });
     await expect(searchBtn).toBeVisible();
     await captureEvidence(page, 'market-header-desktop.png');
 
-    // Category selection + deselection and stability when narrowing to 0 results (Dresses + On sale = 0 items)
     const filterAside = page.getByRole('complementary', { name: 'Filters' });
     await expect(filterAside.getByRole('button', { name: /Dresses/i })).toBeVisible();
     await expect(filterAside.getByRole('button', { name: /Outerwear/i })).toBeVisible();
@@ -324,17 +318,14 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await filterAside.getByRole('button', { name: /On sale/i }).click();
 
     await expect(page.getByText('No pieces match these filters')).toBeVisible();
-    // All 3 baseline categories stay visible even on 0 results, and selected Dresses stays enabled for deselection
     await expect(filterAside.getByRole('button', { name: /Dresses/i })).toBeEnabled();
     await expect(filterAside.getByRole('button', { name: /Outerwear/i })).toBeVisible();
     await expect(filterAside.getByRole('button', { name: /Accessories/i })).toBeVisible();
 
-    // Clear filters brings back all pieces; unfiltered Market home must make 0 extra /market/facets calls
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.getByText('Indigo Trench Coat').first()).toBeVisible();
     expect(facetsRequests).toHaveLength(0);
 
-    // Route to dedicated search screen with type=product preserved on search submit
     await searchBtn.click();
     await expect(page).toHaveURL(/\/search\?type=product/);
 
@@ -367,14 +358,12 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByText('Silk Adire Slip Dress').first()).toBeVisible();
 
-    // Open consolidated Sort & filter tray
     await page.getByRole('button', { name: /Sort & filter/i }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Sort by')).toBeVisible();
     await captureEvidence(page, 'market-sort-filter-tray-mobile.png');
 
-    // Apply combined Sort (Price: low to high) + Category (Outerwear + Accessories)
     await dialog.getByRole('button', { name: 'Price: low to high' }).click();
     await dialog.getByRole('button', { name: /Outerwear/i }).click();
     await dialog.getByRole('button', { name: /Accessories/i }).click();
@@ -384,7 +373,6 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await expect(page).toHaveURL(/category=/);
     await expect.poll(() => catalogRequests.some((q) => q.includes('sort=price_asc') && q.includes('category='))).toBe(true);
 
-    // Reopen tray, click Clear all, then close without applying -> applied filters must remain unchanged!
     const countBeforeCancel = catalogRequests.length;
     await page.getByRole('button', { name: /Sort & filter/i }).click();
     await dialog.getByRole('button', { name: 'Clear all' }).click();
@@ -395,7 +383,6 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await expect(page).toHaveURL(/category=/);
     expect(catalogRequests.length).toBe(countBeforeCancel);
 
-    // Reopen tray, type Min/Max price directly without clicking a separate Apply price button, and verify focus stays & Show results applies it
     await page.getByRole('button', { name: /Sort & filter/i }).click();
     const minInput = dialog.getByLabel(/Min/i);
     await minInput.click();
@@ -404,7 +391,6 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await dialog.getByRole('button', { name: 'Show results' }).click();
     await expect(page).toHaveURL(/price\.min=25000/);
 
-    // Reopen tray, click Clear all, then Reset -> restores applied filters
     await page.getByRole('button', { name: /Sort & filter/i }).click();
     await dialog.getByRole('button', { name: 'Clear all' }).click();
     await expect(dialog.getByRole('button', { name: /Outerwear/i })).toHaveAttribute('aria-pressed', 'false');
@@ -429,7 +415,6 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await expect(filterAside.getByRole('button', { name: /Accessories/i })).toBeVisible();
     expect(facetsRequests).toHaveLength(1);
 
-    // Toggling additional filters must not trigger duplicate /market/facets calls
     await filterAside.getByRole('button', { name: /On sale/i }).click();
     await expect(page.getByText('Silk Adire Slip Dress').first()).toBeVisible();
     await filterAside.getByRole('button', { name: /Outerwear/i }).click();

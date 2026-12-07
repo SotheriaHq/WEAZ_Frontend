@@ -215,7 +215,6 @@ const syncBrandProfileWithUser = (
       website: user.socialWebsite,
     },
     contactInfo: {
-      // Owner-only mirror: public brand API redacts email for visitors.
       email: user.email ?? null,
       phone: user.phoneNumber,
       businessType: user.brandBusinessType,
@@ -271,8 +270,6 @@ export const useBrandProfile = () => {
     enabled: Boolean(ownerBrandId && hasBrandMembership && brandDetailEndpointsEnabled),
   });
 
-  // Brand profile state — seed from react-query cache so revisits never flash
-  // a full-page skeleton while the network revalidates.
   const [brandProfile, setBrandProfile] = useState<BrandProfileDto | null>(
     () => ownerBrandProfileQuery.data ?? null,
   );
@@ -283,7 +280,6 @@ export const useBrandProfile = () => {
   const brandProfileRef = useRef<BrandProfileDto | null>(ownerBrandProfileQuery.data ?? null);
   const brandProfileFetchPromiseRef = useRef<Promise<void> | null>(null);
 
-  // Collections state — same cache-first seed as profile.
   const [collections, setCollections] = useState<CollectionDto[]>(
     () => ownerCollectionsQuery.data ?? [],
   );
@@ -302,7 +298,6 @@ export const useBrandProfile = () => {
     brandProfileRef.current = brandProfile;
   }, [brandProfile]);
 
-  // Reviews state
   const [reviews, setReviews] = useState<ProductReviewResponse[]>(
     () => initialOwnerReviews?.reviews ?? [],
   );
@@ -321,11 +316,6 @@ export const useBrandProfile = () => {
     () => (initialOwnerReviews ? ownerBrandId : null),
   );
 
-  // Render-phase mirror (NOT an effect): with a warm react-query cache the
-  // first committed frame already carries the owner's collections. The effect
-  // below still reconciles loading/error state, but effects run after paint —
-  // relying on them alone guaranteed a one-frame skeleton flash on EVERY
-  // owner profile visit even when cached data was already present.
   if (ownerCollectionsQuery.data && collections !== ownerCollectionsQuery.data) {
     setCollections(ownerCollectionsQuery.data);
   }
@@ -336,9 +326,6 @@ export const useBrandProfile = () => {
     setBrandProfile(ownerBrandProfileQuery.data);
   }
 
-  // Blocking-skeleton signal derived at render time: once any data exists
-  // (cached rows or a resolved-empty response) the skeleton must never cover
-  // it; background refetches stay silent per stale-while-revalidate.
   const collectionsBlockingLoading =
     Boolean(ownerBrandId) &&
     collections.length === 0 &&
@@ -351,7 +338,6 @@ export const useBrandProfile = () => {
     !ownerBrandProfileQuery.data &&
     (brandProfileLoading || ownerBrandProfileQuery.isLoading);
 
-  // Fetch brand profile
   const fetchBrandProfile = useCallback(async (brandId: string, options?: { forceRefresh?: boolean }) => {
     if (brandProfileFetchPromiseRef.current && !options?.forceRefresh) {
       return brandProfileFetchPromiseRef.current;
@@ -390,7 +376,6 @@ export const useBrandProfile = () => {
     setBrandProfile((current) => syncBrandProfileWithUser(current, user));
   }, [user]);
 
-  // Fetch collections
   const fetchCollections = useCallback(async (ownerId: string, options?: { forceRefresh?: boolean }) => {
     if (collectionsFetchPromiseRef.current && !options?.forceRefresh) {
       return collectionsFetchPromiseRef.current;
@@ -425,7 +410,6 @@ export const useBrandProfile = () => {
     return trackedPromise;
   }, [queryClient]);
 
-  // Fetch reviews
   const fetchReviews = useCallback(async (brandId: string) => {
     const applyReviews = (data: BrandReviewsData) => {
       setReviews(data.reviews);
@@ -464,11 +448,6 @@ export const useBrandProfile = () => {
       const data = await queryClient.fetchQuery({
         queryKey: cacheKey,
         queryFn: () => brandApi.getReviews(brandId),
-        // `fetchQuery` defaults staleTime to 0, so leaving this off meant every
-        // return to the Reviews tab went to the network even when the cache had
-        // been filled seconds earlier — the request the user was watching when
-        // the cards "flickered in a few seconds later". With the global window
-        // applied it resolves from cache instantly and silently.
         staleTime: WIEZ_QUERY_STALE_TIME_MS,
       });
       applyReviews(data);
@@ -481,7 +460,6 @@ export const useBrandProfile = () => {
     }
   }, [queryClient, reviewFlags.readEnabled, reviewFlagsLoading]);
 
-  // Create collection
   const createCollection = useCallback(async (data: { name: string; description?: string; isPublic?: boolean }) => {
     const result = await brandApi.createCollection(data);
     if (result && ownerBrandId) {
@@ -490,7 +468,6 @@ export const useBrandProfile = () => {
     return result;
   }, [ownerBrandId, fetchCollections]);
 
-  // Update collection
   const updateCollection = useCallback(async (collectionId: string, data: Partial<CollectionDto>) => {
     const result = await brandApi.updateCollection(collectionId, data);
     if (result && ownerBrandId) {
@@ -500,7 +477,6 @@ export const useBrandProfile = () => {
     return result;
   }, [fetchCollections, ownerBrandId, queryClient]);
 
-  // Delete collection
   const deleteCollection = useCallback(async (collectionId: string) => {
     const success = await brandApi.deleteCollection(collectionId);
     if (success) {
@@ -569,7 +545,6 @@ export const useBrandProfile = () => {
     void fetchReviews(ownerBrandId);
   }, [ownerBrandId, hasBrandMembership, fetchReviews, reviewFlags.readEnabled, reviewFlagsLoading]);
 
-  // Get display values with fallbacks
   const defaultFallbackTags =
     user?.brandTags && user.brandTags.length > 0
       ? user.brandTags
@@ -584,8 +559,6 @@ export const useBrandProfile = () => {
     website: user?.socialWebsite ?? 'https://example.com',
   };
 
-  // Prefer brand profile API for public identity (username/location/tags), then
-  // auth user fallbacks — same fields visitors resolve for catalog headers.
   const profileUsername =
     ((brandProfile as unknown) as { username?: string | null } | null)?.username?.trim() ||
     user?.username ||
@@ -611,8 +584,6 @@ export const useBrandProfile = () => {
     bannerImageMeta: brandProfile?.bannerImageMeta ?? null,
     logoImage: brandProfile?.logoImage ?? null,
     logoImageMeta: brandProfile?.logoImageMeta ?? null,
-    // Empty arrays fall through: a profile snapshot with no tags must not
-    // mask real tags on the fresher redux user (e.g. right after a save).
     hashtags: brandProfile?.tags?.length
       ? brandProfile.tags
       : brandProfile?.hashtags?.length
@@ -651,13 +622,9 @@ export const useBrandProfile = () => {
   return {
     user,
     brandProfile,
-    // Derived: never skeleton when cache already has a profile snapshot.
     brandProfileLoading: brandProfileBlockingLoading,
     brandProfileError,
     collections,
-    // Derived blocking flag (render-time), NOT the raw state: the raw state
-    // starts true and is only reconciled after paint, which skeleton-flashed
-    // every owner profile visit even with warm cached data.
     collectionsLoading: collectionsBlockingLoading,
     collectionsError,
     reviews,

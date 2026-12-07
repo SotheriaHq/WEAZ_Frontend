@@ -49,12 +49,6 @@ function SectionsSkeleton() {
   );
 }
 
-/**
- * Market home, composed by the server: its sections in its order (D-05 rails
- * arrive as server sections), the catalogue with server sorts and facets, and
- * URL state for filters and sort. Two requests, in parallel. A server that
- * cannot serve it shows the retry states below; there is no other Market.
- */
 export default function MarketComposedPage() {
   const url = useMarketUrlState();
   const signals = useMarketSignals('MARKET_HOME');
@@ -126,8 +120,6 @@ function MarketComposedHome({
     catalog.refresh();
   };
   const pageCopy = marketErrorCopy(home.pageErrorKind);
-  // Sections have resolved to data, an error or an offline pause. Until then
-  // (including before the viewer scope is ready) their skeleton holds the space.
   const sectionsSettled = Boolean(page) || Boolean(home.pageErrorKind) || home.pagePaused;
   const emptyMarket = !filtered && catalog.total === 0 && sections.length === 0 && !catalog.isLoading && sectionsSettled;
 

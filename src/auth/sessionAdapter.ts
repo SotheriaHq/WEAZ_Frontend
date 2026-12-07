@@ -1,8 +1,3 @@
-/**
- * ARU Product Identity Migration — Canonical Web Session Storage Adapter
- * Governed by Document 26 (ARU-P1-CTR-026-REV2).
- * Implements Hardened Dual-Read, Single-Write with Verified Durable Retirement.
- */
 
 export class WebSessionStorageAdapter {
   static readonly PRIMARY_TOKEN_KEY = 'ARU_ACCESS_TOKEN';
@@ -13,18 +8,14 @@ export class WebSessionStorageAdapter {
   static getAccessToken(): string | null {
     if (typeof window === 'undefined') return null;
     try {
-      // 1. Read primary ARU token
       const primary = window.localStorage.getItem(this.PRIMARY_TOKEN_KEY);
       if (primary) return primary;
 
-      // 2. Read legacy fallback
       for (const legacyKey of this.LEGACY_TOKEN_KEYS) {
         const legacy = window.localStorage.getItem(legacyKey);
         if (legacy) {
-          // Durable migration: Write primary first in guarded try/catch
           try {
             window.localStorage.setItem(this.PRIMARY_TOKEN_KEY, legacy);
-            // Verify write succeeded before deleting legacy
             if (window.localStorage.getItem(this.PRIMARY_TOKEN_KEY) === legacy) {
               try {
                 window.localStorage.removeItem(legacyKey);
@@ -48,13 +39,10 @@ export class WebSessionStorageAdapter {
   static setAccessToken(token: string): boolean {
     if (typeof window === 'undefined') return false;
     try {
-      // 1. Write primary
       window.localStorage.setItem(this.PRIMARY_TOKEN_KEY, token);
-      // 2. Verify write
       if (window.localStorage.getItem(this.PRIMARY_TOKEN_KEY) !== token) {
         throw new Error('Verification of written token failed.');
       }
-      // 3. Purge legacy keys
       for (const legacyKey of this.LEGACY_TOKEN_KEYS) {
         try {
           window.localStorage.removeItem(legacyKey);
@@ -72,7 +60,6 @@ export class WebSessionStorageAdapter {
   static getUserProfile(): string | null {
     if (typeof window === 'undefined') return null;
     try {
-      // 1. Read primary ARU user
       const primary = window.localStorage.getItem(this.PRIMARY_USER_KEY);
       if (primary) {
         try {
@@ -83,14 +70,12 @@ export class WebSessionStorageAdapter {
         }
       }
 
-      // 2. Read legacy fallback
       for (const legacyKey of this.LEGACY_USER_KEYS) {
         const legacy = window.localStorage.getItem(legacyKey);
         if (legacy) {
           try {
             JSON.parse(legacy);
           } catch {
-            // Corrupt non-JSON data must not be migrated or treated as valid profile snapshot
             return null;
           }
           try {

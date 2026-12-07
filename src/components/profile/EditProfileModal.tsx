@@ -36,9 +36,6 @@ import {
   PHONE_INVALID_MESSAGE,
 } from '@/utils/phoneNumber';
 
-// ----------------------------------------------------------------------------
-// Zod Schemas & Helpers
-// ----------------------------------------------------------------------------
 const urlRegex = /^https?:\/\//i;
 const socialHandleRegex = /^@?[A-Za-z0-9._-]{2,50}$/;
 
@@ -70,8 +67,6 @@ const profileSchema = z
     brandCountry: z.string().optional(),
     brandState: z.string().optional(),
     brandCity: z.string().optional(),
-    // Free text: real addresses carry digits, commas and slashes, so this gets
-    // a length cap and nothing else.
     brandStreetAddress: z
       .string()
       .trim()
@@ -167,9 +162,6 @@ const normalizeSocialLink = (
   return base ? `${base}/${handle}` : ensureHttps(trimmed);
 };
 
-// ----------------------------------------------------------------------------
-// Component Props
-// ----------------------------------------------------------------------------
 interface EditProfileModalProps {
   isOpen: boolean;
   user: AuthUserDto;
@@ -180,9 +172,6 @@ interface EditProfileModalProps {
   onSaved: (user: AuthUserDto) => Promise<void> | void;
 }
 
-// ----------------------------------------------------------------------------
-// Main Component
-// ----------------------------------------------------------------------------
 const EditProfileModal: React.FC<EditProfileModalProps> = ({
   isOpen,
   user,
@@ -198,7 +187,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const hasUserModifiedTagsRef = useRef(false);
   const prevIsOpenRef = useRef(false);
   
-  // Location States
   const [countries, setCountries] = useState<CountryOption[]>([]);
   const [states, setStates] = useState<StateOption[]>([]);
   const [cities, setCities] = useState<string[]>([]);
@@ -206,12 +194,10 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const [loadingStates, setLoadingStates] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
 
-  // Tags State
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagError, setTagError] = useState<string | null>(null);
   const [submitStatus, setSubmitStatus] = useState<SubmitStatus>('idle');
 
-  // Initial Values
   const initialValues = useMemo<ProfileFormValues>(() => {
     return {
       brandFullName:
@@ -237,7 +223,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     };
   }, [brandProfile, user]);
 
-  // Hook Form
   const {
     register,
     handleSubmit,
@@ -283,8 +268,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     return () => window.clearTimeout(timer);
   }, [isSubmitting, submitStatus]);
 
-  // Form initialization and location loading on modal open.
-  // Guarded against clobbering user input when async profile updates arrive midway.
   useEffect(() => {
     if (!isOpen) {
       prevIsOpenRef.current = false;
@@ -311,8 +294,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
       setTagError(null);
       setTimeout(() => descriptionRef.current?.focus(), 50);
     } else if (!hasUserEditedRef.current && !isDirty) {
-      // Async brandProfile arrived while modal is open, but user has not
-      // started typing or editing. Safely update form defaults without clobbering.
       reset(initialValues);
       if (!hasUserModifiedTagsRef.current) {
         setSelectedTags((initialValues.brandTags ?? []).slice(0, MAX_TAGS));
@@ -321,11 +302,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     }
   }, [isOpen, initialValues, reset, isDirty]);
 
-  /**
-   * Dial code follows the business country when we can map it, so a Ghanaian
-   * brand is not silently defaulted to +234. Falls back to NG, the primary
-   * market, when the country is unset or unrecognised.
-   */
   const phoneDefaultCountry = useMemo<CountryCode>(() => {
     const iso2 = resolveCountryIso2(
       selectedCountry,
@@ -334,7 +310,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     return (iso2 as CountryCode) || 'NG';
   }, [selectedCountry, countries]);
 
-  // Cascade: Load States when Country changes
   const loadStates = useCallback(async () => {
     if (!selectedCountry) {
       setStates([]);
@@ -354,7 +329,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     void loadStates();
   }, [loadStates]);
 
-  // Cascade: Load Cities / LGAs when State changes
   const loadCities = useCallback(async () => {
     if (!selectedCountry || !selectedState) {
       setCities([]);
@@ -373,7 +347,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     void loadCities();
   }, [loadCities]);
 
-  // Scroll Locking
   useEffect(() => {
     if (isOpen) {
       originalBodyOverflow.current = document.body.style.overflow;
@@ -387,7 +360,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     return undefined;
   }, [isOpen]);
 
-  // Submit Handler
   const onSubmit = useCallback(
     async (values: ProfileFormValues) => {
       try {
@@ -419,8 +391,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
           brandCountry,
           brandState,
           brandCity,
-          // Sent even when cleared: '' tells the API to erase a stored address,
-          // where `undefined` would silently keep it.
           brandStreetAddress: values.brandStreetAddress?.trim() ?? '',
           brandTags: selectedTags,
           socialInstagram: normalizeSocialLink('instagram', values.socialInstagram),
@@ -457,7 +427,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     [setFocus],
   );
 
-  // Country Options for Select with minimalist inline CountryFlag
   const countryOptions = useMemo(() => countries.map(c => ({
     value: c.name,
     label: c.name,
@@ -538,10 +507,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Brand setup"
-          // Mobile browsers keep `fixed inset-0` at full height when the
-          // keyboard opens, so the lower half of this modal sits underneath it.
-          // Reserving the keyboard's height re-centres the panel in the space
-          // that is actually visible.
           style={{ paddingBottom: keyboardInset ? keyboardInset + 16 : undefined }}
         >
           <div
@@ -882,8 +847,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       shouldValidate: true,
                     });
                   }}
-                  // Seed the dial code from the business country the user just
-                  // picked, so most people never touch the country selector.
                   defaultCountry={phoneDefaultCountry}
                   error={errors.phoneNumber?.message}
                   helperText="Include your country code. Local trunk zeros (0803…) are handled for you."

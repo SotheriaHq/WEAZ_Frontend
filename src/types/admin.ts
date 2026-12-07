@@ -129,16 +129,7 @@ export interface AdminBrand {
   name: string | null;
   ownerId?: string;
   isStoreOpen?: boolean;
-  /**
-   * Null until the brand completes setup and publishes its storefront. An admin
-   * store override is only meaningful once this is set — before that there is no
-   * storefront to open.
-   */
   storePublishedAt?: string | null;
-  /**
-   * Raw verification outcome. Note this is NOT the same as "shows a verified
-   * badge" — the badge additionally requires an open store and an active owner.
-   */
   verificationStatus?:
     | 'NOT_SUBMITTED'
     | 'PENDING'
@@ -162,7 +153,6 @@ export interface AdminBrand {
   };
 }
 
-/** `GET /admin/brands/:id/overview` — everything the brand manage modal renders. */
 export interface AdminBrandOverview {
   brand: {
     id: string;
@@ -172,7 +162,6 @@ export interface AdminBrandOverview {
     isStoreOpen: boolean;
     storePublishedAt: string | null;
     createdAt: string;
-    /** Public storefront slug, or null when the store is not publicly reachable. */
     storefrontSlug: string | null;
   };
   verification: {
@@ -184,9 +173,7 @@ export interface AdminBrandOverview {
       | 'APPROVED'
       | 'REJECTED'
       | 'CANCELLED';
-    /** A submission is awaiting an admin decision right now. */
     isReviewOpen: boolean;
-    /** Any verification record exists (i.e. not NOT_SUBMITTED). */
     hasSubmission: boolean;
     submittedAt: string | null;
     reviewedAt: string | null;
@@ -504,7 +491,6 @@ export interface AdminProduct {
   images?: string[];
   primaryMediaUrl?: string | null;
   orderCount?: number;
-  /** Deduped views. Named to match the admin designs list. */
   viewCount?: number;
   createdAt: string;
   updatedAt: string;
@@ -527,9 +513,7 @@ export interface FeaturedItem {
   threadsDelta: number;
   clicksDelta: number;
   createdAt: string;
-  /** HOME_FEATURED or a curated Market section's key. */
   placementKey?: string;
-  /** Order inside a curated section (lowest first). */
   position?: number;
   entityName?: string;
   entityThumbnail?: string | null;
@@ -539,7 +523,6 @@ export interface FeaturedItem {
   status?: 'active' | 'scheduled' | 'expired' | 'removed';
 }
 
-/** Home featuring quota, as returned by GET /admin/featured/slots. */
 export interface FeaturedSlotsSummary {
   activeCount: number;
   scheduledCount: number;
@@ -710,11 +693,6 @@ export interface AdminContentSubmission {
   reasonCode?: ContentReviewReasonCode | null;
   reasonLabel?: string | null;
   reasonNote?: string | null;
-  /**
-   * What the brand changed since the previous submission, e.g.
-   * ["1 image(s) replaced", "Description edited"]. Empty for a first
-   * submission, and for rows that predate change detection.
-   */
   changeSummary?: string[];
   submittedAt: string;
   reviewedAt?: string | null;
@@ -729,7 +707,6 @@ export interface AdminContentSubmission {
     isActive?: boolean;
     createdAt?: string | null;
     updatedAt?: string | null;
-    /** Commercial terms. Products only — null on designs, which are not sold. */
     price?: number | null;
     salePrice?: number | null;
     currency?: string | null;
@@ -743,7 +720,6 @@ export interface AdminContentSubmission {
     reviewMode?: string | null;
     latestTrustEvent?: string | null;
     latestTrustEventAt?: string | null;
-    /** Identity signals a reviewer needs before approving a first listing. */
     verificationStatus?: string | null;
     isVerified?: boolean | null;
     emailVerified?: boolean | null;
@@ -766,7 +742,6 @@ export interface AdminContentSubmission {
     submittedAt: string;
     reviewedAt?: string | null;
     reviewedById?: string | null;
-    /** Resolved reviewer — the raw id alone is unusable in an audit trail. */
     reviewedBy?: { id: string; username: string | null } | null;
   }>;
   reports: AdminContentReport[];
@@ -1146,11 +1121,9 @@ export type AdminMarketSectionConfigCreate = AdminMarketSectionConfigUpdate & {
   sourceType: NonNullable<AdminMarketSectionConfig['sourceType']>;
 };
 
-// ── Market section publishing (draft → preview → publish) ──
 
 export type AdminMarketSectionSpecStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
 
-/** A pipeline section spec. The server parser owns validation; unknown keys are kept as-is. */
 export type AdminMarketSectionSpec = Record<string, unknown> & {
   key?: string;
   version?: number;

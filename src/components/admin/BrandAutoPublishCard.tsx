@@ -11,14 +11,6 @@ type Props = {
   brandName?: string | null;
 };
 
-/**
- * A brand's auto-publish switch, shown beside its trust tier in content review.
- *
- * With auto-publish on, the brand's designs and products go live without
- * review. Everyone who can open review sees the state; only holders of
- * contentReview.autoPublish.manage (SuperAdmin always) can change it, and every
- * change asks for a reason, which the server writes to the audit log.
- */
 export default function BrandAutoPublishCard({ brandId, brandName }: Props) {
   const { hasPermission } = useAdminPermissions();
   const canManage = hasPermission('CONTENT_AUTO_PUBLISH_MANAGE');

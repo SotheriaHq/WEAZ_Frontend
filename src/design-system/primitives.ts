@@ -1,9 +1,3 @@
-/**
- * ARU Design Foundation — Primitive Tokens
- *
- * Primitive tokens represent raw design decisions (colors, dimensions, timings).
- * Components should normally consume semantic tokens rather than primitive tokens directly.
- */
 
 export const brandPrimitives = {
   violet: {
@@ -120,11 +114,6 @@ export const elevationPrimitives = {
   levels: ['none', 'sm', 'md', 'lg', 'modal', 'recessed'] as const,
 } as const;
 
-/**
- * Canonical ARU Custom Icon Palette Primitives (Web & Native parity).
- * Derived from the authoritative 40-icon ARU handover system so zero literal
- * hex colors exist inside icon definitions or component renderers.
- */
 export const iconColorPrimitives = {
   voidObsidian: '#0c0b11',
   voidObsidian27: '#0c0b1144',

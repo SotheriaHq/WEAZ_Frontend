@@ -4,7 +4,6 @@ import { configApi, type UploadLimits } from '@/api/ConfigApi';
 import { useUploadLimitsQuery } from '@/query/queries';
 import { queryKeys } from '@/query/queryKeys';
 
-/** Hardcoded fallbacks matching the backend defaults (2 MB). */
 const FALLBACK_LIMITS: UploadLimits = {
   'upload.maxSize.profileImage': 2 * 1024 * 1024,
   'upload.maxSize.bannerImage': 2 * 1024 * 1024,
@@ -22,11 +21,8 @@ const FALLBACK_LIMITS: UploadLimits = {
 
 interface UploadLimitsContextValue {
   limits: UploadLimits;
-  /** Get a human-readable MB string for a config key. */
   getLimitMB: (key: string) => string;
-  /** Get raw bytes for a config key. */
   getLimitBytes: (key: string) => number;
-  /** Force-refresh from server. */
   refresh: () => Promise<void>;
 }
 

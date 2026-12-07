@@ -1,17 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * Recovering from a half-replaced deploy without showing anyone an error.
- *
- * The reported symptom: "when we deploy and I refresh, the screen shows a 500
- * for a flash and then refreshes again to render data." A deploy replaces every
- * hashed chunk; a tab holding the old `index.html` asks for names that are gone,
- * React throws, and a boundary paints a 500 for a fault a reload cures.
- *
- * The detector was copied into three files and the copies had drifted —
- * `ErrorPage` knew `reading 'default'`, `main.tsx` did not, and
- * `RootErrorBoundary` had no copy at all. These tests pin the shared one.
- */
 
 const isNewBuildAvailable = vi.fn(() => false);
 
@@ -37,9 +25,7 @@ describe('recognising a stale bundle', () => {
       'error loading dynamically imported module',
       'Loading chunk 42 failed.',
       'ChunkLoadError',
-      // React.lazy resolving a chunk from the other half of a mixed deploy.
       "Cannot read properties of undefined (reading 'default')",
-      // The SPA fallback served as HTML for a hashed .js URL.
       'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".',
     ]) {
       expect(isStaleBundleError(new Error(message)), message).toBe(true);
@@ -49,8 +35,6 @@ describe('recognising a stale bundle', () => {
   it('does not claim ordinary crashes', async () => {
     const { isStaleBundleError } = await load();
 
-    // The one that started this: a real hook-order bug, which must reach the
-    // error screen rather than be reloaded away.
     expect(isStaleBundleError(new Error('Minified React error #310'))).toBe(false);
     expect(isStaleBundleError(new Error('brand.name is not a function'))).toBe(false);
     expect(isStaleBundleError(null)).toBe(false);
@@ -63,11 +47,6 @@ describe('recognising a stale bundle', () => {
 
     expect(shouldRecoverFromStaleBundle(unrelated)).toBe(false);
 
-    /*
-      Once the version guard has seen a newer buildId, the running code is
-      superseded and the particular way it failed stops being worth guessing
-      at. This arm is what catches a message nobody has met yet.
-    */
     isNewBuildAvailable.mockReturnValue(true);
     expect(shouldRecoverFromStaleBundle(unrelated)).toBe(true);
   });
@@ -93,7 +72,6 @@ describe('page-wide chunk failure listeners', () => {
   const originalOnLine = navigator.onLine;
   const cleanups: Array<() => void> = [];
 
-  // Listeners are page-wide, so capture them and hand them to each test directly.
   const install = async () => {
     const added: Record<string, EventListener> = {};
     const spy = vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, fn: EventListener) => {
@@ -133,7 +111,6 @@ describe('page-wide chunk failure listeners', () => {
     const event = preloadEvent();
     added['vite:preloadError'](event);
     expect(reload).not.toHaveBeenCalled();
-    // Not prevented, so the import rejects into ErrorPage, which recovers on `online`.
     expect(event.defaultPrevented).toBe(false);
   });
 
@@ -170,8 +147,6 @@ describe('recovering', () => {
 
     expect(recoverFromStaleBundle('test-key')).toBe(true);
     expect(replace).toHaveBeenCalledTimes(1);
-    // A plain reload can re-serve the same stale document on some mobile
-    // browsers, which would loop forever.
     expect(replace.mock.calls[0][0]).toMatch(/[?&]_r=\d+/);
   });
 
@@ -187,8 +162,6 @@ describe('recovering', () => {
     const { recoverFromStaleBundle, STALE_BUNDLE_SESSION_KEYS } = await load();
 
     expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.router)).toBe(true);
-    // The root boundary catches what fails outside the router, so it has not
-    // spent its attempt yet.
     expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root)).toBe(true);
   });
 });

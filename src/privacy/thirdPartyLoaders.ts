@@ -3,12 +3,6 @@ import { enableSentryTracing } from '@/observability/sentry';
 import { analyticsPermitted, subscribeConsent } from './consent';
 import { telemetryUrl } from './telemetryUrl';
 
-/**
- * The only place optional third-party code may start. Each loader runs once,
- * and only after the visitor allowed its purpose. Essential services the
- * visitor asks for directly (a Paystack payment, Google sign-in on click) load
- * where they are used, not here.
- */
 
 declare global {
   interface Window {
@@ -41,12 +35,9 @@ const loadGoogleAnalytics = () => {
   window.gtag =
     window.gtag ||
     function gtag() {
-      // gtag reads `arguments`, not a spread array.
       // eslint-disable-next-line prefer-rest-params
       window.dataLayer!.push(arguments);
     };
-  // Consent state first, before any command that sends data (Google's ordering
-  // rule). Only analytics was agreed to; nothing advertising-related ever is.
   window.gtag('consent', 'default', {
     ad_storage: 'denied',
     ad_user_data: 'denied',
@@ -57,15 +48,12 @@ const loadGoogleAnalytics = () => {
     `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`,
   );
   window.gtag('js', new Date());
-  // Page views are sent by the router with a cleaned address, so Google never
-  // sends one by itself or sees a raw URL from this config.
   window.gtag('config', GA_MEASUREMENT_ID, {
     send_page_view: false,
     page_location: telemetryUrl(window.location.href),
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
   });
-  // The page the visitor accepted on counts once; later routes come from SeoHead.
   trackPageView(window.location.href);
 };
 
@@ -76,7 +64,6 @@ const loadCloudflareWebAnalytics = () => {
   });
 };
 
-/** Expire analytics cookies on this host and every parent domain. */
 const clearAnalyticsCookies = () => {
   const names = document.cookie
     .split(';')
@@ -106,11 +93,9 @@ const applyAnalytics = (allowed: boolean) => {
   }
   if (GA_MEASUREMENT_ID) window[`ga-disable-${GA_MEASUREMENT_ID}`] = true;
   clearAnalyticsCookies();
-  // First-party discovery signals and the browser id they use are analytics too.
   void import('@/services/marketSignalQueue')
     .then(({ clearWebMarketSignalQueue }) => clearWebMarketSignalQueue())
     .catch(() => undefined);
-  // Scripts already running cannot be unloaded; a fresh page starts without them.
   if (analyticsLoadedThisPage) window.location.reload();
 };
 

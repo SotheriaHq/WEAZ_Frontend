@@ -1,24 +1,3 @@
-/**
- * Writes /.well-known/assetlinks.json into the build so Android opens emailed
- * WIEZ links in the installed app (App Links), permits Android Credential
- * Manager to use WIEZ passkeys, and leaves links in the browser when the app
- * is not installed. The app claims the paths; this file is the site's half of
- * the handshake, naming which signed app may open them.
- *
- *   ANDROID_APP_LINK_CERT_SHA256  SHA-256 fingerprints (AA:BB:…, comma or
- *                                 space separated) of every key that signs an
- *                                 APK people install: the release/EAS key and,
- *                                 once on Google Play, the Play app-signing key.
- *   ANDROID_APP_LINK_PACKAGE      Defaults to com.wiez.wiez.
- *
- * The versioned public association names the verified release/EAS signer.
- * An explicit build variable can supply a reviewed rotation/Play signer list.
- *
- * The React Native template's debug key is refused. It ships with every new
- * project, so anyone can sign an app with it; naming it here would let any
- * sideloaded app called com.wiez.wiez receive these links, password-reset
- * links included.
- */
 const fs = require('node:fs');
 const path = require('node:path');
 
