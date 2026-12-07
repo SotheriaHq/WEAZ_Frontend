@@ -16,7 +16,6 @@ import {
 import { FILTER_TAG_SUGGESTIONS } from "./filterTagSuggestions";
 
 export interface FilterSelection {
-  /** Map of dimensionId to selected FilterValue IDs. */
   [dimensionId: string]: string[];
 }
 

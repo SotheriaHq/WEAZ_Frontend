@@ -133,8 +133,6 @@ describe('CustomOrderConfigurationEditor', () => {
       points: [],
       isLoading: false,
     });
-    // A manually added key now registers as a freeform point for admin review
-    // and adopts the server-assigned key. Mirror that: echo an uppercased key.
     submitFreeform.mockImplementation((payload: any) =>
       Promise.resolve({
         point: {
@@ -202,8 +200,6 @@ describe('CustomOrderConfigurationEditor', () => {
   it('shows the save-first state when the source has not been persisted yet', () => {
     render(<CustomOrderConfigurationEditor sourceType="PRODUCT" measurementKeys={['bust', 'waist']} />);
 
-    // The copy no longer promises the settings save with the item regardless:
-    // a part-filled configuration cannot be stored at all, so it says so.
     expect(
       screen.getByText(
         /Custom-order settings are stored as one complete configuration/i,

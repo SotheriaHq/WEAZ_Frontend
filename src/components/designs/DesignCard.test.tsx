@@ -229,7 +229,6 @@ describe('DesignCard direct message flow', () => {
       );
     });
 
-    // The whole point of the change: the feed position survives the send.
     expect(navigateMock).not.toHaveBeenCalled();
     expect(screen.getByPlaceholderText('Message brand...')).toHaveValue('');
     expect(mockedToast.success).toHaveBeenCalledWith(

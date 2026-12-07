@@ -182,12 +182,6 @@ type TransactionGroup = {
   items: AdminFinanceTransaction[];
 };
 
-/**
- * Ledger movements read as a sequence, so each kind gets its own colour: money
- * arriving, money held then released, money leaving, money going back. On a
- * page that was entirely grey type this is the difference between scanning and
- * reading.
- */
 const LEDGER_TYPE_STYLES: Record<string, string> = {
   PAYMENT_RECEIVED:
     'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:text-emerald-300',
@@ -214,7 +208,6 @@ const LedgerTypeChip: React.FC<{ type: string; count?: number }> = ({ type, coun
   </span>
 );
 
-/** "2 minutes ago" beats a timestamp when the question is "did this just move?" */
 const relativeTime = (value?: string | null) => {
   if (!value) return '—';
   const then = new Date(value).getTime();
@@ -297,8 +290,6 @@ const AdminFinancePage: React.FC = () => {
   const [standardOrderDetail, setStandardOrderDetail] = useState<AdminStandardOrderDetail | null>(null);
   const [customOrderDetail, setCustomOrderDetail] = useState<CustomOrderDetail | null>(null);
   const [selectedDocument, setSelectedDocument] = useState<AdminFinancialDocument | null>(null);
-  // Held as the group itself, not an id: the rows are already in memory, so
-  // opening one is instant and needs no request.
   const [selectedTransactionGroup, setSelectedTransactionGroup] = useState<TransactionGroup | null>(null);
   const [editingRule, setEditingRule] = useState<AdminCommissionRule | null>(null);
   const [commissionDraft, setCommissionDraft] = useState<CommissionDraft>(emptyCommissionDraft);
@@ -324,11 +315,6 @@ const AdminFinancePage: React.FC = () => {
   const [paymentGatewayFilter, setPaymentGatewayFilter] = useState('');
   const [paymentSubjectFilter, setPaymentSubjectFilter] = useState('');
   const [paymentQuery, setPaymentQuery] = useState('');
-  /**
-   * The request is keyed off the DEFERRED value, so typing a reference no
-   * longer fires a search per keystroke and re-sorts the table underneath the
-   * cursor. The input itself stays fully controlled and responsive.
-   */
   const deferredPaymentQuery = useDeferredValue(paymentQuery);
   const [escrowStatusFilter, setEscrowStatusFilter] = useState('');
   const [transactionTypeFilter, setTransactionTypeFilter] = useState('');
@@ -519,9 +505,6 @@ const AdminFinancePage: React.FC = () => {
     void loadOverview();
   }, [loadOverview]);
 
-  // Near-real-time finance metrics: refresh the overview every 20s (paused when
-  // the tab is hidden). The payments table is intentionally NOT auto-refreshed
-  // so it doesn't reorder while an admin is reading/filtering it.
   useEffect(() => {
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -724,8 +707,6 @@ const AdminFinancePage: React.FC = () => {
   );
 
   const handleReconcileStalePayments = useCallback(async () => {
-    // No body: the server owns the window and the scan size, and defaults them
-    // to the same bounds its ten-minute cron already uses.
     setBusyKey('payments:reconcile-stale');
     try {
       const response = await adminFinanceApi.reconcileStalePayments();
@@ -878,23 +859,6 @@ const AdminFinancePage: React.FC = () => {
     [payments],
   );
 
-  /**
-   * One row per ORDER, not per ledger entry.
-   *
-   * A single order legitimately produces several transactions — payment
-   * received, escrow release, payout, sometimes a refund — so a flat ledger
-   * listed the same order three or four times and pushed everything else off
-   * the page. Reading "what happened to this order" meant scanning for its
-   * reference among rows that were interleaved with every other order's.
-   *
-   * Grouping is by reference (`referenceType:referenceId`), which is the only
-   * identity the ledger carries for an order. Entries with no reference cannot
-   * be grouped and stand alone on their own id, so nothing is ever hidden.
-   *
-   * Order is by MOST RECENT activity, so an order that just moved is at the
-   * top whether it was created today or last month — which is what an admin
-   * scanning this page is actually looking for.
-   */
   const transactionGroups = useMemo(() => {
     const groups = new Map<string, TransactionGroup>();
 
@@ -931,7 +895,6 @@ const AdminFinancePage: React.FC = () => {
       if (at && (!existing.latestAt || new Date(at) > new Date(existing.latestAt))) {
         existing.latestAt = at;
       }
-      // A later row often carries the friendlier label; keep the best one.
       existing.title = existing.title === 'Untitled'
         ? transaction.referenceTitle || transaction.description || existing.title
         : existing.title;
@@ -2080,18 +2043,6 @@ const Panel: React.FC<{ title: string; description?: string; children: React.Rea
   </section>
 );
 
-/**
- * Only the FIRST load is allowed to blank a table.
- *
- * `loading` alone used to swap the rows for a spinner, and the overview
- * refreshes on a 20-second timer — so every twenty seconds each table on the
- * screen emptied and came back. Switching tabs did the same thing on every
- * visit, including ones already holding data. That is the shake: nothing was
- * wrong with the data, the page was throwing it away and re-mounting it.
- *
- * With rows already on screen a refresh is invisible by design. The numbers
- * change in place when the response lands; the structure never moves.
- */
 const TableWrap: React.FC<{ loading: boolean; empty: boolean; emptyMessage: string; children: React.ReactNode }> = ({ loading, empty, emptyMessage, children }) => {
   if (loading && empty) return <LoaderBlock />;
   if (empty) return <div className="rounded-2xl border border-dashed border-black/10 px-4 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">{emptyMessage}</div>;

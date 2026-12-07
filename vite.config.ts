@@ -31,8 +31,6 @@ const resolveOptionalHttpsConfig = (env: Record<string, string>) => {
   };
 };
 
-// Stamped into the bundle AND emitted as /version.json so live clients can
-// detect a newer deploy (stale-session self-heal). One id per build.
 const BUILD_ID = String(Date.now());
 
 const versionManifestPlugin = () => ({
@@ -46,7 +44,6 @@ const versionManifestPlugin = () => ({
   },
 });
 
-// https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const port = Number(env.VITE_DEV_PORT ?? DEFAULT_DEV_PORT) || DEFAULT_DEV_PORT;
@@ -106,8 +103,6 @@ export default defineConfig(({ mode }) => {
       manifest: true,
       target: ['es2020', 'safari14'],
       cssTarget: 'safari14',
-      // Mobile browsers were stalling on a blank screen while preloading every
-      // lazy admin/route chunk referenced from App.tsx. Only warm core vendors.
       modulePreload: {
         resolveDependencies(_filename, deps, { hostType }) {
           if (hostType !== 'html') {
@@ -142,17 +137,6 @@ export default defineConfig(({ mode }) => {
               // every anonymous landing this way. Unforced vendors colocate
               // with the lazy route that actually uses them.
             }
-            // Do NOT force pages/admin/* into named chunks here. manualChunks
-            // claims the assigned module PLUS its unassigned dependency
-            // subtree, so shared primitives (UniversalSelect, Dropdown, Modal,
-            // toast, react-query, ...) were captured INTO admin-* chunks and
-            // the entry had to statically import ten admin chunks plus
-            // charts-vendor on every anonymous landing (GTmetrix 2026-07-18:
-            // ~427 kB unused JS, 66-request critical chain). App.tsx's
-            // React.lazy() imports already give each admin page its own chunk;
-            // shared code belongs in the entry graph. If admin code ever shows
-            // up in the entry again, the cause is a STATIC import of an admin
-            // page somewhere — fix that import, not the chunking.
             return undefined;
           },
         },

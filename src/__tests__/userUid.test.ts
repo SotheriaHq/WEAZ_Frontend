@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateUserUid } from '@/utils/userUid';
 
-/**
- * The UID is rendered in the navbar, copied to clipboards, and read down the
- * phone to support. Its shape is a product decision — `WIE` + initial + digits
- * + `Z` — and the value must stay stable for a given account, because a UID
- * that changes between renders is worse than no UID at all.
- */
 describe('generateUserUid', () => {
   it('opens with WIE, carries the account initial, and closes with Z', () => {
     const uid = generateUserUid('user-1', 'Jayden');
@@ -24,12 +18,6 @@ describe('generateUserUid', () => {
     expect(generateUserUid('user-1', 'Jayden')).not.toBe(generateUserUid('user-2', 'Jayden'));
   });
 
-  /*
-    A brand owner may have no first name on the record, and a display name can
-    start with a digit, an emoji, or a non-Latin letter. The slot is a single
-    A-Z character, so anything that cannot fill it becomes 'X' rather than
-    producing a UID that fails its own format.
-  */
   it.each([
     ['', 'missing name'],
     ['   ', 'blank name'],

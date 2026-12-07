@@ -9,42 +9,22 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { clsx } from 'clsx';
 import { OverlayPortal } from './OverlayPortal';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────────────────────────────────────────
 
 export interface TourStep {
-  /** ID of the DOM element to spotlight */
   targetId: string;
-  /** Tooltip title */
   title: string;
-  /** Tooltip body text */
   description: string;
-  /** Emoji shown alongside the title */
   emoji?: string;
-  /**
-   * Optional callback fired when this step becomes active.
-   * Use to expand collapsed sections before measuring.
-   */
   onEnter?: () => void;
-  /**
-   * Extra ms to wait after `onEnter` before scrolling + measuring.
-   * Defaults to 350 when `onEnter` is provided, otherwise 0.
-   */
   enterDelay?: number;
 }
 
 export interface TourOverlayProps {
   steps: TourStep[];
-  /** Controls whether the tour is visible */
   isActive: boolean;
-  /** Called when the user clicks Skip, Done, or the ✕ button */
   onClose: () => void;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Internal types & constants
-// ─────────────────────────────────────────────────────────────────────────────
 
 interface TargetRect {
   top: number;
@@ -65,9 +45,6 @@ const TOOLTIP_WIDTH = 340;
 const TOOLTIP_EST_HEIGHT = 210;
 const TOOLTIP_GAP = 14;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────────────────────────────────────────
 
 function computeTooltipPos(rect: TargetRect): TooltipPos {
   const vpW = window.innerWidth;
@@ -88,21 +65,16 @@ function computeTooltipPos(rect: TargetRect): TooltipPos {
   }
   top = Math.max(12, Math.min(top, vpH - TOOLTIP_EST_HEIGHT - 12));
 
-  // Center the tooltip horizontally over the target, clamped to viewport
   const targetCenterX = rect.left + rect.width / 2;
   let left = targetCenterX - TOOLTIP_WIDTH / 2;
   left = Math.max(12, Math.min(left, vpW - TOOLTIP_WIDTH - 12));
 
-  // Arrow position relative to tooltip left edge (pointing at target center)
   let arrowLeft = targetCenterX - left - 8; // 8 = half of the 16px rotated square
   arrowLeft = Math.max(16, Math.min(arrowLeft, TOOLTIP_WIDTH - 32));
 
   return { top, left, arrowLeft, placement };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Component
-// ─────────────────────────────────────────────────────────────────────────────
 
 export const TourOverlay: React.FC<TourOverlayProps> = ({
   steps,
@@ -120,7 +92,6 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
   const currentStep = steps[stepIndex] ?? null;
   const isLastStep = stepIndex === steps.length - 1;
 
-  // ── Locate + scroll + measure the target element ────────────────────────────
   const measureTarget = useCallback((step: TourStep) => {
     setIsLocating(true);
     setTargetRect(null);
@@ -151,7 +122,6 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
     }, delay);
   }, []);
 
-  // ── Reposition on scroll / resize ────────────────────────────────────────
   const reposition = useCallback(() => {
     if (!currentStep) return;
     const el = document.getElementById(currentStep.targetId);
@@ -168,7 +138,6 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
     });
   }, [currentStep]);
 
-  // ── Fire measurement when step index changes ─────────────────────────────
   useEffect(() => {
     if (!isActive || !currentStep) return;
     measureTarget(currentStep);
@@ -180,7 +149,6 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, stepIndex]);
 
-  // ── Attach scroll / resize listeners while active ────────────────────────
   useEffect(() => {
     if (!isActive) return;
     window.addEventListener('scroll', reposition, { passive: true, capture: true });
@@ -192,12 +160,10 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
     };
   }, [isActive, reposition]);
 
-  // ── Reset to step 0 whenever the tour is (re-)opened ─────────────────────
   useEffect(() => {
     if (isActive) setStepIndex(0);
   }, [isActive]);
 
-  // ── Navigation ────────────────────────────────────────────────────────────
   const handleNext = useCallback(() => {
     if (!isLastStep) {
       setStepIndex((s) => s + 1);
@@ -210,7 +176,6 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
     if (stepIndex > 0) setStepIndex((s) => s - 1);
   }, [stepIndex]);
 
-  // ── Derived positions ─────────────────────────────────────────────────────
   const spotlightRect = useMemo(() => {
     if (!targetRect) return null;
     return {

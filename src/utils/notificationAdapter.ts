@@ -1,14 +1,7 @@
-/**
- * Notification Adapter - Backward Compatibility Layer
- * 
- * This adapter normalizes notification data from any version (legacy or structured)
- * into a consistent format for the frontend.
- */
 
 import type { TargetType } from '@/types/notificationTypes';
 import { normalizeCatalogTarget } from './catalogTarget';
 
-// Version constants for schema evolution
 export const NOTIFICATION_VERSION = {
     LEGACY: 1,
     STRUCTURED: 2,
@@ -16,7 +9,6 @@ export const NOTIFICATION_VERSION = {
 
 export type NotificationVersion = typeof NOTIFICATION_VERSION[keyof typeof NOTIFICATION_VERSION];
 
-// Actor interface
 export interface NotificationActor {
     id: string | null;
     username: string | null;
@@ -25,14 +17,12 @@ export interface NotificationActor {
     profileImage: string | null;
 }
 
-// Target interface
 export interface NotificationTarget {
     type: TargetType;
     id: string;
     preview?: string;
 }
 
-// Normalized notification interface
 export interface NormalizedNotification {
     id: string;
     type: string;
@@ -47,15 +37,9 @@ export interface NormalizedNotification {
     payload?: Record<string, unknown>;
 }
 
-/**
- * Normalizes notification data to ensure backward compatibility.
- * Safely derives target from legacy `message` or `targetUrl` when structured data is missing.
- */
 export function normalizeNotification(raw: Record<string, unknown>): NormalizedNotification {
-    // Explicit versioning - v1 = legacy, v2 = structured
     const version: NotificationVersion = (raw.version as NotificationVersion) ?? NOTIFICATION_VERSION.LEGACY;
 
-    // Extract payload safely
     const payload = raw.payload as Record<string, unknown> | undefined;
 
     const rawType = (raw.type as string) || 'UNKNOWN';
@@ -70,26 +54,19 @@ export function normalizeNotification(raw: Record<string, unknown>): NormalizedN
         createdAt: (raw.createdAt as string) || new Date().toISOString(),
         isRead: Boolean(raw.isRead),
 
-        // Actor normalization - handle missing actor gracefully
         actor: normalizeActor(raw.actor as Record<string, unknown> | null | undefined),
 
-        // Target normalization - derive from payload or legacy fields
-        // For v2+, trust structured data; for v1, infer from legacy
         target: version >= 2
             ? extractTarget(raw.target as Record<string, unknown> | null, payload)
             : deriveTarget(raw, payload),
 
         subTargetId: extractSubTargetId(payload),
 
-        // Preserve legacy fields for fallback routing
         targetUrl: extractTargetUrl(raw, payload),
         payload,
     };
 }
 
-/**
- * Normalize actor data
- */
 function normalizeActor(actor: Record<string, unknown> | null | undefined): NotificationActor | null {
     if (!actor) return null;
 
@@ -102,14 +79,10 @@ function normalizeActor(actor: Record<string, unknown> | null | undefined): Noti
     };
 }
 
-/**
- * Extract target from structured data
- */
 function extractTarget(
     target: Record<string, unknown> | null | undefined,
     payload: Record<string, unknown> | undefined
 ): NotificationTarget | null {
-    // Try direct target first
     if (target?.type && target?.id) {
         return {
             type: target.type as TargetType,
@@ -118,7 +91,6 @@ function extractTarget(
         };
     }
 
-    // Try from payload
     const payloadTarget = payload?.target as Record<string, unknown> | undefined;
     if (payloadTarget?.type && payloadTarget?.id) {
         const catalogTarget = normalizeCatalogTarget({
@@ -144,18 +116,13 @@ function extractTarget(
     return null;
 }
 
-/**
- * Derive target from legacy notification data
- */
 function deriveTarget(
     raw: Record<string, unknown>,
     payload: Record<string, unknown> | undefined
 ): NotificationTarget | null {
-    // Use structured target if available
     const target = extractTarget(raw.target as Record<string, unknown> | null, payload);
     if (target) return target;
 
-    // Derive from legacy payload fields
     const explicitCatalogTarget = normalizeCatalogTarget({
         targetType: typeof payload?.targetType === 'string' ? payload.targetType : typeof payload?.entityType === 'string' ? payload.entityType : null,
         targetId: typeof payload?.targetId === 'string' ? payload.targetId : null,
@@ -181,7 +148,6 @@ function deriveTarget(
         return { type: 'PRODUCT', id: payload.productId as string };
     }
 
-    // Parse from targetUrl as last resort
     const url = (raw.targetUrl as string) || (payload?.targetUrl as string);
     if (url) {
         try {
@@ -224,17 +190,11 @@ function deriveTarget(
     return null;
 }
 
-/**
- * Extract sub-target ID for deep linking
- */
 function extractSubTargetId(payload: Record<string, unknown> | undefined): string | null {
     if (!payload) return null;
     return (payload.subTargetId as string) || (payload.commentId as string) || null;
 }
 
-/**
- * Extract target URL for fallback routing
- */
 function extractTargetUrl(
     raw: Record<string, unknown>,
     payload: Record<string, unknown> | undefined
@@ -242,23 +202,14 @@ function extractTargetUrl(
     return (raw.targetUrl as string) || (payload?.targetUrl as string) || null;
 }
 
-/**
- * Checks if a notification has a valid actor for profile navigation.
- */
 export function hasValidActor(notification: NormalizedNotification): boolean {
     return Boolean(notification.actor?.id);
 }
 
-/**
- * Checks if a notification has a valid target for content navigation.
- */
 export function hasValidTarget(notification: NormalizedNotification): boolean {
     return Boolean(notification.target?.id || notification.targetUrl);
 }
 
-/**
- * Gets display name for actor with fallback to ARU for system events
- */
 export function getActorDisplayName(notification: NormalizedNotification): string {
     if (!notification.actor) {
         const payload = (notification.payload as Record<string, unknown> | undefined) ?? {};
@@ -290,9 +241,6 @@ export function getActorDisplayName(notification: NormalizedNotification): strin
     return fullName || 'Someone';
 }
 
-/**
- * Gets actor initials for avatar fallback
- */
 export function getActorInitials(notification: NormalizedNotification): string {
     if (!notification.actor) return 'TH';
 
@@ -306,9 +254,6 @@ export function getActorInitials(notification: NormalizedNotification): string {
     return (first + last).toUpperCase() || 'UN';
 }
 
-/**
- * Check if notification is a system notification (no actor)
- */
 export function isSystemNotification(notification: NormalizedNotification): boolean {
     return !notification.actor?.id;
 }

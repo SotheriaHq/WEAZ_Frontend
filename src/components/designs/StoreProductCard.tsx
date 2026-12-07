@@ -105,7 +105,6 @@ interface StoreProductCardProps {
   onPreviewNavigationActiveChange?: (active: boolean) => void;
   isOwnerView?: boolean;
   onEdit?: (product: StoreProduct) => void;
-  /** First-row / LCP cards: eager + high fetch priority. Default lazy. */
   priority?: boolean;
 }
 
@@ -134,16 +133,7 @@ const normalizeGalleryUrl = (value?: string | null) => {
   }
 };
 
-/**
- * Turn one gallery source into a URL the browser can load.
- *
- * Every lookup goes through `brandApi`'s signed-URL cache, which also folds
- * concurrent requests for the same source into one, so a product shown in
- * three rails at once still costs one request.
- */
 const resolveGallerySource = async (source: GallerySource): Promise<string | null> => {
-  // Prefer signing raw R2 URLs by key first — this is the market/admin hot
-  // path and does not require ownership of the FileUpload row.
   const rawUrl = source.url ?? '';
   const isUnsignedR2 = isStorageProviderUrl(rawUrl);
   const alreadySigned =
@@ -194,15 +184,6 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
 
   const [imgError, setImgError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  /**
-   * Only the cover is fetched until someone hovers the card.
-   *
-   * Every card used to resolve up to six gallery images the moment it
-   * mounted, although only the first is ever painted without a hover. A rail
-   * of twelve cards therefore asked for up to seventy-two signed URLs to show
-   * twelve pictures, and touch devices — which never hover — paid for all of
-   * them. The rest of the gallery is now requested on the first hover.
-   */
   const [galleryRequested, setGalleryRequested] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
@@ -221,8 +202,6 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   const stockState = getProductStockState(product);
   const cartLoading = Boolean(loadingByProductId[product.id]);
   const pulseStatus = getPulseStatus(product.id, isStrictlyOutOfStock || isOwnProduct);
-  // `getPulseStatus` already folds in brand accounts, sold-out and own
-  // products, so the button can take its live/still state from it directly.
   const bagUnavailable = pulseStatus === 'disabled';
   const ownerStatus = (() => {
     if (!isOwnerView) return null;
@@ -304,8 +283,6 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   };
 
   const handleQuickAddToCart = async () => {
-    // A second tap while the first request is in flight must not send a
-    // second bag request; the button is also inert while busy.
     if (cartLoading) return;
     if (isOwnProduct) {
       toast.info('Brands cannot bag their own products.');
@@ -345,8 +322,6 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
       fileUploadId?: string | null;
       url?: string | null;
     } | null) => {
-      // Prefer FileUpload id — ProductMedia.id is a different table UUID and
-      // causes the signed media endpoint to fail.
       const fromUpload =
         typeof item?.fileUploadId === 'string' ? item.fileUploadId.trim() : '';
       if (fromUpload) return fromUpload;
@@ -390,8 +365,6 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
       appendSource({ fileId: resolveMediaFileId(item), url: item.url });
     });
 
-    // mediaIds are ProductMedia row ids, NOT FileUpload ids — do not pass them
-    // to the signed media endpoint. Prefer URLs / fileUploadId from media slots above.
 
     product.images.forEach((imageUrl) => {
       appendSource({ url: imageUrl });
@@ -406,9 +379,6 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   );
 
   useEffect(() => {
-    // `alive` drops a response that lands after the card has moved on to a
-    // different product or a different source list, so a slow request for the
-    // previous product can never paint over the current one.
     let alive = true;
 
     const resolveImages = async () => {

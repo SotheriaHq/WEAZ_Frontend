@@ -81,10 +81,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       staleTime: 0,
       retry: false,
       queryFn: async () => {
-        // Cookies survive reloads; the in-memory bearer does not. Restore its
-        // session binding before a challenged profile can ask for verification.
-        // The transport fences refresh against sign-out/account changes. A
-        // transient failure must not turn into an unbound cookie-only prompt.
         if (!getStoredAccessToken() && !await refreshAccessToken()) {
           throw new SecurityVerificationCancelled('Sign-in restoration could not finish. Retry when connected.');
         }
@@ -109,14 +105,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       throw new Error('Invalid profile response');
     }
 
-    // Keep auth/profile as the canonical server snapshot.
     try {
       const raw = typeof window !== 'undefined'
         ? (WebSessionStorageAdapter.getUserProfile() ?? localStorage.getItem(env.userStorageKey))
         : null;
       if (raw) {
         const persisted = JSON.parse(raw) as AuthUserDto;
-        // Only overwrite server values when server doesn't provide them and persisted has them
         const merged = { ...user } as AuthUserDto;
         if (persisted.id === user.id) {
           if (!merged.phoneNumber && persisted.phoneNumber) merged.phoneNumber = persisted.phoneNumber;
@@ -127,7 +121,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return merged;
       }
     } catch (err) {
-      // If parsing fails, just dispatch the fetched user
       console.warn('Failed to merge persisted user data', err);
     }
 
@@ -174,8 +167,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const clearPrivateSession = useCallback(async ({ preserveSharedAuthStorage = false } = {}) => {
     const cleanup = clearWebPrivateSessionState({ client: queryClient, preserveSharedAuthStorage });
-    // Clear visible state before yielding; an old cleanup must not run its
-    // Redux clears after a new sign-in has already completed.
     dispatch(preserveSharedAuthStorage ? setUserFromStorage(null) : clearUser());
     dispatch(resetNotificationsState());
     dispatch(resetCartState());
@@ -188,9 +179,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let isMounted = true;
 
     const onAuthExpired = (event: Event) => {
-      // The previous session of a document that is being handed a new one:
-      // its failure is not this session expiring. Clearing here wiped the user
-      // the handoff had just set (see studioHandoffAuthority).
       if (isStudioHandoffInFlight()) return;
       const shouldNotify = bootstrapCompleteRef.current && hasPersistedSessionEvidence();
       const preserveSharedAuthStorage = (event as CustomEvent)?.detail?.preserveSharedAuthStorage === true;
@@ -213,9 +201,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         !WebSessionStorageAdapter.LEGACY_USER_KEYS.includes(event.key ?? '')
       ) return;
 
-      // A storage event is a signal, never proof of identity. Drop this tab's
-      // old credentials/private state, then ask the server about its cookies.
-      // Preserve the sender's storage to avoid a cross-tab sign-out loop.
       void (async () => {
         await clearPrivateSession({ preserveSharedAuthStorage: true });
         if (!event.newValue) return;
@@ -237,8 +222,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }, 8_000);
 
       try {
-        // The mobile app is handing this document its session; restoring the
-        // saved one alongside it raced the handoff for who is signed in.
         if (!hasPersistedSessionEvidence() || isStudioHandoffInFlight()) {
           return;
         }

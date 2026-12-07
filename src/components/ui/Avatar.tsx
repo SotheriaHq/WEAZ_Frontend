@@ -31,7 +31,6 @@ const Avatar: React.FC<AvatarProps> = ({
   const baseClasses = 'flex items-center justify-center font-medium';
   const interactiveClasses = onClick ? 'cursor-pointer hover:ring-2 hover:ring-purple-400 transition-all' : '';
 
-  // Generate initials from alt text for fallback
   const getInitials = (name: string) => {
     return name
       .split(' ')

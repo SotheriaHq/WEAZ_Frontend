@@ -25,7 +25,6 @@ async function ceremony<T>(work: () => Promise<T>, signal?: AbortSignal): Promis
   catch (error) { if (error instanceof SecurityVerificationCancelled) throw error; throw failure(error); }
   finally { signal?.removeEventListener('abort', abort); if (active === owner) active = null; }
 }
-// Options are fetched before rendering the action. Call these directly from the user's press.
 export function createPasskey(options: PublicKeyCredentialCreationOptionsJSON, signal?: AbortSignal): Promise<RegistrationResponseJSON> {
   return ceremony(() => startRegistration({ optionsJSON: options }), signal);
 }

@@ -54,10 +54,6 @@ const extractSuggestions = (payload: any): TagSuggestion[] => {
 
 export const TagsApi = {
   async getSuggestions(limit = 50): Promise<string[]> {
-    // Brands must see the FULL approved tag catalog (all seeded/platform tags),
-    // not just recently-used tags. `/tags` (getPopularTags) returns every APPROVED
-    // tag plus the viewer's own pending tags; `/tags/trending` only returns tags
-    // with recent usage, which is why a freshly-seeded catalog showed almost none.
     try {
       const catalog = await this.getPopular(limit);
       if (catalog.length > 0) return catalog.map((item) => item.name);

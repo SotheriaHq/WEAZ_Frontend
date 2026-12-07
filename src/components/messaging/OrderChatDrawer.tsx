@@ -30,14 +30,6 @@ interface OrderChatDrawerProps {
   customerName?: string;
   readOnly?: boolean;
   highlightMessageId?: string | null;
-  /**
-   * The order this conversation is about, pinned above the messages.
-   *
-   * Optional, and for CUSTOM_ORDER the drawer can build its own from the detail
-   * it already fetches. A caller passes one when it holds better information
-   * than the detail endpoint returns — a standard order has no `source`, so the
-   * orders list is the only place that knows what was bought.
-   */
   reference?: OrderChatReference;
 }
 
@@ -96,7 +88,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
       );
       setMessages(sorted);
 
-      // Mark as read
       if (actorSurface !== 'ADMIN') {
         const lastId = sorted.at(-1)?.id;
         if (lastId) {
@@ -116,21 +107,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
         }
       }
     } catch (err: any) {
-      /*
-        A thread that does not exist yet is an empty thread, not a failure.
-
-        The backend mints the thread row on the FIRST message, so every order
-        nobody has written to yet answers `GET …/messages` with 404 "Message
-        thread not found for this custom order". The drawer was reporting that
-        as an error, so opening the chat on a fresh order — which is exactly
-        when a brand opens it — put a red toast over a screen that was, right
-        underneath, correctly saying "No messages yet. Start a conversation
-        about this order". Two contradictory answers to the same question.
-
-        Anything else still surfaces: a 403, a 500 or a dropped connection are
-        real, and silently showing an empty thread for those would invite a
-        brand to retype a message they had already sent.
-      */
       if (err?.response?.status === 404) {
         setMessages([]);
         return;
@@ -160,7 +136,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
     }
   }, [actorSurface, brandId, contextType, orderId]);
 
-  // Load messages when opened
   useEffect(() => {
     if (!open) return;
     const loadId = ++loadSequenceRef.current;
@@ -172,12 +147,10 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
     });
   }, [open, fetchCustomOrderDetail, fetchMessages, scrollToBottom]);
 
-  // Scroll to bottom when messages change
   useEffect(() => {
     if (messages.length > 0) scrollToBottom();
   }, [messages.length, scrollToBottom]);
 
-  // Real-time subscription
   useEffect(() => {
     if (!open || !orderId) return;
     const unsubNotif = onNotification((payload: any) => {
@@ -187,7 +160,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
       if (pOrderId !== orderId) return;
       void fetchMessages().then(scrollToBottom);
     });
-    // Listen for direct message.read and thread.updated WebSocket events to update tick status
     const unsubRead = onMessageEvent('message.read', (payload: any) => {
       const pOrderId = String(payload?.customOrderId ?? payload?.orderId ?? '');
       if (pOrderId !== orderId) return;
@@ -359,14 +331,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
     return () => window.clearTimeout(timer);
   }, [highlightMessageId, messages]);
 
-  /**
-   * The pinned reference: what the caller gave us, else what the order says.
-   *
-   * A custom order already carries its own subject — `source` is the design or
-   * product the piece is being made from — so the drawer can name the thread
-   * without the caller doing anything. A standard order has no such field, and
-   * for those the caller is the only one who knows; it passes `reference`.
-   */
   const resolvedReference = useMemo<OrderChatReference | null>(() => {
     if (reference) return reference;
     if (!customOrderDetail) return null;
@@ -379,20 +343,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
     };
   }, [customOrderDetail, reference]);
 
-  /**
-   * The same reference, travelling WITH each message.
-   *
-   * The pinned card above only exists for whoever has this drawer open. The
-   * shopper reads the reply in their inbox, where the thread is one row among
-   * many and the subject is a truncated id — so the message itself has to carry
-   * what it is about, exactly as a message composed from a Runway or Market
-   * card does. `MessageBubble` already renders these keys as a tappable card on
-   * both sides, and `handleOpenDesignContext` in the inbox already opens it.
-   *
-   * A custom order is made FROM a design or a product, and that source is the
-   * thing a shopper recognises, so it is what gets attached. Only custom orders
-   * have one; a standard-order thread is named by its pinned card alone.
-   */
   const contentContext = useMemo<MessageContentContext>(() => {
     const source = customOrderDetail?.source;
     if (source?.id && source.title) {
@@ -410,15 +360,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
           };
     }
 
-    /*
-      A standard order names the item without linking to it.
-
-      The orders list carries the line item's name and thumbnail but not its
-      product id — so the card can say WHAT the message is about but has nowhere
-      to send a tap. `MessageBubble` already handles exactly this shape (it
-      renders a static card rather than a button that goes nowhere), and a card
-      that names the piece beats a thread that names nothing.
-    */
     if (resolvedReference?.title) {
       return {
         contextProductTitle: resolvedReference.title,
@@ -438,7 +379,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
       ...contentContext,
     };
 
-    // Optimistic: add message to local list immediately
     const optimisticMsg: ThreadMessage & { _optimistic?: 'sending' | 'failed' } = {
       id: clientMessageId,
       threadId: '',
@@ -471,11 +411,9 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
         }
       }
 
-      // Replace optimistic message with real data
       await fetchMessages();
       scrollToBottom();
     } catch {
-      // Mark the optimistic message as failed
       setMessages((prev) =>
         prev.map((m) =>
           m.id === clientMessageId ? { ...m, _optimistic: 'failed' } : m,
@@ -486,7 +424,6 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
 
   if (!open) return null;
 
-  // Group messages by date
   const groupedMessages: { date: string; msgs: ThreadMessage[] }[] = [];
   let lastDate = '';
   for (const msg of messages) {

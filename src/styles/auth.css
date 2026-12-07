@@ -1,8 +1,4 @@
-/* ============================================================================
-   AUTH PAGES - ARU Brand Design System
-   ============================================================================ */
 
-/* Brand Colors */
 :root {
   --brand-dark: var(--surface-primary);
   --brand-purple: var(--brand-primary-strong);
@@ -12,20 +8,6 @@
   --brand-gray: var(--text-secondary);
 }
 
-/* ============================================================================
-   AUTH SURFACE TOKENS
-   ----------------------------------------------------------------------------
-   The auth card used to be hardcoded dark (a near-black glass panel with
-   `color: white` inputs) while the copy inside it was painted with the app's
-   THEME tokens. In light theme those tokens resolve to near-black, so every
-   subtitle, helper line and password toggle rendered dark-on-dark and vanished.
-   Headings survived only because they were hardcoded white.
-
-   So the panel gets its own token set, defined light-first here and flipped
-   under `html[data-theme='dark']`. Every colour below this block reads from
-   these — never a raw rgba() and never a Tailwind `text-gray-*`, both of which
-   are what silently pinned this surface to one theme.
-   ============================================================================ */
 :root {
   --auth-panel-bg: rgba(255, 255, 255, 0.88);
   --auth-panel-border: rgba(10, 10, 10, 0.10);
@@ -49,7 +31,6 @@
   --auth-track: rgba(10, 10, 10, 0.10);
   --auth-divider-bg: rgba(255, 255, 255, 0.92);
 
-  /* Feedback — tuned per theme so red/amber/green keep 4.5:1 on the panel */
   --auth-danger: #b42318;
   --auth-danger-border: rgba(180, 35, 24, 0.35);
   --auth-danger-bg: rgba(180, 35, 24, 0.07);
@@ -93,7 +74,6 @@ html[data-theme='dark'] {
   --auth-success: #6ee7b7;
 }
 
-/* ---- Auth typography scale (theme-aware; replaces text-gray-*) ---- */
 .auth-heading {
   color: var(--auth-text-strong);
 }
@@ -134,11 +114,6 @@ html[data-theme='dark'] {
   color: var(--auth-success);
 }
 
-/*
-  A notice that carries its own live countdown does not also need a plate to
-  sit on — the ticking number is the emphasis. Kept as a class so the boxed
-  variant (`.auth-notice`) stays available for notices that DO need weight.
-*/
 .auth-notice-plain {
   color: var(--auth-warning);
   background: transparent;
@@ -158,14 +133,12 @@ html[data-theme='dark'] {
   border: 1px solid var(--auth-danger-border);
 }
 
-/* Recessed Auth Panel Well - No outer drop-shadows; subtle ambient light reflection in recessed surface */
 .auth-glass-panel {
   background: var(--neu-surface);
   border: 1px solid var(--neu-border);
   box-shadow: var(--auth-panel-shadow);
 }
 
-/* Input Glass Style */
 .auth-input {
   background: var(--auth-field-bg);
   border: 1px solid var(--auth-field-border);
@@ -196,12 +169,6 @@ html[data-theme='dark'] {
   box-shadow: 0 0 0 3px rgba(6, 118, 71, 0.12);
 }
 
-/*
-  Password visibility toggle. It lives ON TOP of the field, so it cannot borrow
-  the field's colour — it needs its own contrast against the panel in both
-  themes, a real hit area, and a focus ring, because it is a button a keyboard
-  user tabs onto between the field and the submit.
-*/
 .auth-field-toggle {
   color: var(--auth-text-muted);
   border-radius: 0.5rem;
@@ -235,7 +202,6 @@ html[data-theme='dark'] {
   transform: scale(1);
 }
 
-/* Primary Button - Original Purple Gradient, Tactile Pressed (No outer glow highlights) */
 .auth-btn-primary {
   background: linear-gradient(135deg, #6B21A8 0%, #4c1d95 100%);
   color: #ffffff;
@@ -259,7 +225,6 @@ html[data-theme='dark'] {
   cursor: not-allowed;
 }
 
-/* Social Button */
 .auth-social-btn {
   background: var(--auth-raised-bg);
   border: 1px solid var(--auth-raised-border);
@@ -267,13 +232,6 @@ html[data-theme='dark'] {
   transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
-/*
-  The second selector is for the Google button, whose real control is a
-  transparent Google-rendered iframe pinned over ours: the pointer lands on the
-  overlay, never on the <button>, so `:hover` alone leaves it as the one social
-  button that stays inert under the cursor. Hovering the wrapper is the same
-  gesture from the user's side.
-*/
 .auth-social-btn:hover,
 .auth-social-overlay-host:hover .auth-social-btn:not(:disabled) {
   background: var(--auth-raised-bg-hover);
@@ -286,7 +244,6 @@ html[data-theme='dark'] {
   outline-offset: 2px;
 }
 
-/* Selection Card */
 .auth-selection-card {
   background: var(--auth-raised-bg);
   border: 1px solid var(--auth-raised-border);
@@ -343,7 +300,6 @@ html[data-theme='dark'] {
   box-shadow: 0 0 8px rgba(212, 175, 55, 0.2);
 }
 
-/* Checkbox */
 .auth-checkbox {
   width: 1rem;
   height: 1rem;
@@ -366,7 +322,6 @@ html[data-theme='dark'] {
   outline-offset: 2px;
 }
 
-/* Divider Text Background */
 .auth-divider-text {
   background: var(--auth-divider-bg);
   color: var(--auth-text-muted);
@@ -374,7 +329,6 @@ html[data-theme='dark'] {
   padding: 0.25rem 1rem;
 }
 
-/* Animated Particles */
 .auth-particle {
   position: absolute;
   border-radius: 50%;
@@ -382,7 +336,6 @@ html[data-theme='dark'] {
   pointer-events: none;
 }
 
-/* Password Strength Bar */
 .auth-password-strength {
   height: 4px;
   border-radius: 2px;
@@ -410,7 +363,6 @@ html[data-theme='dark'] {
   background: linear-gradient(to right, #ef4444, #eab308, #22c55e);
 }
 
-/* Progress Indicator */
 .auth-progress-step {
   width: 2rem;
   height: 0.25rem;
@@ -423,7 +375,6 @@ html[data-theme='dark'] {
   background: var(--brand-gold);
 }
 
-/* Animations */
 @keyframes float {
 
   0%,
@@ -502,7 +453,6 @@ html[data-theme='dark'] {
   border-radius: 50%;
 }
 
-/* Decorative Top Gradient */
 .auth-top-gradient {
   position: absolute;
   top: 0;
@@ -512,12 +462,10 @@ html[data-theme='dark'] {
   background: linear-gradient(to right, var(--brand-purple), var(--brand-gold), var(--brand-purple));
 }
 
-/* Brand Dark Background */
 .bg-brand-dark {
   background-color: var(--brand-dark);
 }
 
-/* Brand Colors */
 .text-brand-gold {
   color: var(--brand-gold);
 }
@@ -534,22 +482,14 @@ html[data-theme='dark'] {
   background-color: var(--brand-purple);
 }
 
-/* Hover States */
 .hover\:text-brand-gold:hover {
   color: var(--brand-gold);
 }
 
-/* Focus Ring */
 .auth-focus-ring:focus-visible {
   outline: none; box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.35);
   outline-offset: 2px;
 }
-/* ============================================================================
-   REDUCED MOTION
-   The auth pages float, pulse, shine and shake decoratively. None of that
-   carries meaning, so all of it is optional — honour the OS setting rather
-   than animating at someone who asked us not to.
-   ============================================================================ */
 @media (prefers-reduced-motion: reduce) {
 
   .animate-float,
@@ -566,13 +506,6 @@ html[data-theme='dark'] {
   }
 }
 
-/* ============================================================================
-   AUTH UTILITY CLASSES
-   Theme-aware stand-ins for the dark-only Tailwind colours the auth pages used
-   to hardcode (`text-gray-400`, `hover:text-white`, `border-white/10`, …).
-   `text-white` is deliberately NOT covered here: on the purple primary button
-   white is correct in both themes, so those stay literal.
-   ============================================================================ */
 .auth-hover-strong:hover {
   color: var(--auth-text-hover);
 }
@@ -597,8 +530,6 @@ html[data-theme='dark'] {
   color: var(--brand-primary);
 }
 
-/* Opaque overlay (email suggestions) — a translucent panel over a form is
-   unreadable, so this one takes the solid app surface, not the glass. */
 .auth-popover {
   background: var(--surface-primary);
   border: 1px solid var(--auth-panel-border);

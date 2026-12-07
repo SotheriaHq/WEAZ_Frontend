@@ -16,10 +16,6 @@ const currencyName = (() => {
   }
 })();
 
-/**
- * Which currency prices are shown in. Display only: the shopper always pays in
- * Naira, and brands are always paid in Naira.
- */
 export default function CurrencySettings() {
   const selectId = useId();
   const current = useDisplayCurrency();

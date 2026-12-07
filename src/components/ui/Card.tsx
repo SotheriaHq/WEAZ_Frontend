@@ -20,7 +20,6 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
     
     const baseStyles = 'rounded-2xl transition-all duration-200';
     
-    // Semantic surface mapping
     const bgStyles = glass
       ? 'wiez-lg-surface wiez-lg-prominent shadow-glass'
       : variant === 'bordered'

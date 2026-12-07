@@ -195,10 +195,8 @@ export const StudioHandoffGate: React.FC<StudioHandoffGateProps> = ({ children }
         hasHandoffCode: true,
       });
 
-      // Read before the exchange: the account this document held until now.
       const previousUserId = readStoredWebUserId();
       let failureStage = 'exchange';
-      // Until this settles, nothing else may decide who is signed in here.
       beginStudioHandoff();
       try {
         const { user } = await exchangeStudioHandoffOnce(
@@ -208,11 +206,6 @@ export const StudioHandoffGate: React.FC<StudioHandoffGateProps> = ({ children }
             failureStage = stage;
           },
         );
-        // A different account was handed over (another brand signed in on the
-        // phone). The previous one's Studio caches are still in memory, primed
-        // from disk at boot, and on disk. Drop them before the new account
-        // renders, so nothing of it outlives the switch. Same account: keep
-        // everything, which is what makes re-entry instant.
         if (previousUserId && previousUserId !== user.id) {
           clearWebPrivateCaches(queryClient);
         }

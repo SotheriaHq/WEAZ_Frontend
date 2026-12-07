@@ -158,7 +158,6 @@ describe('account change without a sign-out (Studio handoff)', () => {
     expect(client.getQueryData(['config', 'uploadLimits'])).toEqual({ maxBytes: 1_000_000 });
     expect(localStorage.getItem('WIEZ_QUERY_CACHE_V1')).toBeNull();
     expect(localStorage.getItem('wiez.activeBrandId')).toBeNull();
-    // The handoff just stored these for the NEW account; they must survive.
     expect(localStorage.getItem('WIEZ_ACCESS_TOKEN')).toBe('new-token');
     expect(dropStoredAccessTokenMock).not.toHaveBeenCalled();
     expect(disconnectSocketMock).not.toHaveBeenCalled();

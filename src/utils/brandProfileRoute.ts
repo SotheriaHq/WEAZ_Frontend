@@ -1,12 +1,5 @@
 import type { MarketItem } from '@/types/market';
 
-/**
- * Build a public brand profile/catalog path from feed/card identity fields.
- *
- * Runway items often set `brandId` to Brand table id (`owner.brand?.id`).
- * Profile routes historically expected owner User id. Prefer username when
- * available (`/u/:username`); otherwise use brandId (backend now accepts both).
- */
 export function buildBrandProfilePath(
   input: {
     brandId?: string | null;

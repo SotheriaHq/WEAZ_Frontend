@@ -1,18 +1,3 @@
-/**
- * Working a single custom-order dispute.
- *
- * The shape of this panel follows the rule that ownership comes first: nothing
- * about the substance is actionable until an admin has claimed the case, and
- * the only way out of a claim is to hand it to a named colleague with a
- * SuperAdmin's approval. That is not a UI preference — the API enforces it, and
- * showing resolution controls to someone who cannot use them would just produce
- * a form that 403s on submit.
- *
- * Resolution options come from the server WITH their blocked reasons rather
- * than filtered, so an admin can see that "shopper agrees to more time" exists
- * and why it is unavailable on this order. Hiding it would send them looking
- * for a control that is deliberately absent.
- */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -56,13 +41,6 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   const [handoverReason, setHandoverReason] = useState('');
   const [admins, setAdmins] = useState<AdminUser[]>([]);
 
-  /**
-   * Who a dispute can be handed to.
-   *
-   * Loaded once the drawer opens rather than on every render: this is a list of
-   * colleagues, it changes rarely, and the handover controls are behind a
-   * collapsed section most sessions never open.
-   */
   useEffect(() => {
     if (!disputeId) return;
     let cancelled = false;
@@ -138,8 +116,6 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
       setDetail(await action());
       onChanged();
     } catch (actionError: any) {
-      // The API's codes are the useful part here — "claimed by another admin"
-      // is a real outcome a handler needs to read, not a generic failure.
       const payload = actionError?.response?.data;
       setError(
         payload?.message ||

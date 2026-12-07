@@ -10,18 +10,6 @@ import { useClipTarget } from '@/features/clipping/useClipTarget';
 import { useSavedStatusQuery } from '@/query/queries';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 
-/**
- * Editorial Curation Flagship Hero: "Trending now on ARU".
- * Designed according to Image 1 luxury editorial standards:
- * - Rounded cards with no sharp edges (rounded-3xl).
- * - Left column: Artisanal custom fit hero card with angle switcher,
- *   investment value, custom fit order CTA and details button.
- * - Right column: "Up Next in Discovery" queue with ranked cards (#2, #3, #4),
- *   subtle status badges (Quick View, Custom Fit Only, Ready to Ship),
- *   and full editorial queue trigger.
- * - Dual responsive handling: scales down gracefully on tablet and mobile viewports.
- * - Retains Naira (₦) exclusively per user specification.
- */
 
 const FRAME_MS = 3400;
 const MAX_AUTO_FRAMES = 6;

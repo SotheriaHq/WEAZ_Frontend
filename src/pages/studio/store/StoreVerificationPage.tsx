@@ -17,14 +17,9 @@ import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import VisitSchedulePanel from '@/components/studio/verification/VisitSchedulePanel';
 import { showNotice } from '@/components/ui/NoticeModal';
 
-/**
- * Profile → Apply → Review → Active. Named so the rail, the "Step n of N"
- * heading and the completion check cannot drift apart.
- */
 const VERIFICATION_JOURNEY_STEPS = [1, 2, 3, 4] as const;
 const TOTAL_VERIFICATION_STEPS = VERIFICATION_JOURNEY_STEPS.length;
 
-/** True when the brand has started an application (autosaved or typed). */
 function draftHasValues(
   draft: { lastSavedAt?: string | null; draftData?: object | null } | null | undefined,
 ): boolean {
@@ -46,13 +41,6 @@ export default function StoreVerificationPage() {
   const user = useSelector((state: RootState) => state.user.profile);
   const brandId = user?.id;
 
-  /*
-    Cached, not fetched per visit (Item 3, Nov 2026). The page used to start at
-    `loading = true` on every mount, so each return showed the skeleton and
-    fetched twice (once more after it synced the badge into the user). The
-    status shares the Store tab's cache entry — same request — so opening it
-    from Store paints at once and refreshes silently.
-  */
   const queryClient = useQueryClient();
   const verificationKey = useMemo(
     () => ['store', 'management', 'verification', brandId ?? 'anon'] as const,
@@ -99,7 +87,6 @@ export default function StoreVerificationPage() {
     };
   }, []);
 
-  // Keep the signed-in user's badge in step with the status the page shows.
   useEffect(() => {
     if (!user || !status) return;
     if (
@@ -140,17 +127,6 @@ export default function StoreVerificationPage() {
     [hasDraft, status],
   );
 
-  /*
-    "Drafted" is not a status, it is an autosave.
-
-    Every keystroke in the wizard is persisted, so labelling the record
-    "Drafted" told the owner about our storage rather than about their
-    application — and it read as a state the reviewer might be looking at, when
-    nothing has been sent. The honest label for an unsent application is the one
-    the server already gives it. The word "draft" now appears in exactly one
-    place: the toast that fires when someone presses Save draft, where it
-    confirms an action they took.
-  */
   const statusDisplayLabel = verificationStatusLabel(
     status?.verificationStatus,
   );
@@ -234,10 +210,6 @@ export default function StoreVerificationPage() {
     const hours = Math.floor(totalMinutes / 60) % 24;
     const minutes = totalMinutes % 60;
 
-    // The unit has to follow the magnitude down, or the last hour of a lockout
-    // reads "0 days, 0 hours remaining" — which says the wait is over while the
-    // button is still disabled, and is the only part of this a brand is
-    // actually watching.
     if (days > 0) {
       return `${days} day${days === 1 ? '' : 's'}, ${hours} hour${hours === 1 ? '' : 's'} remaining`;
     }
@@ -248,8 +220,6 @@ export default function StoreVerificationPage() {
   }, [cooldownTarget, countdownNow]);
 
   const handlePrimaryAction = () => {
-    // Never let the owner walk the whole evidence wizard only to be refused at
-    // submit. Point them at the outstanding store step instead.
     if (
       storePending.length > 0 &&
       callToAction.primaryTo === '/studio/verification/apply'
@@ -360,14 +330,6 @@ export default function StoreVerificationPage() {
                     : step === 3
                       ? 'Review'
                       : 'Active';
-              // Step 4 (`Active`) is a TERMINAL state, not work in progress.
-              //
-              // `isDone = step < currentStep` left the final segment rendering
-              // as "current" — pale `bg-tertiary` with a pulse — on a brand
-              // whose badge was already live. So an approved brand saw a header
-              // reading "Step 4 of 4 — Badge is Active 🎉" above a rail whose
-              // last bar was visibly unfilled, and the pulse implied something
-              // was still running. The journey is finished; fill it.
               const isFlowComplete = currentStep === TOTAL_VERIFICATION_STEPS;
               const isDone =
                 step < currentStep || (isFlowComplete && step === currentStep);
@@ -412,9 +374,6 @@ export default function StoreVerificationPage() {
       status?.verificationStatus !== 'APPROVED' &&
       status?.verificationStatus !== 'PENDING' &&
       status?.verificationStatus !== 'IN_REVIEW' &&
-      // A brand mid-visit has already been through document review; telling
-      // them to finish their store now would read as the application having
-      // silently reset.
       status?.verificationStatus !== 'PHYSICAL_PENDING' ? (
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
           <p className="text-xs font-bold uppercase tracking-widest text-amber-800 dark:text-amber-300">

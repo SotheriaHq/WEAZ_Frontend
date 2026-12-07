@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Market Redesign & Embedded Sections E2E', () => {
   test.beforeEach(async ({ page }) => {
-    // Intercept Store Products and Market APIs to provide consistent mock responses across all viewports
     const mockStoreProducts = [
       {
         id: 'prod-1',
@@ -385,21 +384,17 @@ test.describe('Market Redesign & Embedded Sections E2E', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/market');
 
-    // 1. Check Hero Flagship Elements
     const heroComponent = page.locator('[data-testid="market-trending-hero"]');
     await expect(heroComponent).toBeVisible();
 
-    // Verify Trending Headline, Badge, and Naira Price
     await expect(page.getByText(/Trending now on/i)).toBeVisible();
     await expect(page.getByText(/HANDCRAFTED|HANDPICKED/i)).toBeVisible();
     await expect(heroComponent.getByText(/₦/).first()).toBeVisible();
     await expect(page.getByText('CUSTOM FIT ORDER →')).toBeVisible();
 
-    // Verify right column queue (#2, #3, #4 badges)
     await expect(page.getByText('#2')).toBeVisible();
     await expect(page.getByText('#3')).toBeVisible();
 
-    // 2. Overlap Verification (no overlap between Hero and following catalog/sections area)
     const heroBox = await heroComponent.boundingBox();
     expect(heroBox).not.toBeNull();
 
@@ -411,35 +406,27 @@ test.describe('Market Redesign & Embedded Sections E2E', () => {
       }
     }
 
-    // 3. Section Rail & Explore Links Verification
     const exploreFreshDropsBtn = page.getByRole('button', { name: /Explore/i }).first();
     await expect(exploreFreshDropsBtn).toBeVisible();
 
-    // Verify End-of-Rail Explore Card is present
     await expect(page.getByText('Sector Archive').first()).toBeVisible();
     await expect(page.getByText(/Explore All/i).first()).toBeVisible();
 
-    // 4. Click Explore Fresh Drops -> Navigates to Section Page
     await exploreFreshDropsBtn.click();
     await expect(page).toHaveURL(/\/market\/sections/);
 
-    // 5. Section Detail Page Elements
     await expect(page.getByText('Back to Market')).toBeVisible();
     await expect(page.getByText(/Fresh Drops/i).first()).toBeVisible();
 
-    // Check Embedded Curations (Anti-Repetition: Main market section titles like 'loved near you' must NOT appear)
     const embeddedSectionHeading = page.getByText(/Curated Suggestions & Sub-Themes for this Sector/i);
     if (await embeddedSectionHeading.isVisible()) {
-      // Bespoke Suiting sub-section should be present from suggestions
       await expect(page.getByText('Bespoke Suiting & Tailoring').first()).toBeVisible();
-      // But main market sections must NOT be duplicated inside embedded rails
       const embeddedRails = page.locator('section').filter({ hasText: 'Curated Suggestions' });
       await expect(embeddedRails.getByText('Fresh Drops & New Arrivals')).toHaveCount(0);
       await expect(embeddedRails.getByText('Highest Sales & Most Coveted')).toHaveCount(0);
       await expect(embeddedRails.getByText('Loved Near You')).toHaveCount(0);
     }
 
-    // Verify Filter Toolbar
     await expect(page.getByRole('button', { name: 'Ready to Wear' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Custom Fit' })).toBeVisible();
   });
@@ -448,11 +435,9 @@ test.describe('Market Redesign & Embedded Sections E2E', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/market');
 
-    // Hero is visible and responsive
     const heroComponent = page.locator('[data-testid="market-trending-hero"]');
     await expect(heroComponent).toBeVisible();
 
-    // Check no horizontal scrollbar on root
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

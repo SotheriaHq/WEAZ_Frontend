@@ -153,16 +153,9 @@ const mediaIsVideo = (mediaType?: string | null, mimeType?: string | null) =>
   String(mediaType ?? '').toUpperCase().includes('VIDEO') ||
   String(mimeType ?? '').toLowerCase().startsWith('video/');
 
-/**
- * Grid/tile source. Prefers the processed variants and only falls back to the
- * original upload when a file has none (still processing, or uploaded before
- * variants existed) — the original is a full-resolution camera file, and
- * pulling several of those into 300px squares is what made this modal crawl.
- */
 const getMediaPreviewSrc = (media?: Pick<ContentReviewMediaItem, 'previewUrl' | 'thumbnailUrl' | 'url'> | null) =>
   media?.previewUrl?.trim() || media?.thumbnailUrl?.trim() || media?.url?.trim() || null;
 
-/** Small source for a list row's 64px thumbnail. */
 const getMediaThumbnailSrc = (media?: Pick<ContentReviewMediaItem, 'previewUrl' | 'thumbnailUrl' | 'url'> | null) =>
   media?.thumbnailUrl?.trim() || media?.previewUrl?.trim() || media?.url?.trim() || null;
 
@@ -203,7 +196,6 @@ const MediaUnavailablePreview: React.FC<{ label?: string }> = ({ label = 'Media 
 const AdminReviewImagePreview: React.FC<{
   src: string;
   alt: string;
-  /** The one tile a reviewer looks at first; everything else waits its turn. */
   eager?: boolean;
 }> = ({ src, alt, eager = false }) => {
   const [failed, setFailed] = useState(false);
@@ -220,8 +212,6 @@ const AdminReviewImagePreview: React.FC<{
       className="h-full w-full"
       src={src}
       alt={alt}
-      // Off-screen tiles in a scrolling queue and a grid below the fold must not
-      // compete for connections with the ones on screen.
       loading={eager ? 'eager' : 'lazy'}
       fetchPriority={eager ? 'high' : 'low'}
       draggable={false}
@@ -310,9 +300,6 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
   );
 
   const loadReasons = useCallback(async () => {
-    // Mirrors backend CONTENT_REVIEW_REASON_LABELS. The decision modal must
-    // NEVER offer an empty reason list (reject/request-changes requires a
-    // reason), so this local list backstops endpoint failures or old deploys.
     const FALLBACK_REASON_OPTIONS: Array<{ value: string; label: string }> = [
       { value: 'POOR_IMAGE_QUALITY', label: 'Poor image quality' },
       { value: 'MISSING_REQUIRED_VIEW', label: 'Missing required view' },
@@ -433,19 +420,6 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
       if (action === 'approve') {
         await adminContentReviewApi.approveSubmission(submission.id);
         toast.success('Content approved and published');
-        // Fresh catalog/market data must paint after publish without a hard refresh.
-        //
-        // `['runway']` was missing, and Runway is the surface an admin lands on
-        // straight after approving — so the newly published designs were absent
-        // until a manual reload. Invalidating by ROOT key covers every
-        // parameterised variant (`['runway','feed',{…}]` per filter/category),
-        // which a single exact key would not.
-        //
-        // `refetchType: 'all'` matters here: by default React Query only
-        // refetches queries that are currently mounted, and Runway is not
-        // mounted yet at this moment. Without it the feed is merely marked
-        // stale, and whether it refetches on arrival depends on staleTime —
-        // which is exactly the "had to refresh manually" symptom.
         await Promise.allSettled([
           queryClient.invalidateQueries({ queryKey: ['runway'], refetchType: 'all' }),
           queryClient.invalidateQueries({ queryKey: ['market'], refetchType: 'all' }),
@@ -470,8 +444,6 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
         });
         toast.success('Changes requested');
       }
-      // A decision is terminal for this submission — close every modal in
-      // the flow (decision dialog AND the review modal) and refresh the list.
       setPendingDecision(null);
       setDecisionReason('');
       setDecisionNote('');
@@ -1041,8 +1013,6 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
             error={decisionError ?? undefined}
             selectedAllowWrap
             optionAllowWrap
-            // Nested inside Modal (z-modal). Default dropdown layer sits under the
-            // modal and appears empty/unresponsive on iPad Safari / touch devices.
             menuLayer="modal"
           />
           <textarea

@@ -117,7 +117,6 @@ const Toggle: React.FC<{
   </button>
 );
 
-// ── Admin Email Section ──────────────────────────────────────────────────────
 
 type AdminEmailStep = 'request' | 'otp' | 'pending';
 
@@ -132,7 +131,6 @@ const AdminEmailSection: React.FC<AdminEmailSectionProps> = ({ currentEmail }) =
   const [otpExpiresAt, setOtpExpiresAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Form state
   const [newEmail, setNewEmail] = useState('');
   const [confirmNewEmail, setConfirmNewEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -371,7 +369,6 @@ const AdminEmailSection: React.FC<AdminEmailSectionProps> = ({ currentEmail }) =
   );
 };
 
-// ── Main Component ───────────────────────────────────────────────────────────
 
 const AccountSecuritySettings: React.FC = () => {
   const { profile } = useSelector((state: RootState) => state.user);
@@ -600,8 +597,6 @@ const AccountSecuritySettings: React.FC = () => {
     event.preventDefault();
     setDeleteError(null);
 
-    // Client-side pre-check for fast feedback; the backend re-verifies the
-    // email against the authenticated account and never looks up other users.
     if (
       deleteEmail.trim().toLowerCase() !== (profile?.email ?? '').trim().toLowerCase()
     ) {

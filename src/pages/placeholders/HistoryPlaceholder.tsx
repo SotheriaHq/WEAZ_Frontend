@@ -1,9 +1,6 @@
 import React from 'react';
 import ComingSoon from './ComingSoon';
 
-/**
- * HistoryPlaceholder - Coming soon page for browsing history
- */
 const HistoryPlaceholder: React.FC = () => (
   <ComingSoon
     title="Your History"

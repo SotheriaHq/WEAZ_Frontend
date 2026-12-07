@@ -24,7 +24,6 @@ interface StackedCarouselProps {
   price?: { min?: number | null; max?: number | null; saleMin?: number | null; saleMax?: number | null; saleStartAt?: string | null; saleEndAt?: string | null };
 }
 
-// Countdown overlay removed; hook removed to satisfy TS noUnusedLocals
 
 export const StackedCarousel: React.FC<StackedCarouselProps> = ({
   items,
@@ -40,12 +39,10 @@ export const StackedCarousel: React.FC<StackedCarouselProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const autoplayIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
-  // Countdown currently unused after UI simplification; remove to satisfy TS noUnusedLocals
 
   const itemsLength = items.length;
   const activeItem = items[activeIndex];
 
-  // Autoplay
   useEffect(() => {
     if (autoplay && itemsLength > 1) {
       autoplayIntervalRef.current = setInterval(() => {
@@ -57,7 +54,6 @@ export const StackedCarousel: React.FC<StackedCarouselProps> = ({
     };
   }, [autoplay, itemsLength]);
 
-  // Keyboard navigation
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') handlePrev();
@@ -68,7 +64,6 @@ export const StackedCarousel: React.FC<StackedCarouselProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, itemsLength]);
 
-  // Navigation handlers
   const handleNext = useCallback(() => {
     const newIndex = (activeIndex + 1) % itemsLength;
     setActiveIndex(newIndex);
@@ -100,7 +95,6 @@ export const StackedCarousel: React.FC<StackedCarouselProps> = ({
     onIndexChange(activeIndex, activeItem);
   }, [activeIndex, activeItem, onIndexChange]);
 
-  // Video playback control
   useEffect(() => {
     videoRefs.current.forEach((video, id) => {
       const item = items.find((i) => i.id === id);
@@ -123,7 +117,6 @@ export const StackedCarousel: React.FC<StackedCarouselProps> = ({
     );
   }
 
-  // Tag overlay removed per design. Left here intentionally blank.
 
   return (
     <div className={`w-full ${className}`}>

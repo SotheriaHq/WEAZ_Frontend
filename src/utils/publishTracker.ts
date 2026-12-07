@@ -1,7 +1,5 @@
 export type PublishTaskStatus = 'uploading' | 'finalizing' | 'published' | 'saved' | 'failed';
 export type PublishTaskKind = 'publish' | 'draft';
-/** Which studio surface owns the task. Designs render in the catalog; products
- *  render in the store products panel. Defaults to 'design' for older tasks. */
 export type PublishTaskEntity = 'design' | 'product';
 
 export interface PublishTask {
@@ -41,7 +39,6 @@ const MAX_TOTAL_TASKS = 120;
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const PUBLISHED_GRACE_MS = 30 * 1000;
 const SAVED_GRACE_MS = 2 * 60 * 1000;
-/** In-flight jobs die on full page refresh; after this window mark them failed. */
 const ABANDONED_IN_FLIGHT_MS = 3 * 60 * 1000;
 const MAX_PERSISTED_PREVIEW_URL_LENGTH = 4096;
 
@@ -64,23 +61,12 @@ export const getCompactPublishTaskStatusLabel = ({
     typeof progress === 'number' && Number.isFinite(progress)
       ? Math.max(0, Math.min(99, Math.round(progress)))
       : null;
-  // Prefer percent-only labels on cards so progress bars carry the state.
   if (safeProgress !== null) return `${safeProgress}%`;
   return kind === 'draft' ? 'Saving…' : 'Uploading…';
 };
 
-/**
- * Session-only preview URLs (blob:/data:) that must not enter localStorage.
- * Wired so catalog cards can still show a cover while an upload is in flight.
- */
 const runtimePreviewByTaskId = new Map<string, string>();
 
-/**
- * Task ids whose blob preview was minted FOR the task (not borrowed from a
- * still-mounted editor). A borrowed URL must never be revoked here — the editor
- * owns its lifetime — but an owned one is revoked when the task is cleared so
- * handing a cover to a filler card does not leak an object URL per creation.
- */
 const ownedPreviewTaskIds = new Set<string>();
 
 const revokeOwnedPreview = (id: string) => {
@@ -94,11 +80,6 @@ const revokeOwnedPreview = (id: string) => {
   }
 };
 
-/**
- * Where a finished task leaves this device's copy of its cover, so the card can
- * keep showing it until the server's image has loaded. Capped so a long session
- * cannot pin memory behind object URLs.
- */
 const MAX_LOCAL_DESIGN_COVERS = 12;
 const localCoverByDesignId = new Map<string, string>();
 
@@ -221,8 +202,6 @@ export const normalizePublishTaskIdentifiers = (task: PublishTask): PublishTask 
     entity: task.entity === 'product' ? 'product' : 'design',
     designId,
     legacyCollectionId,
-    // Compatibility only: older profile cards still key publish state by the
-    // collection-backed design id while clients migrate to designId.
     collectionId: legacyCollectionId,
   };
 };
@@ -248,8 +227,6 @@ const normalizeTaskList = (tasks: PublishTask[]) => {
   const now = Date.now();
   const fresh = tasks
     .map((task) => {
-      // Full page refresh kills module-level upload jobs. Don't leave a forever
-      // "Uploading…" ghost — surface a retryable failure after the abandon window.
       if (
         (task.status === 'uploading' || task.status === 'finalizing') &&
         now - task.updatedAt > ABANDONED_IN_FLIGHT_MS
@@ -331,7 +308,6 @@ export const readPublishTasks = (
     });
 };
 
-/** Work a page reload would lose. Abandoned tasks age out, so this cannot block a reload forever. */
 export const hasInFlightPublishTask = () =>
   readRawPublishTasks().some(
     (task) => task.status === 'uploading' || task.status === 'finalizing',
@@ -364,11 +340,6 @@ export const createPublishTask = (payload: {
   ownerId?: string | null;
   visibility?: 'PUBLIC' | 'PRIVATE';
   coverPreviewUrl?: string;
-  /**
-   * True when `coverPreviewUrl` was created for this task alone, so the tracker
-   * may revoke it on removal. Leave false/undefined when borrowing a URL an
-   * editor still renders and revokes itself.
-   */
   ownsCoverPreview?: boolean;
   designId?: string;
   legacyCollectionId?: string;
@@ -379,8 +350,6 @@ export const createPublishTask = (payload: {
 }): PublishTask => {
   const id = `publish_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const now = Date.now();
-  // Keep ephemeral previews (blob:/data:) in session memory only — localStorage
-  // strips them, and without this map catalog cards lose cover while uploading.
   if (payload.coverPreviewUrl) {
     setPublishTaskRuntimePreview(id, payload.coverPreviewUrl, {
       owned: payload.ownsCoverPreview === true,
@@ -406,7 +375,6 @@ export const createPublishTask = (payload: {
 
   const existing = readRawPublishTasks().filter((entry) => entry.id !== id);
   writePublishTasks([task, ...existing]);
-  // Re-attach runtime preview after storage round-trip stripped ephemeral URLs.
   const runtimePreview = getPublishTaskRuntimePreview(id);
   return runtimePreview ? { ...task, coverPreviewUrl: runtimePreview } : task;
 };
@@ -463,11 +431,6 @@ export const prunePublishTasks = () => {
   writePublishTasks(readRawPublishTasks());
 };
 
-/**
- * Removes per-device "Failed - Retry" cards whose design row already exists on
- * the server. Publish tasks live in localStorage, so without this every device
- * that attempted a save keeps its own ghost even after another device succeeded.
- */
 export const reconcilePublishTasksWithDraftIds = (
   draftIds: Iterable<string>,
   scope?: PublishTaskScope,
@@ -500,16 +463,6 @@ export const reconcilePublishTasksWithDraftIds = (
   return removed;
 };
 
-/**
- * Persistent "this server draft is a FAILED go-live" marker.
- *
- * A publish that dies mid-upload leaves a real, media-less DRAFT on the server.
- * Once the local `publish_…` task is reconciled away, nothing else tells the
- * catalog that the surviving draft is a failure needing attention — this marker
- * (keyed by the persisted design id, not the ephemeral task id) survives that
- * reconcile so the draft card can render the "Open editor / Retry / Remove"
- * state instead of looking like a plain, intentional draft.
- */
 const FAILED_PUBLISH_STORAGE_KEY = 'wiez.publish.failedDesignIds.v1';
 const FAILED_PUBLISH_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const MAX_FAILED_PUBLISH_ENTRIES = 60;

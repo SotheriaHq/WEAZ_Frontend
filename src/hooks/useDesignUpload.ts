@@ -45,7 +45,6 @@ type UploadOptions = {
   customOrderEnabled?: boolean;
   fitPreference?: DesignFitPreference;
   targetAgeGroup?: DesignTargetAgeGroup;
-  /** Fires once the server row exists, before any media has uploaded. */
   onDesignCreated?: (designId: string) => void;
 };
 
@@ -121,12 +120,6 @@ const isImageUploadFile = (file: File) =>
   file.type.trim().toLowerCase().startsWith('image/') ||
   /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(file.name);
 
-/**
- * Backstop only: selection-time normalization in useMediaStore already
- * converts undecodable files (HEIC named .jpg etc.) to server JPEGs, so this
- * usually hits the shared transcode cache. It exists for files that entered
- * the flow without the media store or whose normalization failed earlier.
- */
 const prepareViaServerTranscode = async (
   file: File,
   maxSizeBytes: number,
@@ -162,9 +155,6 @@ const prepareViaServerTranscode = async (
 const isAlreadyUploadReady = (file: File, maxSizeBytes: number) => {
   if (!isImageUploadFile(file)) return file.size <= maxSizeBytes;
   const type = file.type.trim().toLowerCase();
-  // Animated GIF is the sole preservation exception. Browser canvas would turn
-  // it into a still image; all static images must carry the optimizer's `.pre`
-  // marker before this upload boundary can skip reprocessing.
   if (file.size <= maxSizeBytes && /image\/gif/i.test(type)) {
     return true;
   }
@@ -218,10 +208,6 @@ const prepareDesignUploadItems = async (
         localFailureReason = 'preprocess-failed';
       }
 
-      // Server-normalize when the file is oversized OR its bytes are not
-      // browser-decodable (HEIC named .jpg, unknown container) — size is not
-      // the test: an under-limit HEIC uploaded raw breaks direct display and
-      // can strand non-HEIC garbage in "rendering" at the variant worker.
       const sniffedFormat = isImageUploadFile(file)
         ? await sniffImageFormat(file)
         : undefined;
@@ -263,9 +249,6 @@ const prepareDesignUploadItems = async (
     (entry): entry is PreparedUploadItem => entry !== null,
   );
 
-  // Every optimization path (local decode AND server transcode) failed for an
-  // oversized image. The policy message ("must be 2 MB or smaller") would
-  // blame the user for a pipeline failure — say what actually happened.
   const unoptimizable = preparedItems.find(
     (entry) =>
       isImageUploadFile(entry.file) &&
@@ -549,9 +532,6 @@ export function useDesignUpload() {
       setError(null);
     }
 
-    // Exposed on thrown errors so callers can reconcile: once initialize
-    // succeeds a draft design EXISTS server-side even if upload/finalize
-    // later fails — task cards must not pretend otherwise.
     let createdDesignId: string | undefined;
     let failureStage: 'initialize' | 'upload' | 'finalize' = 'initialize';
 

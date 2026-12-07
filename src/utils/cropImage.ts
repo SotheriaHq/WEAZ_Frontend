@@ -26,15 +26,6 @@ export interface CropImageResult {
 
 interface CropImageOptions {
   areaPixels: Area;
-  /**
-   * Degrees the user rotated the image by in the cropper.
-   *
-   * This is not optional detail: react-easy-crop reports `areaPixels` in the
-   * ROTATED coordinate space. Drawing those coordinates straight from the
-   * unrotated source — which this function used to do — silently crops the wrong
-   * region as soon as the user touches a rotate button. The image must be
-   * rotated onto an intermediate canvas first so the two spaces agree.
-   */
   rotation?: number;
   mimeType?: string;
   quality?: number;
@@ -44,7 +35,6 @@ interface CropImageOptions {
 
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 
-/** Bounding box of `width`x`height` rotated by `rotation` degrees. */
 const rotatedBounds = (width: number, height: number, rotation: number) => {
   const radians = toRadians(rotation);
   const sin = Math.abs(Math.sin(radians));
@@ -71,9 +61,6 @@ export const cropImageFromFile = async (
   const dataUrl = await readFileAsDataURL(file);
   const imageElement = await loadImage(dataUrl);
 
-  // Source to crop from. With no rotation that is the image itself; with
-  // rotation it is the image painted upright onto its rotated bounding box, so
-  // the cropper's reported coordinates line up with the pixels we sample.
   let source: CanvasImageSource = imageElement;
   let sourceWidth = imageElement.width;
   let sourceHeight = imageElement.height;
@@ -113,10 +100,6 @@ export const cropImageFromFile = async (
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  // `restrictPosition={false}` lets the crop window extend past the image edge,
-  // so the requested rect can start negative or run past the source. Clamp the
-  // sampled region and place it at the matching offset, leaving any overhang as
-  // background instead of letting drawImage stretch the edge pixels.
   const sx = Math.max(0, areaPixels.x);
   const sy = Math.max(0, areaPixels.y);
   const sw = Math.max(0, Math.min(areaPixels.x + areaPixels.width, sourceWidth) - sx);

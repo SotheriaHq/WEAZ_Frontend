@@ -51,7 +51,6 @@ interface SearchBarWithSuggestionsProps {
   initialValue?: string;
   showShortcutHint?: boolean;
   enableGlobalShortcut?: boolean;
-  /** When true, the search field starts as a collapsed emoji icon. Default: true */
   collapsible?: boolean;
   onValueChange?: (value: string) => void;
   onSubmitQuery?: (query: string) => void;
@@ -155,8 +154,6 @@ const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
     }
     setOpen(false);
     setActiveIndex(-1);
-    // SEARCH-CORE-5: route design results to Runway pinned mode and product
-    // results to the brand store, mirroring the search results page.
     if (entry.kind === 'item' && entry.item) {
       const route = resolveSearchResultRoute(entry.item, value);
       if (onNavigate) {

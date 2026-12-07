@@ -25,20 +25,6 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import useDebounce from '@/hooks/useDebounce';
 
-/**
- * Pending is a scope WITHIN a section, never a section of its own.
- *
- * The first cut of this put Pending in the top-level tab group beside "Garment
- * categories" and "Measurement Points". Two bugs fell straight out of that:
- * selecting it lit the Pending pill while the section pill stayed lit (both
- * derive from the same `activeTab`, and a section is still active when its
- * queue is open), and a single global Pending had nothing to show on the
- * taxonomy side.
- *
- * So the top group selects the SECTION and nothing else, and each section
- * renders its own All/Pending scope with its own count. Reaching a queue is
- * still one click with no filter to configure, which was the original point.
- */
 type TabKey =
   | 'taxonomy'
   | 'taxonomy-pending'
@@ -50,11 +36,6 @@ const baseTabOf = (tab: TabKey) =>
   tab.replace(/-pending$/, '') as 'taxonomy' | 'measurements' | 'custom-order-configurations';
 const isPendingTab = (tab: TabKey) => tab.endsWith('-pending');
 
-/**
- * The All/Pending scope inside one section. Rendered by each section with its
- * own count, so a section's queue size is legible without opening it and the
- * two sections can never contradict each other's indicator.
- */
 const PendingScopeTabs: React.FC<{
   pendingOnly: boolean;
   pendingCount: number;
@@ -481,8 +462,6 @@ const AdminTaxonomyPage: React.FC = () => {
     setSearchParams(next, { replace: true });
   }, [activeTab, searchParams, setSearchParams]);
 
-  // The Pending tab OWNS the status filter — the whole point is that the queue
-  // is not something you have to configure your way into.
   useEffect(() => {
     if (pendingOnly) {
       setMeasurementLifecycleStatusMode('brand_only');
@@ -541,16 +520,11 @@ const AdminTaxonomyPage: React.FC = () => {
   const [queueError, setQueueError] = useState<string | null>(null);
   const [freeformPoints, setFreeformPoints] = useState<AdminMeasurementPointRow[]>([]);
   const [sizeCharts, setSizeCharts] = useState<PendingSizeChart[]>([]);
-  /**
-   * What is actually waiting on an admin in the MEASUREMENTS section:
-   * brand-submitted measurement points plus size charts awaiting approval.
-   */
   const measurementPendingCount = useMemo(
     () => freeformPoints.length + sizeCharts.length,
     [freeformPoints.length, sizeCharts.length],
   );
 
-  // ── Garment category suggestions (the taxonomy section's own queue) ──
   const [categorySuggestions, setCategorySuggestions] = useState<AdminCategorySuggestion[]>([]);
   const [categorySuggestionsLoading, setCategorySuggestionsLoading] = useState(false);
   const [categorySuggestionsError, setCategorySuggestionsError] = useState<string | null>(null);
@@ -801,8 +775,6 @@ const AdminTaxonomyPage: React.FC = () => {
           delete next[suggestion.id];
           return next;
         });
-        // Approving mints a real category, so the list behind this queue is
-        // stale the moment the decision lands.
         await Promise.all([
           fetchCategorySuggestions(),
           decision === 'APPROVED' ? fetchTaxonomy() : Promise.resolve(),
@@ -1137,11 +1109,6 @@ const AdminTaxonomyPage: React.FC = () => {
     }
   }, []);
 
-  /**
-   * `baseTab`, not `activeTab`. These gated on the literal 'measurements' tab,
-   * so opening the pending scope ('measurements-pending') skipped the fetch
-   * that populates the queue it exists to show.
-   */
   useEffect(() => {
     if (baseTab !== 'measurements') return;
 
@@ -1154,11 +1121,6 @@ const AdminTaxonomyPage: React.FC = () => {
     void fetchMeasurementLifecycleRows();
   }, [baseTab, fetchMeasurementLifecycleRows]);
 
-  /**
-   * Both queue counts ride on the SECTION pills, so they have to be known
-   * before either section is opened — otherwise the badge only ever appears
-   * after you visit the tab it is meant to save you from visiting.
-   */
   useEffect(() => {
     void fetchCategorySuggestions();
   }, [fetchCategorySuggestions]);
@@ -2304,7 +2266,6 @@ const AdminTaxonomyPage: React.FC = () => {
               ))}
             </div>
           ) : (
-            /* List Mode Table */
             <div className="overflow-x-auto rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
               <table className="w-full min-w-[760px] text-sm">
                 <thead>

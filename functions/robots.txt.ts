@@ -1,17 +1,7 @@
 import { fetchWithTimeout, resolveApiBaseUrl } from './seo-shared';
 
-/**
- * robots.txt MUST stay available: search engines treat a persistently
- * erroring robots.txt (5xx) as "assume the whole site is disallowed",
- * which can deindex everything. If the backend is unreachable we serve a
- * conservative static fallback instead of an error.
- */
 export const onRequest: PagesFunction = async (context) => {
   const requestOrigin = new URL(context.request.url).origin;
-  // Fail-open for production indexing: allow public surfaces, block private
-  // app shells. When the API is healthy it may instead return full Disallow
-  // for SIT/UAT (SEO_INDEXING_ENABLED=false). Keep this list in sync with
-  // bthreadly/src/seo/seo.config.ts SEO_DISALLOWED_PATH_PREFIXES.
   const fallbackBody = [
     'User-agent: *',
     'Allow: /',
@@ -60,7 +50,6 @@ export const onRequest: PagesFunction = async (context) => {
       status: 200,
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
-        // Short TTL: recover to the backend-driven file quickly.
         'Cache-Control': 'public, max-age=300',
       },
     });

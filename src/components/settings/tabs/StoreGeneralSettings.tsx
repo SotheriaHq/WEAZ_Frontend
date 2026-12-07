@@ -91,13 +91,6 @@ const StoreGeneralSettingsContent: React.FC = () => {
   const [tagline, setTagline] = useState('');
   const [description, setDescription] = useState('');
   const [contactEmail, setContactEmail] = useState('');
-  /**
-   * Whether the address above appears on the public brand profile.
-   *
-   * Off by default and off for every existing brand: an address given to ARU
-   * for operational contact is not consent to publish it to every visitor. Only
-   * the brand can change this — there is no admin path that sets it.
-   */
   const [contactEmailPublic, setContactEmailPublic] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [responseTime, setResponseTime] = useState('24h');
@@ -238,9 +231,6 @@ const StoreGeneralSettingsContent: React.FC = () => {
       } else {
         await closeStore();
       }
-      // Opening a store requires completed setup, so opening confirms it.
-      // Closing/pausing must NOT flip "setup complete" to false — a paused
-      // store is still fully set up.
       if (nextLiveState) {
         if (actor?.id) primeStoreSetupStatusCache(true, actor.id, getActiveBrandId(actor));
       }

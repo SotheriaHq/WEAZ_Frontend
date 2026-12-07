@@ -1,15 +1,4 @@
-/**
- * Notification Type Registry - Single Source of Truth
- *
- * This registry drives all type-dependent logic:
- * - Action text
- * - Icons
- * - Route patterns
- * - ARIA labels
- * - Tracking categories
- */
 
-// Compile-time type safety for notification types
 export const NotificationTypes = {
   THREAD: 'THREAD',
   COMMENT: 'COMMENT',
@@ -70,10 +59,8 @@ export const NotificationTypes = {
 export type NotificationType =
   typeof NotificationTypes[keyof typeof NotificationTypes];
 
-// Target types for routing
 export type TargetType = 'DESIGN' | 'POST' | 'COLLECTION' | 'COLLECTION_MEDIA' | 'PRODUCT' | 'USER' | 'SYSTEM';
 
-// Tracking categories for analytics
 export type TrackingCategory =
   | 'engagement'
   | 'access'
@@ -104,7 +91,6 @@ export type NotificationIconKey =
   | 'fit'
   | 'bell';
 
-// Registry configuration for each notification type
 export interface NotificationTypeConfig {
   actionText: string;
   actionKey: string; // i18n key for future localization
@@ -118,7 +104,6 @@ export interface NotificationTypeConfig {
   trackingCategory: TrackingCategory;
 }
 
-// Single source of truth registry
 export const NotificationRegistry: Record<
   NotificationType,
   NotificationTypeConfig
@@ -580,25 +565,15 @@ export const NotificationRegistry: Record<
   },
 };
 
-// Helper functions driven by registry
 
-/**
- * Get action text for a notification type
- */
 export function getActionText(type: string): string {
   return NotificationRegistry[type as NotificationType]?.actionText ?? '';
 }
 
-/**
- * Get notification icon key for a type
- */
 export function getNotificationIcon(type: string): NotificationIconKey {
   return NotificationRegistry[type as NotificationType]?.iconKey ?? 'bell';
 }
 
-/**
- * Get tracking category for analytics
- */
 export function getTrackingCategory(type: string): TrackingCategory {
   return (
     NotificationRegistry[type as NotificationType]?.trackingCategory ??
@@ -606,9 +581,6 @@ export function getTrackingCategory(type: string): TrackingCategory {
   );
 }
 
-/**
- * Get ARIA action description
- */
 export function getAriaAction(type: string): string {
   return (
     NotificationRegistry[type as NotificationType]?.defaultAriaAction ??
@@ -616,9 +588,6 @@ export function getAriaAction(type: string): string {
   );
 }
 
-/**
- * Check if a notification type is valid
- */
 export function isValidNotificationType(type: string): type is NotificationType {
   return type in NotificationRegistry;
 }

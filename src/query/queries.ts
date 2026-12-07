@@ -123,9 +123,6 @@ export function useBrandProfileQuery(brandId?: string | null, options?: EnabledO
   return useQuery({
     queryKey: queryKeys.brand.profile(brandId),
     queryFn: async () => {
-      // BrandApi historically returned null on 404/error, which RQ treats as
-      // a successful empty result — callers then sat on permanent skeletons
-      // waiting for collections that never enabled. Throw so isError settles.
       const profile = await brandApi.getBrandProfile(String(brandId));
       if (!profile || typeof (profile as { id?: unknown }).id !== 'string') {
         throw new Error('Brand not found');
@@ -264,12 +261,6 @@ export function useCollectionDetailQuery(
   });
 }
 
-/**
- * Does this cached design payload carry its frames?
- *
- * The backend mapper emits both `medias` and `media`; a payload that has
- * neither is not one the viewer can build a carousel from.
- */
 const designDetailHasMedia = (detail: unknown): boolean => {
   if (!detail || typeof detail !== 'object') return false;
   const source = detail as { medias?: unknown; media?: unknown };
@@ -289,20 +280,6 @@ export async function fetchCollectionDetailQuery(
   const key = queryKeys.brand.collectionDetail(collectionId, scope);
   if (scope === 'design' && !options?.forceRefresh) {
     const designDetail = queryClient.getQueryData(queryKeys.design.detail(collectionId));
-    /*
-      Only take the cached answer if it can actually answer.
-
-      This short-circuit is read by the content viewer to build its carousel,
-      and `getQueryData` ignores staleness entirely — so a payload written here
-      by anyone, for any reason, is served forever, and `design` is a PERSISTED
-      root so it survives reloads too. A page that wrote a thinner payload
-      under this key once collapsed every carousel to its cover image and could
-      not be cleared by refreshing.
-
-      A cached detail with no frames buys nothing anyway: the caller either
-      wants the media or is about to ask again. Falling through costs one
-      request and cannot be wrong.
-    */
     if (designDetailHasMedia(designDetail)) {
       queryClient.setQueryData(key, designDetail);
       return designDetail;
@@ -758,17 +735,11 @@ export const removeFromMyDraftsQueryData = (
   );
 };
 
-/** Stale-while-revalidate: patch cache immediately, refetch in background. */
 export const refreshOwnerCatalogQueries = (
   queryClient: QueryClient,
   ownerId: string | null | undefined,
 ) => {
   if (!ownerId) return;
-  // `refetchType: 'all'` (not just 'active') so the catalog list/detail queries
-  // are refreshed even while the catalog is UNMOUNTED — e.g. a cover/media edit
-  // made on the create/edit screen. With the global `refetchOnMount: false`, an
-  // 'active'-only invalidation left the now-inactive query stale, so the catalog
-  // painted the OLD cover on reroute until a manual browser refresh.
   void queryClient.invalidateQueries({
     queryKey: queryKeys.brand.myDrafts(ownerId),
     refetchType: 'all',

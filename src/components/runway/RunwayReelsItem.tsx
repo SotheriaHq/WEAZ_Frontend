@@ -42,30 +42,13 @@ export type RunwayReelsItemProps = {
   onTogglePatch?: (brandId: string) => void;
 };
 
-// Content overlays clear the floating island bottom-nav (pill h-14 at
-// bottom safe+10px). Anchored from the true viewport bottom because the reel
-// stage now fills the screen (Runway.tsx bottom:0).
 const DOTS_BOTTOM = 'calc(env(safe-area-inset-bottom, 0px) + 5rem)';
 const META_BOTTOM = 'calc(env(safe-area-inset-bottom, 0px) + 6.5rem)';
 const RAIL_BOTTOM = 'calc(env(safe-area-inset-bottom, 0px) + 6rem)';
 
-// How long the tap-revealed meta stays before fading (native showMetaOverlay).
 const META_REVEAL_MS = 4000;
 
-// Fit is decided by `resolveRunwayMediaFit` — the shared web/native policy.
-// Tall shots fill the stage; square-favouring and landscape shots are padded on
-// the black matte so the whole design stays viewable. Do not reintroduce a
-// local rule here: the previous one-liner (`aspect >= 1.05 ? contain : cover`)
-// never consulted the viewport and is why web and the app disagreed.
 
-/**
- * Single full-viewport runway reel — Instagram/TikTok-style stage with an
- * inline horizontal angle carousel (swipe left/right through a design's media
- * without opening anything), a permanent right action rail, and tap-to-reveal
- * brand/meta that auto-hides. Deep-black matte in both themes so light mode
- * never flashes a pale frame between snaps. Mirrors native RunwayFeedItem +
- * FeedMediaCarousel + reveal-on-tap FeedMetaOverlay.
- */
 export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   item,
   isActive,
@@ -92,14 +75,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   const ownsDesignBrand = checkOwnsDesignBrand(user, brandId);
   const brandBagBlocked = isBrandAccountBlockedFromBagging(user);
   const bagDisabled = bagBusy || ownsDesignBrand || brandBagBlocked;
-  /**
-   * Matches native's `canPatchBrands = user?.type !== 'BRAND'`.
-   *
-   * This used to be `user?.type === 'REGULAR'`, which also hid the button from
-   * SIGNED-OUT visitors — so `handleTogglePatch`'s "Please sign in to patch
-   * brands." prompt was unreachable and a guest had no way to discover the
-   * action at all. Brand accounts still cannot patch (sellers, not shoppers).
-   */
   const canPatch = user?.type !== 'BRAND';
 
   const brandAvatar = resolveProfileImageSource({
@@ -108,22 +83,15 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   });
   const brandAvatarFallback = getAvatarFallback(item.brandName ?? null, item.username ?? null);
 
-  // Inline angles — hydrated only once the reel is active/priority (native
-  // parity: scrolling the feed never fans out a detail fetch per off-screen reel).
   const { media } = useReelDesignMedia(item, { enabled: isActive || priority });
   const slides: ReelMedia[] = media.length > 0 ? media : [];
   const hasMultiple = slides.length > 1;
 
-  // ── Horizontal angle carousel ──────────────────────────────────────────
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const activeSlideRef = useRef(0);
   const rafRef = useRef<number | null>(null);
 
-  // Stage aspect feeds the shared fit policy, exactly as the native viewport
-  // does. Null until measured; the policy falls back to the shape-only decision,
-  // which is the same answer at phone aspect ratios — so there is no re-fit
-  // flash when the measurement lands.
   const [stageAspect, setStageAspect] = useState<number | null>(null);
 
   useEffect(() => {
@@ -134,7 +102,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
       if (clientWidth > 0 && clientHeight > 0) {
         setStageAspect((prev) => {
           const next = clientWidth / clientHeight;
-          // Ignore sub-pixel jitter (mobile URL-bar collapse resizes constantly).
           return prev !== null && Math.abs(prev - next) < 0.005 ? prev : next;
         });
       }
@@ -161,7 +128,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   }, []);
 
   useEffect(() => {
-    // Clamp if the resolved list is shorter than the tracked index.
     if (activeSlideRef.current > slides.length - 1) {
       activeSlideRef.current = Math.max(0, slides.length - 1);
       setActiveSlide(activeSlideRef.current);
@@ -175,17 +141,11 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
     [],
   );
 
-  // Only the settled vertical reel gets an adjacent horizontal window. Inactive
-  // reels retain their current cover alone so a long feed cannot start decoding
-  // two full-screen images for every off-screen design.
   const shouldMountSlide = useCallback(
     (index: number) => (isActive ? Math.abs(index - activeSlide) <= 1 : index === activeSlide),
     [activeSlide, isActive],
   );
 
-  // Prime the image decoder one gesture ahead in both directions. Fetching is
-  // not enough for progressive images: the browser may otherwise expose their
-  // partial decode while the horizontal carousel is already under the finger.
   useEffect(() => {
     const candidateIndices = [activeSlide, activeSlide - 1, activeSlide + 1, activeSlide - 2, activeSlide + 2];
     candidateIndices.forEach((index) => {
@@ -196,7 +156,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
     });
   }, [activeSlide, slides]);
 
-  // ── Reveal-on-tap meta (auto-hide) ─────────────────────────────────────
   const [metaRevealed, setMetaRevealed] = useState(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -209,7 +168,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
     }, META_REVEAL_MS);
   }, []);
 
-  // Meta never lingers onto another design; hide when this reel scrolls away.
   useEffect(() => {
     if (isActive) return;
     if (hideTimerRef.current) {
@@ -236,11 +194,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   const handleBagDesign = async (event: React.MouseEvent) => {
     event.stopPropagation();
     if (!isCustomAvailable || bagBusy) return;
-    // These two refusals must be SPOKEN, not swallowed. The button used to carry
-    // `disabled={bagDisabled}`, so for a brand account the click never fired at
-    // all: no pulse, no toast, no explanation — a dead control, which is what
-    // "the bag heartbeat is not working" was describing. The button now stays
-    // clickable and says why; only a genuinely in-flight request disables it.
     if (brandBagBlocked) {
       toast.info(BRAND_BAG_BLOCKED_MESSAGE);
       return;
@@ -264,16 +217,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
 
   const commentCount = item.commentsCount ?? 0;
 
-  // `runway-reel-stage` carries the scroll-linked scale and declares the view
-  // timeline every overlay below reads (see index.css → Runway reel transit).
-  //
-  // The snap-start/snap-always classes that used to be on the article are gone
-  // on purpose. The wrapper in RunwayReelsFeed is already an identical
-  // full-height snap target, so this was a duplicate snap position — harmless
-  // until the article started carrying a transform, because the scroll snap area
-  // is the *transformed* border box. A scaled second target sits a few vh off
-  // the wrapper's, and two `snap-stop: always` positions that close together is
-  // a double-stop. Exactly one snap target per page.
   return (
     <RunwayExposure designId={item.collectionId || item.id} active={isActive} className="h-full w-full">
     <article
@@ -444,14 +387,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           onClick={(e) => {
             e.stopPropagation();
             commentsMotion.trigger();
-            /*
-              Opens the comment sheet over the live reel. This used to call
-              `onOpenView`, which swapped the whole screen for the design modal
-              — the reel was gone, the design became a strip at the top of a
-              document, and getting back meant leaving and re-entering the
-              feed. Falls back to the modal only where no sheet handler is
-              wired, so nothing loses its comments.
-            */
             if (onOpenComments) onOpenComments(item);
             else onOpenView?.(item);
           }}

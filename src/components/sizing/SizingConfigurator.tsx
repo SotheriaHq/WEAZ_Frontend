@@ -41,14 +41,6 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
   measurementGender,
   disabled = false,
 }) => {
-  // UNISEX means "no audience narrowing", so it must send NO gender filter —
-  // matching CustomOrderConfigurationEditor, which is the other picker over the
-  // same registry. Sending { gender: 'UNISEX' } makes the API return only
-  // UNISEX + ungendered points and drops every MEN/WOMEN one, so the two
-  // pickers rendered different sets of measurement points for the same item —
-  // on EditProduct they are both on screen at once. The registry itself is a
-  // single source of truth (GET /measurement-points); only these client filters
-  // had drifted apart.
   const measurementFilter = useMemo(
     () =>
       measurementGender && measurementGender !== 'UNISEX'
@@ -97,7 +89,6 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
     return Array.from(byKey.values());
   }, [addedPoints, points]);
 
-  /** Points the user has already selected */
   const selectedPoints = useMemo(() => {
     const pointsByKey = new Map(mergedPoints.map((point) => [point.key, point]));
     return selectedKeys.map((key) => {
@@ -129,7 +120,6 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
     });
   }, [mergedPoints, selectedKeys, measurementGender]);
 
-  /** Points the user has NOT yet selected — shown as available chips */
   const unselectedPoints = useMemo(
     () => mergedPoints.filter((p) => !selectedKeys.includes(p.key)),
     [mergedPoints, selectedKeys],
@@ -144,12 +134,10 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
       return;
     }
 
-    // Client-side duplicate check
     const existing = mergedPoints.find(
       (p) => p.label.trim().toLowerCase() === label.toLowerCase(),
     );
     if (existing) {
-      // Auto-select the existing point instead of showing an error
       if (!selectedKeys.includes(existing.key)) {
         syncSelectedKeys([...selectedKeys, existing.key]);
         toast.info(`"${existing.label}" already exists — selected it for you`);

@@ -13,27 +13,6 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
-/**
- * Price Change Preview Modal (Item #8 Frontend)
- * 
- * Shows how a product price change affects collection price ranges.
- * Used before confirming price updates to show impact across collections.
- * 
- * USAGE:
- * const { data } = useMutation(['price-preview'], (price) =>
- *   storeApi.getProductPriceChangePreview(productId, price)
- * );
- * <PriceChangePreviewModal
- *   isOpen={showPreview}
- *   productName="Summer Dress"
- *   currentPrice={15000}
- *   newPrice={12000}
- *   currency="NGN"
- *   affectedCollections={data.affectedCollections}
- *   onConfirm={() => handleConfirmPriceChange()}
- *   onClose={() => setShowPreview(false)}
- * />
- */
 
 interface CollectionPriceImpact {
   collectionId: string;

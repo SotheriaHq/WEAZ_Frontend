@@ -1,28 +1,7 @@
-/**
- * Collection Naming Constants (Item #18)
- * 
- * Distinguishes between "Designs" (creative lookbooks) and "Store Collections" (e-commerce).
- * 
- * CONTEXT:
- * - DESIGN: Creative content showcasing fashion looks, mood boards, style inspiration
- * - STORE: E-commerce product groupings for purchasing
- * 
- * USAGE:
- * import { getCollectionLabel, CollectionContext } from '@/utils/collectionNaming';
- * 
- * const label = getCollectionLabel(CollectionContext.DESIGN);
- * // Returns "Design" or "Look"
- * 
- * const storeLabel = getCollectionLabel(CollectionContext.STORE);
- * // Returns "Collection" or "Catalog"
- */
 
 export const CollectionContext = {
-  /** Creative lookbooks, mood boards, style inspiration */
   DESIGN: 'design',
-  /** E-commerce product groupings for purchasing */
   STORE: 'store',
-  /** Mixed or unknown context */
   GENERIC: 'generic',
 } as const;
 
@@ -96,9 +75,6 @@ const GENERIC_LABELS: CollectionLabels = {
   },
 };
 
-/**
- * Get labels for a specific collection context
- */
 export function getCollectionLabels(context: CollectionContextType): CollectionLabels {
   switch (context) {
     case CollectionContext.DESIGN:
@@ -110,23 +86,11 @@ export function getCollectionLabels(context: CollectionContextType): CollectionL
   }
 }
 
-/**
- * Get the primary label for a collection based on context
- */
 export function getCollectionLabel(context: CollectionContextType, isPlural = false): string {
   const labels = getCollectionLabels(context);
   return isPlural ? labels.plural : labels.singular;
 }
 
-/**
- * Determine collection context based on available data
- * 
- * Heuristics:
- * - Has products attached → STORE
- * - isAvailableInStore is true → STORE
- * - Has media but no products → DESIGN
- * - Default → GENERIC
- */
 export function inferCollectionContext(collection: {
   isAvailableInStore?: boolean;
   productsCount?: number;
@@ -134,18 +98,15 @@ export function inferCollectionContext(collection: {
   mediasCount?: number;
   medias?: unknown[];
 }): CollectionContextType {
-  // Explicitly marked as store collection
   if (collection.isAvailableInStore === true) {
     return CollectionContext.STORE;
   }
 
-  // Has products
   const productCount = collection.productsCount ?? collection.products?.length ?? 0;
   if (productCount > 0) {
     return CollectionContext.STORE;
   }
 
-  // Has media but no products - likely a design/lookbook
   const mediaCount = collection.mediasCount ?? collection.medias?.length ?? 0;
   if (mediaCount > 0 && productCount === 0) {
     return CollectionContext.DESIGN;
@@ -154,9 +115,6 @@ export function inferCollectionContext(collection: {
   return CollectionContext.GENERIC;
 }
 
-/**
- * Format collection count with proper pluralization
- */
 export function formatCollectionCount(
   count: number,
   context: CollectionContextType
@@ -165,9 +123,6 @@ export function formatCollectionCount(
   return `${count} ${count === 1 ? labels.singular : labels.plural}`;
 }
 
-/**
- * Get empty state message for collections
- */
 export function getEmptyStateMessage(context: CollectionContextType): {
   title: string;
   description: string;
@@ -195,9 +150,6 @@ export function getEmptyStateMessage(context: CollectionContextType): {
   }
 }
 
-/**
- * Type guard for collection types
- */
 export type CollectionType = 
   | 'STANDARD'
   | 'SEASONAL'

@@ -24,9 +24,6 @@ describe('phoneCountries', () => {
 
   describe('checkPhoneCompleteness', () => {
     it('accepts a Nigerian number typed with its local trunk zero', () => {
-      // This is the case that drove the change: a Nigerian number is printed
-      // as 11 digits starting 0, but +2340803… is not a real number. Users type
-      // what is on their SIM pack, so the zero has to be absorbed, not rejected.
       const result = checkPhoneCompleteness('08031234567', 'NG');
       expect(result.isValid).toBe(true);
       expect(result.e164).toBe('+2348031234567');
@@ -53,20 +50,10 @@ describe('phoneCountries', () => {
     });
 
     it('validates against the SELECTED country, not a global default', () => {
-      // A valid Nigerian national number is not a valid Ghanaian one. Before
-      // this, every field validated against a hardcoded NG default, so a
-      // Ghanaian user could not enter their own number.
       expect(checkPhoneCompleteness('0244123456', 'GH').isValid).toBe(true);
       expect(checkPhoneCompleteness('8031234567', 'GH').isValid).toBe(false);
     });
 
-    // Per-country matrix across the operating markets. Real national formats:
-    //   NG 10-digit NSN, mobile prefixes 070/080/081/090/091 (NCC plan)
-    //   GH 9-digit NSN, mobile 020/024/054/055/059…
-    //   KE 9-digit NSN, mobile 7xx / 1xx
-    //   ZA 9-digit NSN, mobile 06x/07x/08x
-    //   GB 10-digit mobile NSN, 74xx–79xx
-    //   US 10-digit NANP, area code cannot start with 0 or 1
     it.each([
       ['NG', '08031234567', true],
       ['NG', '07051234567', true],
@@ -90,9 +77,6 @@ describe('phoneCountries', () => {
     });
 
     it('rejects digit patterns that are merely the right LENGTH', () => {
-      // This is what the default (min) metadata bundle could not do. It checks
-      // length only, so a same-length number with an unallocated prefix passed.
-      // Both of these are 10 NG digits; only the first is a real prefix.
       expect(checkPhoneCompleteness('8031234567', 'NG').isValid).toBe(true);
       expect(checkPhoneCompleteness('1231234567', 'NG').isValid).toBe(false);
     });

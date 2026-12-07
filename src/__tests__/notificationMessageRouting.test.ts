@@ -2,21 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { resolveNotificationClickRoute } from '@/utils/notificationRouting';
 import { normalizeNotification } from '@/utils/notificationAdapter';
 
-/**
- * A notification about a message must open messaging. Every time.
- *
- * This has been reported as fixed and then reported again, which is the signal
- * that the reasoning was being done on the shape of the code rather than on the
- * shape of the data. So these cases are built from what the backend actually
- * writes: `messaging-side-effects.service.ts` puts `targetUrl`, `threadId` and
- * `conversationId` into the outbox payload, the registry schema validates that
- * payload with Joi `stripUnknown`, and the list endpoint hands back both the
- * sanitised `targetUrl` column and the raw payload.
- *
- * The case that matters most is the LEGACY one: rows written before the payload
- * carried a targetUrl are still sitting in people's inboxes, dated weeks back,
- * and they are exactly the ones a reader is most likely to still have unread.
- */
 
 const notification = (type: string, payload: Record<string, unknown>) =>
   normalizeNotification({
@@ -57,11 +42,6 @@ describe('message notifications always land in messaging', () => {
     expect(route).toContain('thread-2');
   });
 
-  /*
-    The digest. It is about several threads at once, so it has no single thread
-    to open - it must still land in the inbox rather than the settings screen
-    the reader just tapped from.
-  */
   it('opens the inbox for the unread digest even with an empty payload', () => {
     const route = resolveNotificationClickRoute(
       notification('MESSAGE_UNREAD_REMINDER', {}),

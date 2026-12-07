@@ -12,7 +12,6 @@ import type { RootState } from '@/store';
 
 type Tab = 'sla' | 'flags' | 'uploads' | 'dashboard' | 'messaging' | 'reviews' | 'email-changes';
 
-/** Human-readable labels for upload config keys */
 const UPLOAD_KEY_LABELS: Record<string, { label: string; hint: string }> = {
   'upload.maxSize.profileImage': { label: 'Profile Image', hint: 'User avatar / profile picture' },
   'upload.maxSize.bannerImage': { label: 'Banner Image', hint: 'Profile / brand banner' },
@@ -52,7 +51,6 @@ const REVIEW_FLAG_LABELS: Record<string, { label: string; hint: string }> = {
 };
 const REVIEW_EDIT_WINDOW_KEY = 'reviews.editWindowHours';
 
-/** Human-readable labels for known non-review feature flags. Extend as new flags are added. */
 const KNOWN_FLAG_LABELS: Record<string, { label: string; hint: string }> = {
   ...REVIEW_FLAG_LABELS,
   'feature.marketplace.enabled': { label: 'Marketplace', hint: 'Enable the public marketplace for buyers' },
@@ -63,7 +61,6 @@ const KNOWN_FLAG_LABELS: Record<string, { label: string; hint: string }> = {
   'messaging.enabled': { label: 'Messaging', hint: 'Enable the in-app messaging system globally' },
 };
 
-/** Convert a dotted flag key to a human-readable label, with fallback for unknown keys. */
 const humanizeFlagKey = (key: string): { label: string; hint?: string } => {
   if (KNOWN_FLAG_LABELS[key]) return KNOWN_FLAG_LABELS[key];
   const label = key
@@ -73,7 +70,6 @@ const humanizeFlagKey = (key: string): { label: string; hint?: string } => {
   return { label };
 };
 
-/** Pick the best human-readable unit for a byte value. */
 const bestUnit = (bytes: number): SizeUnit => {
   if (bytes >= UNIT_BYTES.GB && bytes % UNIT_BYTES.GB === 0) return 'GB';
   if (bytes >= UNIT_BYTES.MB && bytes % UNIT_BYTES.MB === 0) return 'MB';
@@ -84,7 +80,6 @@ const bestUnit = (bytes: number): SizeUnit => {
 const bytesToUnit = (bytes: number, unit: SizeUnit) => bytes / UNIT_BYTES[unit];
 const unitToBytes = (value: number, unit: SizeUnit) => Math.round(value * UNIT_BYTES[unit]);
 
-/** Format a byte value with its unit for display. */
 const formatBytes = (bytes: number, unit: SizeUnit) => {
   const v = bytesToUnit(bytes, unit);
   return `${v % 1 === 0 ? v : v.toFixed(2)} ${unit}`;
@@ -106,7 +101,6 @@ const AdminSettingsPage: React.FC = () => {
   const [tab, setTab] = useState<Tab>('sla');
   const { refresh: refreshGlobalLimits } = useUploadLimits();
 
-  // Email change requests (SuperAdmin only)
   const [emailChangeRequests, setEmailChangeRequests] = useState<AdminEmailChangeRequest[]>([]);
   const [emailChangeTotal, setEmailChangeTotal] = useState(0);
   const [emailChangeLoading, setEmailChangeLoading] = useState(false);
@@ -133,7 +127,6 @@ const AdminSettingsPage: React.FC = () => {
       setSystemConfig(configMap);
       setReviewConfigDraft(configMap[REVIEW_EDIT_WINDOW_KEY] ?? '24');
 
-      // Initialize edited values with best-fit units
       const initialValues: Record<string, string> = {};
       const initialUnits: Record<string, SizeUnit> = {};
       for (const [key, val] of Object.entries(limitsData)) {
@@ -155,7 +148,6 @@ const AdminSettingsPage: React.FC = () => {
   }, [fetchData]);
 
   const handleToggleFlag = async (flag: FeatureFlag) => {
-    // Optimistic update — flip immediately so UI responds without waiting for the network
     setFeatureFlags((prev) => prev.map((f) => (f.id === flag.id ? { ...f, enabled: !f.enabled } : f)));
     try {
       await adminFeatureFlagsApi.toggle(flag.id);
@@ -163,7 +155,6 @@ const AdminSettingsPage: React.FC = () => {
       toast.success(`"${label}" ${flag.enabled ? 'disabled' : 'enabled'}`);
       void fetchData(); // background sync to confirm server state
     } catch (err: any) {
-      // Revert on failure
       setFeatureFlags((prev) => prev.map((f) => (f.id === flag.id ? { ...f, enabled: flag.enabled } : f)));
       toast.error(err?.response?.data?.message || 'Failed to toggle feature flag');
     }
@@ -224,7 +215,6 @@ const AdminSettingsPage: React.FC = () => {
 
   const showDailySignupCount = (systemConfig['admin.dashboard.showDailySignupCount'] ?? 'true') === 'true';
 
-  /* ---- Messaging auto-hide rules (derived from systemConfig) ---- */
   const MESSAGING_RULES: { key: string; label: string; hint: string; type: 'toggle' | 'hours' }[] = [
     { key: 'messaging.brandToBrand.enabled', label: 'Brand-to-brand messaging', hint: 'Allow brand accounts to initiate direct conversations with other brands', type: 'toggle' },
     { key: 'messaging.autoHide.unverifiedUsers', label: 'Hide messages from unverified users', hint: 'Automatically hide messages sent by users who have not verified their account', type: 'toggle' },
@@ -544,7 +534,6 @@ const AdminSettingsPage: React.FC = () => {
                   </div>
                 );
               }
-              // hours input
               return (
                 <div key={rule.key} className="rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex items-center justify-between gap-4">
@@ -651,7 +640,6 @@ const AdminSettingsPage: React.FC = () => {
           </div>
         </div>
       ) : tab === 'uploads' ? (
-        /* Upload Limits tab */
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -715,7 +703,6 @@ const AdminSettingsPage: React.FC = () => {
                         const nu = newUnit as SizeUnit;
                         const oldUnit = editedUnits[key] ?? 'MB';
                         const oldVal = Number(editedLimits[key]);
-                        // Convert the current numeric value to the new unit
                         if (Number.isFinite(oldVal) && oldVal > 0) {
                           const bytes = unitToBytes(oldVal, oldUnit);
                           const converted = bytesToUnit(bytes, nu);

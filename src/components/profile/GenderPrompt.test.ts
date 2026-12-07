@@ -5,9 +5,6 @@ import { needsGenderPrompt } from '@/lib/profileGender';
 
 describe('isGenderPromptSuppressedPath', () => {
   it('suppresses the email verification screen', () => {
-    // The reported bug: the list said `/verify` and the matcher accepted only
-    // an exact hit or a `/verify/` prefix, so `/verify-email` fell through and
-    // the sizing modal opened over "your email is verified".
     expect(isGenderPromptSuppressedPath('/verify-email')).toBe(true);
   });
 
@@ -56,7 +53,6 @@ describe('needsGenderPrompt', () => {
 
   it('does not re-ask once answered, including a declined answer', () => {
     expect(needsGenderPrompt({ gender: 'FEMALE' })).toBe(false);
-    // "I'd rather not say" is an answer, not an absence of one.
     expect(needsGenderPrompt({ gender: 'UNSPECIFIED' })).toBe(false);
   });
 

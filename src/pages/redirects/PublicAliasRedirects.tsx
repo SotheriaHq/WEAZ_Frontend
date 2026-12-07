@@ -2,20 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { publicLinkApi } from '@/api/PublicLinkApi';
 
-/**
- * Carry the query and hash through the redirect.
- *
- * These aliases resolved a username or slug to an id and then navigated to the
- * bare path, dropping everything after it. That is why "Store" in the content
- * viewer landed on the brand's Content tab: the viewer builds
- * `/u/:username?tab=Store`, the alias threw `?tab=Store` away, and the catalog
- * fell back to its default tab. Anything else a caller pins to an alias link —
- * `?collectionId=`, `?visibility=`, a deep-link hash — was lost the same way.
- */
 const withIncomingQuery = (path: string, search: string, hash: string): string => {
   const [base, ownSearch = ''] = path.split('?');
   const merged = new URLSearchParams(search);
-  // The alias's own params win: a redirect that pins a destination tab means it.
   new URLSearchParams(ownSearch).forEach((value, key) => merged.set(key, value));
   const serialized = merged.toString();
   return `${base}${serialized ? `?${serialized}` : ''}${hash}`;

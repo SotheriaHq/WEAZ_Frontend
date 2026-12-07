@@ -54,20 +54,12 @@ const assertCacheBypassIsForceGuarded = (label, content) => {
   });
 };
 
-// The policy this guards is "a STALE query must not refetch on mount" — not the
-// literal `false`. A bare `false` also suppressed refetching for explicitly
-// INVALIDATED queries, which silently broke every invalidateQueries call in the
-// app. The predicate keeps the perf policy and restores the invalidation
-// contract; both halves are asserted so neither can be dropped.
 assertIncludes(
   'src/query/queryClient.ts',
   "refetchOnMount: (query) => (query.state.isInvalidated ? 'always' : false)",
   'stale queries must not refetch on mount, but invalidated ones must',
 );
 assertIncludes('src/query/queryClient.ts', 'refetchOnWindowFocus: false', 'query defaults must not refetch on focus');
-// Constants carry the WIEZ_ prefix since the brand rename. These two still named
-// them THREADLY_*, so they had been failing on every run rather than protecting
-// anything (same defect already corrected in threadly-mobile's guard).
 assertIncludes('src/query/queryClient.ts', 'staleTime: WIEZ_QUERY_STALE_TIME_MS', 'query defaults must keep shared staleTime');
 assertIncludes('src/query/queryClient.ts', 'gcTime: WIEZ_QUERY_GC_TIME_MS', 'query defaults must keep shared gcTime');
 
@@ -83,8 +75,6 @@ assertOrder(
   'media hook must try public URLs before private signed fallback',
 );
 assertIncludes('src/hooks/useSignedFileUrl.ts', 'retry: false', 'media public denial must not retry into request spam');
-// Retention and freshness are separate: reuse an inactive capability, but
-// authorize it again when stale/expired and never render an expired URL.
 assertIncludes('src/hooks/useSignedFileUrl.ts', 'gcTime: WIEZ_MEDIA_URL_GC_TIME_MS', 'media queries must use the shared retention window');
 assertIncludes('src/hooks/useSignedFileUrl.ts', 'staleTime: mustRefresh ? 0 : WIEZ_QUERY_STALE_TIME_MS', 'forced refresh must bypass freshness without discarding the retention policy');
 assertIncludes('src/hooks/useSignedFileUrl.ts', '!isUsableMediaUrl(cached)', 'expired cached capabilities must be removed');
@@ -116,8 +106,6 @@ const walk = (dir) => {
     }
     if (!/\.(ts|tsx|js|jsx|cjs)$/.test(entry.name)) continue;
     const content = read(relative);
-    // Inspect executable literals, not documentation comments describing the
-    // centralized API. Both ordinary and interpolated endpoint strings count.
     const source = ts.createSourceFile(relative, content, ts.ScriptTarget.Latest, true);
     let referencesEndpoint = false;
     const visit = (node) => {
@@ -137,8 +125,6 @@ for (const relative of signedUrlReferences) {
   }
 }
 
-// Vite supplies HTML preload paths relative to dist ("assets/..."), not
-// necessarily root-relative. Verify the actual artifact to catch filter drift.
 if (fs.existsSync(path.join(repoRoot, 'dist', 'index.html'))) {
   const html = read('dist/index.html');
   const preloadTags = html.match(/<link\b[^>]*rel="modulepreload"[^>]*>/g) ?? [];

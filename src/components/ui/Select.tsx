@@ -14,7 +14,6 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
   error?: string;
   helperText?: string;
   fullWidth?: boolean;
-  /** Visual variant: 'default' for forms, 'filter' for filter bars, 'compact' for inline */
   variant?: SelectVariant;
 }
 

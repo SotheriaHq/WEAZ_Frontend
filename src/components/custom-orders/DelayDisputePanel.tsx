@@ -1,23 +1,3 @@
-/**
- * Reporting that a bespoke order is late, and ending that report.
- *
- * Shoppers could not do this at all. The only dispute control on the order
- * screen was gated to `DELIVERED_PENDING_BUYER_CONFIRMATION` — a complaint about
- * a garment you have — and the API's evidence validator demanded a photograph,
- * which an order that has not arrived cannot supply. An order could be a
- * fortnight overdue with nothing to press.
- *
- * Two states live here. Before the promise is missed, or during the grace, the
- * offer is to MESSAGE the maker: a dispute raised the hour a date slips is one
- * both sides regret, and makers running an afternoon late usually say so. Once
- * it is genuinely late, the escalation appears — and says, before the button,
- * that it does not cancel the order, because that is the assumption that would
- * otherwise turn it into a cancel button.
- *
- * While one is open the panel inverts: it reports that ARU is looking at it and
- * offers the shopper the way out they most often want — the piece turned up, take
- * it late, close this.
- */
 import React, { useCallback, useId, useState } from 'react';
 import type {
   CustomOrderDelayEligibility,
@@ -30,7 +10,6 @@ const formatDateTime = (value?: string | null) => {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
 };
 
-/** Why the escalation is not offered, in the shopper's terms. */
 const unavailableCopy = (
   eligibility: CustomOrderDelayEligibility,
 ): string | null => {
@@ -56,9 +35,7 @@ const unavailableCopy = (
 
 export const DelayDisputePanel: React.FC<{
   eligibility?: CustomOrderDelayEligibility;
-  /** The open delay dispute, when there is one. */
   openDispute?: CustomOrderDispute | null;
-  /** True while ARU is formally steering the order. */
   interventionOpen?: boolean;
   busy?: boolean;
   onReport: (description: string) => Promise<void>;
@@ -94,7 +71,6 @@ export const DelayDisputePanel: React.FC<{
     setCloseNote('');
   }, [closeNote, onClose, openDispute]);
 
-  // An open dispute outranks everything: it IS the state of the order.
   if (openDispute) {
     return (
       <section className="rounded-[28px] border border-amber-300/70 bg-amber-50/80 p-5 dark:border-amber-500/30 dark:bg-amber-500/10 sm:p-6">
@@ -186,7 +162,6 @@ export const DelayDisputePanel: React.FC<{
   if (!eligibility.eligible) {
     const copy = unavailableCopy(eligibility);
     if (!copy) return null;
-    // The grace period, said as guidance rather than as a disabled control.
     return (
       <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-5 dark:border-gray-800/80 dark:bg-white/[0.03]">
         <h3 className="text-sm font-bold text-gray-900 dark:text-white">

@@ -25,12 +25,10 @@ vi.mock('@/hooks/useBagging', () => ({
   }),
 }));
 
-// Mock MediaRenderer to keep test lightweight
 vi.mock('@/components/media/MediaRenderer', () => ({
   default: ({ alt }: { alt: string }) => <div data-testid="media-renderer">{alt}</div>,
 }));
 
-// Mock BagPulseIcon to verify render without internal SVG complexity
 vi.mock('@/components/bagging/BagPulseIcon', () => ({
   default: ({ status, size }: { status: string; size: number }) => (
     <span data-testid="bag-pulse-icon" data-status={status} data-size={size}>
@@ -93,17 +91,13 @@ describe('Wave 4A Product Detail Vertical Slice (ProductDetailModal)', () => {
       />
     );
 
-    // Initial state: size not selected -> Add to Bag is disabled
     const bagButtons = screen.getAllByRole('button', { name: /Bag it/i });
     const mainBagBtn = bagButtons[0];
     expect(mainBagBtn).toBeDisabled();
 
-    // Canonical brand button is brand-tinted Strong Lens glass (tone reads
-    // --wiez-action-brand), without the old dark press shadow.
     expect(mainBagBtn).toHaveClass('wiez-lg-surface', 'wiez-lg-tone-brand');
     expect(mainBagBtn.className).not.toContain('active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.35)]');
 
-    // Contains BagPulseIcon
     const pulseIcons = screen.getAllByTestId('bag-pulse-icon');
     expect(pulseIcons.length).toBeGreaterThanOrEqual(1);
   });
@@ -120,13 +114,10 @@ describe('Wave 4A Product Detail Vertical Slice (ProductDetailModal)', () => {
     const sizeM = screen.getByRole('button', { name: 'M' });
     const sizeXL = screen.getByRole('button', { name: 'XL' });
 
-    // Inactive size has neu-pressed-button
     expect(sizeM.className).toContain('neu-pressed-button');
 
-    // Out of stock size is disabled
     expect(sizeXL).toBeDisabled();
 
-    // Clicking available size activates neu-inset-chip selected with action-brand
     fireEvent.click(sizeM);
     expect(sizeM.className).toContain('neu-inset-chip');
     expect(sizeM.className).toContain('selected');
@@ -143,15 +134,12 @@ describe('Wave 4A Product Detail Vertical Slice (ProductDetailModal)', () => {
       />
     );
 
-    // Select size 'M'
     fireEvent.click(screen.getByRole('button', { name: 'M' }));
 
-    // Now main Add to Bag button is enabled
     const bagButtons = screen.getAllByRole('button', { name: /Bag it/i });
     const mainBagBtn = bagButtons[0];
     expect(mainBagBtn).not.toBeDisabled();
 
-    // Click Add to Bag
     fireEvent.click(mainBagBtn);
 
     expect(mockBagProduct).toHaveBeenCalledTimes(1);
@@ -171,9 +159,7 @@ describe('Wave 4A Product Detail Vertical Slice (ProductDetailModal)', () => {
     );
 
     const wishlistBtns = screen.getAllByRole('button', { name: /Add to Wishlist/i });
-    // wishlistBtns[0] is media heart button, wishlistBtns[1] is the secondary CTA
     const secondaryWishlistBtn = wishlistBtns[1];
-    // Secondary actions are the canonical glass button (was neu-pressed-button).
     expect(secondaryWishlistBtn).toHaveClass('wiez-lg-surface');
 
     const shareBtn = screen.getByRole('button', { name: /Share product/i });

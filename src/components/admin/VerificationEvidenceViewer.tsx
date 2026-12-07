@@ -3,22 +3,6 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import type { VerificationDocumentItem } from '@/types/verification';
 
-/**
- * Full-screen evidence viewer for brand-verification review.
- *
- * The inline preview on the review page is boxed inside its grid column, so a
- * NIN slip or ID scan rendered a few hundred pixels wide — too small to check a
- * name or a date against the typed form values, which is the entire job. This
- * gives the reviewer two things the boxed preview cannot:
- *
- *  - "All" — every document at once in a contact-sheet grid, so a reviewer can
- *    cross-check the selfie against the ID against the CAC certificate without
- *    clicking back and forth and losing their place.
- *  - single view — one document filling the viewport.
- *
- * PDFs (the signed letter) stay in an iframe; images render through
- * MediaRenderer so they follow the house image rules.
- */
 
 const isPdf = (document: VerificationDocumentItem) =>
   Boolean(
@@ -29,7 +13,6 @@ const isPdf = (document: VerificationDocumentItem) =>
 type Props = {
   open: boolean;
   documents: VerificationDocumentItem[];
-  /** Document selected on the page; the viewer opens on it. */
   initialKey?: string;
   onClose: () => void;
 };
@@ -44,7 +27,6 @@ const VerificationEvidenceViewer: React.FC<Props> = ({
     () => documents.filter((document) => Boolean(document.signedUrl)),
     [documents],
   );
-  // `null` means the contact sheet; a key means that single document.
   const [activeKey, setActiveKey] = React.useState<string | null>(initialKey ?? null);
 
   React.useEffect(() => {
@@ -57,7 +39,6 @@ const VerificationEvidenceViewer: React.FC<Props> = ({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        // Escape steps back to the grid first so it never feels like a trap.
         setActiveKey((current) => {
           if (current === null) {
             onClose();
@@ -154,7 +135,6 @@ const VerificationEvidenceViewer: React.FC<Props> = ({
                       <iframe
                         title={document.label}
                         src={document.signedUrl ?? ''}
-                        // Non-interactive in the grid: the tile is the button.
                         className="pointer-events-none h-full w-full rounded-lg bg-white"
                       />
                     ) : (

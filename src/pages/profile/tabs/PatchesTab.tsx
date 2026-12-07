@@ -49,7 +49,6 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
   const patchesEnabled = (isOwner || profileVisibility !== 'LOCKED') && Boolean(profileId);
   const patchesQueryKey = ['patches', profileId ?? null, isOwner ? 'owner' : 'public'] as const;
 
-  // Cached fetch: patched brands paint instantly on revisit and revalidate silently.
   const {
     data: patchedBrands = [],
     loading,
@@ -86,8 +85,6 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
     try {
       setUnpatchingBrandId(brandId);
       await apiClient.delete(`/brands/${brandId}/patches`);
-      // Keep the shared patch cache in sync so the brand's catalog, feed cards,
-      // and design modal immediately reflect the unpatch (Rule 1).
       markPatched(brandId, false);
       queryClient.setQueryData<PatchedBrand[]>(patchesQueryKey, (prev) =>
         (prev ?? []).filter((b) => b.id !== brandId),
@@ -155,7 +152,6 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
     );
   }
 
-  /* --- Grid card (default) --- */
   const renderGridCard = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}
@@ -239,7 +235,6 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
     </div>
   );
 
-  /* --- List row --- */
   const renderListRow = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}
@@ -306,7 +301,6 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
     </div>
   );
 
-  /* --- Compact pill --- */
   const renderCompactPill = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}

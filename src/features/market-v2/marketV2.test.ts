@@ -28,7 +28,6 @@ describe('Market URL filter state', () => {
     const query = serializeMarketUrlState({ filters, sort: 'price_asc' });
     const back = parseMarketUrlState(query);
     expect(back).toEqual({ filters, sort: 'price_asc', dropped: false });
-    // A size containing a comma travels in the bracket form, never as CSV.
     expect(query.getAll('size[]')).toEqual(['8,5', 'M']);
   });
 

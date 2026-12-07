@@ -41,7 +41,6 @@ const AdminProductsPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<PageTab>('products');
 
-  // ── Products tab state ──
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search.trim(), 350);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
@@ -55,7 +54,6 @@ const AdminProductsPage: React.FC = () => {
   } | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
-  // ── Featured tab state ──
   const [slots, setSlots] = useState<FeaturedSlotsSummary | null>(null);
   const [featuredStatusFilter, setFeaturedStatusFilter] = useState<FeaturedStatusFilter>('all');
   const [showFeatureModal, setShowFeatureModal] = useState(false);
@@ -76,13 +74,11 @@ const AdminProductsPage: React.FC = () => {
     }).catch(() => {});
   }, []);
 
-  // Fetch slots and placements when Featured tab is active
   useEffect(() => {
     if (activeTab !== 'featured') return;
     refreshFeaturedCounts();
   }, [activeTab, refreshFeaturedCounts]);
 
-  // ── Products fetch ──
   const fetchProductsPage = useCallback(
     async (cursor?: string, limit?: number) => {
       const params: Record<string, string> = {};
@@ -112,7 +108,6 @@ const AdminProductsPage: React.FC = () => {
     reset: productsReset,
   } = useInfiniteScroll<AdminProduct>(fetchProductsPage, { limit: 30 });
 
-  // ── Featured fetch ──
   const fetchFeaturedPage = useCallback(
     async (cursor?: string, limit?: number) => {
       const params: Record<string, string> = {};
@@ -140,13 +135,11 @@ const AdminProductsPage: React.FC = () => {
     sentinelRef: featuredSentinelRef,
     reset: featuredReset,
   } = useInfiniteScroll<FeaturedItem>(fetchFeaturedPage, { limit: 30 });
-  // Curated lists arrive ordered by position; only live rows can be reordered.
   const activeCuratedIds = useMemo(
     () => (isCuratedPlacement ? featuredItems.filter((item) => item.isActive && !item.removedAt).map((item) => item.id) : []),
     [featuredItems, isCuratedPlacement],
   );
 
-  // ── History fetch (SuperAdmin) ──
   const fetchHistoryPage = useCallback(
     async (cursor?: string, limit?: number) => {
       const params: Record<string, string> = {};
@@ -252,7 +245,6 @@ const AdminProductsPage: React.FC = () => {
     });
   };
 
-  /** Swaps a curated item with its neighbour; positions are stored per item. */
   const handleMoveCurated = async (index: number, direction: -1 | 1) => {
     const ordered = activeCuratedIds.map((id) => featuredItems.find((entry) => entry.id === id)!);
     const item = ordered[index];

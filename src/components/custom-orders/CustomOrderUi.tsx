@@ -197,16 +197,6 @@ export const CustomOrderBadge: React.FC<{ value?: string | null; type?: 'status'
   );
 };
 
-/**
- * Additive buyer payment lines that MUST sum to grandTotal.
- *
- * Pricing engine contract (custom-order-pricing.service):
- *   outfitTotal (stored as subtotal) = productionBase + fabric + rush
- *   grandTotal = outfitTotal + delivery
- *
- * So production base must exclude fabric AND rush:
- *   productionBase = subtotal - fabric - rush
- */
 export const CustomOrderBuyerPaymentBreakdown: React.FC<{
   summary?: {
     fabricCharge?: number | null;
@@ -215,7 +205,6 @@ export const CustomOrderBuyerPaymentBreakdown: React.FC<{
     rushFee?: number | null;
     grandTotal?: number | null;
     currency?: string | null;
-    /** Optional explicit labor charge when present on locked summary. */
     productionCharge?: number | null;
   } | null;
   formatCurrency: (value: number, currency?: string) => string;
@@ -228,8 +217,6 @@ export const CustomOrderBuyerPaymentBreakdown: React.FC<{
   const rush = Math.max(0, Number(summary?.rushFee ?? 0));
   const grandTotal = Math.max(0, Number(summary?.grandTotal ?? 0));
   const explicitProduction = Number(summary?.productionCharge);
-  // outfitTotal (subtotal) already includes rush + fabric; strip both for labor only.
-  // Never do (subtotal - fabric) alone — that double-counts rush when rush is listed separately.
   const productionBase =
     Number.isFinite(explicitProduction) && explicitProduction > 0
       ? Math.round((explicitProduction + Number.EPSILON) * 100) / 100
@@ -325,7 +312,6 @@ export const CustomOrderBuyerPaymentBreakdown: React.FC<{
   );
 };
 
-/** Section/field title with native hover description (title attribute + visible tip on hover). */
 export const CustomOrderFieldTitle: React.FC<{
   title: string;
   description: string;
@@ -361,24 +347,6 @@ export const CustomOrderMetricCard: React.FC<{ label: string; value: React.React
   </div>
 );
 
-/**
- * Two columns on a phone, one labelled row per line once there is room.
- *
- * A `label ————— value` row needs the full width of the card to work, so on a
- * 360px screen these lists were one tall single-file column: four facts about a
- * buyer took four rows and half a screen, and every card on an order page did
- * the same underneath the last. Stacking is the only thing a row layout can do
- * when it runs out of width.
- *
- * Under the row's break point the pair simply turns: the label sits ON the
- * value instead of across from it, and a pair then needs about half the width —
- * so two fit side by side and the card is half as tall. Nothing is dropped, no
- * value is truncated (`break-words` still applies, and an email at 11px fits a
- * ~160px column), and the familiar row layout returns at `sm:`.
- *
- * Shared by the studio order workspace and all three admin order consoles, so
- * they agree by construction rather than by each being fixed separately.
- */
 export const CustomOrderKeyValueList: React.FC<{ items: Array<{ label: string; value: React.ReactNode }> }> = ({ items }) => (
   <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-[13px] text-slate-600 dark:text-slate-300 sm:grid-cols-1 sm:gap-y-2">
     {items.map((item) => (
@@ -397,24 +365,9 @@ export const CustomOrderKeyValueList: React.FC<{ items: Array<{ label: string; v
   </dl>
 );
 
-/**
- * One collapsible band of an order page.
- *
- * An order detail is thirty or forty facts and every one of them matters to
- * somebody — which is why laying them all out flat makes the page unreadable to
- * everybody. The header carries the section's name, its description, and the one
- * value worth seeing while it is shut, so an admin can scan the page closed and
- * open only the band they came for.
- *
- * `defaultOpen` is the initial state, not a mode: the sections an admin needs on
- * arrival (buyer, transaction, dates) open themselves, the audit material does
- * not. The row is a real `button` with `aria-expanded`, so it is keyboard and
- * screen-reader operable without a roving tabindex.
- */
 export const CustomOrderSection: React.FC<{
   title: string;
   description: string;
-  /** Stays visible when the section is shut — the one fact worth a glance. */
   summary?: React.ReactNode;
   defaultOpen?: boolean;
   children: React.ReactNode;
@@ -469,15 +422,6 @@ export const CustomOrderSection: React.FC<{
 const shortenReference = (value: string) =>
   value.length > 14 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value;
 
-/**
- * Technical ids, presented as references instead of as data.
- *
- * A chart-version uuid is not a fact an admin reads — it is a string they carry
- * to a log search or a support thread. So it is shown shortened, in a mono face
- * that marks it as machine text, with the whole value one click away on the
- * clipboard and in the `title`. Rendering them raw beside money lines, which is
- * what the JSON dump did, asked an admin to tell the two apart by eye.
- */
 export const CustomOrderReferenceList: React.FC<{
   items: Array<{ label: string; value?: string | null; hint?: string }>;
 }> = ({ items }) => {
@@ -563,15 +507,6 @@ export const CustomOrderJsonBreakdown: React.FC<{ data?: Record<string, unknown>
   );
 };
 
-/**
- * Measurements as tiles, the way the native order screen draws them.
- *
- * A two-column table of thirty-eight rows is a spreadsheet; on a phone it is a
- * spreadsheet you scroll past. The native app renders them as a grid of small
- * labelled tiles, and the responsive web should not be a different product at
- * the same width — so this is the shared rendering, three up on a phone and
- * wider only when there is room.
- */
 export const CustomOrderMeasurementTiles: React.FC<{
   rows: Array<{ label: string; value: React.ReactNode }>;
 }> = ({ rows }) => {
@@ -682,20 +617,6 @@ export const CustomOrderStageProgress: React.FC<{
   );
 };
 
-/**
- * Order workspace tabs — an underline, not a rail of gradient cards.
- *
- * Each tab used to be a 160px-wide card carrying a label AND a caption, in a
- * horizontal scroller. On a 360px phone that is two tabs on screen and the rest
- * found by swiping a strip with nothing to say it scrolls; the selected one was
- * a filled indigo block that jumped between positions on every change.
- *
- * The caption is why the card was that wide, and it is not per-tab furniture —
- * it describes the section you are IN. So it moved below the strip, where it
- * says the same thing about the tab you actually chose and costs the row
- * nothing. What is left is one line of labels the width of their own words,
- * marked by a rule that slides between them.
- */
 export const CustomOrderWorkspaceTabs: React.FC<{
   tabs: Array<{ id: string; label: string; emoji: string; helper?: string }>;
   activeTab: string;
@@ -704,9 +625,6 @@ export const CustomOrderWorkspaceTabs: React.FC<{
   const activeHelper = tabs.find((tab) => tab.id === activeTab)?.helper;
 
   return (
-    // Opaque, not translucent. A strip that pins itself over scrolling content
-    // has to hide what passes under it — at 90% the rows underneath showed
-    // through the labels and the tabs became the least readable thing on screen.
     <div className="sticky top-20 z-10 min-w-0 bg-[color:var(--surface-primary)] pt-1">
       <Tabs
         tabs={tabs.map((tab) => tab.id)}
@@ -728,14 +646,11 @@ export const CustomOrderWorkspaceTabs: React.FC<{
 
 export const CustomOrderMediaPreview: React.FC<{
   src?: string | null;
-  /** All angles the designer posted. When >1, a thumbnail gallery is shown. */
   sources?: Array<string | null | undefined> | null;
   title: string;
   emoji?: string;
   className?: string;
 }> = ({ src, sources, title, emoji = '🧵', className }) => {
-  // Prefer the explicit multi-angle list; fall back to the single cover so all
-  // existing single-image callers keep working unchanged (Rule 31 additive).
   const images = useMemo(() => {
     const list = (sources && sources.length > 0 ? sources : [src])
       .map((value) => (typeof value === 'string' ? value.trim() : ''))
@@ -745,7 +660,6 @@ export const CustomOrderMediaPreview: React.FC<{
 
   const [activeIndex, setActiveIndex] = useState(0);
   useEffect(() => {
-    // Reset when the underlying set of images changes (e.g. switching orders).
     setActiveIndex(0);
   }, [images.join('|')]);
 
@@ -761,17 +675,6 @@ export const CustomOrderMediaPreview: React.FC<{
             fallbackName={title}
             fit="contain"
             rounded="none"
-            /*
-              85vh of a phone is the whole screen.
-
-              This cap was written for a desktop column, where 85vh of a 900px
-              window is a generous preview beside the order details. On a 360×800
-              phone the same rule hands a portrait photograph 680px — the entire
-              viewport, with the order it belongs to pushed off both ends of it,
-              so scrolling past the picture is the first thing anyone has to do.
-              A preview earns about half a phone screen; the full image is one
-              tap away and the desktop behaviour is unchanged.
-            */
             containerClassName="flex min-h-[180px] w-full items-center justify-center overflow-hidden sm:min-h-[240px] lg:min-h-[320px]"
             className="h-auto w-full max-h-[45vh] transition-transform duration-700 group-hover:scale-[1.02] sm:max-h-[60vh] lg:max-h-[85vh]"
             maxHeightClassName="max-h-[45vh] sm:max-h-[60vh] lg:max-h-[85vh]"

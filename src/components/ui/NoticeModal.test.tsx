@@ -2,8 +2,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NoticeModalHost, dismissNotice, showNotice } from './NoticeModal';
 
-// These assertions cover the real dialog's focus/actions. Cold lazy loading
-// and cancellation before the module resolves are covered in noticeLazy.
 beforeAll(async () => { await import('./NoticeModalView'); }, 30000);
 
 afterEach(() => {
@@ -11,12 +9,6 @@ afterEach(() => {
 });
 
 describe('NoticeModal', () => {
-  /*
-    The regression this guards: the action rendered as a ghost link beside a
-    solid "Got it" that held focus, so the loudest control — and the one Enter
-    pressed — was the way out. People dismissed the notice without doing the
-    one thing it existed to get them to do.
-  */
   it('makes the action the primary button and gives it focus', async () => {
     render(<NoticeModalHost />);
     act(() =>

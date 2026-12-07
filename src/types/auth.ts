@@ -1,6 +1,4 @@
 import type { ThemePreference } from './theme';
-// One definition of the verification states, so a new one cannot be added
-// to the domain type and silently missed here.
 import type { VerificationStatusValue } from './verification';
 
 export type AuthRole = 'SuperAdmin' | 'Admin' | 'User';
@@ -107,12 +105,10 @@ export type ApiSuccessPayload<T> =
   | T;
 
 export const unwrapApiResponse = <T>(payload: ApiSuccessPayload<T>): T => {
-  // If payload contains a `data` key, return it
   if (payload && typeof payload === 'object' && 'data' in payload) {
     return (payload as { data: T }).data;
   }
 
-  // If payload looks like { statusCode, message, ...rest } return the rest
   if (payload && typeof payload === 'object' && 'statusCode' in payload && 'message' in payload) {
     const asRecord = { ...(payload as Record<string, unknown>) };
     delete (asRecord as Record<string, unknown>).statusCode;

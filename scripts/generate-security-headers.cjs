@@ -5,13 +5,6 @@ const root = path.resolve(__dirname, '..');
 const headersPath = path.join(root, 'public', '_headers');
 const vercelPath = path.join(root, 'vercel.json');
 
-/*
-  HSTS for the web app (ZAP, SIT 2026-11: "Strict-Transport-Security Header
-  Not Set" on weaz.me). One year, this host only: no includeSubDomains and no
-  preload, because a subdomain still served over plain http would become
-  unreachable and a preload listing cannot be withdrawn quickly. The API host
-  sends its own (bthreadly security-headers.ts).
-*/
 const HSTS = 'max-age=31536000';
 
 const appBaseUrl = String(process.env.VITE_APP_URL ?? 'https://weaz.me')
@@ -23,14 +16,8 @@ const apiBaseUrl = String(process.env.VITE_API_BASE_URL ?? 'https://api.weaz.me'
   .replace(/\/+$/, '');
 
 const gaMeasurementId = String(process.env.VITE_GA_MEASUREMENT_ID ?? '').trim();
-// Analytics origins are allowed only when that analytics is configured; the
-// app then loads it only after the visitor accepts (src/privacy). Without a
-// token, the CSP also blocks a beacon Cloudflare injects at the edge.
 const cfWebAnalyticsToken = String(process.env.VITE_CF_WEB_ANALYTICS_TOKEN ?? '').trim();
 
-// This script runs under plain node, which does not load .env like Vite does.
-// The Sentry DSN normally lives only in .env, so fall back to reading it there
-// to keep the CSP in sync with the bundle Vite produces.
 const readDotEnvValue = (key) => {
   try {
     const text = fs.readFileSync(path.join(root, '.env'), 'utf8');
@@ -68,9 +55,6 @@ const buildConnectSrc = () => {
   const sources = new Set([
     "'self'",
     'https://accounts.google.com',
-    // Location lists come from the API (/locations/*), not third parties.
-    // No hard-coded loopback API: `_headers` only applies on Cloudflare Pages,
-    // and a local build that targets a loopback API gets it via apiBaseUrl.
     apiBaseUrl,
     apiWsBaseUrl,
     r2Origin,
@@ -86,7 +70,6 @@ const buildConnectSrc = () => {
           'https://region1.google-analytics.com',
         ]
       : []),
-    // Cloudflare Web Analytics beacon posts RUM data here.
     ...(cfWebAnalyticsToken ? ['https://cloudflareinsights.com'] : []),
   ]);
   if (sentryIngestOrigin) {
@@ -213,16 +196,9 @@ const vercelConfig = {
 
 fs.writeFileSync(vercelPath, `${JSON.stringify(vercelConfig, null, 2)}\n`, 'utf8');
 
-// Analytics no longer boot from public/: they start from the app, and only
-// after the visitor accepts them (src/privacy/thirdPartyLoaders.ts). Remove a
-// copy an older build generated, so it can never ship and load early again.
 const analyticsBootPath = path.join(root, 'public', 'boot', 'analytics.js');
 if (fs.existsSync(analyticsBootPath)) fs.unlinkSync(analyticsBootPath);
 
-// Early flight: start the primary market data fetches DURING JS boot so the
-// payloads are downloading in parallel with the bundle instead of after it
-// (measured: data fetches previously started ~6s into a cold visit).
-// Anonymous visitors only — logged-in responses can differ per user.
 const userStorageKey = String(
   process.env.VITE_USER_STORAGE_KEY ??
     readDotEnvValue('VITE_USER_STORAGE_KEY') ??

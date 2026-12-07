@@ -6,11 +6,6 @@ import { WIEZ_QUERY_STALE_TIME_MS } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
 import type { MarketItem } from '@/types/market';
 
-/**
- * A single runway reel media slide (design angle). Deliberately lean — the
- * inline reel carousel only needs a stable id, a resolved URL, and enough
- * hints to pick image-vs-video + fit.
- */
 export type ReelMedia = {
   id: string;
   type: 'image' | 'video';
@@ -31,11 +26,6 @@ const toFiniteNumber = (value: unknown): number | null => {
   return null;
 };
 
-/**
- * Seed slide built from the feed cover media so slide 0 paints instantly
- * before the full angle list hydrates (native parity — the first frame is
- * never a shimmer).
- */
 const buildSeedMedia = (item: MarketItem): ReelMedia | null => {
   const url = item.media?.url ?? item.media?.previewUrl ?? '';
   const fileId = item.media?.fileId ?? null;
@@ -50,13 +40,6 @@ const buildSeedMedia = (item: MarketItem): ReelMedia | null => {
   };
 };
 
-/**
- * Resolve the full list of angles for a design (Runway reel), reusing the
- * exact hydration `DesignViewModal` uses: `fetchCollectionDetailQuery(...,
- * 'design')` for the media list, then a public → signed URL resolution per
- * media. Enabled lazily (only when the reel is active/priority) so scrolling
- * the feed never fans out a detail fetch per off-screen reel.
- */
 export function useReelDesignMedia(
   item: MarketItem,
   { enabled }: { enabled: boolean },
@@ -69,7 +52,6 @@ export function useReelDesignMedia(
 
   const collectionId = item.collectionId;
 
-  // Keep slide 0 in sync with the feed cover until the full list hydrates.
   React.useEffect(() => {
     if (hydratedIdRef.current === collectionId) return;
     setMedia(seed ? [seed] : []);
@@ -101,8 +83,6 @@ export function useReelDesignMedia(
             if (!mediaId) return null;
             const file = m?.file ?? {};
             const fileId = typeof file?.id === 'string' ? file.id : null;
-            // Don't seed raw S3 URLs when a fileId exists — they bypass API URL
-            // resolution below (same rule as DesignViewModal).
             const url = fileId ? '' : String(file?.s3Url ?? file?.url ?? m?.url ?? '');
             const aspectRatio =
               toFiniteNumber(m?.aspectRatio ?? file?.aspectRatio) ??

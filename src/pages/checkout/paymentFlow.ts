@@ -92,10 +92,6 @@ const namesSoftMatch = (left: string, right: string): boolean => {
 
 const digitsOnly = (value: string): string => value.replace(/\D/g, '');
 
-/**
- * Client-side card brand detection from leading digits (free "custom guard":
- * Luhn + length + brand pattern — no external API involved).
- */
 export function detectCardBrand(cardNumber: string): string | null {
   const digits = digitsOnly(cardNumber);
   if (!digits) {
@@ -116,13 +112,11 @@ export function detectCardBrand(cardNumber: string): string | null {
   return null;
 }
 
-/** Groups digits 4-4-4-… for display while typing. */
 export function formatCardNumberInput(value: string): string {
   const digits = digitsOnly(value).slice(0, 19);
   return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
 }
 
-/** Normalizes expiry typing to MM/YY (auto-inserts the slash). */
 export function formatExpiryInput(value: string): string {
   const digits = digitsOnly(value).slice(0, 4);
   if (digits.length <= 2) {
@@ -445,10 +439,6 @@ export function buildContactInfo(
       } satisfies PaystackPaymentData);
 
   const billingAddress = resolveBillingAddress(paystackData, shippingAddress);
-  // The backend validates billingAddress as a full ShippingAddressDto whose
-  // phone is required — but the web billing form has no phone field and
-  // shippingToBillingAddress drops it. Carry the best phone we have so
-  // /payment/initialize-unified doesn't 400 on new-card payments.
   const billingPhoneRaw =
     String((billingAddress as { phone?: string }).phone ?? '').trim() ||
     String(paystackData.phone ?? '').trim() ||
@@ -507,7 +497,6 @@ export function buildPaymentSubmissionData(
     email: paystackData.email,
     phone: submissionPhone,
     billingSameAsShipping: paystackData.billingSameAsShipping,
-    // Backend ShippingAddressDto requires phone on billing; BillingAddress type is a subset.
     billingAddress: {
       ...billingAddress,
       phone: billingPhone,

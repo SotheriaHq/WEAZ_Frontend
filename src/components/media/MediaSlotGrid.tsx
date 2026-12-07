@@ -1,23 +1,3 @@
-/**
- * The slot grid used to attach media to a product or a design.
- *
- * Both flows model the same thing — four required views (Front, Back, Left,
- * Right) plus optional extras, capped at six — but they used to present it two
- * different ways. Product creation had this grid: every slot visible as its own
- * tile, so what is missing is obvious before you upload anything. Design
- * creation had a large drop zone with a paragraph of instructions, a legend of
- * numbered slot names, and a separate thumbnail strip where the slot was
- * implied by *position* and only discoverable by dragging a grip. Owners
- * learned one mental model and then had to learn another.
- *
- * This is the product grid, extracted. Positional slotting still works — a
- * caller whose store derives slots from order (design) passes `onSlotDrop`
- * that maps back to a reorder — but the reader is now told which slot they are
- * filling in both flows.
- *
- * Reordering is long-press armed on touch (`useLongPressSlotDrag`) and HTML5
- * drag-and-drop on a mouse, since `dragstart` never fires for touch input.
- */
 import React, { useCallback, useRef, useState } from 'react';
 import { Plus, Star, X } from 'lucide-react';
 import MediaRenderer from './MediaRenderer';
@@ -32,20 +12,6 @@ import {
   type MediaViewSlot,
 } from '@/utils/contentIntegrity';
 
-/**
- * Marks a drag as having started on one of our own tiles.
- *
- * Dragging a tile puts an `<img>` on the drag, and Chromium helpfully attaches
- * a re-encoded copy of that image to `dataTransfer.files`. So a reorder and an
- * external photo drop are indistinguishable if you decide by payload — and the
- * drop handler used to check `files` first, which meant an internal reorder
- * ALWAYS took the file branch and never swapped. Design creation added a
- * duplicate of the dragged image; product creation deleted whatever was in the
- * target slot to make room for it, then hit the media cap and uploaded nothing.
- *
- * Origin is the only reliable signal, and a custom MIME type is how we record
- * it: the browser never sets this one, so its presence means "we started this".
- */
 const SLOT_DRAG_MIME = 'application/x-wiez-media-slot';
 
 export interface MediaSlotGridItem {
@@ -53,26 +19,10 @@ export interface MediaSlotGridItem {
   url: string;
   kind?: 'image' | 'video';
   isCover?: boolean;
-  /**
-   * Local file behind the preview, when there is one. Its presence is what
-   * selects the local preview pipeline (blob/HEIC handling) over a plain
-   * remote render — passing an uploaded URL through the local pipeline would
-   * add a probe round trip per tile for nothing.
-   */
   file?: File;
-  /** 0–100 while uploading. Omit once settled. */
   progress?: number;
 }
 
-/**
- * Places an ordered media list onto the slots this grid renders.
- *
- * An item's own `viewSlot` wins; position is the fallback. Two items claiming
- * the same slot would collide in a Map and one would simply vanish from the
- * grid, so a duplicate spills to the next free slot instead. That keeps what
- * the reader sees consistent with drag-and-drop, which identifies media by the
- * slot it is DISPLAYED in rather than the slot it was stored with.
- */
 export function buildMediaSlotMap(
   items: readonly (MediaSlotGridItem & { viewSlot?: string | null })[],
   maxSlots = 6,
@@ -93,45 +43,22 @@ export function buildMediaSlotMap(
   return bySlot;
 }
 
-/** The slots this grid renders, in order. */
 export const renderableMediaSlots = (maxSlots = 6): MediaViewSlot[] =>
   MEDIA_VIEW_SLOT_OPTIONS.slice(0, maxSlots).map((option) => option.value);
 
 export interface MediaSlotGridProps {
-  /** Media keyed by the slot it occupies. */
   mediaBySlot: Map<MediaViewSlot, MediaSlotGridItem>;
-  /** How many slots to show. Six is the platform cap. */
   maxSlots?: number;
-  /** Slots to mark as unfilled-but-required. */
   missingRequiredSlots?: MediaViewSlot[];
   selectedId?: string | null;
   disabled?: boolean;
-  /** False greys the empty tiles (e.g. the media cap is reached). */
   canAddMore?: boolean;
   onPickForSlot: (slot: MediaViewSlot) => void;
   onSelect?: (item: MediaSlotGridItem, slot: MediaViewSlot) => void;
   onDelete?: (item: MediaSlotGridItem, slot: MediaViewSlot) => void;
-  /** Omit to hide the per-tile cover control. */
   onSetCover?: (item: MediaSlotGridItem, slot: MediaViewSlot) => void;
-  /**
-   * The reader dragged the tile in `from` onto the tile in `to`. What that
-   * means is the caller's to decide: product media swaps the two slots, design
-   * media moves the item and lets every slot below it shift up, because there
-   * slots are strictly positional. Omit to make the grid non-reorderable.
-   */
   onSlotDrop?: (from: MediaViewSlot, to: MediaViewSlot) => void;
-  /**
-   * When set, only these empty tiles can be filled; the rest render inert.
-   * Callers whose slots are positional pass just the next free slot — offering
-   * "Right" while "Left" is still empty would promise a placement the store
-   * cannot honour, and the file would silently land somewhere else.
-   */
   enabledEmptySlots?: MediaViewSlot[];
-  /**
-   * Files dropped onto a slot from outside the page. Omit to ignore external
-   * drops — but note that dropping a photo straight onto "Back" is the fastest
-   * way to fill a slot on a desktop, so both callers wire it.
-   */
   onDropFiles?: (slot: MediaViewSlot, files: File[]) => void;
   className?: string;
   'data-testid'?: string;
@@ -160,11 +87,6 @@ export const MediaSlotGrid: React.FC<MediaSlotGridProps> = ({
 
   const [pointerDragSlot, setPointerDragSlot] = useState<MediaViewSlot | null>(null);
   const [pointerOverSlot, setPointerOverSlot] = useState<MediaViewSlot | null>(null);
-  /**
-   * Backstop for `SLOT_DRAG_MIME`. Only one drag can be in flight, so a single
-   * ref is enough — and a ref, not state, because `drop` must read the value
-   * the drag started with regardless of where React is in its render cycle.
-   */
   const dragSourceSlotRef = useRef<MediaViewSlot | null>(null);
 
   const swap = useCallback(
@@ -219,8 +141,6 @@ export const MediaSlotGrid: React.FC<MediaSlotGridProps> = ({
             onDragOver={(event) => {
               if (!acceptsDrops) return;
               event.preventDefault();
-              // Reordering moves a tile; it never copies one. Saying so stops
-              // the cursor promising a "+" copy that will not happen.
               if (dragSourceSlotRef.current) {
                 event.dataTransfer.dropEffect = 'move';
               }
@@ -238,9 +158,6 @@ export const MediaSlotGrid: React.FC<MediaSlotGridProps> = ({
               if (!acceptsDrops) return;
               event.preventDefault();
 
-              // Read origin BEFORE clearing it. `dataTransfer` is authoritative
-              // and survives across elements; the ref covers browsers that drop
-              // custom types on same-document drags.
               const from =
                 (event.dataTransfer.getData(SLOT_DRAG_MIME) as MediaViewSlot | '') ||
                 dragSourceSlotRef.current;
@@ -249,10 +166,6 @@ export const MediaSlotGrid: React.FC<MediaSlotGridProps> = ({
               setPointerDragSlot(null);
               setPointerOverSlot(null);
 
-              // A drag that started on one of our tiles is a reorder, full
-              // stop — even though the browser also attached a file copy of the
-              // tile's image. Checking `files` first is what made reorders
-              // duplicate and delete media instead of swapping it.
               if (from) {
                 if (reorderable) swap(from, slotOption.value);
                 return;

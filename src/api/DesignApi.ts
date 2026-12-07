@@ -145,9 +145,6 @@ const normalizeInitializeDesignResponse = (payload: unknown): InitializeDesignRe
   };
 };
 
-// Initialize/finalize do real server work (draft rows, media finalization)
-// and run over mobile links; the global 15 s axios timeout produced FALSE
-// task failures whose drafts actually existed — the cross-device ghost cards.
 const DESIGN_MUTATION_TIMEOUT_MS = 60_000;
 
 const cleanTaxonomyFields = <T extends DesignMetadata>(metadata: T): T => {
@@ -259,9 +256,6 @@ export async function getDesignDetail(
 }
 
 export async function updateDesign(designId: string, designMetadata: DesignMetadata) {
-  // Drafts legitimately have unset fields the editor holds as ''. The backend
-  // DTO validates optional fields only when present, and @IsUUID/@IsEnum
-  // reject empty strings outright — so strip them instead of sending them.
   const sanitized = Object.fromEntries(
     Object.entries(designMetadata).filter(
       ([, value]) => !(typeof value === 'string' && value.trim() === ''),
@@ -299,12 +293,6 @@ export async function withdrawDesignFromReview(designId: string) {
   return unwrapData<unknown>(response.data);
 }
 
-/**
- * Report a client-side go-live failure (media upload/finalize died after the
- * draft was created) so the backend emits a durable, cross-device notification
- * routing the owner back to the draft. Best-effort — callers run this in a
- * failure path and must not let it throw.
- */
 export async function reportDesignPublishFailure(
   designId: string,
   info?: {
@@ -320,7 +308,6 @@ export async function reportDesignPublishFailure(
       reason: info?.reason,
       stage: info?.stage,
     },
-    // Failure path: keep it short so a bad connection doesn't hang the report.
     { timeout: 8000 },
   );
 }

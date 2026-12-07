@@ -30,7 +30,6 @@ interface PaymentDetailsSectionProps {
   savedCardMutatingId?: string | null;
   onSetDefaultSavedCard?: (savedCardId: string) => Promise<void> | void;
   onRemoveSavedCard?: (savedCardId: string) => Promise<void> | void;
-  /** Re-read the list after the buyer saves a card here. */
   onRefreshSavedCards?: () => Promise<void> | void;
   cardValidationSession?: CardValidationSessionSummary | null;
   cardValidationLoading?: boolean;
@@ -230,13 +229,6 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
             {savedCardsLoading ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">Loading saved cards...</p>
             ) : savedCards.length > 0 ? (
-              /*
-                The cards lie side by side the way they would in a wallet, and
-                their controls sit UNDER each card rather than inside it. A
-                "Remove" chip printed on the face of a card is not a thing that
-                exists, and putting one there made the object read as a form
-                row again.
-              */
               <div className="flex flex-wrap gap-4">
                 {savedCards.map((card) => {
                   const isSelected =

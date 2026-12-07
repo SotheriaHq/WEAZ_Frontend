@@ -1,9 +1,6 @@
 import React from 'react';
 import ComingSoon from './ComingSoon';
 
-/**
- * MarketplacePlaceholder - Coming soon page for the Marketplace
- */
 const MarketplacePlaceholder: React.FC = () => (
   <ComingSoon
     title="Marketplace"

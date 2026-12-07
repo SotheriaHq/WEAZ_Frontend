@@ -8,15 +8,6 @@ type OrderTab = 'standard' | 'custom';
 
 const TAB_KEYS: OrderTab[] = ['standard', 'custom'];
 
-/*
-  Short on a phone, full once there is room.
-
-  "Standard Orders" and "Custom Orders" are two of the longest labels in the
-  Studio, and the underline indicator measures the LABEL rather than the button,
-  so a label that wraps takes the indicator with it. At 360px the two full
-  labels do not sit side by side; the nouns alone do, and the icon already
-  carries the distinction.
-*/
 const TAB_LABELS: Record<OrderTab, React.ReactNode> = {
   standard: (
     <>

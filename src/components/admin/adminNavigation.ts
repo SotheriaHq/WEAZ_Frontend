@@ -1,18 +1,3 @@
-/**
- * One table of "what does this admin path require".
- *
- * The sidebar, the dashboard's cards and link lists, and the router's
- * `RequireAdminPermission` guards all answer the same question, and they used to
- * answer it from three separate hand-maintained lists. That is how an admin ends
- * up looking at a tile they cannot open: the dashboard offered the link, the
- * route bounced them back to the dashboard, and nothing said why.
- *
- * `ADMIN_ROUTE_ACCESS` is matched by longest path prefix, so `/admin/orders/:id`
- * and `/admin/content?tab=products` resolve to the same requirement as their
- * parents without needing their own rows. `/admin` itself is intentionally
- * absent: the dashboard is the landing route for every admin and carries no
- * requirement (the backend agrees — see `AdminDashboardController`).
- */
 
 export interface AdminAccessCheck {
   hasPermission: (code: string) => boolean;
@@ -20,9 +5,7 @@ export interface AdminAccessCheck {
 }
 
 export interface AdminRouteAccess {
-  /** Path prefix this rule covers, query string excluded. */
   prefix: string;
-  /** Any one of these permits the route. */
   permissions?: string[];
   superAdminOnly?: boolean;
 }
@@ -30,9 +13,6 @@ export interface AdminRouteAccess {
 export const ADMIN_ROUTE_ACCESS: AdminRouteAccess[] = [
   { prefix: '/admin/security/mfa-recovery', permissions: ['USERS_MFA_RECOVER'] },
   { prefix: '/admin/custom-orders', permissions: ['MODERATION_READ'] },
-  // Brands and verification are tabs inside the unified Users console; the old
-  // paths redirect there, so they must carry the same requirement or the
-  // redirect lands on a guard that bounces straight back out.
   {
     prefix: '/admin/users',
     permissions: ['USERS_READ', 'BRANDS_READ', 'BRANDS_VERIFY'],
@@ -42,9 +22,6 @@ export const ADMIN_ROUTE_ACCESS: AdminRouteAccess[] = [
     permissions: ['USERS_READ', 'BRANDS_READ', 'BRANDS_VERIFY'],
   },
   {
-    /* More specific than `/admin/verification`, and matched first by longest
-       prefix — so a pure verification AGENT, who holds none of the brand
-       console permissions, can still reach their own queue. */
     prefix: '/admin/verification/visits',
     permissions: [
       'VERIFICATION_PHYSICAL_READ',
@@ -107,7 +84,6 @@ export interface AdminNavItem {
   iconDef?: AruIconDefinition;
 }
 
-/** Sidebar entries, in display order. Access comes from the table above. */
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/admin', emoji: '📊', iconDef: dashboardIconDef },
   { key: 'orders', label: 'Orders', path: '/admin/orders', emoji: '🧾', iconDef: ordersIconDef },
@@ -147,7 +123,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
 
 const pathOf = (to: string): string => to.split('?')[0].split('#')[0];
 
-/** The most specific rule covering a path, or null when nothing gates it. */
 export function resolveAdminRouteAccess(to: string): AdminRouteAccess | null {
   const path = pathOf(to);
   let match: AdminRouteAccess | null = null;
@@ -158,10 +133,6 @@ export function resolveAdminRouteAccess(to: string): AdminRouteAccess | null {
   return match;
 }
 
-/**
- * Whether this admin can actually open a path. Anything the table does not
- * cover — the dashboard itself — is open to any admin who reached the console.
- */
 export function canAccessAdminPath(to: string, access: AdminAccessCheck): boolean {
   const rule = resolveAdminRouteAccess(to);
   if (!rule) return true;

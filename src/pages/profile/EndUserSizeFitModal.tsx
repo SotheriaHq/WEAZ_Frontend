@@ -14,21 +14,8 @@ interface EndUserSizeFitModalProps {
   loading: boolean;
   saving: boolean;
   profile: SizeFitProfile | null;
-  /**
-   * Computed sizes, so the shopper can choose which one their profile leads
-   * with. The profile shows exactly one now, and this is where that is picked.
-   */
   categorySizes?: Array<{ key: string; label: string; size: string }>;
   onClose: () => void;
-  /**
-   * One save for the whole dialog.
-   *
-   * This replaced a pair of `onSaveMeasurements` / `onSaveSettings` props that
-   * backed a button each. Beyond the split being invisible to the user, both
-   * payloads carried `requireUpdateEveryDays` from the SAME field, so the two
-   * buttons wrote conflicting values for it and the later press won. One
-   * payload means the reminder cycle is sent exactly once.
-   */
   onSave: (payload: {
     measurements: Record<string, unknown>;
     notes?: string;

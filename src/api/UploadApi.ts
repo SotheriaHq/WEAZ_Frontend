@@ -3,24 +3,12 @@ import { WEB_UPLOAD_POLICIES, type UploadPolicy } from '@/utils/uploadValidation
 import { fingerprintFileBytes, readBlobBytes } from '@/utils/imageByteSniff';
 import { preprocessImageFile } from '@/utils/imagePreprocess';
 
-/**
- * Server image transcodes upload the ORIGINAL file over a phone uplink —
- * 2 MB at 1-2 Mbps up is 10-20 s alone, so the global 15 s axios timeout
- * guaranteed failure on mobile. These requests get their own budget.
- */
 const SERVER_IMAGE_TRANSCODE_TIMEOUT_MS = 90_000;
 
-/** Phones choke when 10+ previews upload at once; run a small queue. */
 const MAX_CONCURRENT_TRANSCODES = 2;
 
 const MAX_CACHED_NORMALIZED_BLOBS = 24;
 
-/**
- * ONE canonical output profile for every consumer (selection-time normalize,
- * preview surfaces, design save, product save). Identical params mean
- * identical cache keys — a file the browser cannot decode is uploaded to the
- * server exactly once, and the result serves preview AND upload.
- */
 const NORMALIZED_IMAGE_MAX_WIDTH = 2048;
 const NORMALIZED_IMAGE_QUALITY = 99;
 const NORMALIZED_IMAGE_MAX_BYTES = WEB_UPLOAD_POLICIES.designMedia.maxSizeBytes;
@@ -40,10 +28,6 @@ const CANONICAL_TRANSCODE_OPTIONS: ImageTranscodeOptions = {
   targetBytes: NORMALIZED_IMAGE_TARGET_BYTES,
 };
 
-// Metadata alone is NOT file identity: Android content:// picks can stamp
-// identical lastModified (pick time, or 0) across different photos, and
-// generated gallery names recur. A content fingerprint keeps the cache from
-// ever serving one photo's bytes as another's preview or upload.
 const fileCacheKey = async (file: File, options: ImageTranscodeOptions) =>
   [
     file.name,
@@ -96,8 +80,6 @@ const requestServerTranscode = async (
 ): Promise<Blob> => {
   const key = await fileCacheKey(file, options);
 
-  // No awaits between the cache checks and inFlightTranscodes.set below —
-  // concurrent callers for the same key must observe the first one's entry.
   const cached = resolvedTranscodes.get(key);
   if (cached) return cached;
 
@@ -164,11 +146,6 @@ const toNormalizedFile = (file: File, blob: Blob): File => {
   });
 };
 
-/**
- * Server-side normalize for files the browser cannot decode locally (HEIC
- * named .jpg, privacy-blocked canvas): returns a JPEG File under the design
- * media size cap. Deduped + cached, so previews and uploads share one call.
- */
 export const getNormalizedImageFile = async (
   file: File,
   options: Partial<ImageTranscodeOptions> = {},
@@ -181,12 +158,6 @@ export const getNormalizedImageFile = async (
   return toNormalizedFile(file, blob);
 };
 
-/**
- * Brings an image inside its policy before the size check guarding the upload.
- * For uploads with no preparation step of their own: profile photos, banners,
- * review and message images. Returns the file untouched when nothing worked, so
- * the caller's check gives the honest refusal.
- */
 export const prepareImageForUpload = async (
   file: File,
   policy: UploadPolicy,
@@ -210,10 +181,6 @@ export const prepareImageForUpload = async (
   return file;
 };
 
-/**
- * Returns an object URL for a server-normalized JPEG preview. Each caller
- * owns (and must revoke) its own object URL; the underlying blob is shared.
- */
 export const uploadPreviewImage = async (file: File): Promise<string> => {
   const blob = await requestServerTranscode(file, CANONICAL_TRANSCODE_OPTIONS);
   return URL.createObjectURL(blob);

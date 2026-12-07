@@ -6,12 +6,6 @@ import {
 } from '@/utils/publishTracker';
 import { MediaRenderer } from '@/components/media/MediaRenderer';
 
-/**
- * Live status card shown in the store products grid while a just-submitted
- * product is being created/uploaded/published by the module-level
- * `productPublishJob` (parity with the design catalog's publish filler). On
- * failure it flips to a retry/remove state.
- */
 export const ProductPublishFillerCard: React.FC<{
   task: PublishTask;
   onRetry: (task: PublishTask) => void;

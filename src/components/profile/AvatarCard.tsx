@@ -55,8 +55,6 @@ const AvatarCard: React.FC<AvatarCardProps> = ({
       onKeyDown={handleKeyDown}
     >
       {src || fileId ? (
-        /* ImageWithFallback handles signed URL resolution for private S3 objects,
-           shimmer while loading, and DefaultAvatar on error — all in one. */
         <ImageWithFallback
           src={src}
           fileId={fileId}

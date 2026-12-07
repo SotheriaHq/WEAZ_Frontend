@@ -19,14 +19,6 @@ const MAX_ZOOM = 6;
 const ZOOM_STEP = 0.2;
 const INITIAL_ZOOM = 1;
 
-/**
- * Corner radius of the crop window for avatars, in px.
- *
- * Avatars render as `rounded-xl` everywhere in this app (Rule 6 — never
- * circles), so the crop window is rounded to match. A cropper whose mask shape
- * disagrees with the final render is the reason people are surprised by their
- * own avatar: they frame to a square and get rounded corners taken off.
- */
 const AVATAR_CROP_RADIUS = 14;
 
 interface ImageCropModalProps {
@@ -44,15 +36,8 @@ interface ImageCropModalProps {
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), max);
 
-/**
- * Why the browser could not paint this file. The picker's `type` cannot be
- * trusted (Android hands over HEIC bytes labelled `image/jpeg`), so the message
- * comes from sniffing the actual container.
- */
 const describeUndecodable = (
   format: SniffedImageFormat,
-  // "Use original" is only offered for avatars, so the HEIC advice must not
-  // point at a button this instance does not render.
   canUseOriginal: boolean,
 ): string => {
   if (format === 'heic') {
@@ -86,9 +71,6 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
   const [rotation, setRotation] = useState(0);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  // The cropper renders a black void until the image decodes. Without these two
-  // the modal was indistinguishable from a broken one: no spinner while loading,
-  // and total silence when the decode failed.
   const [isImageLoading, setIsImageLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -139,17 +121,6 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
     setLoadError(null);
   }, []);
 
-  /**
-   * Decide up front whether this file can be painted at all.
-   *
-   * The picker's MIME type is not evidence — Android gallery apps hand over HEIC
-   * bytes labelled `image/jpeg` — so the container is sniffed from the bytes. An
-   * undecodable file is reported immediately rather than after a failed decode,
-   * which is the difference between an explanation and a black rectangle.
-   *
-   * `react-easy-crop` swallows the underlying <img> error event, so a decodable
-   * format still gets a parallel probe to catch corrupt files.
-   */
   useEffect(() => {
     if (!file || !imageSrc) return;
     let cancelled = false;
@@ -310,8 +281,6 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     onZoomChange={(v) => setZoom(clamp(v, MIN_ZOOM, MAX_ZOOM))}
                     onCropComplete={handleCropComplete}
                     onMediaLoaded={handleMediaLoaded}
-                    // Keep the crop window filled: letting it drift off the image
-                    // produces avatars with transparent wedges down one side.
                     restrictPosition
                     cropShape="rect"
                     showGrid={!isAvatar}
@@ -321,8 +290,6 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
                       cropAreaStyle: {
                         border: '2px solid rgba(255,255,255,0.9)',
                         borderRadius: isAvatar ? `${AVATAR_CROP_RADIUS}px` : '4px',
-                        // Heavier scrim than before so the framed region reads as
-                        // the subject rather than one panel among equals.
                         boxShadow: '0 0 0 9999px rgba(0,0,0,0.62)',
                       },
                     }}

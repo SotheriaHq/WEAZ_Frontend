@@ -1,14 +1,3 @@
-/**
- * NotificationItem - Multi-target click notification component
- * 
- * Implements the Multi-Target Notification Pattern with:
- * - Avatar click → Actor profile
- * - Username click → Actor profile
- * - Body click → Target content
- * - Event isolation via stopPropagation
- * - Accessibility features (keyboard nav, ARIA)
- * - Telemetry integration
- */
 
 import React, { useCallback } from 'react';
 import { NotificationAvatar } from './NotificationAvatar';
@@ -20,15 +9,11 @@ import { resolveBagNotificationLinks } from '@/utils/notificationRouting';
 import { trackOnce, createTelemetryEvent } from '@/utils/notificationTelemetry';
 import './NotificationItem.css';
 
-// A `target.preview` is meant to be a short human snippet (e.g. a comment
-// excerpt). Some system notifications reuse it to carry a route path — never
-// show that raw path/URL to the user; it's used only for routing.
 function isRouteyPreview(preview?: string | null): boolean {
   if (!preview) return false;
   return preview.startsWith('/') || /^https?:\/\//i.test(preview);
 }
 
-// Utility function for relative time
 function timeAgo(dateString: string): string {
   const date = new Date(dateString);
   const now = new Date();
@@ -48,18 +33,7 @@ export interface NotificationItemProps {
   onUsernameClick: (actorId: string) => void;
   onBodyClick: (notification: NormalizedNotification) => void;
   onMarkRead: (id: string) => void;
-  /**
-   * Renders the dismiss control. It lives inside the row rather than in the
-   * caller's markup because the row IS the `<li>` — an outer wrapper would
-   * nest one list item inside another.
-   */
   onDelete?: (id: string) => void;
-  /**
-   * Opens one of the nouns in the sentence (the bagged item, or its brand).
-   * The caller navigates, because each surface needs to do something slightly
-   * different first — the dropdown has to close itself, the page does not —
-   * and both want to hand the destination a way back.
-   */
   onOpenEntity?: (to: string, label: string) => void;
 }
 
@@ -72,22 +46,6 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     const ariaAction = getAriaAction(type);
     const hasActor = hasValidActor(notification);
 
-    /*
-      A system notification's `message` is a finished sentence written by the
-      server ("You've successfully bagged X by Y. Check out soon…").
-
-      The actor + action + preview template below is for notifications where a
-      PERSON acted on your content — "@ada commented on Wrap Dress". Running a
-      system row through it prepends the sender and appends the target preview
-      to a sentence that already reads correctly, and then drops the sentence
-      entirely (`message` only renders when there is no `actionText`). That is
-      how a bag confirmation rendered as "ARU added to your bag Bag", and an
-      unread-messages digest as "ARU you have unread order messages".
-
-      `NotificationsDropdown` already prefers the server sentence when there is
-      no actor, so this is what stops the two surfaces disagreeing about the
-      same notification.
-    */
     const trimmedMessage = typeof message === 'string' ? message.trim() : '';
     const isPlaceholderMessage =
       /^you have a (new )?notification$/i.test(trimmedMessage);
@@ -95,19 +53,16 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       trimmedMessage && !isPlaceholderMessage ? trimmedMessage : '';
     const useServerSentence = !hasActor && Boolean(serverSentence);
 
-    // Memoized mark-read handler
     const handleMarkRead = useCallback(() => {
       if (!isRead) {
         onMarkRead(id);
       }
     }, [id, isRead, onMarkRead]);
 
-    // Avatar click handler with event isolation
     const handleAvatarClick = useCallback((e: React.MouseEvent) => {
       e.stopPropagation();
       handleMarkRead();
       
-      // Track telemetry
       trackOnce(`${id}-avatar`, createTelemetryEvent(notification, 'avatar_click'));
       
       if (hasActor && actor?.id) {
@@ -115,7 +70,6 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       }
     }, [id, actor?.id, hasActor, handleMarkRead, onAvatarClick, notification]);
 
-    // Username click handler with event isolation
     const handleUsernameClick = useCallback((e: React.MouseEvent) => {
       e.stopPropagation();
       handleMarkRead();
@@ -127,7 +81,6 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       }
     }, [id, actor?.id, hasActor, handleMarkRead, onUsernameClick, notification]);
 
-    // Body click handler (parent click)
     const handleBodyClick = useCallback(() => {
       handleMarkRead();
       
@@ -143,7 +96,6 @@ export const NotificationItem = React.memo<NotificationItemProps>(
 
     const entityLinks = resolveBagNotificationLinks(notification);
 
-    // Opening a noun must not also open the bag behind it.
     const handleEntityClick = useCallback(
       (event: React.MouseEvent, link: { to: string; label: string }) => {
         event.stopPropagation();
@@ -153,7 +105,6 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       [handleMarkRead, onOpenEntity],
     );
 
-    // Keyboard handler for accessibility
     const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -165,7 +116,6 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       }
     }, [id, handleMarkRead, onBodyClick, notification]);
 
-    // Construct full aria label
     const ariaLabel = useServerSentence
       ? `${isRead ? 'Read' : 'Unread'} notification: ${serverSentence} ${timeAgo(notification.createdAt)}`
       : `${isRead ? 'Read' : 'Unread'} notification from ${displayName}: ${message}. ${timeAgo(notification.createdAt)}`;
@@ -200,7 +150,6 @@ export const NotificationItem = React.memo<NotificationItemProps>(
         {/* Content Section */}
         <div className="content-section" data-testid="notification-body">
           {useServerSentence ? (
-            /* The server wrote the whole sentence — render it as one. */
             <p className="notification-sentence">{serverSentence}</p>
           ) : (
             <>
@@ -307,7 +256,6 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     );
   },
   (prevProps, nextProps) => {
-    // Custom comparison - only re-render if these change
     return (
       prevProps.notification.id === nextProps.notification.id &&
       prevProps.notification.isRead === nextProps.notification.isRead &&

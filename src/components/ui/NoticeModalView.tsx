@@ -4,11 +4,6 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import Button from '@/components/ui/Button';
 import { dismissNotice, type NoticePayload, type NoticeTone } from './NoticeModal';
 
-/**
- * Per tone: the glyph, the fallback title, and the tint of the plate the glyph
- * sits on. The plate carries the tone so the title does not have to shout it —
- * one tinted tile reads faster than a coloured border around the whole dialog.
- */
 const TONE_STYLE: Record<NoticeTone, { glyph: string; title: string; plate: string }> = {
   blocked: {
     glyph: '🚫',
@@ -20,16 +15,11 @@ const TONE_STYLE: Record<NoticeTone, { glyph: string; title: string; plate: stri
     title: 'Heads up',
     plate: 'bg-sky-500/10 ring-sky-500/20 text-sky-500',
   },
-  // Milestones the user should actually register — publishing a store is the
-  // motivating case. A toast for that scrolls away before it is read.
   success: {
     glyph: '🎉',
     title: 'All done',
     plate: 'bg-emerald-500/10 ring-emerald-500/20 text-emerald-500',
   },
-  // Something is in the person's way AND they can clear it themselves. Not a
-  // refusal (🚫 reads as "no") and not a warning (⚠️ reads as "broken"): a
-  // pointer at the next step.
   action: {
     glyph: '👉',
     title: 'Action needed',
@@ -76,12 +66,6 @@ export default function NoticeModalView({ notice, primaryRef, secondaryRef }: {
               aria-labelledby={titleId}
               aria-describedby={bodyId}
               onClick={(event) => event.stopPropagation()}
-              /*
-                A short rise into place. It marks the dialog as a new layer —
-                something that arrived because of what the person just did —
-                rather than a panel that was always there. Opacity only under
-                reduced motion.
-              */
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}

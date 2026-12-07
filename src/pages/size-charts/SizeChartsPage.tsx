@@ -58,10 +58,8 @@ const SizeTable: React.FC<{
       ? 'text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)] font-semibold'
       : 'text-slate-700 dark:text-slate-300';
 
-  // Helper to convert range strings like "81-85 cm" to inches if unit === 'in'
   const formatTableRange = (rawVal: string) => {
     if (unit === 'cm') return rawVal;
-    // Extract numbers from "81-85 cm"
     const match = rawVal.match(/(\d+)(?:-(\d+))?/);
     if (!match) return rawVal;
     const minCm = Number(match[1]);

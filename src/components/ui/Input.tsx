@@ -1,32 +1,18 @@
 import React, { forwardRef } from 'react';
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  /** Label text displayed above the input */
   label?: string;
-  /** Whether the field is required (shows asterisk) */
   required?: boolean;
-  /** Error message to display below the input */
   error?: string;
-  /** Helper text displayed below the input */
   helperText?: string;
-  /** Icon to display at the start of the input */
   startIcon?: React.ReactNode;
-  /** Icon to display at the end of the input */
   endIcon?: React.ReactNode;
-  /** Current character count for counter display */
   charCount?: number;
-  /** Maximum character count for counter display */
   maxCharCount?: number;
-  /** Size variant */
   inputSize?: 'sm' | 'md' | 'lg';
-  /** Full width */
   fullWidth?: boolean;
 }
 
-/**
- * Reusable Input component with theme-aware styling
- * Supports labels, icons, error states, and character counters
- */
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   (
     {
@@ -46,14 +32,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     },
     ref
   ) => {
-    // Size variants
     const sizeClasses = {
       sm: 'px-3 py-2 text-sm',
       md: 'px-4 py-3 text-sm',
       lg: 'px-4 py-3.5 text-base',
     };
 
-    // Base input classes - Google-style elevated, soft shadow, scale on focus, no border lighting
     const baseClasses = `
       ${fullWidth ? 'w-full' : ''}
       ${sizeClasses[inputSize]} font-medium

@@ -50,7 +50,6 @@ const WishlistDrawer: React.FC = () => {
     }
   }, [dispatch, isAuthenticated, isOpen]);
 
-  // Periodically refresh while drawer is open to catch availability changes
   useEffect(() => {
     if (!isOpen || !isAuthenticated) return;
     const interval = setInterval(() => {

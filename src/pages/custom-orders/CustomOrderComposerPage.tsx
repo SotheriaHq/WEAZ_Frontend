@@ -106,17 +106,9 @@ const formatCurrency = (value: number | undefined, currency = 'NGN') =>
 const inputClassName =
   'w-full rounded-2xl border border-black/10 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-400 dark:border-white/10 dark:bg-slate-950 dark:text-white';
 
-/* Same shape, red border - the flag under the field carries the words. */
 const inputErrorClassName =
   'w-full rounded-2xl border border-rose-400 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-rose-500 dark:border-rose-500/60 dark:bg-slate-950 dark:text-white';
 
-/*
-  The delivery fields, in the order they appear on screen.
-
-  Order matters: it decides which field a failed submit scrolls to, and the
-  reader expects that to be the first one they can see is wrong, not whichever
-  key happened to come first out of an object.
-*/
 const DELIVERY_FIELD_ORDER = [
   'customerName',
   'contactEmail',
@@ -129,7 +121,6 @@ const DELIVERY_FIELD_ORDER = [
 
 type DeliveryFieldKey = (typeof DELIVERY_FIELD_ORDER)[number];
 
-/* The label the reader sees, so the flag names the field they are looking at. */
 const DELIVERY_FIELD_LABELS: Record<DeliveryFieldKey, string> = {
   customerName: 'Customer name',
   contactEmail: 'Email',
@@ -200,16 +191,6 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
   const [pricingChartFamily, setPricingChartFamily] = useState<CustomOrderChartFamily>('HYBRID_UK_NIGERIA');
   const [noDirectMatchAcknowledged, setNoDirectMatchAcknowledged] = useState(false);
 
-  /*
-    Which delivery fields failed validation, keyed by field.
-
-    The toast was the entire error report: it named a section rather than a
-    field, and on a form this long the offending input was usually off screen,
-    so the reader was told something was wrong and left to hunt for it. This
-    map drives the flag under each field, the scroll and the focus together, so
-    one failed submit puts the first broken field in front of them with its own
-    reason attached.
-  */
   const [deliveryFieldErrors, setDeliveryFieldErrors] = useState<
     Partial<Record<DeliveryFieldKey, string>>
   >({});
@@ -227,24 +208,6 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
     setCustomerName([profile?.firstName, profile?.lastName].filter(Boolean).join(' ').trim());
   }, [profile?.firstName, profile?.lastName]);
 
-  /*
-    Seed the contact and delivery fields when the profile ARRIVES, not only at mount.
-
-    These were useState(profile?.phoneNumber ?? "") - an initial value read
-    exactly once, on the first render. The composer routinely mounts before the
-    Redux profile is hydrated, so the initialiser read undefined and the field
-    stayed empty for the rest of the session. customerName already had a
-    corrective effect right above this one; the contact fields did not, which is
-    why somebody with a phone number or address on file was still asked to type it here.
-
-    Seeding happens exactly ONCE, the first render at which a profile exists,
-    and the ref is what makes that true. Without it this runs on every render
-    where the profile reference changes - which for a selector returning a fresh
-    object is every render - and "fill it if it is empty" then becomes "refuse to
-    let it be empty": clear the phone field to retype it and the old value snaps
-    straight back under your cursor. After the one seed these fields belong to
-    the reader, including when the reader wants them blank.
-  */
   const contactSeededRef = useRef(false);
   useEffect(() => {
     if (contactSeededRef.current || !profile) return;
@@ -708,8 +671,6 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         errors[field] = DELIVERY_FIELD_LABELS[field] + ' is required';
       }
     }
-    // Phone has its own two failures - absent, and present but unusable - and
-    // they are not the same message to somebody staring at the field.
     if (isEmptyPhone(contactPhone)) errors.contactPhone = PHONE_REQUIRED_MESSAGE;
     else if (!isValidPhone(contactPhone)) errors.contactPhone = PHONE_INVALID_MESSAGE;
     return errors;
@@ -719,21 +680,13 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
     (errors: Partial<Record<DeliveryFieldKey, string>>) => {
       const first = DELIVERY_FIELD_ORDER.find((field) => errors[field]);
       if (!first) return;
-      // A field inside a collapsed form cannot be scrolled to, so open it
-      // first. Harmless when it is already open.
       setShowAddressForm(true);
-      // One frame, so the form is in the document before we look for it.
       window.requestAnimationFrame(() => {
         const element = document.getElementById(deliveryFieldDomId(first));
         if (!element) return;
-        // Feature-checked, because scrolling is the optional half of this. It
-        // is absent in jsdom and in some embedded webviews, and an exception
-        // here would take the focus call down with it - leaving the reader with
-        // a flagged field and no cursor in it, which is the worse failure.
         if (typeof element.scrollIntoView === 'function') {
           element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-        // preventScroll, or focus fights the smooth scroll and jumps.
         (element as HTMLInputElement).focus({ preventScroll: true });
       });
     },
@@ -787,8 +740,6 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
   };
 
   const handleCreateOrder = async () => {
-    // Guard against double-submit: state updates are async so we gate at
-    // the top of the handler before setSubmitting(true) is reached.
     if (submitting) return;
     if (!configuration) return;
     if (!preview) {
@@ -815,9 +766,6 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
     setDeliveryFieldErrors(deliveryErrors);
     const deliveryErrorCount = Object.keys(deliveryErrors).length;
     if (deliveryErrorCount > 0) {
-      // One problem gets named outright; several get a count, because the flags
-      // under the fields are now the detailed report and the toast only has to
-      // say how much is left.
       toast.error(
         deliveryErrorCount === 1
           ? String(Object.values(deliveryErrors)[0])
@@ -854,7 +802,6 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
       setSavedAddresses(nextAddresses);
       if (nextAddresses[0]) setEditingAddressId(nextAddresses[0].id);
 
-      // ALREADY_PLACED: order exists (e.g. idempotent retry). Navigate to it.
       if (createdOrderId) {
         dismissEmbeddedComposer();
         navigate(
@@ -882,8 +829,6 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         return;
       }
 
-      // Specific recovery: price lock expired between preview and submission.
-      // Prompt the user to re-preview so they get a fresh checkout intent.
       if (
         apiMessage === 'CUSTOM_ORDER_CHECKOUT_INTENT_EXPIRED' ||
         apiMessage.includes('INTENT_EXPIRED')

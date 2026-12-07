@@ -80,7 +80,6 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
   </div>;
 }
 
-/** One reusable close boundary for normal setup, first enrollment and reviewed recovery. */
 export function MfaSetupModal({ mode, isCurrent, onClose, onDone, onMethodChange }: {
   mode: MfaJourneyMode; isCurrent: () => boolean; onClose: () => void;
   onDone?: () => void;

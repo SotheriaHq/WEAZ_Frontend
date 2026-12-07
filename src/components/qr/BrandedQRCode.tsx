@@ -10,11 +10,9 @@ export interface BrandedQRCodeProps {
   previewSize?: number;
   exportSize?: number;
   className?: string;
-  /** Handle to stamp in the middle of the code, rendered as `@name`. */
   username?: string | null;
 }
 
-/** ARU brand gradient — purple to indigo */
 const WIEZ_FG_COLOR = '#6d28d9'; // purple-700
 const WIEZ_EYE_COLOR = '#4f46e5'; // indigo-600
 
@@ -29,8 +27,6 @@ export const BrandedQRCode = forwardRef<HTMLDivElement, BrandedQRCodeProps>(
 
     const handle = username?.trim() ? `@${username.trim()}` : null;
 
-    // The handle owns the middle of the code, so a brand logo would land on top
-    // of it. Only fetch/paint the logo when there is no handle to show.
     const wantsLogo = !handle && Boolean(logo);
 
     useEffect(() => {
@@ -54,19 +50,6 @@ export const BrandedQRCode = forwardRef<HTMLDivElement, BrandedQRCodeProps>(
     const bgColor = darkMode ? '#18181b' : '#ffffff'; // zinc-900 in dark
     const eyeColor = darkMode ? '#a78bfa' : WIEZ_EYE_COLOR;
 
-    /**
-     * The handle is painted INTO the QR canvas, not layered over it as a
-     * positioned `<span>`. `downloadQrPng` exports `canvas.toDataURL()`, so an
-     * overlay div is visible in the modal and then silently absent from the
-     * saved PNG — which is why the handle "was not part of" the QR anyone
-     * actually shared. Drawing on the canvas makes the preview and the export
-     * the same artwork by construction.
-     *
-     * `react-qrcode-logo` repaints the canvas from scratch whenever its props
-     * change, wiping this; every input that can trigger that repaint is in the
-     * dep list so the label is restamped. Child effects run before parent
-     * effects, so the code itself is always on the canvas by the time this runs.
-     */
     useEffect(() => {
       const canvas = hostRef.current?.querySelector('canvas');
       if (!canvas || !handle) return;
@@ -89,8 +72,6 @@ export const BrandedQRCode = forwardRef<HTMLDivElement, BrandedQRCodeProps>(
         <QRCode
           value={value}
           size={exportSize}
-          // 'Q' recovers ~25% of the code, which comfortably covers the small
-          // centre plate the handle or logo sits on.
           ecLevel={logoUrl || handle ? 'Q' : 'M'}
           quietZone={12}
           qrStyle="dots"

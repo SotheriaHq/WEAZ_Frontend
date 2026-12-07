@@ -4,7 +4,6 @@ export function uiDebug(): boolean {
       const v = localStorage.getItem('wiez.uiDebug');
       if (v === '1' || v === 'true') return true;
     }
-    // Vite env variable fallback
     // @ts-ignore - import.meta.env present at runtime
     const envVal = (import.meta as any)?.env?.VITE_UI_DEBUG;
     return envVal === '1' || envVal === 'true';

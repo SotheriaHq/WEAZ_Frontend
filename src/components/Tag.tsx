@@ -27,16 +27,13 @@ const getVariantClasses = (variant: TagVariant): string => {
 }
 
 
-// 2. Adjust component to accept a default variant and merge with existing color logic (if needed)
 const Tag: React.FC<TagProps> = ({ label, color = 'purple', className = '', variant }) => {
-  // Fallback to color logic if variant is not provided
   const colorClasses = {
     purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300',
     blue: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
     gray: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
   };
 
-  // Prioritize the 'variant' prop for styling if it exists, otherwise use 'color'
   const selectedClasses = variant ? getVariantClasses(variant) : colorClasses[color];
 
   const classes = `inline-block px-2.5 py-0.5 rounded-full text-sm font-medium ${selectedClasses} ${className}`;

@@ -72,7 +72,6 @@ const getAuthFlowErrorMessage = (error: unknown, fallback: string): string => {
   return getFriendlyErrorMessage(error, fallback);
 };
 
-// Loading Component
 const LoadingScreen = () => (
   <div className="fixed inset-0 bg-brand-dark flex items-center justify-center z-50">
     <div className="text-center">
@@ -142,8 +141,6 @@ const LoginPage = () => {
   const [loginOptionsLoading, setLoginOptionsLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [flowError, setFlowError] = useState('');
-  // New Google users need to accept terms before their account is created; the
-  // pending ID token is retried with legalAcceptances once they consent.
   const [pendingGoogleIdToken, setPendingGoogleIdToken] = useState<string | null>(null);
   const [consentLoading, setConsentLoading] = useState(false);
   const [emailCode, setEmailCode] = useState('');
@@ -217,7 +214,6 @@ const LoginPage = () => {
     return () => window.clearInterval(timer);
   }, [resendCooldownUntil]);
 
-  // Failed-attempt lockout countdown (progressive backoff from the backend).
   useEffect(() => {
     if (lockoutUntil === null) return;
     const tick = () => {
@@ -445,9 +441,6 @@ const LoginPage = () => {
       const payload = await AuthApi.googleAuth({ idToken, intent: 'LOGIN' });
       completeLogin(payload, payload.user?.email || normalizedEmail);
     } catch (error) {
-      // Unknown Google user: the login screen must never create an account
-      // silently. The backend returns GOOGLE_NO_ACCOUNT — route the user to
-      // signup so they can choose an account type and accept the current terms.
       const data = isAxiosError(error)
         ? (error.response?.data as Record<string, unknown> | undefined)
         : undefined;
@@ -482,9 +475,6 @@ const LoginPage = () => {
     toast.error(err.message || 'Google sign-in could not be completed.');
   };
 
-  // The server no longer says which methods an address has (that answer told
-  // anyone whether an account existed), so every address lands on the password
-  // step and the code sign-in that Google accounts used is offered from there.
   const startCodeLogin = () => {
     setFlowError('');
     setDirectLoginCode('');
@@ -735,19 +725,6 @@ const LoginPage = () => {
               : 60;
           setLockoutUntil(Date.now() + seconds * 1000);
           setLockoutSecondsLeft(seconds);
-          /*
-            A lockout used to announce itself THREE times at once: a red field
-            error, a toast, and the countdown panel — all saying the same thing,
-            stacked, with the field error contradicting itself the moment the
-            timer started ticking down from the fixed number baked into its text.
-
-            The countdown panel is the only one of the three that stays true for
-            the whole lockout, and it is the one that tells you what to do next
-            (wait this long, or reset). So it is the single owner of this state:
-            no field error, no toast. `attemptsWarning` is cleared for the same
-            reason — it is the "you have N attempts left" warning, which the
-            lockout has now superseded.
-          */
           clearErrors('password');
           setAttemptsWarning('');
           setValue('password', '', { shouldDirty: false });

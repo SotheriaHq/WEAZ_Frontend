@@ -454,8 +454,6 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
 }) => {
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
 
-  // Shares the cache entry with the standalone /orders/:orderId page, so a
-  // revisit from either surface paints instantly with silent revalidation.
   const orderQueryKey = useMemo(() => ['orders', 'detail', orderId] as const, [orderId]);
   const { data: order = null, loading } = useCachedResource<Order | null>({
     queryKey: orderQueryKey,
@@ -717,10 +715,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const [issueDescription, setIssueDescription] = useState('');
   const [deliveryNote, setDeliveryNote] = useState('');
   const [noticeBusy, setNoticeBusy] = useState(false);
-  /**
-   * The extension notification deep-links with the request id, so the decision
-   * is scrolled into view rather than left for the shopper to find.
-   */
   const focusExtensionRequestId = useMemo(
     () => new URLSearchParams(location.search).get('extensionRequestId'),
     [location.search],
@@ -784,8 +778,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
     }
   }, [location.state]);
 
-  // Cache-first custom-order detail: cached revisits paint instantly while a
-  // silent revalidation runs; mutations write refreshed data into the cache.
   const customOrderQueryKey = useMemo(
     () => ['orders', 'customDetail', orderId] as const,
     [orderId],
@@ -835,24 +827,10 @@ export const BuyerCustomOrderDetailView: React.FC<{
       null,
     [order?.disputes],
   );
-  /**
-   * Is the delivery promise still ahead of us? Mirrors the native order screen
-   * exactly — same three verdicts, same precedence.
-   */
   const deliveryTrack = useMemo((): {
     label: string;
     tone: 'primary' | 'danger' | 'muted' | 'success';
   } => {
-    /*
-      Read the API's verdict; do not recompute it.
-
-      This used to measure `promisedDeliveryAt` against the clock here. That
-      date is only written at payment confirmation, so for every order accepted
-      by another path the panel said "Not scheduled" — on orders that were in
-      fact weeks overdue — while the dispute gate, reading the same null, hid
-      the report control. The API now derives both from the brand's published
-      lead times, and this renders that one answer.
-    */
     const schedule = order?.schedule;
     if (!schedule) return { label: 'Not scheduled', tone: 'muted' };
 
@@ -883,11 +861,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
     }
   }, [order?.schedule]);
 
-  /**
-   * The shopper's own open delay complaint, which is the only kind they can
-   * close themselves. A delivery-class dispute is about a garment they have and
-   * is settled by ARU, not withdrawn.
-   */
   const openDelayDispute = useMemo(
     () =>
       order?.disputes.find(
@@ -899,13 +872,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
       ) ?? null,
     [order?.disputes],
   );
-  /**
-   * A settlement this shopper has been asked to agree to.
-   *
-   * Only one at a time can be live, and only one that binds the BUYER: a
-   * proposal awaiting the brand is none of this screen's business, and showing
-   * it here would offer a shopper a decision that is not theirs.
-   */
   const proposalDispute = useMemo(
     () =>
       order?.disputes.find(
@@ -914,8 +880,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
           entry.proposal != null &&
           (entry.proposal.consentBy === 'BUYER' ||
             entry.proposal.consentBy === 'BOTH') &&
-          // Already answered: the panel should not ask twice while the other
-          // party's answer is still outstanding.
           !entry.proposal.buyerConsentAt &&
           !entry.proposal.buyerDeclinedAt,
       ) ?? null,
@@ -1020,7 +984,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
   };
 
   const handlePayNow = async () => {
-    // Guard against double-submit before setBusy(true) is reached.
     if (busy) return;
     if (!orderId) return;
     setPaymentErrors({});
@@ -1137,10 +1100,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
     );
   };
 
-  /**
-   * Report that the order is late. No photographs: there is nothing to
-   * photograph, which is precisely why this was impossible before.
-   */
   const handleReportDelay = async (description: string) => {
     if (!order) return;
     await wrapMutation(
@@ -1157,7 +1116,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
     );
   };
 
-  /** "It arrived — I'll take it late." The shopper ends their own report. */
   const handleCloseDelayDispute = async (disputeId: string, note: string) => {
     if (!order) return;
     await wrapMutation(
@@ -1167,13 +1125,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
     );
   };
 
-  /**
-   * The shopper's answer to a settlement ARU proposed.
-   *
-   * Accepting applies the remedy; declining returns the dispute to the admin
-   * handling it with the disagreement still live. The success copy says which
-   * happened, because "Saved" tells a worried shopper nothing.
-   */
   const handleRespondToProposal = async (accept: boolean) => {
     if (!order || !proposalDispute) return;
     await wrapMutation(
@@ -1189,7 +1140,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
     );
   };
 
-  // Read-only channel: the shopper marks notices seen, and never replies here.
   const handleAckAdminNotices = async () => {
     if (!order) return;
     setNoticeBusy(true);
@@ -1903,11 +1853,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     void queryClient.invalidateQueries({ queryKey: ['orders', 'customDetail'] });
   }, []);
 
-  // Realtime sync (primary, ~free): the backend now emits dedicated
-  // `order.updated` / `custom-order.updated` events on every status/progress
-  // change; also refetch on any order-related notification as a backstop. We
-  // re-subscribe when the socket (re)connects so a new socket instance keeps
-  // the handlers. See ORDER_LIFECYCLE_SLA_AND_SYNC plan §Phase 0.
   useEffect(() => {
     const offOrder = onMessageEvent('order.updated', invalidateOrders);
     const offCustom = onMessageEvent('custom-order.updated', invalidateOrders);
@@ -1923,9 +1868,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     };
   }, [onMessageEvent, onNotification, invalidateOrders, socketConnected]);
 
-  // Cheap self-heal fallback: ONLY while the realtime socket is down, poll the
-  // lightweight orders-version signature (~1 aggregate) every 60s and refetch
-  // the heavy list only when it changes. No polling when the socket is healthy.
   const lastOrdersVersionRef = useRef<string | null>(null);
   useEffect(() => {
     if (socketConnected) return;
@@ -1954,8 +1896,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     };
   }, [socketConnected, invalidateOrders]);
 
-  // Cached through the shared query client so returning to the Orders tab paints
-  // instantly from cache instead of flashing the skeleton + refetching every time.
   const {
     data: ordersData,
     loading,
@@ -2016,7 +1956,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const [activeView, setActiveView] = useState<OrdersView>('standard');
   const [selectedCustomPreview, setSelectedCustomPreview] = useState<CustomOrderListItem | null>(null);
 
-  // In full mode, selection is URL-driven so browser back/forward works correctly
   const urlOrderId = mode === 'full' ? searchParams.get('orderId') : null;
   const rawUrlKind = mode === 'full' ? searchParams.get('kind') : null;
   const urlKind: OrdersView | null =
@@ -2029,7 +1968,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   useEffect(() => {
     if (!initialSelection || mode !== 'full') return;
     setActiveView(initialSelection.kind);
-    // Update URL so browser back works
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set('kind', initialSelection.kind);
@@ -2088,12 +2026,10 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
         onViewAll(nextSelection);
         return;
       }
-      // Summary mode without parent handler: navigate to profile orders tab with selection
       navigate(`/profile?tab=orders&kind=${nextSelection.kind}&orderId=${nextSelection.id}`);
       return;
     }
 
-    // Full mode: push URL so browser back returns to the orders list
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set('kind', nextSelection.kind);
@@ -2114,7 +2050,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const clearDetailSelection = useCallback(() => {
     setLocalSelection(null);
     setSelectedCustomPreview(null);
-    // Close must REPLACE — a push here makes browser-back reopen the detail.
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete('orderId');
@@ -2130,7 +2065,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
 
       setLocalSelection(null);
       setSelectedCustomPreview(null);
-      // View toggle is UI state — replace so mobile back doesn't replay it.
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
         next.set('kind', view);

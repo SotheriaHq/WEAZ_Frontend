@@ -87,17 +87,14 @@ describe('MarketFilterSheet draft isolation and Clear all', () => {
       </MemoryRouter>,
     );
 
-    // Consolidated Sort section is present inside the sheet
     expect(screen.getByText('Sort by')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Price: low to high/i })).toHaveAttribute('aria-pressed', 'true');
 
-    // Clear all clears draft only; applied filters stay untouched if user cancels/closes
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(onApply).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /Dresses/i })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: /Price: low to high/i })).toHaveAttribute('aria-pressed', 'false');
 
-    // Closing discards draft
     fireEvent.click(screen.getByRole('button', { name: 'Close filters' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onApply).not.toHaveBeenCalled();

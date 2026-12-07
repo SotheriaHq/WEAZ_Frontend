@@ -1,17 +1,3 @@
-/**
- * Market filter and sort state, as it lives in the page URL.
- *
- * The URL uses the server's canonical filter vocabulary unchanged, so a shared
- * link, the browser history and the API request all say the same thing:
- *
- *   /market?audience=MEN&category=<uuid>&price.max=50000&sort=price_asc
- *
- * Parsing mirrors the server's limits (8 values per key, 24 in total, bounded
- * tokens) and drops anything the server would reject, so a hand-edited or
- * stale link degrades to fewer filters instead of a failed page. Audience
- * meaning (Menswear includes gender-neutral pieces, and so on) is decided by
- * the server; the client only carries the chosen value.
- */
 
 export type MarketAudience = 'MEN' | 'WOMEN' | 'UNISEX';
 export type MarketFulfilment = 'READY_TO_WEAR' | 'MADE_TO_ORDER';
@@ -37,7 +23,6 @@ export interface MarketFilters {
   readonly tag: readonly string[];
   readonly color: readonly string[];
   readonly size: readonly string[];
-  /** Collection dimensions (`dim.<slug>`), e.g. occasion or fabric. */
   readonly dimensions: Readonly<Record<string, readonly string[]>>;
   readonly priceMin: number | null;
   readonly priceMax: number | null;
@@ -73,11 +58,8 @@ const AUDIENCES: readonly MarketAudience[] = ['MEN', 'WOMEN', 'UNISEX'];
 const FULFILMENTS: readonly MarketFulfilment[] = ['READY_TO_WEAR', 'MADE_TO_ORDER'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
-/** Canonical tag form accepted by the server: 2–24 of a-z, 0-9, dot, dash, underscore. */
 const TAG = /^[a-z0-9._-]{2,24}$/;
-// The server accepts a signed zero; every other negative amount is refused below.
 const MONEY = /^-?\d{1,8}(?:\.\d{1,2})?$/;
-// Control characters are never a meaningful filter value.
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f�]/u;
 
@@ -150,20 +132,12 @@ const readListParam = (params: URLSearchParams, key: string): string[] => {
   const bracket = params.getAll(`${key}[]`);
   if (bracket.length > 0) return bracket;
   const csv = params.getAll(key);
-  // A repeated CSV key is ambiguous to the server; keep the first occurrence.
   return csv.length > 0 ? csv[0].split(',') : [];
 };
 
 const sortedUnique = (values: readonly string[]): string[] =>
   [...new Set(values)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
-/**
- * Read the filter and sort state from a URL query.
- *
- * Unknown keys (including other features' parameters) are ignored, never
- * forwarded; invalid values are dropped. `dropped` reports whether anything
- * Market-related had to be discarded so the page can tell the shopper.
- */
 export function parseMarketUrlState(params: URLSearchParams): MarketUrlState & { dropped: boolean } {
   let dropped = false;
   let total = 0;
@@ -222,7 +196,6 @@ export function parseMarketUrlState(params: URLSearchParams): MarketUrlState & {
     : null;
   if (rawFulfilment !== null && fulfilment === null && fulfilmentValue !== 'ANY') dropped = true;
 
-  // The server counts scalar controls against the same total as list values.
   let onSale = parseToggle(params.get('onSale'));
   let inStockOnly = parseToggle(params.get('inStockOnly'));
   const fits = (present: boolean): boolean => {
@@ -264,8 +237,6 @@ export function parseMarketUrlState(params: URLSearchParams): MarketUrlState & {
 
 const appendList = (params: URLSearchParams, key: string, values: readonly string[]) => {
   if (values.length === 0) return;
-  // The server's CSV form cannot carry a comma inside a value (size labels
-  // such as "8,5" do); those lists use the bracket form instead.
   if (values.some((value) => value.includes(','))) {
     for (const value of values) params.append(`${key}[]`, value);
   } else {
@@ -276,7 +247,6 @@ const appendList = (params: URLSearchParams, key: string, values: readonly strin
 const formatMoney = (value: number): string =>
   Number.isInteger(value) ? String(value) : value.toFixed(2);
 
-/** Canonical wire form of the filters, identical for the URL and the API. */
 export function marketFiltersToParams(filters: MarketFilters): URLSearchParams {
   const params = new URLSearchParams();
   for (const key of MARKET_LIST_FILTER_KEYS) appendList(params, key, sortedUnique(filters[key]));
@@ -297,10 +267,6 @@ const isMarketParam = (key: string) =>
   (SCALAR_KEYS as readonly string[]).includes(key) ||
   MARKET_LIST_FILTER_KEYS.some((list) => key === list || key === `${list}[]`);
 
-/**
- * Write the state into a query, keeping every unrelated parameter (for
- * example `parent` on a See All page) exactly as it was.
- */
 export function serializeMarketUrlState(state: MarketUrlState, base?: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams();
   if (base) {
@@ -311,7 +277,6 @@ export function serializeMarketUrlState(state: MarketUrlState, base?: URLSearchP
   return next;
 }
 
-/** Stable identity for query keys: equal filters always produce equal strings. */
 export const marketFiltersKey = (filters: MarketFilters): string => marketFiltersToParams(filters).toString();
 
 export function countActiveMarketFilters(filters: MarketFilters): number {
@@ -327,7 +292,6 @@ export function countActiveMarketFilters(filters: MarketFilters): number {
 
 export const hasActiveMarketFilters = (filters: MarketFilters): boolean => countActiveMarketFilters(filters) > 0;
 
-/** Values as the server counts them: every list value and every scalar control. */
 const totalFilterValues = (filters: MarketFilters): number => {
   let total = 0;
   for (const key of MARKET_LIST_FILTER_KEYS) total += filters[key].length;
@@ -340,15 +304,9 @@ const totalFilterValues = (filters: MarketFilters): number => {
   return total;
 };
 
-/** Whether another value can be added without the server refusing the request. */
 export const canAddMarketFilterValue = (filters: MarketFilters): boolean =>
   totalFilterValues(filters) < MARKET_FILTER_LIMITS.valuesTotal;
 
-/**
- * Add or remove one value of a list filter. Adding beyond the server's limits
- * is refused (the same filters come back), so the UI never builds a request
- * the server would reject.
- */
 export function toggleMarketListValue(
   filters: MarketFilters,
   key: MarketListFilterKey,
@@ -369,10 +327,6 @@ export function toggleMarketListValue(
   return { ...filters, [key]: sortedUnique([...current, normalized]) };
 }
 
-/**
- * Add or remove one style detail. A single-choice detail (`isMulti: false`)
- * swaps its value, because the server refuses two values for it.
- */
 export function toggleMarketDimensionValue(
   filters: MarketFilters,
   name: string,
@@ -400,7 +354,6 @@ export function toggleMarketDimensionValue(
   return { ...filters, dimensions };
 }
 
-/** Validates a typed price range; returns null when it cannot be sent. */
 export function withMarketPriceRange(
   filters: MarketFilters,
   minRaw: string,

@@ -11,7 +11,6 @@ import {
   resolvePaymentGateway,
   resolvePaymentLaunchPlan,
 } from '@/lib/inAppPaymentSession';
-// import LazyOrderQrCard from '@/components/qr/LazyOrderQrCard'; // disabled — order QR codes off
 import {
   paymentApi,
   type PaymentAttemptSummary,
@@ -106,14 +105,6 @@ const OrderConfirmation: React.FC = () => {
   const statusCopy = getCheckoutStatusCopy('confirmation', status, nextAction);
   const canResumePayment = Boolean(String(providerAccessCode ?? '').trim());
 
-  /*
-    This page is a landing, not only a redirect target: it is reached straight
-    from a provider return and from "View receipt" in My Orders, where nothing
-    else has cleared the bag. `PaymentReturnPage` refreshes on its own PAID
-    transition, but a buyer who never passes through it would still see the
-    pre-order badge. Both halves are refreshed because the badge sums standard
-    and custom lines, and the ref keeps a re-render from re-firing the fetch.
-  */
   const paidBagRefreshDoneRef = React.useRef(false);
   useEffect(() => {
     if (status !== 'PAID' || paidBagRefreshDoneRef.current) return;
@@ -150,11 +141,6 @@ const OrderConfirmation: React.FC = () => {
         return;
       }
 
-      /*
-        A saved-card charge is accepted server-side with no access code to
-        resume — there is no window to reopen, so hand the buyer to the return
-        page, which polls the reference until the gateway settles it.
-      */
       if (plan.kind === 'CONFIRM' || plan.kind === 'SETTLED') {
         navigate(returnPath);
         return;

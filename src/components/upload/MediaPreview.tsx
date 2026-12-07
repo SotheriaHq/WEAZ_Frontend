@@ -13,36 +13,23 @@ interface MediaPreviewProps {
 
 interface PreviewFile { file?: File; url: string; id?: string; kind: MediaItemKind }
 
-/**
- * MediaPreview
- * Shows thumbnails for selected files and a main preview area. Object URLs
- * are created for File objects and cached in a ref so the same blob URL is
- * reused across renders. We revoke URLs for files that are removed and on
- * unmount to prevent memory leaks.
- */
 const MediaPreview: React.FC<MediaPreviewProps> = ({ items, onDeleteItem, onAddMore, disabled = false, progressById }) => {
   const [selectedIndex, setSelectedIndex] = useState(0);
-  // Cache of object URLs keyed by a stable fingerprint
   const urlMap = useRef<Map<string, string>>(new Map());
 
   const previewFiles: PreviewFile[] = useMemo(() => {
     const arr: PreviewFile[] = [];
     for (const it of items) {
-      // prefer provided previewUrl
       let url = it.previewUrl;
       if (!url && it.file) {
         url = URL.createObjectURL(it.file);
         urlMap.current.set(it.id, url);
       }
-      // If no file, we assume previewUrl is valid (remote)
       arr.push({ file: it.file!, url: url!, id: it.id, kind: it.kind });
     }
     return arr;
   }, [items]);
 
-  // Revoke any object URLs that are no longer present in `previewFiles` so
-  // we don't leak memory. Also, on unmount revoke everything and clear the
-  // cache.
   useEffect(() => {
     const keep = new Set(previewFiles.map((pf) => pf.id));
     const map = urlMap.current;

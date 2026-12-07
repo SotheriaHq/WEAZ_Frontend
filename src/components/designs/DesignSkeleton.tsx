@@ -4,7 +4,6 @@ interface DesignSkeletonProps {
   count?: number;
 }
 
-// Stable slots preserve varied placeholders without moving cards on every rerender.
 const SKELETON_ASPECT_RATIOS = ['3/4', '4/5', '2/3', '9/16', '1/1'] as const;
 
 const DesignSkeleton: React.FC<DesignSkeletonProps> = ({ count = 8 }) => {

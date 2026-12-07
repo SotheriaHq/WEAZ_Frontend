@@ -4,13 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import MarketTrendingHero from '@/components/market/MarketTrendingHero';
 
-/**
- * The promises the Market hero makes.
- *
- * What it replaced showed ONE photograph of each piece and rotated between
- * three of them on a timer, with "✨ Tap to preview" where the price should
- * have been. The rules below are the ones that redesign exists to hold.
- */
 
 const toggleClip = vi.fn();
 
@@ -59,14 +52,11 @@ describe('the market trending hero', () => {
       <MarketTrendingHero products={PRODUCTS} onOpenProduct={noop} onSeeAll={noop} />,
     );
 
-    // Three images on the first piece means three dots, and the alt text says
-    // which view is showing.
     expect(screen.getByAltText('Him Face — view 1 of 3')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next view' }));
     expect(screen.getByAltText('Him Face — view 2 of 3')).toBeInTheDocument();
 
-    // Still the same garment: advancing a view must not advance the product.
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Him Face');
   });
 
@@ -88,12 +78,10 @@ describe('the market trending hero', () => {
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(3);
 
-    // A queue: the pieces AFTER the featured one, in order.
     expect(rows[0]).toHaveTextContent('The North');
     expect(rows[1]).toHaveTextContent('Drill');
     expect(rows[2]).toHaveTextContent('Agbada');
 
-    // The row carries what a shopper decides on. "Tap to preview" did not.
     expect(within(rows[0]).getByText('₦59,000')).toBeInTheDocument();
     expect(rows[0]).toHaveTextContent("Nuel's Cotour");
     expect(screen.queryByText(/tap to preview/i)).not.toBeInTheDocument();
@@ -105,7 +93,6 @@ describe('the market trending hero', () => {
       <MarketTrendingHero products={PRODUCTS} onOpenProduct={noop} onSeeAll={noop} />,
     );
 
-    // A heart is a like — a public opinion. Clipping is private and practical.
     expect(screen.queryByText('❤️')).not.toBeInTheDocument();
     const clipBtn = screen.getByRole('button', { name: /clip/i });
     expect(clipBtn.querySelector('svg[data-aru-icon="clip"]')).not.toBeNull();

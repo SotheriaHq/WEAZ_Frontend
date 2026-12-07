@@ -27,10 +27,6 @@ import {
   resetState,
 } from '@/features/notificationsSlice';
 
-/**
- * Central hook wiring realtime + REST notification flow.
- * Mount once at app root (e.g., inside Navbar or Layout).
- */
 export function useNotificationsBootstrap() {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -65,12 +61,9 @@ export function useNotificationsBootstrap() {
     window.setTimeout(() => void ctx.close(), 250);
   }, []);
 
-  // Initial fetch when authenticated
   useEffect(() => {
     if (userId) {
-      // Fetch on first mount for this user or if user changed
       const userChanged = prevUserRef.current && prevUserRef.current !== userId;
-      // Always refresh unread count on login/identity change
       if (!prevUserRef.current || userChanged) {
         dispatch(fetchUnreadCount());
       }
@@ -79,7 +72,6 @@ export function useNotificationsBootstrap() {
       }
       prevUserRef.current = userId;
     } else {
-      // User logged out; fully reset notifications state so next login re-fetches
       dispatch(resetState());
       prevUserRef.current = undefined;
       messagingPrefsRef.current = { desktop: true, sound: false };
@@ -95,9 +87,6 @@ export function useNotificationsBootstrap() {
     };
   }, [notificationSettingsQuery.data]);
 
-  // Catch-up sync whenever the socket (re)connects: anything that happened
-  // while the tab was offline/backgrounded — approvals, new notifications —
-  // was never pushed, so pull it now and refresh review-status queries.
   useEffect(() => {
     if (!userId) return;
     const onRestored = () => {
@@ -109,7 +98,6 @@ export function useNotificationsBootstrap() {
     return () => window.removeEventListener('ws:restored', onRestored);
   }, [dispatch, queryClient, userId]);
 
-  // Realtime subscription
   useEffect(() => {
     if (!userId) return;
     const { joinUser, onNotification, onNotificationDeleted } = realtime;
@@ -135,7 +123,6 @@ export function useNotificationsBootstrap() {
           targetUrl: payload.targetUrl ?? payload.payload?.targetUrl ?? undefined,
         }),
       );
-      // One line, actor + action. The text itself stays in the list and thread.
       const toastLine = summarizeNotificationForToast(payload);
       if (toastLine) {
         toast.info(toastLine);
@@ -151,9 +138,6 @@ export function useNotificationsBootstrap() {
       const isMessageSignal = type.includes('MESSAGE');
       const notVisible = document.visibilityState !== 'visible';
 
-      // Message-specific affordances: audible tone + a short rapid-fire dedupe so
-      // a burst of incoming messages doesn't spam the tone. Non-message types
-      // skip these but still surface a desktop notification below.
       if (isMessageSignal) {
         if (now - lastSignalRef.current < 800) {
           return;
@@ -165,9 +149,6 @@ export function useNotificationsBootstrap() {
         }
       }
 
-      // Desktop notification for EVERY allowed type (mirrors native push). Shown
-      // only when the tab is hidden and the user has desktop alerts enabled; the
-      // backend already gates which notification types reach this client.
       if (messagingPrefsRef.current.desktop && notVisible && 'Notification' in window) {
         if (Notification.permission === 'granted') {
           const desktopNotification = new Notification(
@@ -179,8 +160,6 @@ export function useNotificationsBootstrap() {
               tag: `WIEZ:${payload.id}`,
             },
           );
-          // Make the desktop notification actionable: focus the tab and route to
-          // the exact content it references, mirroring native push tap behavior.
           desktopNotification.onclick = () => {
             try {
               window.focus();
@@ -230,7 +209,6 @@ export function useNotificationsBootstrap() {
     };
   }, [userId, realtime, dispatch, playMessageTone, navigate, queryClient]);
 
-  // Lightweight debounce for unread fetches
   const maybeFetchUnread = useCallback(() => {
     if (!userId) return;
     const now = Date.now();
@@ -239,12 +217,10 @@ export function useNotificationsBootstrap() {
     dispatch(fetchUnreadCount());
   }, [dispatch, userId]);
 
-  // Polling fallback when websocket is disconnected or degraded
   useEffect(() => {
     if (!userId) return;
     const shouldPoll = !realtime.socketConnected || realtime.degraded;
     if (shouldPoll && pollTimerRef.current == null) {
-      // Immediate fetch once when entering degraded state
       maybeFetchUnread();
       const id = window.setInterval(() => {
         if (document.visibilityState === 'visible') {
@@ -265,7 +241,6 @@ export function useNotificationsBootstrap() {
     };
   }, [realtime.socketConnected, realtime.degraded, userId, maybeFetchUnread]);
 
-  // Refresh unread count when tab becomes visible or WS is restored
   useEffect(() => {
     if (!userId) return;
     const onVisible = () => {
@@ -282,15 +257,12 @@ export function useNotificationsBootstrap() {
     };
   }, [userId, maybeFetchUnread]);
 
-  // Preload actor profile images for smoother avatar rendering.
-  // Capped at 200 URLs to prevent unbounded memory growth.
   useEffect(() => {
     if (!items || items.length === 0) return;
     const MAX_PRELOADED = 200;
     for (const n of items) {
       const url = n.actor?.profileImage;
       if (url && !preloadedRef.current.has(url)) {
-        // Evict all cached URLs when at capacity
         if (preloadedRef.current.size >= MAX_PRELOADED) {
           preloadedRef.current.clear();
         }
@@ -301,7 +273,6 @@ export function useNotificationsBootstrap() {
     }
   }, [items]);
 
-  // Reset preloaded avatar cache when user changes/logs out.
   useEffect(() => {
     const preloaded = preloadedRef.current;
     return () => {

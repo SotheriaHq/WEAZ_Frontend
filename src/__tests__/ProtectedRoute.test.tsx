@@ -99,8 +99,6 @@ describe('RequireAuthenticated', () => {
 
     renderProtectedPage(null);
 
-    // The guard renders nothing for the first 400ms so a fast hydration never
-    // flashes a loader. What matters here is that private content is withheld.
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByText('Private profile content')).not.toBeInTheDocument();
     expect(screen.queryByText('Login page')).not.toBeInTheDocument();
@@ -121,8 +119,6 @@ describe('RequireAuthenticated', () => {
 
     renderProtectedPage(baseUser);
 
-    // The guard renders nothing for the first 400ms so a fast hydration never
-    // flashes a loader. What matters here is that private content is withheld.
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByText('Private profile content')).not.toBeInTheDocument();
   });

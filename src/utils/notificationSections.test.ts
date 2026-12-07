@@ -22,7 +22,6 @@ describe('resolveNotificationSection', () => {
   });
 
   it('treats each boundary as the start of the next bucket', () => {
-    // Exactly 24h old is no longer a highlight; a millisecond under still is.
     expect(resolveNotificationSection(at(DAY - 1), NOW)).toBe('highlights');
     expect(resolveNotificationSection(at(DAY), NOW)).toBe('last3days');
     expect(resolveNotificationSection(at(3 * DAY), NOW)).toBe('last7days');
@@ -34,7 +33,6 @@ describe('resolveNotificationSection', () => {
     expect(resolveNotificationSection('not-a-date', NOW)).toBe('highlights');
     expect(resolveNotificationSection(null, NOW)).toBe('highlights');
     expect(resolveNotificationSection(undefined, NOW)).toBe('highlights');
-    // Clock skew: a "future" notification must not fall through to `older`.
     expect(resolveNotificationSection(at(-5 * DAY), NOW)).toBe('highlights');
   });
 });

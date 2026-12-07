@@ -53,9 +53,6 @@ export const removeBootSplash = () => {
   document.getElementById('boot-splash')?.remove();
   window.dispatchEvent(new Event('wiez:boot-ready'));
 
-  // Strip the one-time cache-busting recovery param (added by index.html when a
-  // stale boot is detected) so it doesn't linger in the address bar or in shared
-  // links once the app has booted cleanly.
   try {
     const url = new URL(window.location.href);
     if (url.searchParams.has('_r')) {
@@ -77,20 +74,6 @@ export class RootErrorBoundary extends React.Component<
 > {
   state: RootErrorBoundaryState = { error: null, recovering: false };
 
-  /*
-    A half-replaced deploy is recovered, not reported.
-
-    This boundary catches everything that fails OUTSIDE the router — the
-    providers, the shell, the first chunk of the app itself — and it used to
-    render "ARU could not start" with a Reload button for ALL of it. After a
-    deploy, that is a dead-end screen for a fault that a reload cures, and it
-    is the one the user sees flash before they refresh by hand.
-
-    The reload is started here, in `getDerivedStateFromError`, rather than in
-    `componentDidCatch`: this runs BEFORE the error UI is committed, so there
-    is nothing to flash. The failing render is replaced by a blank surface in
-    the brand's ground while the new document loads.
-  */
   static getDerivedStateFromError(error: Error): RootErrorBoundaryState {
     if (shouldRecoverFromStaleBundle(error)) {
       if (recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root)) {
@@ -100,8 +83,6 @@ export class RootErrorBoundary extends React.Component<
     return { error, recovering: false };
   }
 
-  // The route error page is itself a lazy chunk, so a tap on an unloaded route
-  // while offline lands here. That is a lost connection, not a failed start.
   private isOfflineChunkFailure() {
     return Boolean(this.state.error && isOffline() && isStaleBundleError(this.state.error));
   }
@@ -125,10 +106,7 @@ export class RootErrorBoundary extends React.Component<
         ? 'root-boundary-auto-recovery'
         : 'root-boundary',
     });
-    // Only narrate a failure the user is going to be left looking at.
     if (!this.state.recovering) {
-      // Let the native shell stop its loader instead of hiding this failure
-      // until the handoff watchdog expires. Do not send raw error details.
       postStudioNativeEvent({ type: 'BOOT_FAILED' });
       showBootFailure(error.message || 'Unexpected startup error');
     }
@@ -136,7 +114,6 @@ export class RootErrorBoundary extends React.Component<
 
   render() {
     if (this.state.recovering) {
-      // Reload is in flight — a blank surface beats flashing an error page.
       return <div className="min-h-[100dvh] bg-white dark:bg-[#0a0a0a]" aria-busy="true" />;
     }
 

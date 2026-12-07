@@ -17,7 +17,6 @@ export interface MeasurementGuideItem {
 }
 
 export const MEASUREMENT_GUIDES: MeasurementGuideItem[] = [
-  // ── General ─────────────────────────────────────────────────────────────
   {
     key: 'HEIGHT',
     label: 'Height',
@@ -41,7 +40,6 @@ export const MEASUREMENT_GUIDES: MeasurementGuideItem[] = [
     indicatorType: 'vertical',
   },
 
-  // ── Upper Body ──────────────────────────────────────────────────────────
   {
     key: 'NECK',
     label: 'Neck Circumference',
@@ -288,7 +286,6 @@ export const MEASUREMENT_GUIDES: MeasurementGuideItem[] = [
     indicatorType: 'circumference',
   },
 
-  // ── Arms ────────────────────────────────────────────────────────────────
   {
     key: 'ARMHOLE',
     label: 'Armhole (Armscye)',
@@ -448,7 +445,6 @@ export const MEASUREMENT_GUIDES: MeasurementGuideItem[] = [
     indicatorType: 'circumference',
   },
 
-  // ── Lower Body ──────────────────────────────────────────────────────────
   {
     key: 'HIP_SEAT',
     label: 'Hips / Full Seat',
@@ -647,7 +643,6 @@ export const MEASUREMENT_GUIDES: MeasurementGuideItem[] = [
     indicatorType: 'vertical',
   },
 
-  // ── Lengths ─────────────────────────────────────────────────────────────
   {
     key: 'NAPE_TO_WAIST',
     label: 'Nape to Waist (Center Back Length)',
@@ -768,7 +763,6 @@ export const MEASUREMENT_GUIDES: MeasurementGuideItem[] = [
     indicatorType: 'vertical',
   },
 
-  // ── Accessories ─────────────────────────────────────────────────────────
   {
     key: 'HEAD_CIRCUMFERENCE',
     label: 'Head Circumference',

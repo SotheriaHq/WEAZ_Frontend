@@ -14,15 +14,9 @@ export interface MarketComposedRailProps {
   onOpen: (section: MarketV2Section) => MarketCardOpen;
   onViewAll: (section: MarketV2Section) => void;
   onTrackSignal: (event: MarketSignalEvent) => void;
-  /** Index of the first item to show (the hero may already show item 0). */
   startIndex?: number;
 }
 
-/**
- * One server-composed section, items in exactly the order the server sent.
- * Arrow keys move between cards (one tab stop per rail), the title wraps, and
- * "View all" appears only when the server offers it.
- */
 function MarketComposedRailImpl({
   section,
   epoch,

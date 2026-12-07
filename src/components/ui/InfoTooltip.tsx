@@ -2,16 +2,10 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { OverlayPortal } from './OverlayPortal';
 
 interface InfoTooltipProps {
-  /** The tooltip text to display */
   text: string;
-  /** Optional custom className for the wrapper */
   className?: string;
 }
 
-/**
- * An inline info icon (ⓘ) that shows a tooltip on hover (desktop) or click (mobile).
- * Designed to sit inline after form labels.
- */
 const InfoTooltip: React.FC<InfoTooltipProps> = ({ text, className = '' }) => {
   const [visible, setVisible] = useState(false);
   const [tooltipPosition, setTooltipPosition] = useState({

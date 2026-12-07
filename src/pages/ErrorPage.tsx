@@ -10,36 +10,13 @@ import {
   shouldRecoverFromStaleBundle,
 } from '@/utils/staleBundle';
 
-/**
- * Stale-deploy render crashes: React.lazy resolving a mixed-version chunk
- * throws "Cannot read properties of undefined (reading 'default')" (Sentry
- * 2026-07-11, /studio/store on release V2026.07.09). A fresh cache-busted
- * document fixes it — showing users a dead error page does not.
- *
- * The detection and the reload live in `@/utils/staleBundle`, because this
- * file, `main.tsx` and `RootErrorBoundary` all need to agree about them and
- * the copies here and in `main.tsx` had already drifted.
- */
 
-/**
- * ErrorPage - Premium error boundary page
- * 
- * Handles different error types with appropriate messaging:
- * - 404: Not Found
- * - 401/403: Unauthorized/Forbidden
- * - 500: Server Error
- * - Network errors
- * - Unknown errors
- */
 const ErrorPage: React.FC = () => {
   const error = useRouteError();
   const navigate = useNavigate();
   console.error('ErrorPage caught:', error);
 
-  // Auto-recover ONCE per session from stale-bundle render crashes with a
-  // cache-busted reload instead of stranding the user on this page.
   const [recovering] = useState<boolean>(() => {
-    // A 404/401 from a loader is a real answer, not a broken bundle.
     if (isRouteErrorResponse(error) || !shouldRecoverFromStaleBundle(error)) {
       return false;
     }
@@ -47,8 +24,6 @@ const ErrorPage: React.FC = () => {
   });
 
   useEffect(() => {
-    // Router errorElement intercepts render errors before RootErrorBoundary,
-    // so this boundary must report to Sentry itself.
     if (!isRouteErrorResponse(error)) {
       captureClientException(error, {
         boundary: recovering ? 'router-error-page-auto-recovery' : 'router-error-page',
@@ -65,11 +40,9 @@ const ErrorPage: React.FC = () => {
   }, []);
 
   if (recovering) {
-    // Reload is in flight — a blank surface beats flashing an error page.
     return <div className="min-h-screen bg-[#0a0a0a]" aria-busy="true" />;
   }
 
-  // Determine error type and customize display
   let status = 500;
   let title = 'Something Went Wrong';
   let message = 'An unexpected error occurred. Please try again.';
@@ -125,7 +98,6 @@ const ErrorPage: React.FC = () => {
         message = error.statusText || error.data || 'An error occurred.';
     }
   } else if (error instanceof Error) {
-    // Network or runtime errors
     const isNetworkOrOffline =
       (typeof navigator !== 'undefined' && !navigator.onLine) ||
       error.message.includes('fetch') ||

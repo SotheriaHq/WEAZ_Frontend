@@ -26,11 +26,6 @@ export interface SearchProductRefineProps {
   readonly onChange: (next: { filters: MarketFilters; sort: MarketSort | null }) => void;
 }
 
-/**
- * Sort, facets and "how we read your search" for product results, from the
- * lexicon search response. Built from the Market toolbar and filter groups so
- * a filter looks and behaves the same in search and in the Market.
- */
 export function SearchProductRefine({ results, state, total, updating, onChange }: SearchProductRefineProps) {
   const panelId = useId();
   const [panelOpen, setPanelOpen] = useState(false);

@@ -6,13 +6,11 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { getActiveBrandId } from '@/lib/brandAccess';
 
-// Step Components
 import StoreSocialStep from '@/components/store/wizard/StoreSocialStep';
 import StorePoliciesStep from '@/components/store/wizard/StorePoliciesStep';
 import StoreHoursStep from '@/components/store/wizard/StoreHoursStep';
 import StoreReviewStep from '@/components/store/wizard/StoreReviewStep';
 
-// API
 import {
   getStoreStatus,
   updateStoreProfile,
@@ -52,9 +50,7 @@ import {
   withoutFreeThreshold,
 } from '@/utils/storePolicyConstraints';
 
-// Initial empty state for the wizard
 const initialData: StoreWizardData = {
-  // Step 1: Basic Info
   name: '',
   slug: '',
   categories: [],
@@ -63,7 +59,6 @@ const initialData: StoreWizardData = {
   logoPreview: null,
   bannerPreview: null,
   
-  // Step 2: Social & Verification
   instagram: '',
   tiktok: '',
   twitter: '',
@@ -71,7 +66,6 @@ const initialData: StoreWizardData = {
   tags: [],
   domainVerificationStatus: 'optional',
   
-  // Step 3: Policies
   shippingRegions: [],
   processingTime: '',
   shippingMethods: [],
@@ -95,23 +89,16 @@ const initialData: StoreWizardData = {
   customOrderLeadTime: '2-4',
   customOrderRushSupported: false,
 
-  // Step 4: Catalog
   products: [],
   collections: [],
   looks: [],
   catalogActiveTab: 'collections',
 
-  // Step 5: Media Review
   mediaItems: [],
   
-  // Step 6: Final Review
   termsAccepted: false,
 };
 
-// Essentials is now collected before this wizard. These are the remaining setup steps.
-// `hours` is REQUIRED — the server counts business hours in store completeness,
-// so publishing fails without it. It sits before `review` so the brand cannot
-// reach the Publish button with hours outstanding.
 type WizardStep =
   | 'social'
   | 'policies'
@@ -133,13 +120,6 @@ const MAX_STORE_CONTACT_EMAIL_LEN = 254;
 const MAX_STORE_SOCIAL_HANDLE_LEN = 60;
 const MAX_STORE_WEBSITE_LEN = 200;
 const MAX_STORE_CATEGORIES = 4;
-// Stays 2 even though `hours` was inserted before `review`. This number is a
-// contract shared with `StoreEssentials` (which writes it) and
-// `resolveStoreSetupDestination` (which requires === 2 to route into this
-// wizard) — bumping it here alone would send finished-essentials brands back to
-// the essentials page. No bump is needed anyway: the old step numbers now
-// resolve to 1→social, 2→policies, 3→hours, so a draft saved at the old
-// "review" resumes on the new required step instead of skipping past it.
 const STORE_SETUP_WIZARD_VERSION = 2;
 
 const sanitizeWizardData = (data: StoreWizardData): StoreWizardData => {
@@ -191,16 +171,11 @@ const restoreWizardStep = (localDraft: Record<string, unknown> | null): WizardSt
   return STEP_ORDER[stepIndex] ?? 'social';
 };
 
-/**
- * Store Creation Wizard
- * Store onboarding flow for brands after Store Essentials is complete.
- */
 const StoreCreationWizard: React.FC = () => {
   const navigate = useNavigate();
   const user = useSelector((state: RootState) => state.user.profile);
   const activeBrandId = getActiveBrandId(user);
   
-  // Current step state
   const [currentStep, setCurrentStep] = useState<WizardStep>('social');
   const [wizardData, setWizardData] = useState<StoreWizardData>(initialData);
   const [hasLiveStore, setHasLiveStore] = useState<boolean>(false);
@@ -208,13 +183,11 @@ const StoreCreationWizard: React.FC = () => {
   const queryClient = useQueryClient();
   const [isLoadingDraft, setIsLoadingDraft] = useState(true);
   
-  // Refs for autosave
   const lastSavedPayloadRef = useRef<string>('');
   const lastSavedPolicyRef = useRef<string>('');
   const saveTimerRef = useRef<number | null>(null);
   const intervalRef = useRef<number | null>(null);
 
-  // --- SAVE TO LOCAL STORAGE (Immediate, on every change) ---
   const saveToLocalStorage = useCallback(() => {
     try {
       const localData = {
@@ -230,14 +203,12 @@ const StoreCreationWizard: React.FC = () => {
     }
   }, [wizardData, currentStep, user?.id]);
 
-  // Save to localStorage immediately when data or step changes
   useEffect(() => {
     if (!isLoadingDraft) {
       saveToLocalStorage();
     }
   }, [wizardData, currentStep, isLoadingDraft, saveToLocalStorage]);
 
-  // --- API SAVE LOGIC (Debounced, for server sync) ---
   const buildSavePayload = useCallback(() => {
     const resolvedTags = wizardData.categories?.length ? wizardData.categories : wizardData.tags;
     const payload: StoreProfileUpdateData = {
@@ -328,13 +299,11 @@ const StoreCreationWizard: React.FC = () => {
     [buildSavePayload, buildPolicyPayload]
   );
 
-  // --- HYDRATION ---
   useEffect(() => {
     let isCancelled = false;
     const hydrateDraft = async () => {
       setIsLoadingDraft(true);
       
-      // Load local draft first
       const localDraft = readStoreProgressLocally<Record<string, unknown>>(
         user?.id,
       );
@@ -347,25 +316,19 @@ const StoreCreationWizard: React.FC = () => {
         delete localDraftForMerge.tags;
       }
 
-      // Start with initial data, then layer local draft on top
       let nextData: StoreWizardData = localDraftForMerge
         ? { ...initialData, ...(localDraftForMerge as Partial<StoreWizardData>) }
         : initialData;
 
-      // 1) Server store status - only override server-synced fields
       try {
         const response = await getStoreStatus({ expectedBrandId: activeBrandId });
         if (!isCancelled) {
-          // Redirect away once the setup FLOW is complete — independent of whether
-          // the store is currently open or paused. Completed brands never re-enter setup.
           setHasLiveStore(Boolean(response?.isSetupComplete));
         }
 
-        // Server data only overrides specific fields (not policies, products, etc.)
         if (response?.profile) {
           nextData = {
             ...nextData, // Keep local draft data for policies, products, collections
-            // Override only server-synced fields
             name: response.profile.name || nextData.name,
             description: response.profile.description || nextData.description,
             tagline: response.profile.tagline || nextData.tagline,
@@ -383,16 +346,13 @@ const StoreCreationWizard: React.FC = () => {
         // Local draft is already applied above
       }
 
-      // 2) Prefill from brand data - only for empty fields
       try {
         const prefill = await getStoreWizardPrefill();
         if (!isCancelled && prefill) {
           nextData = {
             ...nextData,
-            // Canonical identity fields (always from prefill)
             name: prefill.brand.storeName || nextData.name,
             slug: prefill.brand.slug || nextData.slug,
-            // Only fill empty fields
             contactEmail: nextData.contactEmail || prefill.brand.contactEmail || '',
             description: nextData.description || prefill.brand.description || '',
             instagram: nextData.instagram || prefill.brand.instagram || '',
@@ -407,7 +367,6 @@ const StoreCreationWizard: React.FC = () => {
         console.error('Failed to prefill wizard data', error);
       }
 
-      // 2.5) Policy prefill
       try {
         const policy = await getStorePolicies();
         if (!isCancelled && policy) {
@@ -462,7 +421,6 @@ const StoreCreationWizard: React.FC = () => {
         console.error('Failed to load store policies', error);
       }
 
-      // 3) Local fallback from authenticated profile (if API calls failed)
       if (user) {
         const fallbackName =
           (user.brandFullName ?? '').trim() ||
@@ -499,15 +457,12 @@ const StoreCreationWizard: React.FC = () => {
     };
   }, [user, activeBrandId]);
 
-  // Redirect if the brand has already completed store setup — they must never be
-  // shown / routed back into the setup wizard.
   useEffect(() => {
     if (hasLiveStore) {
       navigate('/studio/store', { replace: true });
     }
   }, [hasLiveStore, navigate]);
 
-  // Auto-save: debounce on changes
   useEffect(() => {
     if (isLoadingDraft) return;
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
@@ -519,7 +474,6 @@ const StoreCreationWizard: React.FC = () => {
     };
   }, [wizardData, currentStep, isLoadingDraft, persistProgress]);
 
-  // Periodic auto-save
   useEffect(() => {
     if (intervalRef.current) window.clearInterval(intervalRef.current);
     intervalRef.current = window.setInterval(() => {
@@ -530,7 +484,6 @@ const StoreCreationWizard: React.FC = () => {
     };
   }, [persistProgress]);
 
-  // Save on visibility change
   useEffect(() => {
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
@@ -543,27 +496,10 @@ const StoreCreationWizard: React.FC = () => {
     };
   }, [persistProgress]);
 
-  // --- NAVIGATION ---
   const handleDataChange = useCallback((updates: Partial<StoreWizardData>) => {
     setWizardData(prev => ({ ...prev, ...updates }));
   }, []);
 
-  /**
-   * A step change starts at the top of the new step.
-   *
-   * This used to run inside each handler, next to `setCurrentStep` — that is,
-   * against the OUTGOING step's layout, before the incoming one had mounted.
-   * `behavior: 'smooth'` then animated across a height change as React swapped
-   * the content, and a browser abandons a smooth scroll whose target moves, so
-   * leaving a long step (Policies) dropped you into the middle or bottom of
-   * the next one. An effect runs after the commit, when the new step's height
-   * is real.
-   *
-   * `auto`, not `smooth`: this is a page change, not a scroll within a page.
-   * And `window` is not always the scroller — inside the Studio WebView the
-   * app renders in its own overflow container, where `window.scrollTo` does
-   * nothing at all — so the scrollable ancestors are reset too.
-   */
   const wizardRootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -594,24 +530,17 @@ const StoreCreationWizard: React.FC = () => {
     if (currentIndex > 0) {
       setCurrentStep(STEP_ORDER[currentIndex - 1]);
     } else {
-      // `fromWizard` tells Essentials this is a deliberate step BACKWARDS, so it
-      // does not forward straight here again. Without it, Back from the first
-      // step bounced off Essentials and returned to Social — the start of setup
-      // was unreachable.
       navigate('/studio/store/essentials', { state: { fromWizard: true } });
     }
   }, [currentStep, navigate]);
 
-  // Go to specific step (for edit navigation from review page)
   const goToStep = useCallback((step: WizardStep) => {
     setCurrentStep(step);
   }, []);
 
-  // Final publish handler - publishes store immediately
   const handlePublishStore = useCallback(async () => {
     setSaveState('saving');
     try {
-      // Save any final data
       await persistProgress('publish');
       
       const legalAcceptances = await getRequiredLegalAcceptances(
@@ -619,7 +548,6 @@ const StoreCreationWizard: React.FC = () => {
       );
       await openStore({ legalAcceptances });
 
-      // Reconcile the publishing actor/workspace in the shared setup cache.
       if (user?.id) primeStoreSetupStatusCache(true, user.id, activeBrandId);
       invalidateRequireStoreSetupCache();
       queryClient.setQueryData<StoreStatusResponse | undefined>(
@@ -637,29 +565,12 @@ const StoreCreationWizard: React.FC = () => {
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.store.status() });
 
-      /**
-       * Tell the native shell, which holds a THIRD copy of this answer.
-       *
-       * Everything above fixes the two caches inside this document. The mobile
-       * app runs Studio in a WebView and gates its own nav dock on its own
-       * `useStoreSetupStatus` query — a different process, unreachable from
-       * here by any amount of local cache work. Without this the brand
-       * published successfully, landed on the dashboard, and found every dock
-       * chip still greyed out until they restarted the app.
-       *
-       * No-ops on desktop (`window.ReactNativeWebView` is undefined).
-       */
       postStudioNativeEvent({ type: 'ACTION_COMPLETE', action: 'STORE_SETUP_COMPLETE' });
 
       markStoreOpenPending(user?.id);
       
-      // Clear the localStorage draft since setup is complete
       clearStoreProgressLocally(user?.id);
       
-      // A notice, not a toast: publishing is the single most consequential
-      // action in this flow and it is immediately followed by a navigation, so a
-      // few-second toast on the outgoing page is the easiest thing in the app to
-      // miss. The notice host is global, so it survives the redirect.
       showNotice({
         tone: 'success',
         title: 'Your store is live',
@@ -670,23 +581,15 @@ const StoreCreationWizard: React.FC = () => {
           onSelect: () => navigate('/studio/verification'),
         },
       });
-      // The Studio dashboard, not the public storefront. Finishing setup hands
-      // the brand a workspace to run; `/store/my` showed them the shop as a
-      // buyer sees it, which is not where any of the next actions live.
       navigate('/studio');
     } catch (error) {
       console.error('Failed to publish store', error);
       const missingFields: string[] | undefined =
-        // Common Nest error shape: { message, missingFields }
         (error as any)?.response?.data?.missingFields ??
-        // Wrapped API shape: { data: { missingFields } }
         (error as any)?.response?.data?.data?.missingFields;
 
       if (Array.isArray(missingFields) && missingFields.length > 0) {
         toast.error(`Store setup incomplete: ${missingFields.join(', ')}`);
-        // `businessHours` is fixable inside this wizard. Routing it to the
-        // essentials page — which knows nothing about hours — would drop the
-        // brand somewhere that cannot resolve the error it was just shown.
         if (missingFields.every((field) => field === 'businessHours')) {
           setCurrentStep('hours');
         } else {
@@ -699,7 +602,6 @@ const StoreCreationWizard: React.FC = () => {
     }
   }, [persistProgress, navigate, user, activeBrandId, queryClient]);
 
-  // --- RENDER ---
   return (
     <div ref={wizardRootRef} className="transition-colors">
       {/* Numbered across BOTH setup pages — see StoreSetupProgress. */}

@@ -35,19 +35,9 @@ import { hasActiveBrandMembership } from '@/lib/brandAccess';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { ChargeCurrencyNotice } from '@/currency/PriceEstimate';
 
-/**
- * Lazy so the checkout tree (payment flow, card fields, APIs) stays out of the
- * landing-page chunk graph — CartDrawer mounts globally on every page.
- */
 const CheckoutPage = lazy(() => import('@/pages/checkout/CheckoutPage'));
 
-/*
-  No promo code notice here either — see `CheckoutPage`. A banner explaining
-  that a feature does not exist is still that feature taking up space, and this
-  drawer has less of it than anywhere else in the product.
-*/
 
-// Small component to handle signed URL resolution for cart thumbnails
 const CartItemThumbnail: React.FC<{ src: string; alt: string }> = ({ src, alt }) => {
   const { url, loading } = useSignedFileUrl(undefined, src);
   if (loading) {
@@ -65,19 +55,6 @@ const CartItemThumbnail: React.FC<{ src: string; alt: string }> = ({ src, alt })
   );
 };
 
-/**
- * CartDrawer Component
- * 
- * A slide-in drawer displaying the shopping bag with:
- * - Product list with quantity controls
- * - Order summary, totalled by the server
- * - Checkout CTA with payment methods
- *
- * No promo codes and no discounts: neither has ever existed here, and the list
- * above claimed both long after the input was removed.
- * 
- * Design: Glassmorphism with gradient blur backdrop
- */
 const CartDrawer: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -237,7 +214,6 @@ const CartDrawer: React.FC = () => {
       }
 
       if (!isBrandUser) {
-        // Buyer fallback should stay on the custom table, not default to standard orders.
         return '/profile?tab=orders&kind=custom';
       }
 
@@ -267,7 +243,6 @@ const CartDrawer: React.FC = () => {
 
   if (!isOpen) return null;
 
-  // Show auth prompt for unauthenticated users
   if (!isAuthenticated) {
     return (
       <AuthRequiredPrompt

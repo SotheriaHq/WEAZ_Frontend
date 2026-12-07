@@ -9,11 +9,6 @@ export interface MarketNoticeProps {
   tone?: 'info' | 'warning';
 }
 
-/**
- * A one-line notice above a list ("Updated", "Prices updated", offline,
- * couldn't refresh). It sits in a polite live region placed by the caller, so
- * screen readers hear it once without losing their place.
- */
 export function MarketNotice({ emoji, children, actionLabel, onAction, onDismiss, tone = 'info' }: MarketNoticeProps) {
   return (
     <div

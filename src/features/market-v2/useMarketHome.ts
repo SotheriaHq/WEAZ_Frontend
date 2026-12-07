@@ -20,15 +20,9 @@ const identityPage = (page: MarketV2ListPage) => page;
 export const MARKET_PAGE_STALE_TIME_MS = 3 * 60 * 1000;
 const PAGE_STALE_TIME_MS = MARKET_PAGE_STALE_TIME_MS;
 
-/**
- * Viewer scope for cached Market responses. The server applies the viewer's
- * hidden items, so a response must never be served to a different account.
- */
 export function useMarketViewerScope(): { viewer: string; ready: boolean } {
   const userId = useSelector((state: RootState) => state.user.profile?.id ?? null);
   const { loading } = useAuth();
-  // While a stored session is being restored the request would go out as a
-  // guest; wait for it so the first request is the right one.
   return { viewer: userId ?? 'guest', ready: !loading };
 }
 
@@ -42,10 +36,6 @@ export interface MarketHome {
   readonly catalog: MarketPagedList<MarketV2ListPage>;
 }
 
-/**
- * The composed Market home: exactly two requests, in parallel —
- * `/market/page` (sections) and `/market/catalog?includeFacets=1`.
- */
 export function useMarketHome({
   filters,
   sort,
@@ -56,7 +46,6 @@ export function useMarketHome({
   anonymousSessionId: string | null;
 }): MarketHome {
   const { viewer, ready } = useMarketViewerScope();
-  // No fallback to the retained Market: errors show the page's retry states.
   const enabled = ready;
   const filtersKey = marketFiltersKey(filters);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- filtersKey is the identity of filters
@@ -102,8 +91,6 @@ export function useMarketHome({
     setBaseline({ viewer, options: catalog.facets.categories, resolved: true });
   }, [catalog.facets, filtersKey, viewer]);
 
-  // If the shopper landed directly on a filtered URL, fetch unfiltered facets
-  // once so the category list remains complete and stable across filter edits.
   const baselineFacetsQuery = useQuery({
     queryKey: queryKeys.market.v2CatalogFacets({ filters: '', viewer, anonymous }),
     queryFn: ({ signal }) =>

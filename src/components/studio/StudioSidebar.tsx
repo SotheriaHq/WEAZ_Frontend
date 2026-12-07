@@ -30,45 +30,16 @@ const ALL_ITEMS = [
   { key: 'finance', label: 'Finance', path: '/studio?tab=finance', iconDef: financeIconDef, requiresSetup: true },
 ];
 
-/**
- * Dock order, lowest-frequency last.
- *
- * `ALL_ITEMS` drives two very different surfaces: a 220px vertical `<aside>`
- * with room for nine labelled rows, and the island dock — a single phone-width
- * strip. The dock used to WITHHOLD Reviews and Staff outright, because a strip
- * that cannot fit nine chips was going to hide something and those two are the
- * least reached-for one-handed. Withholding is no longer the only option: the
- * island measures its row and folds whatever does not fit into a More sheet,
- * so the answer is to rank rather than to drop. The brand keeps every section
- * on a phone; the ones they open from a desk are simply one tap further in.
- */
 const DOCK_LAST_ITEM_KEYS = ['reviews', 'staff'];
 
 export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const storeSetupComplete = useStoreSetupStatus();
-  /**
-   * Being ON a setup route is proof that setup is unfinished, and it needs no
-   * network to know it.
-   *
-   * `useStoreSetupStatus` is the right general signal but it cannot lock
-   * anything while it is undecided: it returns `null` in flight and `true` on
-   * error (deliberately — a failed /store/status must never strand a live
-   * store). Both leave `=== false` unmet, so during the exact window a brand
-   * is working through setup on a slow or flaky connection, every nav item
-   * stayed clickable and they could wander out of the flow into sections that
-   * have nothing to show yet.
-   *
-   * The route removes that window. `RequireStoreSetup` would only bounce them
-   * back anyway; this stops the trip being offered.
-   */
   const isOnSetupRoute = location.pathname.startsWith('/studio/store/setup')
     || location.pathname.startsWith('/studio/store/essentials');
   const isSetupLocked = storeSetupComplete === false || isOnSetupRoute;
   const groups = [{ title: 'Studio', items: ALL_ITEMS }];
-  // Shared with the main SideBar so both badges move together — and so the
-  // count also DROPS on `message.read`, which the local copy never listened for.
   const { unreadCount: unreadMessages } = useMessagingUnreadCount();
 
   const handleSelect = (key: string, path: string, options?: { replace?: boolean }) => {
@@ -76,7 +47,6 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
     navigate(path, options);
   };
 
-  // Dock order. The aside above still renders `groups` in its own order.
   const flatItems = groups
     .flatMap((group) => group.items)
     .slice()
@@ -157,8 +127,6 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
         })}
         onSelect={(item) => {
           if (item.disabled) return;
-          // Dock tab switches replace history — phone/tablet back should exit
-          // quickly, not replay every tab hop.
           handleSelect(item.key, item.path, { replace: true });
         }}
       />

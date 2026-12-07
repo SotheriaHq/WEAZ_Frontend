@@ -99,7 +99,6 @@ const StudioCustomOrderCard: React.FC<{
 }> = ({ order, summary, onOpenOrder, onOpenMessages }) => {
   const unreadCount = Number(summary?.unreadCount ?? 0);
 
-  // Read-only admin notice (reminder/dispute) the brand hasn't opened yet.
   const hasAdminNotice = Boolean(order.hasUnreadAdminNotice);
 
   return (
@@ -239,8 +238,6 @@ type CustomOrdersData = {
 const CustomOrdersPage: React.FC = () => {
   const navigate = useNavigate();
   const profile = useSelector((state: RootState) => state.user.profile);
-  // The whole row, not just its id: the drawer pins a reference card naming the
-  // piece, and the queue already holds the title, cover and status it needs.
   const [chatTarget, setChatTarget] = useState<CustomOrderListItem | null>(null);
   const [params, setParams] = useSearchParams();
   const statusFilter = params.get('customFilter') ?? '';
@@ -253,8 +250,6 @@ const CustomOrdersPage: React.FC = () => {
   const setSearchQuery = (value: string) => updateParam('customQ', value);
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
-  // Cache-first: a previously loaded queue paints instantly and revalidates in
-  // the background; each (status, search) combination is cached under its own key.
   const customOrdersQuery = useCachedQuery<CustomOrdersData>({
     key: queryKeys.customOrders.brandQueue({ status: statusFilter, search: deferredSearchQuery, page, sort }),
     fetcher: async () => {

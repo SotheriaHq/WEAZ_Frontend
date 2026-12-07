@@ -88,7 +88,6 @@ const SettingsPage: React.FC = () => {
     }
   }, [user, reset]);
 
-  // Load countries once (same LocationService as EditProfileModal)
   useEffect(() => {
     let cancelled = false;
     setLoadingLocations(true);
@@ -102,7 +101,6 @@ const SettingsPage: React.FC = () => {
     };
   }, []);
 
-  // Cascade: states when country changes
   useEffect(() => {
     let cancelled = false;
     if (!selectedCountry) {
@@ -120,7 +118,6 @@ const SettingsPage: React.FC = () => {
     };
   }, [selectedCountry]);
 
-  // Cascade: cities / LGAs when state changes
   useEffect(() => {
     let cancelled = false;
     if (!selectedCountry || !selectedState) {

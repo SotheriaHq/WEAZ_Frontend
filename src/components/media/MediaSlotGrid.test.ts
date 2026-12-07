@@ -42,8 +42,6 @@ describe('buildMediaSlotMap', () => {
   });
 
   it('spills a duplicate slot to the next free one instead of dropping it', () => {
-    // Two items both claiming FRONT would collide in a Map — the second would
-    // overwrite the first, and one image would simply disappear from the grid.
     const map = buildMediaSlotMap([item('a', 'FRONT'), item('b', 'FRONT'), item('c', 'FRONT')]);
 
     expect(map.size).toBe(3);
@@ -52,8 +50,6 @@ describe('buildMediaSlotMap', () => {
   });
 
   it('relocates a slot the grid does not render', () => {
-    // INSPIRATION and OTHER exist in the model but sit past the six rendered
-    // tiles; an item tagged with one still has to appear somewhere.
     const map = buildMediaSlotMap([item('a', 'INSPIRATION')]);
 
     expect(map.size).toBe(1);

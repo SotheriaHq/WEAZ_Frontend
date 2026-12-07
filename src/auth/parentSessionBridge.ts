@@ -1,7 +1,5 @@
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 
-/** A bridge acknowledgement is only a retry hint. The API rechecks the parent
- * and child; no credential, MFA proof or access grant crosses this bridge. */
 export function requestPhoneSessionVerification(parentSessionId: string, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!window.ReactNativeWebView) { reject(new Error('Open ARU on the flagged phone, verify its session, then retry here.')); return; }

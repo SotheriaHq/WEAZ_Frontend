@@ -4,10 +4,6 @@ import { productApi } from '@/api/ProductApi';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import MediaRenderer from '@/components/media/MediaRenderer';
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// RESTORE DELETED PRODUCT MODAL
-// Guides users through restoring a soft-deleted product (30-day grace period)
-// ═══════════════════════════════════════════════════════════════════════════════
 
 interface RestoreDeletedProductModalProps {
   isOpen: boolean;

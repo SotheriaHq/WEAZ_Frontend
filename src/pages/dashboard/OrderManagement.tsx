@@ -63,12 +63,6 @@ const EMPTY_SUMMARY: OrdersSummary = {
   returnedCount: 0,
 };
 
-/**
- * `shortLabel` is what a phone shows, so six tabs fit one row without scrolling.
- *
- * Only the labels that cannot be shrunk by type size alone are abbreviated -
- * the rest are already short enough at the phone type scale.
- */
 const STATUS_TABS = [
   { label: 'All Orders', shortLabel: 'All', value: '' },
   { label: 'Pending', shortLabel: 'Pending', value: 'PENDING' },
@@ -227,8 +221,6 @@ const buildCsv = (orders: OrderRecord[]) => {
     ];
   });
 
-  // Customer and item names are typed by other people: toCsv neutralises
-  // cells a spreadsheet would run as formulas.
   return toCsv([
     ['order_id', 'customer_name', 'customer_email', 'status', 'payment_status', 'total_amount', 'currency', 'primary_item', 'item_details', 'fit_type', 'created_at'],
     ...rows,
@@ -252,42 +244,12 @@ const OrderManagement: React.FC = () => {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [summaryByOrderId, setSummaryByOrderId] = useState<Record<string, ThreadSummaryByContextItem['summary']>>({});
   const [summary, setSummary] = useState<OrdersSummary>(EMPTY_SUMMARY);
-  /**
-   * Status and page are DERIVED from the URL. They are not state.
-   *
-   * They used to be `useState` mirrored to `searchParams` by two effects — one
-   * copying URL→state, the other state→URL — with both listing `searchParams`
-   * AND the state in their dependencies. Each effect's write re-ran the other,
-   * and because each read the other's value from its own render closure, they
-   * could settle into a stable two-cycle instead of converging: state says
-   * SHIPPED, effect B writes SHIPPED to the URL; effect A then reads RETURNED
-   * (the value it had just been asked to apply) and writes it back to state;
-   * round and round.
-   *
-   * That is the loop in the device logs — an endless alternation of
-   * `status=RETURNED` / `status=SHIPPED` ROUTE_CHANGED messages. Inside the
-   * native WebView each of those is a `replace()`, so it also flooded the
-   * bridge, forced repeated reloads (the duplicated READY messages), defeated
-   * the warm-session shortcut in `webview.tsx` — which is why EVERY Studio
-   * screen went back to a cold handoff and a full page load — and eventually
-   * got the handoff endpoint to answer 401, which is what bounced the brand
-   * back to Orders on its own.
-   *
-   * With one owner there is nothing to synchronise and no cycle to enter.
-   */
   const statusFilter = searchParams.get('status') || '';
   const page = (() => {
     const parsed = Number(searchParams.get('page') || 1);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
   })();
 
-  /**
-   * Writes the URL, and is the only way status/page change.
-   *
-   * `replace` so filtering does not build a back-stack of every tab the brand
-   * tried, and the equality check means a no-op selection writes nothing —
-   * which matters most in the WebView, where every write is a bridge message.
-   */
   const updateOrderParams = useCallback(
     (changes: { status?: string; page?: number; q?: string }) => {
       setSearchParams(
@@ -315,11 +277,6 @@ const OrderManagement: React.FC = () => {
     [setSearchParams],
   );
 
-  /*
-   * Kept callable with an updater fn, because the pagination buttons use that
-   * form. The current page is read from the URL inside the setter rather than
-   * captured, so a stale render cannot send the pager backwards.
-   */
   const setPage = useCallback(
     (value: number | ((current: number) => number)) => {
       setSearchParams(
@@ -351,13 +308,6 @@ const OrderManagement: React.FC = () => {
   const [selectedOrder, setSelectedOrder] = useState<{ id: string } | null>(null);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [chatOrder, setChatOrder] = useState<{ id: string; customerName?: string } | null>(null);
-  /*
-     * Seeded from the warm cache so a revisit paints immediately.
-     *
-     * Starting at `null` and filling it in from an effect meant the data query
-     * below was disabled for the first render of EVERY visit, so the screen
-     * showed a skeleton before it was allowed to read the cache it already had.
-     */
   const [brandId, setBrandId] = useState<string | null>(
     () => getCachedStoreStatus()?.brandId ?? null,
   );
@@ -389,9 +339,6 @@ const OrderManagement: React.FC = () => {
     };
   }, []);
 
-  // Cache-first orders list: revisiting the Orders tab paints instantly from
-  // the shared query cache (skeleton only on true first load / new filters).
-  // Search stays debounced by keying the query on the debounced value.
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const ordersQueryEnabled = Boolean(brandId);
   const {
@@ -464,20 +411,7 @@ const OrderManagement: React.FC = () => {
     setChatOrder({ id: preselectedOrderId });
   }, [preselectedOrderId, shouldOpenChat]);
 
-  /*
-   * The two effects that used to live here — URL→state and state→URL — are
-   * gone. Status and page read straight from `searchParams` (see above), and
-   * the search box syncs ONE WAY below.
-   */
 
-  /**
-   * The search box keeps local state so typing stays responsive, and pushes to
-   * the URL only after the debounce settles.
-   *
-   * One direction only. Reading the URL back into the box is what turned the
-   * search field into a third participant in the same loop, and it buys
-   * nothing: the box is already showing what the user typed.
-   */
   useEffect(() => {
     if ((searchParams.get('q') || '') === debouncedSearchQuery.trim()) return;
     updateOrderParams({ q: debouncedSearchQuery, page: 1 });
@@ -575,7 +509,6 @@ const OrderManagement: React.FC = () => {
   };
 
   const handleStatusChipClick = (value: string) => {
-    // Selecting the tab you are already on must not write anything.
     if (value === statusFilter && page === 1) return;
     updateOrderParams({ status: value, page: 1 });
   };
@@ -586,16 +519,6 @@ const OrderManagement: React.FC = () => {
     setSortBy(SORT_OPTIONS[nextIndex].value);
   };
 
-  /*
-    What the chat is about, read back out of the list the chat was opened from.
-
-    A standard order has no `source` the way a custom order does, so the drawer
-    cannot name itself here — the loaded row is the only thing that knows what
-    was bought. Looked up rather than carried in `chatOrder` so the deep-link
-    path (`?openChat=`, which knows an id and nothing else) gets the same card
-    as a tap on the list. An order outside the loaded page yields no reference
-    and the drawer simply renders without one.
-  */
   const chatOrderRecord = chatOrder
     ? sortedOrders.find((order) => order.id === chatOrder.id) ?? null
     : null;
@@ -730,8 +653,6 @@ const OrderManagement: React.FC = () => {
             className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             value={searchQuery}
             onChange={(event) => {
-              // Page reset rides with the debounced URL write above, so a
-              // keystroke does not touch the URL (or the WebView bridge).
               setSearchQuery(event.target.value);
             }}
           />

@@ -79,14 +79,11 @@ interface UserProfile {
     updatedAt?: string;
   } | null;
   bannerImage?: string;
-  /** Street address only — the administrative levels are their own fields. */
   address?: string;
   country?: string;
   state?: string;
-  /** Same administrative level Nigeria calls a Local Government Area. */
   city?: string;
   profileVisibility: 'UNLOCKED' | 'LOCKED';
-  /** Server-composed "City, State, Country". Display only, never edited. */
   location?: string;
   profilePhotoUpdatedAt?: string | null;
   profilePhotoViewState?: ProfilePhotoViewState | null;
@@ -144,32 +141,7 @@ const describeAlphaFit = (value?: string | null): string | null => {
   return labels[normalized] ? `${labels[normalized]} (${normalized})` : normalized;
 };
 
-/*
- * `FITTING_CANONICAL_SLOTS`, `stripGenderPrefix`, `measurementKeyRank`,
- * `dedupeMeasurementEntries` and `FittingsChipCloud` lived here and are gone.
- *
- * All five existed to render the shopper's raw saved measurements on their
- * own profile — de-duplicated, because the API stores each point under up to
- * three keys. The profile no longer shows measurement values at any width:
- * it shows the computed size, and the size-and-fit surface owns the numbers
- * behind it, their duplicates and every way to correct one. Native lost the
- * equivalent pair (`FittingsChips`, `FittingsSummaryCard`) in the same pass.
- */
 
-/**
- * The chart(s) a display family actually computes against.
- *
- * This returns a LIST, and that is the whole point. It used to return one
- * region and map Nigeria and BOTH hybrids onto `NG_WEST_AFRICA`, so three of
- * the four tabs on this widget issued the identical request and printed the
- * identical number. Switching between them looked broken because it was: there
- * was nothing to switch to.
- *
- * A hybrid is not a third chart, it is two charts read side by side — that is
- * what the word means on the custom-order side, where a hybrid quote is priced
- * off one grade and labelled off another. So it resolves to both of its parts
- * and the widget shows both answers.
- */
 const sizeFitRegionsForDisplayChart = (
   family: CustomOrderChartFamily,
 ): SizingRegion[] => {
@@ -190,7 +162,6 @@ const sizeFitRegionsForDisplayChart = (
   }
 };
 
-/** Short region tag used only when a hybrid has to show two answers at once. */
 const REGION_SHORT_LABEL: Record<SizingRegion, string> = {
   UK: 'UK',
   US: 'US',
@@ -265,14 +236,8 @@ export const EndUserProfile: React.FC = () => {
         : queryKeys.user.publicProfile(profileId),
     ),
   );
-  // The Redux auth profile is already verified for this open browser session.
-  // Use it as an in-memory fallback while the fuller profile query revalidates;
-  // replacing it with a page skeleton on each route return is a visible cache
-  // failure even when React Query has the requested data.
   const initialProfile = cachedProfile ?? (isOwner ? normalizeProfile(currentUser) : null);
   const [profile, setProfile] = useState<UserProfile | null>(() => initialProfile);
-  // A true first visit still has a skeleton. The distinction is whether there
-  // is known data to paint, not whether auth has supplied an id this render.
   const [loading, setLoading] = useState(() => !initialProfile);
   const [error, setError] = useState<string | null>(null);
   const [isQuickEditOpen, setIsQuickEditOpen] = useState(false);
@@ -288,39 +253,15 @@ export const EndUserProfile: React.FC = () => {
   const [computedSize, setComputedSize] = useState<string | null>(null);
   const [computedAlphaSize, setComputedAlphaSize] = useState<string | null>(null);
   const [computedMissingBaseline, setComputedMissingBaseline] = useState<string[]>([]);
-  /**
-   * Why there is no size, when it is not the shopper's fault.
-   *
-   * The widget had exactly two states: a size, or "Add <fields> to see your
-   * size". When the backend answers with every measurement present but no
-   * result — no approved sizing chart exists for the region, which is a data
-   * problem on the server, not something the shopper can act on — both were
-   * wrong, so it rendered a bare em dash and explained nothing. The response
-   * carries a `warnings` array saying precisely this; it was being discarded.
-   */
   const [computedWarning, setComputedWarning] = useState<string | null>(null);
   const [computedCategorySizes, setComputedCategorySizes] = useState<
     Array<{ key: string; label: string; size: string }>
   >([]);
-  /**
-   * The one size the profile shows.
-   *
-   * Read once on mount rather than subscribed to: on web the size-and-fit
-   * surface is a modal over this page, so the profile re-renders when it closes
-   * and picks up any change then. Falls back to the first computable category,
-   * which is what stops a stale preference blanking the profile.
-   */
   const preferredSizeCategory = useMemo(() => readProfileSizeCategory(), []);
   const displayCategorySize = useMemo(() => {
     const resolved = resolveDisplayCategory(preferredSizeCategory, computedCategorySizes);
     return computedCategorySizes.find((entry) => entry.key === resolved) ?? null;
   }, [computedCategorySizes, preferredSizeCategory]);
-  /*
-    Measurements the server would not size against. Distinct from
-    `computedMissingBaseline`, which is what was never entered — telling someone
-    to "add Chest" when the chest field already holds 45 sends them to a field
-    that looks filled in and reads as the app being broken.
-  */
   const [computedMeasurementProblems, setComputedMeasurementProblems] = useState<
     MeasurementProblem[]
   >([]);
@@ -328,39 +269,9 @@ export const EndUserProfile: React.FC = () => {
   const [chartSaving, setChartSaving] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
-  /**
-   * The just-uploaded blob, held under the incoming remote image.
-   *
-   * On success the preview used to be revoked immediately and the avatar
-   * switched to the new file id — which starts resolving a signed URL from
-   * scratch. For the whole of that round trip there was nothing to paint, so
-   * the photo the shopper had just watched upload blinked out and the initials
-   * came back. Keeping the blob underneath until the real image reports it has
-   * painted makes the handover a crossfade with nothing missing in between.
-   */
   const [avatarSettlingUrl, setAvatarSettlingUrl] = useState<string | null>(null);
   const [avatarActionsOpen, setAvatarActionsOpen] = useState(false);
-  /**
-   * Which way the avatar menu opens.
-   *
-   * It was hard-coded to `top-full` — always downward. The trigger sits at the
-   * BOTTOM-RIGHT of the avatar, so on a phone, or any short viewport, the menu
-   * opened straight off the bottom of the screen with no way to reach "Remove
-   * photo". Measured on open, because whether there is room depends on scroll
-   * position, not on breakpoint.
-   */
   const [avatarMenuDirection, setAvatarMenuDirection] = useState<'down' | 'up'>('down');
-  /**
-   * Which edge the avatar menu is anchored to.
-   *
-   * Same defect as the vertical one, on the other axis and never fixed. The
-   * trigger sits at the bottom-RIGHT of the avatar, and the avatar is the
-   * left-most thing in the profile header — so a menu anchored `right-0` grows
-   * 11rem LEFTWARD from a point about 5rem in, and on a phone that is off the
-   * left edge of the viewport. Measured on open for the same reason the
-   * vertical direction is: it depends on where the trigger actually is, not on
-   * a breakpoint.
-   */
   const [avatarMenuAlign, setAvatarMenuAlign] = useState<'right' | 'left'>('right');
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
@@ -377,10 +288,6 @@ export const EndUserProfile: React.FC = () => {
     () => sizeFitRegionsForDisplayChart(displayChartFamily),
     [displayChartFamily],
   );
-  /*
-    Joined, because effect deps compare by identity and a fresh array every
-    render would re-run the fetch on every render.
-  */
   const computedSizingRegionsKey = computedSizingRegions.join(',');
   const tabParam = searchParams.get('tab');
   const derivedTab = (() => {
@@ -390,24 +297,11 @@ export const EndUserProfile: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>(derivedTab);
   const [ordersSelection, setOrdersSelection] = useState<OrdersPanelSelection | null>(null);
 
-  // Keep activeTab in sync when URL changes (e.g. browser back/forward)
   useEffect(() => {
     setActiveTab(derivedTab);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabParam]);
 
-  /*
-    `?tab=fits` opens the fittings sheet, not just this page.
-
-    The "update your custom size/fits profile" reminder used to link at
-    `/profile`, which left its subject one more tap away and gave no sign of
-    which tap. `fits` is not a tab in the strip — `derivedTab` ignores it and
-    falls through to the default — so this is the only thing it does.
-
-    Deps are the param and ownership alone: ownership resolves after the
-    profile loads, so the sheet opens once the answer is known, and closing it
-    cannot reopen it while the URL stays put.
-  */
   useEffect(() => {
     if (tabParam === 'fits' && isOwner) setIsSizeFitOpen(true);
   }, [tabParam, isOwner]);
@@ -441,8 +335,6 @@ export const EndUserProfile: React.FC = () => {
         const authProfileFallback = normalizeProfile(currentUser);
         if (mounted && (cachedOwnerProfile || authProfileFallback)) {
           setProfile(cachedOwnerProfile ?? authProfileFallback);
-          // A known profile remains on screen while this request refreshes in
-          // the background. `loading` is reserved for a genuine cold visit.
           setLoading(false);
           setError(null);
         }
@@ -554,14 +446,6 @@ export const EndUserProfile: React.FC = () => {
     const regions = computedSizingRegionsKey.split(',') as SizingRegion[];
     setChartLoading(true);
     try {
-      /*
-        One request per chart in the selection, in parallel.
-
-        Each region is its own query key, so a chart already looked at this
-        session resolves from cache and the swap is instant — which is half of
-        why the widget no longer jumps when you change tabs. The other half is
-        that the previous number stays on screen until this resolves.
-      */
       const results = await Promise.all(
         regions.map((region) =>
           fetchMyComputedSizeFitQuery(queryClient, currentUser.id, region, {
@@ -577,12 +461,6 @@ export const EndUserProfile: React.FC = () => {
       }));
       const answered = perRegion.filter((entry) => Boolean(entry.label));
 
-      /*
-        A single chart prints its size bare. A hybrid prints both of its parts
-        tagged, because "UK 12" and "NG 14" are different answers to different
-        questions and collapsing them to one number would be a guess. When both
-        parts agree there is only one answer to give, so the tags are dropped.
-      */
       const distinctLabels = Array.from(new Set(answered.map((entry) => entry.label)));
       const nextComputedSize =
         answered.length === 0
@@ -597,17 +475,10 @@ export const EndUserProfile: React.FC = () => {
       setComputedCategorySizes(
         resolveCategorySizeChips(answered[0]?.computed ?? perRegion[0]?.computed),
       );
-      // The alpha band (S/M/L) is a property of the body, not of the labelling
-      // system, so it is read from the first chart that produced one.
       setComputedAlphaSize(extractAlphaSizeFromLabel(answered[0]?.label ?? null));
       setComputedMissingBaseline(
         perRegion[0]?.computed?.missingBaselineMeasurements ?? [],
       );
-      /*
-        The audit is per-measurement, so every region reports the same problems.
-        Deduped by key rather than concatenated, or a two-chart hybrid tells the
-        shopper about the same bad chest twice.
-      */
       setComputedMeasurementProblems(
         Array.from(
           new Map(
@@ -617,16 +488,6 @@ export const EndUserProfile: React.FC = () => {
           ).values(),
         ),
       );
-      /*
-        Warnings live per category, not on the envelope — the profile response
-        aggregates `categoryBreakdown`, and each entry carries its own
-        `warnings[]`. "No approved sizing chart is available" arrives there.
-
-        Only surfaced when NO chart in the selection produced a size. On a
-        hybrid where one half answered, the shopper has their size; reporting
-        that the other half has no chart is an internal detail that reads as a
-        failure.
-      */
       setComputedWarning(
         nextComputedSize
           ? null
@@ -691,21 +552,6 @@ export const EndUserProfile: React.FC = () => {
     setActiveTab((prev) => (availableTabs.includes(prev) ? prev : availableTabs[0]));
   }, [availableTabs]);
 
-  /**
-   * The live object URL, owned by a ref — NOT by an effect's dependency list.
-   *
-   * This cleanup used to list `[avatarPreviewUrl, avatarSettlingUrl]` and revoke
-   * both on every change. React runs an effect's cleanup with the PREVIOUS
-   * render's values, so the moment the upload handed the blob from
-   * `avatarPreviewUrl` to `avatarSettlingUrl` — two setStates in one commit —
-   * the cleanup fired holding the old `avatarPreviewUrl` and revoked the exact
-   * URL that had just been handed over. Both <img> tags pointing at it died
-   * instantly: the two `blob:… (failed) net::ERR` rows in the network panel.
-   *
-   * A ref has no dependency list, so a handover cannot trigger a revoke. The URL
-   * is released in exactly three places, all deliberate: replacing it with a new
-   * upload, the settle callback, and unmount.
-   */
   const avatarBlobRef = useRef<string | null>(null);
 
   const releaseAvatarBlob = useCallback(() => {
@@ -716,8 +562,6 @@ export const EndUserProfile: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    // Unmount only. Empty deps is the point: nothing about a state change should
-    // invalidate a blob that is still on screen.
     return () => {
       if (avatarBlobRef.current) {
         URL.revokeObjectURL(avatarBlobRef.current);
@@ -726,13 +570,6 @@ export const EndUserProfile: React.FC = () => {
     };
   }, []);
 
-  /**
-   * Safety net for the crossfade.
-   *
-   * The blob underlay is cleared when the remote image reports it painted. If
-   * that never happens — the signed URL 403s, the network dies — this stops the
-   * overlay outliving the upload and masking the real state of the avatar.
-   */
   useEffect(() => {
     if (!avatarSettlingUrl) return;
     const timer = setTimeout(() => {
@@ -781,12 +618,6 @@ export const EndUserProfile: React.FC = () => {
           firstName: values.firstName,
           lastName: values.lastName,
           username: profile.username,
-          /*
-            Empty STRING, not `undefined`. The server reads `undefined` as
-            "leave it alone", so `|| undefined` — which is what this sent —
-            made the location fields write-once: a shopper who cleared their
-            address saved successfully and watched the old value come back.
-          */
           address: values.address,
           country: values.country,
           state: values.state,
@@ -806,13 +637,6 @@ export const EndUserProfile: React.FC = () => {
                 country: String(updatedUser?.country ?? values.country ?? ''),
                 state: String(updatedUser?.state ?? values.state ?? ''),
                 city: String(updatedUser?.city ?? values.city ?? ''),
-                /*
-                  `location` is the server's composed "City, State, Country"
-                  display line — not the street address, which this used to
-                  echo into it. Compose the same way locally so the header
-                  updates without a refetch, and fall back to what the server
-                  actually returned.
-                */
                 location: String(
                   updatedUser?.location ??
                     [values.city, values.state, values.country]
@@ -841,19 +665,6 @@ export const EndUserProfile: React.FC = () => {
     [dispatch, isOwner, profile, queryClient],
   );
 
-  /**
-   * One save for the Custom Size/Fits dialog.
-   *
-   * Measurements and permissions are still two endpoints — that is the API's
-   * shape, not a choice this screen gets to make — but they are now one user
-   * action, one spinner and one toast. They run in series rather than
-   * `Promise.all` because both write the same `UserSizeFitProfile` row and
-   * `requireUpdateEveryDays` belongs to both payloads; concurrent writes would
-   * race for it.
-   *
-   * `updateProfile` returns the whole profile and `updateSettings` a partial,
-   * so the settings response is layered on top.
-   */
   const handleSaveSizeFit = useCallback(
     async (payload: {
       measurements: Record<string, unknown>;
@@ -968,7 +779,6 @@ export const EndUserProfile: React.FC = () => {
 
     const decide = () => {
       const rect = anchor.getBoundingClientRect();
-      // Menu height plus the 8px offset and a little breathing room.
       const NEEDED_BELOW = 132;
       const spaceBelow = window.innerHeight - rect.bottom;
       const spaceAbove = rect.top;
@@ -976,10 +786,6 @@ export const EndUserProfile: React.FC = () => {
         spaceBelow < NEEDED_BELOW && spaceAbove > spaceBelow ? 'up' : 'down',
       );
 
-      // `w-44` = 11rem = 176px. Right-aligned, the menu occupies
-      // [rect.right - MENU_WIDTH, rect.right]; flip to left-aligned the moment
-      // that start point would leave the viewport, with a gutter so it never
-      // sits flush against the edge either.
       const MENU_WIDTH = 176;
       const EDGE_GUTTER = 12;
       setAvatarMenuAlign(
@@ -1014,7 +820,6 @@ export const EndUserProfile: React.FC = () => {
         return;
       }
 
-      // Replacing a preview is one of the three deliberate release points.
       releaseAvatarBlob();
       const nextPreviewUrl = URL.createObjectURL(file);
       avatarBlobRef.current = nextPreviewUrl;
@@ -1101,14 +906,6 @@ export const EndUserProfile: React.FC = () => {
             : null,
         }));
 
-        /*
-          Stop DRIVING the avatar with the blob, but keep it painted.
-
-          Clearing `avatarPreviewUrl` is what lets `avatar` resolve to the new
-          file id; moving the same object URL into `avatarSettlingUrl` keeps it
-          on screen underneath while that resolves. It is revoked in
-          `handleAvatarSettled` once the remote image has painted.
-        */
         setAvatarPreviewUrl(null);
         setAvatarSettlingUrl(nextPreviewUrl);
         toast.success('Profile image updated.');

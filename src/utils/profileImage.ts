@@ -28,10 +28,6 @@ export type BannerImageSource = {
   bannerImageMeta?: ProfileImageFile | null;
 };
 
-/**
- * Canonical resolver for user/brand avatars across the app.
- * Keep all profile-image precedence in one place to avoid drift.
- */
 export function resolveProfileImageSource(input?: ProfileImageSource | null): ResolvedProfileImage {
   if (!input) {
     return { src: null, fileId: null };

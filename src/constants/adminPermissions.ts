@@ -1,41 +1,10 @@
-/**
- * The web-side catalogue of admin permissions.
- *
- * The backend's `admin/constants/permissions.ts` is the authority — it is what
- * the guards actually read. This file exists for the one thing the backend has
- * no reason to carry: the human wording an operator sees when granting a
- * capability. "taxonomy.suggestions.moderate" tells a SuperAdmin nothing about
- * what they are handing over.
- *
- * It is ALSO the single web-side list of codes. There were previously two
- * partial copies — the alias map in `useAdminPermissions` and a hand-written
- * array in `AccountManageModal` — and the array had drifted to 47 of the 55
- * real codes. The eight it omitted (`dashboard.read`, both `contentReview.*`,
- * both `alerts.*`, both `payments.*`, `admin.email_change`) were not grantable
- * through the UI at all, which left the Content Management and Monitoring
- * consoles permanently unreachable for every non-SuperAdmin, with nothing on
- * screen to explain why.
- *
- * `src/__tests__/adminPermissionCatalogue.test.ts` asserts this file agrees with
- * the backend's, code for code, so that drift cannot return silently.
- */
 
 export interface AdminPermissionDefinition {
-  /** Stable key used by callers: `hasPermission('USERS_READ')`. */
   key: string;
-  /** The wire code persisted in `AdminPermissionGrant.permissionCode`. */
   code: string;
-  /** Section heading in the permissions editor. */
   group: string;
-  /** What is being granted, in an operator's words. */
   label: string;
-  /** One-line expansion, surfaced as a tooltip. */
   description: string;
-  /**
-   * The backend refuses to grant these to an Admin account
-   * (`SUPERADMIN_ONLY_PERMISSIONS`); only SuperAdmin holds them implicitly.
-   * Offering them as a checkbox guarantees a 400.
-   */
   superAdminOnly?: boolean;
 }
 
@@ -334,14 +303,6 @@ const CATALOGUE = [
     label: 'View disputes',
     description: 'Open the disputes console and read case history.',
   },
-  /*
-    Split so an account can be a dispute HANDLER and nothing else.
-
-    `disputes.resolve` used to be the only code behind every dispute route, so
-    granting it handed over claiming, deciding and moving money together. These
-    are different jobs: someone can be trusted to broker a late order without
-    also being able to authorise a refund out of the platform.
-  */
   {
     key: 'DISPUTES_CLAIM',
     code: 'disputes.claim',
@@ -546,14 +507,12 @@ const CATALOGUE = [
 export const ADMIN_PERMISSION_CATALOGUE: readonly AdminPermissionDefinition[] =
   CATALOGUE;
 
-/** Every permission code the platform knows about. */
 export type AdminPermissionCode = (typeof CATALOGUE)[number]['code'];
 
 export const ALL_ADMIN_PERMISSION_CODES = CATALOGUE.map(
   (entry) => entry.code,
 ) as AdminPermissionCode[];
 
-/** `USERS_READ` → `users.read`, for callers that pass keys. */
 export const ADMIN_PERMISSION_CODE_BY_KEY: Record<string, string> =
   Object.fromEntries(CATALOGUE.map((entry) => [entry.key, entry.code]));
 
@@ -561,7 +520,6 @@ const BY_CODE = new Map<string, AdminPermissionDefinition>(
   CATALOGUE.map((entry) => [entry.code, entry]),
 );
 
-/** Group headings in catalogue order, deduplicated. */
 export const ADMIN_PERMISSION_GROUPS: string[] = CATALOGUE.reduce<string[]>(
   (groups, entry) => {
     if (!groups.includes(entry.group)) groups.push(entry.group);
@@ -570,11 +528,6 @@ export const ADMIN_PERMISSION_GROUPS: string[] = CATALOGUE.reduce<string[]>(
   [],
 );
 
-/**
- * Human wording for a code. Falls back to a readable rendering of the code
- * itself, so a permission the server grows before this file learns about it
- * still reads as words rather than rendering blank.
- */
 export function describeAdminPermission(code: string): AdminPermissionDefinition {
   const known = BY_CODE.get(code);
   if (known) return known;
@@ -591,7 +544,6 @@ export function describeAdminPermission(code: string): AdminPermissionDefinition
   };
 }
 
-/** True when only a SuperAdmin may hold the code — the API rejects it otherwise. */
 export function isSuperAdminOnlyPermission(code: string): boolean {
   return Boolean(BY_CODE.get(code)?.superAdminOnly);
 }

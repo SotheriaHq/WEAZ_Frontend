@@ -36,7 +36,6 @@ import CustomOrderConfigurationEditor, {
 import { customOrderConfigurationsApi } from '@/api/CustomOrderApi';
 import { getStorePolicies } from '@/api/StoreApi';
 
-// Context & Hooks
 import TextField from "../../components/forms/TextField";
 import UniversalSelect from "@/components/forms/UniversalSelect";
 import MediaSlotGrid, {
@@ -114,7 +113,6 @@ import {
 import { addClientDiagnostic } from '@/utils/clientDiagnostics';
 import { TourOverlay, type TourStep } from '@/components/ui/TourOverlay';
 import { useOneTimeTour } from '@/hooks/useOneTimeTour';
-// ============================================================================
 
 
 
@@ -268,18 +266,10 @@ const CreateDesignInner: React.FC = () => {
   const location = useLocation();
   const customOrderEditorRef = useRef<CustomOrderConfigurationEditorHandle | null>(null);
 
-  // Form state
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
-  /**
-   * Inverted price range, caught at the field.
-   *
-   * The backend has always refused this (`PRICE_RANGE_INVALID`), but only at
-   * submit — after the whole design had been filled in and the upload started.
-   * Same rule and wording as the mobile composer, from the shared helper.
-   */
   const priceRangeError = useMemo(
     () => getRangeError(minPrice, maxPrice, { label: "price" }),
     [maxPrice, minPrice],
@@ -318,10 +308,6 @@ const CreateDesignInner: React.FC = () => {
     [],
   );
 
-  // UI state
-  // Auto-start the tour the first time a user opens the create-design page.
-  // The seen-flag is persisted the moment it is shown (not only on close), so
-  // ignoring it or navigating away is as permanent as pressing "Skip tour".
   const { isActive: isTourActive, close: handleTourClose } = useOneTimeTour(
     'wiez_tour_design_create',
     { enabled: !isEditMode },
@@ -356,7 +342,6 @@ const CreateDesignInner: React.FC = () => {
     [storeCustomOrderLeadTime, storeProcessingTime],
   );
 
-  // Track original items for deletion in edit mode
   const originalItemIds = useRef<Set<string>>(new Set());
 
   const {
@@ -462,10 +447,6 @@ const CreateDesignInner: React.FC = () => {
     );
   }, [filterSelection]);
 
-  // Load initial data
-  // Load initial data (tags, categories, and design when editing)
-  // Note: do not include `mediaStore` (unstable) or setters in deps to avoid rerunning
-  // this effect and spamming APIs; run only on mount or when edit id changes.
   useEffect(() => {
     let mounted = true;
 
@@ -530,12 +511,6 @@ const CreateDesignInner: React.FC = () => {
                 ? await brandApi.getSignedFileUrl(m.fileId).catch(() => null)
                 : null;
               const previewUrl = signedUrl || m.previewUrl;
-              // Do NOT drop media whose signed URL failed to mint. Dropping it
-              // silently removed the item from `files`, which made the required
-              // view slots read as missing, which made the primary action fail
-              // validation and appear dead — and had the owner saved anyway,
-              // the media would have been deleted from the design. An item that
-              // exists on the server must survive a transient signing failure.
               if (!previewUrl && !m.remoteId) return null;
               return {
                 id: m.id,
@@ -594,7 +569,6 @@ const CreateDesignInner: React.FC = () => {
     }
   }, [categoryId, categoryTypeId, filteredCategories]);
 
-  // Keep selected/cover indices in range when files change
   useEffect(() => {
     if (!files.length) {
       setSelectedIndex(0);
@@ -615,7 +589,6 @@ const CreateDesignInner: React.FC = () => {
     [customMeasurementKeys],
   );
 
-  // Validation
   const missingRequiredMediaSlots = useMemo(
     () => getMissingRequiredMediaSlots(files),
     [files],
@@ -629,11 +602,6 @@ const CreateDesignInner: React.FC = () => {
     (hasPendingTaxonomy || (categoryId.trim().length > 0 && categoryTypeId.trim().length > 0)) &&
     type.trim().length > 0;
 
-  /**
-   * Design media in the shape `MediaSlotGrid` renders. The local `file` is
-   * carried through because these are pre-upload picks — HEIC-from-camera and
-   * oversized phone JPEGs need the local preview pipeline, not a plain <img>.
-   */
   const designSlotMedia = useMemo(
     () =>
       buildMediaSlotMap(
@@ -651,13 +619,6 @@ const CreateDesignInner: React.FC = () => {
     [files, coverIndex, perFileProgress],
   );
 
-  /**
-   * Design slots are strictly positional — `useMediaStore` re-derives slot from
-   * index on every structural edit, which is what lets an owner reclaim Front
-   * after deleting the image that held it. So only the slot immediately after
-   * the last filled one can be picked; offering "Right" while "Left" is empty
-   * would promise a placement the store would quietly override.
-   */
   const nextFillableDesignSlots = useMemo(() => {
     const slots = renderableMediaSlots(DESIGN_MAX_MEDIA_COUNT);
     const next = slots[files.length];
@@ -673,13 +634,11 @@ const CreateDesignInner: React.FC = () => {
     return { ...item, url: item.previewUrl || '' };
   }, []);
 
-  // Get current selected file for main preview
   const selectedFile = useMemo(() => {
     if (files.length === 0) return null;
     return resolveMediaWithUrl(files[selectedIndex]);
   }, [files, selectedIndex, resolveMediaWithUrl]);
 
-  // Get cover image URL for modal
   const coverImageUrl = useMemo(() => {
     if (files.length === 0) return undefined;
     const item = files[coverIndex];
@@ -695,9 +654,6 @@ const CreateDesignInner: React.FC = () => {
 
   const isSearchingTags = tagSearch.trim().length > 0;
 
-  // Server-side tag search (debounced): typing queries the FULL approved catalog
-  // via /tags/search, so any tag is findable regardless of how large the tag table
-  // is — not just the loaded popular set. Empty box => show the popular default list.
   useEffect(() => {
     const q = tagSearch.trim();
     if (q.length < 2) {
@@ -727,7 +683,6 @@ const CreateDesignInner: React.FC = () => {
       const localMatches = tagSuggestions.filter((t) =>
         t.toLowerCase().includes(search),
       );
-      // Server results first (whole catalog), then any local popular matches.
       return Array.from(new Set([...tagSearchResults, ...localMatches])).filter(
         (t) => !selectedTags.includes(t),
       );
@@ -762,7 +717,6 @@ const CreateDesignInner: React.FC = () => {
     });
   }, []);
 
-  // Get category name for summary
   const selectedCategory = filteredCategories.find((c) => c.id === categoryId);
   const categoryTypeOptions = useMemo(
     () =>
@@ -789,7 +743,6 @@ const CreateDesignInner: React.FC = () => {
     });
   }, []);
 
-  // Handlers
   const handleDelete = (itemId: string) => {
     mediaStore.remove(itemId);
   };
@@ -799,15 +752,6 @@ const CreateDesignInner: React.FC = () => {
     toast.success("Cover image updated");
   };
 
-  /**
-   * Reordering IS slot assignment — the media store derives view slots from
-   * position, so dropping an image at position 1 makes it the Front. This is
-   * how an owner reclaims a required slot after deleting the image that held
-   * it; before reorder existed there was no way to do that at all.
-   *
-   * Cover and selection follow the items they pointed at rather than staying
-   * pinned to a position, so a drag never silently re-points either of them.
-   */
   const handleReorderMedia = useCallback(
     (fromIndex: number, toIndex: number) => {
       const current = mediaStore.items;
@@ -832,23 +776,6 @@ const CreateDesignInner: React.FC = () => {
     [mediaStore],
   );
 
-  /**
-   * Dragging one tile onto another moves it there and lets everything below
-   * shift up — a move, not a swap, because slots follow position here.
-   *
-   * Resolution goes through the SAME map the grid rendered, by item id.
-   * It used to translate a slot into an array index with
-   * `renderableMediaSlots().indexOf(slot)` — the slot's ordinal in the canonical
-   * slot list. That is only equal to the array index while slots are strictly
-   * positional, which is true for a fresh create but NOT in edit mode: the store
-   * hydrates server media with `set`, which deliberately preserves whatever
-   * slots the server stored. A design whose media sat in FRONT / LEFT /
-   * DETAIL_1 therefore had ordinals 0 / 2 / 4 against array indices 0 / 1 / 2,
-   * so dragging the second tile moved the third item — and `handleReorderMedia`
-   * clamped any ordinal past the end instead of rejecting it. The visible result
-   * was an image appearing to land in the new slot while still occupying the old
-   * one, and whatever had been in the target vanishing.
-   */
   const handleSlotDrop = useCallback(
     (fromSlot: string, toSlot: string) => {
       if (fromSlot === toSlot) return;
@@ -860,9 +787,6 @@ const CreateDesignInner: React.FC = () => {
       if (fromIndex < 0) return;
 
       const targetItem = designSlotMedia.get(toSlot as MediaViewSlot);
-      // Dropping onto an occupied tile lands on that item's position. Dropping
-      // onto an empty tile means "send it to the end", because an empty slot has
-      // no position of its own in a positional list.
       const toIndex = targetItem
         ? current.findIndex((item) => item.id === targetItem.id)
         : current.length - 1;
@@ -963,10 +887,6 @@ const CreateDesignInner: React.FC = () => {
     addTag(cleaned);
   };
 
-  // Warn before tab close/refresh when a NEW design has unsaved content —
-  // protects long forms (incl. custom-order settings that attach on save).
-  // Edit mode is excluded: the design already exists and re-prompting on
-  // every close would be noise.
   useEffect(() => {
     const hasUnsavedNewContent =
       !isEditMode && !lastSaved && (title.trim().length > 0 || files.length > 0);
@@ -994,8 +914,6 @@ const CreateDesignInner: React.FC = () => {
     setTargetAgeGroup(value as DesignTargetAgeGroup);
   };
 
-  // The task outlives this editor, so its cover leaves the media store first.
-  // The store revokes every preview it still tracks when the editor closes.
   const handOverCoverPreview = (item?: MediaItem) =>
     item?.kind === 'image' ? mediaStore.keepPreview(item.id) : undefined;
 
@@ -1013,9 +931,6 @@ const CreateDesignInner: React.FC = () => {
       titleLength: title.trim().length,
       userId: user?.id,
     });
-    // Draft rule: a title is the ONLY requirement. Custom-order / measurement
-    // details are never enforced for drafts — they are completed later, before
-    // publishing. So a draft saves even with no measurement points yet.
     if (title.trim().length === 0) {
       setActiveInspectorSection('design');
       toast.error('Add a title to save your draft');
@@ -1048,16 +963,12 @@ const CreateDesignInner: React.FC = () => {
   };
 
   const executeSaveDraft = async () => {
-    // Guard: prevent double submission
     if (isSubmitting) return;
 
     setSubmitIntent("draft");
     setIsSubmitting(true);
     try {
       if (isEditMode && id) {
-        // Best-effort: persist the custom-order config if it is complete, but
-        // never block a draft when it is not (e.g. measurement points
-        // unavailable). Publish still enforces a valid config.
         await customOrderEditorRef.current?.saveConfiguration({
           silentSuccess: true,
           silent: true,
@@ -1167,8 +1078,6 @@ const CreateDesignInner: React.FC = () => {
 
           savedDesignId = extractDesignId(response);
           if (pendingCustomOrderDraft && savedDesignId) {
-            // Non-fatal for drafts: if the custom-order config can't be saved yet,
-            // the draft still succeeds and the config is completed before publish.
             try {
               await customOrderConfigurationsApi.create({
                 ...pendingCustomOrderDraft,
@@ -1215,9 +1124,6 @@ const CreateDesignInner: React.FC = () => {
               ? ((error as any).stage as string)
               : undefined;
 
-          // Media uploaded 100% and only the finalize response was lost
-          // (mobile timeout): if the draft exists server-side, it IS saved —
-          // reporting failure here is what created failed+saved ghost pairs.
           if (failedDesignId && failedStage === 'finalize') {
             try {
               await DesignApi.getDesignDetail(failedDesignId, { forceRefresh: true });
@@ -1355,10 +1261,6 @@ const CreateDesignInner: React.FC = () => {
 
     if (!customOrderEditorRef.current?.buildConfigurationDraft()) {
       setActiveInspectorSection('commercial');
-      // This used to `return` in silence, which is how the primary action
-      // came to look broken: an owner answering a change request pressed it
-      // and nothing happened at all — no toast, no modal, no error.
-      // A blocked submit must always say what is blocking it.
       toast.error(
         'Finish the custom-order setup (measurements and pricing) before submitting.',
       );
@@ -1388,8 +1290,6 @@ const CreateDesignInner: React.FC = () => {
         return;
       }
 
-      // Snapshot File blobs BEFORE unmount. Module-level job owns them so the
-      // upload survives CreateDesign teardown (mobile SPA navigate).
       const jobFiles = files
         .map((item) => {
           const file = item.file instanceof File ? item.file : null;
@@ -1424,11 +1324,8 @@ const CreateDesignInner: React.FC = () => {
       const designIdSnapshot = id;
       const coverPreviewUrl = handOverCoverPreview(files[coverIndexSnapshot]);
 
-      // Go-live always lands on In Review — content integrity review is the
-      // server outcome for new publishes. Never send users to Public mid-upload.
       const inReviewCatalogUrl = '/profile?tab=content&contentStatus=in-review';
 
-      // Edit: persist config before leave (needs editor mounted).
       if (isEditMode && designIdSnapshot) {
         const saved = await customOrderEditorRef.current?.saveConfiguration({
           silentSuccess: true,
@@ -1502,8 +1399,6 @@ const CreateDesignInner: React.FC = () => {
       }
 
       setShowPublishModal(false);
-      // Modal scroll-lock / focus traps can freeze the island nav if left behind
-      // after SPA navigation — hard unlock immediately.
       unlockDocumentScroll();
       toast.info('Submitting for review…');
       navigate(inReviewCatalogUrl, {
@@ -1517,11 +1412,9 @@ const CreateDesignInner: React.FC = () => {
           publishingReviewStatus: 'IN_REVIEW',
         },
       });
-      // Second unlock after paint in case modal exit animation re-locks.
       window.setTimeout(() => unlockDocumentScroll(), 0);
       window.setTimeout(() => unlockDocumentScroll(), 320);
 
-      // Fire-and-forget module job — does not depend on CreateDesign mount.
       void runDesignPublishJob({
         taskId: task.id,
         ownerId: user?.id,
@@ -1543,7 +1436,6 @@ const CreateDesignInner: React.FC = () => {
             visibilitySnapshot,
           );
           toast.success(profileRoute.toastMessage || 'Design submitted for review.');
-          // Stay on In Review; only re-route if status is a different review bucket.
           if (
             profileRoute.reviewStatus &&
             profileRoute.reviewStatus !== 'IN_REVIEW' &&
@@ -1563,11 +1455,6 @@ const CreateDesignInner: React.FC = () => {
           refreshCatalogAfterMutation();
         },
         onError: (error, failedDesignId) => {
-          // A fresh go-live that reached the server (a draft was created) now
-          // surfaces as a durable, clickable notification that routes to the
-          // draft — no fast, unreadable error toast. Only when nothing reached
-          // the server (no draft, so no notification is possible) do we fall
-          // back to an inline error the user can actually act on.
           if (failedDesignId && !isEditMode) {
             return;
           }
@@ -1625,7 +1512,6 @@ const CreateDesignInner: React.FC = () => {
     }
   };
 
-  // Build summary for modal
   const designSummary = {
     title,
     description,
@@ -2917,13 +2803,7 @@ const CreateDesignInner: React.FC = () => {
   );
 };
 
-// ============================================================================
-// HELPER COMPONENTS
-// ============================================================================
 
-/**
- * FormSection - Collapsible card for form sections
- */
 export const FormSection: React.FC<{
   title: string;
   icon: string;
@@ -2978,9 +2858,6 @@ export const FormSection: React.FC<{
 
 
 
-/**
- * formatTimeAgo - Format date as relative time
- */
 const formatTimeAgo = (date: Date): string => {
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -2996,9 +2873,6 @@ const formatTimeAgo = (date: Date): string => {
   return `${diffDays}d ago`;
 };
 
-// ============================================================================
-// WRAPPER WITH PROVIDER
-// ============================================================================
 
 const CreateDesignPage: React.FC = () => (
   <MediaProvider>

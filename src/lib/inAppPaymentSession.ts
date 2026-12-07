@@ -28,23 +28,6 @@ export const resolveInAppPaymentSession = (
   throw new Error(IN_APP_PAYMENT_SESSION_ERROR);
 };
 
-/**
- * What the client should actually DO with an initialized payment.
- *
- * An access code is only one of the shapes the gateway returns, and demanding
- * one unconditionally is what broke saved-card checkout: a saved card is charged
- * server-side through Paystack's `/charge` endpoint, which never mints an access
- * code (only `/transaction/initialize` does). The charge would be accepted — the
- * card really was debited — and the client would then throw
- * `IN_APP_PAYMENT_SESSION_ERROR` at the buyer, who was told the payment could
- * only happen in a secure window that could not exist for this path.
- *
- * The four real outcomes:
- *  - an access code  → open the inline popup (a new card, entered by the buyer)
- *  - an authorization URL → the issuer wants a 3-D Secure challenge
- *  - accepted, nothing to do → the gateway is confirming; go watch the reference
- *  - already terminal → settled or declined; never reopen a payment window
- */
 export type PaymentLaunchCandidate = {
   providerAccessCode?: string | null;
   authorizationUrl?: string | null;
@@ -70,8 +53,6 @@ export const resolvePaymentLaunchPlan = (
 ): PaymentLaunchPlan => {
   const status = String(candidate.status ?? '').trim().toUpperCase();
 
-  // Terminal states are checked FIRST: a settled or declined attempt must never
-  // reopen a payment window, whatever stale access code is still attached to it.
   if (status === 'PAID') {
     return { kind: 'SETTLED' };
   }

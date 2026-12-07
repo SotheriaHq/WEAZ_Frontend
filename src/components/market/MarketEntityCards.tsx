@@ -2,15 +2,6 @@ import ImageWithFallback from '@/components/ImageWithFallback';
 import type { MarketSectionItem } from '@/api/MarketApi';
 import { ProductTile, PRODUCT_TILE_IMAGE_CLASS } from '@/components/commerce/ProductTile';
 
-/**
- * Cards for everything on Market that is not a single product.
- *
- * Products always render as the shared product tile. These cover the other
- * entities a section can hold, each in the shape that suits it — the way a
- * video feed mixes portrait shorts, landscape videos and round channel marks
- * on one page. Variety by entity is deliberate: a run of identical rails makes
- * every section look like the last one, and the eye loses its place.
- */
 
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
@@ -27,7 +18,6 @@ const formatAmount = (amount: number, currency: string) => {
   return formatter.format(amount);
 };
 
-/** "₦12,000", "From ₦8,000", "₦8,000 – ₦30,000" or null — never a made-up value. */
 export function formatMarketItemPrice(item: MarketSectionItem): string | null {
   const currency = item.price?.currency || item.priceRange?.currency || 'NGN';
   const amount = item.price?.effectiveAmount ?? item.price?.amount ?? null;
@@ -57,11 +47,6 @@ interface CardProps {
   className?: string;
 }
 
-/**
- * A design (or any non-product item that lands in a product rail), on the
- * same tile frame as a product so a rail never changes height mid-row. Designs
- * are made to order and are not bagged from a card, so the action is View.
- */
 export function MarketItemTile({ item, onOpen, className = '' }: CardProps) {
   const image = itemImage(item);
   const price = formatMarketItemPrice(item);
@@ -112,11 +97,6 @@ export function MarketItemTile({ item, onOpen, className = '' }: CardProps) {
 }
 
 export interface MarketCollectionCardProps extends CardProps {
-  /**
-   * Cover photos of the products inside the collection, first one largest.
-   * Falls back to the item's own cover (itself the lead product's photo) when
-   * the source carries no product list.
-   */
   productImages?: ReadonlyArray<{ src: string | null; fileId?: string | null }>;
 }
 
@@ -126,12 +106,6 @@ const collageCellClass = (count: number, index: number) => {
   return count === 2 ? 'col-span-1 row-span-2' : 'col-span-1 row-span-1';
 };
 
-/**
- * A collection as a wide card: a collage of its products' cover photos with
- * the title and facts underneath, like a playlist in a video feed. A
- * collection is a group of pieces, so showing the pieces says what it is
- * faster than any label could.
- */
 export function MarketCollectionCard({ item, onOpen, productImages, className = '' }: MarketCollectionCardProps) {
   const covers = (productImages && productImages.length > 0 ? productImages : [itemImage(item)])
     .filter((entry) => Boolean(entry.src || entry.fileId))
@@ -190,7 +164,6 @@ export function MarketCollectionCard({ item, onOpen, productImages, className = 
   );
 }
 
-/** A brand as a rounded-square mark with its name — never a circle. */
 export function MarketBrandTile({ item, onOpen, className = '' }: CardProps) {
   const logo = item.brand?.logoUrl || item.media?.thumbnailUrl || item.media?.url || null;
   const pieces = piecesLabel(item.stats?.products);
@@ -220,7 +193,6 @@ export function MarketBrandTile({ item, onOpen, className = '' }: CardProps) {
   );
 }
 
-/** A style or category as a short photo tile with its name. */
 export function MarketCategoryTile({ item, onOpen, className = '' }: CardProps) {
   const image = itemImage(item);
 

@@ -47,7 +47,6 @@ it('settles rapid native commands on the last destination without an echo loop',
     const event = JSON.parse(raw);
     messages.push(event);
     if (messages.length > 10) throw new Error('Unbounded navigation feedback');
-    // Existing native versions can acknowledge a route by sending it back.
     if (event.type === 'ROUTE_CHANGED') window.__WIEZ_STUDIO_NAV__?.(event.path);
   } };
   render(<BrowserRouter><Bridge /></BrowserRouter>);

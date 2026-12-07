@@ -11,7 +11,6 @@ interface VerificationWizardResource {
 export const verificationWizardKey = (actorId?: string, workspaceId?: string | null) =>
   ['verification', 'wizard', actorId ?? null, workspaceId ?? null] as const;
 
-/** Private evidence stays in memory; the verification root is never persisted. */
 export function useVerificationWizardResource(actorId?: string, workspaceId?: string | null) {
   return useQuery<VerificationWizardResource, Error, VerificationWizardResource | undefined>({
     queryKey: verificationWizardKey(actorId, workspaceId),
@@ -19,7 +18,6 @@ export function useVerificationWizardResource(actorId?: string, workspaceId?: st
     refetchOnMount: true,
     select: (data) => !workspaceId || data.status.brandId === workspaceId ? data : undefined,
     queryFn: async ({ signal }) => {
-      // The endpoint accepts the owner identity; workspaceId isolates the UI cache.
       const [status, draft, letter] = await Promise.all([
         brandApi.getVerificationStatus(actorId!, { force: true, signal }),
         brandApi.getVerificationDraft(actorId!, { signal }),

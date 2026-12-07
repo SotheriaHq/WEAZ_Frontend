@@ -9,7 +9,6 @@ import { getMediaSessionEpoch, subscribeMediaSession } from '@/utils/mediaUrlSes
 
 export const clearSignedFileUrlSessionCache = clearCachedMediaUrls;
 
-/** Resolve a capability without letting API/session caches outlive its expiry. */
 export function useSignedFileUrl(fileId?: string | null, initial?: string | null) {
   const queryClient = useQueryClient();
   const epoch = useSyncExternalStore(subscribeMediaSession, getMediaSessionEpoch, getMediaSessionEpoch);
@@ -42,7 +41,6 @@ export function useSignedFileUrl(fileId?: string | null, initial?: string | null
           const renewed = await sourceResolver.call(brandApi, initial, { forceRefresh: force });
           if (renewed) return renewed;
         }
-        // Compatibility with older APIs supports legacy AWS keys only.
         if (!fileId && isStorageProviderUrl(initial) && typeof brandApi.getSignedS3Url === 'function') {
           return brandApi.getSignedS3Url(initial, force ? { forceRefresh: true } : undefined);
         }

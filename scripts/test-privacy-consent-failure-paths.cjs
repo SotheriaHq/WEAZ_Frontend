@@ -106,7 +106,6 @@ async function runSuite() {
   const validApproval = JSON.stringify({ version: 1, decidedAt: now, analytics: true, thirdPartySignIn: true });
   const validRefusal = JSON.stringify({ version: 1, decidedAt: now, analytics: false, thirdPartySignIn: false });
 
-  // PC-01: Legacy refusal only -> Refusal preserved
   {
     const env = loadConsentEnvironment({ store: { 'wiez.consent': validRefusal } });
     const state = env.exports.getConsentState();
@@ -118,7 +117,6 @@ async function runSuite() {
     console.log('[PASS] PC-01: Legacy refusal only -> refusal preserved without re-prompting');
   }
 
-  // PC-02: Legacy approval only -> Existing approved scope preserved
   {
     const env = loadConsentEnvironment({ store: { 'wiez.consent': validApproval } });
     const state = env.exports.getConsentState();
@@ -130,7 +128,6 @@ async function runSuite() {
     console.log('[PASS] PC-02: Legacy approval only -> approved scope preserved and migrated');
   }
 
-  // PC-03: ARU and WIEZ records agree -> Canonical state retained
   {
     const env = loadConsentEnvironment({
       store: {
@@ -144,7 +141,6 @@ async function runSuite() {
     console.log('[PASS] PC-03: ARU and WIEZ records agree -> canonical primary state retained');
   }
 
-  // PC-04: ARU and WIEZ records conflict -> Approved precedence (primary is authoritative)
   {
     const env = loadConsentEnvironment({
       store: {
@@ -164,7 +160,6 @@ async function runSuite() {
     console.log('[PASS] PC-04: ARU and WIEZ records conflict -> primary key takes absolute precedence');
   }
 
-  // PC-05: Corrupted ARU record, valid legacy record -> Safe recovery
   {
     const env = loadConsentEnvironment({
       store: {
@@ -180,7 +175,6 @@ async function runSuite() {
     console.log('[PASS] PC-05: Corrupted ARU record, valid legacy record -> safe fallback and recovery');
   }
 
-  // PC-06: Valid ARU record, corrupted legacy record -> Canonical state retained
   {
     const env = loadConsentEnvironment({
       store: {
@@ -192,7 +186,6 @@ async function runSuite() {
     console.log('[PASS] PC-06: Valid ARU record, corrupted legacy record -> canonical state retained');
   }
 
-  // PC-07: Both records corrupted -> Privacy-safe default
   {
     const env = loadConsentEnvironment({
       store: {
@@ -207,22 +200,18 @@ async function runSuite() {
     console.log('[PASS] PC-07: Both records corrupted -> safe default (decided=false, analytics=false)');
   }
 
-  // PC-08: Canonical write fails -> No new consent granted
   {
     const env = loadConsentEnvironment({ store: {} });
-    // Simulate quota exceeded or private browsing security error
     env.setSetItemOverride(() => {
       const err = new Error('QuotaExceededError: storage full');
       err.name = 'QuotaExceededError';
       throw err;
     });
-    // Calling saveConsent with OPTIONAL_OFF
     assert.doesNotThrow(() => env.exports.saveConsent(env.exports.OPTIONAL_OFF));
     assert.equal(env.exports.isAllowed('analytics'), false, 'PC-08: Analytics must not be enabled');
     console.log('[PASS] PC-08: Canonical write fails -> error safely handled, no unauthorized consent');
   }
 
-  // PC-09: Read-back fails or mismatches -> No premature legacy deletion
   {
     const legacyStore = { 'wiez.consent': validApproval };
     let legacyDeleted = false;
@@ -241,7 +230,6 @@ async function runSuite() {
     console.log('[PASS] PC-09: Read-back fails or mismatches -> legacy key protected against deletion');
   }
 
-  // PC-10: Legacy deletion fails -> Safe, repeatable migration
   {
     const legacyStore = { 'wiez.consent': validApproval };
     const env = loadConsentEnvironment({
@@ -250,18 +238,15 @@ async function runSuite() {
         if (key === 'wiez.consent') throw new Error('Permission denied');
       },
     });
-    // Migration returns the record safely even if removeItem throws
     assert.equal(env.exports.isAllowed('analytics'), true);
     assert.ok(env.store['aru.consent'], 'PC-10: Primary write succeeded');
     console.log('[PASS] PC-10: Legacy deletion fails -> primary write verified, safe repeatable migration');
   }
 
-  // PC-11: Analytics withdrawn in another tab -> Tracking permission revoked
   {
     const env = loadConsentEnvironment({ store: { 'aru.consent': validApproval } });
     assert.equal(env.exports.analyticsPermitted(), true);
 
-    // Another tab writes withdrawal to aru.consent
     env.store['aru.consent'] = validRefusal;
     env.triggerStorageEvent('aru.consent', validRefusal);
 
@@ -270,21 +255,16 @@ async function runSuite() {
     console.log('[PASS] PC-11: Analytics withdrawn in another tab -> tracking permission revoked');
   }
 
-  // PC-12: Conflicting cross-tab storage events -> Safe final consent state
   {
     const env = loadConsentEnvironment({ store: { 'aru.consent': validRefusal } });
     assert.equal(env.exports.isAllowed('analytics'), false);
 
-    // Outdated legacy event arrives from another tab
     env.triggerStorageEvent('wiez.consent', validApproval);
-    // Since primary key still exists with refusal, primary precedence applies
     assert.equal(env.exports.isAllowed('analytics'), false, 'PC-12: Primary refusal takes precedence over legacy event');
     console.log('[PASS] PC-12: Conflicting cross-tab storage events -> safe canonical state maintained');
   }
 
-  // PC-13: Reload after interrupted migration -> Existing decision preserved
   {
-    // Intermediate interrupted state: primary written, legacy still present
     const env = loadConsentEnvironment({
       store: {
         'aru.consent': validApproval,
@@ -297,7 +277,6 @@ async function runSuite() {
     console.log('[PASS] PC-13: Reload after interrupted migration -> existing decision preserved');
   }
 
-  // PC-14: No valid consent exists -> Optional integrations remain gated
   {
     const env = loadConsentEnvironment({ store: {} });
     const state = env.exports.getConsentState();
@@ -308,7 +287,6 @@ async function runSuite() {
     console.log('[PASS] PC-14: No valid consent exists -> optional integrations remain strictly gated');
   }
 
-  // PC-15: Consent withdrawal -> No unauthorized reactivation
   {
     const env = loadConsentEnvironment({ store: { 'aru.consent': validApproval } });
     assert.equal(env.exports.analyticsPermitted(), true);

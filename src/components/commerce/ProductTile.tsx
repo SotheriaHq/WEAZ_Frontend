@@ -3,35 +3,17 @@ import { BAG_IT_LABEL } from '@/constants/bagging';
 import { AruIcon } from '@/components/icons/AruIcon';
 import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 
-/**
- * The one product card frame on ARU.
- *
- * Studio's store grid, a brand's Shop tab and every Market section render
- * products through these parts, so the same product looks like the same
- * object wherever a shopper or a brand meets it. Layout follows the familiar
- * video-feed pattern: the photograph owns the top of the card edge to edge,
- * and everything you read sits underneath it on the card surface, never on
- * the picture. That is what lets the image stay at full colour — nothing is
- * laid over it except small corner controls.
- *
- * Compose the parts; do not add boolean props to change their shape. A caller
- * that needs owner controls renders them in its own slots.
- */
 
-/** Height of the photo frame as a multiple of the card width (100:148). */
 export const PRODUCT_TILE_MEDIA_RATIO = 1.48;
 
-/** Tailwind class for the frame ratio above. Keep the two in step. */
 export const PRODUCT_TILE_MEDIA_ASPECT = 'aspect-[100/148]';
 
-/** Cover crop for card thumbnails (product detail views use contain instead). */
 export const PRODUCT_TILE_IMAGE_CLASS =
   'h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105';
 
 type DivProps = React.HTMLAttributes<HTMLDivElement>;
 
 export interface ProductTileRootProps extends React.HTMLAttributes<HTMLElement> {
-  /** Draws the selection ring used by bulk actions. */
   selected?: boolean;
   children: React.ReactNode;
 }
@@ -75,10 +57,6 @@ function ProductTileBody({ className = '', children, ...rest }: DivProps) {
   );
 }
 
-/**
- * Always reserves two lines, so a one-line name and a two-line name produce
- * cards of the same height and the price rows of a grid or rail line up.
- */
 function ProductTileTitle({ className = '', children, ...rest }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
@@ -103,7 +81,6 @@ function ProductTileMeta({ className = '', children, ...rest }: DivProps) {
 
 export interface ProductTilePriceProps {
   price: string;
-  /** The struck-through comparison amount, when there is one. */
   compareAt?: string | null;
   className?: string;
   children?: React.ReactNode;
@@ -127,25 +104,13 @@ function ProductTilePrice({ price, compareAt, className = '', children }: Produc
 
 export interface BagItButtonProps {
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  /** No bag action is possible (sold out, own product, brand account). */
   disabled?: boolean;
-  /** A bag request is in flight. */
   busy?: boolean;
   label?: string;
   title?: string;
   className?: string;
 }
 
-/**
- * The Bag It control, identical on every card.
- *
- * One mark everywhere: the shopping-bags emoji from `BAG_IT_EMOJI`, on the
- * same light chip the Shop tab uses, so the glyph never renders as a tiny
- * text-sized symbol squeezed into the button label. The button carries the
- * heartbeat whenever bagging is possible — the pulse is how a shopper learns
- * that the control is live — and goes still when it is not, so a still button
- * reads as "not available" without a second explanation.
- */
 export function BagItButton({
   onClick,
   disabled = false,

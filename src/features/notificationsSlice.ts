@@ -165,7 +165,6 @@ const findSemanticDuplicateIndex = (
   });
 };
 
-// Thunks
 export const fetchUnreadCount = createAsyncThunk('notifications/fetchUnreadCount', async () => {
   const res = await NotificationsApi.getUnreadCount();
   return res.count;
@@ -302,7 +301,6 @@ export const notificationsSlice = createSlice({
       if (!incoming.isRead) {
         state.unreadCount += 1;
       }
-      // cap list length
       if (state.items.length > 200) state.items.pop();
     },
   },

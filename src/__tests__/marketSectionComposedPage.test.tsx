@@ -5,10 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MarketFacets, MarketSectionPageResult } from '@/api/MarketV2Api';
 import type { MarketPagedListSectionProps } from '@/components/market/composed/MarketPagedListSection';
 
-/**
- * See All on the composed Market: the section's own v2 list with its own
- * facets, and the established page whenever the server answers the old way.
- */
 
 const getSectionPage = vi.fn<(key: string, request: unknown) => Promise<MarketSectionPageResult>>();
 const getSectionFacets = vi.fn<(key: string, request: unknown) => Promise<MarketFacets | null>>();
@@ -105,12 +101,9 @@ describe('Market See All (composed)', () => {
     expect(request).toMatchObject({ sort: 'price_asc', cursor: null, anonymousSessionId: 'anon-1' });
     expect(getSectionFacets.mock.calls[0][0]).toBe('new-in');
     expect(listProps.at(-1)?.context).toMatchObject({ surface: 'MARKET_SECTION_DETAIL', sectionKey: 'new-in' });
-    // The section's own order is the default choice, not the home catalogue's.
     expect(listProps.at(-1)?.defaultOrderLabel).toBe('Section order');
   });
 
-  // Owner, 30 Nov 2026: the composed Market is the only Market. The
-  // established section page is never rendered.
   it('shows that an old-shape section has moved and asks for no facets', async () => {
     getSectionPage.mockResolvedValue({ kind: 'moved' });
     renderAt('/market/sections/new-in');

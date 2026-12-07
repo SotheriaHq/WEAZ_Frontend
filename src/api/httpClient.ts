@@ -23,7 +23,6 @@ let volatileAccessToken: string | null = null;
 const securityIdentity = (token: string | null) => securityIdentityFromToken(token, value => atob(value));
 const currentSecurityIdentity = () => securityIdentity(volatileAccessToken);
 export const getApiSecurityIdentity = currentSecurityIdentity;
-/** Captured when a queued action starts; normal JWT refresh keeps this scope. */
 export type SessionRequestConfig = import('axios').AxiosRequestConfig & { _securityIdentity?: string; _authScope: number };
 export const getApiSessionScope = () => authScope;
 const tokenListeners = new Set<() => void>();
@@ -36,8 +35,6 @@ const notifyTokenListeners = () => {
     try { listener(); } catch { /* One observer must not break credential storage. */ }
   }
 };
-// A session generation survives routine JWT rotation, but never sign-out or a
-// different sign-in. Retried requests keep their original generation.
 let authScope = 0;
 type SessionRequest = InternalAxiosRequestConfig & { _authScope?: number; _logoutToken?: string | null; _sessionLogout?: boolean };
 const isBoundLogout = (config: SessionRequest) => Boolean(config._sessionLogout &&
@@ -74,18 +71,6 @@ export const getStoredAccessToken = (): string | null => {
   return volatileAccessToken;
 };
 
-/**
- * Identity changed — every cached read from the previous identity is now wrong.
- *
- * The GET coalescing below is keyed on URL and params, which is correct WITHIN
- * one signed-in identity and dangerously wrong across two. `/messaging/inbox` is
- * the same URL for every account, so signing out and straight back in as
- * somebody else could serve the previous account's inbox from the settle window
- * — one account's conversations appearing under another's name.
- *
- * Every identity transition therefore drops the whole map. It is a few
- * kilobytes of savings against showing a stranger someone else's messages.
- */
 const resetIdentityScopedCaches = () => {
   invalidateGetDedupe();
 };
@@ -101,9 +86,6 @@ export const persistAccessToken = (token: string) => {
   consecutiveRefreshFailures = 0;
   lastRefreshFailureAt = 0;
   volatileAccessToken = token;
-  // A refresh returns a NEW token for the SAME person; only a genuine change of
-  // subject needs the flush, but distinguishing the two here is not worth the
-  // risk of getting it wrong, and a flush is cheap.
   if (changedIdentity) resetIdentityScopedCaches();
   if (changedIdentity) notifyTokenListeners();
 };
@@ -112,8 +94,6 @@ export function acceptPasswordSessionRotation(previousToken: string | null, repl
   if (!previousToken || currentSecurityIdentity() !== securityIdentity(previousToken) ||
     !isPasswordSessionRotation(previousToken, replacementToken, value => atob(value)))
     throw new SecurityVerificationCancelled('Your password may have changed, but your sign-in session changed too. Sign in with the new password.');
-  // Adoption happens only after the entire password/MFA request has resolved.
-  // Ordinary refresh retains its strict same-revision identity check.
   persistAccessToken(replacementToken);
 }
 
@@ -131,31 +111,11 @@ export const dropStoredAccessToken = () => {
 export const apiClient: AxiosInstance = axios.create(env.api.defaultConfig);
 const refreshClient: AxiosInstance = axios.create(env.api.defaultConfig);
 
-/** Capture the outgoing credential before asynchronous local cleanup. Never
- * renew logout as the account that signs in next. */
 export const logoutCurrentSession = () => {
   const outgoing = volatileAccessToken;
-  // During cookie bootstrap the access cookie may exist before the in-memory
-  // token. Queue logout anyway, after the pending rotation and before sign-in.
   return apiClient.post('/auth/logout', {}, { _sessionLogout: true, _logoutToken: outgoing } as AxiosRequestConfig);
 };
 
-/* ══════════════════════════════════════════════════════════════════════════
-   GET coalescing at the transport.
-
-   The messages screen is the worst case and shows why this cannot live in the
-   screens. `refresh()` there fans out to three endpoints, and it is called from
-   five places: conversation change, an order-filter change, a 25s interval, a
-   visibilitychange handler, and every socket message/thread event. None of those
-   knows about the others, so a socket that delivers three frames in a second
-   produces three identical triples. The server counts 87 `/threads/:id/messages`
-   against 79 `/messaging/inbox` in one window; the throttler is 120/min for
-   EVERYTHING, so the screen throttles itself and then reports the throttling as
-   a toast per failed request.
-
-   Sharing one in-flight GET removes the duplicates without a single screen
-   changing. GET only — nothing that mutates is ever shared.
-   ══════════════════════════════════════════════════════════════════════════ */
 const GET_DEDUPE_WINDOW_MS = 3_000;
 
 type GetDedupeEntry = {
@@ -189,13 +149,6 @@ export const invalidateGetDedupe = (urlFragment?: string) => {
   }
 };
 
-/*
-  `defaults.adapter` is a LIST OF ADAPTER NAMES in Axios v1 (`["xhr","http",
-  "fetch"]`), not a function — calling it directly throws "Object is not a
-  function" on every request. `axios.getAdapter` resolves it. Resolution is
-  guarded so that if this shape ever changes again the optimization turns itself
-  off instead of taking the whole transport down with it.
-*/
 let resolvedBaseAdapter: ((config: any) => Promise<any>) | null = null;
 try {
   const candidate = (axios as any).getAdapter?.(
@@ -209,8 +162,6 @@ try {
 if (resolvedBaseAdapter) {
   const send = resolvedBaseAdapter;
   apiClient.defaults.adapter = async function dedupingAdapter(config: any) {
-    // A discarded response cannot retract an HttpOnly Set-Cookie. Serialize
-    // sign-in/sign-out with refresh so a late rotation cannot overwrite them.
     if (String(config.url ?? '').startsWith('/auth/') &&
       String(config.method ?? 'get').toUpperCase() !== 'GET') {
       return withSessionRefreshLock(() => {
@@ -250,14 +201,6 @@ if (resolvedBaseAdapter) {
   };
 }
 
-/**
- * Rate-limit rejections are a condition, not an event.
- *
- * A 429 arrives once per in-flight request, so a burst produces a burst of
- * identical toasts — the "so many toasts" pile-up. `isRateLimited(error)` lets
- * callers recognise one and stay quiet; `shouldAnnounceRateLimit()` allows at
- * most one user-visible notice per window, so the app says it once.
- */
 export const isRateLimited = (error: unknown): boolean =>
   (error as { response?: { status?: number } })?.response?.status === 429;
 
@@ -305,8 +248,6 @@ export const refreshAccessToken = async (): Promise<string | null> => {
   }
   if (!refreshPromise) {
     const expectedScope = authScope;
-    // Cookie restoration has not established ownership of shared localStorage.
-    // Its rejection may clear this tab, never another tab's saved identity.
     const preserveSharedAuthStorage = !currentSecurityIdentity();
     const stillCurrent = () => expectedScope === authScope;
     const operation = (async () => {
@@ -319,8 +260,6 @@ export const refreshAccessToken = async (): Promise<string | null> => {
         const payload = unwrapApiResponse<AuthTokensResponse>(response.data);
         const token = payload?.accessToken ?? null;
         if (currentSecurityIdentity() && securityIdentity(token) !== currentSecurityIdentity()) {
-          // Another tab may have replaced the cookie session. Never import its
-          // identity into this tab's existing private state.
           dropStoredAccessToken();
           dispatchAuthExpired(true);
           return null;
@@ -357,11 +296,6 @@ const attachRequestMetadata = (config: InternalAxiosRequestConfig) => {
     headers.set('x-request-id', createRequestId());
   }
 
-  // Durable, locally generated device id. The server uses it for exactly one
-  // thing — suppressing a duplicate view count — so it never carries authority.
-  // It is what keeps a view from being counted twice when the same person
-  // views something signed out, signs in, and views it again: the user identity
-  // changes, this does not.
   if (!headers.get(WIEZ_DEVICE_ID_HEADER) && !headers.get(ARU_DEVICE_ID_HEADER)) {
     const deviceId = getWebDeviceId();
     if (deviceId) {
@@ -404,24 +338,6 @@ apiClient.interceptors.response.use(
     finishNetworkTrace(response.config, response);
     assertCurrentScope(response.config as SessionRequest);
 
-    /*
-      A successful write invalidates the read cache. All of it.
-
-      The GET settle window exists to collapse duplicate reads inside one
-      render burst; it was never meant to answer a read that happens AFTER a
-      write. Without this, a save followed by a re-read within the window is
-      answered with pre-save data — which is exactly how a shopper could type
-      their measurements into the bag fittings sheet, have them saved, and then
-      be asked for the same measurements again by the custom-order composer,
-      whose fields seeded from a profile fetched moments earlier.
-
-      Clearing everything rather than guessing which reads a write affects: the
-      window is three seconds, so the cost is at most a few redundant requests
-      right after a mutation, and a resource-scoped guess would be wrong the
-      first time a write changed something under a different path — an order
-      that changes a bag count, a save that changes a saved-items list.
-      Correctness is worth more here than a handful of coalesced GETs.
-    */
     const method = String(response.config?.method ?? 'get').toUpperCase();
     if (method !== 'GET') invalidateGetDedupe();
 
@@ -451,7 +367,6 @@ apiClient.interceptors.response.use(
           headers.set('x-aru-action-proof', verified.proof);
           headers.set('x-wiez-action-proof', verified.proof);
         }
-        // Preserve the serialized body, quote and idempotency key exactly as sent.
         return apiClient(originalRequest);
       }
     }
@@ -467,8 +382,6 @@ apiClient.interceptors.response.use(
 
       try {
         const newToken = await refreshAccessToken();
-        // Cookie-backed bootstrap starts without an access token. Only its own
-        // successful refresh may move this request into the restored session.
         if (newToken && !sentToken && newToken === volatileAccessToken)
           (originalRequest as SessionRequest)._authScope = authScope;
         assertCurrentScope(originalRequest as SessionRequest);
@@ -492,11 +405,6 @@ apiClient.interceptors.response.use(
     }
 
     if (status === 429) {
-      /*
-        Mark it so callers can branch without re-deriving the status, and drop
-        any coalesced GET for this URL — a throttled response must not be
-        served from the short window as though it were real data.
-      */
       (error as any).isRateLimited = true;
       const url = typeof config.url === 'string' ? config.url : undefined;
       if (url) invalidateGetDedupe(url);

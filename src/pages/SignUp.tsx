@@ -125,7 +125,6 @@ const signupSchema = z.object({
   message: "Passwords don't match",
   path: ['confirmPassword'],
 }).refine((data) => {
-  // Brand accounts require brandFullName
   if (data.userType === 'BRAND') {
     return data.brandFullName && data.brandFullName.trim().length >= 2;
   }
@@ -137,7 +136,6 @@ const signupSchema = z.object({
 
 type SignupFormValues = z.infer<typeof signupSchema>;
 
-// Loading Component
 const LoadingScreen = () => (
   <div className="fixed inset-0 bg-[var(--surface-primary)] text-[var(--text-primary)] dark:bg-[var(--surface-primary)] flex items-center justify-center z-50">
     <div className="text-center">
@@ -277,11 +275,6 @@ const SignUpPage = () => {
 
           toast.error(displayedMessage || responseMessage);
         } else {
-          // Only blame the email field when the email is genuinely the problem
-          // (409 = already registered). Pinning every unattributed failure to
-          // `email` is actively misleading: an unrelated 401/500 then renders as
-          // "Authentication required" under the email input, which sends both
-          // users and debugging down the wrong path.
           if (error.response?.status === 409) {
             setError('email', { type: 'server', message: responseMessage });
           }

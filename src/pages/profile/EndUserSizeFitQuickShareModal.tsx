@@ -31,7 +31,6 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   const [canReshare, setCanReshare] = useState(false);
   const [activeTab, setActiveTab] = useState<'share' | 'incoming'>('share');
 
-  // Autocomplete suggestion states
   const [suggestions, setSuggestions] = useState<SearchItem[]>([]);
   const [suggestLoading, setSuggestLoading] = useState(false);
   const [showSuggestionsDropdown, setShowSuggestionsDropdown] = useState(false);
@@ -55,7 +54,6 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
     };
   }, [open]);
 
-  // Click outside suggestions dropdown listener
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -66,7 +64,6 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Debounced real-time profile search
   useEffect(() => {
     const trimmed = shareTarget.trim();
     if (trimmed.length < 2) {

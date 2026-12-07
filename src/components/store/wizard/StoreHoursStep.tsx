@@ -23,20 +23,6 @@ interface StoreHoursStepProps {
   isSaving?: boolean;
 }
 
-/**
- * Working hours — a REQUIRED setup step.
- *
- * Hours are part of the server's store-completeness check, so publishing fails
- * without them. They used to be collected nowhere in this flow, which is how a
- * brand could finish the wizard, publish, and only then be told at the
- * verification gate that its store was incomplete. There is deliberately no
- * Skip here.
- *
- * Unlike the other steps this one does not write into the wizard draft. Hours
- * have their own validated endpoint (`PATCH /store/working-hours`), so we save
- * on Continue and let the server be the record — a draft copy would just be a
- * second source of truth to keep in sync.
- */
 const StoreHoursStep: React.FC<StoreHoursStepProps> = ({
   onBack,
   onContinue,
@@ -47,9 +33,6 @@ const StoreHoursStep: React.FC<StoreHoursStepProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Seed from whatever the brand already has, so re-entering the step (or
-  // arriving from the settings page) shows their real schedule rather than
-  // silently resetting it to the Mon–Sat default.
   useEffect(() => {
     let mounted = true;
 
@@ -88,8 +71,6 @@ const StoreHoursStep: React.FC<StoreHoursStepProps> = ({
     setIsSubmitting(true);
     try {
       await updateWorkingHours({ workingHours: schedule, timezone });
-      // Both gates read store status; a stale cache here would leave the brand
-      // looking incomplete on the very next screen.
       invalidateStoreSetupStatusCache();
       invalidateRequireStoreSetupCache();
       await queryClient.invalidateQueries({ queryKey: queryKeys.store.status() });

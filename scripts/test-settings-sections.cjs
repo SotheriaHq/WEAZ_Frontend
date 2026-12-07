@@ -19,7 +19,6 @@ for (const file of files) {
       if (tag === 'h2' || tag === 'h3') {
         const text = node.children.filter(ts.isJsxText).map(child => child.text).join(' ').replace(/\s+/g, ' ').trim();
         assert.ok(tag !== 'h2', file + ': section headings must use SettingsSectionHeading');
-        // Dynamic content names remain semantic card titles; static section labels use the primitive.
         assert.ok(!text || choiceLabels.has(text), file + ': migrate section label "' + text + '" to SettingsSectionHeading');
       }
     }

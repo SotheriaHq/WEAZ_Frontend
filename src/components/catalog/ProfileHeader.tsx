@@ -78,8 +78,6 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
   const profileName = `${profile.firstName} ${profile.lastName}`.trim();
   const bannerLabel = (profile.username ? `@${profile.username}` : profileName).trim() || 'Your Profile';
 
-  // Only show the external spinner for explicit upload operations — ImageWithFallback
-  // handles the image-load shimmer internally (including signed URL resolution for S3).
   const showBannerLoader = showBanner && bannerLoading;
   const hasProfilePhoto = Boolean(profile.profileImage || profile.profileImageFileId);
   const hasPhotoVersion = Boolean(profile.profilePhotoViewState?.profilePhotoUpdatedAt);
@@ -102,8 +100,6 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
       {showBanner ? (
         <div className="relative rounded-3xl">
           {hasBannerImage ? (
-            /* ImageWithFallback resolves signed S3 URLs, shows a shimmer while loading,
-               and degrades gracefully on error — no manual error/loading state needed. */
             <ImageWithFallback
               src={profile.bannerImage}
               fileId={profile.bannerImageFileId}
@@ -159,7 +155,6 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                       e.stopPropagation();
                       return;
                     }
-                    // Prevent default to avoid double-firing if htmlFor is also working.
                     e.preventDefault();
                     onEditBanner?.();
                   }}
@@ -285,22 +280,12 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               </span>
             ) : null}
             {tags.length > 0 ? (
-              // STRICT 3-up: a real grid (grid-cols-3), not flex-wrap — wrap
-              // layouts drop chips to 2/1 rows on narrow widths, a grid cannot.
-              // w-fit + auto-sized columns: the grid hugs its content so chips
-              // keep their natural pill width on wide screens (chips must LOOK
-              // like chips). On narrow widths max-w-full clamps the columns and
-              // FitText scales each label down — full text, never truncated.
-              // Long tag lists stay compact: capped at ~5 rows (15 tags tall),
-              // the rest scroll inline with no border and no visible scrollbar.
               <div className="mt-2 grid w-fit max-w-full grid-cols-[repeat(3,minmax(0,auto))] justify-items-start gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide">
                 {tags.map((tag) => {
                   const color = getTagColor(tag);
                   return (
                     <Tag
                       key={tag}
-                      // FitText: tag text SCALES DOWN to fit its cell — full
-                      // text always visible, never clipped or truncated.
                       label={<FitText text={`#${tag}`} maxPx={11} minPx={7} className="font-bold" />}
                       color={color}
                       size="xs"

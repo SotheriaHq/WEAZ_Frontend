@@ -5,19 +5,10 @@ type EmailVerificationBannerProps = {
   description: React.ReactNode;
   resendLabel?: string;
   isResending?: boolean;
-  /** Drives the passive "checking" hint; there is no button to press. */
   isChecking?: boolean;
   onResend: () => void;
 };
 
-/**
- * "Check status" is gone.
- *
- * The banner's owner re-checks on focus, on tab visibility and on a slow poll,
- * so by the time a user could reach for a button the answer has already
- * arrived. Asking someone to tell the app to notice something it can see for
- * itself is work the app should be doing.
- */
 export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = ({
   title,
   description,

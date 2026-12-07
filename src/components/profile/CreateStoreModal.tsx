@@ -50,7 +50,6 @@ const CreateStoreModal: React.FC<Props> = ({ open, onClose }) => {
       const res = await brandApi.createStore({ name: name.trim(), description: description.trim(), website: website.trim(), ownerId: user?.id });
       if (res) {
         toast.success('Store created');
-        // Refresh brand profile if possible
         if (user?.id && typeof fetchBrandProfile === 'function') {
           try { await fetchBrandProfile(user.id); } catch {}
         }

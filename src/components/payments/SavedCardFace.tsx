@@ -1,35 +1,9 @@
 import type { SavedPaymentCardSummary } from '@/api/PaymentApi';
 
-/**
- * A saved card, drawn as a card.
- *
- * The checkout used to list saved cards as bordered rows of prose — "visa (TEST
- * BANK) ending 0409 / Exp 01/2030 · Reusable" — which reads like a database row
- * about a card rather than the thing itself. People do not recognise their own
- * card by a sentence; they recognise it by the network mark, the issuer, and the
- * last four digits in the place those digits live.
- *
- * So the geometry is the real one: `aspect-[1.586]` is ID-1, the ISO/IEC 7810
- * ratio every payment card in a wallet is cut to. The digits are grouped in
- * fours with tabular figures, the expiry reads `MM/YY` like an embossed card
- * rather than `01/2030`, and the issuer sits top-left where an issuer sits.
- *
- * Nothing sensitive is involved: brand, issuing bank, last four and expiry are
- * all the card already tells a cashier, and they are all ARU ever receives —
- * the pan itself never reaches this application.
- *
- * Network marks are TYPOGRAPHIC, not images. Rule 5 keeps icon libraries out of
- * the UI, `threadly/no-raw-media-elements` keeps raw `<img>` out, and shipping
- * the networks' own logo files would mean shipping their trademarks. A wordmark
- * set in the network's own palette is recognisable without either problem.
- */
 
 type CardNetwork = {
-  /** What the network calls itself, as it appears on the card. */
   wordmark: string;
-  /** Tailwind gradient stops for the card body, in that network's palette. */
   surface: string;
-  /** Tone for the wordmark plate, so it reads as printed ON the card. */
   plate: string;
 };
 
@@ -61,7 +35,6 @@ const NETWORKS: Record<string, CardNetwork> = {
   },
 };
 
-/** The neutral card, for a network ARU has no palette for. */
 const UNKNOWN_NETWORK: CardNetwork = {
   wordmark: 'CARD',
   surface: 'from-slate-700 via-slate-800 to-slate-900',
@@ -84,11 +57,6 @@ export const resolveCardNetwork = (brand: string | null | undefined): CardNetwor
   return UNKNOWN_NETWORK;
 };
 
-/**
- * `01/2030` is a database value; `01/30` is what is embossed on the card the
- * person is holding. Anything that is not a four-digit year is left alone
- * rather than guessed at.
- */
 export const formatCardExpiry = (
   expMonth: string | null | undefined,
   expYear: string | null | undefined,

@@ -21,7 +21,6 @@ const run = async () => {
   await page.goto('https://weaz.me/', { waitUntil: 'domcontentloaded', timeout: 60000 });
   const tDom = Date.now() - t0;
 
-  // Wait for first real content image (product/design card) to be visible.
   let tFirstImage = null;
   try {
     await page.waitForSelector('img[src*="amazonaws"], img[src*="X-Amz"], img[src*="cloudfront"]', { timeout: 30000, state: 'visible' });

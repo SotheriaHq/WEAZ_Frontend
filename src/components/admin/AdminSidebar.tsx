@@ -23,8 +23,6 @@ const AdminSidebar: React.FC = () => {
     [hasPermission, isSuperAdmin],
   );
 
-  // Requirements come from the shared route table, so the sidebar cannot offer
-  // a destination the router will bounce the admin straight back out of.
   const visibleItems = useMemo(
     () => ADMIN_NAV_ITEMS.filter((item) => canAccessAdminPath(item.path, access)),
     [access],

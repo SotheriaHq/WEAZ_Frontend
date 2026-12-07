@@ -25,7 +25,6 @@ interface UniversalSelectProps {
   disabled?: boolean;
   className?: string;
   error?: string;
-  /** Shows the required asterisk, matching `Input`/`Textarea`. */
   required?: boolean;
   searchable?: boolean;
   searchPlaceholder?: string;
@@ -68,19 +67,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
   searchPlaceholder = 'Search options...',
   emptyMessage = 'No matching options',
   optionCompact = false,
-  /**
-   * Wraps by default.
-   *
-   * This defaulted to `false`, i.e. `truncate` — so every dropdown in the app
-   * clipped its own option labels unless a caller remembered to opt out. A
-   * truncated option is the one thing a picker must never do: the label IS the
-   * choice, and "Chest (across bust, unde…" and "Chest (across back, unde…" are
-   * the same option as far as the reader can tell. Wrapping costs a row of
-   * height; truncation costs the decision.
-   */
   optionAllowWrap = true,
-  // Same reasoning as `optionAllowWrap`: the closed control must show which
-  // option is actually selected, not a prefix of it.
   selectedAllowWrap = true,
   menuLayer = 'dropdown',
   size = 'md',
@@ -95,7 +82,6 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  /** Opened from the keyboard: focus moves into the list so arrows can choose. */
   const keyboardOpenRef = useRef(false);
 
   const selectedOption = options.find((opt) => opt.value === value);
@@ -190,7 +176,6 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
   }, [filteredOptions.length, menuLayer, optionAllowWrap, optionCompact, isSearchable]);
 
   useEffect(() => {
-    // Pointer events cover mouse + touch (iPad/iOS Safari often misses mousedown-only).
     const handlePointerOutside = (event: Event) => {
       const target = event.target as Node | null;
       if (!target) return;
@@ -257,9 +242,6 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
     setIsOpen(false);
   };
 
-  // Keyboard support (additive): ArrowUp/ArrowDown/Home/End move between
-  // enabled options, Enter or Space chooses, Escape or Tab closes, and focus
-  // returns to the trigger whenever a keyboard user leaves the list.
   useEffect(() => {
     if (!isOpen || !menuStyle || !keyboardOpenRef.current) return;
     keyboardOpenRef.current = false;
@@ -274,7 +256,6 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
 
   const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (disabled || isOpen) return;
-    // Enter and Space still open through the button's click.
     if (event.key === 'Enter' || event.key === ' ') keyboardOpenRef.current = true;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -357,8 +338,6 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
                     tabIndex={-1}
                     data-value={option.value}
                     onPointerDown={(event) => {
-                      // Prevent parent modal focus-trap / backdrop from stealing
-                      // the gesture on iPad before click fires.
                       event.stopPropagation();
                     }}
                     onClick={(event) => {

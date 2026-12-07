@@ -11,7 +11,6 @@ export interface WizardProduct {
   name: string;
   price: number;
   image: string;
-  // Allow extra fields without constantly updating this type during iteration.
   [key: string]: unknown;
 }
 
@@ -71,18 +70,15 @@ export interface MediaItem {
 }
 
 export interface StoreWizardData {
-  // Step 1
   name: string;
   slug: string;
   categories: string[];
   tagline: string;
   description: string;
 
-  // Optional previews (UI only)
   logoPreview?: string | null;
   bannerPreview?: string | null;
 
-  // Step 2
   instagram: string;
   tiktok: string;
   twitter: string;
@@ -90,7 +86,6 @@ export interface StoreWizardData {
   tags: string[];
   domainVerificationStatus: DomainVerificationStatus;
 
-  // Step 3
   shippingRegions: string[];
   processingTime: string;
   shippingMethods: string[];
@@ -114,13 +109,11 @@ export interface StoreWizardData {
   customOrderLeadTime: WizardCustomOrderLeadTime;
   customOrderRushSupported: boolean;
 
-  // Step 4
   products: WizardProduct[];
   collections: WizardCollection[];
   looks: WizardLook[];
   catalogActiveTab: 'collections' | 'looks';
 
-  // Step 5
   mediaItems: MediaItem[];
   termsAccepted: boolean;
 }

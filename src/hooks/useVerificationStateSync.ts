@@ -9,21 +9,6 @@ import { unwrapApiResponse } from '@/types/auth';
 import type { AuthUserDto } from '@/types/auth';
 import type { RootState } from '@/store';
 
-/**
- * Refresh the signed-in brand's session when an admin changes its verification
- * state.
- *
- * The verified badge is derived server-side on every request
- * (`getBrandVerificationTruth`) — it is not a stored flag — so the API always
- * tells the truth. The client, however, keeps the auth profile in Redux and
- * localStorage and only refetched it on login or a hard reload. An admin could
- * therefore approve a brand and the owner's studio and storefront would keep
- * rendering the old, unverified state indefinitely.
- *
- * The backend already emits a notification for each of these transitions, so we
- * piggyback on that rather than adding a new socket event: when one lands for
- * this user, refetch `/auth/profile` and push the fresh snapshot into Redux.
- */
 const VERIFICATION_NOTIFICATION_TYPES = new Set([
   'VERIFICATION_APPROVED',
   'VERIFICATION_REJECTED',
@@ -60,8 +45,6 @@ export function useVerificationStateSync(): void {
           if (!user?.id) return;
 
           dispatch(setUser(user));
-          // Drop the cached profile so any component reading it through the
-          // query cache re-renders against the new verification truth too.
           queryClient.setQueryData(queryKeys.auth.profile(), profilePayload);
           await queryClient.invalidateQueries({ queryKey: queryKeys.auth.profile() });
         } catch {

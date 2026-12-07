@@ -3,18 +3,12 @@ import { clsx } from 'clsx';
 export interface SwitchProps {
   checked: boolean;
   onChange: (next: boolean) => void;
-  /** Id of the visible text that names this setting. */
   labelledBy: string;
-  /** Id of the text that explains it, read after the name. */
   describedBy?: string;
   disabled?: boolean;
   className?: string;
 }
 
-/**
- * On/off control for a single setting. The name and explanation live in the
- * caller's own text (`labelledBy`/`describedBy`), so the switch carries no copy.
- */
 export default function Switch({
   checked,
   onChange,

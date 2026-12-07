@@ -19,7 +19,6 @@ interface ChatContactSidebarProps {
   orderId?: string | null;
   customOrderId?: string | null;
   targetUrl?: string | null;
-  /** Canonical order-detail page URL for the "View Order" action. */
   orderDetailUrl?: string | null;
   status?: string | null;
   mutedUntil?: string | null;
@@ -82,10 +81,6 @@ const ChatContactSidebar: React.FC<ChatContactSidebarProps> = ({
 }) => {
   const navigate = useNavigate();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
-  // orderDetailUrl is the canonical order page (e.g. /custom-orders/{id}).
-  // targetUrl is the notification deep-link (messaging surface). We use
-  // orderDetailUrl for the "View Order" button so the user lands on the order,
-  // not on the messages page they are already viewing.
   const orderUrl = useMemo(() => orderDetailUrl ?? null, [orderDetailUrl]);
 
   const sharedMedia = useMemo(() => {

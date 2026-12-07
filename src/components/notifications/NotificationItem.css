@@ -1,16 +1,4 @@
-/**
- * NotificationItem CSS - Premium styling with visual hierarchy
- * 
- * Features:
- * - Read/unread states
- * - Hover feedback per click zone
- * - Dark mode support
- * - Touch targets (44px min)
- * - Skeleton loading
- * - Accessibility focus states
- */
 
-/* Notification Item Base */
 .notification-item {
   display: flex;
   align-items: flex-start;
@@ -21,10 +9,8 @@
   border-left: 3px solid transparent;
   list-style: none;
   min-height: 44px;
-  /* Touch target */
 }
 
-/* Read/Unread States */
 .notification-item.unread {
   background: var(--wiez-surface-card, #ffffff);
   border-left-color: var(--wiez-action-brand, #9333ea);
@@ -35,7 +21,6 @@
   opacity: 0.85;
 }
 
-/* Hover States */
 .notification-item:hover {
   background: rgba(139, 92, 246, 0.06);
 }
@@ -44,12 +29,10 @@
   opacity: 1;
 }
 
-/* Active/Touch feedback */
 .notification-item:active {
   background: rgba(139, 92, 246, 0.12);
 }
 
-/* Avatar Section */
 .avatar-section {
   cursor: pointer;
   transition: transform 0.15s ease, opacity 0.15s ease;
@@ -73,11 +56,9 @@
   cursor: default;
 }
 
-/* Content Section */
 .content-section {
   flex: 1;
   min-width: 0;
-  /* Allow text truncation */
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
@@ -91,11 +72,6 @@
   color: #111827;
 }
 
-/* Username
-   Deliberately a plain inline span. It used to be a 44px-tall inline-flex box
-   for tap-target reasons, which stretched the line it sits in and made every
-   row far taller than its content — the row itself already carries the 44px
-   minimum. */
 .username {
   font-weight: 700;
   font-style: italic;
@@ -125,22 +101,17 @@
   text-decoration: none;
 }
 
-/* Action Text */
 .action-text {
   font-weight: 600;
   color: #111827;
 }
 
-/* Target Preview */
 .target-preview {
   font-weight: 700;
   font-style: italic;
   color: var(--brand-primary, #8b5cf6);
 }
 
-/* Server-authored sentence (system notifications).
-   This is the row's whole copy rather than a secondary line, so it carries the
-   header's weight instead of the dimmer preview treatment. */
 .notification-sentence {
   font-size: 0.875rem;
   font-weight: 600;
@@ -159,7 +130,6 @@
   color: #f9fafb;
 }
 
-/* Preview Text */
 .preview-text {
   font-size: 0.8125rem;
   font-weight: 600;
@@ -172,9 +142,6 @@
   overflow: hidden;
 }
 
-/* Openable nouns (the bagged item, its brand).
-   Brand violet and italic so they read as the same kind of thing as a username
-   elsewhere in the list — the parts of the sentence you can act on. */
 .notification-entities {
   display: flex;
   flex-wrap: wrap;
@@ -213,7 +180,6 @@
   color: #a78bfa;
 }
 
-/* Timestamp */
 .timestamp {
   font-size: 0.6875rem;
   font-weight: 600;
@@ -221,7 +187,6 @@
   margin-top: 0.125rem;
 }
 
-/* Icon Section */
 .icon-section {
   display: flex;
   align-items: center;
@@ -230,9 +195,6 @@
   padding-left: 0.5rem;
 }
 
-/* Dismiss control
-   Always rendered (touch has no hover), but held back visually so it never
-   competes with the notification itself. */
 .notification-dismiss {
   flex-shrink: 0;
   align-self: center;
@@ -269,8 +231,6 @@
   opacity: 1;
 }
 
-/* Section headings — Instagram-style dividers: a label and whitespace, no
-   rules or boxes. The list reads as one continuous history. */
 .notification-section-heading {
   font-size: 0.8125rem;
   font-weight: 700;
@@ -288,7 +248,6 @@
   color: #f9fafb;
 }
 
-/* Dark Mode */
 .dark .notification-header {
   color: #f9fafb;
 }
@@ -327,10 +286,8 @@
 
 .dark .timestamp {
   color: #9ca3af;
-  /* Slightly lighter timestamp in dark mode */
 }
 
-/* Accessibility - Focus States */
 .notification-item:focus-visible {
   outline: 2px solid #8b5cf6;
   outline-offset: -2px;
@@ -343,7 +300,6 @@
   border-radius: 4px;
 }
 
-/* Screen Reader Only */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -356,11 +312,7 @@
   border: 0;
 }
 
-/* ========================================
-   Empty, Loading & Error States
-   ======================================== */
 
-/* Empty State */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -392,7 +344,6 @@
   margin: 0;
 }
 
-/* Loading State - Skeletons */
 .loading-state {
   display: flex;
   flex-direction: column;
@@ -455,7 +406,6 @@
   }
 }
 
-/* Error State */
 .error-state {
   display: flex;
   flex-direction: column;
@@ -493,23 +443,12 @@
   border-color: rgba(139, 92, 246, 0.5);
 }
 
-/* ========================================
-   Deep-Link Highlight Animation
-   ======================================== */
 
 .highlight-flash {
   animation: flash-highlight 3s ease-out;
 }
 
-/* ========================================
-   Mobile browsers
-   ======================================== */
 
-/* The row was laid out for a 384px dropdown panel on a desktop. On a 360px
-   phone the same paddings and control sizes leave the copy column too narrow,
-   so a two-line notification became four. Scale the chrome down and give the
-   words the space instead; the row keeps its 44px minimum height, so tap
-   targets are unaffected. */
 @media (max-width: 480px) {
   .notification-item {
     gap: 0.625rem;

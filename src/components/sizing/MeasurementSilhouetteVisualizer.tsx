@@ -11,15 +11,12 @@ export const MeasurementSilhouetteVisualizer: React.FC<MeasurementSilhouetteVisu
   onSelectPoint,
   selectedCategory,
 }) => {
-  // SVG Body Outline & Measurement Markers coordinates
-  // ViewBox: 0 0 400 620
 
   const markers: Array<{
     key: string;
     label: string;
     category: string;
     type: 'line' | 'horizontal' | 'vertical' | 'curve';
-    // Line coords: x1, y1, x2, y2
     x1: number;
     y1: number;
     x2: number;
@@ -27,33 +24,27 @@ export const MeasurementSilhouetteVisualizer: React.FC<MeasurementSilhouetteVisu
     markerX: number;
     markerY: number;
   }> = [
-    // Head
     { key: 'HEAD_CIRCUMFERENCE', label: 'Head', category: 'ACCESSORIES', type: 'horizontal', x1: 175, y1: 45, x2: 225, y2: 45, markerX: 235, markerY: 45 },
 
-    // Neck & Shoulders
     { key: 'NECK', label: 'Neck', category: 'UPPER_BODY', type: 'horizontal', x1: 185, y1: 85, x2: 215, y2: 85, markerX: 225, markerY: 85 },
     { key: 'SHOULDER_WIDTH', label: 'Shoulders', category: 'UPPER_BODY', type: 'horizontal', x1: 130, y1: 105, x2: 270, y2: 105, markerX: 280, markerY: 105 },
     { key: 'ACROSS_FRONT', label: 'Across Front', category: 'UPPER_BODY', type: 'horizontal', x1: 145, y1: 125, x2: 255, y2: 125, markerX: 265, markerY: 125 },
 
-    // Chest & Bust
     { key: 'HIGH_BUST', label: 'High Bust', category: 'UPPER_BODY', type: 'horizontal', x1: 140, y1: 145, x2: 260, y2: 145, markerX: 270, markerY: 145 },
     { key: 'CHEST_BUST', label: 'Chest / Bust', category: 'UPPER_BODY', type: 'horizontal', x1: 135, y1: 168, x2: 265, y2: 168, markerX: 275, markerY: 168 },
     { key: 'BUST_POINT_TO_BUST_POINT', label: 'Apex Distance', category: 'UPPER_BODY', type: 'horizontal', x1: 175, y1: 168, x2: 225, y2: 168, markerX: 200, markerY: 160 },
     { key: 'UNDERBUST', label: 'Underbust', category: 'UPPER_BODY', type: 'horizontal', x1: 145, y1: 195, x2: 255, y2: 195, markerX: 265, markerY: 195 },
 
-    // Waist & Abdomen
     { key: 'WAIST', label: 'Natural Waist', category: 'UPPER_BODY', type: 'horizontal', x1: 152, y1: 235, x2: 248, y2: 235, markerX: 258, markerY: 235 },
     { key: 'STOMACH', label: 'Stomach', category: 'UPPER_BODY', type: 'horizontal', x1: 148, y1: 265, x2: 252, y2: 265, markerX: 262, markerY: 265 },
     { key: 'UPPER_HIP', label: 'Upper Hip', category: 'UPPER_BODY', type: 'horizontal', x1: 145, y1: 290, x2: 255, y2: 290, markerX: 265, markerY: 290 },
 
-    // Arms
     { key: 'ARMHOLE', label: 'Armhole', category: 'ARMS', type: 'curve', x1: 130, y1: 110, x2: 120, y2: 160, markerX: 105, markerY: 135 },
     { key: 'BICEP', label: 'Bicep', category: 'ARMS', type: 'horizontal', x1: 95, y1: 180, x2: 125, y2: 180, markerX: 85, markerY: 180 },
     { key: 'ELBOW', label: 'Elbow', category: 'ARMS', type: 'horizontal', x1: 85, y1: 230, x2: 115, y2: 230, markerX: 75, markerY: 230 },
     { key: 'WRIST', label: 'Wrist', category: 'ARMS', type: 'horizontal', x1: 75, y1: 295, x2: 98, y2: 295, markerX: 65, markerY: 295 },
     { key: 'SLEEVE_LENGTH_LONG', label: 'Sleeve Length', category: 'ARMS', type: 'vertical', x1: 125, y1: 110, x2: 85, y2: 295, markerX: 70, markerY: 200 },
 
-    // Lower Body
     { key: 'HIP_SEAT', label: 'Hips / Seat', category: 'LOWER_BODY', type: 'horizontal', x1: 140, y1: 320, x2: 260, y2: 320, markerX: 270, markerY: 320 },
     { key: 'THIGH', label: 'Thigh', category: 'LOWER_BODY', type: 'horizontal', x1: 148, y1: 370, x2: 198, y2: 370, markerX: 208, markerY: 370 },
     { key: 'KNEE', label: 'Knee', category: 'LOWER_BODY', type: 'horizontal', x1: 155, y1: 440, x2: 192, y2: 440, markerX: 202, markerY: 440 },
@@ -62,7 +53,6 @@ export const MeasurementSilhouetteVisualizer: React.FC<MeasurementSilhouetteVisu
     { key: 'INSEAM', label: 'Inseam', category: 'LOWER_BODY', type: 'vertical', x1: 195, y1: 340, x2: 180, y2: 570, markerX: 188, markerY: 450 },
     { key: 'OUTSEAM', label: 'Outseam', category: 'LOWER_BODY', type: 'vertical', x1: 140, y1: 235, x2: 160, y2: 570, markerX: 130, markerY: 400 },
 
-    // Lengths
     { key: 'TOP_LENGTH', label: 'Top Length', category: 'LENGTH', type: 'vertical', x1: 215, y1: 90, x2: 215, y2: 310, markerX: 225, markerY: 200 },
     { key: 'DRESS_LENGTH', label: 'Dress Length', category: 'LENGTH', type: 'vertical', x1: 215, y1: 90, x2: 215, y2: 450, markerX: 225, markerY: 270 },
     { key: 'SKIRT_LENGTH', label: 'Skirt Length', category: 'LENGTH', type: 'vertical', x1: 240, y1: 235, x2: 240, y2: 450, markerX: 250, markerY: 340 },

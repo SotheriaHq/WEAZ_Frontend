@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { onlineManager } from '@tanstack/react-query';
 
-/** Whether the browser is online, from the same signal React Query pauses on. */
 export function useIsOnline(): boolean {
   return useSyncExternalStore(
     (listener) => onlineManager.subscribe(listener),
@@ -12,11 +11,6 @@ export function useIsOnline(): boolean {
 
 export const MARKET_STALE_AFTER_MS = 3 * 60 * 1000;
 
-/**
- * True when the shopper comes back to the tab (or the page mounts) with data
- * older than three minutes. Market does not refetch on its own then; it offers
- * a "Refresh" instead, so nothing moves under the shopper's thumb.
- */
 export function useStaleOnReturn(dataUpdatedAt: number): boolean {
   const [checkedAt, setCheckedAt] = useState(() => Date.now());
   useEffect(() => {

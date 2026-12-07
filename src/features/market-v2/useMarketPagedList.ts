@@ -20,9 +20,7 @@ import { mergeMarketPages, type MarketListNotice } from './mergeMarketPages';
 export interface MarketPagedListOptions<P> {
   readonly queryKey: QueryKey;
   readonly enabled: boolean;
-  /** `cursor` is null for the first page, which is the only one asking for facets. */
   readonly fetchPage: (cursor: string | null, signal: AbortSignal) => Promise<P>;
-  /** The list view of a page, or null when the page belongs to another renderer. */
   readonly toListPage: (page: P) => MarketV2ListPage | null;
 }
 
@@ -30,14 +28,12 @@ export interface MarketPagedList<P> {
   readonly firstPage: P | undefined;
   readonly items: MarketV2Item[];
   readonly facets: MarketFacets | null;
-  /** The sort menu comes from the first page; continuations may list fewer. */
   readonly availableSorts: readonly MarketSort[];
   readonly sortEffective: string | null;
   readonly fallbackReason: string | null;
   readonly total: number | null;
   readonly hasNextPage: boolean;
   readonly isLoading: boolean;
-  /** Fetching while offline: the request waits for the connection. */
   readonly isPaused: boolean;
   readonly isUpdating: boolean;
   readonly isFetchingNextPage: boolean;
@@ -46,12 +42,10 @@ export interface MarketPagedList<P> {
   readonly errorKind: MarketV2ErrorKind | null;
   readonly nextPageErrorKind: MarketV2ErrorKind | null;
   readonly notice: MarketListNotice | null;
-  /** Increments every time the server restarts the list order. */
   readonly restartCount: number;
   readonly dismissNotice: () => void;
   readonly loadMore: () => void;
   readonly retry: () => void;
-  /** Start again from the first page with one request (a new epoch on the server). */
   readonly refresh: () => void;
 }
 
@@ -59,23 +53,11 @@ const LIST_STALE_TIME_MS = 3 * 60 * 1000;
 
 type Pages<P> = InfiniteData<P, string | null>;
 
-/** Keep only the first page, so a refetch costs one request instead of one per loaded page. */
 const firstPageOnly = <P,>(current: Pages<P> | undefined): Pages<P> | undefined =>
   current && current.pages.length > 1
     ? { pages: current.pages.slice(0, 1), pageParams: current.pageParams.slice(0, 1) }
     : current;
 
-/**
- * One live keyset list (Market catalogue or a See All section).
- *
- * - Pages merge by entity type and id, in server order.
- * - When a page comes back re-anchored, the server has restarted the order:
- *   the cache is collapsed to that page (keeping the first page's facets and
- *   sort menu) and the shopper sees "Updated" or "Prices updated".
- * - A rejected cursor (`INVALID_CURSOR`, for example after the server switched
- *   lists) restarts the list from its first page with the same notice, while
- *   the loaded cards stay on screen until the fresh page replaces them.
- */
 export function useMarketPagedList<P>({
   queryKey,
   enabled,
@@ -83,7 +65,6 @@ export function useMarketPagedList<P>({
   toListPage,
 }: MarketPagedListOptions<P>): MarketPagedList<P> {
   const queryClient = useQueryClient();
-  // The accessor and fetcher are read through refs so callers need not memoise them.
   const toListPageRef = useRef(toListPage);
   const fetchPageRef = useRef(fetchPage);
   useEffect(() => {
@@ -105,8 +86,6 @@ export function useMarketPagedList<P>({
     enabled,
     retry: retryMarketV2Request,
     staleTime: LIST_STALE_TIME_MS,
-    // A reconnect would otherwise replay every loaded page in sequence. A paused
-    // request still resumes on its own when the connection returns.
     refetchOnReconnect: false,
     placeholderData: keepPreviousData,
   });

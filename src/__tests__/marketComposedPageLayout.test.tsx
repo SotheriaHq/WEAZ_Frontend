@@ -3,12 +3,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_MARKET_FILTERS } from '@/features/market-v2/marketFilterState';
 
-/**
- * Market home layout stability: the catalogue grid mounts only after the
- * sections above it settle, so their skeleton resolving to rails of another
- * height, an error line or nothing cannot push a grid already on screen
- * (Lighthouse measured CLS 0.33 on /market).
- */
 
 type HomeState = {
   page?: { sections: unknown[]; epoch: string | null; partial?: boolean };
@@ -83,7 +77,6 @@ beforeEach(() => {
 
 describe('Market home layout stability', () => {
   it('holds the grid back until the sections settle, then mounts it below the error line', () => {
-    // Before the viewer scope is ready the sections query is idle, not loading.
     const { rerender } = render(view());
     expect(screen.queryByTestId('catalogue-grid')).not.toBeInTheDocument();
 

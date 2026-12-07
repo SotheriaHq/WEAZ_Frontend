@@ -51,7 +51,6 @@ export const OfflineThreads = {
   },
 };
 
-// auto attach on import
 if (typeof window !== 'undefined') {
   OfflineThreads.attach();
 }

@@ -25,8 +25,6 @@ type GoogleAccountsId = {
     cancel_on_tap_outside?: boolean;
     context?: 'signin' | 'signup' | 'use';
     login_hint?: string;
-    // Opt into FedCM so supporting browsers render Google's account selector as a
-    // native in-page modal instead of opening a separate popup window/tab.
     use_fedcm_for_prompt?: boolean;
   }) => void;
   prompt: (callback?: (notification: GooglePromptMomentNotification) => void) => void;
@@ -46,8 +44,6 @@ declare global {
 
 const GOOGLE_IDENTITY_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 const GOOGLE_PROMPT_TIMEOUT_MS = 90_000;
-// Shown to people. Setup details for developers go to the dev console only
-// (logGoogleClientDiagnostic), never into this text.
 export const GOOGLE_CLIENT_CONFIGURATION_ERROR_MESSAGE =
   'Google sign-in isn’t available right now. Try again, or sign in with your email.';
 const GOOGLE_NO_CREDENTIAL_MESSAGE = 'Google didn’t finish signing you in. Please try again.';

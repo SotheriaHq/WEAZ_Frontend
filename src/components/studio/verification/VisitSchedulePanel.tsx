@@ -16,24 +16,9 @@ import {
   VISIT_STATUS_TONE,
 } from '@/components/verification/visitPresentation';
 
-/**
- * The brand's side of the visit.
- *
- * The whole panel is built so that nothing it does can move the page. Its
- * outer box carries a `min-h` that matches its tallest resting state, the
- * action row keeps its height whether or not buttons are in it, and every
- * button holds its width while its own label changes ("Agree" → "Saving…").
- * A panel that grows by forty pixels the moment you press something makes the
- * next press land on whatever slid underneath the cursor.
- *
- * The reply is three choices and nothing else, matching the server: agree to
- * one of the offered times, ask for a different one OF THOSE, or decline —
- * which ends the whole attempt, so it is confirmed rather than instant.
- */
 
 type Mode = 'idle' | 'reschedule' | 'decline' | 'video';
 
-/** Fixed so the row cannot change height between its states. */
 const ACTION_ROW = 'flex min-h-[40px] flex-wrap items-center gap-2';
 const BTN_BASE =
   'inline-flex h-10 min-w-[104px] items-center justify-center rounded-xl px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60';
@@ -52,8 +37,6 @@ const SlotChoice: React.FC<{
     onClick={onSelect}
     disabled={disabled}
     aria-pressed={selected}
-    /* The ring is inset so selecting never changes the button's box. A border
-       that appears on selection reflows every sibling in the row. */
     className={`h-11 rounded-xl px-3 text-left text-sm font-medium transition disabled:opacity-60 ${
       selected
         ? 'bg-slate-900 text-white ring-2 ring-inset ring-slate-900 dark:bg-white dark:text-slate-900 dark:ring-white'
@@ -104,8 +87,6 @@ export const VisitSchedulePanel: React.FC = () => {
               : 'Visit confirmed.',
         );
       } catch (error: any) {
-        // The server is the authority on which slots are allowed, so its
-        // message is more useful than anything this panel could guess.
         toast.error(
           error?.response?.data?.message ?? 'Could not send your answer.',
         );
@@ -116,11 +97,6 @@ export const VisitSchedulePanel: React.FC = () => {
     [note, refetch, visit],
   );
 
-  /*
-    Free plan: verify on a live video call instead of a visit (owner, Nov
-    2026). Any visit times on the table are dropped and the reviewer sends
-    call times with a link.
-  */
   const askForVideoCall = useCallback(async () => {
     if (!visit) return;
     setBusy(true);
@@ -143,8 +119,6 @@ export const VisitSchedulePanel: React.FC = () => {
     }
   }, [note, refetch, visit]);
 
-  // Nothing to show before the document step passes. Rendering an empty
-  // bordered box here would add a rectangle to a page that has enough.
   if (!loading && !visit) return null;
 
   if (loading) {
@@ -164,8 +138,6 @@ export const VisitSchedulePanel: React.FC = () => {
   const slots = visit.proposedSlots ?? [];
 
   return (
-    /* One border for the whole thing. `min-h` matches the tallest resting
-       state so a status change never shortens the page under the reader. */
     <section className={`${PANEL} min-h-[168px] p-5`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

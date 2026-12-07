@@ -27,7 +27,6 @@ export const engagementSlice = createSlice({
   name: 'engagement',
   initialState,
   reducers: {
-    // Initialize engagement state for a piece of content
     setEngagementState: (state, action: PayloadAction<{
       contentType: string;
       contentId: string;
@@ -51,7 +50,6 @@ export const engagementSlice = createSlice({
       item.threadCount = action.payload.threadCount;
     },
 
-    // Optimistic thread toggle
     optimisticToggle: (state, action: PayloadAction<{ contentType: string; contentId: string; nextThreaded: boolean }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
@@ -60,7 +58,6 @@ export const engagementSlice = createSlice({
       item.threadCount = Math.max(0, item.threadCount + delta);
     },
 
-    // Reconcile with API response
     reconcile: (state, action: PayloadAction<{ contentType: string; contentId: string; threadedByMe?: boolean; threadCount?: number }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
@@ -74,57 +71,48 @@ export const engagementSlice = createSlice({
       }
     },
 
-    // WebSocket update for threads
     wsApplied: (state, action: PayloadAction<{ contentType: string; contentId: string; threadCount: number }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
       item.threadCount = Number(action.payload.threadCount) || 0;
     },
 
-    // Adjust (aggregate) a collection's thread count when a media thread is toggled.
-    // This is a UI-level aggregation so backend remains unchanged.
     adjustAggregatedCollectionThreads: (state, action: PayloadAction<{ collectionId: string; delta: number }>) => {
       const k = key('COLLECTION', action.payload.collectionId);
       const item = ensureItem(state, k);
       item.threadCount = Math.max(0, item.threadCount + action.payload.delta);
     },
 
-    // Update comment count
     updateCommentCount: (state, action: PayloadAction<{ contentType: string; contentId: string; commentCount: number }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
       item.commentCount = action.payload.commentCount;
     },
 
-    // Increment comment count (optimistic)
     incrementCommentCount: (state, action: PayloadAction<{ contentType: string; contentId: string }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
       item.commentCount += 1;
     },
 
-    // Decrement comment count (optimistic)
     decrementCommentCount: (state, action: PayloadAction<{ contentType: string; contentId: string }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
       item.commentCount = Math.max(0, item.commentCount - 1);
     },
 
-    // Update collab count
     updateCollabCount: (state, action: PayloadAction<{ contentType: string; contentId: string; collabCount: number }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
       item.collabCount = action.payload.collabCount;
     },
 
-    // Increment collab count (optimistic)
     incrementCollabCount: (state, action: PayloadAction<{ contentType: string; contentId: string }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
       item.collabCount += 1;
     },
 
-    // Decrement collab count (optimistic)
     decrementCollabCount: (state, action: PayloadAction<{ contentType: string; contentId: string }>) => {
       const k = key(action.payload.contentType, action.payload.contentId);
       const item = ensureItem(state, k);
@@ -148,7 +136,6 @@ export const {
   decrementCollabCount,
 } = engagementSlice.actions;
 
-// Selectors
 export const selectEngagementItem = (state: { engagement: EngagementState }, contentType: string, contentId: string): ItemState => {
   const k = key(contentType, contentId);
   return state.engagement.items[k] ?? { threadedByMe: false, threadCount: 0, commentCount: 0, collabCount: 0 };

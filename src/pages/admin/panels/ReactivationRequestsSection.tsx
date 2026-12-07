@@ -5,11 +5,6 @@ import type { AdminReactivationRequest } from '@/types/admin';
 import { unwrapApiResponse } from '@/types/auth';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 
-/**
- * Pending account-reactivation requests (suspended/deactivated users asking to
- * return). Ported verbatim from the old AdminUsersPage so the unified console
- * keeps this lifecycle surface. Gated on USERS_DEACTIVATE.
- */
 
 function normalizeUiError(error: unknown): string {
   const err = error as any;

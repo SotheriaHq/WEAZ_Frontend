@@ -183,7 +183,6 @@ const arePrivateAccessStatesEqual = (left: PrivateAccessState[], right: PrivateA
   }
   return true;
 };
-// CollectionType removed — dropdown opens modal directly
 
 type CatalogTabNoticeProps = {
   title: string;
@@ -205,7 +204,6 @@ const CatalogTabNotice: React.FC<CatalogTabNoticeProps> = ({ title, description 
 );
 
 const ProfilePage: React.FC = () => {
-  // First hook in the component, so it stays above every early return below.
   const catalogReturnTarget = useOptionalReturnTo();
   const { id: routeBrandId } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -237,16 +235,9 @@ const ProfilePage: React.FC = () => {
   const [draftsError, setDraftsError] = useState<string | null>(null);
   const [draftsInitialized, setDraftsInitialized] = useState(false);
   const [isBrandQrOpen, setIsBrandQrOpen] = useState(false);
-  // 'settling' = upload finished, server row not in the list yet. The card stays
-  // mounted and fully rendered through this phase so it resolves in place
-  // instead of vanishing and popping back.
   const [publishingStates, setPublishingStates] = useState<Record<string, { status: 'publishing' | 'failed' | 'settling'; startedAt: number; attempts: number; progress?: number; message?: string; previewUrl?: string; taskId?: string; designId?: string; title?: string; visibility?: 'PUBLIC' | 'PRIVATE'; kind?: PublishTaskKind; reviewStatus?: string | null }>>({});
   const [publishTasks, setPublishTasks] = useState<PublishTask[]>([]);
-  // Persisted markers for drafts that are actually failed go-lives — survives
-  // the local-task reconcile so the surviving Drafts card renders the
-  // "Open editor / Retry / Remove" state instead of a plain draft.
   const [failedPublishDesignIds, setFailedPublishDesignIds] = useState<Set<string>>(new Set());
-  // Transient card highlight (e.g. arriving from a publish-failed notification).
   const [highlightDesignId, setHighlightDesignId] = useState<string | null>(null);
 
   const navigate = useNavigate();
@@ -254,7 +245,6 @@ const ProfilePage: React.FC = () => {
   const normalizedRouteBrandId = routeBrandId ? decodeURIComponent(routeBrandId) : undefined;
   const activeBrandId = getActiveBrandId(user);
   const ownerBrandId = activeBrandId ?? user?.storeId ?? user?.id;
-  // Owner/staff view when no route param or the param matches the active brand context.
   const isOwner = Boolean(
     canManageCatalog(user) &&
     (!normalizedRouteBrandId ||
@@ -269,7 +259,6 @@ const ProfilePage: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   
-  // State for inline collection viewer
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
 
   const resolveTabFromQuery = useCallback((params: URLSearchParams): TabType => {
@@ -318,7 +307,6 @@ const ProfilePage: React.FC = () => {
     { enabled: Boolean(isOwner && ownerBrandId) },
   );
 
-  // Handle URL params for tab, collection, and visibility filter
   useEffect(() => {
     const urlCollectionId = searchParams.get('collectionId');
     if (urlCollectionId) {
@@ -342,9 +330,6 @@ const ProfilePage: React.FC = () => {
   const [deletedDesignsError, setDeletedDesignsError] = useState<string | null>(null);
   const [deletedDesignsInitialized, setDeletedDesignsInitialized] = useState(false);
 
-  // Sync react-query draft/deleted caches during render so tab switches paint
-  // cached data on the first frame — never a blocking skeleton on revisits.
-  // Respect optimistic removals so a stale query cache cannot resurrect deleted rows.
   if (isOwner && myDraftsQuery.data) {
     const uniqueDrafts = myDraftsQuery.data.reduce((acc, draft) => {
       if (!acc.some((entry) => entry.id === draft.id)) {
@@ -386,7 +371,6 @@ const ProfilePage: React.FC = () => {
     setDeletedDesignsError('Unable to load deleted designs.');
   }
 
-  // collectionType state removed; modal is opened with the selected type via handler
   const [storeStatus, setStoreStatus] = useState<StoreStatusResponse | null>(null);
   const [storeStatusLoading, setStoreStatusLoading] = useState(false);
   const [hasDismissedStoreSetup, setHasDismissedStoreSetup] = useState(false);
@@ -416,9 +400,6 @@ const ProfilePage: React.FC = () => {
     return subscribePublishTasks(sync);
   }, [publishTaskScope]);
 
-  // Industry-standard stale-while-revalidate: refresh owner catalog when the
-  // path/search actually changes — not on every location.key (state-only nav
-  // clears used to re-key and spam refetch during go-live).
   const catalogRouteKey = `${location.pathname}${location.search}`;
   useEffect(() => {
     if (!isOwner || !ownerBrandId) return;
@@ -442,14 +423,12 @@ const ProfilePage: React.FC = () => {
   }, [fetchCollections, isOwner, user?.id]);
 
 
-  // Capture navigation state from publish flow to show inline publishing badge on card
   useEffect(() => {
     const navState = (location.state as any) || {};
     const navToast = navState.toast as { type?: 'success' | 'info' | 'warning' | 'error'; message?: string } | undefined;
     if (navState.publishingTaskId) {
       const taskId = String(navState.publishingTaskId);
       const task = publishTasks.find((entry) => entry.id === taskId);
-      // Always key by local task id so progress updates don't spawn a second card.
       const lookupId = taskId;
       const kind: PublishTaskKind = navState.publishingKind === 'draft' || task?.kind === 'draft' ? 'draft' : 'publish';
       const startedAt = typeof navState.publishingStartedAt === 'number' ? navState.publishingStartedAt : task?.startedAt ?? Date.now();
@@ -491,7 +470,6 @@ const ProfilePage: React.FC = () => {
       if (kind === 'draft') {
         setDraftsInitialized(true);
       }
-      // Clear nav state without changing the search string (avoids location.key thrash).
       navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
       return;
     }
@@ -515,7 +493,6 @@ const ProfilePage: React.FC = () => {
           }),
         },
       }));
-      // Clear state so refresh/back does not re-run
       navigate(`${location.pathname}${location.search}`, { replace: true });
       return;
     }
@@ -588,9 +565,6 @@ const ProfilePage: React.FC = () => {
     if (!isOwner || !user) {
       return false;
     }
-    // Treat empty profile fields as missing and fall through to the redux
-    // user, which is updated synchronously on save — a stale profile
-    // snapshot must never flag a completed setup as incomplete.
     const description = (
       brandProfile?.description?.trim() ||
       user.brandDescription ||
@@ -641,7 +615,6 @@ const ProfilePage: React.FC = () => {
     if (hasDismissedStoreSetup) return false;
     if (storeStatusLoading && !storeStatus) return true;
     if (!storeStatus) return true;
-    // Flag shows only until the setup FLOW is complete (independent of open/paused).
     return storeStatus.isSetupComplete === false;
   }, [hasDismissedStoreSetup, isOwner, storeStatus, storeStatusLoading]);
 
@@ -680,10 +653,6 @@ const ProfilePage: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [isStoreSetupNavigating]);
 
-  // Auto-prompt fires at most once per BROWSER SESSION (not once per mount).
-  // A mount-scoped ref re-fired on every catalog remount, so a hard refresh
-  // re-popped the profile modal. sessionStorage survives refresh but resets for
-  // a new session, so the nudge shows once and then leaves the user alone.
   const AUTO_PROMPT_SESSION_KEY = 'wiez.brandProfileSetup.promptedSession';
   const hasAutoPromptedSetupRef = useRef(false);
   useEffect(() => {
@@ -715,7 +684,6 @@ const ProfilePage: React.FC = () => {
       const next = new URLSearchParams(searchParams);
       next.set('modal', 'brand-setup');
       next.set('modalOrigin', 'prompt');
-      // replace: the prompt is not a user navigation — Back must not reopen it.
       setSearchParams(next, { replace: true });
     }
   }, [
@@ -783,16 +751,12 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  // ---------------- Visitor data fetch ----------------
   const [visitorProfile, setVisitorProfile] = useState<BrandProfileDto | null>(null);
   const [visitorCollections, setVisitorCollections] = useState<CollectionDto[]>([]);
   const [isVisitorAvatarModalOpen, setIsVisitorAvatarModalOpen] = useState(false);
   const visitorProfileQuery = useBrandProfileQuery(normalizedRouteBrandId, {
     enabled: Boolean(isVisitorView && normalizedRouteBrandId),
   });
-  // Brand profile `id` is always the owner user id (getBrandOrThrow returns User).
-  // Collections are keyed by Collection.ownerId = User.id. Prefer resolved owner
-  // id; backend also accepts Brand.id, so do not block the list fetch on profile.
   const visitorOwnerUserId =
     (typeof visitorProfileQuery.data?.id === 'string' && visitorProfileQuery.data.id.trim()) ||
     normalizedRouteBrandId;
@@ -803,8 +767,6 @@ const ProfilePage: React.FC = () => {
     },
   );
 
-  // Reset mirrors when routing to a DIFFERENT brand so brand A's data never
-  // flashes under brand B's URL (render-phase reset-on-key-change pattern).
   const [visitorBrandKey, setVisitorBrandKey] = useState(normalizedRouteBrandId);
   if (visitorBrandKey !== normalizedRouteBrandId) {
     setVisitorBrandKey(normalizedRouteBrandId);
@@ -812,12 +774,6 @@ const ProfilePage: React.FC = () => {
     setVisitorCollections([]);
   }
 
-  // Sync query results into the local mirrors DURING RENDER (not in an effect)
-  // so a warm react-query cache paints real content on the very first frame.
-  // The old effect-based mirror guaranteed at least one full skeleton frame on
-  // EVERY profile visit — even with cached data — because state only updated
-  // after paint. React re-renders synchronously (before commit) when state is
-  // set during render, so this path never paints a skeleton over cached data.
   if (isVisitorView) {
     const nextProfile = visitorProfileQuery.data ?? null;
     if (visitorProfileQuery.data !== undefined && visitorProfile !== nextProfile) {
@@ -831,9 +787,6 @@ const ProfilePage: React.FC = () => {
     setVisitorCollections([]);
   }
 
-  // Full-page skeleton only while the brand profile has never settled.
-  // Do NOT wait on collections (grid can skeleton in-place) and do NOT use
-  // isFetching (background refetch would re-trap the whole page for minutes).
   const visitorLoading =
     isVisitorView &&
     Boolean(normalizedRouteBrandId) &&
@@ -889,7 +842,6 @@ const ProfilePage: React.FC = () => {
     return Boolean(storeStatus?.profile);
   }, [isOwner, storeStatus?.profile, storeStatusLoading]);
 
-  // Visitor private-access state is user-specific; keep it query-owned and non-persisted.
   const [privateStates, setPrivateStates] = useState<PrivateAccessState[]>([]);
   const privateStatesQuery = useBrandPrivateAccessStatesQuery(routeBrandId, user?.id, {
     enabled: Boolean(isVisitorView && routeBrandId && user?.id),
@@ -911,15 +863,6 @@ const ProfilePage: React.FC = () => {
     [isVisitorView, visitorCollections, collections]
   );
 
-  /**
-   * Every id the server has actually handed us, across every tab's list.
-   *
-   * This is the handoff signal between the local progress card and the real
-   * row. Without it the local card was dropped the instant the upload reported
-   * `published`/`saved`, while the refetched list had not rendered yet — so the
-   * card vanished for a beat and then reappeared fully formed. That gap is the
-   * blink owners see on every upload, on every tab.
-   */
   const serverKnownIds = useMemo(() => {
     const ids = new Set<string>();
     for (const entry of activeCollections) if (entry?.id) ids.add(entry.id);
@@ -927,8 +870,6 @@ const ProfilePage: React.FC = () => {
     return ids;
   }, [activeCollections, drafts]);
 
-  // Single card key = local task.id for the whole in-flight lifetime. Never re-key
-  // to designId mid-upload (that was the double-card + remount flash).
   useEffect(() => {
     if (publishTasks.length === 0) return;
     setPublishingStates((prev) => {
@@ -936,7 +877,6 @@ const ProfilePage: React.FC = () => {
       const next = { ...prev };
       const liveTaskIds = new Set(publishTasks.map((task) => task.id));
 
-      // Drop orphaned in-flight entries that no longer have a publish task.
       for (const key of Object.keys(next)) {
         const entry = next[key];
         if (!entry) continue;
@@ -954,27 +894,18 @@ const ProfilePage: React.FC = () => {
       }
 
       publishTasks.forEach((task) => {
-        // Always key by local task id while in-flight / failed.
         const key = task.id;
         const nextDesignId = getPublishTaskDesignId(task);
-        // Remove any accidental secondary entry keyed by design id.
         if (nextDesignId && next[nextDesignId] && nextDesignId !== key) {
           delete next[nextDesignId];
           changed = true;
         }
         if (task.status === 'published' || task.status === 'saved') {
-          // Terminal local status: the server row owns display FROM THE MOMENT
-          // IT EXISTS — not from the moment the upload finished. Handing over
-          // early leaves a frame with neither card, which is the disappear /
-          // reappear flash. Hold the finished card in place (it already shows
-          // the real cover and title) until its row is in the list, then swap.
           const serverRowReady = !nextDesignId || serverKnownIds.has(nextDesignId);
           if (next[key] && serverRowReady) {
             delete next[key];
             changed = true;
           } else if (next[key] && next[key].status !== 'settling') {
-            // Keep the card mounted, but stop it reading as in-progress: the
-            // work is done and only the list refresh is outstanding.
             next[key] = { ...next[key], status: 'settling', progress: 100, message: '' };
             changed = true;
           }
@@ -1038,8 +969,6 @@ const ProfilePage: React.FC = () => {
     // is the swap, and it happens in the same commit as the row appearing.
   }, [publishTasks, serverKnownIds]);
 
-  // When a local task reaches published/saved, drop it after a single background
-  // catalog refresh — do not loop on collections identity every render.
   const cleanedCompletedTaskIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const completed = publishTasks.filter(
@@ -1059,8 +988,6 @@ const ProfilePage: React.FC = () => {
           if (!isVisitorView && user?.id) {
             await Promise.all([
               fetchCollections(user.id, { forceRefresh: true }),
-              // The design left Drafts. Its cached row must not outlive the task
-              // that was covering it.
               queryClient.invalidateQueries({ queryKey: queryKeys.brand.myDrafts(ownerBrandId) }),
             ]);
           }
@@ -1122,7 +1049,6 @@ const ProfilePage: React.FC = () => {
     };
   }, [isOwner, ownerBrandId, publishTaskScope, publishTasks, queryClient]);
 
-  // Auto-clear stale failed publish states for collections that exist on the server
   useEffect(() => {
     if (activeCollections.length === 0 || Object.keys(publishingStates).length === 0) return;
     const serverIds = new Set(activeCollections.map((c) => c.id));
@@ -1140,9 +1066,6 @@ const ProfilePage: React.FC = () => {
     });
   }, [activeCollections, publishTaskScope, publishingStates]);
 
-  // A failed local task whose design row DID reach the server is a ghost:
-  // publish tasks live in per-device localStorage, so reconcile on every draft
-  // fetch to keep one truth across Android / iPad / laptop browsers.
   useEffect(() => {
     if (drafts.length === 0) return;
     const draftIds = drafts.map((entry) => entry.id);
@@ -1165,11 +1088,6 @@ const ProfilePage: React.FC = () => {
     });
   }, [drafts, publishTaskScope]);
 
-  // A go-live that failed mid-upload left a media-less DRAFT on the server. Pull
-  // the draft list forward the moment we learn of the failure so the reconcile
-  // above can drop the local in-review ghost and the single Drafts card can take
-  // over — never leave the user stranded between an unopenable card and an empty
-  // draft. Refetch at most once per failed id (until it appears in drafts).
   const refetchedFailedDesignIdsRef = useRef<Set<string>>(new Set());
   const refetchMyDrafts = myDraftsQuery.refetch;
   useEffect(() => {
@@ -1191,9 +1109,6 @@ const ProfilePage: React.FC = () => {
     }
   }, [failedPublishDesignIds, drafts, isOwner, refetchMyDrafts]);
 
-  // Once a failed draft is successfully finished (leaves DRAFT — published or
-  // resubmitted for review), retire its failure marker so the card stops
-  // rendering the failed state on this and every other device.
   useEffect(() => {
     if (failedPublishDesignIds.size === 0) return;
     const progressedPastDraft = new Set(
@@ -1211,8 +1126,6 @@ const ProfilePage: React.FC = () => {
     });
   }, [activeCollections, failedPublishDesignIds]);
 
-  // Deep-link from a notification: ?highlightDesign=<id> rings + scrolls to the
-  // exact card once, then the param is stripped so refresh/back never re-fires.
   const appliedHighlightRef = useRef<string | null>(null);
   useEffect(() => {
     const hid = searchParams.get('highlightDesign');
@@ -1237,7 +1150,6 @@ const ProfilePage: React.FC = () => {
 
   const handleCollectionViewerBack = useCallback(() => {
     setSelectedCollectionId(null);
-    // Close must REPLACE — a push here makes browser-back reopen the viewer.
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete('collectionId');
@@ -1245,8 +1157,6 @@ const ProfilePage: React.FC = () => {
     }, { replace: true });
   }, [setSearchParams]);
 
-  // A task and its server row are one design, so they share one card: the row,
-  // carrying the task's progress and this device's cover.
   const publishingByDesignId = useMemo(() => {
     const byDesign = new Map<string, (typeof publishingStates)[string]>();
     for (const state of Object.values(publishingStates)) {
@@ -1267,9 +1177,6 @@ const ProfilePage: React.FC = () => {
       failedPublishDesignIds.has(id) ||
       drafts.some((draft) => draft.id === id && draft.draftReason === INCOMPLETE_UPLOAD_REASON)
     ) {
-      // "Remove" on a stranded failed-publish DRAFT means get rid of the draft
-      // itself (it never got its media). Drop the failure marker and route into
-      // the normal delete confirmation so nothing is destroyed silently.
       clearPublishFailedDesignId(id);
       setCollectionToDelete(id);
     }
@@ -1365,12 +1272,6 @@ const ProfilePage: React.FC = () => {
       handleEditCollection(id);
       return;
     }
-    // In Review / Changes Requested / Rejected behave like Drafts: they are
-    // unfinished work the owner came here to ACT on, not published content to
-    // browse. They used to open the read-only viewer, which is a dead end —
-    // the owner had to find the edit route themselves after being told changes
-    // were needed. The edit screen already renders `ReviewFeedbackBanner`, so
-    // routing here is also what surfaces the reviewer's actual request.
     if (REVIEW_VISIBILITY_STATUS[visibilityFilter]) {
       handleEditCollection(id);
       return;
@@ -1384,7 +1285,6 @@ const ProfilePage: React.FC = () => {
     });
   }, [handleEditCollection, setSearchParams, visibilityFilter]);
   
-  // Filter logic updated to handle Drafts
   let displayCollections: CollectionDto[] = [];
   if (visibilityFilter === 'Drafts') {
     displayCollections = drafts;
@@ -1399,10 +1299,6 @@ const ProfilePage: React.FC = () => {
   } else {
     displayCollections = activeCollections.filter((c) => {
       const status = String(c.publicationStatus ?? c.status ?? '').toUpperCase();
-      // Public/Private tabs only ever show fully PUBLISHED content. Review,
-      // processing, archived, removed, draft, or unknown states must never
-      // appear here — they have dedicated tabs or stay hidden. Fail closed so
-      // no unapproved status can leak onto the public-facing tab.
       if (status !== 'PUBLISHED') return false;
       return visibilityFilter === 'Public'
         ? c.isPublic || c.visibility === 'PUBLIC'
@@ -1425,10 +1321,6 @@ const ProfilePage: React.FC = () => {
     const decorated = searchAndVisibilityFiltered.map((c) => {
       const pub = publishingStates[c.id] ?? publishingByDesignId.get(c.id);
       if (!pub) {
-        // No in-flight state, but this real draft is a marked failed go-live:
-        // paint the same "publish-failed" affordance (Open editor / Retry /
-        // Remove) directly on the surviving server-draft card. The server marks
-        // a row whose upload never finished, so every device agrees on that one.
         const status = String(c.publicationStatus ?? c.status ?? '').toUpperCase();
         const isIncompleteUpload = c.draftReason === INCOMPLETE_UPLOAD_REASON;
         if (isIncompleteUpload || (failedPublishDesignIds.has(c.id) && status !== 'PUBLISHED')) {
@@ -1452,9 +1344,6 @@ const ProfilePage: React.FC = () => {
       if (pub.status === 'settling') {
         return { ...c, clientStatusMeta: { previewUrl: pub.previewUrl } } as CollectionDto;
       }
-      // If the collection already exists on the server (has real data)
-      // and the publish state is failed, the server-side publish actually
-      // succeeded — skip the stale failed overlay.
       if (pub.status === 'failed' && c.status && String(c.status).toUpperCase() === 'PUBLISHED') {
         return c;
       }
@@ -1488,8 +1377,6 @@ const ProfilePage: React.FC = () => {
           const bucket = resolveCatalogTaskBucket({ status: state.status, action: state.kind ?? 'publish' });
           if (bucket === 'FAILED') return targetReviewStatus === 'FAILED';
           if (state.kind === 'draft') return false;
-          // 'settling' included: finished upload, server row still in flight.
-          // Dropping it here is what blinked the Review-tab card.
           if (
             state.status !== 'publishing' &&
             state.status !== 'failed' &&
@@ -1497,8 +1384,6 @@ const ProfilePage: React.FC = () => {
           ) {
             return false;
           }
-          // Default go-live tasks to IN_REVIEW so they land on the review tab
-          // even before finalize returns a status.
           const reviewStatus = String(
             state.reviewStatus ?? (state.kind === 'publish' ? 'IN_REVIEW' : ''),
           ).toUpperCase();
@@ -1528,8 +1413,6 @@ const ProfilePage: React.FC = () => {
             coverImage: state.previewUrl,
             createdAt: nowIso,
             updatedAt: nowIso,
-            // Settled: render as the finished review card, no progress chrome,
-            // so the handoff to the server row is invisible.
             clientStatus: isSettling
               ? undefined
               : state.status === 'failed'
@@ -1556,14 +1439,7 @@ const ProfilePage: React.FC = () => {
     const placeholders: CollectionDto[] = Object.entries(publishingStates)
       .filter(([key, state]) => {
         if (decoratedIds.has(key)) return false;
-        // The real server draft (keyed by design id) already renders this card
-        // — don't also show the transient local placeholder (keyed by task id)
-        // for the same design, or a failed go-live briefly double-cards.
         if (state.designId && decoratedIds.has(state.designId)) return false;
-        // In-progress uploads, failed tasks (surfaced as ghost cards), and
-        // 'settling' cards — the last of these are finished uploads whose server
-        // row has not landed yet. Excluding them is what emptied the slot for a
-        // beat and made the card blink.
         if (
           state.status !== 'publishing' &&
           state.status !== 'failed' &&
@@ -1577,7 +1453,6 @@ const ProfilePage: React.FC = () => {
         } else if (state.kind === 'draft') {
           return false;
         }
-        // Go-live tasks belong on In Review, not Public/Private.
         const reviewStatus = String(state.reviewStatus ?? '').toUpperCase();
         if (
           !isDraftView &&
@@ -1623,9 +1498,6 @@ const ProfilePage: React.FC = () => {
           coverImage: state.previewUrl,
           createdAt: nowIso,
           updatedAt: nowIso,
-          // A settling card carries NO client status: it renders as the finished
-          // card it is about to become, so the swap to the server row changes
-          // nothing the eye can catch.
           clientStatus: isSettling ? undefined : isFailed ? 'publish-failed' : 'publishing',
           clientStatusMessage: isSettling ? undefined : compactMessage,
           clientStatusMeta: isSettling
@@ -1778,9 +1650,6 @@ const ProfilePage: React.FC = () => {
         return;
       }
 
-      // A FAILED task with no server design id means initialize never
-      // succeeded and no recovery snapshot exists. Retrying can never work;
-      // be honest instead of showing a fake retry.
       if (linkedTask?.status === 'failed' || state?.status === 'failed') {
         toast.error(
           'This save never reached the server and no recovery data is available. Dismiss this card and create the design again.',
@@ -1909,9 +1778,6 @@ const ProfilePage: React.FC = () => {
     }
   }, [fetchCollections, isVisitorView, publishTaskScope, publishTasks, publishingStates, queryClient, routeBrandId, user]);
 
-  // Poll only after a design id exists. Do NOT put publishingStates in deps —
-  // setState from poll would re-arm the effect and infinite-loop network calls
-  // (what produced 1000+ GETs and constant re-renders after go-live).
   const publishingStatesRef = useRef(publishingStates);
   publishingStatesRef.current = publishingStates;
   const publishTasksRef = useRef(publishTasks);
@@ -2021,7 +1887,6 @@ const ProfilePage: React.FC = () => {
     user?.id,
   ]);
 
-  // Resolve signed URLs for visitor profile assets if necessary
   const visitorBannerAsset = useMemo(
     () =>
       resolveBannerImageSource({
@@ -2045,8 +1910,6 @@ const ProfilePage: React.FC = () => {
 
   const viewDisplayData = useMemo(() => {
     if (isVisitorView && visitorProfile) {
-      // Same public identity fields the owner sees — never blank when the
-      // brand profile (or /u/ share URL) has usable name/handle/location/tags.
       const identity = resolvePublicBrandIdentity(visitorProfile);
       return {
         brandName: identity.brandName,
@@ -2463,7 +2326,6 @@ const ProfilePage: React.FC = () => {
           <Tabs
             tabs={['Content', 'Store', 'Reviews', 'Us']}
             labels={{
-              // UI only: internal key stays Content (URL/backend). Owner sees My Content.
               Content: isOwner ? 'My Content' : 'Content',
             }}
             activeTab={activeTab}
@@ -2491,13 +2353,11 @@ const ProfilePage: React.FC = () => {
             {activeTab === 'Content' && (
               <div>
                 {selectedCollectionId ? (
-                  // Show inline collection viewer
                   <InlineCollectionViewer
                     collectionId={selectedCollectionId}
                     onBack={handleCollectionViewerBack}
                     brandName={displayData?.brandName || displayData?.username || 'Brand'}
                     onPriceUpdated={async () => {
-                      // Refresh collections to show updated prices on cards
                       if (isVisitorView && routeBrandId) {
                         const cols = await fetchBrandCollectionsQuery(
                           queryClient,
@@ -2511,7 +2371,6 @@ const ProfilePage: React.FC = () => {
                     }}
                   />
                 ) : (
-                  // Show collections grid
                   <>
                     <div className="flex flex-row items-center justify-between gap-3 mb-4">
                       <div className="min-w-0 flex-1">
@@ -2559,16 +2418,13 @@ const ProfilePage: React.FC = () => {
 
                     {/* Collections Grid (Owner or Visitor/Public) */}
                     {isVisitorView && visibilityFilter === 'Private' ? (
-                      // Visitor Private view: Show approved collections or permission request
                       (() => {
                         const approvedCollections = privateStates.filter(s => s.state === 'APPROVED');
                         const hasUnapproved = privateStates.some(s => s.state !== 'APPROVED');
                         const hasPending = privateStates.some(s => s.state === 'PENDING');
                         const hasRevoked = privateStates.some(s => s.state === 'REVOKED');
 
-                        // If user has approved access, show those collections using regular collection cards
                         if (approvedCollections.length > 0) {
-                          // Get full collection data for approved collections from visitorCollections
                           const approvedCollectionData = visitorCollections.filter(c => 
                             approvedCollections.some(ac => ac.collectionId === c.id)
                           );
@@ -2614,7 +2470,6 @@ const ProfilePage: React.FC = () => {
                           );
                         }
 
-                        // No approved collections - show single permission request card
                         if (privateStates.length > 0) {
                           return (
                             <div className="max-w-2xl mx-auto py-8">
@@ -2669,7 +2524,6 @@ const ProfilePage: React.FC = () => {
                                             navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
                                             return;
                                           }
-                                          // Use first collection to request access (applies to all)
                                           if (privateStates[0]) {
                                             setPendingAccessConfirm(privateStates[0].collectionId);
                                           }
@@ -2689,7 +2543,6 @@ const ProfilePage: React.FC = () => {
                           );
                         }
 
-                        // No private collections at all
                         return (
                           <div className="text-center py-12">
                             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
@@ -2732,11 +2585,7 @@ const ProfilePage: React.FC = () => {
                           onRetryPublish={handleRetryPublishCheck}
                           onDismiss={isOwner ? handleDismissFailedCard : undefined}
                           highlightId={highlightDesignId}
-                          // The visibility tab already names the status, so its
-                          // cards do not repeat it.
                           impliedStatus={REVIEW_VISIBILITY_STATUS[visibilityFilter] ?? null}
-                          // The Content tab is designs; the chip would only ever
-                          // say "Design" over a grid of designs.
                           impliedEntityLabel="Design"
                         />
                       ) : (
@@ -2897,9 +2746,6 @@ const ProfilePage: React.FC = () => {
               setRecentlyDeletedDesign({ isDraft });
               refreshOwnerCatalogQueries(queryClient, ownerBrandId);
               if (!isDraft) {
-                // Refresh only the off-screen Deleted source. The visible source remains
-                // the optimistic local removal, so one delete never replaces or blanks
-                // the current grid.
                 void brandApi
                   .getCollections(user.id, {
                     scope: 'design',

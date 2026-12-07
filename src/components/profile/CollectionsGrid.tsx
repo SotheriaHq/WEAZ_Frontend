@@ -15,7 +15,6 @@ import { queryKeys } from '@/query/queryKeys';
 
 interface CollectionsGridProps {
   collections: CollectionDto[];
-  /** Tighter typography for catalog visibility tabs on mobile browsers. */
   compactCards?: boolean;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
@@ -26,14 +25,8 @@ interface CollectionsGridProps {
   isDeleted?: boolean;
   onRetryPublish?: (id: string) => void;
   onDismiss?: (id: string) => void;
-  /** Transiently ring + scroll to a specific card (e.g. from a notification). */
   highlightId?: string | null;
-  /**
-   * The review status this grid is already filtered to. Cards matching it drop
-   * their status chip rather than repeating the tab heading on every tile.
-   */
   impliedStatus?: string | null;
-  /** Entity kind this grid is already known to hold; matching cards drop their chip. */
   impliedEntityLabel?: string | null;
 }
 

@@ -1,4 +1,3 @@
-// React import not required with the new JSX transform
 
 const About = () => {
   return (

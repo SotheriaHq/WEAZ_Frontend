@@ -25,10 +25,6 @@ export type DesignBagFlow = {
   openCustomFlow: (product: DesignBagTarget, status: BagStatus) => void;
 };
 
-/**
- * Canonical design bag source id: prefer legacy collection id (bag/custom-order
- * keys), then design id. Never use media row id.
- */
 export function resolveDesignBagSourceId(item: Pick<MarketItem, 'collectionId' | 'legacyCollectionId' | 'designId' | 'id'>): string | null {
   const candidates = [
     item.legacyCollectionId,
@@ -62,16 +58,11 @@ export function ownsDesignBrand(
   return user.id === id || isBrandOwner(user, id);
 }
 
-/**
- * Single shared design-bag path for DesignCard, DesignViewModal, and any future surfaces.
- * Keeps card vs modal behavior identical (client-reported inconsistency).
- */
 export async function runDesignBagFlow(options: {
   item: MarketItem;
   user: AuthUserDto | null | undefined;
   isAuthenticated: boolean;
   bagFlow: DesignBagFlow | null | undefined;
-  /** When set, caller may open a custom composer with this configuration id. */
   onOpenCustomComposer?: (configurationId: string) => void | Promise<void>;
 }): Promise<'handled' | 'blocked' | 'error'> {
   const { item, user, isAuthenticated, bagFlow, onOpenCustomComposer } = options;
@@ -125,8 +116,6 @@ export async function runDesignBagFlow(options: {
       return 'blocked';
     }
 
-    // Always honor canBag / DISABLED — DesignViewModal previously bypassed this
-    // and opened the composer while the card showed "source is unavailable".
     if (!status.canBag || status.ui.defaultAction === 'DISABLED') {
       showNotice({
       title: 'Not available',

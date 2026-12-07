@@ -1,12 +1,3 @@
-/**
- * InlineStoreCollectionView
- *
- * End-user view of a store collection, rendered inline within CatalogShopTab.
- * Shows collection header, product grid, gallery, and "Add All to Bag".
- *
- * Supports product drill-down via the `onViewProduct` callback which
- * lets CatalogShopTab render InlineProductDetail for a specific product.
- */
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { ArrowLeft, ShoppingCart, Grid3X3, Images, Package, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,9 +15,6 @@ import { normalizeSizingMode, type SizingMode } from '@/types/sizing';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import { useCollectionDetailQuery } from '@/query/queries';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 interface CollectionProduct {
   id: string;
   name: string;
@@ -49,15 +37,11 @@ interface CollectionProduct {
 interface InlineStoreCollectionViewProps {
   collectionId: string;
   onBack: () => void;
-  /** Called when user clicks a product to view details. */
   onViewProduct: (product: StoreProduct) => void;
   brandName?: string;
   brandId?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 const formatPrice = (value?: number | null) => {
   if (typeof value !== 'number' || Number.isNaN(value)) return null;
   try {
@@ -117,9 +101,6 @@ const collectionStatusToPreview = (status: CollectionBagStatus): CollectionCartP
   };
 };
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   collectionId,
   onBack,
@@ -140,19 +121,14 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   const [detail, setDetail] = useState<any>(() => detailQuery.data ?? null);
   const [notFound, setNotFound] = useState(false);
 
-  // Gallery state
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'products' | 'gallery'>('products');
 
-  // Cart preview
   const [addingAll, setAddingAll] = useState(false);
   const [showCartPreview, setShowCartPreview] = useState(false);
   const [cartPreviewData, setCartPreviewData] = useState<CollectionCartPreviewResponse | null>(null);
 
-  // -----------------------------------------------------------------------
-  // Fetch collection detail
-  // -----------------------------------------------------------------------
   useEffect(() => {
     if (!collectionId) return;
     const hasCurrentDetail = detail?.id === collectionId;
@@ -191,9 +167,6 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     onBack,
   ]);
 
-  // -----------------------------------------------------------------------
-  // Parse products from collection detail
-  // -----------------------------------------------------------------------
   const products: CollectionProduct[] = useMemo(() => {
     const links = Array.isArray(detail?.products) ? detail.products : [];
     return links
@@ -229,7 +202,6 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
       .sort((a: any, b: any) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
   }, [detail?.products]);
 
-  // Map to StoreProduct for reuse with StoreProductCard
   const storeProducts: StoreProduct[] = useMemo(() => {
     return products.map((p) => {
       const now = Date.now();
@@ -275,7 +247,6 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     });
   }, [products, collectionId, brandId, brandName, detail]);
 
-  // All product images combined for the gallery
   const allGalleryImages = useMemo(() => {
     const images: Array<{ id: string; url: string; label: string }> = [];
     for (const p of products) {
@@ -292,9 +263,6 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     return images;
   }, [products]);
 
-  // -----------------------------------------------------------------------
-  // Cart actions
-  // -----------------------------------------------------------------------
   const handleAddAllToCart = useCallback(async () => {
     if (!isAuth) {
       const returnTo = `${window.location.pathname}${window.location.search}`;
@@ -354,9 +322,6 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     [collectionId, dispatch],
   );
 
-  // -----------------------------------------------------------------------
-  // Price range
-  // -----------------------------------------------------------------------
   const priceRange = useMemo(() => {
     if (products.length === 0) return null;
     const now = Date.now();
@@ -375,9 +340,6 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     return { min, max };
   }, [products]);
 
-  // -----------------------------------------------------------------------
-  // Render
-  // -----------------------------------------------------------------------
   if (loading) {
     return (
       <div className="animate-pulse space-y-6">

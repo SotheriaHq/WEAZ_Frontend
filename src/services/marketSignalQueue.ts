@@ -160,12 +160,6 @@ const compactQueue = () => {
   }
 };
 
-/**
- * Delegates to the shared device id so signal batches and the
- * `x-wiez-device-id` request header carry the SAME value — view dedupe spans
- * both paths, and two different ids would count the same person twice. Same
- * storage key as before, so existing ids carry over.
- */
 export const getWebMarketSignalAnonymousSessionId = () =>
   getWebDeviceId() ?? createWebMarketSignalClientId('anon');
 
@@ -185,7 +179,6 @@ const buildNoisySignalKey = (event: MarketSignalEvent) =>
     event.targetId,
     event.sectionKey ?? '',
     event.position ?? '',
-    // One impression per card per section per epoch; legacy events carry no epoch.
     ...(event.epoch ? [event.epoch] : []),
   ].join(':');
 
@@ -193,7 +186,6 @@ export const enqueueWebMarketSignal = (
   event: MarketSignalEvent,
   options: { screenContext: string; sessionId: string },
 ) => {
-  // Discovery signals are first-party analytics: nothing is recorded without consent.
   if (!analyticsPermitted()) return false;
   hydrateQueue();
   const targetId = String(event.targetId ?? '').trim();
@@ -209,7 +201,6 @@ export const enqueueWebMarketSignal = (
     screenContext: event.screenContext ?? options.screenContext,
     sessionId: event.sessionId ?? options.sessionId,
   };
-  // Consented touches only: what a later add reports as its source section.
   recordDiscoveryTouch(normalized);
 
   if (isNoisySignal(normalized)) {
@@ -319,9 +310,6 @@ export const flushWebMarketSignals = async (options?: {
     try {
       await send(events);
     } catch (error) {
-      // A server without the optional telemetry fields refuses the whole batch
-      // (unknown properties are rejected). Resend once without them; only when
-      // that succeeds is the refusal remembered.
       if (!telemetryKnown || !isBadRequest(error) || !events.some(hasMarketSignalTelemetry)) throw error;
       await send(events.map(stripMarketSignalTelemetry));
       rememberMarketSignalTelemetryRefused();

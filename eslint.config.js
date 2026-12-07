@@ -37,20 +37,16 @@ export default tseslint.config([
       'react-refresh/only-export-components': 'off',
       '@typescript-eslint/ban-ts-comment': 'off',
       'react-hooks/exhaustive-deps': 'warn',
-      // Global invariant: forbid raw <img>/<video> (use MediaRenderer).
       'threadly/no-raw-media-elements': [
         'error',
         {
-          // Temporary allowlist for legacy/decorative usage. Tighten over time.
           allowFiles: [
             'src/pages/Login.tsx',
             'src/pages/SignUp.tsx',
-            // Static, dimensioned brand artwork is decorative chrome, not uploaded media.
             'src/brand/AruMark.tsx',
             'src/brand/AruWordmark.tsx',
             'src/brand/WiezMark.tsx',
             'src/brand/WiezWordmark.tsx',
-            // Static, dimensioned country flag svgs are decorative chrome, not uploaded media.
             'src/components/ui/CountryFlag.tsx',
           ],
         },
@@ -60,7 +56,6 @@ export default tseslint.config([
   {
     files: ['**/*.test.tsx'],
     rules: {
-      // Test doubles need direct load/error/readiness control; application code stays strict.
       'threadly/no-raw-media-elements': 'off',
     },
   },

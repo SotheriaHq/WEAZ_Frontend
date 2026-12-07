@@ -1,17 +1,3 @@
-/**
- * Drop routing for the slot grid.
- *
- * The bug these cover shipped twice. Dragging a tile puts an `<img>` on the
- * drag and Chromium attaches a re-encoded copy of it to `dataTransfer.files`,
- * so the grid — which decided by payload and checked `files` first — treated
- * every internal reorder as an external photo drop. Design creation duplicated
- * the dragged image; product creation deleted the target slot's image to make
- * room, then hit the six-image cap and uploaded nothing, so the image was
- * simply gone.
- *
- * The rule now under test: a drag that STARTED on one of our tiles is a
- * reorder, whatever the browser attached to it.
- */
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +8,6 @@ const SLOT_DRAG_MIME = 'application/x-wiez-media-slot';
 
 const imageFile = () => new File(['x'], 'image.png', { type: 'image/png' });
 
-/** Minimal stand-in for `DataTransfer`, which jsdom does not implement. */
 const makeDataTransfer = (files: File[] = []) => {
   const data: Record<string, string> = {};
   return {
@@ -115,7 +100,6 @@ describe('MediaSlotGrid drop routing', () => {
     fireEvent.dragStart(tile('FRONT'), { dataTransfer: makeDataTransfer() });
     fireEvent.dragEnd(tile('FRONT'));
 
-    // A fresh transfer carries no source slot, so this is an external drop.
     const file = imageFile();
     fireEvent.drop(tile('BACK'), { dataTransfer: makeDataTransfer([file]) });
 

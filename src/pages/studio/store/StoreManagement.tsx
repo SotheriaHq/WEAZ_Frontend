@@ -88,10 +88,6 @@ export default function StoreManagement() {
     setBioModalOpen(true);
   };
 
-  // Cached screen data: revisits paint instantly from the shared query cache
-  // (skeleton ONLY on the true first load); stale data revalidates silently.
-  // This replaces the legacy useState+useEffect fetches that re-skeletoned the
-  // Store tab on every navigation (client-reported).
   const { data: status, loading, error: statusError } = useCachedResource<StoreStatusResponse>({
     queryKey: ['store', 'management', 'status', user?.id ?? 'anon'],
     retainPreviousData: false,
@@ -168,7 +164,6 @@ export default function StoreManagement() {
     resolvedAvatar.fileId,
     resolvedAvatar.src,
   );
-  // avatarFallback replaced with AruMark fallback logo
 
   const brandName = useMemo(() => {
     if (status?.profile?.name) return status.profile.name;
@@ -267,8 +262,6 @@ export default function StoreManagement() {
     return String(val);
   };
 
-  // Redirects derive from the cached status — they run on both fresh fetches
-  // and instant cache paints, so draft stores still bounce to setup.
   useEffect(() => {
     if (status) {
       const s = status;

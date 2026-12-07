@@ -1,16 +1,3 @@
-/**
- * Notes from ARU about one order, read-only.
- *
- * The brand has had this since admin reminders shipped: ADMIN-authored timeline
- * events shown in a panel with an acknowledge control and no reply box. The
- * shopper had no equivalent, so the only way an admin could reach them was the
- * thread they share with the brand — which is the wrong place for "we are looking
- * into your complaint about this maker".
- *
- * One-way is the point, not a limitation. Mediation needs a different sentence
- * for each side, and a reply box here would quietly become a second support
- * inbox nobody is staffed to read.
- */
 import React from 'react';
 import type { CustomOrderTimelineEvent } from '@/api/CustomOrderApi';
 import { humanizeCustomOrderToken } from './customOrderFormatting';
@@ -24,7 +11,6 @@ const formatDateTime = (value?: string | null) => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-/** The admin-authored events a shopper is meant to read, newest first. */
 export function selectBuyerAdminNotices(
   events: CustomOrderTimelineEvent[] | undefined,
 ): Array<{ id: string; createdAt: string; title: string; body: string | null }> {
@@ -35,7 +21,6 @@ export function selectBuyerAdminNotices(
       if (String(event.actorType).toUpperCase() !== 'ADMIN') return false;
       const type = String(event.eventType).toUpperCase();
       if (type === 'ADMIN_NOTICE_SENT') {
-        // A note written to the brand alone is not the shopper's to read.
         const payload = isRecord(event.payloadJson) ? event.payloadJson : {};
         const audience = String(payload.audience ?? '').toUpperCase();
         return audience === 'BUYER' || audience === 'BOTH';
@@ -66,7 +51,6 @@ export const AdminNoticePanel: React.FC<{
   notices: ReturnType<typeof selectBuyerAdminNotices>;
   hasUnread?: boolean;
   busy?: boolean;
-  /** Admin is actively steering the order; shown even with no notes yet. */
   interventionReason?: string | null;
   interventionOpen?: boolean;
   onAcknowledge: () => void;

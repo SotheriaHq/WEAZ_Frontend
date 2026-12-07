@@ -20,25 +20,13 @@ export interface MarketCardCellProps {
   index: number;
   format: MarketSectionFormat;
   className?: string;
-  /** Ref factory from `useMarketImpressions`. */
   observe: (item: MarketV2Item, index: number) => (node: Element | null) => (() => void) | undefined;
   onOpen: MarketCardOpen;
-  /** Roving tab stop inside a rail; grids leave every card reachable. */
   tabIndex?: 0 | -1;
   onCardFocus?: (index: number) => void;
   priority?: boolean;
 }
 
-/**
- * One Market card with a single keyboard target.
- *
- * Cards are drawn by the shared card components (photo frame and Bag It
- * unchanged). Their roots are not focusable, so a link covering the card gives
- * keyboard and screen-reader users one stop with a composed label
- * ("{name} by {brand}, {price}"). It ignores the pointer, so mouse and touch
- * reach the card and its own buttons exactly as before. Brand and category
- * tiles are buttons already and need no cover.
- */
 function MarketCardCellImpl({
   item,
   index,
@@ -50,8 +38,6 @@ function MarketCardCellImpl({
   onCardFocus,
   priority = false,
 }: MarketCardCellProps) {
-  // Mapping once per item keeps the card's props stable across re-renders, so
-  // the card never re-resolves its images.
   const product = useMemo(() => mapSectionProductToMarketplaceProduct(item), [item]);
   const ref = useMemo(() => observe(item, index), [observe, item, index]);
   const open = useCallback(() => onOpen(item, index, product), [index, item, onOpen, product]);

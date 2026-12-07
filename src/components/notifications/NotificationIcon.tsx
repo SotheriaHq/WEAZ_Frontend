@@ -1,8 +1,3 @@
-/**
- * NotificationIcon - Type-based notification emoji
- * 
- * Displays an appropriate emoji based on notification type.
- */
 
 import React from 'react';
 import { getNotificationIcon } from '@/types/notificationTypes';

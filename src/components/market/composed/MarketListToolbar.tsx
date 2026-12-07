@@ -15,30 +15,17 @@ import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 export interface MarketListToolbarProps {
   filters: MarketFilters;
   facets: MarketFacets | null;
-  /** Sort menu from the list's first page. */
   availableSorts: readonly MarketSort[];
-  /** The sort in the URL, if the shopper chose one. */
   sort: MarketSort | null;
-  /** The sort the server actually applied. */
   sortEffective: string | null;
-  /**
-   * A list with its own order (a See All section, search relevance) offers it
-   * first under this label; it is what "no sort" means there.
-   */
   defaultOrderLabel?: string;
   total: number | null;
   updating: boolean;
   onFilters: (next: MarketFilters) => void;
   onSort: (next: MarketSort | null) => void;
-  /** Opens the phone/tablet sheet; omitted when there is nothing to filter. */
   onOpenFilters?: () => void;
 }
 
-/**
- * Count, sort and the applied-filter chips above a list. Removing a chip or
- * clearing all keeps focus on the toolbar so keyboard users do not lose
- * their place; the count is announced politely once a change settles.
- */
 export function MarketListToolbar({
   filters,
   facets,
@@ -53,7 +40,6 @@ export function MarketListToolbar({
   onOpenFilters,
 }: MarketListToolbarProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  /** Keep keyboard focus in the toolbar after a chip it was on disappears. */
   const refocus = () =>
     requestAnimationFrame(() => {
       const root = rootRef.current;

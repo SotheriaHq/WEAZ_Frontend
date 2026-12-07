@@ -66,7 +66,6 @@ for (const page of pages) {
   const markdown = fs.readFileSync(path.join(repoRoot, 'docs', 'legal', 'user-facing', fileName), 'utf8').replace(/\r\n?/g, '\n');
   assert.equal(page.version, '2026.11.28-v1.8');
   assert.equal(page.effectiveDate, 'December 13, 2026');
-  // Mailbox and web-address tokens are filled at build time (default weaz.me).
   const expected = markdown
     .replace(/\{\{LEGAL_EMAIL_DOMAIN\}\}/g, process.env.LEGAL_EMAIL_DOMAIN || 'weaz.me')
     .replace(/\{\{LEGAL_WEB_DOMAIN\}\}/g, process.env.LEGAL_WEB_DOMAIN || 'weaz.me');

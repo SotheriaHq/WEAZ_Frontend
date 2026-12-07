@@ -8,7 +8,6 @@ interface Props {
   className?: string;
 }
 
-// Wrapper around existing CommentThread to combine collection + current media discussions.
 export const CollectionCommentsPanel: React.FC<Props> = ({ collectionId, activeMediaId, className = '' }) => {
   const [tab, setTab] = useState<'All' | 'Collection' | 'Item'>('All');
   const showItem = Boolean(activeMediaId);

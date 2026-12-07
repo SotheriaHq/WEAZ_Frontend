@@ -1,11 +1,3 @@
-// `libphonenumber-js/max`, NOT the bare import.
-//
-// The default entry point ships the "min" metadata set, whose `.isValid()` only
-// checks that the LENGTH is possible — it does not validate the digits. Under
-// min, '+23480312345678901' (14-digit national part, against Nigeria's 10-digit
-// NSN) validates as a real Nigerian number. Max carries the full per-country
-// digit patterns and rejects it. Costs ~65KB more metadata; correct phone
-// numbers gate payouts and order contact, so it is worth it.
 import {
   AsYouType,
   getCountries,
@@ -16,24 +8,14 @@ import {
 } from 'libphonenumber-js/max';
 import examples from 'libphonenumber-js/examples.mobile.json';
 
-/**
- * Country dial codes + per-country phone completeness checks.
- *
- * Everything here is derived from libphonenumber-js metadata that is already
- * bundled — no hardcoded dial-code table to drift, and no network call. That
- * matters: the country list itself comes from a third-party API, and phone
- * entry must keep working when that API is down.
- */
 
 export interface PhoneCountry {
   iso2: CountryCode;
   name: string;
-  /** Dial code WITHOUT the leading '+', e.g. '234'. */
   callingCode: string;
   flag: string;
 }
 
-/** ISO2 → flag emoji via regional indicator symbols. */
 const toFlagEmoji = (iso2: string): string =>
   iso2
     .toUpperCase()
@@ -54,7 +36,6 @@ const countryName = (iso2: string): string => {
   }
 };
 
-/** Markets shown first, because that is who is actually signing up. */
 const PRIORITY_ISO2: CountryCode[] = ['NG', 'GH', 'KE', 'ZA', 'GB', 'US'];
 
 export const PHONE_COUNTRIES: PhoneCountry[] = (() => {
@@ -88,10 +69,6 @@ export const getDialCode = (iso2?: string): string => {
   return country ? `+${country.callingCode}` : '';
 };
 
-/**
- * An example national number for the country, used as the input placeholder so
- * the expected shape and length are visible BEFORE the user types.
- */
 export const getExampleNationalNumber = (iso2: CountryCode): string => {
   try {
     const example = getExampleNumber(iso2, examples);
@@ -102,25 +79,12 @@ export const getExampleNationalNumber = (iso2: CountryCode): string => {
 };
 
 export interface PhoneCompleteness {
-  /** Passes libphonenumber's full validity check for the selected country. */
   isValid: boolean;
-  /** Nothing typed yet. */
   isEmpty: boolean;
-  /** E.164 form, only when valid. */
   e164: string | null;
-  /** Human-readable reason, null when valid or empty. */
   error: string | null;
 }
 
-/**
- * Validates a NATIONAL number against the selected country.
- *
- * A leading zero is stripped first. Nigerian numbers are written locally as
- * 11 digits starting 0 (0803…), but the 0 is a trunk prefix that is dropped
- * once a country code is present — +2340803… is not a real number, +234803…
- * is. Users type what is printed on their SIM pack, so accepting the zero and
- * removing it is the only behaviour that does not feel broken.
- */
 export const checkPhoneCompleteness = (
   nationalNumber: string,
   iso2: CountryCode,
@@ -154,7 +118,6 @@ export const checkPhoneCompleteness = (
     };
   }
 
-  // Say what is wrong in terms of the country the user picked, not "invalid".
   const example = getExampleNationalNumber(iso2);
   const expectedDigits = example.replace(/\D/g, '').length;
   const name = country?.name ?? iso2;
@@ -184,7 +147,6 @@ export const checkPhoneCompleteness = (
   };
 };
 
-/** Progressive formatting as the user types, e.g. '803 123 4567'. */
 export const formatAsYouType = (
   nationalNumber: string,
   iso2: CountryCode,
@@ -194,10 +156,6 @@ export const formatAsYouType = (
   return new AsYouType(iso2).input(digits);
 };
 
-/**
- * Splits a stored E.164 number back into (country, national) so an existing
- * value can populate the field on open.
- */
 export const splitE164 = (
   value: unknown,
   fallbackIso2: CountryCode = 'NG',

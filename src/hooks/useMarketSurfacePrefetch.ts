@@ -9,7 +9,6 @@ import { getWebMarketSignalAnonymousSessionId } from '@/services/marketSignalQue
 
 type MarketSurface = 'runway' | 'market';
 
-/** Run work when the browser is idle; falls back to a timer on Safari. */
 const onIdle = (callback: () => void): (() => void) => {
   if (typeof window.requestIdleCallback === 'function') {
     const id = window.requestIdleCallback(callback, { timeout: 4_000 });
@@ -21,28 +20,11 @@ const onIdle = (callback: () => void): (() => void) => {
 
 const DEFAULT_FILTERS_KEY = marketFiltersKey(EMPTY_MARKET_FILTERS);
 
-/**
- * Cross-surface warm-up: once the CURRENT surface has settled, quietly
- * prefetch the sibling surface's first request so switching Runway ⇄ Market
- * renders instantly from cache instead of showing a cold skeleton.
- *
- * `prefetchQuery` respects staleTime — if fresh data is already cached this is
- * a no-op, so it never duplicates in-flight or fresh requests.
- *
- * IMPORTANT: keys here must stay IDENTICAL to what the target screens use,
- * or the prefetch is wasted:
- * - Market: the composed page with no filters (useMarketHome → /market/page).
- *   Only the composed Market exists; the retired /market/sections list is
- *   never requested.
- * - Runway design feed: { counts: 'combined' } (Runway.tsx)
- */
 export const useMarketSurfacePrefetch = (current: MarketSurface) => {
   const queryClient = useQueryClient();
   const { viewer, ready } = useMarketViewerScope();
 
   useEffect(() => {
-    // Wait for a stored session to restore, so the warmed page belongs to
-    // the right viewer.
     if (!ready) return undefined;
     return onIdle(() => {
       if (current !== 'market') {

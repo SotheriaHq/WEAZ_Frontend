@@ -1,16 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
-/**
- * BackLink — the single, stable "back" affordance used across checkout, orders,
- * and custom-order flows. Replaces the ad-hoc mix of pill buttons and emoji
- * pointers so every route reads the same "← Back to <destination>".
- *
- * Provide exactly one navigation intent:
- *  - `onClick` for custom handlers (e.g. step-back inside a wizard),
- *  - `to` for a route,
- *  - neither → falls back to browser history (`navigate(-1)`).
- */
 export type BackLinkVariant = 'link' | 'pill';
 
 export interface BackLinkProps {

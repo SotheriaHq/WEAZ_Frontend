@@ -16,27 +16,12 @@ interface ThumbnailStripProps {
   canAddMore?: boolean;
   disabled?: boolean;
   progressById?: Record<string, number>;
-  /** Show slot labels (Front, Left, Right…) beneath thumbnails */
   showSlotLabels?: boolean;
-  /**
-   * Reorder handler. Because view slots are positional, reordering IS slot
-   * assignment — dragging an image to position 1 makes it the Front. Omit to
-   * render the strip read-only (no grips).
-   */
   onReorder?: (fromIndex: number, toIndex: number) => void;
 }
 
-/** Movement (px) before a press is treated as a drag rather than a tap. */
 const DRAG_ACTIVATION_PX = 6;
 
-/**
- * Touch drags must be held before they arm. With movement alone as the trigger,
- * six pixels of finger travel over a 24px grip was enough to start reordering —
- * so on a phone the images shuffled under the thumb during what the owner
- * intended as a scroll ("the user just touches, and the image is moving").
- * A mouse pointer is precise and is not also the scrolling instrument, so it
- * keeps the immediate movement threshold.
- */
 const TOUCH_DRAG_HOLD_MS = 600;
 const TOUCH_DRAG_HOLD_TOLERANCE_PX = 10;
 
@@ -48,17 +33,6 @@ interface PreviewFile {
   viewSlot?: string | null;
 }
 
-/**
- * ThumbnailStrip
- * 
- * A premium horizontal thumbnail strip with:
- * - Cover image star badge
- * - Selection purple ring
- * - Video play icon overlay
- * - Upload progress circular spinner
- * - Delete button on hover
- * - Add more button at the end
- */
 const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
   items,
   selectedIndex,
@@ -73,25 +47,12 @@ const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
   showSlotLabels = false,
   onReorder,
 }) => {
-  /**
-   * Pointer-based reordering.
-   *
-   * Deliberately NOT the HTML5 drag-and-drop API: `dragstart`/`drop` are never
-   * emitted for touch input, so on a phone browser there was no way to reorder
-   * at all. Pointer Events cover mouse, touch and pen through one code path.
-   *
-   * The drag starts from a dedicated grip rather than the whole tile. The strip
-   * lives inside a vertically scrolling container, so making the tile itself
-   * `touch-action: none` would swallow the scroll gesture; confining that to the
-   * grip keeps scrolling and tap-to-select working everywhere else on the tile.
-   */
   const dragRef = useRef<{
     pointerId: number;
     id: string;
     startX: number;
     startY: number;
     active: boolean;
-    /** Touch only: true once the press has been held long enough to arm. */
     held: boolean;
     holdTimer: ReturnType<typeof setTimeout> | null;
   } | null>(null);
@@ -145,8 +106,6 @@ const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
       const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
 
       if (!drag.held) {
-        // Still waiting out the hold: any real movement means this was a
-        // scroll, so hand the gesture back rather than starting a reorder.
         if (moved > TOUCH_DRAG_HOLD_TOLERANCE_PX) clearDrag();
         return;
       }
@@ -162,8 +121,6 @@ const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
         }
       }
 
-      // Pointer capture keeps events coming to the grip, so resolve the drop
-      // target by hit-testing the document instead of relying on event.target.
       const under = document.elementFromPoint(event.clientX, event.clientY);
       const tile = under?.closest('[data-thumb-index]');
       if (!tile) return;
@@ -237,8 +194,6 @@ const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
                   ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}
                 `}
                 onClick={() => {
-                  // A drag ends with a click on most engines; ignore it so
-                  // reordering never also changes the selected preview.
                   if (dragRef.current || draggingId) return;
                   if (!disabled && !isUploading) onSelect(idx);
                 }}
@@ -383,9 +338,6 @@ const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
   );
 };
 
-/**
- * CircularProgress - SVG circular progress ring
- */
 const CircularProgress: React.FC<{ progress: number; size: number }> = ({ progress, size }) => {
   const strokeWidth = 3;
   const radius = (size - strokeWidth) / 2;

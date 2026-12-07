@@ -39,7 +39,6 @@ interface InlineProductDetailProps {
   brandName?: string;
 }
 
-// Color name to hex mapping
 const COLOR_HEX_MAP: Record<string, string> = {
   'Black': '#000000',
   'White': '#FFFFFF',
@@ -107,7 +106,6 @@ export default function InlineProductDetail({
   const [savingMeasurements, setSavingMeasurements] = useState(false);
   const [startingCustomOrder, setStartingCustomOrder] = useState(false);
   const [customOrderComposerOpen, setCustomOrderComposerOpen] = useState(false);
-  /* QR disabled — only brand profile QR codes active for now */
 
   const sizingMode = useMemo(
     () => normalizeSizingMode(product.sizingMode),
@@ -195,10 +193,6 @@ export default function InlineProductDetail({
     };
   }, [isAuth, requiredMeasurementKeys]);
 
-  // Feed/market-section payloads are slim: they carry only the cover image.
-  // Fetch the FULL product exactly once (single request, cached 5 min) so the
-  // gallery has every photo. Swiping never fires additional API calls — it just
-  // moves an index over the already-loaded (and preloaded) image list.
   const productDetailQuery = useQuery({
     queryKey: ['market', 'product-detail', product.id],
     queryFn: () => productApi.getProduct(product.id),
@@ -214,8 +208,6 @@ export default function InlineProductDetail({
     return {
       ...product,
       ...detail,
-      // Prefer fileUploadId so per-image signed-URL resolution targets a real
-      // FileUpload id (media.id is the ProductMedia row id on detail payloads).
       media: detailMedia.length > 0
         ? detailMedia.map((m) => ({
             id: (m as { fileUploadId?: string | null }).fileUploadId || m.id,
@@ -229,11 +221,9 @@ export default function InlineProductDetail({
     } as StoreProduct;
   }, [product, productDetailQuery.data]);
 
-  // Get product images
   const getProductImages = () => {
     const images: Array<{ id: string; url: string; type?: string; fileId?: string }> = [];
 
-    // Add media items
     if (Array.isArray((galleryProduct as any)?.media)) {
       const media = (galleryProduct as any).media as Array<{ id?: string; url?: string; type?: string }>;
       media.forEach((m, idx) => {
@@ -255,7 +245,6 @@ export default function InlineProductDetail({
       });
     }
     
-    // Fallback to thumbnail/images array
     if (images.length === 0) {
       if (galleryProduct.thumbnail) {
         images.push({ id: 'thumb-0', url: galleryProduct.thumbnail });
@@ -285,12 +274,8 @@ export default function InlineProductDetail({
     });
   };
 
-  // Warm the browser cache for every gallery image so flipping left/right (or
-  // tapping a thumbnail) swaps to an already-decoded image instead of stalling.
   useImagePreload(productImages.map((img) => img.url));
 
-  // Touch swipe on the main image. Suppress the "open lightbox" click that would
-  // otherwise fire at the end of a swipe gesture.
   const swipeStartXRef = useRef<number | null>(null);
   const swipeStartYRef = useRef<number | null>(null);
   const suppressImageClickRef = useRef(false);

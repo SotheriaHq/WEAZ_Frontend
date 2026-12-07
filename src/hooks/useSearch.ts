@@ -8,11 +8,8 @@ interface UseSearchParams {
   brandId?: string;
   enabled?: boolean;
   limit?: number;
-  /** Lexicon product search only; the server's relevance order when omitted. */
   sort?: string | null;
-  /** Canonical catalogue filter encoding; empty for none. */
   filters?: string;
-  /** Ask for product facets with the first page. */
   includeFacets?: boolean;
 }
 
@@ -67,7 +64,6 @@ export default function useSearch({
         brandId,
         ...(sort ? { sort } : {}),
         ...(filters ? { filters } : {}),
-        // Facets describe the whole matched set, so only the first page asks.
         ...(includeFacets && !loadingMore ? { includeFacets: '1' as const } : {}),
       },
       controller.signal,
@@ -81,7 +77,6 @@ export default function useSearch({
           return {
             ...response,
             items: [...current.items, ...response.items],
-            // Later pages carry no facets; keep the first page's view of the query.
             parsed: current.parsed ?? response.parsed,
             availableSorts: current.availableSorts ?? response.availableSorts,
             facets: current.facets ?? response.facets,

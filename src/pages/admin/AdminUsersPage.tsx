@@ -9,14 +9,6 @@ import ReactivationRequestsSection from './panels/ReactivationRequestsSection';
 import CreateAdminModal from './modals/CreateAdminModal';
 import AdminCredentialsModal from './modals/AdminCredentialsModal';
 
-/**
- * Unified admin Users console.
- *
- * A brand account IS a user (`type === 'BRAND'`), so users, brands, and admins
- * are all managed here through one screen with four tabs — Shoppers, Brands,
- * In Review, Team — each opening the shared AccountManageModal for the full
- * account lifecycle. Replaces the separate Brands and Verification screens.
- */
 
 type TabKey = 'shoppers' | 'brands' | 'in-review' | 'team';
 
@@ -24,7 +16,6 @@ interface TabDef {
   key: TabKey;
   label: string;
   emoji: string;
-  /** Any-of permissions required to see the tab. */
   permissions: string[];
 }
 

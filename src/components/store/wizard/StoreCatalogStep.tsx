@@ -25,11 +25,9 @@ interface StoreCatalogStepProps {
   isSaving?: boolean;
 }
 
-// Minimum requirements
 const MIN_PRODUCTS = 3;
 const MIN_COLLECTIONS = 1;
 
-// Quick templates
 const QUICK_TEMPLATES = [
   {
     id: 'classic',
@@ -51,10 +49,6 @@ const QUICK_TEMPLATES = [
   },
 ];
 
-/**
- * Store Catalog Step (Screen 1.5/1.6)
- * Step 4 of 6: Add products and create collections
- */
 const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
   data,
   onChange,
@@ -66,15 +60,12 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
 }) => {
   const [templatesExpanded, setTemplatesExpanded] = useState(true);
 
-  // Calculate requirements progress
   const productsCount = data.products.length;
   const collectionsCount = data.collections.length;
   const productsComplete = productsCount >= MIN_PRODUCTS;
   const collectionsComplete = collectionsCount >= MIN_COLLECTIONS;
-  // Check if requirements are met (for informational purposes only)
   const requirementsMet = productsComplete && collectionsComplete;
 
-  // Handle tab change
   const handleTabChange = useCallback(
     (tab: 'collections' | 'looks') => {
       onChange({ catalogActiveTab: tab });
@@ -82,7 +73,6 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
     [onChange]
   );
 
-  // Remove product
   const handleRemoveProduct = useCallback(
     (productId: string) => {
       onChange({
@@ -92,7 +82,6 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
     [data.products, onChange]
   );
 
-  // Apply template (creates a placeholder collection)
   const handleApplyTemplate = useCallback(
     (templateId: string) => {
       const template = QUICK_TEMPLATES.find((t) => t.id === templateId);
@@ -285,7 +274,6 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
                 ))}
               </div>
             ) : (
-              /* Empty State */
               <div className="bg-white/80 dark:bg-white/[0.03] backdrop-blur-xl border border-gray-200/50 dark:border-purple-500/10 rounded-2xl p-8 sm:p-12 text-center">
                 <div className="max-w-md mx-auto">
                   <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-purple-500/10 flex items-center justify-center">

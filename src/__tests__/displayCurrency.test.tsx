@@ -43,7 +43,6 @@ describe('display currency', () => {
     const state = currency.getDisplayCurrencyState();
     expect(currency.foreignDisplayCurrency(state)).toBe('GBP');
     expect(currency.estimateInDisplayCurrency(state, 50000, 'NGN')).toMatch(/27\.5/);
-    // Only Naira prices are converted; another currency is never re-estimated.
     expect(currency.estimateInDisplayCurrency(state, 50000, 'USD')).toBeNull();
     expect(currency.estimateInDisplayCurrency(state, 0, 'NGN')).toBeNull();
   });

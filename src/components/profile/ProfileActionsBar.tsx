@@ -1,26 +1,13 @@
 import React from 'react';
 
-/* ------------------------------------------------------------------ */
-/*  ProfileActionsBar                                                  */
-/*  Premium icon-grid toolbar for owner-only profile actions.          */
-/*  Each action renders as a frosted-glass card with large emoji icon  */
-/*  and a label — consistent with the design system aesthetic.        */
-/* ------------------------------------------------------------------ */
 
 export interface ProfileAction {
-  /** Unique key for React list rendering */
   key: string;
-  /** Emoji or React node rendered as the icon */
   icon: React.ReactNode;
-  /** Short accessible label */
   label: string;
-  /** Click handler */
   onClick: () => void;
-  /** Show a pulsing amber ring (e.g. size-fit update reminder) */
   pulse?: boolean;
-  /** Hide this action entirely */
   hidden?: boolean;
-  /** Render visible text label under icon. Defaults to true. */
   showLabel?: boolean;
 }
 

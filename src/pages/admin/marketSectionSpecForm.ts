@@ -4,11 +4,6 @@ import type {
   AdminMarketSectionTemplate,
 } from '@/types/admin';
 
-/**
- * Pure helpers for the Market section publishing form. The server parser
- * (`parsePipelineSpec`) is the authority; these mirror its bounds only to give
- * an admin a specific message before a round trip.
- */
 export interface SectionSpecForm {
   template: string;
   title: string;
@@ -37,7 +32,6 @@ const PLACEMENT_KEY = /^[A-Z0-9_:-]+$/;
 const CURATED_TEMPLATES = new Set(['CURATED_LIST', 'LOOKS']);
 const NEW_TEMPLATES = new Set(['NEW_RELEASES', 'NEW_DESIGNERS', 'CURATED_LIST']);
 
-/** Personal and regional templates stay behind their legal gates (WP11, WP12). */
 export function editorTemplates(templates: readonly AdminMarketSectionTemplate[]) {
   return templates.filter((template) => !template.signedInOnly && !template.regional);
 }
@@ -64,7 +58,6 @@ function numberText(value: unknown, fallback: number): string {
   return typeof value === 'number' ? String(value) : String(fallback);
 }
 
-/** ISO instant → `datetime-local` value in the admin's own time zone. */
 export function toLocalInput(iso: unknown): string {
   if (typeof iso !== 'string' || !iso) return '';
   const date = new Date(iso);
@@ -75,7 +68,6 @@ export function toLocalInput(iso: unknown): string {
   )}:${pad(date.getMinutes())}`;
 }
 
-/** `datetime-local` value → the exact ISO form the server parser accepts. */
 export function fromLocalInput(value: string): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -130,7 +122,6 @@ function inRange(value: string, min: number, max: number): boolean {
   return parsed !== null && parsed >= min && parsed <= max;
 }
 
-/** Mirrors the server's honest-title rule so the admin learns which word to change. */
 export function titleClaimError(
   form: Pick<SectionSpecForm, 'title' | 'subtitle' | 'template'>,
   template: AdminMarketSectionTemplate | undefined,
@@ -184,20 +175,14 @@ export function validateSectionForm(
   return errors;
 }
 
-/**
- * Applies the form over the spec it was loaded from, so fields the form does
- * not edit (params, fallback, audience, other filters) are kept.
- */
 export function specFromForm(
   form: SectionSpecForm,
   base: AdminMarketSectionSpec | null,
 ): AdminMarketSectionSpec {
   const spec: AdminMarketSectionSpec = { ...(base ?? {}) };
-  // The server owns identity and version.
   delete spec.key;
   delete spec.version;
   if (base?.template !== undefined && base.template !== form.template) {
-    // Sorts and ranking policy belong to a template; let the server default them.
     delete spec.sorts;
     delete spec.rankingPolicy;
   }

@@ -8,16 +8,7 @@ import {
 } from '@/features/market-v2/marketFilterState';
 import type { SearchProductFacets } from '@/types/search';
 
-/**
- * Product search refinements on `/search`.
- *
- * The search page already uses `type` for its entity tab, which is also a
- * catalogue filter key, so the filters travel in ONE `filters` parameter
- * holding the exact canonical encoding the search API takes. `sort` is its
- * own parameter; no sort means the server's relevance order.
- */
 
-/** Search sorts the Market sort menu can show; relevance is the default. */
 export const SEARCH_PRODUCT_SORTS: readonly MarketSort[] = ['newest', 'popular', 'price_asc', 'price_desc'];
 
 export const SEARCH_RELEVANCE_LABEL = 'Best match';
@@ -25,7 +16,6 @@ export const SEARCH_RELEVANCE_LABEL = 'Best match';
 export interface SearchProductState {
   readonly filters: MarketFilters;
   readonly sort: MarketSort | null;
-  /** Canonical encoding for the API; empty when nothing is filtered. */
   readonly filtersParam: string;
 }
 
@@ -37,7 +27,6 @@ export function readSearchProductState(params: URLSearchParams): SearchProductSt
   return { filters, sort, filtersParam: marketFiltersKey(filters) };
 }
 
-/** Writes the refinements into `base`, keeping `q`, `type` and anything else. */
 export function writeSearchProductState(
   base: URLSearchParams,
   next: { filters: MarketFilters; sort: MarketSort | null },
@@ -66,11 +55,6 @@ const option = (value: string, label: string, count: number): MarketFacetOption 
   categoryId: null,
 });
 
-/**
- * Search facets in the Market facet shape, so the Market toolbar and filter
- * groups render them. Search counts colour, size, brand and price only; the
- * other groups stay empty and are not shown.
- */
 export function searchFacetsToMarketFacets(facets: SearchProductFacets | undefined): MarketFacets | null {
   if (!facets) return null;
   return {

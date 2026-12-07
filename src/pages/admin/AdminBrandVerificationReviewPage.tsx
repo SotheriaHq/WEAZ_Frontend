@@ -100,7 +100,6 @@ const humanizeEnum = (value?: unknown) => {
     .replace(/^./, (char) => char.toUpperCase());
 };
 
-/** Human label for a file type slug that reaches the manifest raw (e.g. BRAND_VERIFICATION). */
 const humanizeFileType = (value?: unknown) => humanizeEnum(value);
 
 const shortenHash = (value?: unknown) => {
@@ -119,21 +118,10 @@ type ManifestEntry = {
   fileType?: string | null;
 };
 
-/**
- * Property/value pair.
- *
- * The label sits directly above its value in one left-aligned column, so a
- * reviewer scanning down reads property → value → property → value. The old
- * layout ran "Label: value" together on a single line at the same weight, which
- * is what read as scattered. The value gets the heavier, darker type because it
- * is the thing being verified; the label is chrome.
- */
 const DetailRow: FC<{
   label: string;
   children: ReactNode;
-  /** Identity numbers and timestamps read better in a fixed-width face. */
   mono?: boolean;
-  /** Emails and addresses need the full card width or they wrap to four lines. */
   wide?: boolean;
 }> = ({ label, children, mono = false, wide = false }) => (
   <div className={wide ? 'col-span-2' : undefined}>
@@ -150,13 +138,6 @@ const DetailRow: FC<{
   </div>
 );
 
-/**
- * Summary panel.
- *
- * Kept deliberately dense: three of these sit above the evidence workspace, and
- * generous per-row spacing pushed the documents — the thing the reviewer
- * actually came for — a full screen down the page.
- */
 const SummaryCard: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
   <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100 dark:bg-white/5 dark:ring-white/10">
     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-400">
@@ -166,11 +147,6 @@ const SummaryCard: FC<{ title: string; children: ReactNode }> = ({ title, childr
   </div>
 );
 
-/**
- * Queue action with its explanation on hover/focus instead of a permanent
- * paragraph. The three descriptions used to occupy a full row of bordered cards
- * above the fold, pushing the actual evidence off screen.
- */
 const HintedAction: FC<{
   hint: string;
   onClick: () => void;
@@ -221,8 +197,6 @@ export default function AdminBrandVerificationReviewPage() {
         adminBrandsApi.getVerificationDetails(id),
         adminBrandsApi.getVerificationRejectionReasons(),
         adminBrandsApi.getVerificationNotes(id),
-        // Never block the review on the audit trail: it is context, not a
-        // prerequisite for approving or rejecting.
         adminBrandsApi
           .getVerificationHistory(id)
           .catch(() => null),
@@ -299,14 +273,6 @@ export default function AdminBrandVerificationReviewPage() {
     [details?.documents, selectedDocumentKey],
   );
 
-  /**
-   * Who owns this review right now, and therefore which actions are legal.
-   *
-   * The backend enforces all of this (`mustBeAssignedToAdmin`), but the page
-   * used to render Claim / Release / Reassign / Approve / Reject as permanently
-   * enabled — so claiming a review changed nothing visible here, and pressing
-   * Approve on an unclaimed review just produced a 403 toast.
-   */
   const assignment = useMemo(() => {
     const assignedTo = details?.verificationReviewedById ?? null;
     const isClaimed = Boolean(assignedTo);
@@ -318,7 +284,6 @@ export default function AdminBrandVerificationReviewPage() {
       canClaim: !isClaimed && status === 'PENDING',
       canRelease: isMine && status === 'IN_REVIEW',
       canReassign: isClaimed && !isMine,
-      /** Approve / Reject / Request info all require the review to be yours. */
       canDecide: isMine && status === 'IN_REVIEW',
     };
   }, [currentAdminId, details?.verificationReviewedById, details?.verificationStatus]);
@@ -341,12 +306,6 @@ export default function AdminBrandVerificationReviewPage() {
     return parts.length > 0 ? parts.join(', ') : NOT_PROVIDED;
   }, [latestAttempt?.businessAddress]);
 
-  /**
-   * The manifest is stored as raw file rows (`s3Key`, `sha256`, byte counts) so
-   * it survives as an audit record. Dumping that JSON at a reviewer is unusable
-   * — resolve each entry against the reviewer document list so the row says
-   * "CAC certificate • PNG • 177 KB" instead of a UUID and a bucket path.
-   */
   const manifestRows = useMemo(() => {
     const raw = latestAttempt?.evidenceManifest;
     const entries: ManifestEntry[] = Array.isArray(raw) ? (raw as ManifestEntry[]) : [];
@@ -864,8 +823,6 @@ export default function AdminBrandVerificationReviewPage() {
                       className="h-[50vh] min-h-[320px] w-full bg-white sm:h-[56vh] sm:min-h-[380px] xl:h-[62vh] xl:min-h-[420px] dark:bg-white/5"
                     />
                   ) : (
-                    // The preview is boxed by its column, so ID scans render too
-                    // small to actually read. Click opens it at full size.
                     <button
                       type="button"
                       onClick={() => setIsEvidenceViewerOpen(true)}
@@ -1155,8 +1112,6 @@ export default function AdminBrandVerificationReviewPage() {
                         {event.items.length > 0 ? (
                           <ul className="mt-1.5 list-disc pl-5 text-xs leading-relaxed">
                             {event.items.map((item, itemIndex) => {
-                              // Items are `{ field, label, message? }` objects.
-                              // Rendering them straight printed "[object Object]".
                               const label = verificationInfoItemLabel(item);
                               const note = verificationInfoItemMessage(item);
                               return (

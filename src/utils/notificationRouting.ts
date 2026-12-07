@@ -1,35 +1,12 @@
-/**
- * Notification Routing - Centralized Navigation Logic
- * 
- * All notification-related routing decisions are made here.
- * This ensures consistent navigation behavior across the app.
- */
 
 import { NotificationRegistry, NotificationTypes } from '@/types/notificationTypes';
 import type { NormalizedNotification } from './notificationAdapter';
 import { buildDesignRoute } from './catalogRoutes';
 
-/**
- * Determine the route for navigating to an actor's profile
- */
 export function determineActorRoute(actorId: string): string {
     return `/profile/${actorId}`;
 }
 
-/**
- * The independently openable parts of a bag notification.
- *
- * Pressing the ROW opens the bag — that is what the notification is about. But
- * the two nouns in the sentence are destinations in their own right: the item
- * that was bagged, and the brand that made it. They are returned as data rather
- * than matched out of the rendered sentence, because the sentence is written by
- * the server and substring matching would break the moment a brand is called
- * something that also appears in the copy.
- *
- * Either half is null when the payload cannot name it — an older notification
- * written before `brandId` was carried, for instance, still renders and still
- * opens the bag; it just has nothing to link the brand name to.
- */
 export interface NotificationEntityLink {
     to: string;
     label: string;
@@ -67,15 +44,6 @@ export function resolveBagNotificationLinks(
     const sourceId = str(payload.sourceId);
     const sourceType = str(payload.sourceType)?.toUpperCase() ?? null;
 
-    /*
-      The label and the destination are chosen TOGETHER, as pairs.
-
-      Taking the title from one source and the link from another is how a row
-      ends up naming a collection and opening a product: the collection-bagging
-      payload carries `collectionName` AND a `productIds` array, so a title
-      picked by "first non-empty" and a link picked by "first non-empty" do not
-      describe the same thing.
-    */
     let content: NotificationEntityLink | null = null;
     if (productId && productName) {
         content = { to: `/products/${encodeURIComponent(productId)}`, label: productName };
@@ -84,7 +52,6 @@ export function resolveBagNotificationLinks(
     } else if (firstProductId && firstProductName) {
         content = { to: `/products/${encodeURIComponent(firstProductId)}`, label: firstProductName };
     } else if (sourceId && productName) {
-        // A custom order names its source rather than a product row.
         content = {
             to:
                 sourceType === 'PRODUCT'
@@ -99,8 +66,6 @@ export function resolveBagNotificationLinks(
 
     return {
         content,
-        // `/profile/:brandId` is how the rest of the app opens a brand catalogue
-        // (product page, featured gallery, patches tab all use exactly this).
         brand:
             brandId && brandName
                 ? { to: `/profile/${encodeURIComponent(brandId)}`, label: brandName }
@@ -108,7 +73,6 @@ export function resolveBagNotificationLinks(
     };
 }
 
-/** Content-review lifecycle notifications (brand-owner facing). */
 const CONTENT_REVIEW_TYPE_ROUTES = new Set([
     'CONTENT_SUBMITTED_FOR_REVIEW',
     'CONTENT_RESUBMITTED',
@@ -120,13 +84,6 @@ const CONTENT_REVIEW_TYPE_ROUTES = new Set([
     'CONTENT_PUBLISH_FAILED',
 ]);
 
-/**
- * Route content-review notifications by what the user must DO:
- * - changes requested → the EDIT screen with the reviewer-feedback banner
- *   (fix-it flow; data pre-populated).
- * - submitted / approved / rejected → the status TAB where the card lives
- *   (status flow; no action implied).
- */
 function determineContentReviewRoute(notification: NormalizedNotification): string | null {
     const { type, target, payload } = notification;
     if (!CONTENT_REVIEW_TYPE_ROUTES.has(type)) return null;
@@ -146,9 +103,6 @@ function determineContentReviewRoute(notification: NormalizedNotification): stri
         Boolean(productId) ||
         String(p.entityType ?? '').toUpperCase().includes('PRODUCT');
 
-    // Client-side go-live failure: the design is saved as a draft. Route to the
-    // Drafts tab and highlight the exact card so the owner lands on the item
-    // that needs finishing.
     if (type === 'CONTENT_PUBLISH_FAILED') {
         const params = new URLSearchParams({ tab: 'Content', visibility: 'Drafts' });
         if (designId) params.set('highlightDesign', designId);
@@ -185,21 +139,11 @@ function determineContentReviewRoute(notification: NormalizedNotification): stri
             : '/profile?tab=Content&visibility=Public';
     }
 
-    // Submitted / resubmitted / review failed → the In Review tab.
     return isProduct
         ? '/studio/store?status=in_review'
         : `/profile?tab=Content&visibility=${encodeURIComponent('In Review')}`;
 }
 
-/**
- * Determine the route for navigating to notification target content
- * Uses the registry pattern with fallback to legacy targetUrl
- */
-/**
- * Allowlisted app-relative `target.preview` paths. Only known order/admin
- * surfaces become routes — an unrelated system notification with a
- * non-route relative preview must not navigate somewhere odd.
- */
 const PREVIEW_ROUTE_PREFIXES = [
     '/admin/custom-orders/',
     '/admin/orders',
@@ -209,18 +153,10 @@ const PREVIEW_ROUTE_PREFIXES = [
     '/studio/orders/',
 ] as const;
 
-/**
- * A `target.preview` that is an allowlisted app-relative path (e.g. system
- * notifications carry `/admin/custom-orders/:id` or `/custom-orders/:id`) is a
- * real route. Use it for navigation so order notifications land on the exact
- * screen instead of falling through to notification settings.
- */
 export function relativePreviewRoute(preview?: string): string | null {
     if (!preview) return null;
     if (/^https?:\/\//i.test(preview)) return null;
-    // Single leading slash only (guards against protocol-relative "//host").
     if (!preview.startsWith('/') || preview.startsWith('//')) return null;
-    // Strip query/hash for prefix matching; preserve the full path as the route.
     const pathOnly = preview.split(/[?#]/)[0] || preview;
     const allowed = PREVIEW_ROUTE_PREFIXES.some(
         (prefix) => pathOnly === prefix.replace(/\/$/, '') || pathOnly.startsWith(prefix),
@@ -228,13 +164,6 @@ export function relativePreviewRoute(preview?: string): string | null {
     return allowed ? preview : null;
 }
 
-/**
- * The notification types whose destination is an order message thread.
- *
- * Every one of these declares `threadId` in its backend payload schema, so a
- * type added to this set without one routes nowhere and falls through the chain
- * exactly as before — safe by construction.
- */
 const MESSAGE_NOTIFICATION_TYPES = new Set<string>([
     NotificationTypes.MESSAGE_RECEIVED,
     NotificationTypes.MESSAGE_UNREAD_REMINDER,
@@ -242,29 +171,6 @@ const MESSAGE_NOTIFICATION_TYPES = new Set<string>([
     NotificationTypes.MESSAGE_MODERATED,
 ]);
 
-/**
- * Where a message notification goes. **Always somewhere in messaging.**
- *
- * This returns a route unconditionally, and that is the whole point. The
- * previous version returned null when it could not find a thread id, which
- * dropped the caller into the shared fallback chain and ended at
- * `/settings?tab=notifications` — the screen the reader had just tapped FROM.
- *
- * `MESSAGE_UNREAD_REMINDER` ("You have unread order messages waiting") is a
- * DIGEST. It is about several threads at once, so it carries no `threadId` and
- * never will, which made it hit that hole every single time. A notification
- * about unread messages must land in the inbox even when it cannot say which
- * message — the reader can take it from there, and the one place that is
- * certainly wrong is the settings page.
- */
-/**
- * Every route that counts as "inside messaging".
- *
- * Used to decide whether a stored `targetUrl` on a message notification can be
- * trusted. `/admin/custom-orders/:id#messages` is here because that is the
- * admin-side messaging deep link — it opens the thread, on the screen an
- * operator reads threads from.
- */
 const MESSAGING_ROUTE_PREFIXES = [
     '/messages',
     '/studio/messages',
@@ -273,15 +179,6 @@ const MESSAGING_ROUTE_PREFIXES = [
 ];
 
 const isMessagingRoute = (route: string): boolean => {
-    /*
-      The brand order chat is a messaging destination that does not look like
-      one. `/studio?tab=orders&orderId=…&openChat=1` opens the order with its
-      chat panel already open, which is where a brand reads an order thread —
-      and `openChat=1` is exactly what distinguishes it from a plain link to the
-      orders tab. Without this a brand's message notification would be sent to
-      the generic studio inbox instead of the conversation it names. Found by
-      the backend contract test, not by reading this function.
-    */
     if (route.startsWith('/studio?tab=orders') && route.includes('openChat=1')) {
         return true;
     }
@@ -295,11 +192,6 @@ const isMessagingRoute = (route: string): boolean => {
 };
 
 function buildMessageRoute(payload: Record<string, unknown> | undefined): string {
-    // `MessagingManagementPage` reads exactly one param, `threadId`, so these
-    // are the only two keys worth looking for. The other identifiers native
-    // resolves from (messageId, orderId, customOrderId) have no web resolver
-    // to hand them to, and inventing one to open a thread we may not have
-    // matched correctly is worse than opening the inbox.
     const threadId =
         typeof payload?.threadId === 'string' && payload.threadId.trim()
             ? payload.threadId.trim()
@@ -307,11 +199,6 @@ function buildMessageRoute(payload: Record<string, unknown> | undefined): string
                 ? payload.conversationId.trim()
                 : null;
 
-    /*
-      A brand reads the same threads inside Studio, and sending them to the
-      shopper inbox would drop them out of the console they were working in.
-      `brandId` is only set on the brand-facing copy of the notification.
-    */
     const isBrandSide = typeof payload?.brandId === 'string' && payload.brandId.trim().length > 0;
     const base = isBrandSide ? '/studio/messages' : '/messages';
     return threadId ? `${base}?threadId=${encodeURIComponent(threadId)}` : base;
@@ -320,29 +207,19 @@ function buildMessageRoute(payload: Record<string, unknown> | undefined): string
 export function determineNotificationRoute(notification: NormalizedNotification): string {
     const { type, target, subTargetId, targetUrl, actor, payload } = notification;
 
-    // Fallback chain: explicit legacy targetUrl → app-relative target preview →
-    // notifications settings. The preview step is what routes system order
-    // notifications (admin-review, buyer flags) to their exact screen.
     const fallbackUrl =
         targetUrl || relativePreviewRoute(target?.preview) || '/settings?tab=notifications';
 
-    // Content-review lifecycle routes take priority — these previously fell
-    // through to the notifications screen (client-reported).
     const contentReviewRoute = determineContentReviewRoute(notification);
     if (contentReviewRoute) return contentReviewRoute;
 
-    // Patch (user↔brand) routing is action-aware and must beat the generic
-    // USER-target routePattern below (which would send everyone to the brand
-    // profile regardless of who the notification is for).
     if (type === NotificationTypes.PATCH) {
         const action = (payload as Record<string, unknown> | undefined)?.action;
         const brandId = target?.type === 'USER' ? target.id : null;
         if (action === 'USER_PATCH_CONFIRMED' && brandId) {
-            // The buyer's own confirmation opens the patched brand's catalog.
             return `/profile/${brandId}`;
         }
         if (action === 'PROFILE_PATCHED' || action === 'PROFILE_UNPATCHED') {
-            // Brand-facing patch notification opens the patcher's profile.
             return actor?.id
                 ? determineActorRoute(actor.id)
                 : brandId
@@ -352,29 +229,10 @@ export function determineNotificationRoute(notification: NormalizedNotification)
         // COLLECTION_COLLAB / legacy patch payloads fall through to the registry.
     }
 
-    /*
-      Message notifications open the THREAD.
-
-      All five message types carry `threadId` in their payload — the backend
-      registry makes it a required field — and all five had
-      `routePattern: () => null` in `NotificationRegistry`, so every one of them
-      fell through the chain to `/settings?tab=notifications`. Tapping "You have
-      unread order messages waiting" landed on the notifications screen, which is
-      the screen the reader just came FROM.
-
-      It has to be handled here rather than in the registry because
-      `routePattern` is only handed `(target, subTargetId, actorId)` — it never
-      sees the payload, and the thread id lives nowhere else. `MessagingManagementPage`
-      already reads `?threadId=`, so the deep link has always worked; nothing
-      ever produced it.
-    */
-    // Returns unconditionally — a message notification never falls through to
-    // the generic chain, because the end of that chain is the settings page.
     if (MESSAGE_NOTIFICATION_TYPES.has(type)) {
         return buildMessageRoute(payload as Record<string, unknown> | undefined);
     }
 
-    // Try registry-based routing first
     const config = NotificationRegistry[type as keyof typeof NotificationRegistry];
     if (config?.routePattern) {
         const targetObj = target ? { type: target.type, id: target.id } : undefined;
@@ -418,18 +276,7 @@ export function determineNotificationRoute(notification: NormalizedNotification)
         return `/market?openDesign=${payloadCollectionId}${subTargetId ? `&commentId=${subTargetId}` : ''}`;
     }
 
-    // Fallback: type-specific routing for edge cases
     switch (type) {
-        /*
-          The visit.
-
-          Every one of these carries an explicit `targetUrl` from the server
-          (the brand's is `/studio/verification`, the agent's is the visit in
-          the console), and the fallback chain above already prefers it. These
-          cases exist so that a payload written without one still lands
-          somewhere a reader can act, rather than on the notifications settings
-          screen — which is the page they just tapped from.
-        */
         case 'VERIFICATION_PHYSICAL_REQUIRED':
         case 'VERIFICATION_VISIT_PROPOSED':
         case 'VERIFICATION_VISIT_RESCHEDULE_ACCEPTED':
@@ -452,7 +299,6 @@ export function determineNotificationRoute(notification: NormalizedNotification)
                 : '/admin/verification/visits';
         }
 
-        /* Sent to whichever side owes a reply, so it reads `owes` to decide. */
         case 'VERIFICATION_VISIT_RESPONSE_DUE':
         case 'VERIFICATION_VISIT_REMINDER': {
             const visitId =
@@ -554,49 +400,24 @@ export function determineNotificationRoute(notification: NormalizedNotification)
     }
 }
 
-/**
- * Check if a notification has a navigable target
- */
 export function hasNavigableTarget(notification: NormalizedNotification): boolean {
     const route = determineNotificationRoute(notification);
     return route !== '/settings?tab=notifications';
 }
 
-/**
- * Check if clicking the notification should close the dropdown
- * (Most notifications should close, but some might show inline actions)
- */
 export function shouldCloseOnClick(_notification: NormalizedNotification): boolean {
-    // For now, all notifications close the dropdown
-    // Future: access request notifications might have inline approve/reject
     return true;
 }
 
-/**
- * Build the hash fragment for deep-linking to comments
- */
 export function buildCommentHash(subTargetId: string): string {
     return `#comment-${subTargetId}`;
 }
 
-/**
- * Parse a comment ID from a URL hash
- */
 export function parseCommentHash(hash: string): string | null {
     const match = hash.match(/^#comment-(.+)$/);
     return match ? match[1] : null;
 }
 
-/**
- * Where a click on a notification body should land, including the brand-aware
- * overrides (studio order/message deep links) and the admin-console rewrite.
- *
- * Extracted from `NotificationsDropdown` so the dropdown and the full-page
- * /notifications list cannot drift apart. Tapping the same notification has to
- * go to the same place whether the user is on a phone or a desktop — and the
- * brand overrides below are exactly the ones that route a content-review
- * change-request to the screen where the brand can act on it.
- */
 export function resolveNotificationClickRoute(
     notification: NormalizedNotification,
     context: { isBrand: boolean; isAdminConsoleUser: boolean },
@@ -619,27 +440,6 @@ export function resolveNotificationClickRoute(
         notification.type === NotificationTypes.MESSAGE_THREAD_REOPENED ||
         notification.type === NotificationTypes.MESSAGE_MODERATED;
 
-    /*
-      A stored targetUrl does NOT get to take a message notification out of
-      messaging.
-
-      This is the half that was missing, and it is why this bug was reported
-      fixed and then reported again. `determineNotificationRoute` below handles
-      the message types correctly — but it is only reached when there is no
-      targetUrl, and the server writes one into the payload of every message
-      notification. When the thread had no order, custom order or thread id to
-      point at, `resolveThreadTargetUrl` returned the literal string
-      '/settings?tab=notifications', which was stored and then obeyed here. The
-      reader tapped "You have unread order messages waiting" and arrived at the
-      notifications settings screen — the screen they had just tapped from.
-
-      The server no longer writes that, but rows written before the fix are
-      still sitting unread in people's inboxes, dated weeks back. This check is
-      what makes those rows work: for a message notification, a targetUrl that
-      does not lead into messaging is discarded and the type-based routing
-      decides instead. Anything already inside messaging is honoured exactly,
-      because that is where the thread id lives.
-    */
     const usableTargetUrl =
         exactTargetUrl && (!isMessageNotification || isMessagingRoute(exactTargetUrl))
             ? exactTargetUrl

@@ -8,12 +8,9 @@ import useOverlayBackClose from '@/hooks/useOverlayBackClose';
 interface HashtagPickerModalProps {
   open: boolean;
   onClose: () => void;
-  /** Currently selected tags (raw names, no #). */
   selected: string[];
-  /** Toggle a tag on/off. Parent owns the state; cap is enforced here for adds. */
   onToggle: (tag: string) => void;
   maxTags: number;
-  /** Extra context suggestions (e.g. derived from selected style filters) shown first. */
   extraSuggestions?: string[];
 }
 
@@ -21,11 +18,6 @@ const CATALOG_LIMIT = 200;
 const SEARCH_LIMIT = 50;
 const SEARCH_DEBOUNCE_MS = 250;
 
-/**
- * Light hashtag picker: full approved tag catalog + backend search + tap-to-select.
- * Bottom sheet on phones, centered dialog on tablet/desktop. Chips render at
- * least two per row on small screens.
- */
 export default function HashtagPickerModal({
   open,
   onClose,
@@ -106,7 +98,6 @@ export default function HashtagPickerModal({
     if (!open) setQuery('');
   }, [open]);
 
-  // Lock body scroll when open
   useEffect(() => {
     if (open) {
       const originalBodyOverflow = document.body.style.overflow;
