@@ -1371,6 +1371,20 @@ export interface AdminReconciliationRun {
   _count?: {
     items: number;
   };
+  coverage?: AdminReconciliationCoverage;
+}
+
+export interface AdminReconciliationCoverage {
+  tracked: boolean;
+  complete: boolean;
+  stageIndex?: number;
+  pages?: number;
+  scanned?: Record<string, number>;
+}
+
+export interface AdminReconciliationPage<T> {
+  items: T[];
+  nextCursor: string | null;
 }
 
 export interface AdminReconciliationItem {

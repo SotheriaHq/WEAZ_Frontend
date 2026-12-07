@@ -1223,14 +1223,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         paymentMethod === 'PAYSTACK' &&
         (paymentSubmissionData as PaystackPaymentData).channel === 'CARD' &&
         Boolean((paymentSubmissionData as PaystackPaymentData).useSavedCard);
-      if (!serverQuote && usesSavedCard) {
+      if (!serverQuote) {
         setCheckoutProgressStage('FAILED');
         setCheckoutProgressMessage('Confirming your total. Try again in a moment.');
         refreshQuote();
-        toast.error('We are confirming your total before charging your saved card. Try again in a moment.');
+        toast.error(
+          usesSavedCard
+            ? 'We are confirming your total before charging your saved card. Try again in a moment.'
+            : 'We are confirming your total before payment. Try again in a moment.',
+        );
         return;
       }
-      if (serverQuote && !serverQuote.payable) {
+      if (!serverQuote.payable) {
         setCheckoutProgressStage('FAILED');
         setCheckoutProgressMessage('This bag cannot be paid in one checkout.');
         toast.error(
@@ -1297,12 +1301,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         paymentData: paymentSubmissionData,
         idempotencyKey: paymentInitIdempotencyKey,
         validationSessionId: cardValidationSessionId,
-        ...(serverQuote
-          ? {
-              expectedTotalMinor: serverQuote.grandTotalMinor ?? toMinorUnits(serverQuote.grandTotal),
-              expectedCurrency: serverQuote.currency,
-            }
-          : {}),
+        expectedTotalMinor: serverQuote.grandTotalMinor ?? toMinorUnits(serverQuote.grandTotal),
+        expectedCurrency: serverQuote.currency,
       });
 
       if (blockedCustomBagMessage) {
@@ -2119,7 +2119,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {quoteStatus === 'loading'
                       ? 'Confirming total…'
                       : quoteStatus === 'error'
-                        ? 'Estimated total. Final amount is confirmed before payment.'
+                        ? 'Estimated total. ARU confirms the final amount before you pay.'
                         : null}
                   </p>
                 </div>

@@ -22,6 +22,7 @@ import type {
   AdminFinanceTransaction,
   AdminPaymentSettlementDetail,
   AdminReconciliationItem,
+  AdminReconciliationPage,
   AdminReconciliationRun,
   AdminStalePaymentReconcileResult,
   AdminStandardOrderDetail,
@@ -226,6 +227,14 @@ const relativeTime = (value?: string | null) => {
 const prettify = (value?: string | null) => String(value || 'UNKNOWN').replaceAll('_', ' ');
 const compactId = (value?: string | null) => (value ? `#${String(value).slice(0, 8).toUpperCase()}` : '—');
 const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleString() : '—');
+const coverageLabel = (run: AdminReconciliationRun) => {
+  const coverage = run.coverage;
+  if (!coverage?.tracked) return 'Not tracked';
+  const scanned = Object.values(coverage.scanned ?? {})
+    .reduce((total, value) => total + (Number.isFinite(value) ? value : 0), 0)
+    .toLocaleString();
+  return coverage.complete ? `Complete · ${scanned} checked` : `Partial · ${scanned} checked so far`;
+};
 const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
 const amountOf = (value: number | string | null | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
@@ -284,6 +293,7 @@ const AdminFinancePage: React.FC = () => {
   const [commissionRules, setCommissionRules] = useState<AdminCommissionRule[]>([]);
   const [reconciliationRuns, setReconciliationRuns] = useState<AdminReconciliationRun[]>([]);
   const [reconciliationItems, setReconciliationItems] = useState<AdminReconciliationItem[]>([]);
+  const [reconciliationItemsCursor, setReconciliationItemsCursor] = useState<string | null>(null);
   const [documents, setDocuments] = useState<AdminFinancialDocument[]>([]);
   const [paymentDetail, setPaymentDetail] = useState<AdminFinancePaymentDetail | null>(null);
   const [orderDetailKind, setOrderDetailKind] = useState<OrderDetailKind | null>(null);
@@ -462,16 +472,17 @@ const AdminFinancePage: React.FC = () => {
     try {
       const [runsResponse, itemsResponse] = await Promise.all([
         adminFinanceApi.listReconciliationRuns({ take: '12' }),
-        adminFinanceApi.listReconciliationItems({
+        adminFinanceApi.listReconciliationItemsPage({
           take: '30',
           ...(reconciliationStatusFilter ? { status: reconciliationStatusFilter } : {}),
         }),
       ]);
       const runs = unwrapApiResponse<AdminReconciliationRun[]>(runsResponse.data as any);
-      const items = unwrapApiResponse<AdminReconciliationItem[]>(itemsResponse.data as any);
+      const itemsPage = unwrapApiResponse<AdminReconciliationPage<AdminReconciliationItem>>(itemsResponse.data as any);
       if (!isLatest('reconciliation', requestId)) return;
       setReconciliationRuns(Array.isArray(runs) ? runs : []);
-      setReconciliationItems(Array.isArray(items) ? items : []);
+      setReconciliationItems(Array.isArray(itemsPage?.items) ? itemsPage.items : []);
+      setReconciliationItemsCursor(itemsPage?.nextCursor ?? null);
     } catch (error: any) {
       if (isLatest('reconciliation', requestId)) {
         toast.error(error?.response?.data?.message || 'Unable to load reconciliation queue');
@@ -747,6 +758,49 @@ const AdminFinancePage: React.FC = () => {
       setBusyKey(null);
     }
   }, [loadEscrow, loadOverview, loadTransactions]);
+
+  const handleLoadMoreReconciliationItems = useCallback(async () => {
+    if (!reconciliationItemsCursor) return;
+    const requestId = nextRequest('reconciliation');
+    setBusyKey('reconciliation:more');
+    try {
+      const response = await adminFinanceApi.listReconciliationItemsPage({
+        take: '30',
+        cursor: reconciliationItemsCursor,
+        ...(reconciliationStatusFilter ? { status: reconciliationStatusFilter } : {}),
+      });
+      const page = unwrapApiResponse<AdminReconciliationPage<AdminReconciliationItem>>(response.data as any);
+      if (!isLatest('reconciliation', requestId)) return;
+      setReconciliationItems((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        return [...current, ...(page?.items ?? []).filter((item) => !seen.has(item.id))];
+      });
+      setReconciliationItemsCursor(page?.nextCursor ?? null);
+    } catch (error: any) {
+      if (isLatest('reconciliation', requestId)) {
+        toast.error(error?.response?.data?.message || 'Unable to load more reconciliation items');
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  }, [isLatest, nextRequest, reconciliationItemsCursor, reconciliationStatusFilter]);
+
+  const handleResumeReconciliationRun = useCallback(
+    async (run: AdminReconciliationRun) => {
+      setBusyKey(`resume:${run.id}`);
+      try {
+        await adminFinanceApi.resumeReconciliationRun(run.id);
+        toast.success(`${prettify(run.scope)} reconciliation resumed`);
+        void loadReconciliation();
+        void loadOverview();
+      } catch (error: any) {
+        toast.error(error?.response?.data?.message || 'Unable to resume reconciliation run');
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [loadOverview, loadReconciliation],
+  );
 
   const handleReconciliationAction = useCallback(
     async (item: AdminReconciliationItem, action: 'claim' | 'release' | 'resolve') => {
@@ -1433,7 +1487,7 @@ const AdminFinancePage: React.FC = () => {
                   )}
                 </div>
                 <TableWrap loading={reconciliationLoading} empty={!reconciliationRuns.length} emptyMessage="No reconciliation runs yet.">
-                  <table className="w-full min-w-[760px] text-left text-sm">
+                  <table className="w-full min-w-[960px] text-left text-sm">
                     <thead>
                       <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
                         <th className="px-4 py-3 font-medium">Scope</th>
@@ -1441,6 +1495,8 @@ const AdminFinancePage: React.FC = () => {
                         <th className="px-4 py-3 font-medium">Started</th>
                         <th className="px-4 py-3 font-medium">Completed</th>
                         <th className="px-4 py-3 font-medium">Items</th>
+                        <th className="px-4 py-3 font-medium">Coverage</th>
+                        <th className="px-4 py-3 font-medium">Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1451,6 +1507,14 @@ const AdminFinancePage: React.FC = () => {
                           <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDate(run.startedAt)}</td>
                           <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDate(run.completedAt || run.failedAt)}</td>
                           <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{run._count?.items ?? '—'}</td>
+                          <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{coverageLabel(run)}</td>
+                          <td className="px-4 py-3">
+                            {canProcess && run.status !== 'COMPLETED' && run.coverage?.tracked ? (
+                              <button type="button" onClick={() => void handleResumeReconciliationRun(run)} disabled={busyKey === `resume:${run.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                                {busyKey === `resume:${run.id}` ? 'Resuming…' : 'Resume'}
+                              </button>
+                            ) : '—'}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1501,6 +1565,13 @@ const AdminFinancePage: React.FC = () => {
                     </tbody>
                   </table>
                 </TableWrap>
+                {reconciliationItemsCursor ? (
+                  <div className="pt-4">
+                    <button type="button" onClick={() => void handleLoadMoreReconciliationItems()} disabled={busyKey === 'reconciliation:more'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                      {busyKey === 'reconciliation:more' ? 'Loading…' : 'Load more'}
+                    </button>
+                  </div>
+                ) : null}
               </Panel>
             </div>
           )}
