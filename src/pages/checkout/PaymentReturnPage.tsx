@@ -1,7 +1,7 @@
 import { QueuePaymentOutcome } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
 import {
@@ -18,7 +18,7 @@ import { fetchCart, fetchCustomBagCount, openCartDrawer } from '@/features/cartS
 import { queryClient } from '@/query/queryClient';
 import type { AppDispatch } from '@/store';
 
-type ViewState = 'verifying' | 'resolved' | 'missing';
+type ViewState = 'verifying' | 'resolved' | 'missing' | 'signin';
 
 const AUTO_VERIFY_INTERVAL_MS = 10000;
 const AUTO_VERIFY_MAX_ATTEMPTS = 18;
@@ -73,6 +73,7 @@ const PaymentReturnPage: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const [viewState, setViewState] = useState<ViewState>('verifying');
   const [verifyResult, setVerifyResult] = useState<PaymentVerifyResult | null>(null);
   const [attempt, setAttempt] = useState<PaymentAttemptSummary | null>(null);
@@ -84,6 +85,7 @@ const PaymentReturnPage: React.FC = () => {
   const reference = searchParams.get('reference')?.trim() || '';
   const gateway = searchParams.get('gateway')?.trim() || '';
   const statusHint = searchParams.get('status')?.trim() || undefined;
+  const closedBeforeReturn = searchParams.get('closed') === '1';
   const referenceLooksCustom = reference.toUpperCase().startsWith(CUSTOM_ORDER_REFERENCE_PREFIX);
   const shouldOfferCustomOrderRetry = canOfferCustomOrderCardRetry(attempt);
 
@@ -227,6 +229,10 @@ const PaymentReturnPage: React.FC = () => {
         }
       } catch (error: any) {
         if (!active) return;
+        if (error?.response?.status === 401) {
+          setViewState('signin');
+          return;
+        }
         toast.error(error?.response?.data?.message || 'Unable to verify the payment attempt');
         try {
           const summary = normalizeAttemptSummary(await paymentApi.getAttempt(reference), reference);
@@ -270,10 +276,6 @@ const PaymentReturnPage: React.FC = () => {
       const summary = normalizeAttemptSummary(await paymentApi.getAttempt(reference), reference);
       setAttempt(summary);
 
-      if (options?.auto) {
-        setAutoVerifyAttempts((current) => current + 1);
-      }
-
       if (
         result.status === 'PAID' ||
         result.status === 'FAILED' ||
@@ -289,6 +291,7 @@ const PaymentReturnPage: React.FC = () => {
       }
     } finally {
       if (options?.auto) {
+        setAutoVerifyAttempts((current) => current + 1);
         setAutoVerifying(false);
       } else {
         setSubmitting(false);
@@ -321,7 +324,9 @@ const PaymentReturnPage: React.FC = () => {
     normalizePaymentStatus(attempt?.status) ??
     'PENDING';
   const shouldAutoVerify =
-    resolvedStatus === 'PROCESSING' || resolvedStatus === 'REQUIRES_ACTION';
+    resolvedStatus === 'PROCESSING' ||
+    resolvedStatus === 'REQUIRES_ACTION' ||
+    (closedBeforeReturn && resolvedStatus === 'PENDING');
 
   useEffect(() => {
     if (viewState !== 'resolved' || !shouldAutoVerify) {
@@ -353,6 +358,19 @@ const PaymentReturnPage: React.FC = () => {
           <Button variant="secondary" onClick={() => navigate('/custom-orders/new')}>Start new custom order</Button>
           <Button variant="ghost" onClick={() => navigate('/')}>Browse designs</Button>
         </div>
+      </div>
+    );
+  }
+
+  if (viewState === 'signin') {
+    const returnTo = `${location.pathname}${location.search}`;
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <h1 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">Sign in to check this payment</h1>
+        <p className="mb-8 text-gray-500 dark:text-zinc-400">
+          Sign in with the account that paid. ARU then checks reference {reference} and shows your order. Do not pay again.
+        </p>
+        <Button onClick={() => navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`)}>Sign in</Button>
       </div>
     );
   }
@@ -434,6 +452,12 @@ const PaymentReturnPage: React.FC = () => {
         <div className="mb-8 rounded-xl border border-indigo-200/80 bg-indigo-50/80 px-4 py-3 text-left text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em]">Stage - Verification in progress</p>
           <p className="mt-1">Verifying with payment gateway... please wait.</p>
+        </div>
+      )}
+
+      {closedBeforeReturn && resolvedStatus === 'PENDING' && (
+        <div role="status" className="mb-4 rounded-xl border border-slate-200/80 bg-white/70 px-4 py-3 text-left text-sm text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+          The secure payment window closed. If you finished paying, ARU confirms it here. If you did not, nothing was charged. Do not pay again while this check runs.
         </div>
       )}
 

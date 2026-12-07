@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaymentAttemptSummary } from '@/api/PaymentApi';
@@ -138,14 +139,18 @@ const paidUnifiedAttempt: PaymentAttemptSummary = {
 };
 
 function renderPage(initialEntry: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
+    <QueryClientProvider client={client}>
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/bag/payment-return" element={<PaymentReturnPage />} />
         <Route path="/bag/confirmation" element={<div>Confirmation route</div>} />
         <Route path="/bag" element={<div>Bag route</div>} />
+        <Route path="/login" element={<div>Login route</div>} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -232,5 +237,40 @@ describe('PaymentReturnPage', () => {
 
     expect(mockFns.fetchCart).toHaveBeenCalledTimes(1);
     expect(mockFns.dispatchMock).toHaveBeenCalledWith({ type: 'cart/fetch' });
+  });
+
+  it('offers a sign-in path that returns to the same payment check', async () => {
+    mockFns.getAttempt.mockRejectedValue({ response: { status: 401 } });
+
+    renderPage('/bag/payment-return?reference=TH-UC-1&gateway=PAYSTACK');
+
+    await waitFor(() => {
+      expect(screen.getByText('Sign in to check this payment')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Sign in'));
+    await waitFor(() => {
+      expect(screen.getByText('Login route')).toBeInTheDocument();
+    });
+  });
+
+  it('keeps a closed window pending instead of calling it cancelled', async () => {
+    const pendingAttempt = { ...paidUnifiedAttempt, status: 'PENDING' as const };
+    mockFns.getAttempt.mockResolvedValue(pendingAttempt);
+    mockFns.verifyWithStatus.mockResolvedValue({
+      success: false,
+      status: 'PENDING',
+      reference: pendingAttempt.reference,
+      amount: 14500,
+      currency: 'NGN',
+      settlementCurrency: 'NGN',
+      settlementAmount: 14500,
+    });
+
+    renderPage('/bag/payment-return?reference=TH-UC-1&gateway=PAYSTACK&closed=1');
+
+    await waitFor(() => {
+      expect(screen.getByText(/The secure payment window closed/)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/checking automatically/)).toBeInTheDocument();
   });
 });

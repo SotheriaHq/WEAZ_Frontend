@@ -25,7 +25,51 @@ export interface InitializeUnifiedCheckoutRequest {
   paymentData?: PaymentData;
   idempotencyKey?: string;
   validationSessionId?: string;
+  expectedTotalMinor?: number;
+  expectedCurrency?: string;
 }
+
+export interface UnifiedCheckoutQuoteLine {
+  lineType: 'STANDARD_ITEM' | 'CUSTOM_ORDER';
+  lineId: string;
+  productId: string | null;
+  brandId: string | null;
+  brandName: string | null;
+  name: string;
+  thumbnail: string | null;
+  selectedSize: string | null;
+  selectedColor: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface UnifiedCheckoutQuote {
+  currency: string;
+  payable: boolean;
+  items: UnifiedCheckoutQuoteLine[];
+  standardSubtotal: number;
+  customSubtotal: number;
+  subtotal: number;
+  shippingBrandCount: number;
+  shippingRatePerBrand: number;
+  shippingCost: number;
+  discountAmount: number;
+  grandTotal: number;
+  grandTotalMinor: number;
+  exceedsCheckoutLimit: boolean;
+  blockedLines: Array<{
+    type: 'CUSTOM_ORDER';
+    sessionId: string;
+    checkoutIntentId: string;
+    sourceTitle: string;
+    reason: string;
+  }>;
+  quotedAt: string;
+  expiresAt: string;
+}
+
+export const CHECKOUT_TOTAL_CHANGED = 'CHECKOUT_TOTAL_CHANGED';
 
 export interface CardValidationSessionSummary {
   sessionId: string;
@@ -245,6 +289,18 @@ export const paymentApi = {
     return extract<PaymentInitResult>(res);
   },
 
+  async quoteUnified(
+    shippingState: string,
+    signal?: AbortSignal,
+  ): Promise<UnifiedCheckoutQuote> {
+    const res = await apiClient.post(
+      '/payment/quote-unified',
+      { shippingState },
+      { signal },
+    );
+    return extract<UnifiedCheckoutQuote>(res);
+  },
+
   async verify(
     reference: string,
     gateway: string,
@@ -272,7 +328,9 @@ export const paymentApi = {
   },
 
   async getAttempt(reference: string): Promise<PaymentAttemptSummary> {
-    const res = await apiClient.get(`/payment/attempts/${reference}`);
+    const res = await apiClient.get(
+      `/payment/attempts/${encodeURIComponent(reference)}`,
+    );
     return extract<PaymentAttemptSummary>(res);
   },
 

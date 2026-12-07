@@ -67,8 +67,35 @@ export const resolvePaymentLaunchPlan = (
 
   const authorizationUrl = String(candidate.authorizationUrl ?? '').trim();
   if (authorizationUrl) {
-    return { kind: 'REDIRECT', url: authorizationUrl };
+    const approvedUrl = approvedHostedPaymentUrl(authorizationUrl);
+    return approvedUrl
+      ? { kind: 'REDIRECT', url: approvedUrl }
+      : { kind: 'FAILED', message: UNAPPROVED_PAYMENT_DESTINATION_MESSAGE };
   }
 
   return { kind: 'CONFIRM' };
+};
+
+export const APPROVED_HOSTED_PAYMENT_HOSTS: ReadonlySet<string> = new Set([
+  'checkout.paystack.com',
+  'standard.paystack.co',
+]);
+
+export const UNAPPROVED_PAYMENT_DESTINATION_MESSAGE =
+  'This payment link could not be verified. No money was taken. Check the payment status or start again.';
+
+export const approvedHostedPaymentUrl = (value: unknown): string | null => {
+  if (typeof value !== 'string' || value.length > 2048) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) {
+    return null;
+  }
+  return APPROVED_HOSTED_PAYMENT_HOSTS.has(parsed.hostname.toLowerCase())
+    ? parsed.toString()
+    : null;
 };
