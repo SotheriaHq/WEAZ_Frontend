@@ -13,6 +13,7 @@ const mockFns = vi.hoisted(() => ({
   verifyCustomOrderPayment: vi.fn(),
   prepareForUnifiedCheckout: vi.fn(),
   fetchCart: vi.fn(() => ({ type: 'cart/fetch' })),
+  fetchCustomBagCount: vi.fn(() => ({ type: 'cart/custom-count' })),
   openCartDrawer: vi.fn(() => ({ type: 'cart/open' })),
 }));
 
@@ -37,6 +38,7 @@ vi.mock('@/api/CustomOrderApi', () => ({
 
 vi.mock('@/features/cartSlice', () => ({
   fetchCart: mockFns.fetchCart,
+  fetchCustomBagCount: mockFns.fetchCustomBagCount,
   openCartDrawer: mockFns.openCartDrawer,
 }));
 

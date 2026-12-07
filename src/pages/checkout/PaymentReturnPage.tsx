@@ -324,9 +324,7 @@ const PaymentReturnPage: React.FC = () => {
     normalizePaymentStatus(attempt?.status) ??
     'PENDING';
   const shouldAutoVerify =
-    resolvedStatus === 'PROCESSING' ||
-    resolvedStatus === 'REQUIRES_ACTION' ||
-    (closedBeforeReturn && resolvedStatus === 'PENDING');
+    resolvedStatus === 'PROCESSING' || resolvedStatus === 'REQUIRES_ACTION';
 
   useEffect(() => {
     if (viewState !== 'resolved' || !shouldAutoVerify) {
@@ -455,7 +453,7 @@ const PaymentReturnPage: React.FC = () => {
         </div>
       )}
 
-      {closedBeforeReturn && resolvedStatus === 'PENDING' && (
+      {closedBeforeReturn && shouldAutoVerify && (
         <div role="status" className="mb-4 rounded-xl border border-slate-200/80 bg-white/70 px-4 py-3 text-left text-sm text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
           The secure payment window closed. If you finished paying, ARU confirms it here. If you did not, nothing was charged. Do not pay again while this check runs.
         </div>
