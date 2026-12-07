@@ -8,6 +8,8 @@ const invalidateSignedUrlCacheMock = vi.fn();
 const disconnectSocketMock = vi.fn();
 const clearWebMarketSignalQueueMock = vi.fn();
 
+vi.mock('@/api/DesignApi', () => ({ clearDesignDetailCache: vi.fn() }));
+
 vi.mock('@/api/httpClient', () => ({
   dropStoredAccessToken: dropStoredAccessTokenMock,
 }));
@@ -45,6 +47,8 @@ describe('clearWebPrivateSessionState', () => {
     const { clearWebPrivateSessionState } = await loadCleanupModule();
     const client = new QueryClient();
 
+    client.setQueryData(['design', 'detail', 'private-design'], { visibility: 'PRIVATE' });
+    client.setQueryData(['designs', 'drafts'], ['private-draft']);
     client.setQueryData(['auth', 'profile'], { id: 'previous-user' });
     client.setQueryData(['notifications', 'unreadCount'], { count: 4 });
     client.setQueryData(['messaging', 'unreadCount'], { unreadCount: 2 });
@@ -69,6 +73,8 @@ describe('clearWebPrivateSessionState', () => {
     expect(invalidateSignedUrlCacheMock).toHaveBeenCalledTimes(1);
     expect(clearWebMarketSignalQueueMock).toHaveBeenCalledTimes(1);
     expect(disconnectSocketMock).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(['design', 'detail', 'private-design'])).toBeUndefined();
+    expect(client.getQueryData(['designs', 'drafts'])).toBeUndefined();
     expect(client.getQueryData(['auth', 'profile'])).toBeUndefined();
     expect(client.getQueryData(['notifications', 'unreadCount'])).toBeUndefined();
     expect(client.getQueryData(['messaging', 'unreadCount'])).toBeUndefined();
@@ -105,6 +111,8 @@ describe('clearWebPrivateSessionState', () => {
     localStorage.setItem('WIEZ_USER', 'new-sign-in');
     await clearWebPrivateSessionState({ client, preserveSharedAuthStorage: true });
     expect(localStorage.getItem('WIEZ_USER')).toBe('new-sign-in');
+    expect(client.getQueryData(['design', 'detail', 'private-design'])).toBeUndefined();
+    expect(client.getQueryData(['designs', 'drafts'])).toBeUndefined();
     expect(client.getQueryData(['auth', 'profile'])).toBeUndefined();
     expect(dropStoredAccessTokenMock).toHaveBeenCalledOnce();
   });

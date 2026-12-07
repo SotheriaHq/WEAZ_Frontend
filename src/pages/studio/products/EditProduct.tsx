@@ -657,6 +657,7 @@ const EditProduct: React.FC = () => {
   );
   const [submitLocked, setSubmitLocked] = useState(false);
   const submitLockRef = useRef(false);
+  const stockVersionRef = useRef<string | undefined>(undefined);
   const [hasChanges, setHasChanges] = useState(false);
 
   useEffect(() => {
@@ -1113,6 +1114,7 @@ const EditProduct: React.FC = () => {
         );
 
         setOriginalPrice(product.price || 0);
+        stockVersionRef.current = product.stockVersion;
 
         setForm({
           title: product.title || product.name || "",
@@ -2060,7 +2062,8 @@ const EditProduct: React.FC = () => {
             }
           }
 
-          const updated = await productApi.updateProduct(productId, payload);
+          const updated = await productApi.updateProduct(productId, { ...payload, expectedStockVersion: stockVersionRef.current });
+        stockVersionRef.current = updated.stockVersion;
           queryClient.setQueryData(productDetailQueryKey, updated);
           setContentStatus(
             String((updated as any).publicationStatus || (updated as any).status || finalStatus),
@@ -2443,7 +2446,8 @@ const EditProduct: React.FC = () => {
           }
         }
 
-        const updated = await productApi.updateProduct(productId, payload);
+        const updated = await productApi.updateProduct(productId, { ...payload, expectedStockVersion: stockVersionRef.current });
+        stockVersionRef.current = updated.stockVersion;
         queryClient.setQueryData(productDetailQueryKey, updated);
         setContentStatus(
           String((updated as any).publicationStatus || (updated as any).status || statusToPersist),

@@ -1,3 +1,4 @@
+import { clearDesignDetailCache } from '@/api/DesignApi';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 import { brandApi } from '@/api/BrandApi';
@@ -58,6 +59,7 @@ export const clearWebPrivateCaches = (client?: QueryClient) => {
     purgeWebPrivateQueryCache(client);
   }
 
+  clearDesignDetailCache();
   purgeWebPersistedQueryCache();
   brandApi.invalidateSignedUrlCache();
   clearSignedFileUrlSessionCache();

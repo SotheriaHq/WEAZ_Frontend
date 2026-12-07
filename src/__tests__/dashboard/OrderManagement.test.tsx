@@ -26,6 +26,8 @@ vi.mock('../../api/MessagingApi', () => ({
 
 vi.mock('../../api/StoreApi', () => ({
   getStoreStatus: vi.fn().mockResolvedValue({ brandId: 'user-123', isConfigured: true }),
+
+  getCachedStoreStatus: vi.fn().mockReturnValue(null),
 }));
 vi.mock('../../api/BrandApi', () => ({
   brandApi: {
@@ -181,7 +183,7 @@ describe('OrderManagement', () => {
       expect(screen.getAllByText('Customer 1')[0]).toBeInTheDocument();
     });
 
-    const pendingTab = screen.getByRole('button', { name: /^PENDING$/i });
+    const pendingTab = screen.getByTitle('Pending');
     fireEvent.click(pendingTab);
 
     await waitFor(() => {

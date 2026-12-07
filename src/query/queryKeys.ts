@@ -229,6 +229,8 @@ export const queryKeys = {
 };
 
 export const PRIVATE_QUERY_ROOTS = new Set<string>([
+  'design',
+  'designs',
   'auth',
   'user',
   'brand',
