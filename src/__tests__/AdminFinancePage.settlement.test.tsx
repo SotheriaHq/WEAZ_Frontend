@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminFinancePage from '@/pages/admin/AdminFinancePage';
 
 const mockGetOverview = vi.fn();
@@ -17,6 +18,8 @@ vi.mock('@/api/AdminApi', () => ({
     listCommissionRules: vi.fn(),
     listReconciliationRuns: vi.fn(),
     listReconciliationItems: vi.fn(),
+    listReconciliationItemsPage: vi.fn(),
+    resumeReconciliationRun: vi.fn(),
     listDocuments: vi.fn(),
     getDocument: vi.fn(),
     createCommissionRule: vi.fn(),
@@ -153,12 +156,15 @@ describe('AdminFinancePage settlement additions', () => {
   });
 
   it('renders overview settlement state and payment settlement details', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <MemoryRouter initialEntries={['/admin/finance/payments/pay-ref-1']}>
-        <Routes>
-          <Route path="/admin/finance/payments/:reference" element={<AdminFinancePage />} />
-        </Routes>
-      </MemoryRouter>,
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin/finance/payments/pay-ref-1']}>
+          <Routes>
+            <Route path="/admin/finance/payments/:reference" element={<AdminFinancePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
     await waitFor(() => {

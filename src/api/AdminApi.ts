@@ -30,6 +30,7 @@ import type {
   AdminSettlementPolicyPreview,
   AdminReconciliationRun,
   AdminReconciliationItem,
+  AdminReconciliationPage,
   AdminFinancialDocument,
   AdminFinanceOverview,
   AdminLedgerTransaction,
@@ -926,11 +927,17 @@ export const adminFinanceApi = {
     effectiveAt?: string;
   }) => apiClient.post<AdminSettlementPolicyPreview>('/admin/finance/settlement-policies/preview', data),
   createReconciliationRun: (data: { scope: 'PAYMENTS' | 'PAYOUTS' | 'LEDGER_INTEGRITY' }) =>
-    apiClient.post<AdminReconciliationRun>('/admin/finance/reconciliation-runs', data),
+    apiClient.post<AdminReconciliationRun>('/admin/finance/reconciliation-runs', data, { timeout: 60_000 }),
   listReconciliationRuns: (params?: Record<string, string>) =>
     apiClient.get<AdminReconciliationRun[]>('/admin/finance/reconciliation-runs', { params }),
   listReconciliationItems: (params?: Record<string, string>) =>
     apiClient.get<AdminReconciliationItem[]>('/admin/finance/reconciliation-items', { params }),
+  listReconciliationItemsPage: (params?: Record<string, string>) =>
+    apiClient.get<AdminReconciliationPage<AdminReconciliationItem>>('/admin/finance/reconciliation-items', {
+      params: { ...params, paged: 'true' },
+    }),
+  resumeReconciliationRun: (id: string) =>
+    apiClient.post<AdminReconciliationRun>(`/admin/finance/reconciliation-runs/${id}/resume`, undefined, { timeout: 60_000 }),
   claimReconciliationItem: (id: string) =>
     apiClient.post<AdminReconciliationItem>(`/admin/finance/reconciliation-items/${id}/claim`),
   releaseReconciliationItem: (id: string, reason?: string) =>
