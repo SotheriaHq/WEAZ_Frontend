@@ -465,7 +465,7 @@ const SignUpPage = () => {
                 <p className="auth-subtext text-base font-medium">Start your fashion journey with {PRODUCT_NAME}.</p>
               </div>
 
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
                 {/* User Type Selection */}
                 <div className="space-y-3">
                   <label className="text-sm font-bold auth-label uppercase tracking-widest ml-1">
@@ -568,7 +568,7 @@ const SignUpPage = () => {
                           <Check className="h-4 w-4" />
                        </div>
                     </div>
-                    <div className="auth-feedback-slot min-h-[1.25rem] mt-1 text-xs flex items-center" aria-live="polite">
+                    <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
                     {errors.firstName ? (
                       <p className="auth-error-text text-xs ml-1" role="alert">{errors.firstName.message}</p>
                     ) : (
@@ -598,7 +598,7 @@ const SignUpPage = () => {
                           <Check className="h-4 w-4" />
                        </div>
                     </div>
-                    <div className="auth-feedback-slot min-h-[1.25rem] mt-1 text-xs flex items-center" aria-live="polite">
+                    <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
                     {errors.lastName ? (
                       <p className="auth-error-text text-xs ml-1" role="alert">{errors.lastName.message}</p>
                     ) : (
@@ -627,7 +627,7 @@ const SignUpPage = () => {
                         className="auth-input w-full rounded-xl py-3.5 pl-11 pr-4 text-sm"
                       />
                     </div>
-                    <div className="auth-feedback-slot min-h-[1.25rem] mt-1 text-xs flex items-center" aria-live="polite">
+                    <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
                     {errors.brandFullName ? (
                       <p className="auth-error-text text-xs ml-1" role="alert">{errors.brandFullName.message}</p>
                     ) : (
@@ -660,7 +660,7 @@ const SignUpPage = () => {
                        <Check className="h-4 w-4" />
                     </div>
                   </div>
-                  <div className="auth-feedback-slot min-h-[1.25rem] mt-1 text-xs flex items-center" aria-live="polite">
+                  <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
                     {errors.email ? (
                       <p className="auth-error-text text-xs ml-1" role="alert">{errors.email.message}</p>
                     ) : (
@@ -703,7 +703,7 @@ const SignUpPage = () => {
                     password={watchPassword}
                    
                   />
-                  <div className="auth-feedback-slot min-h-[1.25rem] mt-1 text-xs flex items-center" aria-live="polite">
+                  <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
                     {errors.password ? (
                       <p className="auth-error-text text-xs ml-1" role="alert">{errors.password.message}</p>
                     ) : (
@@ -749,7 +749,7 @@ const SignUpPage = () => {
                     confirmPassword={watchConfirmPassword}
                    
                   />
-                  <div className="auth-feedback-slot min-h-[1.25rem] mt-1 text-xs flex items-center" aria-live="polite">
+                  <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
                     {errors.confirmPassword ? (
                       <p className="auth-error-text text-xs ml-1" role="alert">{errors.confirmPassword.message}</p>
                     ) : (

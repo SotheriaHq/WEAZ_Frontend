@@ -104,8 +104,8 @@ html[data-theme='dark'] {
 }
 
 .auth-feedback-slot {
-  min-height: 1.25rem;
-  margin-top: 0.25rem;
+  min-height: 1rem;
+  margin-top: 0.125rem;
   display: flex;
   align-items: flex-start;
 }

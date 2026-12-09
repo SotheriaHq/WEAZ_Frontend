@@ -924,7 +924,7 @@ const LoginPage = () => {
                         void resolveLoginOptions();
                       }
                 }
-                className="space-y-6"
+                className="space-y-4"
               >
                 {/* Email */}
                 <div className="space-y-2">
@@ -966,7 +966,7 @@ const LoginPage = () => {
                       </div>
                     )}
                   </div>
-                  <div className="auth-feedback-slot min-h-[1.25rem] mt-1 text-xs flex items-center" aria-live="polite">
+                  <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
                     {errors.email ? (
                       <p className="auth-error-text text-xs ml-1" role="alert">{errors.email.message}</p>
                     ) : (
@@ -1013,7 +1013,7 @@ const LoginPage = () => {
                       {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                     </button>
                   </div>
-                  <div className="auth-feedback-slot min-h-[1.25rem] mt-1 text-xs flex items-center" aria-live="polite">
+                  <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
                     {errors.password ? (
                       <p id="login-password-error" className="auth-error-text text-xs ml-1" role="alert">
                         {errors.password.message}
