@@ -28,7 +28,15 @@ function fixture(root, native) {
   }));
   const wrappedAxios = { ...axios, create: config => axios.create({ ...config, adapter }) };
   const security = load(path.join(root, 'src/auth/securityChallenge.ts'), {});
-  const retry = load(path.join(root, 'src/auth/securityRequestRetry.ts'), { './securityChallenge': security });
+  const enrollmentDeferral = {
+    mfaEnrollmentPromptDeferred: () => false,
+    deferMfaEnrollmentPrompt() {},
+    clearMfaEnrollmentDeferral() {},
+  };
+  const retry = load(path.join(root, 'src/auth/securityRequestRetry.ts'), {
+    './securityChallenge': security,
+    './mfaEnrollmentDeferral': enrollmentDeferral,
+  });
   const passwordRotation = load(path.join(root, 'src/auth/passwordSessionRotation.ts'), { './securityChallenge': security });
   const dependencies = {
     axios: { ...wrappedAxios, __esModule: true, default: wrappedAxios },
