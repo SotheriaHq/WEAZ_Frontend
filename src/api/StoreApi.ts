@@ -1124,6 +1124,26 @@ export const updateWorkingHours = async (data: {
   return extractData(res);
 };
 
+export type CustomOrderLeadTimeImpact = {
+  leadTime: string;
+  maxDays: number;
+  affectedCount: number;
+  designCount: number;
+  productCount: number;
+  affected: Array<{ id: string; title: string; sourceType: 'DESIGN' | 'PRODUCT'; productionLeadDays: number }>;
+};
+
+export const getCustomOrderLeadTimeImpact = async (
+  leadTime: string,
+  options?: { signal?: AbortSignal },
+): Promise<CustomOrderLeadTimeImpact> => {
+  const res = await apiClient.get('/store/policies/custom-order-lead-time-impact', {
+    params: { leadTime },
+    signal: options?.signal,
+  });
+  return extractData<CustomOrderLeadTimeImpact>(res);
+};
+
 export const getStorePolicies = async (options?: { signal?: AbortSignal; expectedBrandId?: string | null }): Promise<StorePoliciesResponse> => {
   const res = await apiClient.get('/store/policies', { signal: options?.signal });
   const data = extractData<StorePoliciesResponse>(res);

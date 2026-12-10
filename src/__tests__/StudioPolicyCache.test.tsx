@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,11 +7,13 @@ import StorePoliciesSettings from '@/components/settings/tabs/StorePoliciesSetti
 import { queryKeys } from '@/query/queryKeys';
 
 const state = vi.hoisted(() => ({ actorId: 'actor-a', brandId: 'actor-a-brand' }));
-const api = vi.hoisted(() => ({ policies: vi.fn(), general: vi.fn(), savePolicies: vi.fn(), saveProfile: vi.fn() }));
+const api = vi.hoisted(() => ({ policies: vi.fn(), general: vi.fn(), savePolicies: vi.fn(), saveProfile: vi.fn(), impact: vi.fn() }));
 vi.mock('react-redux', () => ({ useSelector: (select: (s: unknown) => unknown) => select({ user: { profile: { id: state.actorId, activeBrandId: state.brandId } } }) }));
-vi.mock('@/api/StoreApi', () => ({ getStorePolicies: api.policies, getStoreGeneralSettings: api.general, updateStorePolicies: api.savePolicies, updateStoreProfile: api.saveProfile }));
-vi.mock('@/components/store/wizard/StorePoliciesStep', () => ({ default: ({ data, onChange, onContinue }: { data: StoreWizardData; onChange: (update: Partial<StoreWizardData>) => void; onContinue: () => void }) => <div>
+vi.mock('@/api/StoreApi', () => ({ getStorePolicies: api.policies, getStoreGeneralSettings: api.general, updateStorePolicies: api.savePolicies, updateStoreProfile: api.saveProfile, getCustomOrderLeadTimeImpact: api.impact }));
+vi.mock('@/components/store/wizard/StorePoliciesStep', () => ({ default: ({ data, onChange, onContinue, customOrderLeadTimeNotice }: { data: StoreWizardData; onChange: (update: Partial<StoreWizardData>) => void; onContinue: () => void; customOrderLeadTimeNotice?: ReactNode }) => <div>
   <input aria-label="Contact email" value={data.contactEmail} onChange={(e) => onChange({ contactEmail: e.target.value })} />
+  <input aria-label="Lead time" value={data.customOrderLeadTime} onChange={(e) => onChange({ customOrderLeadTime: e.target.value as StoreWizardData['customOrderLeadTime'] })} />
+  {customOrderLeadTimeNotice}
   <button onClick={onContinue}>Save policies</button>
 </div> }));
 
@@ -80,5 +83,24 @@ describe('Studio policy cache and draft protection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save policies' }));
     await waitFor(() => expect(api.policies).toHaveBeenCalledTimes(2));
     expect(api.general).toHaveBeenCalledTimes(2);
+  });
+  it('warns which designs a shorter custom-order lead time will shorten before saving', async () => {
+    api.policies.mockResolvedValue({ brandId: 'actor-a-brand', returnsAccepted: true, shippingRules: { customOrderSettings: { customOrdersEnabled: true, leadTime: '4-7' } } });
+    api.impact.mockResolvedValue({ leadTime: '1-2', maxDays: 2, affectedCount: 3, designCount: 2, productCount: 1, affected: [
+      { id: 'd1', title: 'Agbada Set', sourceType: 'DESIGN', productionLeadDays: 7 },
+      { id: 'd2', title: 'Buba', sourceType: 'DESIGN', productionLeadDays: 5 },
+    ] });
+    mount(); const input = await screen.findByLabelText('Lead time');
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe('4-7'));
+    expect(api.impact).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '1-2' } });
+    const notice = await screen.findByRole('status');
+    expect(api.impact).toHaveBeenCalledWith('1-2', expect.anything());
+    expect(notice.textContent).toContain('Saving will shorten 2 designs and 1 product to 2 production days.');
+    expect(notice.textContent).toContain('Agbada Set');
+    expect(notice.textContent).toContain('7 → 2 days');
+    expect(notice.textContent).toContain('and 1 more.');
+    fireEvent.change(input, { target: { value: '4-7' } });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 });

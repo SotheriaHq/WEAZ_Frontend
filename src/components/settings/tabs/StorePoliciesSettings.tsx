@@ -8,10 +8,12 @@ import { toast } from 'sonner';
 import StorePoliciesStep from '@/components/store/wizard/StorePoliciesStep';
 import type { StoreWizardData } from '@/types/storeWizard';
 import {
+  getCustomOrderLeadTimeImpact,
   getStoreGeneralSettings,
   getStorePolicies,
   updateStorePolicies,
   updateStoreProfile,
+  type CustomOrderLeadTimeImpact,
 } from '@/api/StoreApi';
 import {
   sanitizeCustomOrderLeadTime,
@@ -64,6 +66,38 @@ const initialPolicyData: StoreWizardData = {
   termsAccepted: false,
 };
 
+const describeImpactItems = (impact: CustomOrderLeadTimeImpact) => {
+  const parts: string[] = [];
+  if (impact.designCount) parts.push(`${impact.designCount} ${impact.designCount === 1 ? 'design' : 'designs'}`);
+  if (impact.productCount) parts.push(`${impact.productCount} ${impact.productCount === 1 ? 'product' : 'products'}`);
+  return parts.join(' and ');
+};
+
+function LeadTimeImpactNotice({ impact }: { impact: CustomOrderLeadTimeImpact }) {
+  const remaining = impact.affectedCount - impact.affected.length;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100"
+    >
+      <p className="font-semibold">
+        ⚠️ Saving will shorten {describeImpactItems(impact)} to {impact.maxDays} production days.
+      </p>
+      <ul className="mt-2 space-y-1">
+        {impact.affected.map((item) => (
+          <li key={item.id} className="flex justify-between gap-3">
+            <span className="min-w-0 truncate">{item.title}</span>
+            <span className="shrink-0 tabular-nums">{item.productionLeadDays} → {impact.maxDays} days</span>
+          </li>
+        ))}
+      </ul>
+      {remaining > 0 ? <p className="mt-1">and {remaining} more.</p> : null}
+      <p className="mt-2 text-xs">Orders already placed keep their original timeline.</p>
+    </div>
+  );
+}
+
 const StorePoliciesSettingsContent: React.FC = () => {
   const [data, setData] = useState<StoreWizardData>(initialPolicyData);
   const actor = useSelector((state: RootState) => state.user.profile);
@@ -77,11 +111,25 @@ const StorePoliciesSettingsContent: React.FC = () => {
   const dirty = useRef(false);
   const editRevision = useRef(0);
   const [isSaving, setIsSaving] = useState(false);
+  const [savedLeadTime, setSavedLeadTime] = useState<string | null>(null);
+  const leadTimeChanged = Boolean(savedLeadTime) && data.customOrderLeadTime !== savedLeadTime;
+  const leadTimeImpact = useQuery({
+    queryKey: queryKeys.store.customOrderLeadTimeImpact(actor?.id, brandId, data.customOrderLeadTime),
+    enabled: Boolean(actor?.id && brandId) && leadTimeChanged,
+    queryFn: ({ signal }) => getCustomOrderLeadTimeImpact(data.customOrderLeadTime, { signal }),
+  });
+  const pendingImpact = leadTimeChanged && leadTimeImpact.data?.affectedCount ? leadTimeImpact.data : null;
 
   useLayoutEffect(() => {
     const policies = policiesResource.data;
     const settings = generalResource.data;
-    if (!policies || !settings || dirty.current) return;
+    if (!policies || !settings) return;
+    setSavedLeadTime(
+      sanitizeCustomOrderLeadTime(
+        policies.shippingRules?.customOrderSettings?.leadTime || initialPolicyData.customOrderLeadTime,
+      ),
+    );
+    if (dirty.current) return;
         setData(() => ({
           ...initialPolicyData,
           contactEmail: settings.contactEmail || initialPolicyData.contactEmail,
@@ -186,7 +234,11 @@ const StorePoliciesSettingsContent: React.FC = () => {
       const failedWrite = writes.find((result) => result.status === 'rejected');
       if (failedWrite?.status === 'rejected') throw failedWrite.reason;
       if (editRevision.current === savedRevision) dirty.current = false;
-      toast.success('Store policies updated.');
+      toast.success(
+        pendingImpact
+          ? `Store policies updated. ${describeImpactItems(pendingImpact)} now ${pendingImpact.affectedCount === 1 ? 'uses' : 'use'} ${pendingImpact.maxDays} production days.`
+          : 'Store policies updated.',
+      );
     } catch {
       toast.error('Failed to update store policies. Please try again.');
     } finally {
@@ -195,7 +247,7 @@ const StorePoliciesSettingsContent: React.FC = () => {
       void client.invalidateQueries({ queryKey: generalKey });
       void client.invalidateQueries({ queryKey: queryKeys.store.status(actor?.id, brandId) });
     }
-  }, [data, client, actor?.id, brandId, policiesKey, generalKey]);
+  }, [data, client, actor?.id, brandId, policiesKey, generalKey, pendingImpact]);
 
   if ((!policiesResource.data || !generalResource.data) && (policiesResource.error || generalResource.error)) {
     return <div role="alert" className="space-y-4">
@@ -230,6 +282,7 @@ const StorePoliciesSettingsContent: React.FC = () => {
         isSaving={isSaving}
         mode="settings"
         primaryActionLabel={isSaving ? 'Saving...' : 'Save Policies'}
+        customOrderLeadTimeNotice={pendingImpact ? <LeadTimeImpactNotice impact={pendingImpact} /> : null}
       />
     </div>
   );

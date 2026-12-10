@@ -94,6 +94,8 @@ export const queryKeys = {
       ['store', 'general-settings', normalizeId(actorId), normalizeId(brandId)] as const,
     policies: (actorId?: string | null, brandId?: string | null) =>
       ['store', 'policies', normalizeId(actorId), normalizeId(brandId)] as const,
+    customOrderLeadTimeImpact: (actorId?: string | null, brandId?: string | null, leadTime?: string | null) =>
+      ['store', 'custom-order-lead-time-impact', normalizeId(actorId), normalizeId(brandId), String(leadTime ?? '')] as const,
     status: (actorId?: string | null, brandId?: string | null) =>
       actorId ? ['store', 'status', normalizeId(actorId), normalizeId(brandId)] as const : ['store', 'status'] as const,
     cart: (userId?: string | null) => ['store', 'cart', normalizeId(userId)] as const,

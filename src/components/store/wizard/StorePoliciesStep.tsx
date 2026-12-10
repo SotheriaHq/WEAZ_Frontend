@@ -39,6 +39,7 @@ interface StorePoliciesStepProps {
   isSaving?: boolean;
   mode?: 'wizard' | 'settings';
   primaryActionLabel?: string;
+  customOrderLeadTimeNotice?: React.ReactNode;
 }
 
 const SHIPPING_COUNTRIES = STORE_SHIPPING_COUNTRIES;
@@ -141,6 +142,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
   isSaving = false,
   mode = 'wizard',
   primaryActionLabel,
+  customOrderLeadTimeNotice,
 }) => {
   const isSettingsMode = mode === 'settings';
   const actionLabel = primaryActionLabel || (isSettingsMode ? 'Save Policies' : 'Continue');
@@ -568,6 +570,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                           placeholder="Select lead time"
                           {...SELECT_WRAP_PROPS}
                         />
+                        {customOrderLeadTimeNotice}
                       </div>
 
                       <label className="flex items-start gap-3 p-3 rounded-lg bg-[color:var(--surface-secondary)] dark:bg-black/20 border border-[color:var(--border-default)] dark:border-white/5 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
