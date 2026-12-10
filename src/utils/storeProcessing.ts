@@ -14,6 +14,19 @@ export const getStoreProcessingTimeLabel = (value?: string | null): string => {
   return STORE_PROCESSING_TIME_LABELS[normalized] ?? normalized;
 };
 
+const CUSTOM_ORDER_LEAD_TIME_MAX_DAYS: Record<string, number> = {
+  '1-2': 2,
+  '2-4': 4,
+  '4-7': 7,
+  '7-14': 7,
+  '14-21': 7,
+  '21-30': 7,
+  '30-plus': 7,
+};
+
+export const getCustomOrderLeadTimeMaxDays = (value?: string | null): number | null =>
+  CUSTOM_ORDER_LEAD_TIME_MAX_DAYS[String(value ?? '').trim()] ?? null;
+
 export const deriveProductionLeadDaysFromStoreTime = (
   value?: string | null,
   fallback = '7',

@@ -24,6 +24,7 @@ interface CustomOrderConfigurationEditorProps {
   defaultBaseCharge?: string | number | null;
   defaultProductionLeadDays?: string | number | null;
   defaultProductionLeadLabel?: string | null;
+  maxProductionLeadDays?: number | null;
   disabled?: boolean;
   onRequiredMeasurementKeysChange?: (keys: string[]) => void;
   onCompletenessChange?: (missingFieldLabels: string[]) => void;
@@ -421,6 +422,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   defaultBaseCharge,
   defaultProductionLeadDays,
   defaultProductionLeadLabel,
+  maxProductionLeadDays = null,
   disabled = false,
   onRequiredMeasurementKeysChange,
   onCompletenessChange,
@@ -472,6 +474,18 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     }
     return String(parsed);
   }, [defaultBaseCharge]);
+
+  const productionLeadCap =
+    maxProductionLeadDays != null && Number.isInteger(maxProductionLeadDays) && maxProductionLeadDays >= 1
+      ? Math.min(maxProductionLeadDays, 7)
+      : null;
+  const productionLeadCapMessage = productionLeadCap
+    ? `Production timeline cannot exceed your store's custom-order lead time${defaultProductionLeadLabel ? ` of ${defaultProductionLeadLabel}` : ''}. Use ${productionLeadCap} ${productionLeadCap === 1 ? 'day' : 'days'} or fewer.`
+    : null;
+  const productionLeadCapError =
+    productionLeadCap && form.productionLeadDays.trim() && Number(form.productionLeadDays) > productionLeadCap
+      ? productionLeadCapMessage
+      : null;
 
   const normalizedDefaultProductionLeadDays = useMemo(() => {
     if (defaultProductionLeadDays == null) return '';
@@ -1271,6 +1285,11 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         productionLeadDays: 'Production lead days must be between 1 and 7.',
       }, { showBanner: false });
     }
+    if (productionLeadCap && productionLeadDaysValue > productionLeadCap && productionLeadCapMessage) {
+      return failDraftValidation(productionLeadCapMessage, {
+        productionLeadDays: productionLeadCapMessage,
+      }, { showBanner: false });
+    }
 
     const deliveryMinDaysValue = Number(form.deliveryMinDays);
     const deliveryMaxDaysValue = Number(form.deliveryMaxDays);
@@ -1361,6 +1380,8 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     focusFirstFieldError,
     measurementPointByKey,
     form,
+    productionLeadCap,
+    productionLeadCapMessage,
     showFabricRules,
     ruleRows,
     sizeExtraRows,
@@ -1431,8 +1452,15 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       }
       return true;
     } catch (error: any) {
+      const serverError = error?.response?.data;
+      const serverMessage = typeof serverError?.message === 'string' && serverError.message
+        ? serverError.message
+        : 'Unable to save custom-order configuration';
+      if (serverError?.code === 'PRODUCTION_LEAD_EXCEEDS_STORE_LEAD_TIME' || serverError?.code === 'PRODUCTION_LEAD_INVALID') {
+        setFieldErrors((current) => ({ ...current, productionLeadDays: serverMessage }));
+      }
       if (!options?.silent) {
-        toast.error(error?.response?.data?.message || 'Unable to save custom-order configuration');
+        toast.error(serverMessage);
       }
       return false;
     } finally {
@@ -1619,19 +1647,28 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         >
           <span className={requiredFieldLabelClassName}>
             Lead days {renderRequiredMark('productionLeadDays')}
-            <span className={infoBadgeClassName} title="Production days before dispatch. Must be 1-7 days.">i</span>
+            <span className={infoBadgeClassName} title={`Production days before dispatch. Must be 1-${productionLeadCap ?? 7} days.`}>i</span>
           </span>
           <input
             value={form.productionLeadDays}
             onChange={(event) => updateForm('productionLeadDays', sanitizeIntegerInput(event.target.value))}
             disabled={disabled}
-            aria-invalid={Boolean(fieldErrors.productionLeadDays)}
-            aria-describedby={fieldErrors.productionLeadDays ? getFieldErrorId('productionLeadDays') : undefined}
-            className={getFieldInputClassName('productionLeadDays')}
-            placeholder="7"
+            inputMode="numeric"
+            aria-invalid={Boolean(fieldErrors.productionLeadDays || productionLeadCapError)}
+            aria-describedby={fieldErrors.productionLeadDays || productionLeadCapError ? getFieldErrorId('productionLeadDays') : undefined}
+            className={`${fieldClassName} ${fieldErrors.productionLeadDays || productionLeadCapError ? 'wiez-field-input-error' : ''}`}
+            placeholder={String(productionLeadCap ?? 7)}
           />
-          {renderFieldError('productionLeadDays')}
-          {normalizedDefaultProductionLeadDays ? (
+          {fieldErrors.productionLeadDays ? renderFieldError('productionLeadDays') : productionLeadCapError ? (
+            <p id={getFieldErrorId('productionLeadDays')} role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-300">
+              {productionLeadCapError}
+            </p>
+          ) : null}
+          {productionLeadCap ? (
+            <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+              Store custom-order lead time{defaultProductionLeadLabel ? `: ${defaultProductionLeadLabel}` : ''}. Up to {productionLeadCap} {productionLeadCap === 1 ? 'day' : 'days'}.
+            </p>
+          ) : normalizedDefaultProductionLeadDays ? (
             <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
               Default from store setup{defaultProductionLeadLabel ? `: ${defaultProductionLeadLabel}` : ''}. You can override for this item.
             </p>

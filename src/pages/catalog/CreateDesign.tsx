@@ -89,6 +89,7 @@ import {
 } from '@/utils/creatorMetadata';
 import {
   deriveProductionLeadDaysFromStoreTime,
+  getCustomOrderLeadTimeMaxDays,
   getStoreProcessingTimeLabel,
 } from '@/utils/storeProcessing';
 import {
@@ -334,6 +335,7 @@ const CreateDesignInner: React.FC = () => {
     () => getStoreProcessingTimeLabel(storeCustomOrderLeadTime || storeProcessingTime),
     [storeCustomOrderLeadTime, storeProcessingTime],
   );
+  const storeMaxProductionLeadDays = getCustomOrderLeadTimeMaxDays(storeCustomOrderLeadTime);
   const storeDefaultProductionLeadDays = useMemo(
     () =>
       deriveProductionLeadDaysFromStoreTime(
@@ -2349,6 +2351,7 @@ const CreateDesignInner: React.FC = () => {
                         defaultBaseCharge={minPrice}
                         defaultProductionLeadDays={storeDefaultProductionLeadDays}
                         defaultProductionLeadLabel={storeCustomOrderLeadTimeLabel}
+                        maxProductionLeadDays={storeMaxProductionLeadDays}
                         disabled={disabled}
                         onRequiredMeasurementKeysChange={handleCustomOrderMeasurementKeysChange}
                       />

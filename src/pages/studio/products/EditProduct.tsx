@@ -90,6 +90,7 @@ import {
 } from "@/utils/storeSetup";
 import {
   deriveProductionLeadDaysFromStoreTime,
+  getCustomOrderLeadTimeMaxDays,
   getStoreProcessingTimeLabel,
 } from "@/utils/storeProcessing";
 import { preprocessImageFile } from "@/utils/imagePreprocess";
@@ -976,6 +977,7 @@ const EditProduct: React.FC = () => {
     () => getStoreProcessingTimeLabel(storeCustomOrderLeadTime || storeProcessingTime),
     [storeCustomOrderLeadTime, storeProcessingTime],
   );
+  const storeMaxProductionLeadDays = getCustomOrderLeadTimeMaxDays(storeCustomOrderLeadTime);
   const storeDefaultProductionLeadDays = useMemo(
     () =>
       deriveProductionLeadDaysFromStoreTime(
@@ -4384,6 +4386,7 @@ const EditProduct: React.FC = () => {
                         defaultBaseCharge={form.price > 0 ? form.price : null}
                         defaultProductionLeadDays={storeDefaultProductionLeadDays}
                         defaultProductionLeadLabel={storeCustomOrderLeadTimeLabel}
+                        maxProductionLeadDays={storeMaxProductionLeadDays}
                         disabled={saving}
                         onCompletenessChange={setCustomOrderMissingFields}
                       />
