@@ -1,6 +1,8 @@
 import { parseSecurityChallenge, securityChallenges, SecurityVerificationCancelled, SecurityVerificationError } from './securityChallenge';
+import { mfaEnrollmentPromptDeferred } from './mfaEnrollmentDeferral';
 
 export type SecurityRequestState = {
+  method?: string;
   _securityIdentity?: string;
   _securityStartedAt?: number;
   _securityEnrollmentRetried?: boolean;
@@ -15,6 +17,11 @@ export async function verifyChallengedRequest(state: SecurityRequestState, paylo
   if (!challenge) return null;
   if (!sentIdentity || currentIdentity() !== sentIdentity)
     throw new SecurityVerificationCancelled('Your sign-in session changed. Start this action again.');
+  if (challenge.code === 'MFA_ENROLLMENT_REQUIRED') {
+    const method = String(state.method ?? 'GET').toUpperCase();
+    const startedByTheReader = method !== 'GET' && method !== 'HEAD';
+    if (!startedByTheReader && mfaEnrollmentPromptDeferred(sentIdentity)) return null;
+  }
   if (challenge.code === 'PARENT_SESSION_VERIFICATION_REQUIRED' && state._securityParentRetried)
     throw new SecurityVerificationError('The phone session still needs verification. Verify it on that phone, then start this action again.');
   if ((challenge.code === 'MFA_ENROLLMENT_REQUIRED' && state._securityEnrollmentRetried) ||

@@ -230,9 +230,6 @@ const OwnerCatalogMediaHeaderComponent: React.FC<OwnerCatalogMediaHeaderProps> =
             : {}),
         };
       });
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.brand.profile(userId),
-      });
     },
     [queryClient],
   );

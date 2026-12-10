@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { apiClient, dropStoredAccessToken, persistAccessToken } from '../api/httpClient';
-import { securityChallenges, type SecurityPrompt } from './securityChallenge';
+import { securityChallenges, securityIdentityFromToken, type SecurityPrompt } from './securityChallenge';
+import { MFA_ENROLLMENT_DEFER_MS, clearMfaEnrollmentDeferral, deferMfaEnrollmentPrompt } from './mfaEnrollmentDeferral';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const sid = '22222222-2222-4222-8222-222222222222';
@@ -123,5 +124,27 @@ describe('real HTTP interceptor verification retry', () => {
     await expect(result).rejects.toMatchObject({ code: 'ERR_CANCELED' });
     expect(send).toHaveBeenCalledOnce(); expect(expired).not.toHaveBeenCalled();
     window.removeEventListener('auth:expired', expired);
+  });
+});
+
+describe('deferred verification enrollment prompt', () => {
+  const identity = securityIdentityFromToken(token(), value => atob(value));
+  const closeOnSight = () => vi.fn((prompt: SecurityPrompt) => { prompt.cancel(); return () => undefined; });
+  afterEach(() => clearMfaEnrollmentDeferral(identity));
+  it('stays shut for a background read once closed, and still opens for an action the reader starts', async () => {
+    deferMfaEnrollmentPrompt(identity);
+    const present = closeOnSight(); unregister = securityChallenges.register(present);
+    apiClient.defaults.adapter = (async config => { throw challenge(config, true); }) as AxiosAdapter;
+    await expect(apiClient.get('/store/wallet')).rejects.toMatchObject({ response: { status: 428 } });
+    expect(present).not.toHaveBeenCalled();
+    await expect(apiClient.patch('/store/payment-account', { bankCode: '001' })).rejects.toBeTruthy();
+    expect(present).toHaveBeenCalledOnce();
+  });
+  it('asks again once the deferral has run out', async () => {
+    deferMfaEnrollmentPrompt(identity, Date.now() - MFA_ENROLLMENT_DEFER_MS - 1);
+    const present = closeOnSight(); unregister = securityChallenges.register(present);
+    apiClient.defaults.adapter = (async config => { throw challenge(config, true); }) as AxiosAdapter;
+    await expect(apiClient.get('/store/wallet')).rejects.toBeTruthy();
+    expect(present).toHaveBeenCalledOnce();
   });
 });

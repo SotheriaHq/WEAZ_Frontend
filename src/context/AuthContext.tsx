@@ -31,6 +31,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => void;
   loading: boolean;
+  restoring: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -72,6 +73,7 @@ const hasPersistedSessionEvidence = () => {
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const dispatch = useDispatch();
   const [loading, setLoading] = useState(() => hasPersistedSessionEvidence());
+  const [restoring, setRestoring] = useState(false);
   const authExpiredToastShownRef = useRef(false);
   const bootstrapCompleteRef = useRef(false);
 
@@ -202,10 +204,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       ) return;
 
       void (async () => {
-        await clearPrivateSession({ preserveSharedAuthStorage: true });
-        if (!event.newValue) return;
-        try { await fetchUserProfile(); }
-        catch (error) { handleProfileError(error, { preserveSharedAuthStorage: true }); }
+        if (event.newValue) setRestoring(true);
+        try {
+          await clearPrivateSession({ preserveSharedAuthStorage: true });
+          if (!event.newValue) return;
+          try { await fetchUserProfile(); }
+          catch (error) { handleProfileError(error, { preserveSharedAuthStorage: true }); }
+        } finally {
+          if (isMounted) setRestoring(false);
+        }
       })();
     };
 
@@ -304,7 +311,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   return (
-    <AuthContext.Provider value={{ login, logout, loading }}>
+    <AuthContext.Provider value={{ login, logout, loading, restoring }}>
       {children}
     </AuthContext.Provider>
   );

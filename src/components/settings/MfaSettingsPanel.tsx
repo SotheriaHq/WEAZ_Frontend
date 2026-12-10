@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SecurityMfaApi, mfaErrorMessage, type MfaStatus } from '@/api/SecurityMfaApi';
 import { getStoredAccessToken } from '@/api/httpClient';
 import { securityChallenges, securityIdentityFromToken, type SecurityPrompt } from '@/auth/securityChallenge';
+import { clearMfaEnrollmentDeferral, deferMfaEnrollmentPrompt } from '@/auth/mfaEnrollmentDeferral';
 import { useMfaJourney, type MfaJourneyMode } from '@/auth/useMfaJourney';
 import { useMfaVerification } from '@/auth/useMfaVerification';
 import { usePasskeySupport } from '@/auth/usePasskeySupport';
@@ -180,7 +181,9 @@ function MfaEnrollmentContent({ prompt }: { prompt: SecurityPrompt }) {
   const [kind, setKind] = useState<'add' | 'passkey'>('add');
   const chosen = useRef(kind); chosen.current = kind;
   return <MfaSetupModal key={kind} mode={{ kind }} isCurrent={() => chosen.current === kind && prompt.isCurrent()}
-    onMethodChange={setKind} onClose={prompt.cancel} onDone={() => prompt.complete({ actionProof: null, enrolled: true })} />;
+    onMethodChange={setKind}
+    onClose={() => { deferMfaEnrollmentPrompt(prompt.identity); prompt.cancel(); }}
+    onDone={() => { clearMfaEnrollmentDeferral(prompt.identity); prompt.complete({ actionProof: null, enrolled: true }); }} />;
 }
 
 export function MfaSettingsPanel({ actorId }: { actorId: string }) {

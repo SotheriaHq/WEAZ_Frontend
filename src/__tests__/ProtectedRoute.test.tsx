@@ -7,7 +7,7 @@ import { RequireAuthenticated } from '@/components/ProtectedRoute';
 import userReducer from '@/features/userSlice';
 import type { AuthUserDto } from '@/types/auth';
 
-const authState = vi.hoisted(() => ({ loading: false }));
+const authState = vi.hoisted(() => ({ loading: false, restoring: false }));
 
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => authState,
@@ -91,6 +91,7 @@ const renderProtectedPage = (user: AuthUserDto | null = null) => {
 describe('RequireAuthenticated', () => {
   beforeEach(() => {
     authState.loading = false;
+    authState.restoring = false;
     localStorage.clear();
   });
 
@@ -120,6 +121,16 @@ describe('RequireAuthenticated', () => {
     renderProtectedPage(baseUser);
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Private profile content')).not.toBeInTheDocument();
+  });
+
+
+  it('holds the page instead of flashing the sign-in screen while a session is restored', () => {
+    authState.restoring = true;
+
+    renderProtectedPage(null);
+
+    expect(screen.queryByText('Login page')).not.toBeInTheDocument();
     expect(screen.queryByText('Private profile content')).not.toBeInTheDocument();
   });
 

@@ -9,10 +9,10 @@ const AuthRouteFallback: React.FC = () => <AuthGateFallback />;
 
 export const RequireAuthenticated: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, profile } = useSelector((state: RootState) => state.user);
-  const { loading } = useAuth();
+  const { loading, restoring } = useAuth();
   const location = useLocation();
 
-  if (loading) {
+  if (loading || restoring) {
     return <AuthRouteFallback />;
   }
 

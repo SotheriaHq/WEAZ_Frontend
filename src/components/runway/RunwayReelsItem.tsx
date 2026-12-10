@@ -395,7 +395,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
         >
           <span
             ref={commentsMotion.ref}
-            className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage aru-motion-wrap flex h-10 w-10 items-center justify-center rounded-full"
+            className="aru-motion-wrap flex h-10 w-10 items-center justify-center rounded-full"
           >
             <AruIcon name="comments-chat" size={20} theme="dark" />
           </span>
@@ -418,9 +418,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
         >
           <span
             ref={clipMotion.ref}
-            className={`wiez-lg-surface wiez-lg-subtle wiez-lg-stage aru-motion-wrap flex h-10 w-10 items-center justify-center rounded-full ${
-              isSaved ? 'wiez-lg-active ring-2 ring-purple-400/70' : ''
-            }`}
+            className="aru-motion-wrap flex h-10 w-10 items-center justify-center rounded-full"
           >
             <AruIcon name="clip" size={20} active={isSaved} theme="dark" />
           </span>

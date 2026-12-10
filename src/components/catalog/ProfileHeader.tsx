@@ -145,7 +145,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
           {profile.isOwner && onEditBanner ? (
             <div className="absolute top-3 left-3 z-30">
               {/* Enlarge the hit target via a padded container while keeping visual button compact */}
-              <div className="p-2 rounded-xl hover:bg-white/20 focus-within:ring-2 focus-within:ring-purple-300">
+              <div className="p-2">
                 <label
                   htmlFor="banner-file-input"
                   title="Change banner image"
@@ -168,7 +168,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                     }
                   }}
                   className={
-                    `wiez-lg-surface wiez-lg-regular wiez-lg-stage wiez-lg-interactive cursor-pointer rounded-full px-5 py-2 text-xs font-semibold uppercase tracking-wide focus:outline-none ` +
+                    `wiez-lg-surface wiez-lg-regular wiez-lg-stage wiez-lg-interactive cursor-pointer rounded-full px-5 py-2 text-xs font-semibold uppercase tracking-wide focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-300 ` +
                     (bannerLoading ? 'pointer-events-none opacity-70' : '')
                   }
                   aria-disabled={bannerLoading}
