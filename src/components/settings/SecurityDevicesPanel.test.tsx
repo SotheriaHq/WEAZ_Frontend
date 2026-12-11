@@ -67,11 +67,12 @@ describe('device session modal', () => {
     vi.mocked(SecuritySessionsApi.sessions).mockImplementation(async (_scope, _device, cursor) => cursor
       ? { items: [ended], nextCursor: null } : { items: [active], nextCursor: 'older-page' });
     show(); let modal = await open(); fireEvent.click(await within(modal).findByRole('button', { name: 'Older sessions' }));
-    expect(await within(modal).findByText('No active sessions on this page.')).toBeVisible();
+    await waitFor(() => expect(within(modal).getByText('No active sessions on this page.')).toBeVisible());
     expect(SecuritySessionsApi.sessions).toHaveBeenLastCalledWith({ actorId: 'actor', identity: state.identity }, device.key, 'older-page', expect.any(AbortSignal));
     fireEvent.click(within(modal).getByRole('button', { name: 'Close sessions' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    modal = await open(); expect(await within(modal).findByRole('button', { name: 'Older sessions' })).toBeVisible();
+    modal = await open();
+    await waitFor(() => expect(within(modal).getByRole('button', { name: 'Older sessions' })).toBeVisible());
     expect(within(modal).getByText('No recent sign-in history on this page.')).toBeVisible();
   });
   it('Back closes the modal without navigating the underlying screen', async () => {
