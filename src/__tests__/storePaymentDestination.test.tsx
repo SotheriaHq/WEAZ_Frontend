@@ -219,6 +219,68 @@ describe('Studio payout destination lookup', () => {
     expect(screen.queryByText('Account name found')).toBeNull();
   });
 
+  it('marks the lookup expired when the server refuses the confirmation, keeps the inputs and looks it up again', async () => {
+    api.verifyStorePaymentAccount
+      .mockResolvedValueOnce(lookup(FULL_NUMBER, 'ADA OBI', { confirmationToken: 'stale-token' }))
+      .mockResolvedValueOnce(lookup(FULL_NUMBER, 'ADA OBI', { confirmationToken: 'fresh-token' }));
+    api.updateStorePaymentAccount
+      .mockRejectedValueOnce({
+        response: { status: 400, data: { code: 'PAYMENT_DESTINATION_CONFIRMATION_REQUIRED', message: 'Look up this account again and confirm it before saving.' } },
+      })
+      .mockResolvedValueOnce(accountResponse());
+    mount();
+    fireEvent.change(await ready(), { target: { value: FULL_NUMBER } });
+    await screen.findByText('ADA OBI');
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my business payout account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
+
+    expect(await screen.findByText('Lookup expired')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /this is my business payout account/i })).toBeNull();
+    expect(screen.getByDisplayValue(FULL_NUMBER)).toBeInTheDocument();
+    expect(screen.getByLabelText('Settlement bank')).toHaveValue('058');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Look up again' }));
+    await waitFor(() => expect(api.verifyStorePaymentAccount).toHaveBeenCalledTimes(2));
+    expect(api.verifyStorePaymentAccount.mock.calls[1][0]).toEqual({ bankCode: '058', accountNumber: FULL_NUMBER });
+    expect(await screen.findByText('Account name found')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my business payout account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
+    await waitFor(() => expect(api.updateStorePaymentAccount).toHaveBeenCalledTimes(2));
+    expect(api.updateStorePaymentAccount.mock.calls[1][0]).toMatchObject({ confirmationToken: 'fresh-token' });
+  });
+
+  it('expires a lookup on its own once the confirmation window has passed and never sends it', async () => {
+    api.verifyStorePaymentAccount.mockResolvedValue(
+      lookup(FULL_NUMBER, 'ADA OBI', {
+        confirmationToken: 'short-token',
+        resolvedAt: '2026-12-11T10:00:00.000Z',
+        confirmationExpiresAt: '2026-12-11T10:01:00.000Z',
+      }),
+    );
+    mount();
+    fireEvent.change(await ready(), { target: { value: FULL_NUMBER } });
+
+    expect(await screen.findByText('Lookup expired')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
+    expect(api.updateStorePaymentAccount).not.toHaveBeenCalled();
+  });
+
+  it('offers a retry for a failed lookup but not once the daily lookup limit is reached', async () => {
+    api.verifyStorePaymentAccount
+      .mockRejectedValueOnce({ response: { status: 503, data: { message: 'Lookup service unavailable' } } })
+      .mockRejectedValueOnce({
+        response: { status: 400, data: { message: 'Test mode daily limit of 3 live bank resolves exceeded. Use test bank codes 001 or upgrade to live mode.' } },
+      });
+    mount();
+    fireEvent.change(await ready(), { target: { value: FULL_NUMBER } });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try the lookup again' }));
+    expect(await screen.findByText(/daily limit/i)).toBeInTheDocument();
+    expect(api.verifyStorePaymentAccount).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Try the lookup again' })).toBeNull();
+  });
+
   it('shows server ownership and paused payouts without claiming readiness', async () => {
     api.getStorePaymentAccount.mockResolvedValue(
       accountResponse({

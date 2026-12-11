@@ -232,13 +232,15 @@ function resolveUserFacingMessage(message: unknown, fallback: string) {
 }
 
 interface AccountLookupState {
-  status: 'idle' | 'looking_up' | 'found' | 'error';
+  status: 'idle' | 'looking_up' | 'found' | 'expired' | 'error';
   key: string;
   message: string;
   accountName: string | null;
   bankName: string | null;
   maskedAccountNumber: string | null;
   confirmationToken: string | null;
+  confirmationDeadline: number | null;
+  retryable: boolean;
   synthetic: boolean;
 }
 
@@ -250,8 +252,39 @@ const IDLE_LOOKUP: AccountLookupState = {
   bankName: null,
   maskedAccountNumber: null,
   confirmationToken: null,
+  confirmationDeadline: null,
+  retryable: false,
   synthetic: false,
 };
+
+const LOOKUP_EXPIRY_SAFETY_MS = 60_000;
+const LOOKUP_EXPIRED_MESSAGE =
+  'This account lookup expired. Look it up again, then confirm it before saving.';
+
+function lookupConfirmationDeadline(
+  receivedAt: number,
+  resolvedAt: string | null | undefined,
+  expiresAt: string | null | undefined,
+) {
+  const issued = Date.parse(String(resolvedAt ?? ''));
+  const expires = Date.parse(String(expiresAt ?? ''));
+  if (!Number.isFinite(issued) || !Number.isFinite(expires) || expires <= issued) return null;
+  return receivedAt + Math.max(0, expires - issued - LOOKUP_EXPIRY_SAFETY_MS);
+}
+
+function isDailyLookupLimit(error: any, message: string) {
+  const code = error?.response?.data?.code ?? error?.response?.data?.data?.code;
+  return (
+    Number(error?.response?.status) === 429 ||
+    code === 'PAYMENT_ACCOUNT_LOOKUP_DAILY_LIMIT' ||
+    /daily limit/i.test(message)
+  );
+}
+
+function isDestinationConfirmationRequired(error: any) {
+  const code = error?.response?.data?.code ?? error?.response?.data?.data?.code;
+  return code === 'PAYMENT_DESTINATION_CONFIRMATION_REQUIRED';
+}
 
 function maskDigits(value: string) {
   const digits = value.replace(/\D+/g, '');
@@ -299,6 +332,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const [bankChangeConfirmOpen, setBankChangeConfirmOpen] = useState(false);
   const [lookupState, setLookupState] = useState<AccountLookupState>(IDLE_LOOKUP);
   const [destinationConfirmed, setDestinationConfirmed] = useState(false);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   const lookupRunRef = useRef(0);
   const lookupAbortRef = useRef<AbortController | null>(null);
   const scopeKey = useSelector(
@@ -562,6 +596,22 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     return () => media.removeEventListener('change', update);
   }, []);
 
+  const expireLookup = useCallback((key: string) => {
+    setDestinationConfirmed(false);
+    setLookupState((current) =>
+      current.key === key && (current.status === 'found' || current.status === 'expired')
+        ? {
+            ...current,
+            status: 'expired',
+            message: LOOKUP_EXPIRED_MESSAGE,
+            confirmationToken: null,
+            confirmationDeadline: null,
+            retryable: true,
+          }
+        : current,
+    );
+  }, []);
+
   const executeSync = useCallback(async ({
     useExistingAccountNumber,
     successMessage,
@@ -589,8 +639,20 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     let confirmationToken: string | undefined;
     if (!useExistingAccountNumber) {
       const lookupKey = `${resolvedBankCode}:${resolvedAccountNumber}`;
+      if (lookupState.status === 'expired' && lookupState.key === lookupKey) {
+        toast.error(LOOKUP_EXPIRED_MESSAGE);
+        return;
+      }
       if (lookupState.status !== 'found' || lookupState.key !== lookupKey) {
         toast.error('Wait for the account name to load before saving');
+        return;
+      }
+      if (
+        lookupState.confirmationDeadline !== null &&
+        Date.now() >= lookupState.confirmationDeadline
+      ) {
+        expireLookup(lookupKey);
+        toast.error(LOOKUP_EXPIRED_MESSAGE);
         return;
       }
       if (!destinationConfirmed) {
@@ -624,7 +686,12 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       await loadPanel(true);
       toast.success(successMessage);
     } catch (error: any) {
-      toast.error(resolveUserFacingMessage(error?.response?.data?.message, 'Unable to sync the payout account'));
+      if (!useExistingAccountNumber && isDestinationConfirmationRequired(error)) {
+        expireLookup(`${resolvedBankCode}:${resolvedAccountNumber}`);
+        toast.error(LOOKUP_EXPIRED_MESSAGE);
+      } else {
+        toast.error(resolveUserFacingMessage(error?.response?.data?.message, 'Unable to sync the payout account'));
+      }
       await loadPanel(true, true).catch(() => {});
     } finally {
       setSaving(false);
@@ -635,6 +702,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     accountNumber,
     bankCode,
     destinationConfirmed,
+    expireLookup,
     loadPanel,
     lookupState,
     primaryContactEmail,
@@ -649,7 +717,9 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       toast.error(
         lookupState.status === 'looking_up'
           ? 'Wait for the account name to load before saving'
-          : 'Enter a valid 10-digit account number and let us find the account name first',
+          : lookupState.status === 'expired' && lookupState.key === currentLookupKey
+            ? LOOKUP_EXPIRED_MESSAGE
+            : 'Enter a valid 10-digit account number and let us find the account name first',
       );
       return;
     }
@@ -703,6 +773,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           { signal: controller.signal },
         );
         if (!isCurrent()) return;
+        const receivedAt = Date.now();
 
         const accountName = String(result.accountName ?? '').trim();
         if (!accountName || (result.bankCode && result.bankCode !== lookupBankCode)) {
@@ -729,6 +800,12 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           bankName: result.bankName ?? null,
           maskedAccountNumber: result.maskedAccountNumber ?? maskDigits(lookupNumber),
           confirmationToken: result.confirmationToken ?? null,
+          confirmationDeadline: lookupConfirmationDeadline(
+            receivedAt,
+            result.resolvedAt,
+            result.confirmationExpiresAt,
+          ),
+          retryable: false,
           synthetic,
         });
       } catch (error: any) {
@@ -749,6 +826,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           message: missingVerifyEndpoint
             ? 'Account lookup is unavailable on the running API instance. Restart the backend with the latest code and try again.'
             : normalizeVerificationCopy(rawErrorMessage),
+          retryable: !missingVerifyEndpoint && !isDailyLookupLimit(error, rawErrorMessage),
         });
       }
     }, 350);
@@ -761,7 +839,24 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     // Only the bank + number start a lookup; everything else is read through
     // the generation guard.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLookupKey]);
+  }, [currentLookupKey, lookupAttempt]);
+
+  useEffect(() => {
+    if (lookupState.status !== 'found' || lookupState.confirmationDeadline === null) return;
+    const key = lookupState.key;
+    const remaining = lookupState.confirmationDeadline - Date.now();
+    if (remaining <= 0) {
+      expireLookup(key);
+      return;
+    }
+    const timer = window.setTimeout(() => expireLookup(key), remaining);
+    return () => window.clearTimeout(timer);
+  }, [expireLookup, lookupState.confirmationDeadline, lookupState.key, lookupState.status]);
+
+  const retryLookup = () => {
+    if (!currentLookupKey || saving) return;
+    setLookupAttempt((attempt) => attempt + 1);
+  };
 
   return (
     <div
@@ -964,10 +1059,40 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
                 <div className="mt-1 break-words">{currentLookup.message}</div>
               </div>
             ) : null}
+            {lookupState.status === 'expired' && lookupState.key === currentLookupKey ? (
+              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <div className="font-semibold">Lookup expired</div>
+                <div className="break-words">
+                  {lookupState.accountName
+                    ? `${lookupState.accountName} • ${lookupState.maskedAccountNumber ?? ''}. ${lookupState.message}`
+                    : lookupState.message}
+                </div>
+                <button
+                  type="button"
+                  onClick={retryLookup}
+                  disabled={saving}
+                  className="inline-flex min-h-[36px] items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-500/40 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-500/10"
+                >
+                  Look up again
+                </button>
+              </div>
+            ) : null}
             {lookupState.status === 'error' && lookupState.key === currentLookupKey ? (
-              <p className="break-words text-xs font-semibold text-rose-700 dark:text-rose-300">
-                {lookupState.message}
-              </p>
+              <div className="space-y-2">
+                <p className="break-words text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {lookupState.message}
+                </p>
+                {lookupState.retryable ? (
+                  <button
+                    type="button"
+                    onClick={retryLookup}
+                    disabled={saving}
+                    className="inline-flex min-h-[36px] items-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-800 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-transparent dark:text-gray-100 dark:hover:bg-white/5"
+                  >
+                    Try the lookup again
+                  </button>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
