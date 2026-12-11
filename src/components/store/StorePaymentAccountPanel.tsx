@@ -332,6 +332,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const applyLoadedPanelData = useCallback((
     nextAccount: StorePaymentAccountResponse,
     nextBanks: StorePaymentBankOption[],
+    preserveDraft = false,
   ) => {
     const mergedBanksMap = new Map<string, StorePaymentBankOption>();
     for (const bank of nextBanks) {
@@ -376,26 +377,28 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
 
     setAccountResponse(nextAccount);
     setBanks(mergedBanks);
-    setBankCode(defaultBankCode);
-    setPrimaryContactName(
-      nextAccount.account?.primaryContactName ??
-        nextAccount.suggestedDefaults.primaryContactName ??
-        '',
-    );
-    setPrimaryContactEmail(
-      nextAccount.account?.primaryContactEmail ??
-        nextAccount.suggestedDefaults.primaryContactEmail ??
-        '',
-    );
-    setPrimaryContactPhone(
-      nextAccount.account?.primaryContactPhone ??
-        nextAccount.suggestedDefaults.primaryContactPhone ??
-        '',
-    );
+    if (!preserveDraft) {
+      setBankCode(defaultBankCode);
+      setPrimaryContactName(
+        nextAccount.account?.primaryContactName ??
+          nextAccount.suggestedDefaults.primaryContactName ??
+          '',
+      );
+      setPrimaryContactEmail(
+        nextAccount.account?.primaryContactEmail ??
+          nextAccount.suggestedDefaults.primaryContactEmail ??
+          '',
+      );
+      setPrimaryContactPhone(
+        nextAccount.account?.primaryContactPhone ??
+          nextAccount.suggestedDefaults.primaryContactPhone ??
+          '',
+      );
+    }
     onStatusChange?.(nextAccount.account ?? null);
   }, [onStatusChange]);
 
-  const loadPanel = useCallback(async (silent = false) => {
+  const loadPanel = useCallback(async (silent = false, preserveDraft = false) => {
     if (!silent) {
       setLoading(true);
     }
@@ -411,7 +414,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
 
       const nextBanks =
         banksResult.status === 'fulfilled' ? banksResult.value : [];
-      applyLoadedPanelData(accountResult.value, nextBanks);
+      applyLoadedPanelData(accountResult.value, nextBanks, preserveDraft);
 
       if (banksResult.status !== 'fulfilled') {
         const bankLoadMessage =
@@ -420,7 +423,9 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         toast.error(resolveUserFacingMessage(bankLoadMessage, 'Unable to load settlement bank options right now'));
       }
     } catch (error: any) {
-      toast.error(resolveUserFacingMessage(error?.response?.data?.message, 'Unable to load your payout account settings'));
+      if (!preserveDraft) {
+        toast.error(resolveUserFacingMessage(error?.response?.data?.message, 'Unable to load your payout account settings'));
+      }
     } finally {
       if (!silent) {
         setLoading(false);
@@ -620,7 +625,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       toast.success(successMessage);
     } catch (error: any) {
       toast.error(resolveUserFacingMessage(error?.response?.data?.message, 'Unable to sync the payout account'));
-      await loadPanel(true).catch(() => {});
+      await loadPanel(true, true).catch(() => {});
     } finally {
       setSaving(false);
       setSyncAction(null);

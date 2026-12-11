@@ -16,6 +16,7 @@ import { queryClient } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
 import { invalidateStoreSetupStatusCache } from '@/hooks/useStoreSetupStatus';
 import { invalidateRequireStoreSetupCache } from '@/components/store/RequireStoreSetup';
+import { getStoreSetupStepNumber } from '@/components/store/StoreSetupProgress';
 
 interface StoreHoursStepProps {
   onBack: () => void;
@@ -91,21 +92,13 @@ const StoreHoursStep: React.FC<StoreHoursStepProps> = ({
                 reads as a detour rather than a step of the setup flow — which
                 is exactly how a required field goes unnoticed. */}
             <div className="px-8 pt-8 pb-4 border-b border-[color:var(--border-default)]/50 dark:border-white/5">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-purple-600/20 flex items-center justify-center text-purple-600 dark:text-purple-400 text-sm font-bold border border-purple-500/30">
-                    4
-                  </div>
-                  <span className="text-[color:var(--text-primary)] dark:text-white font-medium">
-                    Working Hours
-                  </span>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-purple-600/20 flex items-center justify-center text-purple-600 dark:text-purple-400 text-sm font-bold border border-purple-500/30">
+                  {getStoreSetupStepNumber('hours')}
                 </div>
-                <span className="text-xs text-[color:var(--text-secondary)] font-medium uppercase tracking-wider">
-                  Step 3 of 4
+                <span className="text-[color:var(--text-primary)] dark:text-white font-medium">
+                  Working Hours
                 </span>
-              </div>
-              <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
-                <div className="h-full w-3/4 rounded-full bg-gradient-to-r from-purple-600 to-blue-500 transition-all duration-500" />
               </div>
             </div>
 

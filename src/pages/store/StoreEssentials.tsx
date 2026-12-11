@@ -328,7 +328,7 @@ const StoreEssentials: React.FC = () => {
             <div className="flex items-center justify-between mb-8">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-300 text-xs font-bold tracking-wide">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>STEP 1 OF 3 • STORE ESSENTIALS</span>
+                <span>STORE ESSENTIALS</span>
               </div>
               <span className="text-xs font-medium text-[color:var(--text-muted)]">Core Identity</span>
             </div>

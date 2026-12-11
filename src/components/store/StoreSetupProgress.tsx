@@ -11,6 +11,11 @@ export const STORE_SETUP_STEPS = [
 
 export type StoreSetupStepKey = (typeof STORE_SETUP_STEPS)[number]['key'];
 
+export function getStoreSetupStepNumber(current: StoreSetupStepKey) {
+  const index = STORE_SETUP_STEPS.findIndex((step) => step.key === current);
+  return index < 0 ? 1 : index + 1;
+}
+
 type Props = {
   current: StoreSetupStepKey;
   className?: string;
