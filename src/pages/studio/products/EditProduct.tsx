@@ -2222,6 +2222,9 @@ const EditProduct: React.FC = () => {
                 ...payload,
                 status: finalStatus,
                 media: uploadedMedia,
+                ...(created.stockVersion
+                  ? { expectedStockVersion: created.stockVersion }
+                  : {}),
               });
               queryClient.setQueryData(
                 queryKeys.store.product(created.id, { includeDeleted: false }),

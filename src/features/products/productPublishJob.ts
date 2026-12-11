@@ -27,6 +27,8 @@ export type ProductPublishJobInput = {
   pendingUploads: ProductPublishUpload[];
   existingProductId?: string | null;
   completedUploadIds?: string[];
+  customOrderBasisId?: string | null;
+  customOrderConfigured?: boolean;
   pendingCustomOrderDraft?: Omit<
     CustomOrderConfigurationUpsertInput,
     'sourceId'
@@ -94,11 +96,23 @@ export async function resumeInterruptedProductLaunch(
 
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
 
+const responseCode = (error: unknown) =>
+  (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+
+const failureReason = (error: unknown) => {
+  const message = (error as { response?: { data?: { message?: string | string[] } } })
+    ?.response?.data?.message;
+  const first = Array.isArray(message) ? message[0] : message;
+  if (typeof first === 'string' && first.trim()) return first.trim();
+  return error instanceof Error ? error.message : 'Failed to create product';
+};
+
 async function resolveDraftWithBasis(
   draft: Omit<CustomOrderConfigurationUpsertInput, 'sourceId'>,
   productTitle: string,
+  existingBasisId?: string | null,
 ): Promise<Omit<CustomOrderConfigurationUpsertInput, 'sourceId'>> {
-  const basisId = String(draft.fabricRuleBasisId ?? '').trim();
+  const basisId = String(draft.fabricRuleBasisId ?? existingBasisId ?? '').trim();
   if (basisId) return { ...draft, fabricRuleBasisId: basisId };
   const hiddenBasis = await customOrderConfigurationsApi.createFabricRuleBasis({
     label: `${productTitle.trim() || 'Product'} fabric rules`,
@@ -123,6 +137,8 @@ export async function runProductPublishJob(
   const startedAt = Date.now();
   let productId: string | undefined;
   const uploadedMediaIds = [...(input.completedUploadIds ?? [])];
+  let customOrderBasisId = input.customOrderBasisId ?? null;
+  let customOrderConfigured = Boolean(input.customOrderConfigured);
 
   let lastWriteAt = 0;
   const setProgress = (
@@ -180,7 +196,7 @@ export async function runProductPublishJob(
       }
     }
 
-    let created: { id: string };
+    let created: { id: string; stockVersion?: string };
     if (input.existingProductId) {
       created = { id: input.existingProductId };
       productId = input.existingProductId;
@@ -227,16 +243,25 @@ export async function runProductPublishJob(
       );
     }
 
-    if (input.pendingCustomOrderDraft) {
+    if (input.pendingCustomOrderDraft && !customOrderConfigured) {
       setProgress(84, 'Setting up…', 'finalizing');
       const draftWithBasis = await resolveDraftWithBasis(
         input.pendingCustomOrderDraft,
         input.title,
+        customOrderBasisId,
       );
-      await customOrderConfigurationsApi.create({
-        ...draftWithBasis,
-        sourceId: created.id,
-      });
+      customOrderBasisId = draftWithBasis.fabricRuleBasisId ?? null;
+      try {
+        await customOrderConfigurationsApi.create({
+          ...draftWithBasis,
+          sourceId: created.id,
+        });
+      } catch (configurationError) {
+        if (responseCode(configurationError) !== 'CUSTOM_ORDER_CONFIGURATION_EXISTS') {
+          throw configurationError;
+        }
+      }
+      customOrderConfigured = true;
     }
 
     if (createAsDraftForUploads) {
@@ -249,10 +274,14 @@ export async function runProductPublishJob(
         ),
         orderIndex: index,
       }));
+      const expectedStockVersion =
+        created.stockVersion ??
+        (await productApi.getProduct(created.id))?.stockVersion;
       await productApi.updateProduct(created.id, {
         ...input.payload,
         status: finalStatus,
         media,
+        ...(expectedStockVersion ? { expectedStockVersion } : {}),
       } as Partial<ProductCreateDto>);
     }
 
@@ -267,8 +296,7 @@ export async function runProductPublishJob(
     });
     window.setTimeout(() => removePublishTask(input.taskId, scope), 30_000);
   } catch (error) {
-    const err =
-      error instanceof Error ? error : new Error('Failed to create product');
+    const err = new Error(failureReason(error));
     addClientDiagnostic('error', 'product-publish-job', 'Publish job failed', {
       taskId: input.taskId,
       productId,
@@ -278,6 +306,8 @@ export async function runProductPublishJob(
     retryableInputs.set(input.taskId, { ...input,
       existingProductId: productId ?? input.existingProductId,
       completedUploadIds: [...uploadedMediaIds],
+      customOrderBasisId,
+      customOrderConfigured,
     });
     updatePublishTask(
       input.taskId,

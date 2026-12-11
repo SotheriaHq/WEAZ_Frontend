@@ -358,6 +358,10 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
             })
           ).id,
         sourceId: designId,
+      }).catch((configurationError: unknown) => {
+        const code = (configurationError as { response?: { data?: { code?: string } } })
+          ?.response?.data?.code;
+        if (code !== 'CUSTOM_ORDER_CONFIGURATION_EXISTS') throw configurationError;
       });
       setProgress(96, 'Finishing…', 'finalizing');
       const finalized = await finalizeDesignUploads(designId, [], true, {

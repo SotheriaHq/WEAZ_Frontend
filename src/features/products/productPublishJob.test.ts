@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { productApi } from '@/api/ProductApi';
+import { customOrderConfigurationsApi } from '@/api/CustomOrderApi';
 import { createPublishTask, readPublishTasks } from '@/utils/publishTracker';
 import { resumeInterruptedProductLaunch, runProductPublishJob, getRetryableProductPublishJob,
   clearRetryableProductPublishJob } from './productPublishJob';
 
 vi.mock('@/api/ProductApi', () => ({ productApi: { submitProductForReview: vi.fn(),
-  createProduct: vi.fn(), uploadProductMedia: vi.fn(), updateProduct: vi.fn() } }));
-vi.mock('@/api/CustomOrderApi', () => ({ customOrderConfigurationsApi: {} }));
+  createProduct: vi.fn(), uploadProductMedia: vi.fn(), updateProduct: vi.fn(), getProduct: vi.fn() } }));
+vi.mock('@/api/CustomOrderApi', () => ({ customOrderConfigurationsApi: {
+  createFabricRuleBasis: vi.fn(), create: vi.fn() } }));
 vi.mock('@/api/StoreApi', () => ({ updateStorePolicies: vi.fn() }));
 vi.mock('@/utils/clientDiagnostics', () => ({ addClientDiagnostic: vi.fn() }));
 vi.mock('@/utils/productStudioEvents', () => ({ emitProductStudioSync: vi.fn() }));
@@ -112,5 +114,83 @@ describe('product draft save and interrupted media recovery', () => {
         { fileUploadId: 'back-id', viewSlot: 'BACK', orderIndex: 1 },
       ],
     }));
+  });
+});
+
+describe('product launch with custom ordering and stock', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.resetAllMocks();
+  });
+
+  function launchInput() {
+    const { id } = createPublishTask({ title: 'floral', ownerId: 'owner-1', entity: 'product' });
+    return { taskId: id, ownerId: 'owner-1', title: 'floral', finalStatus: 'ACTIVE' as const,
+      payload: { title: 'floral', status: 'ACTIVE', price: 100, totalStock: 4 } as Parameters<typeof runProductPublishJob>[0]['payload'],
+      pendingUploads: [
+        { file: new File(['front'], 'front.jpg', { type: 'image/jpeg' }), isPrimary: true, viewSlot: 'FRONT' as const },
+      ],
+      pendingCustomOrderDraft: { requiredMeasurementKeys: ['chest'] } as never,
+    };
+  }
+
+  it('sends the stock version from the created product with the final update', async () => {
+    const input = launchInput();
+    vi.mocked(productApi.createProduct).mockResolvedValue({ id: 'product-1', stockVersion: 'v-created' } as never);
+    vi.mocked(productApi.uploadProductMedia).mockResolvedValue({ id: 'front-id' } as never);
+    vi.mocked(customOrderConfigurationsApi.createFabricRuleBasis).mockResolvedValue({ id: 'basis-1' } as never);
+    vi.mocked(customOrderConfigurationsApi.create).mockResolvedValue({} as never);
+    vi.mocked(productApi.updateProduct).mockResolvedValue({ id: 'product-1' } as never);
+    await runProductPublishJob(input);
+    expect(productApi.updateProduct).toHaveBeenCalledWith('product-1', expect.objectContaining({
+      status: 'ACTIVE', expectedStockVersion: 'v-created',
+    }));
+    expect(productApi.getProduct).not.toHaveBeenCalled();
+    expect(stored(input.taskId)?.message).toBe('In review');
+  });
+
+  it('retries a failed final update without creating the custom-order setup twice', async () => {
+    const input = launchInput();
+    vi.mocked(productApi.createProduct).mockResolvedValue({ id: 'product-1', stockVersion: 'v-created' } as never);
+    vi.mocked(productApi.uploadProductMedia).mockResolvedValue({ id: 'front-id' } as never);
+    vi.mocked(customOrderConfigurationsApi.createFabricRuleBasis).mockResolvedValue({ id: 'basis-1' } as never);
+    vi.mocked(customOrderConfigurationsApi.create).mockResolvedValue({} as never);
+    vi.mocked(productApi.updateProduct).mockRejectedValueOnce({
+      response: { status: 409, data: { message: 'Stock changed while you were editing. Reload the product before saving.' } },
+    });
+    await runProductPublishJob(input);
+    expect(stored(input.taskId)?.message).toContain('Stock changed while you were editing');
+    const retry = getRetryableProductPublishJob(input.taskId)!;
+    expect(retry.customOrderConfigured).toBe(true);
+    vi.mocked(productApi.getProduct).mockResolvedValue({ id: 'product-1', stockVersion: 'v-fresh' } as never);
+    vi.mocked(productApi.updateProduct).mockResolvedValue({ id: 'product-1' } as never);
+    await runProductPublishJob(retry);
+    expect(customOrderConfigurationsApi.createFabricRuleBasis).toHaveBeenCalledTimes(1);
+    expect(customOrderConfigurationsApi.create).toHaveBeenCalledTimes(1);
+    expect(productApi.updateProduct).toHaveBeenLastCalledWith('product-1', expect.objectContaining({
+      expectedStockVersion: 'v-fresh',
+    }));
+    expect(stored(input.taskId)?.message).toBe('In review');
+  });
+
+  it('treats a custom-order setup the server already has as done and reuses the basis', async () => {
+    const input = launchInput();
+    vi.mocked(productApi.createProduct).mockResolvedValue({ id: 'product-1', stockVersion: 'v-created' } as never);
+    vi.mocked(productApi.uploadProductMedia).mockResolvedValue({ id: 'front-id' } as never);
+    vi.mocked(customOrderConfigurationsApi.createFabricRuleBasis).mockResolvedValue({ id: 'basis-1' } as never);
+    vi.mocked(customOrderConfigurationsApi.create)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'CUSTOM_ORDER_CONFIGURATION_EXISTS' } } });
+    vi.mocked(productApi.getProduct).mockResolvedValue({ id: 'product-1', stockVersion: 'v-created' } as never);
+    vi.mocked(productApi.updateProduct).mockResolvedValue({ id: 'product-1' } as never);
+    await runProductPublishJob(input);
+    const retry = getRetryableProductPublishJob(input.taskId)!;
+    expect(retry.customOrderBasisId).toBe('basis-1');
+    await runProductPublishJob(retry);
+    expect(customOrderConfigurationsApi.createFabricRuleBasis).toHaveBeenCalledTimes(1);
+    expect(customOrderConfigurationsApi.create).toHaveBeenLastCalledWith(expect.objectContaining({
+      fabricRuleBasisId: 'basis-1', sourceId: 'product-1',
+    }));
+    expect(stored(input.taskId)?.message).toBe('In review');
   });
 });
