@@ -1,9 +1,9 @@
 import React, {
-  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import type { CountryCode } from 'libphonenumber-js';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -16,7 +16,7 @@ import {
   splitE164,
 } from '@/utils/phoneCountries';
 
-const COUNTRY_NAME_MIN_WIDTH = '(min-width: 640px)';
+const COUNTRY_NAME_MIN_FIELD_WIDTH = 460;
 
 const CountryFlag: React.FC<{ iso2: string; title?: string }> = ({
   iso2,
@@ -37,26 +37,21 @@ const CountryFlag: React.FC<{ iso2: string; title?: string }> = ({
   />
 );
 
-const matchMedia = (query: string) =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia(query)
-    : null;
-
-const useMediaQuery = (query: string) => {
-  const subscribe = useCallback(
-    (onStoreChange: () => void) => {
-      const list = matchMedia(query);
-      if (!list) return () => {};
-      list.addEventListener('change', onStoreChange);
-      return () => list.removeEventListener('change', onStoreChange);
-    },
-    [query],
-  );
-  const getSnapshot = useCallback(
-    () => matchMedia(query)?.matches ?? false,
-    [query],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot, () => false);
+const useElementWidth = (ref: React.RefObject<HTMLElement | null>) => {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    setWidth(node.getBoundingClientRect().width);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const next = entries[0]?.contentRect.width;
+      if (typeof next === 'number') setWidth(next);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
 };
 
 interface PhoneNumberFieldProps {
@@ -70,6 +65,7 @@ interface PhoneNumberFieldProps {
   helperText?: string;
   menuLayer?: 'dropdown' | 'modal';
   className?: string;
+  labelClassName?: string;
   inputId?: string;
 }
 
@@ -84,6 +80,7 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
   helperText,
   menuLayer = 'modal',
   className = '',
+  labelClassName = 'text-sm font-semibold text-theme-secondary',
   inputId,
 }) => {
   const initial = useMemo(
@@ -95,7 +92,9 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
   const [iso2, setIso2] = useState<CountryCode>(initial.iso2);
   const [nationalNumber, setNationalNumber] = useState(initial.nationalNumber);
   const [touched, setTouched] = useState(false);
-  const compactCountryLabel = !useMediaQuery(COUNTRY_NAME_MIN_WIDTH);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const fieldWidth = useElementWidth(fieldRef);
+  const compactCountryLabel = fieldWidth < COUNTRY_NAME_MIN_FIELD_WIDTH;
   const dialCodeId = inputId ? `${inputId}-dial-code` : undefined;
 
   useEffect(() => {
@@ -149,11 +148,11 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
         : undefined;
 
   return (
-    <div className={`space-y-2 w-full max-w-full overflow-hidden ${className}`}>
+    <div ref={fieldRef} className={`space-y-2 w-full max-w-full overflow-hidden ${className}`}>
       {label ? (
         <label
           htmlFor={inputId}
-          className="text-sm font-semibold text-theme-secondary"
+          className={labelClassName}
         >
           {label}
           {required ? <span className="ml-0.5 text-red-500">*</span> : null}
@@ -175,7 +174,7 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
           emptyMessage="No matching country"
           disabled={disabled}
           menuLayer={menuLayer}
-          className="w-[6.75rem] md:w-[10rem] shrink-0"
+          className={`${compactCountryLabel ? 'w-[6.25rem]' : 'w-[10rem]'} shrink-0`}
           fitContent={false}
         />
 
@@ -190,7 +189,7 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
           */}
           <span
             id={dialCodeId}
-            className="pointer-events-none absolute left-0 top-1/2 flex h-6 -translate-y-1/2 items-center border-r border-gray-200 pl-3 pr-2.5 text-sm font-semibold tabular-nums text-gray-500 dark:border-white/10"
+            className="pointer-events-none absolute left-0 top-1/2 flex h-6 -translate-y-1/2 items-center border-r border-gray-200 pl-3 pr-2 text-sm font-semibold tabular-nums text-gray-500 dark:border-white/10"
           >
             {getDialCode(iso2)}
           </span>
@@ -210,9 +209,9 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
               emit(digits, iso2);
             }}
             onBlur={() => setTouched(true)}
-            className="form-field h-12 w-full rounded-2xl pr-4 text-sm"
+            className="form-field h-12 w-full rounded-2xl pr-3 text-sm"
             style={{
-              paddingLeft: `${Math.max(3.5, getDialCode(iso2).length * 0.55 + 1.975)}rem`,
+              paddingLeft: `${Math.max(3.25, getDialCode(iso2).length * 0.55 + 1.75)}rem`,
             }}
           />
         </div>

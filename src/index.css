@@ -3616,12 +3616,18 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   backface-visibility: hidden;
 }
 
+.wiez-bag-it-button--compact .wiez-bag-it-chip {
+  height: 18px;
+  width: 18px;
+  border-radius: 6px;
+}
+
 .wiez-bag-heartbeat::after {
   content: '';
   position: absolute;
-  inset: -3px;
+  inset: 0;
   border-radius: inherit;
-  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.45), 0 6px 18px 2px rgba(168, 85, 247, 0.55);
+  box-shadow: 0 6px 16px -4px rgba(168, 85, 247, 0.55);
   opacity: 0;
   pointer-events: none;
   animation: wiezBagHeartbeatGlow 1.9s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
@@ -3648,7 +3654,7 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
     animation: none;
   }
   .wiez-bag-heartbeat::after {
-    opacity: 0.6;
+    opacity: 0;
   }
 }
 

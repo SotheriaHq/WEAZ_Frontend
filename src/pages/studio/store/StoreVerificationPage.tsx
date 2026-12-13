@@ -17,8 +17,45 @@ import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import VisitSchedulePanel from '@/components/studio/verification/VisitSchedulePanel';
 import { showNotice } from '@/components/ui/NoticeModal';
 
-const VERIFICATION_JOURNEY_STEPS = [1, 2, 3, 4] as const;
-const TOTAL_VERIFICATION_STEPS = VERIFICATION_JOURNEY_STEPS.length;
+const VERIFICATION_JOURNEY = [
+  { step: 1, label: 'Profile', heading: 'Store profile' },
+  { step: 2, label: 'Apply', heading: 'Identity & evidence submission' },
+  { step: 3, label: 'Review', heading: 'Under ARU review' },
+  { step: 4, label: 'Visit', heading: 'Physical verification' },
+  { step: 5, label: 'Active', heading: 'Badge is active 🎉' },
+] as const;
+const TOTAL_VERIFICATION_STEPS = VERIFICATION_JOURNEY.length;
+
+const VERIFICATION_CHECKLIST = [
+  {
+    step: 1,
+    doneFrom: 1,
+    activeAt: 0,
+    title: 'Set up store profile',
+    body: 'Storefront name, brand username and logo configured.',
+  },
+  {
+    step: 2,
+    doneFrom: 3,
+    activeAt: 2,
+    title: 'Provide legal & evidence details',
+    body: 'Legal identity, CAC number, business address and ID uploads.',
+  },
+  {
+    step: 3,
+    doneFrom: 3,
+    activeAt: 0,
+    title: 'Sign & submit for review',
+    body: 'Sign the legal letter to enter the compliance review queue.',
+  },
+  {
+    step: 4,
+    doneFrom: 5,
+    activeAt: 4,
+    title: 'Physical verification',
+    body: 'After your documents pass, a short visit or video call confirms your workspace.',
+  },
+] as const;
 
 function draftHasValues(
   draft: { lastSavedAt?: string | null; draftData?: object | null } | null | undefined,
@@ -270,7 +307,8 @@ export default function StoreVerificationPage() {
       : callToAction.primaryLabel;
 
   const currentStep = useMemo(() => {
-    if (status?.badgeState.isVerifiedBrand) return 4;
+    if (status?.badgeState.isVerifiedBrand) return 5;
+    if (status?.verificationStatus === 'PHYSICAL_PENDING') return 4;
     if (
       status?.verificationStatus === 'PENDING' ||
       status?.verificationStatus === 'IN_REVIEW'
@@ -278,13 +316,23 @@ export default function StoreVerificationPage() {
       return 3;
     return 2;
   }, [status]);
+  const currentJourney =
+    VERIFICATION_JOURNEY.find((entry) => entry.step === currentStep) ?? VERIFICATION_JOURNEY[1];
+  const nextActionBody =
+    currentStep === 5
+      ? 'Your badge is live across your storefront, catalog items and brand cards.'
+      : currentStep === 4
+        ? 'Your documents passed. Pick a time for your visit or video call below.'
+        : currentStep === 3
+          ? 'ARU is reviewing your documents. You will be notified when anything changes.'
+          : 'Complete your verification sequence to earn verified brand status. Draft state saves automatically.';
 
   if (loading) {
     return <StudioPageSkeleton variant="detail" />;
   }
 
   return (
-    <div className="space-y-8 bg-surface min-h-screen">
+    <div className="space-y-4 bg-surface min-h-screen">
       <PersonalIdentityCheck key={status?.brandId} brandId={status?.brandId}/>
       {/* Navigation Breadcrumb */}
       <div className="flex items-center gap-3">
@@ -306,38 +354,26 @@ export default function StoreVerificationPage() {
       </div>
 
       {/* Progress Stepper Banner */}
-      <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6 shadow-[0_8px_32px_rgba(109,35,249,0.04)] relative overflow-hidden">
-        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+      <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest px-5 py-4 shadow-[0_8px_32px_rgba(109,35,249,0.04)] relative overflow-hidden">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant mb-1">
               Verification Workspace
             </p>
-            <h2 className="text-xl font-bold text-on-surface">
-              {currentStep === 4
-                ? 'Step 4 of 4 — Badge is Active 🎉'
-                : currentStep === 3
-                  ? 'Step 3 of 4 — Under ARU Review'
-                  : 'Step 2 of 4 — Identity & Evidence Submission'}
+            <h2 className="text-base font-bold text-on-surface">
+              Step {currentStep} of {TOTAL_VERIFICATION_STEPS} — {currentJourney.heading}
             </h2>
           </div>
-          <div className="flex flex-1 max-w-md items-center gap-4">
-            {VERIFICATION_JOURNEY_STEPS.map((step) => {
-              const label =
-                step === 1
-                  ? 'Profile'
-                  : step === 2
-                    ? 'Apply'
-                    : step === 3
-                      ? 'Review'
-                      : 'Active';
+          <div className="flex flex-1 max-w-md items-center gap-3">
+            {VERIFICATION_JOURNEY.map(({ step, label }) => {
               const isFlowComplete = currentStep === TOTAL_VERIFICATION_STEPS;
               const isDone =
                 step < currentStep || (isFlowComplete && step === currentStep);
               const isCurrent = step === currentStep && !isDone;
               return (
-                <div key={step} className="flex flex-1 flex-col items-center gap-2">
+                <div key={step} className="flex flex-1 flex-col items-center gap-1.5">
                   <div
-                    className={`h-2 w-full rounded-full transition-all duration-500 ${
+                    className={`h-1.5 w-full rounded-full transition-all duration-500 ${
                       isDone
                         ? 'bg-primary'
                         : isCurrent
@@ -361,9 +397,6 @@ export default function StoreVerificationPage() {
         </div>
       </div>
 
-      {/* The visit — the last step. Renders nothing until documents pass,
-          so it costs the page no space before then. */}
-      <VisitSchedulePanel />
 
       {/* Store-readiness gate.
           A verified badge needs an APPROVED verification AND an open store, so
@@ -505,40 +538,38 @@ export default function StoreVerificationPage() {
       ) : null}
 
       {/* Main Content Bento Grid */}
-      <section className="grid gap-6 lg:grid-cols-10">
+      <section className="grid gap-4 lg:grid-cols-10">
         {/* Left Sidebar (40%) */}
-        <div className="space-y-6 lg:col-span-4">
-          <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6 shadow-sm" id="verification-current-state">
-            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">
+        <div className="space-y-4 lg:col-span-4">
+          <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm" id="verification-current-state">
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-3">
               Store Badge Status
             </p>
-            
-            {/* Prominent badge display */}
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/40 bg-surface-container-low p-6 text-center">
-              <div className="mb-2 flex items-center justify-center">
-                <AruIcon
-                  name="verification-seal"
-                  size={36}
-                  active={Boolean(status?.badgeState.isVerifiedBrand)}
-                />
+            <div className="flex items-start gap-3">
+              <AruIcon
+                name="verification-seal"
+                size={22}
+                active={Boolean(status?.badgeState.isVerifiedBrand)}
+              />
+              <div className="min-w-0">
+                <h3 className={`text-sm font-extrabold ${
+                  status?.badgeState.isVerifiedBrand
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-amber-700 dark:text-amber-300'
+                }`}>
+                  {status?.badgeState.isVerifiedBrand ? 'Verified Brand' : 'Verification Incomplete'}
+                </h3>
+                <p className="mt-0.5 text-[11px] leading-snug text-on-surface-variant">
+                  {status?.badgeState.isVerifiedBrand
+                    ? 'Your trust badge is displayed across storefronts, catalog items, and brand cards.'
+                    : 'Complete verification to earn your official ARU verification badge.'}
+                </p>
               </div>
-              <h3 className={`text-lg font-extrabold ${
-                status?.badgeState.isVerifiedBrand 
-                  ? 'text-emerald-700 dark:text-emerald-300' 
-                  : 'text-amber-700 dark:text-amber-300'
-              }`}>
-                {status?.badgeState.isVerifiedBrand ? 'Verified Brand' : 'Verification Incomplete'}
-              </h3>
-              <p className="mt-2 text-xs text-on-surface-variant max-w-xs">
-                {status?.badgeState.isVerifiedBrand
-                  ? 'Your trust badge is displayed across storefronts, catalog items, and brand cards.'
-                  : 'Complete verification to earn your official ARU verification badge.'}
-              </p>
             </div>
 
             {/* Status Pills */}
-            <div className="mt-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-outline-variant/20 pb-3">
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-outline-variant/20 pb-2.5">
                 <span className="text-xs text-on-surface-variant">Verification Status</span>
                 <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                   status?.verificationStatus === 'APPROVED'
@@ -554,7 +585,7 @@ export default function StoreVerificationPage() {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between border-b border-outline-variant/20 pb-3">
+              <div className="flex items-center justify-between border-b border-outline-variant/20 pb-2.5">
                 <span className="text-xs text-on-surface-variant">Attempt Number</span>
                 <span className="text-xs font-bold text-on-surface">
                   {status?.verificationAttemptNumber ?? 0} attempt(s)
@@ -562,7 +593,7 @@ export default function StoreVerificationPage() {
               </div>
 
               {/* Reminders Toggle Switch */}
-              <div className="flex items-center justify-between border-b border-outline-variant/20 pb-3">
+              <div className="flex items-center justify-between border-b border-outline-variant/20 pb-2.5">
                 <div>
                   <span className="text-xs text-on-surface-variant font-medium">Email Reminders</span>
                   <p className="text-[10px] text-on-surface-variant/70">Nudge updates when action is required</p>
@@ -606,21 +637,21 @@ export default function StoreVerificationPage() {
         </div>
 
         {/* Right Main Section (60%) */}
-        <div className="space-y-6 lg:col-span-6">
+        <div className="space-y-4 lg:col-span-6">
           {/* Next Action Bento Card */}
-          <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6 shadow-sm relative overflow-hidden">
+          <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-full pointer-events-none"></div>
             <p className="text-xs font-bold uppercase tracking-widest text-primary mb-2">
               Next Recommended Action
             </p>
-            <h3 className="text-lg font-bold text-on-surface">
+            <h3 className="text-base font-bold text-on-surface">
               {callToAction.primaryLabel}
             </h3>
-            <p className="mt-2 text-xs text-on-surface-variant leading-relaxed">
-              Complete your verification sequence to earn verified brand status. Draft state saves automatically.
+            <p className="mt-1.5 text-xs text-on-surface-variant leading-relaxed">
+              {nextActionBody}
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-3">
               <Button onClick={handlePrimaryAction} className="rounded-xl px-5 shadow-sm">
                 {heroPrimaryLabel}
               </Button>
@@ -641,49 +672,45 @@ export default function StoreVerificationPage() {
           </div>
 
           {/* Verification Checklist */}
-          <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">
+          <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm">
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-3">
               Verification Flow Checklist
             </p>
-            <div className="space-y-4">
-              <div className="flex items-start gap-3">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-on-primary">✓</span>
-                <div>
-                  <p className="text-xs font-bold text-on-surface">1. Setup Store Profile</p>
-                  <p className="text-[11px] text-on-surface-variant">Storefront name, brand username, and logo configured.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                  currentStep >= 2
-                    ? 'bg-primary text-on-primary'
-                    : 'bg-surface-container-high text-on-surface-variant'
-                }`}>2</span>
-                <div>
-                  <p className="text-xs font-bold text-on-surface">2. Provide Legal & Evidence Details</p>
-                  <p className="text-[11px] text-on-surface-variant">Provide legal identity, CAC number, business address, and ID uploads.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                  currentStep >= 3
-                    ? 'bg-primary text-on-primary'
-                    : 'bg-surface-container-high text-on-surface-variant'
-                }`}>3</span>
-                <div>
-                  <p className="text-xs font-bold text-on-surface">3. Digital Signature & Review</p>
-                  <p className="text-[11px] text-on-surface-variant">Sign the legal letter to submit into the compliance review queue.</p>
-                </div>
-              </div>
-            </div>
+            <ol className="space-y-3">
+              {VERIFICATION_CHECKLIST.map((item) => {
+                const isDone = currentStep >= item.doneFrom;
+                const isActive = !isDone && currentStep === item.activeAt;
+                return (
+                  <li key={item.step} className="flex items-start gap-3">
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                        isDone
+                          ? 'bg-primary text-on-primary'
+                          : isActive
+                            ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
+                            : 'bg-surface-container-high text-on-surface-variant'
+                      }`}
+                    >
+                      {isDone ? '✓' : item.step}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-on-surface">
+                        {item.step}. {item.title}
+                      </p>
+                      <p className="text-[11px] text-on-surface-variant">{item.body}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
+
+          <VisitSchedulePanel />
         </div>
       </section>
 
       {/* History Log Section */}
-      <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6 shadow-sm">
-        <VerificationHistoryPanel attempts={status?.attemptHistory ?? []} />
-      </div>
+      <VerificationHistoryPanel attempts={status?.attemptHistory ?? []} />
     </div>
   );
 }

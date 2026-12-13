@@ -119,18 +119,7 @@ export const VisitSchedulePanel: React.FC = () => {
     }
   }, [note, refetch, visit]);
 
-  if (!loading && !visit) return null;
-
-  if (loading) {
-    return (
-      <section className={`${PANEL} min-h-[168px] animate-pulse p-5`} aria-hidden>
-        <div className="h-3 w-24 rounded bg-black/[0.06] dark:bg-white/10" />
-        <div className="mt-3 h-5 w-64 max-w-full rounded bg-black/[0.06] dark:bg-white/10" />
-        <div className="mt-2 h-4 w-80 max-w-full rounded bg-black/[0.06] dark:bg-white/10" />
-      </section>
-    );
-  }
-  if (!visit) return null;
+  if (loading || !visit?.status) return null;
 
   const isVideoCall = visit.mode === 'VIDEO_CALL';
   const headline = brandVisitHeadline(visit.status, visit.mode);
@@ -138,7 +127,7 @@ export const VisitSchedulePanel: React.FC = () => {
   const slots = visit.proposedSlots ?? [];
 
   return (
-    <section className={`${PANEL} min-h-[168px] p-5`}>
+    <section className={`${PANEL} p-4`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className={FIELD_LABEL}>Physical verification</p>

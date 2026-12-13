@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, dehydrate } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import VerificationWizardPage from '@/pages/studio/store/VerificationWizardPage';
 import { useVerificationWizardResource, verificationWizardKey } from '@/hooks/useVerificationWizardResource';
@@ -145,5 +145,37 @@ describe('Studio verification cache', () => {
     expect(snapshot.queries).toEqual([]);
     expect(PRIVATE_QUERY_ROOTS.has(verificationWizardKey(state.actorId, state.brandId)[0])).toBe(true);
     expect(PRIVATE_QUERY_ROOTS.has('store')).toBe(true);
+  });
+});
+
+describe('Studio verification routing', () => {
+  const RoutedWrapper = () => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/studio/verification/apply']}>
+        <Routes>
+          <Route path="/studio/verification/apply" element={<VerificationWizardPage />} />
+          <Route path="/studio/verification/submitted" element={<p>submitted page</p>} />
+          <Route path="/studio/verification" element={<p>status workspace</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+
+  it('sends a submitted attempt to the submitted page instead of a locked empty wizard', async () => {
+    api.status.mockImplementation(async () => ({ ...status(), verificationStatus: 'PENDING', canSubmit: false }));
+    render(<RoutedWrapper />);
+    expect(await screen.findByText('submitted page')).toBeTruthy();
+    expect(screen.queryByText('Submission locked')).toBeNull();
+  });
+
+  it('returns Save draft to the status workspace and refreshes its cached status', async () => {
+    client.setQueryData(['store', 'management', 'verification', state.actorId], status());
+    client.setQueryData(['store', 'verification', 'hasDraft', state.actorId], false);
+    render(<RoutedWrapper />);
+    await screen.findByDisplayValue('Ada');
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('status workspace')).toBeTruthy();
+    expect(client.getQueryState(['store', 'management', 'verification', state.actorId])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['store', 'verification', 'hasDraft', state.actorId])?.isInvalidated).toBe(true);
   });
 });

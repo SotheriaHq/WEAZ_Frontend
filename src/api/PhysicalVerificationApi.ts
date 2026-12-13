@@ -80,8 +80,10 @@ export interface BrandVisitView extends Omit<PhysicalVerificationSummary, 'assig
 }
 
 const unwrap = <T,>(payload: unknown): T => {
-  const container = payload as { data?: unknown } | null;
-  return ((container?.data ?? payload) as T);
+  if (payload && typeof payload === 'object' && 'data' in payload && 'statusCode' in payload) {
+    return (payload as { data: unknown }).data as T;
+  }
+  return payload as T;
 };
 
 export const physicalVerificationApi = {

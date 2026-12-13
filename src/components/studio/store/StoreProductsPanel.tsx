@@ -3151,7 +3151,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 >
                   {/* Same product tile as the Shop tab and Market: photo on top,
                       owner controls in the corners, copy beneath. */}
-                  <ProductTile.Media>
+                  <ProductTile.Media className="rounded-b-none">
                     {/* Full-bleed image */}
                     {(() => {
                       const primaryMedia = product.media?.find((m) => m.isPrimary) ?? product.media?.[0];
@@ -3249,171 +3249,161 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     )}
                   </ProductTile.Media>
 
-                  <ProductTile.Body>
-                    <div>
-                      {/* Title + 3-Dot Overflow Menu Row */}
-                      <div className="flex items-start justify-between gap-1.5 relative">
-                        <div className="min-w-0 flex-1">
-                          <ProductTile.Title>{product.name}</ProductTile.Title>
-                          {/* Product publication status with semantic color dot replacing Store Products */}
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span
-                              className={`h-2 w-2 rounded-full ${
-                                productStatus === 'ACTIVE' || (!productStatusValue && !product.deletedAt)
-                                  ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]'
-                                  : productStatus === 'IN_REVIEW' || productStatus === 'FAILED'
-                                    ? 'bg-sky-500 shadow-[0_0_6px_rgba(14,165,233,0.5)]'
-                                  : productStatus === 'CHANGES_REQUESTED'
-                                    ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]'
-                                  : productStatus === 'DRAFT'
-                                    ? 'bg-amber-500'
-                                  : productStatus === 'REJECTED' || productStatus === 'DELETED'
-                                    ? 'bg-rose-500'
-                                    : 'bg-zinc-400'
-                              }`}
-                            />
-                            <span
-                              className={`text-[11px] font-bold tracking-wide ${
-                                productStatus === 'ACTIVE' || (!productStatusValue && !product.deletedAt)
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : productStatus === 'IN_REVIEW' || productStatus === 'FAILED'
-                                    ? 'text-sky-600 dark:text-sky-400'
-                                  : productStatus === 'CHANGES_REQUESTED'
-                                    ? 'text-amber-600 dark:text-amber-400'
-                                  : productStatus === 'DRAFT'
-                                    ? 'text-amber-600 dark:text-amber-400'
-                                  : productStatus === 'REJECTED' || productStatus === 'DELETED'
-                                    ? 'text-rose-600 dark:text-rose-400'
-                                    : 'text-zinc-500 dark:text-zinc-400'
-                              }`}
-                            >
-                              {productStatus === 'DELETED'
-                                ? 'Deleted'
-                                : productStatus === 'ARCHIVED'
-                                  ? 'Archived'
-                                  : productStatus === 'DRAFT'
-                                    ? 'Draft'
-                                    : productStatus === 'IN_REVIEW' ||
-                                        productStatus === 'CHANGES_REQUESTED' ||
-                                        productStatus === 'REJECTED' ||
-                                        productStatus === 'FAILED'
-                                      ? getContentStatusLabel(productStatusValue)
-                                      : 'Published'}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="shrink-0 relative">
-                          <button
-                            type="button"
-                            ref={(el) => {
-                              productMenuTriggerRefs.current[product.id] = el;
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              e.preventDefault();
-                              const menuId = `product-menu-${product.id}`;
-                              dropdownManager.setOpenId(
-                                dropdownManager.openId === menuId ? null : menuId,
-                              );
-                            }}
-                            onTouchStart={(e) => {
-                              e.stopPropagation();
-                            }}
-                            onTouchEnd={(e) => {
-                              e.stopPropagation();
-                            }}
-                            onMouseDown={(e) => {
-                              e.stopPropagation();
-                            }}
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                            }}
-                            className={`flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] items-center justify-center rounded-xl p-2 z-30 transition-colors ${
-                              dropdownManager.openId === `product-menu-${product.id}`
-                                ? 'bg-purple-600 text-white'
-                                : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10'
-                            }`}
-                            title="Actions"
-                            aria-label="Product actions"
-                          >
-                            <AruIconGlyph
-                              def={moreOptionsIconDef}
-                              size={18}
-                              active={dropdownManager.openId === `product-menu-${product.id}`}
-                            />
-                          </button>
-
-                          {/* Actions dropdown menu */}
-                          {dropdownManager.openId === `product-menu-${product.id}` && (
-                            <ProductActionsMenu
-                              isOpen={true}
-                              onClose={() => dropdownManager.setOpenId(null)}
-                              onAction={(actionId) => handleProductAction(actionId, product)}
-                              actions={getDefaultProductActions(product)}
-                              triggerElement={
-                                productMenuTriggerRefs.current[product.id] ?? null
-                              }
-                              renderInline={false}
-                            />
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Price & Stock Line */}
-                      <div className="mt-1 flex items-baseline justify-between gap-1 flex-wrap">
-                        <ProductTile.Price
-                          price={`₦${product.price.toLocaleString()}`}
-                          compareAt={
-                            typeof product.salePrice === 'number' && product.salePrice > 0
-                              ? `₦${product.salePrice.toLocaleString()}`
-                              : null
-                          }
-                        />
-                        <span
-                          className={`text-[10px] font-medium ${
-                            getProductStockState(product) === 'CUSTOM_ORDER_ONLY'
-                              ? 'text-purple-600 dark:text-purple-400'
-                              : (product.totalStock ?? 0) === 0
-                                ? 'text-rose-500'
-                                : (product.totalStock ?? 0) <= 5
-                                  ? 'text-amber-500'
-                                  : 'text-emerald-600 dark:text-emerald-400'
+                  <ProductTile.Body className="!gap-1 !p-2 !pb-2 sm:!px-2.5 sm:!pt-2 sm:!pb-2.5">
+                    <div className="flex items-start justify-between gap-1">
+                      <ProductTile.Title className="!min-h-0 min-w-0 flex-1 !line-clamp-1" title={product.name}>
+                        {product.name}
+                      </ProductTile.Title>
+                      <div className="relative shrink-0">
+                        <button
+                          type="button"
+                          ref={(el) => {
+                            productMenuTriggerRefs.current[product.id] = el;
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            const menuId = `product-menu-${product.id}`;
+                            dropdownManager.setOpenId(
+                              dropdownManager.openId === menuId ? null : menuId,
+                            );
+                          }}
+                          onTouchStart={(e) => {
+                            e.stopPropagation();
+                          }}
+                          onTouchEnd={(e) => {
+                            e.stopPropagation();
+                          }}
+                          onMouseDown={(e) => {
+                            e.stopPropagation();
+                          }}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                          }}
+                          className={`-mr-1 -mt-1 flex h-8 w-8 items-center justify-center rounded-lg z-30 transition-colors ${
+                            dropdownManager.openId === `product-menu-${product.id}`
+                              ? 'bg-purple-600 text-white'
+                              : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10'
                           }`}
+                          title="Actions"
+                          aria-label="Product actions"
                         >
-                          {isCustomOrderOnlyProduct(product)
-                            ? '✂️ Custom'
-                            : (product.totalStock ?? 0) === 0
-                              ? 'Out of stock'
-                              : `${product.totalStock} in stock`}
-                        </span>
+                          <AruIconGlyph
+                            def={moreOptionsIconDef}
+                            size={16}
+                            active={dropdownManager.openId === `product-menu-${product.id}`}
+                          />
+                        </button>
+                        {dropdownManager.openId === `product-menu-${product.id}` && (
+                          <ProductActionsMenu
+                            isOpen={true}
+                            onClose={() => dropdownManager.setOpenId(null)}
+                            onAction={(actionId) => handleProductAction(actionId, product)}
+                            actions={getDefaultProductActions(product)}
+                            triggerElement={
+                              productMenuTriggerRefs.current[product.id] ?? null
+                            }
+                            renderInline={false}
+                          />
+                        )}
                       </div>
                     </div>
 
-                    {/* Bottom Primary Bag It Button + Quick Edit Pencil.
-                        The shared button: same bag mark and heartbeat as the
-                        Shop tab and Market. Here it previews the product page
-                        a shopper bags from, since a brand cannot bag its own
-                        product. */}
-                    <div className="pt-1.5 flex items-center gap-2.5">
-                      <BagItButton
-                        onClick={() => navigateToStudioProductDetails(product.id)}
-                        title="Preview the product page shoppers bag from"
-                      />
-
-                      {!product.deletedAt && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleProductAction('edit', product);
-                          }}
-                          title="Edit product"
-                          aria-label="Edit product"
-                          className="flex h-8 w-8 shrink-0 items-center justify-center bg-transparent border-0 shadow-none text-gray-600 dark:text-gray-300 hover:text-purple-600 dark:hover:text-purple-400 transition-transform active:scale-90"
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            productStatus === 'ACTIVE' || (!productStatusValue && !product.deletedAt)
+                              ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]'
+                              : productStatus === 'IN_REVIEW' || productStatus === 'FAILED'
+                                ? 'bg-sky-500 shadow-[0_0_6px_rgba(14,165,233,0.5)]'
+                              : productStatus === 'CHANGES_REQUESTED'
+                                ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]'
+                              : productStatus === 'DRAFT'
+                                ? 'bg-amber-500'
+                              : productStatus === 'REJECTED' || productStatus === 'DELETED'
+                                ? 'bg-rose-500'
+                                : 'bg-zinc-400'
+                          }`}
+                        />
+                        <span
+                          className={`truncate text-[10.5px] font-bold tracking-wide ${
+                            productStatus === 'ACTIVE' || (!productStatusValue && !product.deletedAt)
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : productStatus === 'IN_REVIEW' || productStatus === 'FAILED'
+                                ? 'text-sky-600 dark:text-sky-400'
+                              : productStatus === 'CHANGES_REQUESTED'
+                                ? 'text-amber-600 dark:text-amber-400'
+                              : productStatus === 'DRAFT'
+                                ? 'text-amber-600 dark:text-amber-400'
+                              : productStatus === 'REJECTED' || productStatus === 'DELETED'
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-zinc-500 dark:text-zinc-400'
+                          }`}
                         >
-                          <span className="text-sm">✏️</span>
-                        </button>
-                      )}
+                          {productStatus === 'DELETED'
+                            ? 'Deleted'
+                            : productStatus === 'ARCHIVED'
+                              ? 'Archived'
+                              : productStatus === 'DRAFT'
+                                ? 'Draft'
+                                : productStatus === 'IN_REVIEW' ||
+                                    productStatus === 'CHANGES_REQUESTED' ||
+                                    productStatus === 'REJECTED' ||
+                                    productStatus === 'FAILED'
+                                  ? getContentStatusLabel(productStatusValue)
+                                  : 'Published'}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 text-[10.5px] font-semibold ${
+                          getProductStockState(product) === 'CUSTOM_ORDER_ONLY'
+                            ? 'text-purple-600 dark:text-purple-400'
+                            : (product.totalStock ?? 0) === 0
+                              ? 'text-rose-500'
+                              : (product.totalStock ?? 0) <= 5
+                                ? 'text-amber-500'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        {isCustomOrderOnlyProduct(product)
+                          ? '✂️ Custom'
+                          : (product.totalStock ?? 0) === 0
+                            ? 'Out of stock'
+                            : `${product.totalStock} in stock`}
+                      </span>
+                    </div>
+
+                    <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <ProductTile.Price
+                        price={`₦${product.price.toLocaleString()}`}
+                        compareAt={
+                          typeof product.salePrice === 'number' && product.salePrice > 0
+                            ? `₦${product.salePrice.toLocaleString()}`
+                            : null
+                        }
+                      />
+                      <div className="flex items-center gap-1">
+                        <BagItButton
+                          compact
+                          onClick={() => navigateToStudioProductDetails(product.id)}
+                          title="Preview the product page shoppers bag from"
+                        />
+                        {!product.deletedAt && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleProductAction('edit', product);
+                            }}
+                            title="Edit product"
+                            aria-label="Edit product"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-transparent border-0 shadow-none hover:bg-gray-100 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300 hover:text-purple-600 dark:hover:text-purple-400 transition-transform active:scale-90"
+                          >
+                            <span className="text-sm">✏️</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </ProductTile.Body>
                 </ProductTile.Root>

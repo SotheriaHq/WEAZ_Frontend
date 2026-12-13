@@ -36,6 +36,14 @@ describe('BagItButton', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('sizes to its content in compact mode and keeps the beat', () => {
+    render(<BagItButton onClick={vi.fn()} compact />);
+    const button = screen.getByRole('button', { name: BAG_IT_LABEL });
+    expect(button.className).toContain('flex-none');
+    expect(button.className).not.toContain('flex-1');
+    expect(button.className).toContain('wiez-bag-heartbeat');
+  });
+
   it('does not send a second bag request while one is in flight', () => {
     const onClick = vi.fn();
     render(<BagItButton onClick={onClick} busy />);

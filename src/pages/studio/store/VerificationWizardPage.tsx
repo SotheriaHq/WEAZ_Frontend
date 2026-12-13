@@ -11,7 +11,7 @@ import {
   useState,
 } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import MediaRenderer from '@/components/media/MediaRenderer';
@@ -347,9 +347,15 @@ function VerificationWizardContent() {
     );
   };
 
+  const refreshStatusWorkspace = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ['store', 'management', 'verification', brandId ?? 'anon'] }),
+      client.invalidateQueries({ queryKey: ['store', 'verification', 'hasDraft', brandId ?? 'anon'] }),
+    ]);
+
   const saveDraft = async (
     nextStep = stepIndex + 1,
-    options?: { redirectToCatalog?: boolean; silent?: boolean },
+    options?: { exitToStatus?: boolean; silent?: boolean },
   ) => {
     if (!brandId || saveDraftLockRef.current) return;
     const savedRevision = draftEditRevision.current;
@@ -374,8 +380,10 @@ function VerificationWizardContent() {
       if (!options?.silent) {
         toast.success('Draft saved');
       }
-      if (options?.redirectToCatalog) {
-        navigate('/studio/store');
+      if (options?.exitToStatus) {
+        await refreshStatusWorkspace();
+        if (!active.current) return;
+        navigate('/studio/verification', { replace: true, state: { from: originPath } });
       }
     } catch (error: any) {
       toast.error(
@@ -594,6 +602,8 @@ function VerificationWizardContent() {
       });
       if (!active.current) return;
       setStatus(refreshed);
+      client.setQueryData(['store', 'management', 'verification', brandId], refreshed);
+      void refreshStatusWorkspace();
       void client.invalidateQueries({ queryKey: verificationWizardKey(brandId, workspaceId) });
       if (user) {
         dispatch(
@@ -609,8 +619,9 @@ function VerificationWizardContent() {
           }),
         );
       }
+      setShowSubmitPreview(false);
       startTransition(() => {
-        navigate('/studio/verification/submitted');
+        navigate('/studio/verification/submitted', { replace: true, state: { from: originPath } });
       });
     } catch (error: any) {
       toast.error(
@@ -668,6 +679,31 @@ function VerificationWizardContent() {
     return <StudioPageSkeleton variant="form" />;
   }
 
+  if (wizardLockMessage) {
+    const lockedStatus = status?.verificationStatus;
+    if (lockedStatus === 'PENDING' || lockedStatus === 'IN_REVIEW') {
+      return <Navigate to="/studio/verification/submitted" replace state={{ from: originPath }} />;
+    }
+    if (lockedStatus === 'APPROVED' || lockedStatus === 'PHYSICAL_PENDING') {
+      return <Navigate to="/studio/verification" replace />;
+    }
+    return (
+      <section className="mx-auto max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+        <p className="text-xs font-bold uppercase tracking-widest text-amber-800 dark:text-amber-300">
+          Submission locked
+        </p>
+        <p className="mt-1.5 text-xs leading-relaxed text-amber-900 dark:text-amber-300">
+          {wizardLockMessage}
+        </p>
+        <div className="mt-3">
+          <Button size="sm" onClick={() => navigate('/studio/verification', { replace: true })}>
+            Return to status workspace
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-4 bg-surface min-h-[calc(100vh-100px)] flex flex-col">
       {/* Top Header: Single Minimal Row (Scaled down 80%) */}
@@ -679,12 +715,12 @@ function VerificationWizardContent() {
           ></div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:shrink-0">
             <button
               type="button"
               onClick={() => navigate('/studio/verification', { state: { from: originPath } })}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface-container-lowest text-on-surface-variant text-xs shadow-sm hover:bg-surface-container-low transition-all"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface-container-lowest text-on-surface-variant text-xs shadow-sm hover:bg-surface-container-low transition-all"
               aria-label="Back to verification"
             >
               ←
@@ -694,7 +730,7 @@ function VerificationWizardContent() {
               "Identity · Step 1/5 · 13%", and repeating it here cost a whole
               row on a 360px screen.
             */}
-            <div className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container-highest text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider shrink-0">
+            <div className="hidden xl:inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-surface-container-highest text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
               Step {stepIndex + 1} of {VERIFICATION_STEPS.length} — {step.title}
             </div>
@@ -704,8 +740,8 @@ function VerificationWizardContent() {
               </h1>
             </div>
           </div>
-          <div className="hidden sm:block">
-            <h1 className="text-base sm:text-lg font-bold tracking-tight text-on-surface leading-tight">Guided Seller Verification</h1>
+          <div className="hidden min-w-0 sm:block">
+            <h1 className="truncate text-base sm:text-lg font-bold tracking-tight text-on-surface leading-tight">Guided Seller Verification</h1>
             <p className="text-xs text-on-surface-variant truncate max-w-xl">
               {step.summary}. Matches official legal documents.
             </p>
@@ -736,29 +772,13 @@ function VerificationWizardContent() {
         </div>
       </div>
 
-      {wizardLockMessage ? (
-        <section className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 p-4 shadow-sm shrink-0">
-          <p className="text-xs font-bold uppercase tracking-widest text-amber-800 dark:text-amber-300">
-            Submission locked
-          </p>
-          <p className="mt-1.5 text-xs leading-relaxed text-amber-900 dark:text-amber-300">
-            {wizardLockMessage}
-          </p>
-          <div className="mt-3">
-            <Button size="sm" onClick={() => navigate('/studio/verification')}>
-              Return to status workspace
-            </Button>
-          </div>
-        </section>
-      ) : null}
-
       {/*
         Everything the owner needs to act on, on the screen where they act.
         "Continue with corrections" used to drop them into the wizard with no
         record of what was asked — that lived only on the status page they just
         left — so they were re-filing blind.
       */}
-      {!wizardLockMessage && infoRequestedItems.length > 0 ? (
+      {infoRequestedItems.length > 0 ? (
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm shrink-0 dark:border-amber-500/30 dark:bg-amber-500/10">
           <p className="text-xs font-bold uppercase tracking-widest text-amber-800 dark:text-amber-200">
             📌 ARU asked for updates
@@ -788,8 +808,7 @@ function VerificationWizardContent() {
         </section>
       ) : null}
 
-      {!wizardLockMessage &&
-      infoRequestedItems.length === 0 &&
+      {infoRequestedItems.length === 0 &&
       draftSource === 'LAST_ATTEMPT' ? (
         <section className="rounded-xl border border-outline-variant/30 bg-surface-container-low p-4 shadow-sm shrink-0">
           <p className="text-xs leading-relaxed text-on-surface-variant">
@@ -799,8 +818,7 @@ function VerificationWizardContent() {
         </section>
       ) : null}
 
-      {!wizardLockMessage ? (
-        <div className="flex flex-col lg:flex-row gap-6 w-full items-start flex-1 min-h-0">
+      <div className="flex flex-col lg:flex-row gap-6 w-full items-start flex-1 min-h-0">
           {/*
             Compact step rail, phones and tablets only. The sidebar below is the
             right shape beside the form at `lg`, but under it the same markup
@@ -892,7 +910,7 @@ function VerificationWizardContent() {
 
           {/* Right Main Form Container (Inline Scrollable, Screen height preserved) */}
           <div className="flex-1 min-w-0 max-w-4xl lg:max-h-[calc(100vh-180px)] lg:overflow-y-auto lg:pr-2 space-y-6 rounded-2xl scrollbar-thin scrollbar-thumb-outline-variant/40">
-            <div className="bg-surface-container-lowest rounded-2xl p-5 sm:p-8 border border-outline-variant/30 shadow-[0_8px_32px_rgba(0,0,0,0.03)] relative overflow-hidden flex flex-col justify-between min-h-[500px]">
+            <div className="bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border border-outline-variant/30 shadow-[0_8px_32px_rgba(0,0,0,0.03)] relative overflow-hidden flex flex-col justify-between min-h-[420px]">
               <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-tertiary to-primary opacity-80"></div>
               
               {/* Form Content */}
@@ -932,7 +950,7 @@ function VerificationWizardContent() {
                       </p>
                     </div>
 
-                    <div className="grid gap-6 sm:grid-cols-2">
+                    <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                       <PersonalIdentityCheck key={status?.brandId} brandId={status?.brandId}/>
                       <Input
                         label="Legal First Name *"
@@ -973,10 +991,11 @@ function VerificationWizardContent() {
                         onChange={(next) => setField('ownerPhoneNumber', next)}
                         defaultCountry={verificationPhoneCountry}
                         menuLayer="dropdown"
+                        labelClassName="block text-xs font-bold uppercase tracking-wider text-[color:var(--wiez-text-secondary)]"
                         helperText="Syncs with your profile; used for verification notifications."
                       />
                       <Input
-                        label="National ID (NIN) *"
+                        label="National ID (NIN)"
                         placeholder="XXX-XX-XXXX"
                         required
                         value={form.ownerNin ?? ''}
@@ -989,7 +1008,7 @@ function VerificationWizardContent() {
 
                 {/* Step 2: Business */}
                 {step.id === 'business' ? (
-                  <div className="grid gap-6 sm:grid-cols-2">
+                  <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                     <Input
                       label="CAC Number *"
                       placeholder="e.g. RC123456"
@@ -1043,7 +1062,7 @@ function VerificationWizardContent() {
 
                 {/* Step 3: Authority */}
                 {step.id === 'authority' ? (
-                  <div className="grid gap-6 sm:grid-cols-2">
+                  <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                     <Select
                       label="Authority Type *"
                       value={form.authorityType ?? 'LEGAL_OWNER'}
@@ -1118,7 +1137,7 @@ function VerificationWizardContent() {
 
                 {/* Step 4: Evidence Uploads with Drag & Drop */}
                 {step.id === 'uploads' ? (
-                  <div className="grid gap-6 sm:grid-cols-2">
+                  <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                     {DOCUMENT_UPLOADS.map((item) => {
                       const hidden =
                         item.key === 'idDocumentBackKey' &&
@@ -1384,7 +1403,7 @@ function VerificationWizardContent() {
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => void saveDraft(stepIndex + 1, { redirectToCatalog: true })}
+                    onClick={() => void saveDraft(stepIndex + 1, { exitToStatus: true })}
                     disabled={savingDraft}
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-primary hover:bg-primary/5 transition-all border border-primary/30 flex items-center gap-1.5 disabled:opacity-50"
                   >
@@ -1428,7 +1447,6 @@ function VerificationWizardContent() {
             </div>
           </div>
         </div>
-      ) : null}
 
       {/* Submission Preview Modal */}
       <Modal

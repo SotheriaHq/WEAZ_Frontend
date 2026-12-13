@@ -166,9 +166,7 @@ export default function VerificationSubmittedPage() {
         </section>
       </section>
 
-      <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-6 shadow-sm">
-        <VerificationHistoryPanel attempts={status?.attemptHistory ?? []} />
-      </div>
+      <VerificationHistoryPanel attempts={status?.attemptHistory ?? []} />
     </div>
   );
 }
