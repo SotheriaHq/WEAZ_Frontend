@@ -1,8 +1,8 @@
 import { useBrandCommerceAccess } from '@/hooks/useBrandCommerceAccess';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { creatorCategoriesOptions, creatorFiltersOptions } from '@/query/creatorMetadataQueries';
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import type { RootState } from '@/store';
@@ -23,7 +23,7 @@ import {
 import LazyEntityQrModal from '@/components/qr/LazyEntityQrModal';
 import { buildStorefrontUrl } from '@/utils/publicLinks';
 import { toInternalPath } from '@/utils/internalPath';
-import type { VerificationStatusResponse } from '@/types/verification';
+import { verificationStatusLabel } from '@/components/studio/verification/verificationShared';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import { useCachedResource } from '@/hooks/useCachedResource';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
@@ -105,11 +105,19 @@ export default function StoreManagement() {
       return current;
     },
   });
-  const { data: verification = null } = useCachedResource<VerificationStatusResponse | null>({
+  const { data: verification } = useQuery({
     queryKey: ['store', 'management', 'verification', user?.id ?? 'anon'],
-    retainPreviousData: false,
     enabled: Boolean(user?.id && status?.isStoreOpen),
-    queryFn: () => brandApi.getVerificationStatus(user!.id),
+    queryFn: ({ signal }) => brandApi.getVerificationStatus(user!.id, { signal, force: true }),
+    staleTime: 30_000,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => {
+      const current = query.state.data?.verificationStatus;
+      return current === 'PENDING' || current === 'IN_REVIEW' || current === 'PHYSICAL_PENDING'
+        ? 60_000
+        : false;
+    },
   });
   const { data: overviewBundle } = useCachedResource<{
     overview: any;
@@ -166,8 +174,8 @@ export default function StoreManagement() {
   );
 
   const brandName = useMemo(() => {
-    if (status?.profile?.name) return status.profile.name;
-    if (user?.brandFullName) return user.brandFullName;
+    if (user?.brandFullName?.trim()) return user.brandFullName.trim();
+    if (status?.profile?.name?.trim()) return status.profile.name.trim();
     return resolveAccountDisplayName(user) || 'Your Store';
   }, [
     status?.profile?.name,
@@ -177,18 +185,8 @@ export default function StoreManagement() {
     user?.username,
   ]);
 
-  const brandDescription = useMemo(() => {
-    return (
-      status?.profile?.description ||
-      status?.profile?.tagline ||
-      user?.brandDescription ||
-      'Showcase your collection, manage products, and track performance.'
-    );
-  }, [
-    status?.profile?.description,
-    status?.profile?.tagline,
-    user?.brandDescription,
-  ]);
+  const brandDescription = user?.brandDescription?.trim() || status?.profile?.description?.trim() ||
+    status?.profile?.tagline?.trim() || '';
 
   const brandLocation = useMemo(() => {
     if (user?.companyLocation) return user.companyLocation;
@@ -211,44 +209,12 @@ export default function StoreManagement() {
   );
   const returnTo = toInternalPath(routeSearchParams.get('returnTo'));
   const returnLabel = routeSearchParams.get('returnLabel') || 'Back';
-    const verificationStatus =
-    verification?.verificationStatus ??
-    user?.verificationStatus ??
-    'NOT_SUBMITTED';
-  const showVerificationPrompt =
-    verificationStatus === 'NOT_SUBMITTED' ||
-    verificationStatus === 'REJECTED' ||
-    verificationStatus === 'CANCELLED';
-  const verificationPrompt = useMemo(() => {
-    if (verificationStatus === 'REJECTED') {
-      return {
-        eyebrow: 'Verification review',
-        title: 'Your previous verification attempt needs changes.',
-        description:
-          'Open the verification workspace to review the feedback and submit a corrected attempt.',
-        primaryLabel: 'Review feedback',
-      };
-    }
-
-    if (verificationStatus === 'CANCELLED') {
-      return {
-        eyebrow: 'Verification paused',
-        title: 'Your verification request was cancelled.',
-        description:
-          'You can start a fresh attempt from the verification workspace whenever you are ready.',
-        primaryLabel: 'Restart verification',
-      };
-    }
-
-    return {
-      eyebrow: 'Verify your brand',
-      title:
-        'Your store is ready. Finish brand verification to start making sales.',
-      description:
-        'Complete verification to strengthen trust, unlock a better buyer experience, and make your store feel fully open for business.',
-      primaryLabel: 'Open verification',
-    };
-  }, [verificationStatus]);
+  const verificationStatus = verification?.verificationStatus;
+  const verificationLabel = verificationStatus === 'NOT_SUBMITTED'
+    ? 'Verify your brand'
+    : verificationStatus
+      ? `Verification · ${verificationStatusLabel(verificationStatus)}`
+      : 'View verification';
 
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat('en-NG', {
@@ -334,69 +300,66 @@ export default function StoreManagement() {
         </div>
       ) : null}
 
-      {!isEmbeddedMobile && (
-        <div className="flex items-center justify-end gap-2 pb-2">
-          <button
-            type="button"
-            onClick={handleOpenBio}
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 transition-all hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 border-0 shrink-0"
-            aria-label="View brand bio"
-            title={brandDescription || 'View brand bio'}
-          >
-            <span className="text-xs">ℹ️</span>
-          </button>
-
-          {commerce?.data?.canUpgrade && (
-            <button
-              type="button"
-              onClick={() => navigate('/settings/subscriptions')}
-              className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 active:scale-95 transition border-0 shrink-0"
-              aria-label="Upgrade store plan"
-              title="Upgrade plan"
-            >
-              <span className="text-xs">⚡</span>
-              <span>Upgrade</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowStoreQr(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 transition-all hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 border-0 shrink-0"
-            aria-label="Open storefront QR code"
-            title="Storefront QR code"
-          >
-            <span className="text-xs">🪪</span>
-          </button>
-        </div>
-      )}
-
-      {showVerificationPrompt ? (
-        <section className="rounded-2xl border-0 bg-gradient-to-r from-sky-500/15 via-purple-500/10 to-indigo-500/15 p-3 sm:p-4 backdrop-blur-md">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <AruIcon name="verification-seal" size={16} active={false} />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-                  {verificationPrompt.eyebrow}
-                </span>
-              </div>
-              <p className="mt-0.5 break-words text-xs font-semibold text-theme sm:text-sm line-clamp-1">
-                {verificationPrompt.title}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2">
+        {!isEmbeddedMobile && (
+          <>
+            <h1 className="min-w-0 break-words text-base font-bold leading-tight text-theme">
+              {brandName}
+            </h1>
+            {brandDescription && (
+              <p tabIndex={0} aria-label="Brand bio" className="hidden max-h-8 min-w-0 flex-1 overflow-y-auto break-words text-xs leading-4 text-theme-secondary lg:block">
+                {brandDescription}
               </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
+            )}
+          </>
+        )}
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+          <Link
+            to="/studio/verification"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-purple-700 hover:underline dark:text-purple-300"
+          >
+            <AruIcon name="verification-seal" size={16} active={verificationStatus === 'APPROVED'} />
+            {verificationLabel}
+          </Link>
+          {!isEmbeddedMobile && (
+            <>
+              {brandDescription && (
+                <button
+                  type="button"
+                  onClick={handleOpenBio}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-xs dark:bg-white/[0.06] lg:hidden"
+                  aria-label="View brand bio"
+                  title={brandDescription}
+                >
+                  ℹ️
+                </button>
+              )}
+              {commerce?.data?.canUpgrade && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/settings/subscriptions')}
+                  className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 active:scale-95 transition border-0 shrink-0"
+                  aria-label="Upgrade store plan"
+                  title="Upgrade plan"
+                >
+                  <span className="text-xs">⚡</span>
+                  <span>Upgrade</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => navigate('/studio/verification')}
-                className="inline-flex min-h-8 items-center justify-center rounded-xl bg-purple-600 px-3.5 py-1.5 text-xs font-bold text-white border-0 transition hover:bg-purple-500 active:scale-95"
+                onClick={() => setShowStoreQr(true)}
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 transition-all hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 border-0 shrink-0"
+                aria-label="Open storefront QR code"
+                title="Storefront QR code"
               >
-                Verify ›
+                <span className="text-xs">🪪</span>
               </button>
-            </div>
-          </div>
-        </section>
-      ) : null}
+            </>
+          )}
+        </div>
+      </header>
 
       <StoreProductsPanel
         key={user?.id}

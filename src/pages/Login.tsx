@@ -410,8 +410,9 @@ const LoginPage = () => {
       if (options.methods.google || options.methods.passwordSetupAvailable) {
         setDirectLoginCode('');
         setShowDirectLoginCode(false);
-        setLoginStep('code-login');
-        void sendDirectLoginCode(normalizedEmail, options.requestId);
+        if (await sendDirectLoginCode(normalizedEmail, options.requestId)) {
+          setLoginStep('code-login');
+        }
         return;
       }
 
@@ -475,19 +476,21 @@ const LoginPage = () => {
     toast.error(err.message || 'Google sign-in could not be completed.');
   };
 
-  const startCodeLogin = () => {
+  const startCodeLogin = async () => {
     setFlowError('');
     setDirectLoginCode('');
     setShowDirectLoginCode(false);
-    setLoginStep('code-login');
-    void sendDirectLoginCode((watchEmail ?? '').trim(), loginOptions?.requestId);
+    if (await sendDirectLoginCode((watchEmail ?? '').trim(), loginOptions?.requestId)) {
+      setLoginStep('code-login');
+    }
   };
 
-  const sendDirectLoginCode = async (email: string, requestId?: string) => {
-    if (resendCooldownUntil !== null && Date.now() < resendCooldownUntil) return;
+  const sendDirectLoginCode = async (email: string, requestId?: string): Promise<boolean> => {
+    if (resendCooldownUntil !== null && Date.now() < resendCooldownUntil) return false;
     setDirectLoginSendLoading(true);
     try {
       await AuthApi.requestEmailLoginCode({ email, purpose: 'DIRECT_LOGIN', requestId });
+      return true;
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 429) {
         const rawRetryAfter = error.response.headers?.['retry-after'];
@@ -496,8 +499,10 @@ const LoginPage = () => {
         setResendCooldownUntil(Date.now() + cooldown * 1000);
         setResendCooldownSeconds(cooldown);
         setFlowError(`Too many resend attempts. Please wait ${cooldown}s before trying again.`);
+      } else {
+        setFlowError(getAuthFlowErrorMessage(error, 'We could not send a sign-in code. Try again.'));
       }
-      // Otherwise silently fail — user can resend manually
+      return false;
     } finally {
       setDirectLoginSendLoading(false);
     }
@@ -912,7 +917,7 @@ const LoginPage = () => {
             <div className="auth-glass-panel rounded-2xl p-8 sm:p-10 w-full">
               <div className="text-center mb-8">
                 <h1 className="text-3xl font-serif font-bold text-[var(--text-primary)] dark:text-white mb-2">Welcome Back</h1>
-                <p className="text-[var(--text-secondary)] dark:text-gray-400 text-sm">Enter your details to access your personal wardrobe.</p>
+                <p className="text-[var(--text-secondary)] dark:text-gray-400 text-sm">Use the email you signed up with.</p>
               </div>
 
               <form
@@ -1081,7 +1086,7 @@ const LoginPage = () => {
                       </button>
                     </div>
                     <p className="text-xs auth-muted ml-1">
-                      If this email can use a sign-in code, we&apos;ve sent one.{' '}
+                      If there’s an account for this email, we’ll send a sign-in code.{' '}
                       {resendCooldownSeconds > 0 ? (
                         <span className="auth-muted">Please wait {resendCooldownSeconds}s...</span>
                       ) : (
@@ -1310,7 +1315,7 @@ const LoginPage = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={startCodeLogin}
+                      onClick={() => void startCodeLogin()}
                       disabled={directLoginSendLoading}
                       className="auth-quiet-btn text-xs font-medium disabled:opacity-60"
                       data-testid="login-use-code"

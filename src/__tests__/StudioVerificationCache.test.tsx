@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider, dehydrate } from '@tanstack/react-que
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import VerificationSubmittedPage from '@/pages/studio/store/VerificationSubmittedPage';
+import StoreVerificationPage from '@/pages/studio/store/StoreVerificationPage';
 import VerificationWizardPage from '@/pages/studio/store/VerificationWizardPage';
 import { useVerificationWizardResource, verificationWizardKey } from '@/hooks/useVerificationWizardResource';
 import { shouldDehydrateWiezQuery } from '@/query/queryPersistor';
@@ -13,6 +15,8 @@ const dispatch = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => ({ status: vi.fn(), draft: vi.fn(), letter: vi.fn(), signed: vi.fn(), save: vi.fn() }));
 vi.mock('react-redux', () => ({ useSelector: (select: (s: unknown) => unknown) => select({ user: { profile: { id: state.actorId, activeBrandId: state.brandId, brandCountry: 'Nigeria', phoneNumber: state.phoneNumber } } }), useDispatch: () => dispatch }));
 vi.mock('@/api/BrandApi', () => ({ brandApi: { getVerificationStatus: api.status, getVerificationDraft: api.draft, getVerificationLetter: api.letter, getSignedS3KeyUrl: api.signed, saveVerificationDraft: api.save } }));
+vi.mock('@/components/studio/verification/PersonalIdentityCheck', () => ({ default: () => null }));
+vi.mock('@/components/studio/verification/VisitSchedulePanel', () => ({ default: () => null }));
 let client: QueryClient;
 const status = () => ({ brandId: state.brandId, verificationStatus: 'NOT_SUBMITTED', canSubmit: true, cooldownRemainingDays: 0, rejectionReasons: [], infoRequestedItems: [], badgeState: { isVerifiedBrand: false, verificationBadgeVisible: false, verifiedExplanationUrl: null } });
 const Wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
@@ -98,12 +102,67 @@ describe('Studio verification cache', () => {
     await screen.findByDisplayValue('Newer saved draft');
   });
 
-  it('paints the cached wizard on re-entry without duplicating three fresh requests', async () => {
+  it('paints the saved draft and refreshes verification on re-entry', async () => {
     render(<VerificationWizardPage />, { wrapper: Wrapper }); await screen.findByDisplayValue('Ada');
     cleanup(); render(<VerificationWizardPage />, { wrapper: Wrapper });
     expect(screen.getByDisplayValue('Ada')).toBeTruthy();
-    expect(api.status).toHaveBeenCalledTimes(1); expect(api.draft).toHaveBeenCalledTimes(1); expect(api.letter).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(api.status).toHaveBeenCalledTimes(2));
   });
+  it('reopens a cached pending application after the reviewer requests changes', async () => {
+    const pending = { ...status(), verificationStatus: 'PENDING', canSubmit: false };
+    client.setQueryData(verificationWizardKey(state.actorId, state.brandId), {
+      status: pending, draft: { source: 'DRAFT', draftData: { ownerLegalFirstName: 'Ada' } },
+      letter: { version: 1, title: 'Letter', body: 'Declaration' },
+    });
+    api.status.mockResolvedValue({ ...pending, verificationStatus: 'ADDITIONAL_INFO_REQUESTED',
+      infoRequestMessage: 'Correct the registered business number',
+      infoRequestedItems: [{ field: 'cacNumber', label: 'CAC number', message: 'Use the registered number' }] });
+    render(<VerificationWizardPage />, { wrapper: Wrapper });
+    await screen.findByText('Correct the registered business number');
+    expect(screen.getByDisplayValue('Ada')).toBeTruthy();
+  });
+
+  it('opens the correction form with reviewer feedback from a cached pending workspace', async () => {
+    const pending = { ...status(), verificationStatus: 'PENDING', canSubmit: false,
+      verificationAttemptNumber: 1, cooldownRemainingDays: 0, attemptHistory: [] };
+    client.setQueryData(['store', 'management', 'verification', state.actorId], pending);
+    api.status.mockResolvedValue({ ...pending, verificationStatus: 'ADDITIONAL_INFO_REQUESTED',
+      infoRequestMessage: 'Correct the registered business number',
+      infoRequestedItems: [{ field: 'cacNumber', label: 'CAC number', message: 'Use the registered number' }] });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/studio/verification']}>
+          <Routes>
+            <Route path="/studio/verification" element={<StoreVerificationPage />} />
+            <Route path="/studio/verification/apply" element={<VerificationWizardPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Correct the registered business number');
+    const buttons = screen.getAllByRole('button').filter(button => /requested updates|requested information|changes/i.test(button.textContent ?? ''));
+    expect(buttons.length).toBeGreaterThan(0);
+    fireEvent.click(buttons[0]);
+    await screen.findByDisplayValue('Ada');
+    expect(screen.getByText('Correct the registered business number')).toBeTruthy();
+  });
+
+  it('leaves the submitted confirmation when the reviewer now requires corrections', async () => {
+    api.status.mockResolvedValue({ ...status(), verificationStatus: 'ADDITIONAL_INFO_REQUESTED' });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/studio/verification/submitted']}>
+          <Routes>
+            <Route path="/studio/verification/submitted" element={<VerificationSubmittedPage />} />
+            <Route path="/studio/verification" element={<p>Current verification workspace</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Current verification workspace');
+    expect(api.status).toHaveBeenCalledWith('actor-a', { force: true });
+  });
+
   it('keeps unsaved wizard input when background reads finish', async () => {
     render(<VerificationWizardPage />, { wrapper: Wrapper }); const firstName = await screen.findByDisplayValue('Ada');
     fireEvent.change(firstName, { target: { value: 'Ada edited' } });

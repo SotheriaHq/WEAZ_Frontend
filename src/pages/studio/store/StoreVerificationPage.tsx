@@ -2,7 +2,7 @@ import PersonalIdentityCheck from '@/components/studio/verification/PersonalIden
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useCachedResource } from '@/hooks/useCachedResource';
 import Button from '@/components/ui/Button';
@@ -83,12 +83,19 @@ export default function StoreVerificationPage() {
     () => ['store', 'management', 'verification', brandId ?? 'anon'] as const,
     [brandId],
   );
-  const statusResource = useCachedResource<VerificationStatusResponse | null>({
+  const statusQuery = useQuery<VerificationStatusResponse | null>({
     queryKey: verificationKey,
-    retainPreviousData: false,
     enabled: Boolean(brandId),
-    queryFn: () => brandApi.getVerificationStatus(brandId!),
+    queryFn: ({ signal }) => brandApi.getVerificationStatus(brandId!, { force: true, signal }),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
   });
+  const statusResource = { ...statusQuery, loading: statusQuery.isLoading };
+  useEffect(() => {
+    if (brandId) void statusQuery.refetch();
+  }, [brandId, location.key, statusQuery.refetch]);
   const draftResource = useCachedResource<boolean>({
     queryKey: ['store', 'verification', 'hasDraft', brandId ?? 'anon'],
     retainPreviousData: false,
@@ -502,6 +509,11 @@ export default function StoreVerificationPage() {
           <p className="text-xs font-bold uppercase tracking-widest text-amber-800 dark:text-amber-300">
             More Information Requested
           </p>
+          {status.infoRequestedAt ? (
+            <p className="mt-2 text-xs text-amber-900 dark:text-amber-300">
+              Requested {new Date(status.infoRequestedAt).toLocaleString()}
+            </p>
+          ) : null}
           {status.infoRequestMessage ? (
             <p className="mt-2 text-xs leading-relaxed text-amber-900 dark:text-amber-300">
               {status.infoRequestMessage}
@@ -531,7 +543,7 @@ export default function StoreVerificationPage() {
                 })
               }
             >
-              Continue with corrections
+              Make requested changes
             </Button>
           </div>
         </section>

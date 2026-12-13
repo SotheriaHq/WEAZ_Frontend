@@ -15,7 +15,8 @@ export function useVerificationWizardResource(actorId?: string, workspaceId?: st
   return useQuery<VerificationWizardResource, Error, VerificationWizardResource | undefined>({
     queryKey: verificationWizardKey(actorId, workspaceId),
     enabled: Boolean(actorId),
-    refetchOnMount: true,
+    staleTime: 0,
+    refetchOnMount: 'always',
     select: (data) => !workspaceId || data.status.brandId === workspaceId ? data : undefined,
     queryFn: async ({ signal }) => {
       const [status, draft, letter] = await Promise.all([
