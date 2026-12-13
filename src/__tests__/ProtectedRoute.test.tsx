@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequireAuthenticated } from '@/components/ProtectedRoute';
 import userReducer from '@/features/userSlice';
@@ -138,5 +138,42 @@ describe('RequireAuthenticated', () => {
     renderProtectedPage(baseUser);
 
     expect(screen.getByText('Private profile content')).toBeInTheDocument();
+  });
+
+  it('never shows protected content when a signed-out user goes back from login', async () => {
+    const BackFromLogin = () => {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(-1)}>
+          Back
+        </button>
+      );
+    };
+    const store = createStore(null);
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/', '/profile', '/login']} initialIndex={2}>
+          <Routes>
+            <Route path="/" element={<div>Runway page</div>} />
+            <Route
+              path="/profile"
+              element={
+                <RequireAuthenticated>
+                  <div>Private profile content</div>
+                </RequireAuthenticated>
+              }
+            />
+            <Route path="/login" element={<BackFromLogin />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Private profile content')).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
@@ -41,7 +41,7 @@ export default function VerificationSubmittedPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const data = await brandApi.getVerificationStatus(brandId);
+        const data = await brandApi.getVerificationStatus(brandId, { force: true });
         if (!active) return;
         setStatus(data);
       } catch (error: any) {
@@ -59,10 +59,14 @@ export default function VerificationSubmittedPage() {
     return () => {
       active = false;
     };
-  }, [brandId]);
+  }, [brandId, location.key]);
 
   if (loading) {
     return <StudioPageSkeleton variant="detail" />;
+  }
+
+  if (status?.verificationStatus === 'ADDITIONAL_INFO_REQUESTED') {
+    return <Navigate to="/studio/verification" replace />;
   }
 
   return (

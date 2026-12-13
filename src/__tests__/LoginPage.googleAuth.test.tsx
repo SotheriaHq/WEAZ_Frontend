@@ -197,8 +197,18 @@ describe('LoginPage Google progressive auth', () => {
       );
     });
     expect(screen.getByPlaceholderText(/enter your code/i)).toBeInTheDocument();
-    expect(screen.getByText(/if this email can use a sign-in code, we've sent one/i)).toBeInTheDocument();
+    expect(screen.getByText(/if there’s an account for this email, we’ll send a sign-in code/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create a password with email code/i })).toBeInTheDocument();
+  });
+
+  it('keeps the password step available when the code request fails', async () => {
+    await enterEmailAndContinue({ password: true, google: true, passwordSetupAvailable: false });
+    requestEmailLoginCode.mockRejectedValueOnce(new Error('Email unavailable'));
+    fireEvent.click(screen.getByRole('button', { name: /email me a sign-in code instead/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /email me a sign-in code instead/i })).toBeEnabled());
+    expect(requestEmailLoginCode).toHaveBeenCalled();
+    expect(screen.queryByPlaceholderText(/enter your code/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/we’ll send a sign-in code/i)).not.toBeInTheDocument();
   });
 
   it('renders Google and password setup choices for Google-only accounts', async () => {

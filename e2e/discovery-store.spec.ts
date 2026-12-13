@@ -83,6 +83,12 @@ for (const width of [320, 390, 820, 1440])
       let statusResolved = false;
       let productsBeforeStatus = false;
       let productRequests = 0;
+      const verification = ({
+        320: ["NOT_SUBMITTED", "Verify your brand"],
+        390: ["PENDING", "Verification · Pending review"],
+        820: ["IN_REVIEW", "Verification · In review"],
+        1440: ["APPROVED", "Verification · Approved"],
+      } as Record<number, [string, string]>)[width];
       let verificationResolved = false;
       await page.route("**/*", async (route) => {
         const url = new URL(route.request().url());
@@ -96,6 +102,7 @@ for (const width of [320, 390, 820, 1440])
           await new Promise((resolve) => setTimeout(resolve, 300));
           statusResolved = true;
           data = {
+            isSetupComplete: true,
             isStoreOpen: true,
             brandId: "00000000-0000-4000-8000-000000000002",
             profile: {
@@ -132,7 +139,7 @@ for (const width of [320, 390, 820, 1440])
           await new Promise((resolve) => setTimeout(resolve, 800));
           verificationResolved = true;
           data = {
-            verificationStatus: "APPROVED",
+            verificationStatus: verification[0],
             badgeState: { verificationBadgeVisible: true },
           };
         }
@@ -147,16 +154,29 @@ for (const width of [320, 390, 820, 1440])
       await page.goto(
         "/e2e/fixtures/store-layout.html" + (embedded ? "?embedded=1" : ""),
       );
-      await expect(
-        page.getByRole("heading", { name: "Nuel's Cotour", exact: true }),
-      ).toBeVisible({ timeout: 30000 });
+      const heading = page.getByRole("heading", { name: "Nuel's Cotour", exact: true });
+      const header = page.locator("main header").first();
+      if (!embedded) await expect(heading).toBeVisible({ timeout: 30_000 });
+      const statusLink = page.getByRole("link", { name: verification[1], exact: true });
+      await expect(statusLink).toHaveAttribute("href", "/studio/verification");
+      await expect(statusLink).toBeVisible();
+      if (!embedded && width >= 820) {
+        await expect(header.getByLabel("Brand bio", { exact: true })).toBeVisible();
+        const headerHeightRem = await header.evaluate(node => node.getBoundingClientRect().height / parseFloat(getComputedStyle(document.documentElement).fontSize));
+        expect(headerHeightRem).toBeLessThanOrEqual(2.51);
+      } else if (!embedded) {
+        await header.getByRole("button", { name: "View brand bio" }).click();
+        await expect(page.getByText("About The Brand", { exact: true })).toBeVisible();
+        await page.getByRole("button", { name: "Done", exact: true }).click();
+      } else {
+        await expect(heading).toHaveCount(0);
+      }
       await expect(
         page.getByText("Everyday Adire", { exact: true }),
       ).toBeVisible({ timeout: 10000 });
       await expect.poll(() => verificationResolved).toBe(true);
       expect(pageErrors).toEqual([]);
-      const geometry = await page
-        .getByRole("heading", { name: "Nuel's Cotour", exact: true })
+      const geometry = await header
         .evaluate((node) => ({
           width: node.getBoundingClientRect().width,
           documentWidth: node.ownerDocument.documentElement.scrollWidth,
@@ -189,7 +209,7 @@ for (const width of [320, 390, 820, 1440])
       expect(productsBeforeStatus).toBe(true);
       expect(productRequests).toBe(1);
       await expect(
-        page.getByRole("button", { name: "Upgrade", exact: true }),
+        page.getByRole("button", { name: "Upgrade store plan", exact: true }),
       ).toHaveCount(embedded ? 0 : 1);
       if (width === 390 && !embedded)
         await page.screenshot({

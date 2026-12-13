@@ -8,9 +8,9 @@ import { AuthGateFallback } from '@/components/AuthGateFallback';
 
 const GuestRoute: React.FC = () => {
   const { profile: user } = useSelector((state: RootState) => state.user);
-  const { loading } = useAuth();
+  const { loading, restoring } = useAuth();
 
-  if (loading) {
+  if (loading || restoring) {
     return <AuthGateFallback fullScreen />;
   }
 

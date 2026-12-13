@@ -679,6 +679,8 @@ function VerificationWizardContent() {
     return <StudioPageSkeleton variant="form" />;
   }
 
+  if (wizardLockMessage && resource.isFetching) return <StudioPageSkeleton variant="form" />;
+
   if (wizardLockMessage) {
     const lockedStatus = status?.verificationStatus;
     if (lockedStatus === 'PENDING' || lockedStatus === 'IN_REVIEW') {
