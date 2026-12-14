@@ -1,3 +1,4 @@
+import { loadSearchPage } from '@/lib/preloadSearch';
 import { InvitedIdentityCheck } from './components/studio/verification/PersonalIdentityCheck';
 import { LegacyStudioBillingRedirect } from './pages/settings/LegacyStudioBillingRedirect';
 import { SubscriptionNotice } from '@/components/custom-orders/SubscriptionNotice';
@@ -75,7 +76,7 @@ const GlobalModalRouter = lazy(() =>
 const loadMarketHome = () => import('./pages/MarketComposedPage');
 const MarketHome = lazy(loadMarketHome);
 const MarketSectionPage = lazy(() => import('./pages/MarketSectionComposedPage'));
-const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage'));
+const SearchResultsPage = lazy(loadSearchPage);
 const Profile = lazy(() => import('./pages/catalog/Catalog'));
 const CreateDesignPage = lazy(() => import('./pages/catalog/CreateDesign'));
 const DesignDetailsPage = lazy(() => import('./pages/catalog/DesignDetailsPage'));
@@ -1031,7 +1032,7 @@ const HotRouteChunkPrefetch: React.FC = () => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType ?? '')) return;
     const routes = [
-      () => import('./pages/SearchResultsPage'),
+      loadSearchPage,
       loadMarketHome,
       () => import('./pages/catalog/Catalog'),
     ];

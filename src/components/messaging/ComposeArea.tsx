@@ -1,14 +1,10 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { messagingApi } from '@/api/MessagingApi';
+import { getApiSessionScope } from '@/api/httpClient';
+import { uploadPendingAttachment, type PendingAttachment } from './pendingAttachments';
 import MediaRenderer from '@/components/media/MediaRenderer';
+import ImageLightbox from '@/components/catalog/ImageLightbox';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
-
-interface PendingFile {
-  fileId: string;
-  fileName: string;
-  previewUrl: string | null;
-}
 
 export interface ReplyTo {
   id: string;
@@ -17,7 +13,7 @@ export interface ReplyTo {
 }
 
 interface ComposeAreaProps {
-  onSend: (bodyText: string, attachmentFileIds: string[], replyToMessageId?: string) => Promise<void>;
+  onSend: (bodyText: string, attachments: PendingAttachment[], replyToMessageId?: string) => Promise<void>;
   disabled?: boolean;
   placeholder?: string;
   maxLength?: number;
@@ -42,11 +38,12 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
   onClearContext,
 }) => {
   const [text, setText] = useState('');
-  const [files, setFiles] = useState<PendingFile[]>([]);
-  const [uploading, setUploading] = useState(false);
+  const [files, setFiles] = useState<PendingAttachment[]>([]);
+  const sendLockRef = useRef(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const filesRef = useRef<PendingFile[]>([]);
+  const filesRef = useRef<PendingAttachment[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiPopoverRef = useRef<HTMLDivElement | null>(null);
   const emojiHostRef = useRef<HTMLDivElement | null>(null);
@@ -84,7 +81,7 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [text]);
 
-  const canSend = !disabled && !sending && !uploading && (text.trim().length > 0 || files.length > 0);
+  const canSend = !disabled && !sending && (text.trim().length > 0 || files.length > 0);
 
   const handlePickFiles = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
@@ -97,38 +94,27 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
       return;
     }
 
-    setUploading(true);
-    try {
-      const uploaded = (await Promise.all(
-        selectedFiles.map(async (file) => {
-          const res = await messagingApi.uploadMessageAttachment(file);
-          if (!res?.id) {
-            throw new Error('Attachment upload completed without a file ID');
-          }
-
-          const preview = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
-          return {
-            fileId: res.id,
-            fileName: res.originalName || res.fileName || file.name,
-            previewUrl: preview,
-          } satisfies PendingFile;
-        }),
-      ));
-      setFiles(prev => [...prev, ...uploaded]);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Upload failed');
-    } finally {
-      setUploading(false);
-      e.target.value = '';
-    }
+    const selected = selectedFiles.map((file) => ({
+      localId: crypto.randomUUID(),
+      fileName: file.name,
+      previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+      file,
+      fileId: null,
+      sessionScope: getApiSessionScope(),
+      task: null,
+    } satisfies PendingAttachment));
+    filesRef.current = [...filesRef.current, ...selected];
+    setFiles(filesRef.current);
+    selected.forEach((entry) => { void uploadPendingAttachment(entry).catch(() => undefined); });
+    e.target.value = '';
   }, []);
 
-  const removeFile = useCallback((fileId: string) => {
-    setFiles(prev => {
-      const target = prev.find(f => f.fileId === fileId);
-      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter(f => f.fileId !== fileId);
-    });
+  const removeFile = useCallback((localId: string) => {
+    const target = filesRef.current.find(f => f.localId === localId);
+    if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+    filesRef.current = filesRef.current.filter(f => f.localId !== localId);
+    setFiles(filesRef.current);
+    setPreviewIndex(null);
   }, []);
 
   const appendText = useCallback((chunk: string) => {
@@ -182,23 +168,24 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
   }, [appendText, showEmojiPicker]);
 
   const handleSend = useCallback(async () => {
-    if (!canSend) return;
+    if (!canSend || sendLockRef.current) return;
+    sendLockRef.current = true;
     const body = text.trim();
-    const attIds = files.map((f) => f.fileId).filter(Boolean);
     const sentFiles = files;
 
     setText('');
+    filesRef.current = [];
     setFiles([]);
+    setPreviewIndex(null);
     onCancelReply?.();
     textareaRef.current?.focus();
 
     setSending(true);
+    requestAnimationFrame(() => { sendLockRef.current = false; setSending(false); });
     try {
-      await onSend(body, attIds, replyTo?.id);
+      await onSend(body, sentFiles, replyTo?.id);
     } finally {
-      for (const f of sentFiles) {
-        if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
-      }
+      sendLockRef.current = false;
       setSending(false);
     }
   }, [canSend, text, files, onSend, replyTo, onCancelReply]);
@@ -261,26 +248,34 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
           </button>
         </div>
       )}
-      {/* Pending attachments */}
+      {previewIndex !== null && <ImageLightbox
+        images={files.filter(entry => entry.previewUrl).map(entry => ({ id: `img-${entry.localId}`, url: entry.previewUrl! }))}
+        currentIndex={previewIndex} productName="Message photo" onClose={() => setPreviewIndex(null)}
+        onPrevious={() => setPreviewIndex(index => Math.max(0, (index ?? 0) - 1))}
+        onNext={() => setPreviewIndex(index => Math.min(files.filter(entry => entry.previewUrl).length - 1, (index ?? 0) + 1))}
+        onSelectIndex={setPreviewIndex}
+      />}
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-2">
           {files.map(f => (
-            <div key={f.fileId} className="flex items-center gap-1.5 rounded-lg bg-gray-100 dark:bg-white/[0.08] px-2.5 py-1.5 text-xs">
+            <div key={f.localId} className="flex items-center gap-1.5 rounded-lg bg-gray-100 dark:bg-white/[0.08] px-2.5 py-1.5 text-xs">
               {f.previewUrl ? (
+                <button type="button" aria-label={`Preview ${f.fileName}`} onClick={() => setPreviewIndex(files.filter(entry => entry.previewUrl).indexOf(f))}>
                 <MediaRenderer
                   kind="image"
                   src={f.previewUrl}
                   alt=""
                   fit="cover"
-                  className="h-6 w-6 rounded"
+                  className="h-10 w-10 rounded"
                 />
+                </button>
               ) : (
                 <span>📎</span>
               )}
               <span className="truncate max-w-[100px]">{f.fileName}</span>
               <button
                 type="button"
-                onClick={() => removeFile(f.fileId)}
+                onClick={() => removeFile(f.localId)}
                 className="ml-1 text-gray-400 hover:text-red-500 transition-colors"
                 aria-label={`Remove ${f.fileName}`}
               >
@@ -318,9 +313,9 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
             accept={ACCEPTED_TYPES}
             className="hidden"
             onChange={handlePickFiles}
-            disabled={disabled || uploading || sending}
+            disabled={disabled || sending}
           />
-          <span className="text-lg">{uploading ? '⏳' : '📎'}</span>
+          <span className="text-lg">📎</span>
         </label>
 
         {/* Textarea */}

@@ -1,3 +1,4 @@
+import { preloadSearchPage } from '@/lib/preloadSearch';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useSelector, useDispatch } from 'react-redux';
@@ -479,6 +480,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)] sm:hidden"
               aria-label="Open search"
               onClick={() => navigate('/search')}
+              onPointerDown={preloadSearchPage}
+              onPointerEnter={preloadSearchPage}
+              onFocus={preloadSearchPage}
             >
               <span aria-hidden="true" className="inline-flex items-center text-theme-secondary">
                 <AruIconGlyph def={searchIconDef} size={19} />

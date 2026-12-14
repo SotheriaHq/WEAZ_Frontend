@@ -176,7 +176,7 @@ const SearchResultsPage: React.FC = () => {
       : results?.counts[activeType] || 0;
 
   return (
-    <div className="min-h-screen bg-[var(--wiez-surface-subtle,#f7f3ea)] px-4 pb-20 pt-24 dark:bg-[var(--wiez-surface-canvas,#080808)] sm:px-6 lg:px-10">
+    <div className="aru-search-entry min-h-[calc(100dvh-4rem)] bg-[var(--wiez-surface-subtle,#f7f3ea)] px-4 pb-6 pt-4 dark:bg-[var(--wiez-surface-canvas,#080808)] sm:px-6 lg:px-10">
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="rounded-[2rem] border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/80 p-5 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-white/5 sm:p-6">
           <div className="space-y-4">

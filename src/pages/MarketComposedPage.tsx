@@ -1,3 +1,4 @@
+import { preloadSearchPage } from '@/lib/preloadSearch';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
@@ -132,6 +133,9 @@ function MarketComposedHome({
             <button
               type="button"
               onClick={openMarketSearch}
+              onPointerDown={preloadSearchPage}
+              onPointerEnter={preloadSearchPage}
+              onFocus={preloadSearchPage}
               className="wiez-lg-surface wiez-lg-subtle wiez-lg-interactive inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
               aria-label="Search the Market"
             >

@@ -1,4 +1,6 @@
+import ImageLightbox from '@/components/catalog/ImageLightbox';
 import React, { memo, useRef, useState } from 'react';
+import { DoubleTick, SingleTick } from '@/components/messaging/ReceiptTicks';
 import type { ThreadMessage } from '@/api/MessagingApi';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import ImageWithFallback from '@/components/ImageWithFallback';
@@ -48,19 +50,6 @@ const senderName = (msg: ThreadMessage) =>
 const isFileId = (value?: string | null) =>
   Boolean(value && !/^https?:/i.test(value) && /^[0-9a-f-]{30,}$/i.test(value));
 
-const SingleTick: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="0 0 16 12" fill="none" className={className} width="16" height="12">
-    <path d="M1.5 6.5L5.5 10.5L14.5 1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
-const DoubleTick: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="0 0 22 12" fill="none" className={className} width="20" height="12">
-    <path d="M1.5 6.5L5.5 10.5L14.5 1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M7.5 6.5L11.5 10.5L20.5 1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
 const SWIPE_THRESHOLD = 52; // px required to trigger reply
 
 const MessageBubble: React.FC<MessageBubbleProps> = memo(({ message, isOwn, showModerated = false, onRetry, onDiscard, onReply, onOpenDesignContext, onOpenProductContext }) => {
@@ -68,6 +57,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(({ message, isOwn, show
   const isHidden = message.visibilityState === 'HIDDEN';
   const isRedacted = message.visibilityState === 'REDACTED';
 
+  const [imageIndex, setImageIndex] = useState<number | null>(null);
+  const images = message.attachments?.filter(entry => entry.kind === 'IMAGE').map(entry => ({ id: entry.file.id || `img-${entry.id}`, url: entry.file.s3Url })) ?? [];
   const startXRef = useRef<number | null>(null);
   const [swipeDelta, setSwipeDelta] = useState(0);
   const [swiping, setSwiping] = useState(false);
@@ -193,6 +184,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(({ message, isOwn, show
   const replyIconOpacity = Math.min(swipeDelta / SWIPE_THRESHOLD, 1);
 
   return (
+    <>
     <div
       className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-1.5 group relative select-none ${isModerated && showModerated ? 'opacity-60' : ''}`}
       onPointerDown={handlePointerDown}
@@ -328,11 +320,11 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(({ message, isOwn, show
                   {message.attachments.map((att) => {
                     const isImage = att.kind === 'IMAGE';
                     return isImage ? (
-                      <a
+                      <button
+                        type="button"
                         key={att.id}
-                        href={att.file.s3Url}
-                        target="_blank"
-                        rel="noreferrer"
+                        aria-label="Open photo"
+                        onClick={() => setImageIndex(message.attachments.filter(entry => entry.kind === 'IMAGE').findIndex(entry => entry.id === att.id))}
                         className="block rounded-lg overflow-hidden max-w-[200px]"
                       >
                         <MediaRenderer
@@ -344,7 +336,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(({ message, isOwn, show
                           maxHeightClassName=""
                           loading="eager"
                         />
-                      </a>
+                      </button>
                     ) : (
                       <a
                         key={att.id}
@@ -371,6 +363,18 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(({ message, isOwn, show
         </div>
       </div>
     </div>
+    {imageIndex !== null && (
+      <ImageLightbox
+        images={images}
+        currentIndex={imageIndex}
+        productName="Message photo"
+        onClose={() => setImageIndex(null)}
+        onPrevious={() => setImageIndex(index => Math.max(0, (index ?? 0) - 1))}
+        onNext={() => setImageIndex(index => Math.min(images.length - 1, (index ?? 0) + 1))}
+        onSelectIndex={setImageIndex}
+      />
+    )}
+    </>
   );
 });
 

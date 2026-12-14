@@ -1,3 +1,4 @@
+import { preloadSearchPage } from '@/lib/preloadSearch';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -113,6 +114,9 @@ const RunwayStageChrome: React.FC = () => {
       <button
         type="button"
         onClick={() => navigate('/search')}
+        onPointerDown={preloadSearchPage}
+        onPointerEnter={preloadSearchPage}
+        onFocus={preloadSearchPage}
         className={liquidGlassClasses({
           intensity: 'subtle',
           tone: 'stage',
