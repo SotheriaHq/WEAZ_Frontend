@@ -1,5 +1,5 @@
 import PersonalIdentityCheck from '@/components/studio/verification/PersonalIdentityCheck';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,10 +14,10 @@ import { getVerificationCallToAction, verificationStatusLabel } from '@/componen
 import { AruIcon } from '@/components/icons/AruIcon';
 import type { VerificationInfoItem, VerificationStatusResponse } from '@/types/verification';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
-import VisitSchedulePanel, {
+import VisitScheduleModal, {
   BRAND_VISIT_QUERY_KEY,
-  VISIT_PANEL_ID,
-} from '@/components/studio/verification/VisitSchedulePanel';
+  VisitStepTrigger,
+} from '@/components/studio/verification/VisitScheduleModal';
 import { physicalVerificationApi, type BrandVisitView } from '@/api/PhysicalVerificationApi';
 import { formatWindow } from '@/components/verification/visitPresentation';
 import { showNotice } from '@/components/ui/NoticeModal';
@@ -172,19 +172,13 @@ export default function StoreVerificationPage() {
     enabled: physicalPending,
   });
   const visit = physicalPending ? (visitResource.data ?? null) : null;
-  const [visitSignal, setVisitSignal] = useState(0);
-  const scrolledForOffer = useRef<string | null>(null);
-  useEffect(() => {
-    if (!visit?.canRespond) return;
-    const marker = visit.offerVersion ?? visit.id;
-    if (scrolledForOffer.current === marker) return;
-    scrolledForOffer.current = marker;
-    window.requestAnimationFrame(() => {
-      document
-        .getElementById(VISIT_PANEL_ID)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }, [visit]);
+  const [visitOpen, setVisitOpen] = useState(false);
+  const refetchVisit = visitResource.refetch;
+  const refetchStatus = statusQuery.refetch;
+  const refreshVisit = useCallback(async () => {
+    await Promise.all([refetchVisit(), refetchStatus()]);
+  }, [refetchStatus, refetchVisit]);
+  const closeVisit = useCallback(() => setVisitOpen(false), []);
 
   const visitMethod = visit?.mode === 'VIDEO_CALL' ? 'video call' : 'verification visit';
   const visitAction = useMemo(() => {
@@ -324,10 +318,7 @@ export default function StoreVerificationPage() {
 
   const handlePrimaryAction = () => {
     if (physicalPending) {
-      document
-        .getElementById(VISIT_PANEL_ID)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      if (visit?.canRespond) setVisitSignal((value) => value + 1);
+      if (visit) setVisitOpen(true);
       return;
     }
 
@@ -397,7 +388,7 @@ export default function StoreVerificationPage() {
     currentStep === 5
       ? 'Your badge is live across your storefront, catalog items and brand cards.'
       : currentStep === 4
-        ? (visitAction?.body ?? 'Your documents passed. Times for your visit or video call will appear below.')
+        ? (visitAction?.body ?? 'Your documents passed. Times for your visit or video call will be sent to you.')
         : currentStep === 3
           ? 'ARU is reviewing your documents. You will be notified when anything changes.'
           : 'Complete your verification sequence to earn verified brand status. Draft state saves automatically.';
@@ -470,6 +461,9 @@ export default function StoreVerificationPage() {
                   >
                     {label}
                   </span>
+                  {step === 4 && physicalPending && visit ? (
+                    <VisitStepTrigger visit={visit} onOpen={() => setVisitOpen(true)} />
+                  ) : null}
                 </div>
               );
             })}
@@ -756,8 +750,6 @@ export default function StoreVerificationPage() {
             </div>
           </div>
 
-          <VisitSchedulePanel openSignal={visitSignal} />
-
           {/* Verification Checklist */}
           <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-3">
@@ -797,6 +789,15 @@ export default function StoreVerificationPage() {
 
       {/* History Log Section */}
       <VerificationHistoryPanel attempts={status?.attemptHistory ?? []} />
+
+      {physicalPending && visit ? (
+        <VisitScheduleModal
+          visit={visit}
+          open={visitOpen}
+          onClose={closeVisit}
+          onChanged={refreshVisit}
+        />
+      ) : null}
     </div>
   );
 }

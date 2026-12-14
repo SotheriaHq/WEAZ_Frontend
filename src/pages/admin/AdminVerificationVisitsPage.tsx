@@ -50,6 +50,19 @@ const MAX_OFFERED = 6;
 const HTTPS_LINK = /^https:\/\/[^\s/$.?#][^\s]*$/i;
 const MEETING_URL_MESSAGE = 'Enter a valid video call link beginning with https://.';
 
+const PROOF_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const PROOF_FILE_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf';
+const PROOF_FILE_MAX_BYTES = 10 * 1024 * 1024;
+
+const proofFileProblem = (file: File | null): string | null => {
+  if (!file) return null;
+  if (!PROOF_FILE_TYPES.includes(file.type)) {
+    return 'Choose a JPG, PNG, WebP or PDF file.';
+  }
+  if (file.size > PROOF_FILE_MAX_BYTES) return 'Choose a file under 10 MB.';
+  return null;
+};
+
 const PROOF_KIND_OPTIONS: Array<{ value: PhysicalVerificationProofKind; label: string }> = [
   { value: 'WORKSPACE', label: 'Workspace' },
   { value: 'PACKAGING', label: 'Packaging' },
@@ -349,7 +362,9 @@ const AdminVerificationVisitsPage: React.FC = () => {
   ];
   const offerReady = offerBlockers.length === 0;
 
-  const [proofKey, setProofKey] = useState('');
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [proofInputKey, setProofInputKey] = useState(0);
+  const proofProblem = proofFileProblem(proofFile);
   const [proofKind, setProofKind] = useState<PhysicalVerificationProofKind>('WORKSPACE');
   const [proofCaption, setProofCaption] = useState('');
 
@@ -793,6 +808,26 @@ const AdminVerificationVisitsPage: React.FC = () => {
                           >
                             {PROOF_KIND_LABEL[proof.kind] ?? proof.kind}
                           </span>
+                          <button
+                            type="button"
+                            className="h-8 shrink-0 rounded-lg px-2 text-xs font-semibold text-slate-700 hover:bg-black/[0.05] dark:text-slate-200 dark:hover:bg-white/10"
+                            onClick={() => {
+                              const opened = window.open('about:blank', '_blank');
+                              if (opened) opened.opener = null;
+                              physicalVerificationApi
+                                .proofFileUrl(proof.fileKey)
+                                .then((url) => {
+                                  if (opened) opened.location.href = url;
+                                  else window.open(url, '_blank', 'noopener,noreferrer');
+                                })
+                                .catch((error) => {
+                                  opened?.close();
+                                  toast.error(errorMessage(error));
+                                });
+                            }}
+                          >
+                            View
+                          </button>
                           {detail.status === 'VISIT_COMPLETED' ? (
                             <button
                               type="button"
@@ -815,14 +850,20 @@ const AdminVerificationVisitsPage: React.FC = () => {
 
                   <div className="mt-3 grid gap-x-3 sm:grid-cols-[minmax(0,1fr)_200px]">
                     <Input
-                      label="Uploaded file key"
+                      key={proofInputKey}
+                      type="file"
+                      label="Evidence file"
                       required
                       inputSize="sm"
-                      value={proofKey}
+                      accept={PROOF_FILE_ACCEPT}
                       disabled={busy}
-                      placeholder="The key of a file you uploaded"
-                      helperText="Only files you uploaded that finished processing are accepted."
-                      onChange={(event) => setProofKey(event.target.value)}
+                      error={proofProblem ?? undefined}
+                      helperText={
+                        proofProblem
+                          ? undefined
+                          : 'A photo or screenshot from the visit, or a PDF. JPG, PNG, WebP or PDF, up to 10 MB.'
+                      }
+                      onChange={(event) => setProofFile(event.target.files?.[0] ?? null)}
                     />
                     <UniversalSelect
                       label="Evidence type"
@@ -847,18 +888,25 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     <button
                       type="button"
                       className={`${BTN_QUIET} sm:mt-6`}
-                      disabled={busy || !proofKey.trim()}
-                      onClick={() =>
+                      disabled={busy || !proofFile || Boolean(proofProblem)}
+                      onClick={() => {
+                        if (!proofFile || proofProblem) return;
+                        const file = proofFile;
                         void run(async () => {
+                          const uploaded = await physicalVerificationApi.uploadProofFile(
+                            detail.id,
+                            file,
+                          );
                           await physicalVerificationApi.addProof(detail.id, {
-                            fileKey: proofKey.trim(),
+                            fileKey: uploaded.s3Key,
                             kind: proofKind,
                             caption: proofCaption.trim() || undefined,
                           });
-                          setProofKey('');
+                          setProofFile(null);
+                          setProofInputKey((value) => value + 1);
                           setProofCaption('');
-                        }, 'Evidence attached.')
-                      }
+                        }, 'Evidence attached.');
+                      }}
                     >
                       Attach
                     </button>

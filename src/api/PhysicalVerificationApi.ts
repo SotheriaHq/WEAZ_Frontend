@@ -1,4 +1,5 @@
 import { apiClient } from '@/api/httpClient';
+import { uploadBinary } from '@/components/studio/verification/verificationShared';
 
 
 export type PhysicalVerificationStatus =
@@ -212,6 +213,50 @@ export const physicalVerificationApi = {
       input,
     );
     return unwrap<PhysicalVerificationDetail>(response.data);
+  },
+
+  async uploadProofFile(
+    id: string,
+    file: File,
+  ): Promise<{ s3Key: string; fileName: string; mimeType: string; size: number }> {
+    const contentType = file.type || 'application/octet-stream';
+    const presignResponse = await apiClient.post(
+      `/verification/physical/${encodeURIComponent(id)}/proofs/uploads/presign`,
+      { fileName: file.name, contentType },
+    );
+    const presign = unwrap<{
+      fileId: string;
+      expectedKey: string;
+      uploadUrl: string;
+      method: 'PUT';
+      uploadFields: Record<string, string> | null;
+      uploadHeaders: Record<string, string> | null;
+    }>(presignResponse.data);
+    await uploadBinary(
+      presign.uploadUrl,
+      presign.method,
+      file,
+      presign.uploadFields,
+      presign.uploadHeaders,
+    );
+    const finalizeResponse = await apiClient.post(
+      `/verification/physical/${encodeURIComponent(id)}/proofs/uploads/finalize`,
+      {
+        fileId: presign.fileId,
+        key: presign.expectedKey,
+        actualMimeType: contentType,
+        actualSize: file.size,
+      },
+      { timeout: 120_000 },
+    );
+    return unwrap(finalizeResponse.data);
+  },
+
+  async proofFileUrl(fileKey: string): Promise<string> {
+    const response = await apiClient.get('/uploads/signed-url-by-key', {
+      params: { key: fileKey },
+    });
+    return unwrap<{ url: string }>(response.data).url;
   },
 
   async addProof(
