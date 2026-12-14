@@ -221,9 +221,17 @@ export default {
           '0%, 100%': { opacity: '0.78', transform: 'scale(0.97)' },
           '50%': { opacity: '1', transform: 'scale(1)' },
         },
+        'attention-beat': {
+          '0%, 60%, 100%': { transform: 'scale(1) rotate(0deg)' },
+          '8%': { transform: 'scale(1.08) rotate(-4deg)' },
+          '16%': { transform: 'scale(1.08) rotate(4deg)' },
+          '24%': { transform: 'scale(1.08) rotate(-3deg)' },
+          '32%': { transform: 'scale(1) rotate(0deg)' },
+        },
       },
       animation: {
         shimmer: 'shimmer 1.5s infinite',
+        'attention-beat': 'attention-beat 2.4s ease-in-out infinite',
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'fade-in': 'fade-in 0.3s ease-out',

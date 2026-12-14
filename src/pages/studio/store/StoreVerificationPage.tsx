@@ -14,14 +14,19 @@ import { getVerificationCallToAction, verificationStatusLabel } from '@/componen
 import { AruIcon } from '@/components/icons/AruIcon';
 import type { VerificationInfoItem, VerificationStatusResponse } from '@/types/verification';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
-import VisitSchedulePanel from '@/components/studio/verification/VisitSchedulePanel';
+import VisitScheduleModal, {
+  BRAND_VISIT_QUERY_KEY,
+  VisitStepTrigger,
+} from '@/components/studio/verification/VisitScheduleModal';
+import { physicalVerificationApi, type BrandVisitView } from '@/api/PhysicalVerificationApi';
+import { formatWindow } from '@/components/verification/visitPresentation';
 import { showNotice } from '@/components/ui/NoticeModal';
 
 const VERIFICATION_JOURNEY = [
   { step: 1, label: 'Profile', heading: 'Store profile' },
   { step: 2, label: 'Apply', heading: 'Identity & evidence submission' },
   { step: 3, label: 'Review', heading: 'Under ARU review' },
-  { step: 4, label: 'Visit', heading: 'Physical verification' },
+  { step: 4, label: 'Visit', heading: 'Verification visit or video call' },
   { step: 5, label: 'Active', heading: 'Badge is active 🎉' },
 ] as const;
 const TOTAL_VERIFICATION_STEPS = VERIFICATION_JOURNEY.length;
@@ -52,7 +57,7 @@ const VERIFICATION_CHECKLIST = [
     step: 4,
     doneFrom: 5,
     activeAt: 4,
-    title: 'Physical verification',
+    title: 'Verification visit or video call',
     body: 'After your documents pass, a short visit or video call confirms your workspace.',
   },
 ] as const;
@@ -160,6 +165,54 @@ export default function StoreVerificationPage() {
     );
   }, [loadError]);
 
+  const physicalPending = status?.verificationStatus === 'PHYSICAL_PENDING';
+  const visitResource = useCachedResource<BrandVisitView | null>({
+    queryKey: [...BRAND_VISIT_QUERY_KEY],
+    queryFn: () => physicalVerificationApi.mine(),
+    enabled: physicalPending,
+  });
+  const visit = physicalPending ? (visitResource.data ?? null) : null;
+  const [visitOpen, setVisitOpen] = useState(false);
+  const refetchVisit = visitResource.refetch;
+  const refetchStatus = statusQuery.refetch;
+  const refreshVisit = useCallback(async () => {
+    await Promise.all([refetchVisit(), refetchStatus()]);
+  }, [refetchStatus, refetchVisit]);
+  const closeVisit = useCallback(() => setVisitOpen(false), []);
+
+  const visitMethod = visit?.mode === 'VIDEO_CALL' ? 'video call' : 'verification visit';
+  const visitAction = useMemo(() => {
+    if (!visit) return null;
+    if (visit.canRespond) {
+      return {
+        label: 'Choose a time',
+        body: `Times for your ${visitMethod} are ready. Accept one, suggest another time, or decline.`,
+      };
+    }
+    if (visit.status === 'SCHEDULE_CONFIRMED' && visit.selectedSlotAt) {
+      return {
+        label: 'View appointment',
+        body: `Your ${visitMethod} is booked for ${formatWindow(visit.selectedSlotAt, visit.selectedSlotEndAt)}.`,
+      };
+    }
+    if (visit.status === 'RESCHEDULE_REQUESTED') {
+      return {
+        label: 'View visit status',
+        body: `Your request for a different time was sent. You will be notified when a new ${visitMethod} time is agreed.`,
+      };
+    }
+    if (visit.status === 'DECLINED') {
+      return {
+        label: 'View visit status',
+        body: 'You declined verification, so this attempt has ended.',
+      };
+    }
+    return {
+      label: 'View visit status',
+      body: `Your documents passed. Times for your ${visitMethod} will appear below when they are offered.`,
+    };
+  }, [visit, visitMethod]);
+
   const callToAction = useMemo(
     () =>
       status?.verificationStatus === 'NOT_SUBMITTED' && hasDraft
@@ -264,6 +317,11 @@ export default function StoreVerificationPage() {
   }, [cooldownTarget, countdownNow]);
 
   const handlePrimaryAction = () => {
+    if (physicalPending) {
+      if (visit) setVisitOpen(true);
+      return;
+    }
+
     if (
       storePending.length > 0 &&
       callToAction.primaryTo === '/studio/verification/apply'
@@ -306,8 +364,9 @@ export default function StoreVerificationPage() {
     });
   };
 
-  const heroPrimaryLabel =
-    callToAction.primaryTo === '/studio/verification' &&
+  const heroPrimaryLabel = visitAction
+    ? visitAction.label
+    : callToAction.primaryTo === '/studio/verification' &&
     (status?.verificationStatus === 'PENDING' ||
       status?.verificationStatus === 'IN_REVIEW')
       ? 'View status'
@@ -329,7 +388,7 @@ export default function StoreVerificationPage() {
     currentStep === 5
       ? 'Your badge is live across your storefront, catalog items and brand cards.'
       : currentStep === 4
-        ? 'Your documents passed. Pick a time for your visit or video call below.'
+        ? (visitAction?.body ?? 'Your documents passed. Times for your visit or video call will be sent to you.')
         : currentStep === 3
           ? 'ARU is reviewing your documents. You will be notified when anything changes.'
           : 'Complete your verification sequence to earn verified brand status. Draft state saves automatically.';
@@ -368,7 +427,12 @@ export default function StoreVerificationPage() {
               Verification Workspace
             </p>
             <h2 className="text-base font-bold text-on-surface">
-              Step {currentStep} of {TOTAL_VERIFICATION_STEPS} — {currentJourney.heading}
+              Step {currentStep} of {TOTAL_VERIFICATION_STEPS} —{' '}
+              {currentStep === 4 && visit
+                ? visit.mode === 'VIDEO_CALL'
+                  ? 'Video call verification'
+                  : 'Verification visit'
+                : currentJourney.heading}
             </h2>
           </div>
           <div className="flex flex-1 max-w-md items-center gap-3">
@@ -397,6 +461,9 @@ export default function StoreVerificationPage() {
                   >
                     {label}
                   </span>
+                  {step === 4 && physicalPending && visit ? (
+                    <VisitStepTrigger visit={visit} onOpen={() => setVisitOpen(true)} />
+                  ) : null}
                 </div>
               );
             })}
@@ -657,7 +724,7 @@ export default function StoreVerificationPage() {
               Next Recommended Action
             </p>
             <h3 className="text-base font-bold text-on-surface">
-              {callToAction.primaryLabel}
+              {visitAction?.label ?? callToAction.primaryLabel}
             </h3>
             <p className="mt-1.5 text-xs text-on-surface-variant leading-relaxed">
               {nextActionBody}
@@ -717,12 +784,20 @@ export default function StoreVerificationPage() {
             </ol>
           </div>
 
-          <VisitSchedulePanel />
         </div>
       </section>
 
       {/* History Log Section */}
       <VerificationHistoryPanel attempts={status?.attemptHistory ?? []} />
+
+      {physicalPending && visit ? (
+        <VisitScheduleModal
+          visit={visit}
+          open={visitOpen}
+          onClose={closeVisit}
+          onChanged={refreshVisit}
+        />
+      ) : null}
     </div>
   );
 }

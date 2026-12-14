@@ -16,7 +16,11 @@ const api = vi.hoisted(() => ({ status: vi.fn(), draft: vi.fn(), letter: vi.fn()
 vi.mock('react-redux', () => ({ useSelector: (select: (s: unknown) => unknown) => select({ user: { profile: { id: state.actorId, activeBrandId: state.brandId, brandCountry: 'Nigeria', phoneNumber: state.phoneNumber } } }), useDispatch: () => dispatch }));
 vi.mock('@/api/BrandApi', () => ({ brandApi: { getVerificationStatus: api.status, getVerificationDraft: api.draft, getVerificationLetter: api.letter, getSignedS3KeyUrl: api.signed, saveVerificationDraft: api.save } }));
 vi.mock('@/components/studio/verification/PersonalIdentityCheck', () => ({ default: () => null }));
-vi.mock('@/components/studio/verification/VisitSchedulePanel', () => ({ default: () => null }));
+vi.mock('@/components/studio/verification/VisitScheduleModal', () => ({
+  default: () => null,
+  BRAND_VISIT_QUERY_KEY: ['verification', 'visit', 'me'],
+  VisitStepTrigger: () => null,
+}));
 let client: QueryClient;
 const status = () => ({ brandId: state.brandId, verificationStatus: 'NOT_SUBMITTED', canSubmit: true, cooldownRemainingDays: 0, rejectionReasons: [], infoRequestedItems: [], badgeState: { isVerifiedBrand: false, verificationBadgeVisible: false, verifiedExplanationUrl: null } });
 const Wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;

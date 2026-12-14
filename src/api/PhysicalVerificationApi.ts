@@ -1,4 +1,6 @@
 import { apiClient } from '@/api/httpClient';
+import { uploadBinary } from '@/components/studio/verification/verificationShared';
+import { brandApi } from '@/api/BrandApi';
 
 
 export type PhysicalVerificationStatus =
@@ -8,7 +10,6 @@ export type PhysicalVerificationStatus =
   | 'SCHEDULE_CONFIRMED'
   | 'RESCHEDULE_REQUESTED'
   | 'VISIT_COMPLETED'
-  /** Postponed with no date. Not terminal — the agent proposes again. */
   | 'ON_HOLD'
   | 'PASSED'
   | 'FAILED'
@@ -40,6 +41,27 @@ export interface PhysicalVerificationProof {
   createdAt: string;
 }
 
+export interface VisitWindow {
+  startAt: string;
+  endAt: string | null;
+}
+
+export interface VisitWindowInput {
+  startAt: string;
+  endAt?: string | null;
+}
+
+export interface VisitAgentSummary {
+  id: string;
+  displayName: string;
+  username: string | null;
+  role: 'SuperAdmin' | 'Admin';
+}
+
+export interface EligibleVisitAgent extends VisitAgentSummary {
+  openVisits: number;
+}
+
 export interface PhysicalVerificationSummary {
   id: string;
   brandId: string;
@@ -47,14 +69,20 @@ export interface PhysicalVerificationSummary {
   attemptId: string;
   status: PhysicalVerificationStatus;
   assignedAgentId: string | null;
+  assignedAgent: VisitAgentSummary | null;
   assignedAt: string | null;
   claimedAt: string | null;
   proposedSlots: string[];
+  proposedWindows: VisitWindow[];
+  offerVersion: string | null;
   selectedSlotAt: string | null;
+  selectedSlotEndAt: string | null;
+  brandProposedWindows: VisitWindow[];
   brandResponse: PhysicalVerificationBrandResponse | null;
   brandRespondedAt: string | null;
   brandResponseNote: string | null;
   rescheduleCount: number;
+  maxReschedules: number;
   mode: PhysicalVerificationMode;
   meetingUrl: string | null;
   videoCallRequestedAt: string | null;
@@ -73,11 +101,19 @@ export interface PhysicalVerificationDetail extends PhysicalVerificationSummary 
   videoCallAllowed: boolean;
 }
 
-export interface BrandVisitView extends Omit<PhysicalVerificationSummary, 'assignedAgentId'> {
+export interface BrandVisitView
+  extends Omit<PhysicalVerificationSummary, 'assignedAgentId' | 'assignedAgent'> {
   canRespond: boolean;
+  offerExpired: boolean;
+  canRequestChange: boolean;
+  canDecline: boolean;
   remainingReschedules: number;
+  maxAlternatives: number;
   canRequestVideoCall: boolean;
 }
+
+export const VISIT_OFFER_SUPERSEDED = 'VISIT_OFFER_SUPERSEDED';
+export const VISIT_ASSIGNMENT_CHANGED = 'VISIT_ASSIGNMENT_CHANGED';
 
 const unwrap = <T,>(payload: unknown): T => {
   if (payload && typeof payload === 'object' && 'data' in payload && 'statusCode' in payload) {
@@ -109,10 +145,39 @@ export const physicalVerificationApi = {
     return unwrap<PhysicalVerificationDetail>(response.data);
   },
 
-  async assign(id: string, agentId: string): Promise<PhysicalVerificationDetail> {
+  async agents(): Promise<EligibleVisitAgent[]> {
+    const response = await apiClient.get('/verification/physical/agents');
+    const rows = unwrap<EligibleVisitAgent[]>(response.data);
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async assign(
+    id: string,
+    agentId: string,
+    expectedAgentId: string | null,
+  ): Promise<PhysicalVerificationDetail> {
     const response = await apiClient.post(
       `/verification/physical/${encodeURIComponent(id)}/assign`,
-      { agentId },
+      { agentId, expectedAgentId },
+    );
+    return unwrap<PhysicalVerificationDetail>(response.data);
+  },
+
+  async unassign(
+    id: string,
+    expectedAgentId: string | null,
+  ): Promise<PhysicalVerificationDetail> {
+    const response = await apiClient.post(
+      `/verification/physical/${encodeURIComponent(id)}/unassign`,
+      { expectedAgentId },
+    );
+    return unwrap<PhysicalVerificationDetail>(response.data);
+  },
+
+  async withdraw(id: string, note?: string): Promise<PhysicalVerificationDetail> {
+    const response = await apiClient.post(
+      `/verification/physical/${encodeURIComponent(id)}/withdraw`,
+      note ? { note } : {},
     );
     return unwrap<PhysicalVerificationDetail>(response.data);
   },
@@ -127,7 +192,7 @@ export const physicalVerificationApi = {
   async propose(
     id: string,
     input: {
-      slots: string[];
+      windows: VisitWindowInput[];
       note?: string;
       mode?: PhysicalVerificationMode;
       meetingUrl?: string;
@@ -142,13 +207,59 @@ export const physicalVerificationApi = {
 
   async respondToReschedule(
     id: string,
-    input: { decision: 'ACCEPTED' | 'DECLINED'; note?: string },
+    input: { decision: 'ACCEPTED' | 'DECLINED'; selectedSlot?: string; note?: string },
   ): Promise<PhysicalVerificationDetail> {
     const response = await apiClient.post(
       `/verification/physical/${encodeURIComponent(id)}/reschedule-response`,
       input,
     );
     return unwrap<PhysicalVerificationDetail>(response.data);
+  },
+
+  async uploadProofFile(
+    id: string,
+    file: File,
+  ): Promise<{ s3Key: string; fileName: string; mimeType: string; size: number }> {
+    const contentType = file.type || 'application/octet-stream';
+    const presignResponse = await apiClient.post(
+      `/verification/physical/${encodeURIComponent(id)}/proofs/uploads/presign`,
+      { fileName: file.name, contentType },
+    );
+    const presign = unwrap<{
+      fileId: string;
+      expectedKey: string;
+      uploadUrl: string;
+      method: 'PUT';
+      uploadFields: Record<string, string> | null;
+      uploadHeaders: Record<string, string> | null;
+    }>(presignResponse.data);
+    await uploadBinary(
+      presign.uploadUrl,
+      presign.method,
+      file,
+      presign.uploadFields,
+      presign.uploadHeaders,
+    );
+    const finalizeResponse = await apiClient.post(
+      `/verification/physical/${encodeURIComponent(id)}/proofs/uploads/finalize`,
+      {
+        fileId: presign.fileId,
+        key: presign.expectedKey,
+        actualMimeType: contentType,
+        actualSize: file.size,
+      },
+      { timeout: 120_000 },
+    );
+    return unwrap(finalizeResponse.data);
+  },
+
+  async proofFileUrl(fileKey: string): Promise<string> {
+    const url = await brandApi.resolveSignedUrlForStorageKey(
+      fileKey,
+      `visit-proof:${fileKey}`,
+    );
+    if (!url) throw new Error('This file could not be opened. Try again.');
+    return url;
   },
 
   async addProof(
@@ -201,6 +312,8 @@ export const physicalVerificationApi = {
     input: {
       response: PhysicalVerificationBrandResponse;
       selectedSlot?: string;
+      alternatives?: VisitWindowInput[];
+      offerVersion?: string | null;
       note?: string;
     },
   ): Promise<BrandVisitView> {

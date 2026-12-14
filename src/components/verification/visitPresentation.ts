@@ -23,7 +23,7 @@ export const VISIT_STATUS_LABEL: Record<PhysicalVerificationStatus, string> = {
   ASSIGNED: 'Assigned',
   SCHEDULE_PROPOSED: 'Awaiting brand',
   SCHEDULE_CONFIRMED: 'Scheduled',
-  RESCHEDULE_REQUESTED: 'Reschedule asked',
+  RESCHEDULE_REQUESTED: 'New time asked',
   VISIT_COMPLETED: 'Evidence',
   ON_HOLD: 'Postponed',
   PASSED: 'Passed',
@@ -58,15 +58,15 @@ const VIDEO_CALL_HEADLINE: Partial<
   },
   SCHEDULE_PROPOSED: {
     title: 'Choose a time for your video call',
-    body: 'Pick one of the times below, ask for a different one of them, or decline.',
+    body: 'Accept one of the offered times, or suggest a time that suits you.',
   },
   SCHEDULE_CONFIRMED: {
-    title: 'Your video call is scheduled',
-    body: 'Join from the link below at that time. Show your workstation, your tools and your work — the reviewer takes screenshots as proof.',
+    title: 'Your video call is booked',
+    body: 'Join from the link at that time. Show your workstation, your tools and your work. The reviewer takes screenshots as proof.',
   },
   RESCHEDULE_REQUESTED: {
-    title: 'Waiting on a reply to your new time',
-    body: 'We have asked the reviewer about the call time you chose.',
+    title: 'Waiting for new call times',
+    body: 'Your request was sent. You will be notified when a new time is agreed.',
   },
   ON_HOLD: {
     title: 'Your video call is postponed',
@@ -93,18 +93,18 @@ export const brandVisitHeadline = (
       };
     case 'SCHEDULE_PROPOSED':
       return {
-        title: 'Choose a time for your visit',
-        body: 'Pick one of the times below, ask for a different one of them, or decline.',
+        title: 'Choose a time for your verification visit',
+        body: 'Accept one of the offered times, or suggest a time that suits you.',
       };
     case 'SCHEDULE_CONFIRMED':
       return {
-        title: 'Your visit is scheduled',
-        body: 'Have your workspace, packaging and branding ready to show.',
+        title: 'Your verification visit is booked',
+        body: 'Have your workspace, tools, packaging and branding ready to show.',
       };
     case 'RESCHEDULE_REQUESTED':
       return {
-        title: 'Waiting on a reply to your new time',
-        body: 'We have asked the reviewer about the time you chose.',
+        title: 'Waiting for new visit times',
+        body: 'Your request was sent. You will be notified when a new time is agreed.',
       };
     case 'ON_HOLD':
       return {
@@ -128,8 +128,8 @@ export const brandVisitHeadline = (
       };
     case 'DECLINED':
       return {
-        title: 'The visit was declined',
-        body: 'Verification did not complete. A new attempt starts from the beginning.',
+        title: 'You declined verification',
+        body: 'This attempt has ended. A new application starts from the beginning.',
       };
     default:
       return { title: 'Verification visit', body: '' };
@@ -148,6 +148,47 @@ export const formatSlot = (iso: string | null | undefined): string => {
     minute: '2-digit',
   }).format(date);
 };
+
+const timeZoneName = (date: Date): string => {
+  try {
+    return (
+      new Intl.DateTimeFormat('en-GB', { timeZoneName: 'short' })
+        .formatToParts(date)
+        .find((part) => part.type === 'timeZoneName')?.value ?? ''
+    );
+  } catch {
+    return '';
+  }
+};
+
+export const formatWindow = (
+  startIso: string | null | undefined,
+  endIso?: string | null,
+): string => {
+  if (!startIso) return '—';
+  const start = new Date(startIso);
+  if (Number.isNaN(start.getTime())) return '—';
+  const day = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(start);
+  const time = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const end = endIso ? new Date(endIso) : null;
+  const range =
+    end && !Number.isNaN(end.getTime())
+      ? `${time.format(start)}–${time.format(end)}`
+      : time.format(start);
+  const zone = timeZoneName(start);
+  return zone ? `${day}, ${range} ${zone}` : `${day}, ${range}`;
+};
+
+export const visitMethodLabel = (mode: PhysicalVerificationMode | null | undefined) =>
+  mode === 'VIDEO_CALL' ? 'Video call' : 'In-person visit';
 
 export const visitNeedsAgent = (row: PhysicalVerificationSummary): boolean =>
   row.status === 'PENDING_ASSIGNMENT' ||
