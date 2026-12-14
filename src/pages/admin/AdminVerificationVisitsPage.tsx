@@ -94,7 +94,6 @@ const ASSIGNABLE: PhysicalVerificationStatus[] = [
   'SCHEDULE_CONFIRMED',
   'RESCHEDULE_REQUESTED',
   'ON_HOLD',
-  'VISIT_COMPLETED',
 ];
 
 const errorMessage = (error: any): string => {
@@ -370,6 +369,15 @@ const AdminVerificationVisitsPage: React.FC = () => {
 
   const [failureReason, setFailureReason] = useState('');
   const [decisionNotes, setDecisionNotes] = useState('');
+
+  useEffect(() => {
+    setProofFile(null);
+    setProofInputKey(value => value + 1);
+    setProofKind('WORKSPACE');
+    setProofCaption('');
+    setFailureReason('');
+    setDecisionNotes('');
+  }, [selectedId]);
 
   const enoughProof =
     detail != null && detail.proofCount >= detail.minProofsForDecision;
