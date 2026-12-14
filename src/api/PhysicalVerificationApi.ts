@@ -1,5 +1,6 @@
 import { apiClient } from '@/api/httpClient';
 import { uploadBinary } from '@/components/studio/verification/verificationShared';
+import { brandApi } from '@/api/BrandApi';
 
 
 export type PhysicalVerificationStatus =
@@ -253,10 +254,12 @@ export const physicalVerificationApi = {
   },
 
   async proofFileUrl(fileKey: string): Promise<string> {
-    const response = await apiClient.get('/uploads/signed-url-by-key', {
-      params: { key: fileKey },
-    });
-    return unwrap<{ url: string }>(response.data).url;
+    const url = await brandApi.resolveSignedUrlForStorageKey(
+      fileKey,
+      `visit-proof:${fileKey}`,
+    );
+    if (!url) throw new Error('This file could not be opened. Try again.');
+    return url;
   },
 
   async addProof(
