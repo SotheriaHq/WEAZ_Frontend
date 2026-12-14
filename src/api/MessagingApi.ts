@@ -1,4 +1,4 @@
-import { apiClient } from './httpClient';
+import { apiClient, getApiSessionScope } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 import { WEB_UPLOAD_POLICIES, assertValidUploadFile } from '@/utils/uploadValidation';
 import { prepareImageForUpload } from '@/api/UploadApi';
@@ -119,6 +119,13 @@ export interface ThreadSummaryByContextResponse {
   items: ThreadSummaryByContextItem[];
 }
 
+export interface InboxLastMessage {
+  id: string;
+  senderUserId: string | null;
+  isMine: boolean;
+  deliveryStatus: 'SENT' | 'DELIVERED' | 'READ' | null;
+}
+
 export interface InboxItem {
   threadId: string;
   contextType: 'DIRECT' | 'INQUIRY' | 'STANDARD_ORDER' | 'CUSTOM_ORDER';
@@ -136,6 +143,7 @@ export interface InboxItem {
     profileImage?: string | null;
   } | null;
   lastMessageAt?: string | null;
+  lastMessage?: InboxLastMessage | null;
   createdAt: string;
   unreadCount: number;
   hasUnread: boolean;
@@ -192,16 +200,19 @@ const parseMessageList = (data: unknown): MessageListResponse => {
 
 export const messagingApi = {
   async uploadMessageAttachment(file: File) {
+    const sessionScope = getApiSessionScope();
     const isDocument =
       file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     const policy = isDocument ? WEB_UPLOAD_POLICIES.messageDocument : WEB_UPLOAD_POLICIES.messageImage;
     const uploadable = isDocument ? file : await prepareImageForUpload(file, policy);
     assertValidUploadFile(uploadable, policy);
+    if (sessionScope !== getApiSessionScope()) throw new Error('Your session changed. Select the attachment again.');
     const formData = new FormData();
     formData.append('file', uploadable);
 
     const endpoint = isDocument ? '/uploads/message-document' : '/uploads/message-image';
     const response = await apiClient.post(endpoint, formData, {
+      timeout: 120_000,
       headers: {
         'Content-Type': 'multipart/form-data',
       },

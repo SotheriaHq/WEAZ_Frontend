@@ -1,9 +1,11 @@
+import { getApiSessionScope } from '@/api/httpClient';
+import { uploadPendingAttachment, previewAttachments, releaseAttachmentPreviews, type PendingAttachment } from '@/components/messaging/pendingAttachments';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import type { RootState } from '@/store';
-import { messagingApi, type InboxItem, type ThreadMessage, type ThreadOrderItem, type ResolvedThreadRoute, type MessageContentContext } from '@/api/MessagingApi';
+import { messagingApi, type InboxItem, type InboxLastMessage, type ThreadMessage, type ThreadOrderItem, type ResolvedThreadRoute, type MessageContentContext } from '@/api/MessagingApi';
 import { customOrdersBuyerApi, customOrdersBrandApi, type CustomOrderDetail } from '@/api/CustomOrderApi';
 import { getStoreStatus } from '@/api/StoreApi';
 import { isRateLimited, shouldAnnounceRateLimit } from '@/api/httpClient';
@@ -27,6 +29,14 @@ import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { menuIconDef } from '@/components/icons/definitions/menu';
 import ComposeArea, { type ReplyTo } from '@/components/messaging/ComposeArea';
 import ChatContactSidebar from '@/components/messaging/ChatContactSidebar';
+import { ConversationReceiptTick } from '@/components/messaging/ReceiptTicks';
+import {
+  applyConversationDelivered,
+  applyConversationRead,
+  conversationReceiptState,
+  extractSentMessageId,
+  markConversationSent,
+} from '@/pages/messages/conversationReceipts';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
@@ -59,6 +69,7 @@ type ConversationItem = {
   status?: string | null;
   createdAt: string;
   lastMessageAt?: string | null;
+  lastMessage?: InboxLastMessage | null;
   unreadCount: number;
   hasUnread: boolean;
   mutedUntil?: string | null;
@@ -133,6 +144,7 @@ const mapInboxItem = (item: InboxItem): ConversationItem => ({
   participantUsername: item.participant?.username || null,
   createdAt: item.createdAt,
   lastMessageAt: item.lastMessageAt ?? null,
+  lastMessage: item.lastMessage ?? null,
   unreadCount: Number(item.unreadCount ?? 0),
   hasUnread: Boolean(item.hasUnread),
   mutedUntil: item.mutedUntil ?? null,
@@ -168,6 +180,8 @@ const synthesizeConversationFromRoute = (route: ResolvedThreadRoute): Conversati
 });
 
 type OutgoingDraft = {
+  attachments: PendingAttachment[];
+  sessionScope: ReturnType<typeof getApiSessionScope>;
   conversation: ConversationItem;
   payload: MessageContentContext & {
     bodyText?: string;
@@ -472,6 +486,12 @@ const MessagingManagementPage: React.FC = () => {
   const [messages, setMessages] = useState<ThreadMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const failedDraftsRef = useRef<Map<string, OutgoingDraft>>(new Map());
+  const pendingPreviews = useRef(new Map<string, PendingAttachment[]>());
+  useEffect(() => () => {
+    pendingPreviews.current.forEach(releaseAttachmentPreviews);
+    pendingPreviews.current.clear();
+    failedDraftsRef.current.clear();
+  }, [actorId]);
   const sending = false;
   const [customOrderDetail, setCustomOrderDetail] = useState<CustomOrderDetail | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -521,6 +541,8 @@ const MessagingManagementPage: React.FC = () => {
         : null),
     [activeId, conversations, resolvedThreadFallback],
   );
+  const activeConversationRef = useRef(activeConversation);
+  activeConversationRef.current = activeConversation;
   const activeAvatarSource = resolveAvatarMediaSource(activeConversation?.participantImage);
   const contactSidebarProps = activeConversation
     ? {
@@ -786,6 +808,16 @@ const MessagingManagementPage: React.FC = () => {
   }, []);
 
   const messagesCacheRef = useRef<Map<string, ThreadMessage[]>>(new Map());
+  const updateConversationMessages = useCallback((id: string, update: (items: ThreadMessage[]) => ThreadMessage[]) => {
+    const next = update(messagesCacheRef.current.get(id) ?? []);
+    messagesCacheRef.current.set(id, next);
+    if (activeConversationRef.current?.id === id) setMessages(next);
+  }, []);
+  useEffect(() => {
+    messagesCacheRef.current.clear();
+    setMessages([]);
+  }, [actorId]);
+
 
   const fetchMessages = useCallback(async () => {
     if (!activeConversation) return;
@@ -804,8 +836,7 @@ const MessagingManagementPage: React.FC = () => {
     if (useThreadTransport && threadId) {
       const response = await messagingApi.listThreadMessages(threadId, { limit: 50 });
       const sorted = [...response.items].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-      messagesCacheRef.current.set(activeConversation.id, sorted);
-      setMessages((current) => withPendingLocalMessages(sorted, current));
+      updateConversationMessages(activeConversation.id, current => withPendingLocalMessages(sorted, current));
       const lastId = sorted.at(-1)?.id;
       if (lastId) {
         void messagingApi.markThreadReadById(threadId, lastId).catch(() => undefined);
@@ -827,8 +858,7 @@ const MessagingManagementPage: React.FC = () => {
             : await messagingApi.listOrderMessages(contextId, { limit: 50 });
 
     const sorted = [...response.items].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-    messagesCacheRef.current.set(activeConversation.id, sorted);
-    setMessages((current) => withPendingLocalMessages(sorted, current));
+    updateConversationMessages(activeConversation.id, current => withPendingLocalMessages(sorted, current));
 
     const lastId = sorted.at(-1)?.id;
     if (lastId) {
@@ -845,7 +875,7 @@ const MessagingManagementPage: React.FC = () => {
       void Promise.resolve(markRead).catch(() => undefined);
       clearLocalUnread(activeConversation.id);
     }
-  }, [activeConversation, brandId, clearLocalUnread, getContextId, surface, useThreadTransport]);
+  }, [activeConversation, brandId, clearLocalUnread, getContextId, surface, useThreadTransport, updateConversationMessages]);
 
   const fetchCustomOrderDetail = useCallback(async () => {
     if (!activeConversation || activeConversation.contextType !== 'CUSTOM_ORDER') {
@@ -1000,7 +1030,6 @@ const MessagingManagementPage: React.FC = () => {
 
   const refreshRef = useRef(refresh);
   const refreshInboxRef = useRef(refreshInbox);
-  const activeConversationRef = useRef(activeConversation);
   useEffect(() => {
     refreshRef.current = refresh;
     refreshInboxRef.current = refreshInbox;
@@ -1133,6 +1162,20 @@ const MessagingManagementPage: React.FC = () => {
   }, [onMessageEvent, actorId, applyReceiptsToActiveThread, getContextId]);
 
   useEffect(() => {
+    const handleListDelivered = (payload: any) => {
+      setConversations((current) => applyConversationDelivered(current, payload?.messageIds));
+    };
+    const handleListRead = (payload: any) => {
+      setConversations((current) =>
+        applyConversationRead(current, payload?.lastReadMessageId, payload?.readByUserId, actorId),
+      );
+    };
+    const offDelivered = onMessageEvent('message.delivered', handleListDelivered);
+    const offRead = onMessageEvent('message.read', handleListRead);
+    return () => { offDelivered(); offRead(); };
+  }, [onMessageEvent, actorId]);
+
+  useEffect(() => {
     applyReceiptsToActiveThread();
   }, [messages, applyReceiptsToActiveThread]);
 
@@ -1240,12 +1283,13 @@ const MessagingManagementPage: React.FC = () => {
   };
 
   const dispatchSend = useCallback(async (draft: OutgoingDraft) => {
+    if (draft.sessionScope !== getApiSessionScope()) return;
     const { conversation, payload } = draft;
     const contextId = getContextId(conversation);
     const threadId = conversation.threadId;
     const ct = conversation.contextType;
 
-    setMessages((items) =>
+    updateConversationMessages(conversation.id, (items) =>
       items.map((message) =>
         message.id === payload.clientMessageId
           ? { ...message, _optimistic: 'sending' as const }
@@ -1253,21 +1297,25 @@ const MessagingManagementPage: React.FC = () => {
       ),
     );
 
+    let sentResponse: unknown = null;
     try {
+      payload.attachmentFileIds = await Promise.all(draft.attachments.map(uploadPendingAttachment));
+      if (draft.sessionScope !== getApiSessionScope()) return;
       if ((ct === 'INQUIRY' || useThreadTransport) && threadId) {
-        await messagingApi.sendThreadMessage(threadId, payload);
+        sentResponse = await messagingApi.sendThreadMessage(threadId, payload);
       } else if (ct === 'INQUIRY') {
-        await messagingApi.sendThreadMessage(contextId, payload);
+        sentResponse = await messagingApi.sendThreadMessage(contextId, payload);
       } else if (ct === 'CUSTOM_ORDER') {
-        if (surface === 'BRAND' && brandId) await messagingApi.sendCustomOrderMessageForBrand(brandId, contextId, payload);
-        else await messagingApi.sendCustomOrderMessage(contextId, payload);
+        if (surface === 'BRAND' && brandId) sentResponse = await messagingApi.sendCustomOrderMessageForBrand(brandId, contextId, payload);
+        else sentResponse = await messagingApi.sendCustomOrderMessage(contextId, payload);
       } else {
-        if (surface === 'BRAND' && brandId) await messagingApi.sendOrderMessageForBrand(brandId, contextId, payload);
-        else await messagingApi.sendOrderMessage(contextId, payload);
+        if (surface === 'BRAND' && brandId) sentResponse = await messagingApi.sendOrderMessageForBrand(brandId, contextId, payload);
+        else sentResponse = await messagingApi.sendOrderMessage(contextId, payload);
       }
     } catch (error) {
+      if (draft.sessionScope !== getApiSessionScope()) return;
       failedDraftsRef.current.set(payload.clientMessageId, draft);
-      setMessages((items) =>
+      updateConversationMessages(conversation.id, (items) =>
         items.map((message) =>
           message.id === payload.clientMessageId
             ? { ...message, _optimistic: 'failed' as const }
@@ -1278,41 +1326,46 @@ const MessagingManagementPage: React.FC = () => {
       return;
     }
 
+    if (draft.sessionScope !== getApiSessionScope()) return;
     try {
-      await refresh();
+      if (activeConversationRef.current?.id === conversation.id) await refresh();
     } catch (refreshError) {
-      if (!isRateLimited(refreshError)) throw refreshError;
+      if (!isRateLimited(refreshError)) toast.error('Message sent. Refresh the conversation to load it.');
     }
 
-    setMessages((items) =>
+    updateConversationMessages(conversation.id, (items) =>
       items.filter((message) => message.id !== payload.clientMessageId),
     );
 
+    releaseAttachmentPreviews(draft.attachments);
+    pendingPreviews.current.delete(payload.clientMessageId);
+    const sentMessageId = extractSentMessageId(sentResponse);
     setConversations((prev) => prev.map((c) =>
-      c.id !== conversation.id ? c : {
+      c.id !== conversation.id ? c : markConversationSent({
         ...c,
         subtitle: payload.bodyText || ((payload.attachmentFileIds?.length ?? 0) > 0 ? '📎 Attachment' : c.subtitle),
         lastMessageAt: new Date().toISOString(),
         unreadCount: 0,
         hasUnread: false,
-      }
+      }, sentMessageId, actorId)
     ));
-  }, [brandId, getContextId, refresh, surface, useThreadTransport]);
+  }, [actorId, brandId, getContextId, refresh, surface, useThreadTransport, updateConversationMessages]);
 
-  const handleSend = useCallback(async (bodyText: string, attachmentFileIds: string[], replyToMessageId?: string) => {
+  const handleSend = useCallback(async (bodyText: string, attachments: PendingAttachment[], replyToMessageId?: string) => {
     if (!activeConversation) return;
     const conversation = activeConversation;
     const payload = {
       bodyText: bodyText || undefined,
       clientMessageId: nextClientMessageId(),
-      attachmentFileIds,
+      attachmentFileIds: [] as string[],
       replyToMessageId,
       ...(activeOrderContext ?? {}),
     };
 
+    pendingPreviews.current.set(payload.clientMessageId, attachments);
     if (activeOrderContext && referenceArrivalKey) setSpentReferenceKey(referenceArrivalKey);
 
-    setMessages((items) => [
+    updateConversationMessages(conversation.id, (items) => [
       ...items,
       {
         id: payload.clientMessageId,
@@ -1323,7 +1376,7 @@ const MessagingManagementPage: React.FC = () => {
         visibilityState: 'VISIBLE',
         bodyText: bodyText || null,
         createdAt: new Date().toISOString(),
-        attachments: [],
+        attachments: previewAttachments(attachments),
         metadataJson: activeOrderContext ?? null,
         quotedMessage: replyToMessage
           ? {
@@ -1338,8 +1391,8 @@ const MessagingManagementPage: React.FC = () => {
     ]);
 
     setReplyToMessage(null);
-    await dispatchSend({ conversation, payload });
-  }, [actorId, activeConversation, activeOrderContext, dispatchSend, referenceArrivalKey, replyToMessage, surface]);
+    await dispatchSend({ conversation, payload, attachments, sessionScope: getApiSessionScope() });
+  }, [actorId, activeConversation, activeOrderContext, dispatchSend, referenceArrivalKey, replyToMessage, surface, updateConversationMessages]);
 
   const handleRetryMessage = useCallback((messageId: string) => {
     const draft = failedDraftsRef.current.get(messageId);
@@ -1349,9 +1402,12 @@ const MessagingManagementPage: React.FC = () => {
   }, [dispatchSend]);
 
   const handleDiscardMessage = useCallback((messageId: string) => {
+    releaseAttachmentPreviews(failedDraftsRef.current.get(messageId)?.attachments ?? []);
+    pendingPreviews.current.delete(messageId);
+    const conversation = failedDraftsRef.current.get(messageId)?.conversation;
     failedDraftsRef.current.delete(messageId);
-    setMessages((items) => items.filter((message) => message.id !== messageId));
-  }, []);
+    if (conversation) updateConversationMessages(conversation.id, (items) => items.filter((message) => message.id !== messageId));
+  }, [updateConversationMessages]);
 
   const handleOpenProductContext = useCallback(
     (productId: string) => {
@@ -1594,6 +1650,7 @@ const MessagingManagementPage: React.FC = () => {
             visibleConversations.map((item) => {
               const isActive = activeId === item.id;
               const avatarSource = resolveAvatarMediaSource(item.participantImage);
+              const receiptStatus = conversationReceiptState(item);
               return (
                 <button
                   key={item.id}
@@ -1659,13 +1716,14 @@ const MessagingManagementPage: React.FC = () => {
                         away on exactly the rows that needed it.
                       */}
                       <p
-                        className={`truncate text-[11px] ${
+                        className={`flex min-w-0 items-center gap-1 text-[11px] ${
                           item.hasUnread && !isActive
                             ? 'font-semibold text-theme'
                             : 'text-theme-secondary'
                         }`}
                       >
-                        {item.subtitle || item.title}
+                        {receiptStatus ? <ConversationReceiptTick status={receiptStatus} /> : null}
+                        <span className="truncate">{item.subtitle || item.title}</span>
                       </p>
                       {item.unreadCount > 0 ? (
                         <span

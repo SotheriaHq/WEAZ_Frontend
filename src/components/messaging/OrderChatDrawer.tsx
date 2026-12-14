@@ -1,3 +1,6 @@
+import { withPendingLocalMessages } from '@/lib/optimisticMessages';
+import { getApiSessionScope } from '@/api/httpClient';
+import { uploadPendingAttachment, previewAttachments, releaseAttachmentPreviews, type PendingAttachment } from './pendingAttachments';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -53,6 +56,19 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
   const [loading, setLoading] = useState(true);
   const [customOrderDetail, setCustomOrderDetail] = useState<CustomOrderDetail | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const failedSends = useRef(new Map<string, () => Promise<void>>());
+  const pendingPreviews = useRef(new Map<string, PendingAttachment[]>());
+  const contextKey = `${myId}:${contextType}:${orderId}:${brandId ?? ''}`;
+  const contextRef = useRef(contextKey);
+  contextRef.current = contextKey;
+  useEffect(() => {
+    setMessages([]);
+    failedSends.current.clear();
+    return () => {
+      pendingPreviews.current.forEach(releaseAttachmentPreviews);
+      pendingPreviews.current.clear();
+    };
+  }, [contextKey]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const messageNodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const loadSequenceRef = useRef(0);
@@ -86,7 +102,8 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
       const sorted = [...response.items].sort(
         (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
       );
-      setMessages(sorted);
+      if (contextRef.current !== contextKey) return;
+      setMessages(current => withPendingLocalMessages(sorted, current));
 
       if (actorSurface !== 'ADMIN') {
         const lastId = sorted.at(-1)?.id;
@@ -113,7 +130,7 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
       }
       toast.error(err?.response?.data?.message || 'Failed to load messages');
     }
-  }, [actorSurface, brandId, contextType, orderId]);
+  }, [actorSurface, brandId, contextKey, contextType, orderId]);
 
   const fetchCustomOrderDetail = useCallback(async () => {
     if (contextType !== 'CUSTOM_ORDER') {
@@ -370,12 +387,14 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
     return {};
   }, [customOrderDetail?.source, resolvedReference]);
 
-  const handleSend = useCallback(async (bodyText: string, attachmentFileIds: string[]) => {
+  const handleSend = useCallback(async (bodyText: string, attachments: PendingAttachment[], replyToMessageId?: string) => {
     const clientMessageId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const sessionScope = getApiSessionScope();
     const payload = {
       bodyText: bodyText || undefined,
       clientMessageId,
-      attachmentFileIds,
+      attachmentFileIds: [] as string[],
+      replyToMessageId,
       ...contentContext,
     };
 
@@ -389,14 +408,20 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
       bodyText: bodyText || null,
       createdAt: new Date().toISOString(),
       sender: profile ? { id: profile.id, username: profile.username ?? null, firstName: profile.firstName ?? null, lastName: profile.lastName ?? null, profileImage: profile.profileImage ?? null } : null,
-      attachments: [],
+      attachments: previewAttachments(attachments),
       _optimistic: 'sending',
     };
 
+    pendingPreviews.current.set(clientMessageId, attachments);
     setMessages((prev) => [...prev, optimisticMsg]);
     scrollToBottom();
 
+    const dispatch = async () => {
+    if (sessionScope !== getApiSessionScope()) return;
+    if (contextRef.current === contextKey) setMessages(items => items.map(item => item.id === clientMessageId ? { ...item, _optimistic: 'sending' } : item));
     try {
+      payload.attachmentFileIds = await Promise.all(attachments.map(uploadPendingAttachment));
+      if (sessionScope !== getApiSessionScope()) return;
       if (contextType === 'CUSTOM_ORDER') {
         if (actorSurface === 'BRAND' && brandId) {
           await messagingApi.sendCustomOrderMessageForBrand(brandId, orderId, payload);
@@ -411,16 +436,28 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
         }
       }
 
-      await fetchMessages();
+      failedSends.current.delete(clientMessageId);
+      if (sessionScope !== getApiSessionScope()) return;
+      if (contextRef.current === contextKey) {
+        await fetchMessages();
+        setMessages(items => items.filter(item => item.id !== clientMessageId));
+      }
+      releaseAttachmentPreviews(attachments);
+      pendingPreviews.current.delete(clientMessageId);
       scrollToBottom();
     } catch {
+      if (sessionScope !== getApiSessionScope()) return;
+      if (contextRef.current !== contextKey) return;
+      failedSends.current.set(clientMessageId, dispatch);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === clientMessageId ? { ...m, _optimistic: 'failed' } : m,
         ),
       );
     }
-  }, [actorSurface, brandId, contentContext, contextType, orderId, fetchMessages, scrollToBottom, myId, profile]);
+    };
+    await dispatch();
+  }, [actorSurface, brandId, contentContext, contextKey, contextType, orderId, fetchMessages, scrollToBottom, myId, profile]);
 
   if (!open) return null;
 
@@ -565,7 +602,7 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
                 </div>
                 {group.msgs.map(msg => (
                   <div key={msg.id} ref={(node) => { messageNodeRefs.current[msg.id] = node; }}>
-                    <MessageBubble message={msg} isOwn={!!myId && msg.senderUserId === myId} />
+                    <MessageBubble message={msg} isOwn={!!myId && msg.senderUserId === myId} onRetry={() => { const retry = failedSends.current.get(msg.id); failedSends.current.delete(msg.id); void retry?.(); }} onDiscard={() => { releaseAttachmentPreviews(pendingPreviews.current.get(msg.id) ?? []); pendingPreviews.current.delete(msg.id); failedSends.current.delete(msg.id); setMessages(items => items.filter(item => item.id !== msg.id)); }} />
                   </div>
                 ))}
               </div>

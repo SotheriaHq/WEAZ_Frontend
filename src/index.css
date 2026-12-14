@@ -3825,3 +3825,12 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   --wiez-admin-glass-bg: color-mix(in srgb, var(--wiez-text-primary, #0a0a0a) 7%, rgba(255, 255, 255, 0.55));
   --wiez-admin-glass-hover: color-mix(in srgb, var(--wiez-text-primary, #0a0a0a) 11%, rgba(255, 255, 255, 0.6));
 }
+
+@keyframes aru-search-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aru-search-entry { animation: aru-search-enter 180ms ease-out both; }
+}
