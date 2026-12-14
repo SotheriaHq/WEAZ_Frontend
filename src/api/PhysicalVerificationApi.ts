@@ -8,7 +8,6 @@ export type PhysicalVerificationStatus =
   | 'SCHEDULE_CONFIRMED'
   | 'RESCHEDULE_REQUESTED'
   | 'VISIT_COMPLETED'
-  /** Postponed with no date. Not terminal — the agent proposes again. */
   | 'ON_HOLD'
   | 'PASSED'
   | 'FAILED'
@@ -40,6 +39,27 @@ export interface PhysicalVerificationProof {
   createdAt: string;
 }
 
+export interface VisitWindow {
+  startAt: string;
+  endAt: string | null;
+}
+
+export interface VisitWindowInput {
+  startAt: string;
+  endAt?: string | null;
+}
+
+export interface VisitAgentSummary {
+  id: string;
+  displayName: string;
+  username: string | null;
+  role: 'SuperAdmin' | 'Admin';
+}
+
+export interface EligibleVisitAgent extends VisitAgentSummary {
+  openVisits: number;
+}
+
 export interface PhysicalVerificationSummary {
   id: string;
   brandId: string;
@@ -47,14 +67,20 @@ export interface PhysicalVerificationSummary {
   attemptId: string;
   status: PhysicalVerificationStatus;
   assignedAgentId: string | null;
+  assignedAgent: VisitAgentSummary | null;
   assignedAt: string | null;
   claimedAt: string | null;
   proposedSlots: string[];
+  proposedWindows: VisitWindow[];
+  offerVersion: string | null;
   selectedSlotAt: string | null;
+  selectedSlotEndAt: string | null;
+  brandProposedWindows: VisitWindow[];
   brandResponse: PhysicalVerificationBrandResponse | null;
   brandRespondedAt: string | null;
   brandResponseNote: string | null;
   rescheduleCount: number;
+  maxReschedules: number;
   mode: PhysicalVerificationMode;
   meetingUrl: string | null;
   videoCallRequestedAt: string | null;
@@ -73,11 +99,19 @@ export interface PhysicalVerificationDetail extends PhysicalVerificationSummary 
   videoCallAllowed: boolean;
 }
 
-export interface BrandVisitView extends Omit<PhysicalVerificationSummary, 'assignedAgentId'> {
+export interface BrandVisitView
+  extends Omit<PhysicalVerificationSummary, 'assignedAgentId' | 'assignedAgent'> {
   canRespond: boolean;
+  offerExpired: boolean;
+  canRequestChange: boolean;
+  canDecline: boolean;
   remainingReschedules: number;
+  maxAlternatives: number;
   canRequestVideoCall: boolean;
 }
+
+export const VISIT_OFFER_SUPERSEDED = 'VISIT_OFFER_SUPERSEDED';
+export const VISIT_ASSIGNMENT_CHANGED = 'VISIT_ASSIGNMENT_CHANGED';
 
 const unwrap = <T,>(payload: unknown): T => {
   if (payload && typeof payload === 'object' && 'data' in payload && 'statusCode' in payload) {
@@ -109,10 +143,39 @@ export const physicalVerificationApi = {
     return unwrap<PhysicalVerificationDetail>(response.data);
   },
 
-  async assign(id: string, agentId: string): Promise<PhysicalVerificationDetail> {
+  async agents(): Promise<EligibleVisitAgent[]> {
+    const response = await apiClient.get('/verification/physical/agents');
+    const rows = unwrap<EligibleVisitAgent[]>(response.data);
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async assign(
+    id: string,
+    agentId: string,
+    expectedAgentId: string | null,
+  ): Promise<PhysicalVerificationDetail> {
     const response = await apiClient.post(
       `/verification/physical/${encodeURIComponent(id)}/assign`,
-      { agentId },
+      { agentId, expectedAgentId },
+    );
+    return unwrap<PhysicalVerificationDetail>(response.data);
+  },
+
+  async unassign(
+    id: string,
+    expectedAgentId: string | null,
+  ): Promise<PhysicalVerificationDetail> {
+    const response = await apiClient.post(
+      `/verification/physical/${encodeURIComponent(id)}/unassign`,
+      { expectedAgentId },
+    );
+    return unwrap<PhysicalVerificationDetail>(response.data);
+  },
+
+  async withdraw(id: string, note?: string): Promise<PhysicalVerificationDetail> {
+    const response = await apiClient.post(
+      `/verification/physical/${encodeURIComponent(id)}/withdraw`,
+      note ? { note } : {},
     );
     return unwrap<PhysicalVerificationDetail>(response.data);
   },
@@ -127,7 +190,7 @@ export const physicalVerificationApi = {
   async propose(
     id: string,
     input: {
-      slots: string[];
+      windows: VisitWindowInput[];
       note?: string;
       mode?: PhysicalVerificationMode;
       meetingUrl?: string;
@@ -142,7 +205,7 @@ export const physicalVerificationApi = {
 
   async respondToReschedule(
     id: string,
-    input: { decision: 'ACCEPTED' | 'DECLINED'; note?: string },
+    input: { decision: 'ACCEPTED' | 'DECLINED'; selectedSlot?: string; note?: string },
   ): Promise<PhysicalVerificationDetail> {
     const response = await apiClient.post(
       `/verification/physical/${encodeURIComponent(id)}/reschedule-response`,
@@ -201,6 +264,8 @@ export const physicalVerificationApi = {
     input: {
       response: PhysicalVerificationBrandResponse;
       selectedSlot?: string;
+      alternatives?: VisitWindowInput[];
+      offerVersion?: string | null;
       note?: string;
     },
   ): Promise<BrandVisitView> {

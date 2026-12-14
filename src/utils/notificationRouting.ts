@@ -281,15 +281,24 @@ export function determineNotificationRoute(notification: NormalizedNotification)
         case 'VERIFICATION_VISIT_PROPOSED':
         case 'VERIFICATION_VISIT_RESCHEDULE_ACCEPTED':
         case 'VERIFICATION_VISIT_RESCHEDULE_DECLINED':
-        case 'VERIFICATION_VISIT_DECLINED':
+        case 'VERIFICATION_VISIT_WITHDRAWN':
         case 'VERIFICATION_PHYSICAL_PASSED':
         case 'VERIFICATION_PHYSICAL_FAILED':
             return '/studio/verification';
 
-        case 'VERIFICATION_VISIT_ASSIGNED':
+        case 'VERIFICATION_VISIT_UNASSIGNED':
+            return '/admin/verification/visits';
+
         case 'VERIFICATION_VISIT_CONFIRMED':
+        case 'VERIFICATION_VISIT_DECLINED':
+        case 'VERIFICATION_VISIT_ASSIGNED':
         case 'VERIFICATION_VISIT_RESCHEDULE_REQUESTED':
+        case 'VERIFICATION_VIDEO_CALL_REQUESTED':
         case 'VERIFICATION_VISIT_OVERDUE': {
+            const brandAudience =
+                (type === 'VERIFICATION_VISIT_CONFIRMED' || type === 'VERIFICATION_VISIT_DECLINED') &&
+                payload?.audience !== 'AGENT';
+            if (brandAudience) return '/studio/verification';
             const visitId =
                 typeof payload?.physicalVerificationId === 'string'
                     ? payload.physicalVerificationId
