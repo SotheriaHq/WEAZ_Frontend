@@ -1,8 +1,9 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import VerificationBadgeMeaningContent from '@/components/studio/verification/VerificationBadgeMeaningContent';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 export default function VerifiedBadgeMeaningPage() {
-  const navigate = useNavigate();
+  const smartBack = useSmartBack();
   const location = useLocation();
   const fromState = (location.state as { from?: string } | null)?.from;
   const returnTo =
@@ -15,7 +16,7 @@ export default function VerifiedBadgeMeaningPage() {
       <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={smartBack}
           className="transition hover:text-slate-700"
         >
           Back

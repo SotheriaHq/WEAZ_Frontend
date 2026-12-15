@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { useLocation } from 'react-router-dom';
 
 import CountBadge from '@/components/navigation/CountBadge';
-import { buildLensMaps } from '@/components/ui/liquidGlassOptics';
+import { LIQUID_GLASS_LENS, buildLensMaps } from '@/components/ui/liquidGlassOptics';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { moreOptionsIconDef } from '@/components/icons/definitions/more-options';
 
@@ -451,7 +451,7 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
         ) : null}
 
         <div
-          data-lg-lens="off"
+          data-lg-frost={LIQUID_GLASS_LENS.web.islandFrostBlurPx}
           className={clsx(
             'wiez-lg-surface wiez-lg-prominent wiez-lg-borderless island-dock-pill pointer-events-auto h-14 w-[calc(100vw-32px)] overflow-hidden rounded-full border-0 p-1.5',
             maxWidthClassName,

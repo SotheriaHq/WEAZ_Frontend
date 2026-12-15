@@ -250,8 +250,8 @@ test.describe('Island Bottom Nav Frosted Glass & Layering', () => {
       });
 
       expect(marketProbe).not.toBeNull();
-      expect(marketProbe!.dataLens).toBe('off');
-      expect(marketProbe!.backdrop).toContain('blur(24px)');
+      expect(marketProbe!.dataLens).toBe('on');
+      expect(marketProbe!.backdrop).toContain('wiez-lens-');
       expect(marketProbe!.glideOpacity).toBe('1');
       expect(marketProbe!.glideBackdrop).toBe('none');
       expect(marketProbe!.hasCardBehind).toBe(true);
@@ -289,7 +289,7 @@ test.describe('Island Bottom Nav Frosted Glass & Layering', () => {
         const pill = document.querySelector('nav[aria-label="Primary navigation"] .island-dock-pill');
         return pill ? getComputedStyle(pill).backdropFilter : '';
       });
-      expect(chartsBackdrop).toContain('blur(24px)');
+      expect(chartsBackdrop).toContain('wiez-lens-');
 
       await nav.getByRole('button', { name: 'Subs' }).click();
       await expect(page).toHaveURL(/\/subscriptions/);
@@ -314,7 +314,7 @@ test.describe('Island Bottom Nav Frosted Glass & Layering', () => {
           hasMediaStageBehind: beneath.some((el) => el.closest('.runway-reel-stage') !== null),
         };
       });
-      expect(runwayProbe?.backdrop).toContain('blur(24px)');
+      expect(runwayProbe?.backdrop).toContain('wiez-lens-');
       expect(runwayProbe?.hasMediaStageBehind).toBe(true);
     });
   }

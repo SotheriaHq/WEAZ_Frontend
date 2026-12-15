@@ -16,6 +16,8 @@ import {
 } from '@/features/bagging/designBagActions';
 import {
   BRAND_BAG_BLOCKED_MESSAGE,
+  BRAND_ORDERS_OFF_MESSAGE,
+  areBrandOrdersOff,
   isBrandAccountBlockedFromBagging,
 } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
@@ -74,7 +76,8 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   const brandId = typeof item.brandId === 'string' ? item.brandId.trim() : '';
   const ownsDesignBrand = checkOwnsDesignBrand(user, brandId);
   const brandBagBlocked = isBrandAccountBlockedFromBagging(user);
-  const bagDisabled = bagBusy || ownsDesignBrand || brandBagBlocked;
+  const ordersOff = areBrandOrdersOff(item);
+  const bagDisabled = bagBusy || ownsDesignBrand || brandBagBlocked || ordersOff;
   const canPatch = user?.type !== 'BRAND';
 
   const brandAvatar = resolveProfileImageSource({
@@ -349,13 +352,15 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
             type="button"
             className="flex flex-col items-center text-white transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
             onClick={handleBagDesign}
-            disabled={bagBusy}
+            disabled={bagBusy || ordersOff}
             aria-label={BAG_IT_LABEL}
             title={
               brandBagBlocked
                 ? BRAND_BAG_BLOCKED_MESSAGE
                 : ownsDesignBrand
                   ? 'Brands cannot bag their own designs'
+                  : ordersOff
+                    ? BRAND_ORDERS_OFF_MESSAGE
                   : BAG_IT_LABEL
             }
           >

@@ -23,6 +23,7 @@ import { normalizeSizingMode } from '@/types/sizing';
 import { useActiveCustomOrderConfiguration } from '@/hooks/useActiveCustomOrderConfiguration';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagging } from '@/hooks/useBagging';
+import { BRAND_ORDERS_OFF_MESSAGE, areBrandOrdersOff } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
@@ -336,7 +337,10 @@ export default function InlineProductDetail({
     .filter(Boolean);
   const isOwnProduct = viewerCandidates.some((viewerId) => ownerCandidates.includes(viewerId));
   const bagButtonLoading = Boolean(loadingByProductId[product.id]);
-  const bagPulseStatus = getPulseStatus(product.id, isStrictlyOutOfStock || isOwnProduct);
+  const ordersOff = areBrandOrdersOff(product.brand);
+  const bagPulseStatus = ordersOff
+    ? 'disabled'
+    : getPulseStatus(product.id, isStrictlyOutOfStock || isOwnProduct);
   const customOrderUnavailableReason = customOrderAvailability.isAvailable
     ? null
     : customOrderAvailability.isLoading
@@ -853,7 +857,7 @@ export default function InlineProductDetail({
                     onClick={() => {
                       void handleStartCustomOrder();
                     }}
-                    disabled={startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
+                    disabled={ordersOff || startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
                     className="w-full h-12 rounded-xl text-sm font-semibold !border-[color:var(--wiez-action-brand)]/40 !text-[color:var(--wiez-action-brand)]"
                   >
                     <span aria-hidden="true" className="inline-flex items-center">
@@ -870,7 +874,7 @@ export default function InlineProductDetail({
                   size="lg"
                   fullWidth
                   onClick={handleAddToBag}
-                  disabled={isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
+                  disabled={ordersOff || isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
                   className="h-14 rounded-xl text-base font-semibold shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40"
                 >
                   <span className="inline-flex items-center justify-center gap-2">
@@ -878,13 +882,18 @@ export default function InlineProductDetail({
                       status={bagPulseStatus}
                       context="detail"
                       size={32}
-                      disabled={isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
+                      disabled={ordersOff || isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
                     />
                     <span>{bagButtonLoading ? 'Bagging...' : BAG_IT_LABEL}</span>
                   </span>
                 </Button>
               ) : null}
             </div>
+          ) : null}
+          {ordersOff && !isOwnProduct ? (
+            <p role="status" className="mb-3 text-xs font-medium text-slate-500 dark:text-slate-400">
+              {BRAND_ORDERS_OFF_MESSAGE}
+            </p>
           ) : null}
 
           <div className="flex gap-3 pt-2">

@@ -940,6 +940,7 @@ export interface StoreProfileUpdateData {
   description?: string;
   tagline?: string;
   logo?: string;
+  acceptsOrders?: boolean;
   banner?: string;
   tags?: string[];
   contactEmail?: string;

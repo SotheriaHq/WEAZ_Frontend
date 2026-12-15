@@ -41,6 +41,7 @@ import {
   PHONE_REQUIRED_MESSAGE,
   sanitizePhoneInput,
 } from '@/utils/phoneNumber';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 export interface CustomOrderComposerPageProps {
   configurationIdOverride?: string | null;
@@ -157,6 +158,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
 }) => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
   const [searchParams] = useSearchParams();
   const profile = useSelector((state: RootState) => state.user.profile);
 
@@ -953,7 +955,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                 onClose?.();
                 return;
               }
-              navigate(-1);
+              smartBack();
             }}
             className="mt-5 rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black"
           >
@@ -981,7 +983,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
               onClose?.();
               return;
             }
-            navigate(-1);
+            smartBack();
           }}
           className="flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-black/5 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5 transition-colors"
         >

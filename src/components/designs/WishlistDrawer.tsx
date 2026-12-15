@@ -21,6 +21,7 @@ import AuthRequiredPrompt from '@/components/auth/AuthRequiredPrompt';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useBagging } from '@/hooks/useBagging';
+import { areBrandOrdersOff } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import { AruIcon } from '@/components/icons/AruIcon';
 
@@ -427,7 +428,7 @@ const WishlistDrawer: React.FC = () => {
                                   {item.canAddToCart !== false && (
                                     <button
                                       onClick={() => handleAddToCart(item)}
-                                      disabled={isLoading}
+                                      disabled={isLoading || areBrandOrdersOff(item?.product?.brand)}
                                       className={`ml-auto shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:bg-indigo-500/20 border border-indigo-100 dark:border-indigo-500/20`}
                                     >
                                       <AruIcon name="bag-it" size={14} active />

@@ -1,10 +1,11 @@
 import React from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import InlineCollectionViewer from '@/components/collections/InlineCollectionViewer';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 const CollectionView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const smartBack = useSmartBack();
 
   if (!id) return null;
 
@@ -13,7 +14,7 @@ const CollectionView: React.FC = () => {
       <div className="max-w-[1800px] mx-auto px-4 sm:px-6">
         <InlineCollectionViewer
           collectionId={id}
-          onBack={() => navigate(-1)}
+          onBack={smartBack}
         />
       </div>
     </div>

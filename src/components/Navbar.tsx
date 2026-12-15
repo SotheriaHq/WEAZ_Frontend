@@ -38,6 +38,9 @@ import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 const NotificationsDropdown = React.lazy(() => import('@/components/notifications/NotificationsDropdown'));
 import CountBadge from '@/components/navigation/CountBadge';
+import StudioQuickMenuItems from '@/components/studio/StudioQuickMenuItems';
+import LazyEntityQrModal from '@/components/qr/LazyEntityQrModal';
+import { buildStorefrontUrl } from '@/utils/publicLinks';
 import { useImmersiveNavHidden } from '@/components/navigation/navbarChrome';
 import { MY_BAG_LABEL } from '@/constants/bagging';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
@@ -75,6 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
   const [showNotificationsDropdown, setShowNotificationsDropdown] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [showStoreQr, setShowStoreQr] = useState(false);
   const navHidden = useImmersiveNavHidden();
   const notificationsButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const { themePreference, setThemePreference } = useSyncedThemePreference();
@@ -274,6 +278,13 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
           <DropdownDivider />
 
+          {isStudioProfileMenu && hasBrandAccess ? (
+            <StudioQuickMenuItems
+              onClose={() => setShowProfileMenu(false)}
+              onOpenStoreQr={() => setShowStoreQr(true)}
+            />
+          ) : null}
+
           {showStudioMenuEntry ? (
             <DropdownItem
               leftIcon={<AruIconGlyph def={dashboardIconDef} size={18} />}
@@ -353,7 +364,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
           <DropdownDivider />
 
-          {!hasBrandAccess ? (
+          {!hasBrandAccess && !isStudioProfileMenu ? (
             <DropdownItem
               leftIcon={<AruIconGlyph def={ordersIconDef} size={18} />}
               onClick={() => {
@@ -460,7 +471,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
         </div>
 
         {!minimal ? (
-          <div className="hidden flex-1 justify-center px-6 sm:flex">
+          <div className={`hidden flex-1 justify-center px-6 ${isStudioProfileMenu ? 'xl:flex' : 'sm:flex'}`}>
             <div className="flex w-full items-center gap-2">
               <SearchBarWithSuggestions
                 placeholder={translate('searchPlaceholder') || 'Search products, brands, styles...'}
@@ -474,7 +485,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           {/* Not on the search screen itself: a control whose only job is to
               take you where you already are is a dead tap target, and it sat
               directly above the page's own search field. */}
-          {!minimal && !isSearchRoute ? (
+          {!minimal && !isSearchRoute && !isStudioProfileMenu ? (
             <button
               type="button"
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)] sm:hidden"
@@ -578,6 +589,19 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           {user ? renderProfileMenu() : null}
         </div>
       </div>
+      {isStudioProfileMenu && user && showStoreQr ? (
+        <LazyEntityQrModal
+          open={showStoreQr}
+          onClose={() => setShowStoreQr(false)}
+          title="Storefront QR Code"
+          subtitle="Scan to open this storefront."
+          url={buildStorefrontUrl({ ownerId: user.id, slug: user.username, username: user.username })}
+          downloadFileName="storefront-qr.png"
+          logoUrl={userAvatar.src}
+          logoFileId={userAvatar.fileId}
+          username={user.username}
+        />
+      ) : null}
     </nav>
   );
 };

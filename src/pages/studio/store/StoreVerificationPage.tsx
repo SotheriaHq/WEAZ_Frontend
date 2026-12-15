@@ -1,6 +1,7 @@
 import PersonalIdentityCheck from '@/components/studio/verification/PersonalIdentityCheck';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '@/hooks/useSmartBack';
 import { useDispatch, useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -78,6 +79,7 @@ function draftHasValues(
 
 export default function StoreVerificationPage() {
   const navigate = useNavigate();
+  const smartBack = useSmartBack('/studio/store');
   const location = useLocation();
   const dispatch = useDispatch();
   const user = useSelector((state: RootState) => state.user.profile);
@@ -404,9 +406,9 @@ export default function StoreVerificationPage() {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate('/studio/store')}
+          onClick={smartBack}
           className="flex h-9 w-9 items-center justify-center rounded-xl border border-outline-variant/30 bg-surface-container-lowest text-on-surface-variant shadow-sm transition hover:bg-surface-container-low hover:text-on-surface"
-          aria-label="Back to store"
+          aria-label="Go back"
         >
           ←
         </button>

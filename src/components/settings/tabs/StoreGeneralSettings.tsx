@@ -5,6 +5,7 @@ import React, { useCallback, useMemo, useState, useLayoutEffect, useRef } from '
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { getActiveBrandId } from '@/lib/brandAccess';
+import { BRAND_SPECIALIZATION_LIMIT } from '@/data/brandTags';
 import { Select } from '@/components/ui/Select';
 import {
   Store,
@@ -32,7 +33,7 @@ import {
 import { primeStoreSetupStatusCache } from '@/hooks/useStoreSetupStatus';
 import { sanitizeResponseTimeSla } from '@/utils/storePolicyConstraints';
 
-const MAX_SPECIALIZATIONS = 4;
+const MAX_SPECIALIZATIONS = BRAND_SPECIALIZATION_LIMIT;
 const RESPONSE_TIME_OPTIONS = ['2h', 'same-day', '24h'] as const;
 type ResponseTimeOption = (typeof RESPONSE_TIME_OPTIONS)[number];
 

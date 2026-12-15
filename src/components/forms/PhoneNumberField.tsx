@@ -159,24 +159,25 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
         </label>
       ) : null}
 
-      <div className="flex items-center gap-2 w-full min-w-0">
-        <UniversalSelect
-          value={iso2}
-          onChange={(next) => {
-            const nextIso2 = next as CountryCode;
-            setIso2(nextIso2);
-            setTouched(true);
-            emit(nationalNumber, nextIso2);
-          }}
-          options={countryOptions}
-          searchable
-          searchPlaceholder="Search country or code…"
-          emptyMessage="No matching country"
-          disabled={disabled}
-          menuLayer={menuLayer}
-          className={`${compactCountryLabel ? 'w-[6.25rem]' : 'w-[10rem]'} shrink-0`}
-          fitContent={false}
-        />
+      <div className="flex items-start gap-2 w-full min-w-0">
+        <div className={`${compactCountryLabel ? 'w-[6.75rem] whitespace-nowrap [&_button]:px-2.5' : 'w-[10rem]'} shrink-0`}>
+          <UniversalSelect
+            value={iso2}
+            onChange={(next) => {
+              const nextIso2 = next as CountryCode;
+              setIso2(nextIso2);
+              setTouched(true);
+              emit(nationalNumber, nextIso2);
+            }}
+            options={countryOptions}
+            searchable
+            searchPlaceholder="Search country or code…"
+            emptyMessage="No matching country"
+            disabled={disabled}
+            menuLayer={menuLayer}
+            fitContent={false}
+          />
+        </div>
 
         <div className="relative flex-1 min-w-0">
           {/*
@@ -209,7 +210,7 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
               emit(digits, iso2);
             }}
             onBlur={() => setTouched(true)}
-            className="form-field h-12 w-full rounded-2xl pr-3 text-sm"
+            className="form-field h-12 w-full rounded-2xl pr-2 text-sm"
             style={{
               paddingLeft: `${Math.max(3.25, getDialCode(iso2).length * 0.55 + 1.75)}rem`,
             }}

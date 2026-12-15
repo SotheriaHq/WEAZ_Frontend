@@ -36,7 +36,7 @@ describe('RequireBrand', () => {
     state.profile = null;
     state.loading = true;
     renderGate('brand');
-    expect(screen.getByText('Opening Studio...')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading Studio' })).toBeInTheDocument();
     expect(postStudioNativeEvent).not.toHaveBeenCalled();
   });
 

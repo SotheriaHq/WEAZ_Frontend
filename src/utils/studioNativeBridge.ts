@@ -1,4 +1,5 @@
 export type StudioNativeEvent =
+  | { type: 'SESSION_READY' }
   | { type: 'READY' }
   | { type: 'BOOT_FAILED' }
   | { type: 'ROUTE_CHANGED'; path: string }

@@ -34,6 +34,8 @@ import { inboxIconDef } from '@/components/icons/definitions/inbox';
 import { marketIconDef } from '@/components/icons/definitions/market';
 import {
   BRAND_BAG_BLOCKED_MESSAGE,
+  BRAND_ORDERS_OFF_MESSAGE,
+  areBrandOrdersOff,
   isBrandAccountBlockedFromBagging,
 } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
@@ -203,7 +205,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       setMessageBusy(false);
     }
   }, [brandId, isAuth, item, messageText]);
-  const brandBagBlocked = isBrandAccountBlockedFromBagging(authProfile);
+  const ordersOff = areBrandOrdersOff(item);
+  const brandBagBlocked = isBrandAccountBlockedFromBagging(authProfile) || ordersOff;
+  const bagBlockedMessage = ordersOff ? BRAND_ORDERS_OFF_MESSAGE : BRAND_BAG_BLOCKED_MESSAGE;
   const canPatchBrand = Boolean(isAuth && isPatchCapable && isRegularViewer && item?.brandId && !isOwnBrandContent);
 
   useFocusTrap({
@@ -614,7 +618,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     isOwnBrandContent ||
     brandBagBlocked;
   const bagTitle = brandBagBlocked
-    ? BRAND_BAG_BLOCKED_MESSAGE
+    ? bagBlockedMessage
     : isOwnBrandContent
       ? 'Brands cannot place custom orders on their own designs'
       : resolvingCustomConfiguration
@@ -1289,7 +1293,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     }}
                     title={
                       brandBagBlocked
-                        ? BRAND_BAG_BLOCKED_MESSAGE
+                        ? bagBlockedMessage
                         : isOwnBrandContent
                           ? 'Brands cannot place custom orders on their own designs'
                           : resolvingCustomConfiguration

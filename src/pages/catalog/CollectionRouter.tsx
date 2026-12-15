@@ -7,12 +7,14 @@ import InlineStoreCollectionView from '@/components/catalog/InlineStoreCollectio
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 import InlineProductDetail from '@/components/catalog/InlineProductDetail';
 import useCachedResource from '@/hooks/useCachedResource';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 type CollectionRouteKind = 'store' | 'design-page' | 'design-modal';
 
 const CollectionRouter: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
   const location = useLocation();
 
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
@@ -82,7 +84,7 @@ const CollectionRouter: React.FC = () => {
           ) : (
             <InlineStoreCollectionView
               collectionId={id}
-              onBack={() => navigate(-1)}
+              onBack={smartBack}
               onViewProduct={(product) => setSelectedProduct(product)}
             />
           )}

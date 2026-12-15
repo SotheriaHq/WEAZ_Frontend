@@ -30,6 +30,7 @@ export interface WishlistProduct {
     logo?: string;
     currency: string;
     ownerId?: string;
+    acceptsOrders?: boolean;
   };
 }
 

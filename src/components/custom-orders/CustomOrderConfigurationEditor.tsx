@@ -15,11 +15,17 @@ import {
   type CustomOrderSourceType,
 } from '@/api/CustomOrderApi';
 
+export interface SharedMeasurementSelection {
+  onEdit: () => void;
+  onAdoptKeys: (keys: string[]) => void;
+}
+
 interface CustomOrderConfigurationEditorProps {
   sourceType: CustomOrderSourceType;
   sourceId?: string;
   sourceTitle?: string;
   measurementKeys: string[];
+  sharedMeasurements?: SharedMeasurementSelection;
   measurementGender?: 'MEN' | 'WOMEN' | 'UNISEX';
   defaultBaseCharge?: string | number | null;
   defaultProductionLeadDays?: string | number | null;
@@ -418,6 +424,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   sourceId,
   sourceTitle,
   measurementKeys,
+  sharedMeasurements,
   measurementGender,
   defaultBaseCharge,
   defaultProductionLeadDays,
@@ -463,6 +470,9 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   const containerRef = useRef<HTMLElement | null>(null);
   const fieldErrorRefs = useRef<Partial<Record<keyof FieldErrors, HTMLElement | null>>>({});
   const seededMeasurementKeysSignatureRef = useRef<string>('');
+  const reconciledConfigurationIdRef = useRef<string | null>(null);
+  const usesSharedMeasurements = Boolean(sharedMeasurements);
+  const adoptSharedMeasurementKeys = sharedMeasurements?.onAdoptKeys;
 
   const normalizedDefaultBaseCharge = useMemo(() => {
     if (defaultBaseCharge == null) {
@@ -733,7 +743,39 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   }, [bases, configuration, form.fabricRuleBasisId, showFabricRules, sourceId]);
 
   useEffect(() => {
+    if (!usesSharedMeasurements || loading) return;
+
+    if (configuration && reconciledConfigurationIdRef.current !== configuration.id) {
+      reconciledConfigurationIdRef.current = configuration.id;
+      const missingKeys = normalizeMeasurementKeyList(
+        configuration.requiredMeasurementKeys,
+      ).filter((key) => !normalizedMeasurementKeys.includes(key));
+      if (missingKeys.length > 0) {
+        adoptSharedMeasurementKeys?.([...normalizedMeasurementKeys, ...missingKeys]);
+        return;
+      }
+    }
+
+    setForm((current) =>
+      current.requiredMeasurementKeys.join('|') === normalizedMeasurementKeys.join('|')
+        ? current
+        : { ...current, requiredMeasurementKeys: normalizedMeasurementKeys },
+    );
+    if (normalizedMeasurementKeys.length > 0) {
+      clearFieldErrors(['requiredMeasurementKeys']);
+    }
+  }, [
+    adoptSharedMeasurementKeys,
+    clearFieldErrors,
+    configuration,
+    loading,
+    normalizedMeasurementKeys,
+    usesSharedMeasurements,
+  ]);
+
+  useEffect(() => {
     if (
+      usesSharedMeasurements ||
       configuration ||
       form.requiredMeasurementKeys.length > 0 ||
       normalizedMeasurementKeys.length === 0 ||
@@ -753,7 +795,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         ? current
         : { ...current, requiredMeasurementKeys: normalizedMeasurementKeys },
     );
-  }, [configuration, form.requiredMeasurementKeys.length, looksLikeRegistryWideSeed, normalizedMeasurementKeys]);
+  }, [configuration, form.requiredMeasurementKeys.length, looksLikeRegistryWideSeed, normalizedMeasurementKeys, usesSharedMeasurements]);
 
   useEffect(() => {
     seededMeasurementKeysSignatureRef.current = '';
@@ -1731,11 +1773,29 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
           Measurement points {renderRequiredMark('requiredMeasurementKeys')}
           <span className={infoBadgeClassName} title="This defines which buyer measurements are mandatory and which sizing basis this yard-rule setup belongs to.">i</span>
         </div>
-        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-          Select the measurements buyers must provide for this custom order.
-        </p>
+        {sharedMeasurements ? (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-purple-500/5 px-3 py-2.5 dark:bg-white/5">
+            <p className="min-w-0 flex-1 text-xs text-slate-600 dark:text-slate-300">
+              {normalizedMeasurementKeys.length > 0
+                ? `Uses the ${normalizedMeasurementKeys.length} measurement ${normalizedMeasurementKeys.length === 1 ? 'point' : 'points'} selected in Sizing.`
+                : 'Select measurement points in Sizing. Custom orders use the same ones.'}
+            </p>
+            <button
+              type="button"
+              onClick={sharedMeasurements.onEdit}
+              className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-purple-700 transition-colors hover:bg-purple-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 dark:text-purple-300"
+            >
+              Edit in Sizing
+            </button>
+          </div>
+        ) : (
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            Select the measurements buyers must provide for this custom order.
+          </p>
+        )}
         {renderFieldError('requiredMeasurementKeys')}
-        {/* Selected keys */}
+        {usesSharedMeasurements ? null : (
+        <>
         <div className="mt-3">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
             In use
@@ -1786,7 +1846,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
           </div>
         </div>
 
-        {/* Left in pool */}
         <div className="mt-3 w-full max-h-none overflow-y-visible rounded-xl border-none p-3 sm:p-4 dark:bg-white/[0.02] sm:max-h-44 sm:overflow-y-auto">
           <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-l-2 border-purple-500 pl-2.5">
             Left in pool
@@ -1857,6 +1916,8 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             {isSubmittingManualKey ? 'Adding…' : 'Add key'}
           </button>
         </div>
+        </>
+        )}
 
         <div className="mt-4 rounded-2xl border-0 p-3.5 wiez-card-base wiez-shade-10">
           <label className={`flex cursor-pointer items-center justify-between gap-4 rounded-lg px-3 py-2 transition-colors ${showFabricRules ? 'bg-purple-50/70 dark:bg-purple-500/10' : 'bg-slate-50 dark:bg-white/5'}`}>

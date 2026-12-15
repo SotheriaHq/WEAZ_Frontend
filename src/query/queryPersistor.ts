@@ -4,7 +4,7 @@ import type { PersistedClient } from '@tanstack/react-query-persist-client';
 
 import { isPersistableWiezQueryKey } from './queryKeys';
 
-export const WIEZ_QUERY_CACHE_BUSTER = 'WIEZ-web-phase2-v3';
+export const WIEZ_QUERY_CACHE_BUSTER = 'WIEZ-web-phase2-v4';
 export const WIEZ_QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const ARU_QUERY_CACHE_STORAGE_KEY = 'ARU_QUERY_CACHE_V1';
 export const WIEZ_QUERY_CACHE_STORAGE_KEY = 'WIEZ_QUERY_CACHE_V1';

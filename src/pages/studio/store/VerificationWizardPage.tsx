@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '@/hooks/useSmartBack';
 import { toast } from 'sonner';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import MediaRenderer from '@/components/media/MediaRenderer';
@@ -90,6 +91,7 @@ const isExpiryDateTooSoon = (expiryDateStr?: string): boolean => {
 
 function VerificationWizardContent() {
   const navigate = useNavigate();
+  const smartBack = useSmartBack('/studio/verification');
   const location = useLocation();
   const dispatch = useDispatch();
   const user = useSelector((state: RootState) => state.user.profile);
@@ -721,9 +723,9 @@ function VerificationWizardContent() {
           <div className="flex min-w-0 items-center gap-2 sm:shrink-0">
             <button
               type="button"
-              onClick={() => navigate('/studio/verification', { state: { from: originPath } })}
+              onClick={smartBack}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface-container-lowest text-on-surface-variant text-xs shadow-sm hover:bg-surface-container-low transition-all"
-              aria-label="Back to verification"
+              aria-label="Go back"
             >
               ←
             </button>

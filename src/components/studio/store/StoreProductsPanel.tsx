@@ -14,9 +14,11 @@ import { toast } from 'sonner';
 import SearchField from '@/components/SearchField';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { searchIconDef } from '@/components/icons/definitions/search';
-import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 import { moreOptionsIconDef } from '@/components/icons/definitions/more-options';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import { StoreFilterDrawer, type StoreFilterGroup } from '@/components/studio/store/StoreFilterDrawer';
+import { StoreActiveFilters, StoreFilterTrigger } from '@/components/studio/store/StoreFilterTrigger';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { unwrapApiResponse } from '@/types/auth';
 import type { CollectionDto } from '@/types/profile';
 import { useDropdownManager } from '@/context/DropdownManagerContext';
@@ -110,10 +112,13 @@ const PRODUCT_REVIEW_STATUS_OPTIONS: Array<{
   label: string;
   icon: string;
 }> = [
-  { value: 'in_review', label: 'In Review', icon: 'R' },
-  { value: 'changes_requested', label: 'Changes Requested', icon: '!' },
-  { value: 'rejected', label: 'Rejected', icon: 'X' },
+  { value: 'in_review', label: 'In Review', icon: '⏳' },
+  { value: 'changes_requested', label: 'Changes Requested', icon: '📝' },
+  { value: 'rejected', label: 'Rejected', icon: '⛔' },
 ];
+
+const STUDIO_ORDERS_OFF_MESSAGE =
+  'Orders are off until your brand is verified.';
 
 const PRODUCT_FILTER_OPTIONS = [
   ...PRODUCT_STATUS_OPTIONS.slice(0, 3),
@@ -140,7 +145,32 @@ const COLLECTION_STATUS_FILTER_VALUES = new Set<CollectionStatusFilter>([
   'draft',
   'archived',
 ]);
-const STOCK_FILTER_VALUES = new Set(['all', 'in_stock', 'low_stock', 'out_of_stock']);
+const STOCK_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Stock' },
+  { value: 'in_stock', label: 'In Stock' },
+  { value: 'low_stock', label: 'Low Stock' },
+  { value: 'out_of_stock', label: 'Out of Stock' },
+];
+const STOCK_FILTER_VALUES = new Set(STOCK_FILTER_OPTIONS.map((option) => option.value));
+const COLLECTION_STATUS_OPTIONS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'published', label: 'Published' },
+  { value: 'draft', label: 'Draft' },
+  { value: 'archived', label: 'Archived' },
+];
+const COLLECTION_SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest' },
+  { value: 'oldest', label: 'Oldest' },
+  { value: 'title_asc', label: 'Title A-Z' },
+  { value: 'title_desc', label: 'Title Z-A' },
+  { value: 'items_desc', label: 'Most items' },
+];
+const DEFAULT_COLLECTION_LIMIT = '12';
+const COLLECTION_LIMIT_OPTIONS = [
+  { value: '6', label: '6 per page' },
+  { value: '12', label: '12 per page' },
+  { value: '24', label: '24 per page' },
+];
 
 interface BackendProduct {
   id: string;
@@ -454,6 +484,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const dropdownManager = useDropdownManager();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
 
+  const ordersOff =
+    user?.type === 'BRAND' &&
+    Boolean(user.verificationStatus) &&
+    user.verificationStatus !== 'APPROVED';
   const productPublishScope = useMemo(() => ({ ownerId: user?.id }), [user?.id]);
   const [productPublishTasks, setProductPublishTasks] = useState<PublishTask[]>([]);
   useEffect(() => {
@@ -543,7 +577,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   
   const listRef = useRef<HTMLDivElement | null>(null);
   const [listMinHeight, setListMinHeight] = useState<number | undefined>(undefined);
-  const statusTabsRef = useRef<HTMLDivElement | null>(null);
   const createdProductHydrationAttemptsRef = useRef(0);
   const galleryTouchRef = useRef({ startX: 0, startY: 0 });
   const productMenuTriggerRefs = useRef<
@@ -558,7 +591,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const [showFiltersMenu, setShowFiltersMenu] = useState(false);
   const [showQuickActions, setShowQuickActions] = useState(false);
   const [showDrafts, setShowDrafts] = useState(false);
-  const filtersMenuRef = useRef<HTMLDivElement>(null);
+  const isCompactLayout = useMediaQuery('(max-width: 1023px)');
   const [outletView, setOutletView] = useState<OutletView>(
     new URLSearchParams(location.search).get('view') === 'collections' ? 'collections' : 'products',
   );
@@ -568,7 +601,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const [collectionStatusFilter, setCollectionStatusFilter] = useState<CollectionStatusFilter>('all');
   const [collectionSortBy, setCollectionSortBy] = useState<CollectionSortBy>('newest');
   const [collectionPage, setCollectionPage] = useState(1);
-  const [collectionLimit, setCollectionLimit] = useState(12);
+  const [collectionLimit, setCollectionLimit] = useState(Number(DEFAULT_COLLECTION_LIMIT));
   const [collectionBusyId, setCollectionBusyId] = useState<string | null>(null);
   const [collectionConfirm, setCollectionConfirm] = useState<{
     mode: 'archive' | 'unarchive' | 'delete';
@@ -1140,16 +1173,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [loading, outletView]);
 
   useEffect(() => {
-    if (outletView !== 'products') return;
-    const strip = statusTabsRef.current;
-    if (!strip) return;
-    const active = strip.querySelector<HTMLElement>(
-      `[data-status-tab="${filterStatus}"]`,
-    );
-    active?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-  }, [filterStatus, outletView]);
-
-  useEffect(() => {
     if (searchCollapsed) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
@@ -1177,17 +1200,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [collectionSearch, collectionSearchCollapsed]);
-
-  useEffect(() => {
-    if (!showFiltersMenu) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (filtersMenuRef.current && !filtersMenuRef.current.contains(e.target as Node)) {
-        setShowFiltersMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showFiltersMenu]);
 
   useEffect(() => {
     if (!dropdownManager.openId?.startsWith('collection-menu-')) return;
@@ -2031,15 +2043,82 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     );
   };
 
-  return (
-    <div className={isEmbeddedMobile ? 'space-y-3' : 'space-y-4 sm:space-y-6'}>
-      {outletView === 'products' && !inlineProduct && (
+  const showsCatalog = outletView === 'products' && !inlineProduct;
+
+  const productFilterGroups: StoreFilterGroup[] = [
+    {
+      key: 'status',
+      label: 'Status',
+      value: filterStatus,
+      defaultValue: 'all',
+      options: PRODUCT_FILTER_OPTIONS,
+      onChange: (value) => setFilterStatus(value as ProductStatusFilter),
+    },
+    {
+      key: 'sort',
+      label: 'Sort by',
+      value: productSortBy,
+      defaultValue: 'newest',
+      options: PRODUCT_SORT_OPTIONS,
+      onChange: (value) => setProductSortBy(value as ProductSortBy),
+    },
+    {
+      key: 'stock',
+      label: 'Stock',
+      value: filterStock,
+      defaultValue: 'all',
+      options: STOCK_FILTER_OPTIONS,
+      onChange: setFilterStock,
+    },
+    {
+      key: 'collection',
+      label: 'Collection',
+      value: filterCollection,
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: 'All Collections' },
+        ...visibleCollections.map((collection) => ({ value: collection.id, label: collection.name })),
+      ],
+      onChange: setFilterCollection,
+    },
+  ];
+
+  const collectionFilterGroups: StoreFilterGroup[] = [
+    {
+      key: 'status',
+      label: 'Status',
+      value: collectionStatusFilter,
+      defaultValue: 'all',
+      options: COLLECTION_STATUS_OPTIONS,
+      onChange: (value) => setCollectionStatusFilter(value as CollectionStatusFilter),
+    },
+    {
+      key: 'sort',
+      label: 'Sort by',
+      value: collectionSortBy,
+      defaultValue: 'newest',
+      options: COLLECTION_SORT_OPTIONS,
+      onChange: (value) => setCollectionSortBy(value as CollectionSortBy),
+    },
+    {
+      key: 'limit',
+      label: 'Collections per page',
+      value: String(collectionLimit),
+      defaultValue: DEFAULT_COLLECTION_LIMIT,
+      options: COLLECTION_LIMIT_OPTIONS,
+      onChange: (value) => setCollectionLimit(Number(value)),
+    },
+  ];
+
+  const quickCollections = (
       <div className="overflow-hidden rounded-2xl">
         <div className="space-y-3 p-3 sm:p-4 lg:p-6 lg:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-white sm:text-lg">Collections Quick Access</h3>
-              <p className="hidden text-xs text-gray-500 dark:text-gray-400 sm:block sm:text-sm">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white xl:text-lg">
+                {isCompactLayout ? 'Collections' : 'Collections Quick Access'}
+              </h3>
+              <p className="hidden text-sm text-gray-500 dark:text-gray-400 xl:block">
                 Slow carousel preview with cover images always visible.
               </p>
             </div>
@@ -2195,11 +2274,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           )}
         </div>
       </div>
-      )}
+  );
 
-      {/* ═══ UNIFIED COMMAND CENTER ═══ */}
-      {outletView === 'products' && !inlineProduct && (
-      <div className="relative z-30 mb-4 overflow-visible rounded-2xl sm:mb-6">
+  const catalogToolbar = (
+      <div className="relative z-30 overflow-visible rounded-2xl xl:mb-6">
 
         {/* Header Row — Strictly stays on one row, smoothly scales down without rearranging */}
         <div className="relative z-40 p-2.5 sm:p-4 lg:p-5">
@@ -2283,139 +2361,20 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 <span>{primaryProductActionLabel}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setShowFiltersMenu((v) => !v)}
-                className={`flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border-0 shadow-sm transition-all lg:hidden ${
-                  showFiltersMenu
-                    ? 'bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-300 font-bold'
-                    : 'bg-white/80 dark:bg-white/5 text-gray-700 dark:text-gray-200 hover:bg-purple-50 dark:hover:bg-white/10'
-                }`}
-                aria-label={showFiltersMenu ? 'Hide filters & sort' : 'Filter & sort products'}
-                title={showFiltersMenu ? 'Hide filters & sort' : 'Filter & sort products'}
-              >
-                <AruIconGlyph def={sortFilterIconDef} size={16} active={showFiltersMenu} />
-              </button>
+              <StoreFilterTrigger
+                groups={productFilterGroups}
+                open={showFiltersMenu}
+                onOpen={() => setShowFiltersMenu(true)}
+              />
             </div>
           </div>
 
-          {showFiltersMenu && (
-            <div
-              ref={filtersMenuRef}
-              className="absolute left-3 right-3 sm:left-auto sm:right-6 sm:w-96 top-full mt-1.5 z-50 rounded-2xl border border-gray-200/90 bg-white/[0.98] p-3 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-[#12121a]/[0.98] animate-in fade-in slide-in-from-top-2 duration-200 lg:hidden"
-            >
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-gray-100 dark:border-white/5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-100">
-                  <AruIconGlyph def={sortFilterIconDef} size={15} active />
-                  <span>Filter & Sort Products</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowFiltersMenu(false)}
-                  className="rounded-lg p-1 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
-                  aria-label="Close filters"
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Collection</span>
-                  <FilterDropdown
-                    value={filterCollection}
-                    onChange={setFilterCollection}
-                    disabled={collectionsLoading}
-                    options={[
-                      { value: 'all', label: 'All Collections' },
-                      ...visibleCollections.map((c) => ({ value: c.id, label: c.name })),
-                    ]}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Stock</span>
-                  <FilterDropdown
-                    value={filterStock}
-                    onChange={setFilterStock}
-                    options={[
-                      { value: 'all', label: 'All Stock' },
-                      { value: 'in_stock', label: 'In Stock' },
-                      { value: 'low_stock', label: 'Low Stock' },
-                      { value: 'out_of_stock', label: 'Out of Stock' },
-                    ]}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Sort Order</span>
-                  <FilterDropdown
-                    value={productSortBy}
-                    onChange={(value) => setProductSortBy(value as ProductSortBy)}
-                    options={PRODUCT_SORT_OPTIONS}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
-        {/*
-          ═══ STATUS TABS (phone / tablet) ═══
-
-          What this replaces: the only way to change status on a phone was to
-          open the ☰ menu, which meant the current status was invisible until
-          you opened something. Tabs put the whole set on screen and the
-          selected one is simply the one that is highlighted.
-
-          Everything here is chosen so that changing tab does not move the page:
-
-          • The strip scrolls horizontally on its own axis (`overflow-x-auto`)
-            and is `snap-x`, so the tabs move and nothing else does.
-          • Labels never wrap and the row height is fixed, so the strip is the
-            same height on every tab regardless of label length.
-          • The active pill is a background on the button itself rather than a
-            separately positioned indicator, so there is no measure-then-move
-            step that could land a frame late and read as a jump.
-          • The selected tab is scrolled into view along the strip's own
-            inline axis with `block: 'nearest'` — `nearest` is what stops the
-            browser from scrolling the PAGE to satisfy the request, which is
-            the classic version of "it shook the screen".
-          • The results grid below keeps its measured `minHeight` across the
-            change (see `listMinHeight`), so a tab with fewer products cannot
-            collapse the container and yank the viewport up.
-        */}
-        <div className="relative z-10 border-t border-gray-200/80 bg-white/[0.92] backdrop-blur-xl dark:border-white/10 dark:bg-[#111118]/95 lg:hidden">
-          <div
-            ref={statusTabsRef}
-            role="tablist"
-            aria-label="Filter products by status"
-            className="scrollbar-hide flex snap-x snap-mandatory items-stretch gap-1 overflow-x-auto overscroll-x-contain px-3 py-2 sm:gap-1.5 sm:px-4"
-          >
-            {PRODUCT_FILTER_OPTIONS.map((opt) => {
-              const selected = filterStatus === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="tab"
-                  id={`product-status-tab-${opt.value}`}
-                  aria-selected={selected}
-                  data-status-tab={opt.value}
-                  onClick={() => setFilterStatus(opt.value)}
-                  className={`flex h-9 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors duration-200 ${
-                    selected
-                      ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-indigo-600 text-white shadow-md shadow-purple-500/25'
-                      : 'bg-gray-100/80 text-gray-600 hover:text-gray-900 dark:bg-white/5 dark:text-gray-300 dark:hover:text-white'
-                  }`}
-                >
-                  <span aria-hidden="true">{opt.icon}</span>
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <StoreActiveFilters groups={productFilterGroups} />
 
         {/* Desktop status filter buttons */}
-        <div className="hidden border-t border-gray-200/80 bg-white/[0.92] px-5 py-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#111118]/95 lg:sticky lg:top-24 lg:z-20 lg:block">
+        <div className="hidden border-t border-gray-200/80 bg-white/[0.92] px-5 py-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#111118]/95 xl:sticky xl:top-24 xl:z-20 xl:block">
           <div className="flex flex-wrap items-center gap-2">
             {PRODUCT_FILTER_OPTIONS.map((opt) => (
               <button
@@ -2435,7 +2394,32 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           </div>
         </div>
       </div>
-      )}
+  );
+
+  return (
+    <div className={isEmbeddedMobile ? 'space-y-3' : 'space-y-4 sm:space-y-6'}>
+      <div
+        className={
+          showsCatalog && isCompactLayout
+            ? 'rounded-2xl bg-white/70 pb-1 shadow-sm dark:bg-white/[0.03]'
+            : isEmbeddedMobile
+              ? 'space-y-3'
+              : 'space-y-4 sm:space-y-6'
+        }
+      >
+      {showsCatalog ? (
+        isCompactLayout ? (
+          <>
+            {catalogToolbar}
+            {quickCollections}
+          </>
+        ) : (
+          <>
+            {quickCollections}
+            {catalogToolbar}
+          </>
+        )
+      ) : null}
 
       {outletView === 'collections' && !inlineProduct && (
         <div className="overflow-hidden rounded-2xl">
@@ -2524,7 +2508,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             </div>
 
             {!activeCollection && (
-              <div className="mt-4 grid grid-cols-1 gap-2 lg:grid-cols-4">
+              <div className="mt-4 flex items-center gap-2 xl:grid xl:grid-cols-4">
                 <div
                   ref={collectionSearchContainerRef}
                   className={`transition-all duration-300 ease-out ${collectionSearchCollapsed ? 'w-11' : 'w-full'}`}
@@ -2562,38 +2546,34 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     </div>
                   )}
                 </div>
-                <FilterDropdown
-                  value={collectionStatusFilter}
-                  onChange={(value) => setCollectionStatusFilter(value as CollectionStatusFilter)}
-                  options={[
-                    { value: 'all', label: 'All statuses' },
-                    { value: 'published', label: 'Published' },
-                    { value: 'draft', label: 'Draft' },
-                    { value: 'archived', label: 'Archived' },
-                  ]}
-                />
-                <FilterDropdown
-                  value={collectionSortBy}
-                  onChange={(value) => setCollectionSortBy(value as CollectionSortBy)}
-                  options={[
-                    { value: 'newest', label: 'Newest' },
-                    { value: 'oldest', label: 'Oldest' },
-                    { value: 'title_asc', label: 'Title A-Z' },
-                    { value: 'title_desc', label: 'Title Z-A' },
-                    { value: 'items_desc', label: 'Most items' },
-                  ]}
-                />
-                <FilterDropdown
-                  value={String(collectionLimit)}
-                  onChange={(value) => setCollectionLimit(Number(value))}
-                  options={[
-                    { value: '6', label: '6 per page' },
-                    { value: '12', label: '12 per page' },
-                    { value: '24', label: '24 per page' },
-                  ]}
-                />
+                {isCompactLayout ? (
+                  <StoreFilterTrigger
+                    groups={collectionFilterGroups}
+                    open={showFiltersMenu}
+                    onOpen={() => setShowFiltersMenu(true)}
+                  />
+                ) : (
+                  <>
+                    <FilterDropdown
+                      value={collectionStatusFilter}
+                      onChange={(value) => setCollectionStatusFilter(value as CollectionStatusFilter)}
+                      options={COLLECTION_STATUS_OPTIONS}
+                    />
+                    <FilterDropdown
+                      value={collectionSortBy}
+                      onChange={(value) => setCollectionSortBy(value as CollectionSortBy)}
+                      options={COLLECTION_SORT_OPTIONS}
+                    />
+                    <FilterDropdown
+                      value={String(collectionLimit)}
+                      onChange={(value) => setCollectionLimit(Number(value))}
+                      options={COLLECTION_LIMIT_OPTIONS}
+                    />
+                  </>
+                )}
               </div>
             )}
+            {!activeCollection ? <StoreActiveFilters groups={collectionFilterGroups} /> : null}
           </div>
 
           <div className="p-4 sm:p-6">
@@ -3071,7 +3051,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         </div>
 
         {/* Inline filter dropdowns */}
-        <div className="hidden lg:flex items-center gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+        <div className="hidden xl:flex items-center gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
           <FilterDropdown
             value={filterCollection}
             onChange={setFilterCollection}
@@ -3084,12 +3064,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           <FilterDropdown
             value={filterStock}
             onChange={setFilterStock}
-            options={[
-              { value: 'all', label: 'All Stock' },
-              { value: 'in_stock', label: 'In Stock' },
-              { value: 'low_stock', label: 'Low Stock' },
-              { value: 'out_of_stock', label: 'Out of Stock' },
-            ]}
+            options={STOCK_FILTER_OPTIONS}
           />
           <FilterDropdown
             value={productSortBy}
@@ -3387,7 +3362,8 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         <BagItButton
                           compact
                           onClick={() => navigateToStudioProductDetails(product.id)}
-                          title="Preview the product page shoppers bag from"
+                          disabled={ordersOff}
+                          title={ordersOff ? STUDIO_ORDERS_OFF_MESSAGE : 'Preview the product page shoppers bag from'}
                         />
                         {!product.deletedAt && (
                           <button
@@ -3520,6 +3496,14 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         )}
       </div>
       )}
+      </div>
+
+      <StoreFilterDrawer
+        open={showFiltersMenu && isCompactLayout}
+        title={outletView === 'collections' ? 'Filter collections' : 'Filter products'}
+        groups={outletView === 'collections' ? collectionFilterGroups : productFilterGroups}
+        onClose={() => setShowFiltersMenu(false)}
+      />
 
       {outletView === 'products' && showBulkActions && (
         <div className="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-purple-600 px-6 py-3 text-sm font-semibold text-white shadow-2xl">

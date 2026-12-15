@@ -5,6 +5,8 @@ import type { BagStatus } from '@/api/StoreApi';
 import type { MarketItem } from '@/types/market';
 import {
   BRAND_BAG_BLOCKED_MESSAGE,
+  BRAND_ORDERS_OFF_MESSAGE,
+  areBrandOrdersOff,
   isBrandAccountBlockedFromBagging,
 } from '@/lib/baggingAccess';
 import { isBrandOwner } from '@/lib/brandAccess';
@@ -74,6 +76,11 @@ export async function runDesignBagFlow(options: {
 
   if (ownsDesignBrand(user, item.brandId)) {
     toast.info('Brands cannot place custom orders on their own designs.');
+    return 'blocked';
+  }
+
+  if (areBrandOrdersOff(item)) {
+    toast.info(BRAND_ORDERS_OFF_MESSAGE);
     return 'blocked';
   }
 

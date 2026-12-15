@@ -33,6 +33,7 @@ import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagging } from '@/hooks/useBagging';
+import { BRAND_ORDERS_OFF_MESSAGE, areBrandOrdersOff } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import ProductReviewSection from '@/components/reviews/ProductReviewSection';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
@@ -45,6 +46,7 @@ import {
 } from '@/lib/productAvailability';
 import { resolveVariantColorPresentation } from '@/utils/variantColors';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 const findMappedColorValue = (
   map: Record<string, string> | undefined,
@@ -169,6 +171,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const { id: routeProductId } = useParams<{ id: string }>();
   const id = resolvedProductId ?? routeProductId;
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
   const location = useLocation();
   const returnTarget = useOptionalReturnTo();
   const dispatch = useDispatch<AppDispatch>();
@@ -392,7 +395,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <h2 className="text-xl font-semibold">Product Not Found</h2>
-        <button onClick={() => navigate(-1)} className="text-purple-600 hover:underline">
+        <button onClick={smartBack} className="text-purple-600 hover:underline">
           Go Back
         </button>
       </div>
@@ -530,7 +533,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const isOwnProduct = viewerCandidates.some((viewerId) => ownerCandidates.includes(viewerId));
   const showAddToBag = !isStudioStoreView && !isOwnProduct;
   const bagButtonLoading = Boolean(loadingByProductId[product.id]);
-  const bagPulseStatus = getPulseStatus(product.id, isOutOfStock || !showAddToBag);
+  const ordersOff = areBrandOrdersOff(product.brand);
+  const bagPulseStatus = ordersOff
+    ? 'disabled'
+    : getPulseStatus(product.id, isOutOfStock || !showAddToBag);
   const compareAt = typeof product.compareAtPrice === 'number' && product.compareAtPrice > currentPrice
     ? product.compareAtPrice
     : null;
@@ -1027,7 +1033,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                           <button
                             onClick={handleStartCustomOrder}
                             type="button"
-                            disabled={startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
+                            disabled={ordersOff || startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
                             className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-500/10 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:text-emerald-200"
                           >
                             {startingCustomOrder ? (
@@ -1044,9 +1050,9 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                       {!isCustomOrderOnly ? (
                         <button
                           onClick={handleAddToCart}
-                          disabled={isOutOfStock || bagButtonLoading}
+                          disabled={isOutOfStock || ordersOff || bagButtonLoading}
                           className={`w-full font-bold py-3.5 rounded-full transition-all flex items-center justify-center gap-2 ${
-                            isOutOfStock
+                            isOutOfStock || ordersOff
                               ? 'bg-slate-300 dark:bg-white/15 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                               : 'bg-emerald-500 hover:bg-emerald-400 text-black'
                           }`}
@@ -1055,12 +1061,17 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                             status={bagPulseStatus}
                             context="detail"
                             size={32}
-                            disabled={isOutOfStock || bagButtonLoading}
+                            disabled={isOutOfStock || ordersOff || bagButtonLoading}
                           />
                           <span>{isOutOfStock ? 'Sold Out' : BAG_IT_LABEL}</span>
                         </button>
                       ) : null}
                     </div>
+                    {ordersOff ? (
+                      <p role="status" className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {BRAND_ORDERS_OFF_MESSAGE}
+                      </p>
+                    ) : null}
                     <button
                       onClick={handleWishlist}
                       disabled={wishlistBusy}

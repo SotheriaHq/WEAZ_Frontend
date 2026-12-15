@@ -24,6 +24,7 @@ import { buildDesignRoute } from '@/utils/catalogRoutes';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useBagging } from '@/hooks/useBagging';
+import { BRAND_ORDERS_OFF_MESSAGE, areBrandOrdersOff } from '@/lib/baggingAccess';
 import { BagItButton } from '@/components/commerce/ProductTile';
 import { AruIcon } from '@/components/icons/AruIcon';
 import MediaRenderer from '@/components/media/MediaRenderer';
@@ -736,6 +737,8 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                                 void handleAddProductToCart(product.id);
                               }}
                               busy={Boolean(loadingByProductId[product.id])}
+                              disabled={areBrandOrdersOff(detail?.owner)}
+                              title={areBrandOrdersOff(detail?.owner) ? BRAND_ORDERS_OFF_MESSAGE : undefined}
                             />
                           </div>
                         ) : (

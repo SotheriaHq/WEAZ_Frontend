@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '@/hooks/useSmartBack';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
@@ -16,6 +17,7 @@ import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 
 export default function VerificationSubmittedPage() {
   const navigate = useNavigate();
+  const smartBack = useSmartBack('/studio/verification');
   const location = useLocation();
   const user = useSelector((state: RootState) => state.user.profile);
   const brandId = user?.id;
@@ -75,9 +77,9 @@ export default function VerificationSubmittedPage() {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate('/studio/verification', { state: { from: originPath } })}
+          onClick={smartBack}
           className="flex h-9 w-9 items-center justify-center rounded-xl border border-outline-variant/30 bg-surface-container-lowest text-on-surface-variant shadow-sm transition-all hover:bg-surface-container-low hover:text-on-surface"
-          aria-label="Back to verification"
+          aria-label="Go back"
         >
           ←
         </button>

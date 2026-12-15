@@ -21,6 +21,8 @@ import {
 } from '@/features/bagging/designBagActions';
 import {
   BRAND_BAG_BLOCKED_MESSAGE,
+  BRAND_ORDERS_OFF_MESSAGE,
+  areBrandOrdersOff,
   isBrandAccountBlockedFromBagging,
 } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
@@ -190,7 +192,8 @@ export const DesignCard: React.FC<DesignCardProps> = ({
   const brandId = typeof item.brandId === 'string' ? item.brandId.trim() : '';
   const ownsDesignBrand = checkOwnsDesignBrand(user, brandId);
   const brandBagBlocked = isBrandAccountBlockedFromBagging(user);
-  const bagDisabled = bagBusy || ownsDesignBrand || brandBagBlocked;
+  const ordersOff = areBrandOrdersOff(item);
+  const bagDisabled = bagBusy || ownsDesignBrand || brandBagBlocked || ordersOff;
   const canMessageBrand = Boolean(brandId) && !ownsDesignBrand;
 
   const handleBagDesign = async (event: React.MouseEvent) => {
@@ -391,6 +394,8 @@ export const DesignCard: React.FC<DesignCardProps> = ({
                   ? BRAND_BAG_BLOCKED_MESSAGE
                   : ownsDesignBrand
                     ? 'Brands cannot bag their own designs'
+                    : ordersOff
+                      ? BRAND_ORDERS_OFF_MESSAGE
                     : BAG_IT_LABEL
               }
             >
@@ -595,6 +600,8 @@ export const DesignCard: React.FC<DesignCardProps> = ({
                   ? BRAND_BAG_BLOCKED_MESSAGE
                   : ownsDesignBrand
                     ? 'Brands cannot bag their own designs'
+                    : ordersOff
+                      ? BRAND_ORDERS_OFF_MESSAGE
                     : BAG_IT_LABEL
               }
             >

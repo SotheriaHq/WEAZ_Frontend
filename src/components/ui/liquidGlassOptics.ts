@@ -19,6 +19,7 @@ export const LIQUID_GLASS_LENS = {
   },
   web: {
     frostBlurPx: 0.6,
+    islandFrostBlurPx: 4,
     maxControlPx: 64,
     minRadiusPx: 8,
   },

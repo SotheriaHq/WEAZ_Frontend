@@ -2,9 +2,11 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home, ArrowLeft, MapPin } from 'lucide-react';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 const NotFound: React.FC = () => {
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#faf8ff] via-[#f5f0ff] to-[#ede9f7] dark:from-[#0f0f0f] dark:via-[#0a0a0a] dark:to-[#000000] relative overflow-hidden flex items-center justify-center">
@@ -143,7 +145,7 @@ const NotFound: React.FC = () => {
             Go Home
           </button>
           <button
-            onClick={() => navigate(-1)}
+            onClick={smartBack}
             className="flex items-center gap-2 rounded-full bg-gray-100 px-6 py-3 font-medium text-gray-900 transition-all hover:bg-gray-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
           >
             <ArrowLeft className="w-5 h-5" />

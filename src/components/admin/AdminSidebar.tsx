@@ -89,7 +89,7 @@ const AdminSidebar: React.FC = () => {
             active: isActive,
           };
         })}
-        onSelect={(item) => handleNavigate(item.path, { replace: true })}
+        onSelect={(item) => handleNavigate(item.path, { replace: location.pathname === item.path })}
       />
     </>
   );

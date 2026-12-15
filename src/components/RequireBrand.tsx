@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { hasActiveBrandMembership, isBrandAccount } from '@/lib/brandAccess';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
+import StudioLoadingScreen from '@/components/studio/StudioLoadingScreen';
 
 interface RequireBrandProps {
   children?: React.ReactNode;
@@ -20,11 +21,7 @@ const RequireBrand: React.FC<RequireBrandProps> = ({ children, access = 'store' 
 
   if (!user) {
     if (loading) {
-      return (
-        <div className="flex min-h-[240px] items-center justify-center">
-          <div className="text-sm text-gray-500">Opening Studio...</div>
-        </div>
-      );
+      return <StudioLoadingScreen />;
     }
     if (isEmbeddedMobile) {
       postStudioNativeEvent({ type: 'AUTH_REQUIRED', reason: 'missing_user' });
@@ -45,11 +42,7 @@ const RequireBrand: React.FC<RequireBrandProps> = ({ children, access = 'store' 
   const allowed = access === 'brand' ? isBrandAccount(user) : hasActiveBrandMembership(user);
   if (!allowed) {
     if (loading && (user.type as any) == null) {
-      return (
-        <div className="flex items-center justify-center min-h-[240px]">
-          <div className="text-sm text-gray-500">Loading your brand dashboard...</div>
-        </div>
-      );
+      return <StudioLoadingScreen />;
     }
 
     if (isEmbeddedMobile) {

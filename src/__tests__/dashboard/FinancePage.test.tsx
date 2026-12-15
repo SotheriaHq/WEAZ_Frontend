@@ -1,147 +1,110 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import FinancePage from '../../pages/dashboard/FinancePage';
-import { brandApi } from '../../api/BrandApi';
+import { combineReducers, configureStore } from '@reduxjs/toolkit';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { configureStore, combineReducers } from '@reduxjs/toolkit';
-import userReducer from '../../features/userSlice';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../api/BrandApi', () => ({
-  brandApi: {
-    getDashboardOverview: vi.fn(),
-    getPayouts: vi.fn(),
-    requestPayout: vi.fn(),
-  },
+import userReducer from '@/features/userSlice';
+import FinancePage from '@/pages/dashboard/FinancePage';
+
+const api = vi.hoisted(() => ({
+  getPayoutOverview: vi.fn(),
+  getPayouts: vi.fn(),
+  getIncomingTransactions: vi.fn(),
+  getHeldFunds: vi.fn(),
+  requestPayout: vi.fn(),
 }));
 
-vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
+vi.mock('@/api/BrandApi', () => ({ brandApi: api }));
+vi.mock('@/api/CustomOrderApi', () => ({ customOrdersBrandApi: {} }));
+vi.mock('@/api/StoreApi', () => ({
+  getStoreStatus: vi.fn().mockResolvedValue({ brandId: 'brand-1' }),
 }));
+vi.mock('@/components/payouts/PayoutConfirmDialog', () => ({
+  default: ({ open }: { open: boolean }) => (open ? <div role="dialog">Confirm payout</div> : null),
+}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { toast } from 'sonner';
-const rootReducer = combineReducers({
-  user: userReducer,
-});
-
-const createTestStore = (initialState: any) => {
-  return configureStore({
-    reducer: rootReducer,
-    preloadedState: initialState,
-  });
+const overview = {
+  currency: 'NGN',
+  availableBalance: 15000,
+  releasedBalance: 42000,
+  reservedPayoutBalance: 3000,
+  paidOutBalance: 24000,
+  incomingCredits: 61000,
+  totalOrders: 4,
+  queuedCustomHeldAmount: 7000,
+  queuedCustomOrderCount: 2,
+  pendingRefundAmount: 1500,
 };
 
-const mockUser = {
-  id: 'user-123',
-  email: 'brand@example.com',
-  role: 'User',
-  type: 'BRAND',
-};
-
-const mockOverview = {
-  kpis: {
-    totalSales: 20000,
-  },
-};
-
-const mockPayouts = [
-  {
-    id: 'payout-1',
-    amount: 5000,
-    status: 'COMPLETED',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'payout-2',
-    amount: 5000,
-    status: 'PENDING',
-    createdAt: new Date().toISOString(),
-  },
-];
+const renderPage = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Provider
+        store={configureStore({
+          reducer: combineReducers({ user: userReducer }),
+          preloadedState: {
+            user: { profile: { id: 'user-123', type: 'BRAND' }, isAuthenticated: true },
+          } as never,
+        })}
+      >
+        <MemoryRouter>
+          <FinancePage />
+        </MemoryRouter>
+      </Provider>
+    </QueryClientProvider>,
+  );
 
 describe('FinancePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    api.getPayoutOverview.mockResolvedValue(overview);
+    api.getPayouts.mockResolvedValue([
+      { id: 'payout-1', amount: 5000, status: 'COMPLETED', createdAt: '2026-12-01T00:00:00.000Z' },
+    ]);
+    api.getIncomingTransactions.mockResolvedValue({ items: [] });
+    api.getHeldFunds.mockResolvedValue({ items: [] });
+  });
+  afterEach(cleanup);
+
+  it('holds every balance figure inside the one available balance card', async () => {
+    renderPage();
+    const card = screen.getByRole('region', { name: 'Balance summary' });
+    await waitFor(() => expect(within(card).getByText(/15,000/)).toBeInTheDocument());
+
+    const labels = within(card).getAllByRole('term').map((term) => term.textContent);
+    expect(labels).toEqual([
+      'Released',
+      'Reserved',
+      'Paid out',
+      'Incoming',
+      'Waiting orders',
+      'Refunds processing',
+    ]);
+    for (const amount of [/42,000/, /3,000/, /24,000/, /61,000/, /7,000/, /1,500/]) {
+      expect(within(card).getByText(amount)).toBeInTheDocument();
+    }
+    expect(screen.getAllByText('Available balance')).toHaveLength(1);
+    expect(screen.getByText('COMPLETED')).toBeInTheDocument();
   });
 
-  it('renders balance and payout history', async () => {
-    (brandApi.getDashboardOverview as any).mockResolvedValue(mockOverview);
-    (brandApi.getPayouts as any).mockResolvedValue(mockPayouts);
-
-    const store = createTestStore({
-      user: {
-        profile: mockUser,
-        isAuthenticated: true,
-      },
-    });
-
-    render(
-      <Provider store={store}>
-        <FinancePage />
-      </Provider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('₦15,000.00')).toBeInTheDocument();
-      expect(screen.getByText('Payout History')).toBeInTheDocument();
-      expect(screen.getByText('COMPLETED')).toBeInTheDocument();
-      expect(screen.getByText('PENDING')).toBeInTheDocument();
-    });
+  it('asks for confirmation before paying out the full available balance', async () => {
+    api.requestPayout.mockResolvedValue({ emailHint: 'b***@example.com' });
+    renderPage();
+    const button = screen.getByRole('button', { name: /Request payout/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(api.requestPayout).toHaveBeenCalledExactlyOnceWith('brand-1', 15000);
   });
 
-  it('handles payout request success', async () => {
-    (brandApi.getDashboardOverview as any).mockResolvedValue(mockOverview);
-    (brandApi.getPayouts as any).mockResolvedValue(mockPayouts);
-    (brandApi.requestPayout as any).mockResolvedValue({});
-
-    const store = createTestStore({
-      user: {
-        profile: mockUser,
-        isAuthenticated: true,
-      },
-    });
-
-    render(
-      <Provider store={store}>
-        <FinancePage />
-      </Provider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Request Payout')).toBeEnabled();
-    });
-
-    fireEvent.click(screen.getByText('Request Payout'));
-
-    await waitFor(() => {
-      expect(brandApi.requestPayout).toHaveBeenCalledWith('user-123', 15000);
-      expect(toast.success).toHaveBeenCalledWith('Payout requested successfully');
-    });
-  });
-
-  it('validates minimum payout amount', async () => {
-    (brandApi.getDashboardOverview as any).mockResolvedValue({ kpis: { totalSales: 4000 } });
-    (brandApi.getPayouts as any).mockResolvedValue([]);
-
-    const store = createTestStore({
-      user: {
-        profile: mockUser,
-        isAuthenticated: true,
-      },
-    });
-
-    render(
-      <Provider store={store}>
-        <FinancePage />
-      </Provider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Request Payout')).toBeDisabled();
-    });
-    
-    expect(screen.getByText('Request Payout')).toBeDisabled();
+  it('keeps payout off below the minimum', async () => {
+    api.getPayoutOverview.mockResolvedValue({ ...overview, availableBalance: 4000 });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('₦4,000.00')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Request payout/ })).toBeDisabled();
   });
 });

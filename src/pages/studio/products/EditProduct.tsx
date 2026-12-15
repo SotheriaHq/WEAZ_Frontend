@@ -17,6 +17,7 @@ import {
 
 } from "lucide-react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useSmartBack } from "@/hooks/useSmartBack";
 import { useQueryClient } from "@tanstack/react-query";
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import ValidationActionNotice from '@/components/ui/ValidationActionNotice';
@@ -518,6 +519,7 @@ const createCustomOrderConfigurationWithBasis = async (
 
 const EditProduct: React.FC = () => {
   const navigate = useNavigate();
+  const smartBack = useSmartBack("/studio/store");
   const { id: productId } = useParams<{ id: string }>();
   const location = useLocation();
   const returnTo = useMemo(
@@ -738,6 +740,24 @@ const EditProduct: React.FC = () => {
   useEffect(() => {
     if (form.customOrderEnabled) setShowCustomOrderForm(true);
   }, [form.customOrderEnabled]);
+
+  const sizingSectionRef = useRef<HTMLDivElement | null>(null);
+  const customOrderSharesSizing = isCustomSizingMode(form.sizingMode);
+  const sharedMeasurements = useMemo(
+    () =>
+      customOrderSharesSizing
+        ? {
+            onEdit: () =>
+              sizingSectionRef.current?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+              }),
+            onAdoptKeys: (keys: string[]) =>
+              setForm((current) => ({ ...current, customMeasurementKeys: keys })),
+          }
+        : undefined,
+    [customOrderSharesSizing],
+  );
 
   const revealCustomOrderProblems = useCallback(() => {
     setWizardStep((current) => {
@@ -1234,7 +1254,7 @@ const EditProduct: React.FC = () => {
       } catch (error) {
         console.error("Failed to load product", error);
         toast.error("Failed to load product");
-        navigate("/studio/store");
+        smartBack();
       } finally {
         if (mounted) setLoading(false);
       }
@@ -1244,7 +1264,7 @@ const EditProduct: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, [includeDeleted, isEditMode, productDetailQueryKey, productId, navigate, queryClient]);
+  }, [includeDeleted, isEditMode, productDetailQueryKey, productId, queryClient, smartBack]);
 
   const effectiveCollectionId = useMemo(
     () => (isCollectionFlow ? collectionContextId || form.categoryId : form.categoryId),
@@ -2259,10 +2279,10 @@ const EditProduct: React.FC = () => {
 
         setHasChanges(false);
         if (!isEditMode && createdProductId) {
-          navigate(`/studio/store?createdProductId=${createdProductId}`);
+          navigate(`/studio/store?createdProductId=${createdProductId}`, { replace: true });
           return;
         }
-        navigate("/studio/store");
+        smartBack();
       } catch (error: any) {
         if (error?.message === "MISSING_SHIPPING_REGION") {
           toast.error("Select at least one shipping country for this product.");
@@ -2295,6 +2315,7 @@ const EditProduct: React.FC = () => {
       maxMediaCount,
       mediaUrls,
       navigate,
+      smartBack,
       pendingMediaFiles,
       productId,
       variantTotalStock,
@@ -2486,7 +2507,7 @@ const EditProduct: React.FC = () => {
         navigate(returnTo);
         return;
       }
-      navigate("/studio/store");
+      smartBack();
     } catch (error: any) {
       if (error?.message === "MISSING_SHIPPING_REGION") {
         toast.error("Select at least one shipping country for this product.");
@@ -2519,6 +2540,7 @@ const EditProduct: React.FC = () => {
     variantTotalStock,
     productId,
     navigate,
+    smartBack,
     isCollectionContext,
     returnTo,
     syncShippingRegions,
@@ -3087,11 +3109,11 @@ const EditProduct: React.FC = () => {
     try {
       await productApi.archiveProduct(productId);
       toast.success("Product archived");
-      navigate("/studio/store");
+      smartBack();
     } catch {
       toast.error("Failed to archive product");
     }
-  }, [productId, navigate]);
+  }, [productId, smartBack]);
 
   const handleDelete = useCallback(async () => {
     if (!productId) return;
@@ -3110,15 +3132,11 @@ const EditProduct: React.FC = () => {
         navigate(returnTo);
         return;
       }
-      if (typeof window !== "undefined" && window.history.length > 1) {
-        navigate(-1);
-        return;
-      }
-      navigate("/studio/store");
+      smartBack();
     } catch {
       toast.error("Failed to delete product");
     }
-  }, [confirm, isCollectionContext, productId, navigate, returnTo]);
+  }, [confirm, isCollectionContext, productId, navigate, returnTo, smartBack]);
 
   void handleReorderMedia;
   void handleDuplicate;
@@ -3130,8 +3148,8 @@ const EditProduct: React.FC = () => {
       navigate(returnTo);
       return;
     }
-    navigate(-1);
-  }, [isCollectionContext, navigate, returnTo]);
+    smartBack();
+  }, [isCollectionContext, navigate, returnTo, smartBack]);
 
   const handleDiscard = useCallback(() => {
     if (hasChanges) {
@@ -3244,10 +3262,10 @@ const EditProduct: React.FC = () => {
               ) : (
                 <>
                   <button
-                    onClick={() => navigate("/studio/store")}
+                    onClick={handleDiscard}
                     className="hover:text-theme transition-colors flex items-center"
                   >
-                    <ArrowLeft className="w-3 h-3 mr-1" /> Store
+                    <ArrowLeft className="w-3 h-3 mr-1" /> Back
                   </button>
                   <span>/</span>
                   <span>{pageTitle}</span>
@@ -4315,26 +4333,27 @@ const EditProduct: React.FC = () => {
                     ))}
                 </div>
 
-                {/* Inventory & Shipping Grid */}
-                <SizingConfigurator
-                  sizingMode={form.sizingMode}
-                  onSizingModeChange={(value) => updateForm("sizingMode", value)}
-                  rtwSizeSystem={form.rtwSizeSystem}
-                  onRtwSizeSystemChange={(value) =>
-                    updateForm("rtwSizeSystem", value)
-                  }
-                  customMeasurementKeys={form.customMeasurementKeys}
-                  onCustomMeasurementKeysChange={(keys) =>
-                    updateForm("customMeasurementKeys", keys)
-                  }
-                  measurementGender={
-                    form.gender === "MALE"
-                      ? "MEN"
-                      : form.gender === "FEMALE"
-                        ? "WOMEN"
-                        : "UNISEX"
-                  }
-                />
+                <div ref={sizingSectionRef} className="scroll-mt-24">
+                  <SizingConfigurator
+                    sizingMode={form.sizingMode}
+                    onSizingModeChange={(value) => updateForm("sizingMode", value)}
+                    rtwSizeSystem={form.rtwSizeSystem}
+                    onRtwSizeSystemChange={(value) =>
+                      updateForm("rtwSizeSystem", value)
+                    }
+                    customMeasurementKeys={form.customMeasurementKeys}
+                    onCustomMeasurementKeysChange={(keys) =>
+                      updateForm("customMeasurementKeys", keys)
+                    }
+                    measurementGender={
+                      form.gender === "MALE"
+                        ? "MEN"
+                        : form.gender === "FEMALE"
+                          ? "WOMEN"
+                          : "UNISEX"
+                    }
+                  />
+                </div>
                 {form.variants.length > 0 &&
                 normalizeSizingMode(form.sizingMode) === "NONE" ? (
                   <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
@@ -4379,6 +4398,7 @@ const EditProduct: React.FC = () => {
                         sourceId={isEditMode ? productId : undefined}
                         sourceTitle={form.title}
                         measurementKeys={form.customMeasurementKeys}
+                        sharedMeasurements={sharedMeasurements}
                         measurementGender={
                           form.gender === "MALE"
                             ? "MEN"
