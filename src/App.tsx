@@ -17,7 +17,6 @@ import { Toaster } from 'sonner';
 import { ToastBoundary } from './components/ToastBoundary';
 import { NoticeModalHost } from '@/components/ui/NoticeModal';
 import { LiquidGlassLensLayer } from '@/components/ui/LiquidGlassLensLayer';
-import { MuseLoader } from '@/components/loaders/MuseLoader';
 const ErrorPage = lazy(() => import('./pages/ErrorPage'));
 import SeoHead from './components/seo/SeoHead';
 import CookieConsent from './components/privacy/CookieConsent';
@@ -29,6 +28,8 @@ const WatchLaterPlaceholder = lazy(() => import('./pages/placeholders/WatchLater
 const TrendingPlaceholder = lazy(() => import('./pages/placeholders/TrendingPlaceholder'));
 const StudioScaffold = lazy(() => import('./components/studio/StudioScaffold'));
 import StudioHandoffGate from './components/studio/StudioHandoffGate';
+import StudioLoadingScreen from './components/studio/StudioLoadingScreen';
+import { useHoldStudioReady } from '@/utils/studioReadySignal';
 import RequireStoreSetup from './components/store/RequireStoreSetup';
 import { BagFlowProvider } from './features/bagging/BagFlowProvider';
 import { ProfileAliasRedirect } from './pages/redirects/PublicAliasRedirects';
@@ -45,6 +46,7 @@ import { ThemeBackendSync } from '@/components/theme/ThemeBackendSync';
 import { useVerificationStateSync } from '@/hooks/useVerificationStateSync';
 import ScrollRestoreProvider from '@/components/ScrollRestoreProvider';
 import MobileExitGuard from '@/components/navigation/MobileExitGuard';
+import NavigationTrailRecorder from '@/components/navigation/NavigationTrailRecorder';
 import { isNewBuildAvailable } from '@/utils/buildVersionGuard';
 import { hasInFlightPublishTask } from '@/utils/publishTracker';
 import { GenderPrompt } from '@/components/profile/GenderPrompt';
@@ -146,7 +148,9 @@ const ChangeEmailConfirmPage = lazy(() => import('./pages/ChangeEmailConfirmPage
 const LegalIndexPage = lazy(() => import('./pages/legal/LegalIndexPage'));
 const LegalDocumentPage = lazy(() => import('./pages/legal/LegalDocumentPage'));
 
-const AppRouteFallback: React.FC = () => (
+const AppRouteFallback: React.FC = () => {
+  useHoldStudioReady();
+  return (
   <div className="px-4 pb-8 pt-20 sm:px-6 lg:px-8">
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="h-10 w-44 animate-pulse rounded-full bg-gray-200/90 dark:bg-gray-800/85" />
@@ -160,24 +164,6 @@ const AppRouteFallback: React.FC = () => (
       </div>
     </div>
   </div>
-);
-
-const StudioRouteFallback: React.FC = () => {
-  const embeddedSurface = useEmbeddedSurface();
-  const isEmbeddedMobile = embeddedSurface === 'mobile-app';
-
-  return (
-    <div
-      className={`flex items-center justify-center bg-[color:var(--surface-primary)] px-5 text-center text-[color:var(--text-primary)] ${
-        isEmbeddedMobile ? 'min-h-[calc(100dvh-8rem)]' : 'min-h-[420px]'
-      }`}
-    >
-      {/* A spinner and nothing else. This used to add "Studio" + "Loading
-          workspace" underneath — the third narrated loading screen for one
-          Studio navigation, after the native shell's staged copy and the
-          handoff gate's own caption. */}
-      <MuseLoader size={40} label="Loading" />
-    </div>
   );
 };
 
@@ -194,7 +180,7 @@ const withRouteFallback = (element: React.ReactNode) => (
 );
 
 const withStudioContentFallback = (element: React.ReactNode) => (
-  <Suspense fallback={<StudioRouteFallback />}>{element}</Suspense>
+  <Suspense fallback={<StudioLoadingScreen />}>{element}</Suspense>
 );
 
 const withStudioRouteFallback = (
@@ -203,9 +189,9 @@ const withStudioRouteFallback = (
 ) => (
   <Suspense
     fallback={
-      <Suspense fallback={<StudioRouteFallback />}>
+      <Suspense fallback={<StudioLoadingScreen />}>
         <StudioScaffold active={active} onSelect={noopStudioSelect}>
-          <StudioRouteFallback />
+          <StudioLoadingScreen />
         </StudioScaffold>
       </Suspense>
     }
@@ -381,6 +367,7 @@ const RootLayout: React.FC = () => {
         )}
         <ViewportSync watchKey={location.pathname} />
         <BuildVersionReload pathname={location.pathname} />
+        <NavigationTrailRecorder />
         {/* Native app webview owns its own back behavior — guard browser only. */}
         {!isEmbeddedMobile ? <MobileExitGuard /> : null}
         {!isEmbeddedMobile ? (

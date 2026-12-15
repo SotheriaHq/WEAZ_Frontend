@@ -8,7 +8,7 @@ import type { AppDispatch } from '@/store';
 import { closeSidebar } from '@/features/uiSlice';
 import { useLocation } from 'react-router-dom';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
-import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
+import { announceStudioReady } from '@/utils/studioReadySignal';
 import BrandSwitcher from '@/components/brand/BrandSwitcher';
 import { useShellViewportLocked } from '@/components/navigation/IslandBottomNav';
 import { StudioPlanNotice } from '@/components/studio/StudioPlanNotice';
@@ -35,7 +35,7 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
 
   useEffect(() => {
     if (!isEmbeddedMobile) return;
-    postStudioNativeEvent({ type: 'READY' });
+    announceStudioReady();
   }, [isEmbeddedMobile]);
 
   const planNotice =

@@ -66,6 +66,7 @@ export const toDesignMarketItem = (
       ? detail.customMeasurementKeys
       : [],
     customAvailable: detail.customOrderEnabled === true || detail.customAvailable === true,
+    acceptsOrders: typeof owner?.acceptsOrders === 'boolean' ? owner.acceptsOrders : undefined,
     tags: Array.isArray(detail.tags) ? detail.tags : [],
     media: {
       fileId: String(file.id ?? selectedMedia.fileUploadId ?? selectedMedia.id ?? ''),

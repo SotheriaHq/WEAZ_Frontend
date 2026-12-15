@@ -1940,7 +1940,7 @@ const StoreCollectionCreate: React.FC = () => {
         clearSessionFilterCache(sessionId);
         clearCollectionDraftSnapshot(sessionId);
         toast.success("Collection updated.");
-        navigate("/studio/store?view=collections");
+        navigate("/studio/store?view=collections", { replace: true });
         return;
       }
 
@@ -1993,7 +1993,7 @@ const StoreCollectionCreate: React.FC = () => {
       toast.success(
         action === "publish" ? "Collection is live." : "Draft saved.",
       );
-      navigate("/studio/store?view=collections");
+      navigate("/studio/store?view=collections", { replace: true });
     } catch (error: any) {
       const rawMessage = error?.response?.data?.message;
       if (rawMessage && typeof rawMessage === "object") {

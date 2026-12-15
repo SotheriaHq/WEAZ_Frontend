@@ -15,6 +15,7 @@ import { CustomOrderBadge, formatDateTime } from '@/components/custom-orders/Cus
 import { formatCustomOrderCode } from '@/components/custom-orders/customOrderFormatting';
 import reviewApi, { type ReviewPromptDto, type SubmitReviewPayload } from '@/api/ReviewApi';
 import useCachedResource from '@/hooks/useCachedResource';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 type BuyerOrderTab = 'all' | 'active' | 'awaiting' | 'completed' | 'cancelled';
 type OrdersView = 'standard' | 'custom';
@@ -97,6 +98,7 @@ const StatCard: React.FC<{ label: string; value: number; tone: string }> = ({ la
 const MyOrders: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
   const { flags } = useReviewRuntimeFlags();
   const [page, setPage] = useState(1);
   const [ordersView, setOrdersView] = useState<OrdersView>('standard');
@@ -260,7 +262,7 @@ const MyOrders: React.FC = () => {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <div className="space-y-3">
-        <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition-colors hover:text-black dark:text-gray-300 dark:hover:text-white">
+        <button type="button" onClick={smartBack} className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition-colors hover:text-black dark:text-gray-300 dark:hover:text-white">
           <span aria-hidden="true">←</span>
           Back
         </button>

@@ -62,6 +62,7 @@ export interface MarketSectionItem {
     id?: string | null;
     name?: string | null;
     logoUrl?: string | null;
+    acceptsOrders?: boolean;
   } | null;
   media?: {
     url?: string | null;
@@ -655,6 +656,12 @@ export const toMarketItem = (raw: RawMarketItem): MarketItem => {
         : typeof (collection as any).customAvailable === 'boolean'
           ? Boolean((collection as any).customAvailable)
             : false,
+    acceptsOrders:
+      typeof raw.acceptsOrders === 'boolean'
+        ? raw.acceptsOrders
+        : typeof owner.acceptsOrders === 'boolean'
+          ? owner.acceptsOrders
+          : undefined,
     tags,
     isThreaded: typeof raw.isThreaded === 'boolean' ? (raw.isThreaded as boolean) : false,
     media: {

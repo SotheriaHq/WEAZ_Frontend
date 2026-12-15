@@ -14,6 +14,7 @@ import {
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { getActiveBrandId, hasActiveBrandMembership, isBrandAccount } from '@/lib/brandAccess';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
+import StudioLoadingScreen from '@/components/studio/StudioLoadingScreen';
 
 const PROFILE_FIELD_LABELS: Record<string, string> = {
   description: 'a description of at least 20 characters',
@@ -94,7 +95,7 @@ const RequireStoreSetup: React.FC<{ children: React.ReactNode }> = ({ children }
     verificationPromptDestination, brandProfileSetupDestination, user?.id, workspaceId]);
 
   if (!isSetupRoute && !status) {
-    if (loading && !hadError) return <div role="status" className="p-6">Checking store setup…</div>;
+    if (loading && !hadError) return <StudioLoadingScreen />;
     return <div role="alert" className="space-y-4 p-6">
       <p>We could not check your store setup. Your work has been preserved.</p>
       <button type="button" onClick={() => { void statusQuery.refetch(); }}

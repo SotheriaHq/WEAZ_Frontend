@@ -114,6 +114,7 @@ import {
 import { addClientDiagnostic } from '@/utils/clientDiagnostics';
 import { TourOverlay, type TourStep } from '@/components/ui/TourOverlay';
 import { useOneTimeTour } from '@/hooks/useOneTimeTour';
+import { useSmartBack } from "@/hooks/useSmartBack";
 
 
 
@@ -264,6 +265,7 @@ const CreateDesignInner: React.FC = () => {
   const files = mediaStore.items;
   const setMediaItems = mediaStore.set;
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
   const location = useLocation();
   const customOrderEditorRef = useRef<CustomOrderConfigurationEditorHandle | null>(null);
 
@@ -1583,7 +1585,7 @@ const CreateDesignInner: React.FC = () => {
         <div className="mb-4 flex items-center justify-between sm:mb-6">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={smartBack}
             className="flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors group"
           >
             <FiArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />

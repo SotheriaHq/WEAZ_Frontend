@@ -158,6 +158,7 @@ export const normalizeMarketProduct = (raw: any): MarketplaceProduct | null => {
       name: String(brand?.brandName ?? brand?.name ?? 'Brand'),
       logo: brand?.logoUrl ? String(brand.logoUrl) : undefined,
       currency: String(brand?.currency ?? raw?.currency ?? 'NGN'),
+      acceptsOrders: typeof brand?.acceptsOrders === 'boolean' ? brand.acceptsOrders : undefined,
     },
   };
 };

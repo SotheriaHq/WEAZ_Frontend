@@ -482,4 +482,21 @@ describe('CustomOrderConfigurationEditor', () => {
 
     expect(screen.queryAllByTitle('Remove measurement key')).toHaveLength(0);
   });
+
+  it('shows no second measurement picker when the product form already owns the points', async () => {
+    const onEdit = vi.fn();
+    render(
+      <CustomOrderConfigurationEditor
+        sourceType="PRODUCT"
+        measurementKeys={['bust', 'waist']}
+        sharedMeasurements={{ onEdit, onAdoptKeys: vi.fn() }}
+      />,
+    );
+
+    expect(await screen.findByText('Uses the 2 measurement points selected in Sizing.')).toBeTruthy();
+    expect(screen.queryByText('Left in pool')).toBeNull();
+    expect(screen.queryByText('In use')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit in Sizing' }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
 });

@@ -52,6 +52,7 @@ export const mapSectionProductToMarketplaceProduct = (
       brandName: item.brand?.name ?? 'Brand',
       logoUrl: item.brand?.logoUrl ?? undefined,
       currency: item.price?.currency ?? 'NGN',
+      acceptsOrders: item.brand?.acceptsOrders,
     },
   });
 };

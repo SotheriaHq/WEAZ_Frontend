@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 type MissingField = 'name' | 'description' | 'tags' | 'logo' | 'banner' | string;
 
@@ -29,6 +30,7 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
   onCompleteSetup,
 }) => {
   const navigate = useNavigate();
+  const smartBack = useSmartBack('/profile');
 
   const panelRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -61,8 +63,8 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
       onGoBack();
       return;
     }
-    navigate(-1);
-  }, [onGoBack, navigate]);
+    smartBack();
+  }, [onGoBack, smartBack]);
 
   const handleCompleteSetup = useCallback(() => {
     if (onCompleteSetup) {

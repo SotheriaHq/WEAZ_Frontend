@@ -3,6 +3,8 @@ import { buildLensMaps, LIQUID_GLASS_LENS, type LensShape } from './liquidGlassO
 
 const SURFACE_SELECTOR = '.wiez-lg-surface';
 const LENS_ATTR = 'data-lg-lens';
+const FROST_ATTR = 'data-lg-frost';
+const MAX_FROST_PX = 12;
 const FILTER_PREFIX = 'wiez-lens-';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -18,6 +20,14 @@ export function supportsLiquidGlassLens(): boolean {
 
 interface Geometry extends LensShape {
   key: string;
+  frost: number;
+}
+
+function frostFor(el: HTMLElement): number {
+  const value = Number.parseFloat(el.getAttribute(FROST_ATTR) ?? '');
+  return Number.isFinite(value)
+    ? Math.min(MAX_FROST_PX, Math.max(0, value))
+    : LIQUID_GLASS_LENS.web.frostBlurPx;
 }
 
 export function lensGeometryFor(el: HTMLElement): Geometry | null {
@@ -31,7 +41,9 @@ export function lensGeometryFor(el: HTMLElement): Geometry | null {
   const radius = Math.min(Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, Math.min(w, h) / 2);
   if (radius < minRadiusPx) return null;
   const r = Math.round(radius);
-  return { w, h, r, key: `${w}x${h}r${r}` };
+  const frost = frostFor(el);
+  const suffix = frost === LIQUID_GLASS_LENS.web.frostBlurPx ? '' : `f${frost}`;
+  return { w, h, r, frost, key: `${w}x${h}r${r}${suffix}` };
 }
 
 function createFilter(id: string, geometry: Geometry, dpr: number): SVGFilterElement {
@@ -51,7 +63,7 @@ function createFilter(id: string, geometry: Geometry, dpr: number): SVGFilterEle
     primitiveUnits: 'userSpaceOnUse',
     'color-interpolation-filters': 'sRGB',
   });
-  const blur = LIQUID_GLASS_LENS.web.frostBlurPx / 2;
+  const blur = geometry.frost / 2;
   filter.append(
     set(document.createElementNS(SVG_NS, 'feGaussianBlur'), {
       in: 'SourceGraphic',

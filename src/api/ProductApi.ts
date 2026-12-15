@@ -315,6 +315,7 @@ export interface ProductDto {
     id: string;
     name: string;
     currency?: string;
+    acceptsOrders?: boolean;
   };
   category?: {
     id: string;

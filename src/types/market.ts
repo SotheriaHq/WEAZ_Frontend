@@ -41,6 +41,7 @@ export interface MarketItem {
   sizingMode?: SizingMode;
   customMeasurementKeys?: string[];
   customAvailable?: boolean;
+  acceptsOrders?: boolean;
   tags: string[];
   media: MarketMedia;
   isThreaded?: boolean; // Backend includes this for authenticated users

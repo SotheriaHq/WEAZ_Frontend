@@ -226,6 +226,7 @@ const parseItem = (raw: unknown): MarketV2Item | null => {
         id: text(raw.brand.id),
         name: text(raw.brand.name),
         logoUrl: logoUrl ? stableMarketMediaUrl(null, logoUrl) : null,
+        ...(typeof raw.brand.acceptsOrders === 'boolean' ? { acceptsOrders: raw.brand.acceptsOrders } : {}),
       }
     : null;
   const category = isRecord(raw.category)

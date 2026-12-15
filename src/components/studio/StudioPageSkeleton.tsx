@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { useHoldStudioReady } from '@/utils/studioReadySignal';
+
 type StudioPageSkeletonVariant = 'dashboard' | 'list' | 'detail' | 'form';
 
 type StudioPageSkeletonProps = {
@@ -108,6 +110,8 @@ const StudioPageSkeleton: React.FC<StudioPageSkeletonProps> = ({
   variant = 'dashboard',
   rows = 6,
 }) => {
+  useHoldStudioReady();
+
   if (variant === 'list') {
     return <ListSkeleton rows={Math.max(3, rows)} />;
   }

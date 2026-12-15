@@ -11,7 +11,8 @@ import { setUser } from '@/features/userSlice';
 import type { AuthProfileResponse, AuthUserDto } from '@/types/auth';
 import { unwrapApiResponse } from '@/types/auth';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
-import { MuseLoader } from '@/components/loaders/MuseLoader';
+import { announceStudioReady } from '@/utils/studioReadySignal';
+import StudioLoadingScreen from '@/components/studio/StudioLoadingScreen';
 import { env } from '@/config/env';
 
 type Status = 'idle' | 'exchanging' | 'failed' | 'ready';
@@ -210,7 +211,8 @@ export const StudioHandoffGate: React.FC<StudioHandoffGateProps> = ({ children }
           clearWebPrivateCaches(queryClient);
         }
         dispatch(setUser(user));
-        postStudioNativeEvent({ type: 'READY' });
+        postStudioNativeEvent({ type: 'SESSION_READY' });
+        announceStudioReady();
         if (mounted) setStatus('ready');
       } catch (error) {
         const details: HandoffFailureDetails = {
@@ -257,6 +259,10 @@ export const StudioHandoffGate: React.FC<StudioHandoffGateProps> = ({ children }
     return <>{children}</>;
   }
 
+  if (status !== 'failed') {
+    return <StudioLoadingScreen />;
+  }
+
   return (
     <div
       className={`flex min-h-dvh items-center justify-center bg-[color:var(--surface-primary)] px-5 text-[color:var(--text-primary)] ${
@@ -265,22 +271,9 @@ export const StudioHandoffGate: React.FC<StudioHandoffGateProps> = ({ children }
           : 'py-8'
       }`}
     >
-      {/*
-        While it is still WORKING, this is the mark filling and nothing else. The
-        native shell already covers this frame with its own loading overlay, so
-        the title + sentence that used to live here were a second narration the
-        user could only see flicker past. A FAILURE still speaks: that is an
-        error state with something to act on, not a wait.
-      */}
       <div className="w-full max-w-sm px-2 text-center">
-        {status === 'failed' ? (
-          <>
-            <div className="text-base font-semibold">Studio session failed</div>
-            <p className="mt-2 text-sm text-[color:var(--text-secondary)]">{message}</p>
-          </>
-        ) : (
-          <MuseLoader size={40} className="mx-auto" label="Loading Studio" />
-        )}
+        <div className="text-base font-semibold">Studio session failed</div>
+        <p className="mt-2 text-sm text-[color:var(--text-secondary)]">{message}</p>
       </div>
     </div>
   );

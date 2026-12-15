@@ -242,6 +242,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
           name: brandName ?? detail?.owner?.brandFullName ?? 'Brand',
           logo: detail?.owner?.profileImage ?? undefined,
           currency: 'NGN',
+          acceptsOrders: detail?.owner?.acceptsOrders,
         },
       } as StoreProduct;
     });

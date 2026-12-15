@@ -10,6 +10,7 @@ import type { SizingMode } from '@/types/sizing';
 import type { CatalogEntityType } from '@/constants/catalogDomain';
 import { PriceEstimate } from '@/currency/PriceEstimate';
 import { useBagging } from '@/hooks/useBagging';
+import { BRAND_ORDERS_OFF_MESSAGE, areBrandOrdersOff } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import { AruIcon } from '@/components/icons/AruIcon';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
@@ -93,6 +94,7 @@ export interface StoreProduct {
     name: string;
     logo?: string;
     currency: string;
+    acceptsOrders?: boolean;
   };
 }
 
@@ -201,7 +203,10 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   const isStrictlyOutOfStock = isStrictlyOutOfStockProduct(product);
   const stockState = getProductStockState(product);
   const cartLoading = Boolean(loadingByProductId[product.id]);
-  const pulseStatus = getPulseStatus(product.id, isStrictlyOutOfStock || isOwnProduct);
+  const ordersOff = areBrandOrdersOff(product.brand);
+  const pulseStatus = ordersOff
+    ? 'disabled'
+    : getPulseStatus(product.id, isStrictlyOutOfStock || isOwnProduct);
   const bagUnavailable = pulseStatus === 'disabled';
   const ownerStatus = (() => {
     if (!isOwnerView) return null;
@@ -505,6 +510,8 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
 
   const bagTitle = isOwnProduct
     ? 'Brands cannot bag their own products'
+    : ordersOff
+      ? BRAND_ORDERS_OFF_MESSAGE
     : isStrictlyOutOfStock
       ? 'Item is out of stock'
       : isCustomOrderOnly

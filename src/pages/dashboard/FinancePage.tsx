@@ -622,6 +622,45 @@ const FinancePage: React.FC = () => {
     [brandId],
   );
 
+  const balanceFigures = [
+    {
+      label: 'Released',
+      iconDef: releasedFundsIconDef,
+      value: overview?.releasedBalance ?? 0,
+      note: 'Unlocked by milestones',
+    },
+    {
+      label: 'Reserved',
+      iconDef: reservedFundsIconDef,
+      value: overview?.reservedPayoutBalance ?? 0,
+      note: 'In payout flow',
+    },
+    {
+      label: 'Paid out',
+      iconDef: bankPayoutIconDef,
+      value: overview?.paidOutBalance ?? 0,
+      note: 'Settled to bank',
+    },
+    {
+      label: 'Incoming',
+      iconDef: incomingCreditsIconDef,
+      value: overview?.incomingCredits ?? totalIncomingAmount,
+      note: `${overview?.totalOrders ?? 0} paid order${(overview?.totalOrders ?? 0) === 1 ? '' : 's'}`,
+    },
+    {
+      label: 'Waiting orders',
+      iconDef: heldFundsIconDef,
+      value: overview?.queuedCustomHeldAmount ?? 0,
+      note: `${overview?.queuedCustomOrderCount ?? 0} not started`,
+    },
+    {
+      label: 'Refunds processing',
+      iconDef: heldFundsIconDef,
+      value: overview?.pendingRefundAmount ?? 0,
+      note: 'Not yet returned',
+    },
+  ];
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -635,102 +674,61 @@ const FinancePage: React.FC = () => {
         </div>
       </div>
 
-      <section className="space-y-3 rounded-2xl wiez-card-base wiez-shade-10 p-4 text-slate-900 dark:text-white">
-        <h2 className="font-bold">Custom-order queue liabilities</h2>
-        <div className="grid grid-cols-2 gap-3"><div><p className="text-xs">Pending and Up Next holds ({overview?.queuedCustomOrderCount ?? 0} orders)</p><p className="font-bold tabular-nums">{formatCurrency(overview?.queuedCustomHeldAmount ?? 0, overview?.currency || 'NGN')}</p></div><div><p className="text-xs">Refunds processing</p><p className="font-bold tabular-nums">{formatCurrency(overview?.pendingRefundAmount ?? 0, overview?.currency || 'NGN')}</p></div></div>
-        <p className="text-xs">Waiting-order captures and jump earnings are unavailable for payout until Active. Refund processing does not mean a shopper has received the money. Existing payout controls apply only to eligible balances.</p>
-      </section>
-      {/* Integrated Figure Cards Suite — Available Balance + Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-        {/* Primary Available Balance Card */}
-        <div className="sm:col-span-2 wiez-card-base wiez-shade-9 rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-0 shadow-sm text-white">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-purple-200">
-                  Available balance
-                </span>
-                <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                    availableBalance >= 5000
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-white/10 text-purple-200 border border-white/10'
-                  }`}
-                >
-                  {availableBalance >= 5000 ? '✓ Ready to payout' : 'Min. ₦5,000 threshold notice'}
-                </span>
-              </div>
-              <div className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums bg-gradient-to-r from-purple-300 via-indigo-200 to-pink-300 bg-clip-text text-transparent">
-                {loading ? '—' : formatCurrency(availableBalance)}
-              </div>
-              {overview?.negativeBalance ? (
-                <div className="mt-1 text-xs text-rose-300">
-                  Negative — new releases will offset recovery automatically.
-                </div>
-              ) : null}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleRequestPayout}
-                disabled={!canRequestPayout}
-                className="rounded-full bg-white px-4 py-2 text-xs font-bold text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-purple-600 dark:text-white shadow-md active:scale-95"
+      <section
+        aria-label="Balance summary"
+        className="wiez-card-base wiez-shade-9 rounded-2xl border-0 p-4 text-slate-900 shadow-sm dark:text-white sm:p-6"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-purple-800 dark:text-purple-200">Available balance</h2>
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  availableBalance >= 5000 ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-purple-500/10 text-purple-800 dark:text-purple-200'
+                }`}
               >
-                {requesting ? 'Submitting...' : 'Request payout ›'}
-              </button>
+                {availableBalance >= 5000 ? '✓ Ready to payout' : 'Minimum payout ₦5,000'}
+              </span>
             </div>
+            <p className="mt-2 break-words text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">
+              {loading ? '—' : formatCurrency(availableBalance)}
+            </p>
+            {overview?.negativeBalance ? (
+              <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">
+                Negative — new releases will offset recovery automatically.
+              </p>
+            ) : null}
           </div>
-        </div>
-        {[
-          {
-            label: 'Released',
-            iconDef: releasedFundsIconDef,
-            value: overview?.releasedBalance ?? 0,
-            note: 'Unlocked by milestones',
-            shade: 'wiez-shade-1',
-          },
-          {
-            label: 'Reserved',
-            iconDef: reservedFundsIconDef,
-            value: overview?.reservedPayoutBalance ?? 0,
-            note: 'In payout flow',
-            shade: 'wiez-shade-2',
-          },
-          {
-            label: 'Paid out',
-            iconDef: bankPayoutIconDef,
-            value: overview?.paidOutBalance ?? 0,
-            note: 'Settled to bank',
-            shade: 'wiez-shade-3',
-          },
-          {
-            label: 'Incoming',
-            iconDef: incomingCreditsIconDef,
-            value: overview?.incomingCredits ?? totalIncomingAmount,
-            note: `${overview?.totalOrders ?? 0} paid order${(overview?.totalOrders ?? 0) === 1 ? '' : 's'}`,
-            shade: 'wiez-shade-4',
-          },
-        ].map((metric) => (
-          <div
-            key={metric.label}
-            className={`wiez-card-base ${metric.shade} rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-0 shadow-sm`}
+          <button
+            type="button"
+            onClick={handleRequestPayout}
+            disabled={!canRequestPayout}
+            className="min-h-11 rounded-full bg-purple-600 px-5 text-sm font-bold text-white shadow-md transition-opacity hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-theme-secondary">
-                {metric.label}
-              </span>
-              <span className="inline-flex items-center" aria-hidden="true">
-                <AruIconGlyph def={metric.iconDef} size={20} active />
-              </span>
+            {requesting ? 'Submitting…' : 'Request payout ›'}
+          </button>
+        </div>
+
+        <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t-2 border-purple-900/10 dark:border-white/10 pt-4 sm:grid-cols-3 xl:grid-cols-6">
+          {balanceFigures.map((figure) => (
+            <div key={figure.label} className="min-w-0">
+              <dt className="flex items-center gap-1.5 text-xs font-semibold text-purple-800 dark:text-purple-200">
+                <AruIconGlyph def={figure.iconDef} size={16} active />
+                {figure.label}
+              </dt>
+              <dd className="mt-1 break-words text-base font-bold tabular-nums sm:text-lg">
+                {loading ? '—' : formatCurrency(figure.value)}
+              </dd>
+              <dd className="text-[11px] text-slate-600 dark:text-white/70">{figure.note}</dd>
             </div>
-            <div className="mt-2 text-xl sm:text-2xl font-black bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 dark:from-purple-400 dark:via-indigo-400 dark:to-pink-400 bg-clip-text text-transparent tabular-nums">
-              {loading ? '—' : formatCurrency(metric.value)}
-            </div>
-            <div className="mt-1 text-[11px] text-theme-secondary">{metric.note}</div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </dl>
+
+        <p className="mt-4 text-xs leading-5 text-slate-600 dark:text-white/70">
+          Money for waiting custom orders, including queue-jump fees, cannot be withdrawn until the order is Active.
+          A refund that is processing has not reached the shopper yet.
+        </p>
+      </section>
 
       <section className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-11">
         <div className="border-b border-gray-100 px-6 py-5 dark:border-gray-800">

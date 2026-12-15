@@ -306,6 +306,12 @@ export default function StoreManagement() {
             <h1 className="min-w-0 break-words text-base font-bold leading-tight text-theme">
               {brandName}
             </h1>
+            <span
+              role="img"
+              aria-label="Store is live"
+              title="Store is live"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500"
+            />
             {brandDescription && (
               <p tabIndex={0} aria-label="Brand bio" className="hidden max-h-8 min-w-0 flex-1 overflow-y-auto break-words text-xs leading-4 text-theme-secondary lg:block">
                 {brandDescription}
@@ -338,7 +344,7 @@ export default function StoreManagement() {
                 <button
                   type="button"
                   onClick={() => navigate('/settings/subscriptions')}
-                  className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 active:scale-95 transition border-0 shrink-0"
+                  className="hidden xl:inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 active:scale-95 transition border-0 shrink-0"
                   aria-label="Upgrade store plan"
                   title="Upgrade plan"
                 >
@@ -350,7 +356,7 @@ export default function StoreManagement() {
               <button
                 type="button"
                 onClick={() => setShowStoreQr(true)}
-                className="flex h-8 w-8 items-center justify-center rounded-xl bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 transition-all hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 border-0 shrink-0"
+                className="hidden xl:flex h-8 w-8 items-center justify-center rounded-xl bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 transition-all hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 border-0 shrink-0"
                 aria-label="Open storefront QR code"
                 title="Storefront QR code"
               >

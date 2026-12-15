@@ -78,6 +78,7 @@ import {
   validatePaymentData,
 } from '@/pages/checkout/paymentFlow';
 import { AruIcon } from '@/components/icons/AruIcon';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 
 const NIGERIAN_STATES = [
@@ -311,6 +312,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 }) => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
   const cart = useSelector((s: RootState) => s.cart);
   const priceChangeNotices = useSelector(selectCartPriceChangeNotices);
   const removedItemNotices = useSelector(selectCartRemovedItemNotices);
@@ -555,16 +557,16 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       onClose?.();
       return;
     }
-    navigate(-1);
-  }, [embedded, navigate, onClose]);
+    smartBack();
+  }, [embedded, onClose, smartBack]);
 
   const handleReturnToSourcePage = useCallback(() => {
     if (embedded) {
       dispatch(closeCartDrawer());
       return;
     }
-    navigate(-1);
-  }, [dispatch, embedded, navigate]);
+    smartBack();
+  }, [dispatch, embedded, smartBack]);
 
   useEffect(() => {
     let active = true;

@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { ArrowRight, Sparkles, Store, CheckCircle2, Circle } from 'lucide-react';
 import type { RootState } from '@/store';
 import { getActiveBrandId } from '@/lib/brandAccess';
+import { BRAND_SPECIALIZATION_LIMIT } from '@/data/brandTags';
 import { queryClient } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
 import { getStoreWizardPrefill, getStoreStatus, updateStoreProfile } from '@/api/StoreApi';
@@ -12,7 +13,7 @@ import Textarea from '@/components/ui/Textarea';
 import { readStoreProgressLocally, saveStoreProgressLocally } from '@/utils/storeSetup';
 import StoreSetupProgress from '@/components/store/StoreSetupProgress';
 
-const MAX_SPECIALIZATIONS = 4;
+const MAX_SPECIALIZATIONS = BRAND_SPECIALIZATION_LIMIT;
 const MAX_DESCRIPTION = 500;
 const BRAND_SPECIALIZATION_OPTIONS = [
   { value: 'womenswear', label: 'Womenswear' },

@@ -3,10 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AccessApi from '@/api/AccessApi';
 import { FrostedButton } from '@/components/ui/FrostedButton';
 import { toast } from 'sonner';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 const AcceptInvite: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
   const [status, setStatus] = useState<'idle' | 'accepting' | 'success' | 'error'>(
     'idle',
   );
@@ -53,7 +55,7 @@ const AcceptInvite: React.FC = () => {
           <p className="text-white/80">{message}</p>
         )}
         <div className="mt-4 flex gap-3">
-          <FrostedButton variant="primary" onClick={() => navigate(-1)}>
+          <FrostedButton variant="primary" onClick={smartBack}>
             Go Back
           </FrostedButton>
           <FrostedButton variant="ghost" onClick={() => navigate('/')}>Home</FrostedButton>

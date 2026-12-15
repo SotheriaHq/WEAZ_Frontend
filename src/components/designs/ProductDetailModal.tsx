@@ -17,6 +17,7 @@ import MediaRenderer from '@/components/media/MediaRenderer';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useBagging } from '@/hooks/useBagging';
+import { areBrandOrdersOff } from '@/lib/baggingAccess';
 import {
   CONTENT_DISPLAY_FRAME_CLASS,
   CONTENT_DISPLAY_MEDIA_CLASS,
@@ -42,6 +43,7 @@ export interface ProductDetailData {
     id: string;
     name: string;
     logo?: string;
+    acceptsOrders?: boolean;
   };
   collection?: {
     id: string;
@@ -220,6 +222,8 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       toast.error(toToastMessage(error, 'Failed to update wishlist'));
     }
   };
+
+  const ordersOff = areBrandOrdersOff(product.brand);
 
   const handleAddToCart = async () => {
     setIsAddingToCart(true);
@@ -590,7 +594,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           size="lg"
                           fullWidth
                           onClick={handleAddToCart}
-                          disabled={isAddingToCart || isOutOfStock || (product.sizes.length > 0 && !selectedSize)}
+                          disabled={ordersOff || isAddingToCart || isOutOfStock || (product.sizes.length > 0 && !selectedSize)}
                           title={BAG_IT_LABEL}
                           className="h-14 rounded-xl text-base font-semibold shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40"
                         >
@@ -599,7 +603,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               status={isAddingToCart ? 'bagging' : isOutOfStock ? 'disabled' : 'not_bagged'}
                               context="detail"
                               size={32}
-                              disabled={isAddingToCart || isOutOfStock}
+                              disabled={ordersOff || isAddingToCart || isOutOfStock}
                             />
                             <span>{isAddingToCart ? 'Bagging...' : BAG_IT_LABEL}</span>
                           </span>
@@ -917,7 +921,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       variant="brand"
                       size="md"
                       onClick={handleAddToCart}
-                      disabled={isAddingToCart || isOutOfStock || (product.sizes.length > 0 && !selectedSize)}
+                      disabled={ordersOff || isAddingToCart || isOutOfStock || (product.sizes.length > 0 && !selectedSize)}
                       title={BAG_IT_LABEL}
                       className="flex-1 h-12 rounded-xl font-semibold shadow-lg shadow-purple-500/25"
                     >
@@ -926,7 +930,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           status={isAddingToCart ? 'bagging' : isOutOfStock ? 'disabled' : 'not_bagged'}
                           context="detail"
                           size={30}
-                          disabled={isAddingToCart || isOutOfStock}
+                          disabled={ordersOff || isAddingToCart || isOutOfStock}
                         />
                         <span>{isAddingToCart ? 'Bagging...' : isOutOfStock ? 'Out of Stock' : BAG_IT_LABEL}</span>
                       </span>

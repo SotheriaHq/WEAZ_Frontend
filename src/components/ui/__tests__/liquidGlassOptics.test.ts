@@ -109,6 +109,16 @@ describe('Strong Lens candidates', () => {
     expect(lensGeometryFor(surface(116, 44, 14))).toMatchObject({ r: 14 });
   });
 
+  it('lets a surface ask for its own frost without sharing a filter', () => {
+    const island = surface(358, 56, 28);
+    island.setAttribute('data-lg-frost', String(LIQUID_GLASS_LENS.web.islandFrostBlurPx));
+    expect(lensGeometryFor(island)).toMatchObject({ frost: 4, key: '358x56r28f4' });
+    island.setAttribute('data-lg-frost', '900');
+    expect(lensGeometryFor(island)).toMatchObject({ frost: 12 });
+    island.setAttribute('data-lg-frost', 'x');
+    expect(lensGeometryFor(island)).toMatchObject({ frost: 0.6, key: '358x56r28' });
+  });
+
   it('keeps panels, square bars, nested glass and opted-out surfaces frosted', () => {
     expect(lensGeometryFor(surface(320, 220, 24))).toBeNull();
     expect(lensGeometryFor(surface(1200, 64, 0))).toBeNull();

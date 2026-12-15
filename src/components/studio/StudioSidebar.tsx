@@ -42,9 +42,9 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
   const groups = [{ title: 'Studio', items: ALL_ITEMS }];
   const { unreadCount: unreadMessages } = useMessagingUnreadCount();
 
-  const handleSelect = (key: string, path: string, options?: { replace?: boolean }) => {
+  const handleSelect = (key: string, path: string) => {
     onSelect(key);
-    navigate(path, options);
+    navigate(path, { replace: `${location.pathname}${location.search}` === path });
   };
 
   const flatItems = groups
@@ -127,7 +127,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
         })}
         onSelect={(item) => {
           if (item.disabled) return;
-          handleSelect(item.key, item.path, { replace: true });
+          handleSelect(item.key, item.path);
         }}
       />
     </>

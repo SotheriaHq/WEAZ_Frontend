@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -176,11 +177,13 @@ const createStore = (user: AuthUserDto | null) =>
 const renderDesignCard = (user: AuthUserDto | null, item: MarketItem = baseItem) => {
   const store = createStore(user);
   return render(
-    <Provider store={store}>
-      <MemoryRouter initialEntries={['/']}>
-        <DesignCard item={item} />
-      </MemoryRouter>
-    </Provider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/']}>
+          <DesignCard item={item} />
+        </MemoryRouter>
+      </Provider>
+    </QueryClientProvider>,
   );
 };
 
@@ -253,6 +256,19 @@ describe('DesignCard direct message flow', () => {
 
     expect(mockedToast.error).toHaveBeenCalledWith('Brand is unavailable for this design.');
     expect(mockedMessagingApi.sendBrandMessage).not.toHaveBeenCalled();
+  });
+
+  it('switches the bag off for a brand that cannot take orders, and says why', async () => {
+    renderDesignCard(baseUser, { ...baseItem, acceptsOrders: false });
+
+    const bagButtons = screen.getAllByTitle('Orders are off. This brand is not verified yet.');
+    for (const button of bagButtons) expect(button).toBeDisabled();
+  });
+
+  it('keeps the bag live for a verified brand', () => {
+    renderDesignCard(baseUser, { ...baseItem, acceptsOrders: true });
+
+    expect(screen.queryByTitle('Orders are off. This brand is not verified yet.')).toBeNull();
   });
 
   it('uses direct-message semantics instead of comment actions for the card composer', () => {

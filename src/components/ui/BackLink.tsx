@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 export type BackLinkVariant = 'link' | 'pill';
 
@@ -26,6 +27,7 @@ const BackLink: React.FC<BackLinkProps> = ({
   className,
 }) => {
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
 
   const handleClick = () => {
     if (onClick) {
@@ -36,7 +38,7 @@ const BackLink: React.FC<BackLinkProps> = ({
       navigate(to);
       return;
     }
-    navigate(-1);
+    smartBack();
   };
 
   return (

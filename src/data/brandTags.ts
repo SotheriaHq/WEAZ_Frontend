@@ -5,6 +5,8 @@ export interface BrandTagOption {
 
 export const BRAND_TAG_SELECTION_LIMIT = 7;
 
+export const BRAND_SPECIALIZATION_LIMIT = 5;
+
 const makeOption = (label: string): BrandTagOption => ({
   label,
   value: label,

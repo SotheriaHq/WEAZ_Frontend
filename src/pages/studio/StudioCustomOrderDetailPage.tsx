@@ -4,6 +4,7 @@ import { canUpdateOrders } from '@/lib/brandAccess';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useSmartBack } from '@/hooks/useSmartBack';
 import { toast } from 'sonner';
 import {
   customOrdersBrandApi,
@@ -271,6 +272,7 @@ const StageStatusStrip: React.FC<{ currentStage: CustomOrderProgressStage }> = (
 const StudioCustomOrderDetailPage: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
+  const smartBack = useSmartBack('/studio?tab=orders&orderTab=custom');
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const profile = useSelector((state: RootState) => state.user.profile);
@@ -1366,10 +1368,10 @@ const StudioCustomOrderDetailPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/studio?tab=orders&orderTab=custom')}
+                onClick={smartBack}
                 className="rounded-full bg-slate-950 px-3 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_rgba(15,23,42,0.15)] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(15,23,42,0.2)] dark:bg-white dark:text-slate-950 dark:shadow-[0_4px_12px_rgba(255,255,255,0.1)] sm:px-5 sm:py-2.5 sm:text-sm"
               >
-                Back to queue
+                Back
               </button>
             </div>
 

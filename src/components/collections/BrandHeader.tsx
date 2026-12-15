@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Package } from 'lucide-react';
 import MediaRenderer from '../media/MediaRenderer';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 interface BrandHeaderProps {
   brandName: string;
@@ -23,12 +24,13 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
   onBack,
 }) => {
   const navigate = useNavigate();
+  const smartBack = useSmartBack();
 
   const handleBack = () => {
     if (onBack) {
       onBack();
     } else {
-      navigate(-1);
+      smartBack();
     }
   };
 

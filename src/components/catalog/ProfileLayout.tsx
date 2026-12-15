@@ -21,6 +21,7 @@ import { apiClient } from '@/api/httpClient';
 import { toast } from 'sonner';
 import { ISLAND_BOTTOM_NAV_CLEARANCE_CLASS } from '@/components/navigation/IslandBottomNav';
 import { isBrandAccount } from '@/lib/brandAccess';
+import { useSmartBack } from '@/hooks/useSmartBack';
 import { setUser } from '@/features/userSlice';
 import { unwrapApiResponse } from '@/types/auth';
 import type { AuthProfileResponse, AuthUserDto } from '@/types/auth';
@@ -96,6 +97,7 @@ const maskEmailForPrompt = (email?: string | null): string => {
 export const ProfileLayout: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
   const { loading } = useAuth();
+  const smartBack = useSmartBack();
   const user = useSelector((state: RootState) => state.user.profile);
   const { sidebarMode, isSidebarOpen } = useSelector((state: RootState) => state.ui);
   const isMobile = useSelector(selectIsMobile);
@@ -444,7 +446,7 @@ export const ProfileLayout: React.FC = () => {
               <button
                 type="button"
                 className="rounded-full border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-800 dark:border-white/15 dark:text-gray-100"
-                onClick={() => window.history.back()}
+                onClick={smartBack}
               >
                 Go back
               </button>

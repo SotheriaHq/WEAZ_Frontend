@@ -10,6 +10,7 @@ import ImageWithFallback from '@/components/ImageWithFallback';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { queryClient } from '@/query/queryClient';
 import { describeRefund } from '@/lib/refundPresentation';
+import { useSmartBack } from '@/hooks/useSmartBack';
 
 const formatCurrency = (amount: number, currency: string) =>
   new Intl.NumberFormat('en-NG', {
@@ -113,6 +114,7 @@ const OrderDetail: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
+  const smartBack = useSmartBack('/orders');
   const { flags, isLoading: reviewFlagsLoading } = useReviewRuntimeFlags();
   const orderQueryKey = ['orders', 'detail', orderId] as const;
   const {
@@ -260,7 +262,7 @@ const OrderDetail: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={smartBack}
           className="font-semibold transition-colors hover:text-black dark:hover:text-white"
         >
           Back

@@ -2,16 +2,15 @@ import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { overlayBackChannel } from '@/hooks/useOverlayBackClose';
+import { resolveParentPath } from '@/lib/navigationTrail';
 
 const MOBILE_MAX_WIDTH = 1024;
 const DOUBLE_BACK_WINDOW_MS = 2000;
 
-const isHomePath = (pathname: string) =>
-  pathname === '/' ||
-  pathname === '/runway' ||
-  pathname === '/market' ||
-  pathname === '/market' ||
-  pathname === '/marketplace';
+const isHomePath = (pathname: string) => pathname === '/' || pathname === '/runway';
+
+const currentHref = () =>
+  `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
 const isMobileViewport = () =>
   typeof window !== 'undefined' && window.innerWidth < MOBILE_MAX_WIDTH;
@@ -58,10 +57,12 @@ export default function MobileExitGuard() {
   const lastIdxRef = useRef<number | null>(
     typeof window !== 'undefined' ? historyIndex() : null,
   );
+  const lastHrefRef = useRef(typeof window !== 'undefined' ? currentHref() : '/');
 
   useEffect(() => {
     wasHomeRef.current = isHomePath(location.pathname);
     lastIdxRef.current = historyIndex();
+    lastHrefRef.current = `${location.pathname}${location.search}${location.hash}`;
   }, [location]);
 
   useEffect(() => {
@@ -90,7 +91,15 @@ export default function MobileExitGuard() {
       if (landedIdx !== null && prevIdx !== null && landedIdx > prevIdx) return;
 
       if (!wasHomeRef.current) {
-        navigateRef.current('/', { replace: true });
+        if (landedIdx !== 0) return;
+        const landedHref = currentHref();
+        if (landedHref === lastHrefRef.current) {
+          const parent = resolveParentPath(window.location.pathname);
+          navigateRef.current(parent, { replace: true });
+          navigateRef.current(parent);
+          return;
+        }
+        navigateRef.current(landedHref);
         return;
       }
 
