@@ -29,6 +29,7 @@ import {
 import { AppleLogoIcon } from '@/components/auth/SocialAuthIcons';
 import { PRODUCT_NAME } from '@/brand/identity';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
+import { getPersonNameError, type PersonNameLabel } from '@/lib/personName';
 import { PASSWORD_POLICY_MIN_LENGTH, getPasswordPolicyErrorMessage } from '@/lib/passwordPolicy';
 
 const CONFETTI_STORAGE_KEY = 'wiez-signup-confetti';
@@ -86,21 +87,18 @@ const celebrateSignupOnce = async (userId: string | undefined | null) => {
   markCelebratedSignup(userId);
 };
 
+const personNameField = (label: PersonNameLabel) =>
+  z
+    .string()
+    .trim()
+    .superRefine((value, context) => {
+      const message = getPersonNameError(label, value);
+      if (message) context.addIssue({ code: 'custom', message });
+    });
+
 const signupSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(1, { message: 'First name is required' })
-    .min(2, { message: 'First name must be at least 2 characters' })
-    .max(50, { message: 'First name must be less than 50 characters' })
-    .regex(/^[a-zA-Z\s-]+$/, { message: 'First name can only contain letters, spaces, or hyphens' }),
-  lastName: z
-    .string()
-    .trim()
-    .min(1, { message: 'Last name is required' })
-    .min(2, { message: 'Last name must be at least 2 characters' })
-    .max(50, { message: 'Last name must be less than 50 characters' })
-    .regex(/^[a-zA-Z\s-]+$/, { message: 'Last name can only contain letters, spaces, or hyphens' }),
+  firstName: personNameField('First name'),
+  lastName: personNameField('Last name'),
   brandFullName: z
     .string()
     .trim()

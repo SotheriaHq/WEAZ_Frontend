@@ -81,6 +81,26 @@ describe('ARU Universal 40-Icon Canonical Architecture', () => {
     }
   });
 
+  it('draws the whole verification seal gray when inactive and in full color when active', () => {
+    const grays = ['#f8fafc', '#f1f5f9', '#e2e8f0', '#cbd5e1', '#94a3b8', '#64748b', '#475569', '#334155'];
+    for (const theme of ['light', 'dark'] as const) {
+      const stopsOf = (active: boolean) => {
+        const { container, unmount } = render(
+          <AruIcon name="verification-seal" size={24} active={active} theme={theme} />,
+        );
+        const stops = Array.from(container.querySelectorAll('stop')).map((stop) =>
+          stop.getAttribute('stop-color'),
+        );
+        unmount();
+        return stops;
+      };
+
+      expect(stopsOf(false).length).toBeGreaterThan(0);
+      expect(stopsOf(false).filter((color) => !grays.includes(color ?? ''))).toEqual([]);
+      expect(stopsOf(true)).toEqual(expect.arrayContaining(['#4e11b8', '#d4af37', '#3b82f6']));
+    }
+  });
+
   it('isolates SVG gradient and clipPath IDs per instance and enforces accessible semantics', () => {
     const { container } = render(
       <div>
