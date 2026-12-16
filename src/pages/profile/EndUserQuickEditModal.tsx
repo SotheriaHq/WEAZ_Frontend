@@ -8,6 +8,7 @@ import {
   type CountryOption,
   type StateOption,
 } from '@/services/LocationService';
+import { getChangedPersonNameError } from '@/lib/personName';
 
 
 export interface EndUserQuickEditValues {
@@ -159,7 +160,13 @@ export const EndUserQuickEditModal: React.FC<EndUserQuickEditModalProps> = ({
 
   if (!open) return null;
 
-  const canSubmit = firstName.trim().length >= 2 && lastName.trim().length >= 2;
+  const firstNameError = getChangedPersonNameError('First name', firstName, initialValues.firstName);
+  const lastNameError = getChangedPersonNameError('Last name', lastName, initialValues.lastName);
+  const canSubmit =
+    firstName.trim().length >= 2 &&
+    lastName.trim().length >= 2 &&
+    !firstNameError &&
+    !lastNameError;
 
   return (
     <OverlayPortal>
@@ -197,7 +204,14 @@ export const EndUserQuickEditModal: React.FC<EndUserQuickEditModalProps> = ({
                   onChange={(event) => setFirstName(event.target.value)}
                   className="w-full rounded-lg neu-modal-inset px-3 py-2 text-sm text-[color:var(--neu-text)] focus:outline-none focus:ring-2 focus:ring-indigo-400/60"
                   required
+                  aria-invalid={Boolean(firstNameError)}
+                  aria-describedby={firstNameError ? 'quick-edit-first-name-error' : undefined}
                 />
+                {firstNameError ? (
+                  <span id="quick-edit-first-name-error" role="alert" className="mt-1 block text-xs font-medium text-red-500">
+                    {firstNameError}
+                  </span>
+                ) : null}
               </label>
 
               <label className="block">
@@ -207,7 +221,14 @@ export const EndUserQuickEditModal: React.FC<EndUserQuickEditModalProps> = ({
                   onChange={(event) => setLastName(event.target.value)}
                   className="w-full rounded-lg neu-modal-inset px-3 py-2 text-sm text-[color:var(--neu-text)] focus:outline-none focus:ring-2 focus:ring-indigo-400/60"
                   required
+                  aria-invalid={Boolean(lastNameError)}
+                  aria-describedby={lastNameError ? 'quick-edit-last-name-error' : undefined}
                 />
+                {lastNameError ? (
+                  <span id="quick-edit-last-name-error" role="alert" className="mt-1 block text-xs font-medium text-red-500">
+                    {lastNameError}
+                  </span>
+                ) : null}
               </label>
 
               {/* Choosing a country invalidates the state, and a state
