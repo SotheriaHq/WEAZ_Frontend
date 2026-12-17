@@ -180,6 +180,9 @@ export interface AdminReviewAnalytics {
 }
 
 export const adminDashboardApi = {
+  getSignupTrend: (signal?: AbortSignal) =>
+    apiClient.get<unknown>('/admin/dashboard/signup-trend', { signal }),
+
   getStats: () =>
     apiClient.get<{
       totalUsers: number;
