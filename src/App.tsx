@@ -833,6 +833,10 @@ const router = createBrowserRouter([
         element: <EmailVerifyPage />,
       },
       {
+        path: '/email/verify',
+        element: <EmailVerifyPage />,
+      },
+      {
         path: '/change-email/confirm',
         element: withRouteFallback(<ChangeEmailConfirmPage />),
       },

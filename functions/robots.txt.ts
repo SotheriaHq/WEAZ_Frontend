@@ -22,6 +22,7 @@ export const onRequest: PagesFunction = async (context) => {
     'Disallow: /forgot-password',
     'Disallow: /reset-password',
     'Disallow: /verify-email',
+    'Disallow: /email/verify',
     '',
     `Sitemap: ${requestOrigin}/sitemap.xml`,
     '',

@@ -36,7 +36,8 @@ function main() {
 
   assertIncludes(appSource, "path: '/forgot-password'", 'Forgot-password route must be registered.');
   assertIncludes(appSource, "path: '/reset-password'", 'Reset-password route must be registered.');
-  assertIncludes(appSource, "path: '/verify-email'", 'Verify-email route must be registered.');
+  assertIncludes(appSource, "path: '/verify-email'", 'Legacy verify-email route must be registered.');
+  assertIncludes(appSource, "path: '/email/verify'", 'Browser-first email confirmation route must be registered.');
   assertIncludes(appSource, "path: '/change-email/confirm'", 'Email-change confirmation route must be registered.');
   assertIncludes(appSource, "path: '/admin/reset-password'", 'Admin reset-password route must be registered.');
   assertIncludes(appSource, "path: '/brand/staff/invite'", 'Brand staff invite route must be registered.');
@@ -93,13 +94,13 @@ function main() {
 
   assert.match(
     verifySource,
-    /searchParams\.get\('token'\)\?\.trim\(\)/,
-    'Verify-email must trim the query token.',
+    /fragment\.get\('token'\).*query\.get\('token'\).*trim\(\)/,
+    'Verify-email must read current fragment links and legacy query links.',
   );
   assert.match(
     verifySource,
-    /apiClient\.get\('\/auth\/verify-email'/,
-    'Verify-email must call the backend verification endpoint.',
+    /\/auth\/verify-email\/confirm.*method: 'POST'.*credentials: 'omit'/s,
+    'Verify-email must call the public confirmation endpoint with POST and no credentials.',
   );
   assert.match(
     verifySource,
@@ -245,7 +246,7 @@ function main() {
   );
   assertIncludes(
     googleIdentitySource,
-    'VITE_GOOGLE_CLIENT_ID matches the Google Console Web client',
+    'the Google Console Web client where this exact origin is authorized',
     'Web Google auth must explain Google Console client ID mismatches.',
   );
   assertIncludes(

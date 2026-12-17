@@ -33,6 +33,15 @@ export const onRequest: PagesFunction = async (context) => {
   const userAgent = context.request.headers.get('user-agent') ?? '';
   const path = `${url.pathname}${url.search}`;
 
+  if (['/email/verify', '/verify-email'].includes(url.pathname.replace(/\/+$/, ''))) {
+    const response = await context.next();
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', 'no-store');
+    headers.set('Referrer-Policy', 'no-referrer');
+    headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
+
   if (HASHED_ASSET_PATH.test(url.pathname)) {
     return rejectSpaFallbackForAsset(context);
   }

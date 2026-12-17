@@ -1,359 +1,166 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isAxiosError } from 'axios';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { apiClient } from '../api/httpClient';
-import { unwrapApiResponse } from '@/types/auth';
-import type { AuthProfileResponse, AuthUserDto } from '@/types/auth';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { apiClient, getApiSessionScope } from '@/api/httpClient';
+import { env } from '@/config/env';
+import type { AuthProfileResponse, AuthUserDto } from '@/types/auth';
+import { unwrapApiResponse } from '@/types/auth';
 import { setUser } from '@/features/userSlice';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import type { RootState } from '@/store';
-import { useAuth } from '@/context/AuthContext';
-import { toInternalPath } from '@/utils/internalPath';
 
-type VerifyStatus = 'verifying' | 'success' | 'error' | 'pending';
+type VerifyStatus = 'ready' | 'verifying' | 'success' | 'invalid' | 'retry' | 'pending';
+const primaryClass = 'w-full rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--brand-primary-strong)] disabled:opacity-60';
+const secondaryClass = 'text-sm font-semibold text-[var(--brand-primary)] underline';
+const safeOrigin = 'https://same-origin.invalid';
 
-const sanitizeNextPath = (raw: string): string => {
-  const path = toInternalPath(raw, '/');
-  if (path === '/studio/store' || path.startsWith('/studio/store/')) {
-    return '/profile';
+const sanitizeNextPath = (path: string): string => {
+  const hasControlCharacter = [...path].some((character) => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+  if (!path.startsWith('/') || path.includes('\\') || hasControlCharacter) return '/';
+  try {
+    const url = new URL(path, safeOrigin);
+    if (url.origin !== safeOrigin) return '/';
+    if (url.pathname === '/studio/store' || url.pathname.startsWith('/studio/store/')) return '/profile';
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return '/';
   }
-  return path;
 };
 
 const maskEmailHint = (email: string): string => {
-  const normalized = email.trim();
-  if (!normalized || !normalized.includes('@')) return normalized;
-
-  const [local, domain] = normalized.split('@');
-  if (!domain) return normalized;
-
+  const [local, domain] = email.trim().split('@');
+  if (!local || !domain) return '';
   const [domainName, ...rest] = domain.split('.');
-  const tld = rest.join('.');
-  const maskedLocal = local.length <= 2 ? `${local.slice(0, 1)}*` : `${local.slice(0, 2)}***`;
-  const maskedDomain = domainName.length <= 2 ? `${domainName.slice(0, 1)}*` : `${domainName.slice(0, 2)}***`;
-  return `${maskedLocal}@${maskedDomain}${tld ? `.${tld}` : ''}`;
+  return `${local.slice(0, 2)}***@${domainName.slice(0, 2)}***${rest.length ? `.${rest.join('.')}` : ''}`;
 };
 
-const SUCCESS_REDIRECT_SECONDS = 4;
-
-type SuccessDestination = {
-  path: string;
-  label: string;
-  target: 'profile' | 'login';
+const readLink = (search: string, hash: string) => {
+  const query = new URLSearchParams(search);
+  const fragment = new URLSearchParams(hash.slice(1));
+  const token = (fragment.get('token') ?? query.get('token') ?? '').trim();
+  return {
+    token,
+    pending: !token && query.get('pending') === '1',
+    emailHint: maskEmailHint(query.get('email') ?? ''),
+    nextPath: sanitizeNextPath(fragment.get('next') ?? query.get('next') ?? ''),
+  };
 };
 
-const EmailVerifyPage: React.FC = () => {
+const VerifyEmailConfirmation: React.FC = () => {
   const dispatch = useDispatch();
+  const location = useLocation();
   const navigate = useNavigate();
-  const { loading: authLoading } = useAuth();
-  const authenticatedUser = useSelector((state: RootState) => state.user.profile);
-  const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState<VerifyStatus>('verifying');
-  const [message, setMessage] = useState('Preparing email verification...');
-  const [redirectSeconds, setRedirectSeconds] = useState<number | null>(null);
-  const [successDestination, setSuccessDestination] = useState<SuccessDestination>({
-    path: '/login',
-    label: 'Go to Sign In',
-    target: 'login',
-  });
-  const verificationStartedRef = useRef(false);
+  const userId = useSelector((state: RootState) => state.user.profile?.id);
+  const [{ token, pending, emailHint, nextPath }] = useState(() => readLink(location.search, location.hash));
+  const [status, setStatus] = useState<VerifyStatus>(token ? 'ready' : pending ? 'pending' : 'invalid');
+  const submitting = useRef(false);
+  const webDestination = userId ? '/profile' : '/login';
+  const androidSignIn = /android/i.test(window.navigator.userAgent)
+    ? `intent://login#Intent;scheme=arumobile;package=com.wiez.wiez;S.browser_fallback_url=${encodeURIComponent(new URL(webDestination, window.location.origin).href)};end`
+    : null;
+  // Capture the fragment (or old query token) in memory before clearing it from
+  // browser history. Opening the link, prefetching, and previews never submit.
+  useEffect(() => {
+    if (token && (location.search || location.hash)) {
+      navigate(location.pathname, { replace: true, state: location.state });
+    }
+  }, [location.hash, location.pathname, location.search, location.state, navigate, token]);
 
-  const token = useMemo(
-    () => searchParams.get('token')?.trim() ?? '',
-    [searchParams],
-  );
-
-  const pendingMode = useMemo(
-    () => searchParams.get('pending') === '1',
-    [searchParams],
-  );
-
-  const emailHint = useMemo(
-    () => searchParams.get('email')?.trim() ?? '',
-    [searchParams],
-  );
-
-  const maskedPendingEmailHint = useMemo(
-    () => (emailHint ? maskEmailHint(emailHint) : ''),
-    [emailHint],
-  );
-
-  const nextPath = useMemo(
-    () => sanitizeNextPath(searchParams.get('next')?.trim() ?? '/'),
-    [searchParams],
-  );
-
-  const resolveSuccessDestination = useCallback(
-    (verifiedMessage: string, refreshedUser: AuthUserDto | null): SuccessDestination => {
-      const hasTrustedSession =
-        Boolean(refreshedUser?.id) || (!authLoading && Boolean(authenticatedUser?.id));
-
-      if (hasTrustedSession) {
-        const params = new URLSearchParams();
-        params.set('emailVerified', '1');
-        params.set('emailVerifiedMessage', verifiedMessage);
-        return {
-          path: `/profile?${params.toString()}`,
-          label: 'Go to Profile',
-          target: 'profile',
-        };
-      }
-
-      return {
-        path: '/login',
-        label: 'Go to Sign In',
-        target: 'login',
-      };
-    },
-    [authLoading, authenticatedUser?.id],
-  );
-
-  const refreshLocalProfile = useCallback(async (): Promise<AuthUserDto | null> => {
+  const verify = async () => {
+    if (!token || submitting.current) return;
+    submitting.current = true;
+    setStatus('verifying');
+    const abort = new AbortController();
+    const timeout = window.setTimeout(() => abort.abort(), 15_000);
     try {
-      const profileResponse = await apiClient.get('/auth/profile');
-      const profilePayload = unwrapApiResponse<AuthProfileResponse | AuthUserDto>(
-        profileResponse.data,
-      );
-      const refreshedUser =
-        'user' in profilePayload
-          ? (profilePayload as AuthProfileResponse).user
-          : (profilePayload as AuthUserDto);
-
-      if (refreshedUser?.id) {
-        dispatch(setUser(refreshedUser));
-        return refreshedUser;
+      const response = await fetch(`${env.apiBaseUrl.replace(/\/+$/, '')}/auth/verify-email/confirm`, {
+        method: 'POST',
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ token }),
+        signal: abort.signal,
+      });
+      if (!response.ok) {
+        setStatus([400, 404, 410, 422].includes(response.status) ? 'invalid' : 'retry');
+        return;
+      }
+      const payload = await response.json() as { verified?: boolean; data?: { verified?: boolean } };
+      if (payload.verified !== true && payload.data?.verified !== true) {
+        setStatus('retry');
+        return;
+      }
+      setStatus('success');
+      if (userId) {
+        // Refresh the existing session only; never infer its identity/status
+        // from the email link, which may have been issued for another account.
+        const scope = getApiSessionScope();
+        void apiClient.get('/auth/profile', { params: { _authProfileTs: Date.now() } })
+          .then(({ data }) => {
+            const profile = unwrapApiResponse<AuthProfileResponse | AuthUserDto>(data);
+            const user = 'user' in profile ? profile.user : profile;
+            if (getApiSessionScope() === scope && user?.id === userId) dispatch(setUser(user));
+          })
+          .catch(() => undefined);
       }
     } catch {
-      // best-effort profile refresh only
+      setStatus('retry');
+    } finally {
+      window.clearTimeout(timeout);
+      submitting.current = false;
     }
+  };
 
-    return null;
-  }, [dispatch]);
-
-  const goToSuccessDestination = useCallback(() => {
-    navigate(successDestination.path, { replace: true });
-  }, [navigate, successDestination.path]);
-
-  const verifyTokenNow = useCallback(async () => {
-    if (!token) return;
-
-    setStatus('verifying');
-    setMessage('Verifying your email...');
-    setRedirectSeconds(null);
-
-    try {
-      const response = await apiClient.get('/auth/verify-email', {
-        params: { token },
-      });
-
-      const payload = response.data as
-        | { message?: string; data?: { message?: string } }
-        | undefined;
-      const resolvedMessage =
-        payload?.message ??
-        payload?.data?.message ??
-        'Your email has been verified successfully.';
-
-      const refreshedUser = await refreshLocalProfile();
-      const destination = resolveSuccessDestination(resolvedMessage, refreshedUser);
-
-      setStatus('success');
-      setSuccessDestination(destination);
-      setMessage(
-        destination.target === 'profile'
-          ? resolvedMessage
-          : `${resolvedMessage} Sign in to continue to your account.`,
-      );
-      setRedirectSeconds(SUCCESS_REDIRECT_SECONDS);
-    } catch (error: unknown) {
-      let errorMessage =
-        'Verification failed. Please request a new verification email link.';
-      if (isAxiosError(error) && error.response) {
-        const data = error.response.data as
-          | { message?: string; data?: { message?: string } }
-          | undefined;
-        errorMessage = data?.message ?? data?.data?.message ?? errorMessage;
-      }
-
-      const refreshedUser = await refreshLocalProfile();
-      if (refreshedUser?.isEmailVerified) {
-        const destination = resolveSuccessDestination(
-          'Your email is already verified.',
-          refreshedUser,
-        );
-        setStatus('success');
-        setSuccessDestination(destination);
-        setMessage(
-          destination.target === 'profile'
-            ? 'Your email is already verified.'
-            : 'Your email is already verified. Sign in to continue.',
-        );
-        setRedirectSeconds(SUCCESS_REDIRECT_SECONDS);
-        return;
-      }
-
-      setStatus('error');
-      setMessage(
-        errorMessage.includes('Invalid or expired')
-          ? 'This verification link is invalid, expired, or already used. If you already verified, open home or sign in.'
-          : errorMessage,
-      );
-    }
-  }, [refreshLocalProfile, resolveSuccessDestination, token]);
-
-  useEffect(() => {
-    if (!token) {
-      verificationStartedRef.current = false;
-      if (pendingMode) {
-        setStatus('pending');
-        setMessage(
-          maskedPendingEmailHint
-            ? `We sent a verification link to ${maskedPendingEmailHint}. Open your inbox and click the link to verify your account.`
-            : 'We sent you a verification email. Open your inbox and click the link to verify your account.',
-        );
-        return;
-      }
-
-      setStatus('error');
-      setMessage('Verification link is missing a token. Please request a new verification email.');
-      return;
-    }
-
-    if (verificationStartedRef.current) {
-      return;
-    }
-
-    verificationStartedRef.current = true;
-    void verifyTokenNow();
-  }, [maskedPendingEmailHint, pendingMode, token, verifyTokenNow]);
-
-  useEffect(() => {
-    if (status !== 'success') return;
-    if (redirectSeconds == null) return;
-
-    if (redirectSeconds <= 0) {
-      goToSuccessDestination();
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      setRedirectSeconds((current) => {
-        if (current == null) return null;
-        return current - 1;
-      });
-    }, 1000);
-
-    return () => window.clearTimeout(timer);
-  }, [goToSuccessDestination, redirectSeconds, status]);
-
-  const heading =
-    status === 'success'
-      ? 'Email Verified'
-      : status === 'pending'
-        ? 'Verify Your Email'
-      : status === 'error'
-        ? 'Verification Unavailable'
-        : 'Verifying Your Email';
-
-  const headingColor =
-    status === 'success'
-      ? 'text-emerald-700 dark:text-emerald-300'
-      : status === 'pending'
-        ? 'text-[var(--brand-primary-strong)]'
-      : status === 'error'
-        ? 'text-rose-700 dark:text-rose-300'
-        : 'text-[var(--brand-primary-strong)]';
+  const content = {
+    ready: ['Verify your email', 'Confirm this email address for the ARu account you signed up for.'],
+    verifying: ['Verifying your email', 'This should only take a moment.'],
+    success: ['Email verified', 'You can now sign in to your ARu account.'],
+    invalid: ['Link unavailable', 'This link is missing, invalid or expired. Sign in to the account you signed up with and choose Resend email to get a new link.'],
+    retry: ['Verification didn’t finish', 'Please try again.'],
+    pending: ['Verify your email', emailHint
+      ? `We sent a verification link to ${emailHint}. Open the email to confirm your address.`
+      : 'We sent you a verification email. Open the email to confirm your address.'],
+  }[status];
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-[#7C3AED] via-[#A78BFA] to-[#F3E8FF]">
-      <div className="w-full max-w-md bg-white/95 rounded-3xl shadow-2xl p-10 flex flex-col items-center text-center">
+    <main className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-[#7C3AED] via-[#A78BFA] to-[#F3E8FF] px-4">
+      <div className="w-full max-w-md bg-white/95 rounded-3xl shadow-2xl p-8 flex flex-col items-center text-center">
         <div className="mb-4">
-          <BrandWordmark
-            logoSize={48}
-            showName={false}
-            logoClassName="drop-shadow-[0_0_16px_rgba(212,175,55,0.35)]"
-          />
+          <BrandWordmark logoSize={48} showName={false} />
         </div>
-        <h1 className={`text-2xl font-bold mb-3 ${headingColor}`}>{heading}</h1>
-        <p className="text-sm text-gray-600 leading-relaxed">{message}</p>
-
-        {status === 'verifying' && (
-          <div className="mt-6 h-1 w-48 overflow-hidden rounded-full bg-purple-100 dark:bg-purple-500/20">
-            <div className="h-full w-1/2 animate-pulse bg-[var(--brand-primary)]" />
-          </div>
-        )}
-
-        {status === 'success' && redirectSeconds != null && (
-          <p className="mt-4 text-xs text-emerald-700 dark:text-emerald-300">
-            Redirecting to {successDestination.target === 'profile' ? 'profile' : 'sign in'} in {Math.max(0, redirectSeconds)}s...
-          </p>
-        )}
-
-        {status === 'success' && (
-          <div className="mt-8 flex w-full gap-3">
-            <button
-              type="button"
-              onClick={goToSuccessDestination}
-              className="flex-1 rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--brand-primary-strong)] transition-colors"
-            >
-              {successDestination.label}
+        <div role="status">
+          <h1 className="text-2xl font-bold mb-3 text-[var(--brand-primary-strong)]">{content[0]}</h1>
+          <p className="text-sm text-gray-600 leading-relaxed">{content[1]}</p>
+        </div>
+        <div className="mt-8 flex w-full flex-col items-center gap-4">
+          {(status === 'ready' || status === 'retry' || status === 'verifying') && (
+            <button type="button" onClick={() => void verify()} disabled={status === 'verifying'} className={primaryClass}>
+              {status === 'retry' ? 'Try again' : status === 'verifying' ? 'Verifying…' : 'Verify email'}
             </button>
-            {successDestination.target === 'profile' && nextPath !== '/profile' ? (
-              <Link
-                to={nextPath}
-                className="flex-1 rounded-xl border border-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-[var(--brand-primary)] hover:bg-purple-50 transition-colors"
-              >
-                Continue
-              </Link>
-            ) : (
-              <Link
-                to="/"
-                className="flex-1 rounded-xl border border-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-[var(--brand-primary)] hover:bg-purple-50 transition-colors"
-              >
-                Open Home
-              </Link>
-            )}
-          </div>
-        )}
-
-        {status === 'error' && (
-          <div className="mt-8 flex w-full gap-3">
-            <button
-              type="button"
-              onClick={verifyTokenNow}
-              className="flex-1 rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--brand-primary-strong)] transition-colors"
-            >
-              Retry Verification
-            </button>
-            <Link
-              to="/"
-              className="flex-1 rounded-xl border border-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-[var(--brand-primary)] hover:bg-purple-50 transition-colors"
-            >
-              Open Home
-            </Link>
-          </div>
-        )}
-
-        {status === 'pending' && (
-          <div className="mt-8 flex w-full gap-3">
-            <Link
-              to={nextPath}
-              className="flex-1 rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--brand-primary-strong)] transition-colors"
-            >
-              I Have Verified
-            </Link>
-            <Link
-              to="/login"
-              className="flex-1 rounded-xl border border-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-[var(--brand-primary)] hover:bg-purple-50 transition-colors"
-            >
-              Open Sign In
-            </Link>
-          </div>
-        )}
+          )}
+          {status === 'success' && (
+            <>
+              {androidSignIn && <a href={androidSignIn} className={secondaryClass}>Sign in on the ARu app</a>}
+              <Link to={webDestination} replace className={primaryClass}>Continue on web</Link>
+            </>
+          )}
+          {status === 'invalid' && (
+            <Link to={webDestination} replace className={primaryClass}>{userId ? 'Go to profile' : 'Sign in to request a new link'}</Link>
+          )}
+          {status === 'pending' && (
+            <>
+              <Link to={nextPath} className={primaryClass}>I have verified</Link>
+              <Link to="/login" className={secondaryClass}>Sign in</Link>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </main>
   );
 };
 
-export default EmailVerifyPage;
+export default VerifyEmailConfirmation;
