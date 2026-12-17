@@ -51,6 +51,7 @@ interface DesignCardProps {
   onTogglePatch?: (brandId: string) => void;
   patchBusy?: boolean;
   priority?: boolean;
+  variant?: 'standard' | 'runway';
 }
 
 const MIN_CARD_ASPECT_RATIO = 0.45;
@@ -76,7 +77,9 @@ export const DesignCard: React.FC<DesignCardProps> = ({
   onTogglePatch,
   patchBusy: patchBusyProp,
   priority = false,
+  variant = 'standard',
 }) => {
+  const isRunwayCard = variant === 'runway';
   const navigate = useNavigate();
   const { toggleClip } = useClipTarget();
   const clipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
@@ -102,7 +105,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
   const isSaveControlled = typeof isSavedProp === 'boolean' && typeof onToggleSave === 'function';
   const isPatchControlled = typeof isPatchedProp === 'boolean' && typeof onTogglePatch === 'function';
   const savedStatusQuery = useSavedStatusQuery('COLLECTION_MEDIA', item.id, {
-    enabled: Boolean(!isSaveControlled && isAuth),
+    enabled: Boolean(!isRunwayCard && !isSaveControlled && isAuth),
   });
   const isSavedLocal = Boolean(savedStatusQuery.data);
   const resolvedSaved = isSaveControlled ? (isSavedProp as boolean) : isSavedLocal;
@@ -123,10 +126,10 @@ export const DesignCard: React.FC<DesignCardProps> = ({
 
 
   useEffect(() => {
-    if (isPatchControlled) return;
+    if (isRunwayCard || isPatchControlled) return;
     if (!isAuth || !isPatchCapable || !item.brandId) return;
     void ensureStatus(item.brandId);
-  }, [ensureStatus, isAuth, isPatchCapable, item.brandId, isPatchControlled]);
+  }, [ensureStatus, isAuth, isPatchCapable, item.brandId, isPatchControlled, isRunwayCard]);
 
   const handleHideContent = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -236,7 +239,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
           onViewCollection?.(item.collectionId);
         }
       }}
-      onMouseLeave={() => {
+      onMouseLeave={isRunwayCard ? undefined : () => {
         setShowMenu(false);
         setShowTags(false);
       }}
@@ -279,9 +282,11 @@ export const DesignCard: React.FC<DesignCardProps> = ({
         {/* Gradient Overlay for Text Readability */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-        {/* Tag Button */}
+        {/* The custom-order marker is independent of the tag affordance. */}
+        {(!isRunwayCard || isCustomAvailable) && (
         <div className="hidden md:block absolute top-2 left-2 z-20 scale-[0.72] origin-top-left sm:top-3 sm:left-3 sm:scale-100">
-           <button
+          {!isRunwayCard && (
+          <button
             onClick={(e) => {
               e.stopPropagation();
               setShowTags(!showTags);
@@ -291,7 +296,8 @@ export const DesignCard: React.FC<DesignCardProps> = ({
           >
             <Tag className="h-4 w-4 text-white sm:h-5 sm:w-5" aria-hidden="true" />
           </button>
-          {showTags && item.tags && item.tags.length > 0 && (
+          )}
+          {!isRunwayCard && showTags && item.tags && item.tags.length > 0 && (
             <div className="absolute top-8 left-0 flex flex-wrap gap-1 w-48 animate-in fade-in zoom-in-95 duration-100">
                {item.tags.map(tag => (
                  <span key={tag} className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage rounded-full px-2.5 py-0.5 text-[10px] font-medium">
@@ -301,7 +307,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
             </div>
           )}
           {isCustomAvailable && (
-            <div className="relative mt-2 inline-flex items-center">
+            <div className={`relative inline-flex items-center ${isRunwayCard ? '' : 'mt-2'}`}>
               <CustomOrderIndicator
                 pointsCount={(item as any)?.customMeasurementKeys?.length ?? (item as any)?.requiredMeasurementKeys?.length}
                 size="sm"
@@ -309,8 +315,10 @@ export const DesignCard: React.FC<DesignCardProps> = ({
             </div>
           )}
         </div>
+        )}
 
         {/* Context Menu (Three Dots) */}
+        {!isRunwayCard && (
         <div className="hidden md:block absolute top-2 right-2 z-30 scale-[0.72] origin-top-right sm:top-3 sm:right-3 sm:scale-100">
           <button
             onClick={(e) => {
@@ -379,6 +387,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
             </div>
           )}
         </div>
+        )}
 
         {/* Vertical Action Bar (Right Side - Instagram/TikTok Style) */}
         <div className="hidden md:flex absolute bottom-10 right-1 z-10 flex flex-col items-center gap-1 sm:bottom-20 sm:right-3 sm:gap-2.5">
@@ -411,6 +420,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
 
           <div className="flex origin-bottom-right scale-[0.62] flex-col items-center gap-1 sm:scale-[0.88] sm:gap-2 lg:scale-100 lg:gap-3">
             <ThreadButton
+              variant={isRunwayCard ? 'runway' : undefined}
               contentType="COLLECTION_MEDIA"
               contentId={item.id}
               initialCount={item.threadsCount ?? 0}
@@ -430,6 +440,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
               `// Handle share action` note, so every card in the feed carried a
               link glyph and a count that did nothing at all.
             */}
+            {!isRunwayCard && (
             <button
               className="flex flex-col items-center text-white transition-transform hover:scale-110 disabled:opacity-60"
               onClick={(event) => {
@@ -456,6 +467,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
                 {clipActionLabel(resolvedSaved)}
               </span>
             </button>
+            )}
           </div>
         </div>
 
@@ -469,9 +481,13 @@ export const DesignCard: React.FC<DesignCardProps> = ({
               e.stopPropagation();
               onViewBrand?.(item.brandId, item);
             }}
-            className="flex items-center gap-1.5 mb-0.5 w-fit rounded-lg py-0.5 transition-all sm:gap-2 sm:mb-1 sm:py-1"
+            className={`flex w-fit items-center rounded-lg py-0.5 transition-all ${
+              isRunwayCard ? 'mb-0.5 gap-1.5' : 'mb-0.5 gap-1.5 sm:mb-1 sm:gap-2 sm:py-1'
+            }`}
           >
-            <div className="relative h-6 w-6 flex-shrink-0 overflow-hidden rounded-lg border border-white/40 shadow-md sm:h-8 sm:w-8 sm:rounded-xl">
+            <div className={`relative flex-shrink-0 overflow-hidden rounded-lg border border-white/40 shadow-md ${
+              isRunwayCard ? 'h-6 w-6' : 'h-6 w-6 sm:h-8 sm:w-8 sm:rounded-xl'
+            }`}>
               <ImageWithFallback
                 src={brandAvatar.src}
                 fileId={brandAvatar.fileId}
@@ -479,22 +495,22 @@ export const DesignCard: React.FC<DesignCardProps> = ({
                 fit="cover"
                 rounded="xl"
                 fallbackName={brandAvatarFallback}
-                containerClassName="h-6 w-6 rounded-lg sm:h-8 sm:w-8 sm:rounded-xl"
-                className="h-6 w-6 object-cover sm:h-8 sm:w-8"
+                containerClassName={isRunwayCard ? 'h-6 w-6 rounded-lg' : 'h-6 w-6 rounded-lg sm:h-8 sm:w-8 sm:rounded-xl'}
+                className={isRunwayCard ? 'h-6 w-6 object-cover' : 'h-6 w-6 object-cover sm:h-8 sm:w-8'}
               />
             </div>
             <div className="min-w-0 text-left">
               {/* FIX #5: Responsive font sizing, removed truncate, allow wrapping with line-clamp */}
               <p 
                 className="font-bold leading-tight text-white drop-shadow line-clamp-2"
-                style={{ fontSize: 'clamp(0.5625rem, 2vw, 0.875rem)' }}
+                style={{ fontSize: isRunwayCard ? '0.75rem' : 'clamp(0.5625rem, 2vw, 0.875rem)' }}
               >
                 {item.brandName ?? item.username ?? 'Brand'}
               </p>
               {item.username && item.brandName !== item.username && (
                 <p 
                   className="leading-tight text-white/80 line-clamp-1"
-                  style={{ fontSize: 'clamp(0.5rem, 1.6vw, 0.75rem)' }}
+                  style={{ fontSize: isRunwayCard ? '0.6875rem' : 'clamp(0.5rem, 1.6vw, 0.75rem)' }}
                 >
                   @{item.username}
                 </p>
@@ -511,7 +527,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
               fontWeight: 700, 
               letterSpacing: '0.03em', 
               textShadow: '0 2px 4px rgba(0,0,0,0.3)',
-              fontSize: 'clamp(0.625rem, 2vw, 1rem)'
+              fontSize: isRunwayCard ? '0.875rem' : 'clamp(0.625rem, 2vw, 1rem)'
             }}
           >
             {item.collectionTitle}
@@ -571,7 +587,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
           <div className="flex-1 min-w-0 flex flex-col justify-center pl-1">
             <h3 
               className="font-bold text-white truncate leading-none uppercase"
-              style={{ fontSize: '12px' }}
+              style={{ fontSize: isRunwayCard ? '11px' : '12px' }}
             >
               {item.collectionTitle}
             </h3>

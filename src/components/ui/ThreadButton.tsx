@@ -5,6 +5,7 @@ import {
   optimisticToggle,
   reconcile,
   setThreadState,
+  syncRunwayThread,
   wsApplied,
   adjustAggregatedCollectionThreads,
 } from '@/features/engagementSlice';
@@ -37,6 +38,7 @@ type Props = {
   size?: number;
   ownerId?: string;
   parentCollectionId?: string;
+  variant?: 'standard' | 'runway';
 };
 
 const ThreadButton: React.FC<Props> = ({
@@ -48,15 +50,18 @@ const ThreadButton: React.FC<Props> = ({
   size = 20,
   ownerId,
   parentCollectionId,
+  variant = 'standard',
 }) => {
+  const isRunway = variant === 'runway';
   const dispatch = useDispatch();
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const me = useSelector((s: RootState) => s.user.profile?.id);
   const realtime = useRealtime();
+  const viewerScope = isAuth && me ? `user:${me}` : 'guest';
 
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const [initializing, setInitializing] = React.useState(true);
+  const [initializing, setInitializing] = React.useState(!isRunway || (initialThreaded === undefined && isAuth));
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
   const [activityState, setActivityState] = React.useState<ThreadActivityIndicatorState>('idle');
   const [visualState, setVisualState] = React.useState<ThreadVisualState>(
@@ -69,17 +74,28 @@ const ThreadButton: React.FC<Props> = ({
   const stateItem = useSelector((s: RootState) => s.engagement.items?.[k]);
 
   const item = useMemo(() => {
-    if (stateItem) {
+    const scoped = stateItem?.runwayThreads?.[viewerScope];
+    if (isRunway && scoped) {
+      return scoped;
+    }
+    if (!isRunway && stateItem) {
       return {
         threadedByMe: stateItem.threadedByMe ?? !!initialThreaded,
         threadCount: stateItem.threadCount ?? initialCount,
       };
     }
-    return {
-      threadedByMe: !!initialThreaded,
-      threadCount: initialCount,
-    };
-  }, [stateItem, initialThreaded, initialCount]);
+    return { threadedByMe: (!isRunway || isAuth) && !!initialThreaded, threadCount: initialCount };
+  }, [stateItem, initialThreaded, initialCount, isRunway, isAuth, viewerScope]);
+
+  const recordRunwayThread = useCallback((
+    threadedByMe: boolean,
+    threadCount: number,
+    source: 'feed' | 'mutation' | 'realtime',
+  ) => {
+    if (!isRunway) return;
+    dispatch(syncRunwayThread({ contentType, contentId, viewerScope, threadedByMe, threadCount, source }));
+  }, [dispatch, contentType, contentId, viewerScope, isRunway]);
+
   const shouldFetchInitialThreadState = initialThreaded === undefined && isAuth && Boolean(contentId);
   const threadStatusQuery = useThreadedStatusQuery(contentType, contentId, {
     enabled: shouldFetchInitialThreadState,
@@ -104,7 +120,7 @@ const ThreadButton: React.FC<Props> = ({
 
       if (prefersReducedMotion) {
         setActivityState('reduced');
-        setCountAnimClass('thread-count-reduced');
+        if (!isRunway) setCountAnimClass('thread-count-reduced');
         setVisualState(nextThreaded ? 'animating_add' : 'animating_remove');
 
         queueTimer(
@@ -122,11 +138,9 @@ const ThreadButton: React.FC<Props> = ({
         setCountAnimClass('');
         setVisualState('animating_add');
 
-        queueTimer(
-          window.setTimeout(() => {
-            setCountAnimClass('thread-count-up');
-          }, 520),
-        );
+        if (!isRunway) {
+          queueTimer(window.setTimeout(() => setCountAnimClass('thread-count-up'), 520));
+        }
         queueTimer(
           window.setTimeout(() => {
             setCountAnimClass('');
@@ -141,20 +155,18 @@ const ThreadButton: React.FC<Props> = ({
       setCountAnimClass('');
       setVisualState('animating_remove');
 
-      queueTimer(
-        window.setTimeout(() => {
-          setCountAnimClass('thread-count-down');
-        }, 80),
-      );
+      if (!isRunway) {
+        queueTimer(window.setTimeout(() => setCountAnimClass('thread-count-down'), 80));
+      }
       queueTimer(
         window.setTimeout(() => {
           setCountAnimClass('');
           setActivityState('pending');
           setVisualState('pending_server_ack');
-        }, 260),
+        }, isRunway ? 320 : 260),
       );
     },
-    [clearAnimationTimers, prefersReducedMotion, queueTimer],
+    [clearAnimationTimers, isRunway, prefersReducedMotion, queueTimer],
   );
 
   const triggerRevert = useCallback(() => {
@@ -211,6 +223,7 @@ const ThreadButton: React.FC<Props> = ({
     else if (contentType === 'COLLECTION_MEDIA') joinCollectionMedia(contentId);
 
     if (initialThreaded !== undefined) {
+      recordRunwayThread(isAuth && initialThreaded, initialCount, 'feed');
       dispatch(
         setThreadState({
           contentType,
@@ -222,6 +235,7 @@ const ThreadButton: React.FC<Props> = ({
       setInitializing(false);
     } else if (isAuth) {
       if (threadStatusQuery.data) {
+        recordRunwayThread(!!threadStatusQuery.data.threaded, initialCount, 'feed');
         dispatch(
           setThreadState({
             contentType,
@@ -232,6 +246,7 @@ const ThreadButton: React.FC<Props> = ({
         );
         setInitializing(false);
       } else if (threadStatusQuery.error) {
+        recordRunwayThread(false, initialCount, 'feed');
         dispatch(
           setThreadState({
             contentType,
@@ -245,6 +260,7 @@ const ThreadButton: React.FC<Props> = ({
         setInitializing(threadStatusQuery.isLoading);
       }
     } else {
+      recordRunwayThread(false, initialCount, 'feed');
       dispatch(
         setThreadState({
           contentType,
@@ -259,6 +275,7 @@ const ThreadButton: React.FC<Props> = ({
     const unsub = onThread(contentType, contentId, (p: any) => {
       if (p.contentType === contentType && p.contentId === contentId) {
         dispatch(wsApplied({ contentType, contentId, threadCount: p.threadCount }));
+        recordRunwayThread(currentThreadedRef.current, Number(p.threadCount) || 0, 'realtime');
         if (p.userId && me && ownerId && ownerId === me && p.userId !== me && p.threadCount > item.threadCount) {
           toast.info('Someone threaded your content!');
         }
@@ -278,6 +295,7 @@ const ThreadButton: React.FC<Props> = ({
     initialCount,
     initialThreaded,
     ownerId,
+    recordRunwayThread,
     threadStatusQuery.data?.threaded,
     threadStatusQuery.error,
     threadStatusQuery.isLoading,
@@ -305,6 +323,7 @@ const ThreadButton: React.FC<Props> = ({
       const previousThreadCount = item.threadCount;
 
       setBusy(true);
+      recordRunwayThread(desiredThreaded, Math.max(0, previousThreadCount + (desiredThreaded ? 1 : -1)), 'mutation');
       dispatch(
         optimisticToggle({
           contentType,
@@ -330,6 +349,7 @@ const ThreadButton: React.FC<Props> = ({
             ? await ReactionsApi.toggleCollectionThread(contentId)
             : await ReactionsApi.toggleCollectionMediaThread(contentId);
 
+        recordRunwayThread(desiredThreaded, res.threads, 'mutation');
         dispatch(
           reconcile({
             contentType,
@@ -360,6 +380,7 @@ const ThreadButton: React.FC<Props> = ({
             OfflineThreads.enqueueCollectionMediaToggle(contentId);
           }
         } else {
+          recordRunwayThread(previousThreaded, previousThreadCount, 'mutation');
           dispatch(
             optimisticToggle({
               contentType,
@@ -401,6 +422,7 @@ const ThreadButton: React.FC<Props> = ({
       item.threadCount,
       parentCollectionId,
       playThreadAnimation,
+      recordRunwayThread,
       triggerRevert,
     ],
   );
@@ -418,17 +440,19 @@ const ThreadButton: React.FC<Props> = ({
     [busy, runToggle],
   );
 
-  const rootClassNames = ['thread-button-root', className ?? ''].filter(Boolean).join(' ');
+  const rootClassNames = ['thread-button-root', isRunway ? 'thread-button-root--runway' : '', className ?? ''].filter(Boolean).join(' ');
 
   const buttonClassNames = [
     'thread-toggle-btn',
     busy ? 'thread-toggle-btn-pending' : '',
-    revertNudge ? 'thread-toggle-btn-revert' : '',
+    revertNudge && !isRunway ? 'thread-toggle-btn-revert' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
-  const countClassNames = ['thread-count-btn', countAnimClass].filter(Boolean).join(' ');
+  const countClassNames = ['thread-count-btn', isRunway ? '' : countAnimClass].filter(Boolean).join(' ');
+  const threadCount = item.threadCount ?? 0;
+  const threadCountWord = threadCount === 1 ? 'thread' : 'threads';
 
   return (
     <div className={rootClassNames}>
@@ -438,11 +462,17 @@ const ThreadButton: React.FC<Props> = ({
         disabled={initializing}
         aria-label={item.threadedByMe ? 'Unthread' : 'Thread'}
         aria-busy={busy}
+        aria-pressed={isRunway ? item.threadedByMe : undefined}
         data-threaded={item.threadedByMe ? 'true' : 'false'}
         data-thread-state={visualState}
         className={buttonClassNames}
       >
-        <ThreadActivityIndicator active={item.threadedByMe} size={size} state={activityState} />
+        <ThreadActivityIndicator
+          active={item.threadedByMe}
+          size={size}
+          state={activityState}
+          className={isRunway ? 'thread-activity-indicator--runway' : undefined}
+        />
       </button>
 
       <button
@@ -452,9 +482,15 @@ const ThreadButton: React.FC<Props> = ({
           setOpen(true);
         }}
         className={countClassNames}
-        aria-label={`View ${item.threadCount ?? 0} threads`}
+        aria-label={`View ${threadCount} ${isRunway ? threadCountWord : 'threads'}`}
       >
-        {item.threadCount ?? 0}
+        {isRunway ? (
+          <span className="thread-runway-count" aria-hidden="true">
+            <span className="thread-runway-count__number">{threadCount}</span>
+            {' '}
+            <span className="thread-runway-count__word">{threadCountWord}</span>
+          </span>
+        ) : threadCount}
       </button>
 
       <ThreadListModal
