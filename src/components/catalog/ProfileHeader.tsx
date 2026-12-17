@@ -1,4 +1,6 @@
 import React from 'react';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { editProfileGlyph, profileQrGlyph } from '@/components/icons/profileActionGlyphs';
 import Tag from '@/components/ui/Tag';
 import FitText from '@/components/ui/FitText';
 import { getTagColor } from '@/utils/tagColors';
@@ -53,6 +55,8 @@ interface ProfileHeaderProps {
   isStoreOpen?: boolean;
   storeStatus?: StoreStatusInput;
 }
+
+const bareProfileActionClass = 'inline-flex h-10 w-10 items-center justify-center rounded-lg bg-transparent transition-transform motion-safe:hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600 dark:focus-visible:outline-purple-300';
 
 const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
   profile,
@@ -310,11 +314,11 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               <button
                 type="button"
                 onClick={onEditProfile}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-fuchsia-500 text-lg shadow-lg transition hover:scale-105 hover:bg-fuchsia-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-300"
+                className={bareProfileActionClass}
                 aria-label="Quick edit profile"
                 title="Quick edit"
               >
-                <span aria-hidden="true">✏️</span>
+                <AruIconGlyph def={editProfileGlyph} size={26} active />
               </button>
             ) : null}
             {onShareProfile ? (
@@ -332,11 +336,11 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               <button
                 type="button"
                 onClick={onShowQrCode}
-                className="wiez-lg-surface wiez-lg-regular wiez-lg-interactive inline-flex h-10 w-10 items-center justify-center rounded-full text-lg focus:outline-none"
+                className={bareProfileActionClass}
                 aria-label="Show brand QR code"
                 title="Show QR code"
               >
-                <span aria-hidden="true">▦</span>
+                <AruIconGlyph def={profileQrGlyph} size={25} active />
               </button>
             ) : null}
             {showPatchAction && onTogglePatch ? (

@@ -1,4 +1,6 @@
 import React from 'react';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { profileCameraGlyph } from '@/components/icons/profileActionGlyphs';
 import DefaultAvatar from '../DefaultAvatar';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import ImageWithFallback from '../ImageWithFallback';
@@ -39,7 +41,7 @@ const AvatarCard: React.FC<AvatarCardProps> = ({
   const clickable = typeof onClick === 'function';
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
-    if (!clickable) return;
+    if (!clickable || event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       onClick();
@@ -85,11 +87,11 @@ const AvatarCard: React.FC<AvatarCardProps> = ({
             event.stopPropagation();
             onEdit?.();
           }}
-          className="absolute right-2 bottom-2 z-30 rounded-full bg-purple-600 p-2 text-white shadow-sm transition hover:scale-105 hover:bg-purple-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-300 disabled:cursor-not-allowed disabled:opacity-70"
+          className="absolute right-2 bottom-2 z-30 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-transparent transition-transform enabled:motion-safe:hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-300 disabled:cursor-not-allowed disabled:opacity-70"
           disabled={loading}
           type="button"
         >
-          <span aria-hidden="true" className="text-base leading-none">📷</span>
+          <AruIconGlyph def={profileCameraGlyph} size={28} active />
         </button>
       )}
     </div>
