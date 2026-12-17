@@ -27,20 +27,16 @@ import { useReelDesignMedia, type ReelMedia } from '@/hooks/useReelDesignMedia';
 import { preloadImageUrl } from '@/hooks/useImagePreload';
 import { resolveRunwayMediaFit } from '@/components/runway/runwayMediaFit';
 import { toast } from 'sonner';
-import { clipActionHint, clipActionLabel } from '@/constants/clipping';
 
 export type RunwayReelsItemProps = {
   item: MarketItem;
   isActive: boolean;
   priority?: boolean;
-  isSaved?: boolean;
-  saveBusy?: boolean;
   isPatched?: boolean;
   patchBusy?: boolean;
   onOpenView?: (item: MarketItem) => void;
   onOpenComments?: (item: MarketItem) => void;
   onViewBrand?: (brandId: string, item: MarketItem) => void;
-  onToggleSave?: (id: string) => void;
   onTogglePatch?: (brandId: string) => void;
 };
 
@@ -50,19 +46,15 @@ const RAIL_BOTTOM = 'calc(env(safe-area-inset-bottom, 0px) + 6rem)';
 
 const META_REVEAL_MS = 4000;
 
-
 export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   item,
   isActive,
   priority = false,
-  isSaved = false,
-  saveBusy = false,
   isPatched = false,
   patchBusy = false,
   onOpenView,
   onOpenComments,
   onViewBrand,
-  onToggleSave,
   onTogglePatch,
 }) => {
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
@@ -70,7 +62,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   const bagFlow = useBagFlow();
   const [bagBusy, setBagBusy] = useState(false);
   const commentsMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
-  const clipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
 
   const isCustomAvailable = item.customAvailable === true;
   const brandId = typeof item.brandId === 'string' ? item.brandId.trim() : '';
@@ -409,27 +400,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           </span>
         </button>
 
-        <button
-          type="button"
-          className="flex flex-col items-center text-white transition-transform active:scale-95 disabled:opacity-50"
-          onClick={(e) => {
-            e.stopPropagation();
-            clipMotion.trigger();
-            onToggleSave?.(item.id);
-          }}
-          disabled={saveBusy}
-          aria-label={clipActionHint(isSaved)}
-          title={clipActionHint(isSaved)}
-        >
-          <span
-            ref={clipMotion.ref}
-            className="aru-motion-wrap flex h-10 w-10 items-center justify-center rounded-full"
-          >
-            <AruIcon name="clip" size={20} active={isSaved} theme="dark" />
-          </span>
-          <span className="mt-0.5 text-[10px] font-bold drop-shadow">{clipActionLabel(isSaved)}</span>
-        </button>
-
         {/* Patch is NOT here any more — it moved onto the brand avatar in the
             meta overlay below, matching native. Everything left in this rail
             acts on the design; patching acts on the brand. */}
@@ -456,8 +426,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           {/*
             Patching lives ON THE BRAND AVATAR, which is where native puts it.
 
-            It used to be a separate item at the bottom of the right action rail
-            — a 🧵 disc labelled "Patch", sitting under Bag It / thread / Save.
+            It used to be a separate item at the bottom of the right action rail.
             Native has never done that: `FeedBrandAvatar` renders a small needle
             badge on the corner of the avatar, and pressing it patches the brand
             whose face you are looking at. Two apps, the same feed, two different
@@ -471,7 +440,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
             control (both opening the brand), with the patch badge positioned
             over the avatar's corner.
           */}
-          <div className="mb-1.5 flex max-w-[85%] items-center gap-2">
+          <div className="mb-1 flex max-w-[85%] items-center gap-1.5">
             <span className="relative shrink-0">
               <button
                 type="button"
@@ -479,7 +448,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
                   e.stopPropagation();
                   if (brandId) onViewBrand?.(brandId, item);
                 }}
-                className="block h-9 w-9 overflow-hidden rounded-xl border border-white/35 shadow-md transition-transform active:scale-95"
+                className="block h-8 w-8 overflow-hidden rounded-xl border border-white/35 shadow-md transition-transform active:scale-95"
                 aria-label={`Open ${item.brandName ?? item.username ?? 'brand'} profile`}
               >
                 <ImageWithFallback
@@ -489,8 +458,8 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
                   fit="cover"
                   rounded="xl"
                   fallbackName={brandAvatarFallback}
-                  containerClassName="h-9 w-9 rounded-xl"
-                  className="h-9 w-9 object-cover"
+                  containerClassName="h-8 w-8 rounded-xl"
+                  className="h-8 w-8 object-cover"
                 />
               </button>
               {canPatch && brandId ? (
@@ -522,32 +491,33 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
               }}
               className="min-w-0 rounded-lg text-left"
             >
-              <span className="block truncate text-sm font-bold leading-tight text-white drop-shadow">
+              <span className="block truncate text-xs font-bold leading-tight text-white drop-shadow">
                 {item.brandName ?? item.username ?? 'Brand'}
               </span>
               {item.username && item.brandName !== item.username ? (
-                <span className="block truncate text-[11px] leading-tight text-white/80">
+                <span className="block truncate text-[10px] leading-tight text-white/80">
                   @{item.username}
                 </span>
               ) : null}
             </button>
           </div>
 
-          <h3 className="max-w-[88%] text-[15px] font-bold leading-snug text-white drop-shadow">
-            {item.collectionTitle}
+          <h3 className="max-w-[88%] text-[13px] font-bold leading-snug text-white drop-shadow">
+            {onOpenView ? (
+              <button
+                type="button"
+                tabIndex={metaRevealed ? 0 : -1}
+                className="rounded-sm text-left focus-visible:outline focus-visible:outline-2"
+                onClick={() => onOpenView(item)}
+                aria-label={`Open details for ${item.collectionTitle || 'design'}`}
+              >
+                {item.collectionTitle}
+              </button>
+            ) : item.collectionTitle}
           </h3>
 
           {priceLabel ? (
             <p className="mt-1 text-xs font-semibold text-emerald-300 drop-shadow">{priceLabel}</p>
-          ) : null}
-
-          {item.tags?.length ? (
-            <p className="mt-1.5 max-w-[90%] text-[11px] leading-snug text-white/75">
-              {item.tags
-                .slice(0, 4)
-                .map((tag) => (tag.startsWith('#') ? tag : `#${tag}`))
-                .join(' ')}
-            </p>
           ) : null}
         </div>
       </div>

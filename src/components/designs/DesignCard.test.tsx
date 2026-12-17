@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
@@ -174,13 +174,16 @@ const createStore = (user: AuthUserDto | null) =>
     },
   });
 
-const renderDesignCard = (user: AuthUserDto | null, item: MarketItem = baseItem) => {
+const renderDesignCard = (
+  user: AuthUserDto | null, item: MarketItem = baseItem,
+  cardProps: Omit<React.ComponentProps<typeof DesignCard>, 'item'> = {},
+) => {
   const store = createStore(user);
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <Provider store={store}>
         <MemoryRouter initialEntries={['/']}>
-          <DesignCard item={item} />
+          <DesignCard item={item} {...cardProps} />
         </MemoryRouter>
       </Provider>
     </QueryClientProvider>,
@@ -276,5 +279,48 @@ describe('DesignCard direct message flow', () => {
 
     expect(screen.getByRole('button', { name: /send direct message/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /send comment/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('public Runway masonry card chrome', () => {
+  it('hides on-card tags, menu and Clip while keeping image, brand and commerce controls', () => {
+    const openDesign = vi.fn();
+    const openBrand = vi.fn();
+    const { container } = renderDesignCard(baseUser, baseItem, {
+      variant: 'runway', onOpenView: openDesign, onViewBrand: openBrand,
+    });
+
+    expect(screen.queryByTitle('View Tags')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /clip/i })).not.toBeInTheDocument();
+    expect(container.querySelector('button svg circle[cx="12"][cy="5"]')).toBeNull();
+    expect(screen.queryByText('#adire')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Custom Order' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Bag It' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Thread' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Message brand...')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Adire wrap dress' })[0]).toHaveStyle({ fontSize: '0.875rem' });
+
+    fireEvent.click(screen.getByRole('img', { name: 'Adire wrap dress' }));
+    expect(openDesign).toHaveBeenCalledWith(baseItem);
+    fireEvent.click(screen.getByText('ARU Atelier'));
+    expect(openBrand).toHaveBeenCalledWith('brand-1', baseItem);
+    expect(openDesign).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains the standard card menu, Clip and tag interaction outside Runway', () => {
+    const { container } = renderDesignCard(null);
+    expect(screen.getByRole('button', { name: 'Clip' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('View Tags'));
+    expect(screen.getByText('#adire')).toBeInTheDocument();
+    const menu = container.querySelector('button svg circle[cx="12"][cy="5"]')?.closest('button');
+    expect(menu).toBeInTheDocument();
+    fireEvent.click(menu!);
+    expect(screen.getByRole('button', { name: 'Stop seeing this' })).toBeInTheDocument();
+  });
+
+  it('keeps order eligibility checks unchanged on the Runway variant', () => {
+    renderDesignCard(baseUser, { ...baseItem, acceptsOrders: false }, { variant: 'runway' });
+    const bagButtons = screen.getAllByRole('button', { name: 'Bag It' });
+    for (const button of bagButtons) expect(button).toBeDisabled();
   });
 });

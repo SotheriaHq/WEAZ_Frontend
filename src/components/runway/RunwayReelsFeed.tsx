@@ -13,9 +13,6 @@ export type RunwayReelsFeedProps = {
   onOpenComments?: (item: MarketItem) => void;
   onViewBrand?: (brandId: string, item: MarketItem) => void;
   onViewCollection?: (collectionId: string) => void;
-  isSaved?: (id: string) => boolean;
-  saveBusy?: (id: string) => boolean;
-  onToggleSave?: (id: string) => void;
   isPatched?: (brandId: string) => boolean;
   patchBusy?: (brandId: string) => boolean;
   onTogglePatch?: (brandId: string) => void;
@@ -37,9 +34,6 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
   onOpenView,
   onOpenComments,
   onViewBrand,
-  isSaved,
-  saveBusy,
-  onToggleSave,
   isPatched,
   patchBusy,
   onTogglePatch,
@@ -197,14 +191,11 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
               item={item}
               isActive={index === activeIndex}
               priority={Math.abs(index - activeIndex) <= 2}
-              isSaved={isSaved?.(item.id)}
-              saveBusy={saveBusy?.(item.id)}
               isPatched={item.brandId ? isPatched?.(item.brandId) : false}
               patchBusy={item.brandId ? patchBusy?.(item.brandId) : false}
               onOpenView={onOpenView}
               onOpenComments={onOpenComments}
               onViewBrand={onViewBrand}
-              onToggleSave={onToggleSave}
               onTogglePatch={onTogglePatch}
             />
           </div>

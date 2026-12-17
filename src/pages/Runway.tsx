@@ -21,7 +21,6 @@ import {
 } from '@/components/runway/RunwayCommentsSheet';
 import { setEngagementState } from '@/features/engagementSlice';
 import { selectIsMobile } from '@/features/uiSlice';
-import { apiClient } from '@/api/httpClient';
 import { toast } from 'sonner';
 import type { RootState } from '@/store';
 import { useBrandPatchState } from '@/context/BrandPatchContext';
@@ -287,8 +286,6 @@ const Runway: React.FC<RunwayProps> = () => {
   const [error, setError] = useState<string | null>(null);
   useMarketSignals('Runway');
   const isMobileReels = useSelector(selectIsMobile);
-  const [savedMap, setSavedMap] = useState<Record<string, boolean>>({});
-  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const {
     isPatchCapable,
     getPatched,
@@ -301,8 +298,6 @@ const Runway: React.FC<RunwayProps> = () => {
   const openCommentId = searchParams.get('commentId');
   const routeOpenKey = `${openDesignId ?? ''}::${openMediaId ?? ''}::${openCommentId ?? ''}`;
   const dismissedRouteOpenKeyRef = useRef<string | null>(null);
-  const savedBatchInFlightRef = useRef<string | null>(null);
-  const savedBatchLastRunRef = useRef<Record<string, number>>({});
   const [, startTransition] = useTransition();
   const [reelsExtraItems, setReelsExtraItems] = useState<MarketItem[]>([]);
   const [reelsNextCursor, setReelsNextCursor] = useState<string | null>(null);
@@ -507,24 +502,6 @@ const Runway: React.FC<RunwayProps> = () => {
     reelsFetchInFlightRef.current = false;
   }, [feedData?.items, feedData?.nextCursor, feedData?.hasNextPage, activeFeedTag, selectedCategory]);
 
-  const mediaTargetIds = useMemo(() => {
-    const base = items.map((item) => item.id).filter(Boolean);
-    if (reelsExtraItems.length === 0) return base;
-    const seen = new Set(base);
-    const merged = [...base];
-    for (const entry of reelsExtraItems) {
-      if (!entry.id || seen.has(entry.id)) continue;
-      seen.add(entry.id);
-      merged.push(entry.id);
-    }
-    return merged;
-  }, [items, reelsExtraItems]);
-
-  const mediaTargetIdsKey = useMemo(
-    () => mediaTargetIds.join('|'),
-    [mediaTargetIds],
-  );
-
   const patchBrandTargetIds = useMemo(() => {
     const ids = new Set<string>();
     for (const item of items) {
@@ -535,57 +512,6 @@ const Runway: React.FC<RunwayProps> = () => {
     }
     return Array.from(ids);
   }, [items, reelsExtraItems]);
-
-  useEffect(() => {
-    let mounted = true;
-    const loadSaved = async () => {
-      if (!isAuth || mediaTargetIds.length === 0) {
-        if (mounted) setSavedMap({});
-        return;
-      }
-
-      const requestKey = `COLLECTION_MEDIA:${mediaTargetIdsKey}`;
-      const now = Date.now();
-      const lastRunAt = savedBatchLastRunRef.current[requestKey] ?? 0;
-      if (savedBatchInFlightRef.current === requestKey || now - lastRunAt < 1500) {
-        return;
-      }
-      savedBatchInFlightRef.current = requestKey;
-
-      try {
-        const res = await apiClient.post('/saved/check/batch', {
-          targetType: 'COLLECTION_MEDIA',
-          targetIds: mediaTargetIds,
-        });
-        const list = res.data?.items ?? [];
-        if (mounted) {
-          const next: Record<string, boolean> = {};
-          for (const entry of list) {
-            if (entry?.targetId) next[entry.targetId] = Boolean(entry.isSaved);
-          }
-          setSavedMap((prev) => {
-            const prevKeys = Object.keys(prev);
-            const nextKeys = Object.keys(next);
-            if (prevKeys.length === nextKeys.length && prevKeys.every((k) => prev[k] === next[k])) {
-              return prev;
-            }
-            return next;
-          });
-        }
-      } catch {
-        if (mounted) setSavedMap({});
-      } finally {
-        if (savedBatchInFlightRef.current === requestKey) {
-          savedBatchInFlightRef.current = null;
-        }
-        savedBatchLastRunRef.current[requestKey] = Date.now();
-      }
-    };
-    void loadSaved();
-    return () => {
-      mounted = false;
-    };
-  }, [isAuth, mediaTargetIds, mediaTargetIdsKey]);
 
   useEffect(() => {
     if (!isAuth || !isPatchCapable || patchBrandTargetIds.length === 0) return;
@@ -707,33 +633,6 @@ const Runway: React.FC<RunwayProps> = () => {
       if (currentCount === newCount) return prevItem;
       return { ...prevItem, commentsCount: newCount };
     });
-  };
-
-  const handleToggleSave = async (itemId: string) => {
-    if (!isAuth) {
-      toast.info('Please sign in to save items.');
-      return;
-    }
-    if (savingIds.has(itemId)) return;
-    try {
-      setSavingIds((prev) => new Set(prev).add(itemId));
-      const isSaved = Boolean(savedMap[itemId]);
-      if (isSaved) {
-        await apiClient.delete('/saved', { data: { targetType: 'COLLECTION_MEDIA', targetId: itemId } });
-      } else {
-        await apiClient.post('/saved', { targetType: 'COLLECTION_MEDIA', targetId: itemId });
-      }
-      setSavedMap((prev) => ({ ...prev, [itemId]: !isSaved }));
-      toast.success(isSaved ? 'Removed from saved.' : 'Saved for later.');
-    } catch {
-      toast.error('Unable to update saved items.');
-    } finally {
-      setSavingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(itemId);
-        return next;
-      });
-    }
   };
 
   const handleTogglePatch = async (brandId: string) => {
@@ -863,9 +762,6 @@ const Runway: React.FC<RunwayProps> = () => {
               onOpenView={(it) => setViewItem(it)}
               onOpenComments={(it) => setCommentsItem(it)}
               onViewBrand={handleViewBrand}
-              isSaved={(id) => savedMap[id] ?? false}
-              saveBusy={(id) => savingIds.has(id)}
-              onToggleSave={handleToggleSave}
               isPatched={(brandId) => getPatched(brandId)}
               patchBusy={(brandId) => isPatchLoading(brandId)}
               onTogglePatch={handleTogglePatch}
@@ -956,17 +852,12 @@ const Runway: React.FC<RunwayProps> = () => {
               {pinnedItems.map((item, index) => (
                 <div key={item.id} className="w-full">
                   <DesignCard
+                    variant="runway"
                     item={item}
                     priority={index < 4}
                     onOpenView={(it) => setViewItem(it)}
                     onViewCollection={handleViewCollection}
                     onViewBrand={handleViewBrand}
-                    isSaved={savedMap[item.id] ?? false}
-                    onToggleSave={handleToggleSave}
-                    saveBusy={savingIds.has(item.id)}
-                    isPatched={item.brandId ? getPatched(item.brandId) : false}
-                    onTogglePatch={handleTogglePatch}
-                    patchBusy={item.brandId ? isPatchLoading(item.brandId) : false}
                   />
                 </div>
               ))}
@@ -1093,9 +984,6 @@ const Runway: React.FC<RunwayProps> = () => {
               onOpenView={(it) => setViewItem(it)}
               onOpenComments={(it) => setCommentsItem(it)}
               onViewBrand={handleViewBrand}
-              isSaved={(id) => savedMap[id] ?? false}
-              saveBusy={(id) => savingIds.has(id)}
-              onToggleSave={handleToggleSave}
               isPatched={(brandId) => getPatched(brandId)}
               patchBusy={(brandId) => isPatchLoading(brandId)}
               onTogglePatch={handleTogglePatch}
@@ -1149,17 +1037,12 @@ const Runway: React.FC<RunwayProps> = () => {
           {filteredItems.map((item, index) => (
             <RunwayExposure key={item.id} designId={item.collectionId || item.id} className="w-full">
               <DesignCard
+                variant="runway"
                 item={item}
                 priority={index < 4}
                 onOpenView={(it) => setViewItem(it)}
                 onViewCollection={handleViewCollection}
                 onViewBrand={handleViewBrand}
-                isSaved={savedMap[item.id] ?? false}
-                onToggleSave={handleToggleSave}
-                saveBusy={savingIds.has(item.id)}
-                isPatched={item.brandId ? getPatched(item.brandId) : false}
-                onTogglePatch={handleTogglePatch}
-                patchBusy={item.brandId ? isPatchLoading(item.brandId) : false}
               />
             </RunwayExposure>
           ))}
