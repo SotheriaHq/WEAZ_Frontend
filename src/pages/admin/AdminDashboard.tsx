@@ -7,6 +7,7 @@ import useCachedResource from '@/hooks/useCachedResource';
 import { WIEZ_COUNT_STALE_TIME_MS } from '@/query/queryClient';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { canAccessAdminPath } from '@/components/admin/adminNavigation';
+import { AdminSignupTrend } from '@/components/admin/AdminSignupTrend';
 
 type RecentLog = {
   id: string;
@@ -399,6 +400,8 @@ const AdminDashboard: React.FC = () => {
           );
         })}
       </section>
+
+      <AdminSignupTrend />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="overflow-hidden rounded-2xl border border-purple-200/30 bg-gradient-to-br from-white/90 to-purple-50/40 shadow-sm shadow-purple-500/10 backdrop-blur-sm dark:border-white/10 dark:from-white/[0.05] dark:to-purple-900/10 lg:col-span-8">
