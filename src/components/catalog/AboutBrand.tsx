@@ -1,12 +1,9 @@
 import { Link } from 'react-router-dom';
+import BrandOutboundLinks, { getBrandOutboundLinks } from '@/components/profile/BrandOutboundLinks';
 import {
   Building2,
-  Facebook,
-  Globe,
-  Instagram,
   Mail,
   Phone,
-  Twitter,
   Package,
   Ruler,
   Undo,
@@ -83,52 +80,7 @@ export const AboutBrand: React.FC<AboutBrandProps> = ({ brandData }) => (
       <p className="mb-4 text-justify text-sm font-serif leading-relaxed text-gray-700 dark:text-gray-200">
         {brandData.description}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {brandData.socialLinks.instagram && (
-          <a
-            href={brandData.socialLinks.instagram}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Instagram"
-            className="rounded-full bg-gray-100 p-2 text-gray-600 transition hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
-          >
-            <Instagram className="h-4 w-4" />
-          </a>
-        )}
-        {brandData.socialLinks.facebook && (
-          <a
-            href={brandData.socialLinks.facebook}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Facebook"
-            className="rounded-full bg-gray-100 p-2 text-gray-600 transition hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
-          >
-            <Facebook className="h-4 w-4" />
-          </a>
-        )}
-        {brandData.socialLinks.twitter && (
-          <a
-            href={brandData.socialLinks.twitter}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Twitter"
-            className="rounded-full bg-gray-100 p-2 text-gray-600 transition hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
-          >
-            <Twitter className="h-4 w-4" />
-          </a>
-        )}
-        {brandData.socialLinks.website && (
-          <a
-            href={brandData.socialLinks.website}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Website"
-            className="rounded-full bg-gray-100 p-2 text-gray-600 transition hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
-          >
-            <Globe className="h-4 w-4" />
-          </a>
-        )}
-      </div>
+      <BrandOutboundLinks links={getBrandOutboundLinks(brandData.socialLinks)} />
     </InfoCard>
 
     {brandData.contactInfo.email ||

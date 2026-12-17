@@ -1,7 +1,8 @@
 import React from 'react';
-import { Building2, MapPin, Tag, Mail, Phone, Instagram, Facebook, Twitter, Globe } from 'lucide-react';
+import { Building2, MapPin, Tag, Mail, Phone } from 'lucide-react';
 import Card from '../../ui/Card';
 import Badge from '../../ui/Badge';
+import BrandOutboundLinks, { getBrandOutboundLinks } from '@/components/profile/BrandOutboundLinks';
 import MediaRenderer from '@/components/media/MediaRenderer';
 
 interface AboutTabProps {
@@ -33,7 +34,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData }) => {
     .filter(Boolean)
     .join(', ');
 
-  const hasSocialLinks = Object.values(brandData.socialLinks).some(link => link);
+  const socialLinks = getBrandOutboundLinks(brandData.socialLinks);
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
@@ -136,7 +137,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData }) => {
       </div>
 
       {/* Social Links Section */}
-      {hasSocialLinks && (
+      {socialLinks.length > 0 && (
         <section className="text-center py-12 bg-gradient-to-r from-purple-50 via-pink-50 to-indigo-50 dark:from-purple-900/20 dark:via-pink-900/20 dark:to-indigo-900/20 rounded-2xl border border-purple-100 dark:border-purple-800/30">
           <h3 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
             Connect With Us
@@ -144,52 +145,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData }) => {
           <p className="text-gray-600 dark:text-gray-400 mb-8">
             Follow us on social media for the latest updates
           </p>
-          <div className="flex justify-center gap-4">
-            {brandData.socialLinks.instagram && (
-              <a
-                href={brandData.socialLinks.instagram}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group w-14 h-14 bg-white dark:bg-gray-800 rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-300 border border-gray-200 dark:border-gray-700"
-                aria-label="Instagram"
-              >
-                <Instagram className="w-6 h-6 text-pink-600 dark:text-pink-400 group-hover:text-pink-700 dark:group-hover:text-pink-300" />
-              </a>
-            )}
-            {brandData.socialLinks.facebook && (
-              <a
-                href={brandData.socialLinks.facebook}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group w-14 h-14 bg-white dark:bg-gray-800 rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-300 border border-gray-200 dark:border-gray-700"
-                aria-label="Facebook"
-              >
-                <Facebook className="w-6 h-6 text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300" />
-              </a>
-            )}
-            {brandData.socialLinks.twitter && (
-              <a
-                href={brandData.socialLinks.twitter}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group w-14 h-14 bg-white dark:bg-gray-800 rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-300 border border-gray-200 dark:border-gray-700"
-                aria-label="Twitter"
-              >
-                <Twitter className="w-6 h-6 text-sky-500 dark:text-sky-400 group-hover:text-sky-600 dark:group-hover:text-sky-300" />
-              </a>
-            )}
-            {brandData.socialLinks.website && (
-              <a
-                href={brandData.socialLinks.website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group w-14 h-14 bg-white dark:bg-gray-800 rounded-full flex items-center justify-center shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-300 border border-gray-200 dark:border-gray-700"
-                aria-label="Website"
-              >
-                <Globe className="w-6 h-6 text-purple-600 dark:text-purple-400 group-hover:text-purple-700 dark:group-hover:text-purple-300" />
-              </a>
-            )}
-          </div>
+          <BrandOutboundLinks links={socialLinks} centered />
         </section>
       )}
 
