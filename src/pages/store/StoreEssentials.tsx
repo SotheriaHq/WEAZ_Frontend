@@ -372,15 +372,15 @@ const StoreEssentials: React.FC = () => {
                           disabled={isDisabled || isLoading}
                           aria-pressed={isSelected}
                           className={
-                            'group relative rounded-2xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 text-center ' +
+                            'group relative min-w-0 rounded-2xl border px-4 py-3.5 text-center text-sm font-semibold transition-colors duration-200 motion-reduce:transition-none ' +
                             (isSelected
-                              ? 'bg-gradient-to-r from-purple-600 via-purple-500 to-pink-500 text-white shadow-[0_4px_16px_rgba(168,85,247,0.38)] scale-[1.02] active:scale-[0.98]'
+                              ? 'border-transparent bg-gradient-to-r from-purple-600 via-purple-500 to-pink-500 text-white shadow-[0_4px_16px_rgba(168,85,247,0.38)]'
                               : isDisabled
-                                ? 'bg-black/[0.02] dark:bg-white/[0.02] text-[color:var(--text-muted)] opacity-40 cursor-not-allowed border border-transparent'
-                                : 'bg-white dark:bg-[#1a1727] text-[color:var(--text-primary)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] border border-black/[0.03] dark:border-white/[0.04] hover:-translate-y-0.5 hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-[0.98]')
+                                ? 'bg-black/[0.02] dark:bg-white/[0.02] text-[color:var(--text-muted)] opacity-40 cursor-not-allowed border-transparent'
+                                : 'bg-white dark:bg-[#1a1727] text-[color:var(--text-primary)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] border-black/[0.03] dark:border-white/[0.04] hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_4px_14px_rgba(0,0,0,0.5)]')
                           }
                         >
-                          <span className="leading-tight block">{cat.label}</span>
+                          <span className="block break-words leading-tight">{cat.label}</span>
                         </button>
                       );
                     })
@@ -438,12 +438,17 @@ const StoreEssentials: React.FC = () => {
                       <p className="text-sm text-[color:var(--text-secondary)] mt-1 min-h-[20px]">{tagline.trim() || 'Your tagline will appear here'}</p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2 mt-3">
+                  <div
+                    role="region"
+                    aria-label="Selected tag preview"
+                    tabIndex={selectedLabels.length > 0 ? 0 : undefined}
+                    className="mt-3 flex h-8 min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden whitespace-nowrap scrollbar-hide focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500"
+                  >
                     {selectedLabels.length > 0 ? (
                       selectedLabels.map((label) => (
                         <span
                           key={label}
-                          className="px-3 py-1 bg-purple-500/10 text-purple-600 dark:text-purple-300 text-xs font-semibold rounded-full border border-purple-500/20"
+                          className="shrink-0 rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-600 dark:text-purple-300"
                         >
                           {label}
                         </span>
