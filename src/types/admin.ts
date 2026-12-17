@@ -1380,7 +1380,7 @@ export interface AdminReconciliationCoverage {
   stageIndex?: number;
   pages?: number;
   scanned?: Record<string, number>;
-  consistency?: 'ROLLING_PAGE_SNAPSHOTS';
+  consistency?: 'ROLLING_PAGE_SNAPSHOTS' | 'UNTRACKED';
   pointInTime?: boolean;
 }
 

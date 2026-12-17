@@ -4,6 +4,8 @@ import { describeReconciliationCoverage } from './reconciliationCoverage';
 describe('reconciliation scan coverage', () => {
   it('shows legacy progress without claiming an observation mode', () => {
     expect(describeReconciliationCoverage()).toEqual({ label: 'Not tracked', note: null });
+    expect(describeReconciliationCoverage({ tracked: false, complete: false, consistency: 'UNTRACKED', pointInTime: false }))
+      .toEqual({ label: 'Not tracked', note: null });
     expect(describeReconciliationCoverage({ tracked: true, complete: false, scanned: { PAYOUTS: 2 } })).toEqual({
       label: 'Partial scan · 2 checked so far', note: null,
     });
