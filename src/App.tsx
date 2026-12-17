@@ -144,6 +144,11 @@ const AdminMessagingPage = lazy(() => import('./pages/admin/AdminMessagingPage')
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const EmailVerifyPage = lazy(() => import('./pages/EmailVerify'));
+
+function EmailVerificationSignInFallback() {
+  const user = useSelector((state: RootState) => state.user.profile?.id);
+  return <Navigate to={user ? '/profile' : '/login'} replace />;
+}
 const ChangeEmailConfirmPage = lazy(() => import('./pages/ChangeEmailConfirmPage'));
 const LegalIndexPage = lazy(() => import('./pages/legal/LegalIndexPage'));
 const LegalDocumentPage = lazy(() => import('./pages/legal/LegalDocumentPage'));
@@ -831,6 +836,10 @@ const router = createBrowserRouter([
       {
         path: '/verify-email',
         element: <EmailVerifyPage />,
+      },
+      {
+        path: '/email/sign-in',
+        element: <EmailVerificationSignInFallback />,
       },
       {
         path: '/email/verify',

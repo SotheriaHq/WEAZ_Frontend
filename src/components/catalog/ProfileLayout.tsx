@@ -17,14 +17,12 @@ import {
 } from 'react-router-dom';
 import { useProfileRouteId } from '@/context/ProfileRouteContext';
 import { useEffect, useMemo, useState } from 'react';
-import { apiClient } from '@/api/httpClient';
 import { toast } from 'sonner';
 import { ISLAND_BOTTOM_NAV_CLEARANCE_CLASS } from '@/components/navigation/IslandBottomNav';
 import { isBrandAccount } from '@/lib/brandAccess';
 import { useSmartBack } from '@/hooks/useSmartBack';
-import { setUser } from '@/features/userSlice';
-import { unwrapApiResponse } from '@/types/auth';
-import type { AuthProfileResponse, AuthUserDto } from '@/types/auth';
+import { patchUser } from '@/features/userSlice';
+import { EMAIL_VERIFICATION_SYNC_EVENT, refreshEmailVerification } from '@/utils/emailVerificationSync';
 import {
   getPublicProfileUserType,
   useBrandProfileQuery,
@@ -285,67 +283,48 @@ export const ProfileLayout: React.FC = () => {
     }
   };
 
-  const refreshVerificationStatus = async (options?: { silent?: boolean }) => {
-    const silent = options?.silent === true;
-    if (!user || isCheckingVerification) return;
-
-    setIsCheckingVerification(true);
-    try {
-      const response = await apiClient.get('/auth/profile');
-      const profilePayload = unwrapApiResponse<AuthProfileResponse | AuthUserDto>(
-        response.data,
-      );
-      const refreshedUser =
-        'user' in profilePayload
-          ? (profilePayload as AuthProfileResponse).user
-          : (profilePayload as AuthUserDto);
-
-      if (refreshedUser?.id) {
-        dispatch(setUser(refreshedUser));
-      }
-
-      if (refreshedUser?.isEmailVerified) {
-        toast.success('Your email is verified.');
-        setSearchParams((current) => {
-          const next = new URLSearchParams(current);
-          next.delete('verifyEmailPrompt');
-          next.delete('next');
-          return next;
-        }, { replace: true });
-      } else if (!silent) {
-        toast.info('Still waiting for verification. Open the email link, then check again.');
-      }
-    } catch {
-      if (!silent) {
-        toast.error('Unable to check verification right now. Please try again shortly.');
-      }
-    } finally {
-      setIsCheckingVerification(false);
-    }
-  };
-
+  const verificationUserId = user?.id;
   useEffect(() => {
-    if (!showEmailVerificationPrompt) return;
-
-    const check = () => void refreshVerificationStatus({ silent: true });
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') check();
+    if (!showEmailVerificationPrompt || !verificationUserId) return;
+    let inFlight: AbortController | undefined;
+    const check = (supersede = false) => {
+      if (document.visibilityState !== 'visible' || (inFlight && !supersede)) return;
+      inFlight?.abort();
+      const request = new AbortController();
+      inFlight = request;
+      setIsCheckingVerification(true);
+      void refreshEmailVerification(verificationUserId, (isEmailVerified) => {
+        if (isEmailVerified) {
+          dispatch(patchUser({ id: verificationUserId, isEmailVerified }));
+          toast.success('Your email is verified.');
+        }
+      }, request.signal).catch(() => undefined).finally(() => {
+        if (inFlight !== request) return;
+        inFlight = undefined;
+        setIsCheckingVerification(false);
+      });
     };
-
-    window.addEventListener('focus', check);
+    const onVisible = () => check();
+    const onConfirmed = () => check(true);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === EMAIL_VERIFICATION_SYNC_EVENT) onConfirmed();
+    };
+    check();
+    window.addEventListener('focus', onVisible);
+    window.addEventListener(EMAIL_VERIFICATION_SYNC_EVENT, onConfirmed);
+    window.addEventListener('storage', onStorage);
     document.addEventListener('visibilitychange', onVisible);
-    const interval = window.setInterval(check, 15_000);
-
+    const interval = window.setInterval(onVisible, 15_000);
     return () => {
-      window.removeEventListener('focus', check);
+      inFlight?.abort();
+      inFlight = undefined;
+      window.removeEventListener('focus', onVisible);
+      window.removeEventListener(EMAIL_VERIFICATION_SYNC_EVENT, onConfirmed);
+      window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', onVisible);
       window.clearInterval(interval);
     };
-    // `refreshVerificationStatus` is recreated each render and guards itself
-    // with `isCheckingVerification`; depending on it would resubscribe on every
-    // keystroke elsewhere in the layout.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showEmailVerificationPrompt]);
+  }, [dispatch, showEmailVerificationPrompt, verificationUserId]);
 
   if (!isVisitorRoute) {
     if (loading && !user) {

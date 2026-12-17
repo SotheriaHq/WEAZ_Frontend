@@ -19,6 +19,7 @@ const PRIVATE_PATH_PREFIXES = [
   '/reset-password',
   '/verify-email',
   '/email/verify',
+  '/email/sign-in',
   '/search',
   '/custom-orders',
   '/assets/',
