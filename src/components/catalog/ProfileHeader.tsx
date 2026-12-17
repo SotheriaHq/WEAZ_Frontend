@@ -258,6 +258,8 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               <StoreStatusBadge
                 storeStatus={profile.storeStatus ?? storeStatus}
                 isStoreOpen={isStoreOpen}
+                active={profile.isVerifiedBrand === true}
+                neutralWhenInactive
                 size={23}
               />
               </span>

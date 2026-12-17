@@ -36,6 +36,7 @@ import {
 } from '@/utils/storeSetup';
 import { primeStoreSetupStatusCache } from '@/hooks/useStoreSetupStatus';
 import StoreSetupProgress from '@/components/store/StoreSetupProgress';
+import { useSetupStepScrollReset } from '@/hooks/useSetupStepScrollReset';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 import { invalidateRequireStoreSetupCache } from '@/components/store/RequireStoreSetup';
 import { useQueryClient } from '@tanstack/react-query';
@@ -500,43 +501,29 @@ const StoreCreationWizard: React.FC = () => {
     setWizardData(prev => ({ ...prev, ...updates }));
   }, []);
 
-  const wizardRootRef = useRef<HTMLDivElement | null>(null);
+  const { wizardRootRef, queueStepScrollReset } = useSetupStepScrollReset(currentStep);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-    document.documentElement.scrollTop = 0;
-
-    let node: HTMLElement | null = wizardRootRef.current;
-    while (node) {
-      if (node.scrollTop > 0) {
-        const { overflowY } = window.getComputedStyle(node);
-        if (overflowY === 'auto' || overflowY === 'scroll') {
-          node.scrollTop = 0;
-        }
-      }
-      node = node.parentElement;
-    }
-  }, [currentStep]);
+  const goToStep = useCallback((step: WizardStep) => {
+    if (step === currentStep) return;
+    queueStepScrollReset();
+    setCurrentStep(step);
+  }, [currentStep, queueStepScrollReset]);
 
   const goToNextStep = useCallback(() => {
     const currentIndex = STEP_ORDER.indexOf(currentStep);
     if (currentIndex < STEP_ORDER.length - 1) {
-      setCurrentStep(STEP_ORDER[currentIndex + 1]);
+      goToStep(STEP_ORDER[currentIndex + 1]);
     }
-  }, [currentStep]);
+  }, [currentStep, goToStep]);
 
   const goToPrevStep = useCallback(() => {
     const currentIndex = STEP_ORDER.indexOf(currentStep);
     if (currentIndex > 0) {
-      setCurrentStep(STEP_ORDER[currentIndex - 1]);
+      goToStep(STEP_ORDER[currentIndex - 1]);
     } else {
       navigate('/studio/store/essentials', { state: { fromWizard: true } });
     }
-  }, [currentStep, navigate]);
-
-  const goToStep = useCallback((step: WizardStep) => {
-    setCurrentStep(step);
-  }, []);
+  }, [currentStep, goToStep, navigate]);
 
   const handlePublishStore = useCallback(async () => {
     setSaveState('saving');
@@ -591,7 +578,7 @@ const StoreCreationWizard: React.FC = () => {
       if (Array.isArray(missingFields) && missingFields.length > 0) {
         toast.error(`Store setup incomplete: ${missingFields.join(', ')}`);
         if (missingFields.every((field) => field === 'businessHours')) {
-          setCurrentStep('hours');
+          goToStep('hours');
         } else {
           navigate('/studio/store/essentials', { replace: true });
         }
@@ -600,7 +587,7 @@ const StoreCreationWizard: React.FC = () => {
       }
       setSaveState('error');
     }
-  }, [persistProgress, navigate, user, activeBrandId, queryClient]);
+  }, [persistProgress, navigate, user, activeBrandId, queryClient, goToStep]);
 
   return (
     <div ref={wizardRootRef} className="transition-colors">
