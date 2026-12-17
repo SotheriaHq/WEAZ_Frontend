@@ -66,6 +66,45 @@ describe('Phase 5 Verification, Store Availability & Membership Tier Badges', ()
     expect(container.querySelector('svg[data-aru-icon="verification-seal"]')).toBeTruthy();
   });
 
+
+  it('renders every paint in an unverified Brand Profile availability seal in neutral gray', () => {
+    const profile = {
+      id: 'brand-1',
+      username: 'atelier',
+      firstName: 'Lagos',
+      lastName: 'Atelier',
+      verificationBadgeVisible: false,
+      isVerifiedBrand: false,
+      storeStatus: 'CLOSED' as const,
+      isOwner: false,
+      profileVisibility: 'UNLOCKED' as const,
+    };
+    const colorsFrom = (node: Element) => [...node.querySelectorAll('[fill], [stroke], [stop-color]')]
+      .flatMap(element => ['fill', 'stroke', 'stop-color'].map(key => element.getAttribute(key)))
+      .filter((value): value is string => Boolean(value && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value)));
+
+    const { container, rerender } = render(
+      <MemoryRouter><ProfileHeader profile={profile} isStoreOpen={false} /></MemoryRouter>,
+    );
+    const closed = container.querySelector('svg[data-aru-icon="store-closed"]')!;
+    expect(closed).toHaveAttribute('data-aru-active', 'false');
+    const colors = colorsFrom(closed);
+    expect(colors.length).toBeGreaterThanOrEqual(10);
+    colors.forEach(hex => {
+      expect(hex.slice(1, 3)).toBe(hex.slice(3, 5));
+      expect(hex.slice(3, 5)).toBe(hex.slice(5, 7));
+    });
+
+    rerender(
+      <MemoryRouter>
+        <ProfileHeader profile={{ ...profile, isVerifiedBrand: true }} isStoreOpen={false} />
+      </MemoryRouter>,
+    );
+    const verifiedClosed = container.querySelector('svg[data-aru-icon="store-closed"]')!;
+    expect(verifiedClosed).toHaveAttribute('data-aru-active', 'true');
+    expect(colorsFrom(verifiedClosed)).toContain('#b5952f');
+  });
+
   it('distinguishes OPEN, CLOSED, and LIMITED store states independently from verification and handles unknown gracefully', () => {
     expect(resolveStoreAvailabilityState({ storeStatus: 'OPEN', isStoreOpen: false })).toBe('OPEN');
     expect(resolveStoreAvailabilityState({ storeStatus: 'CLOSED', isStoreOpen: true })).toBe('CLOSED');

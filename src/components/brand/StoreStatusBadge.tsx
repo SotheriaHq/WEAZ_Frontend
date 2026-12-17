@@ -89,6 +89,7 @@ export interface StoreStatusBadgeProps {
   showLabel?: boolean;
   fullText?: boolean;
   active?: boolean;
+  neutralWhenInactive?: boolean;
   className?: string;
 }
 
@@ -99,6 +100,7 @@ export const StoreStatusBadge: React.FC<StoreStatusBadgeProps> = ({
   showLabel = false,
   fullText = false,
   active = true,
+  neutralWhenInactive = false,
   className = '',
 }) => {
   const state = resolveStoreAvailabilityState({ storeStatus, isStoreOpen });
@@ -117,7 +119,7 @@ export const StoreStatusBadge: React.FC<StoreStatusBadgeProps> = ({
         data-store-status={state}
         className={`inline-flex flex-shrink-0 items-center justify-center align-middle ${className}`.trim()}
       >
-        <AruIcon name={meta.iconName} size={renderedSize} active={active} />
+        <AruIcon name={meta.iconName} size={renderedSize} active={active} monochrome={neutralWhenInactive && !active} />
       </span>
     );
   }
@@ -130,7 +132,7 @@ export const StoreStatusBadge: React.FC<StoreStatusBadgeProps> = ({
       data-store-status={state}
       className={`inline-flex flex-wrap items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold leading-snug ${meta.pillClass} ${className}`.trim()}
     >
-      <AruIcon name={meta.iconName} size={chipIconSize} active={active} />
+      <AruIcon name={meta.iconName} size={chipIconSize} active={active} monochrome={neutralWhenInactive && !active} />
       <span>{text}</span>
     </span>
   );
