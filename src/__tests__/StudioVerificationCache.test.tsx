@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, dehydrate } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import VerificationSubmittedPage from '@/pages/studio/store/VerificationSubmittedPage';
@@ -12,14 +12,19 @@ import { PRIVATE_QUERY_ROOTS, queryKeys } from '@/query/queryKeys';
 
 const state = vi.hoisted(() => ({ actorId: 'actor-a', brandId: 'brand-a', phoneNumber: '' }));
 const dispatch = vi.hoisted(() => vi.fn());
+const visitMine = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => ({ status: vi.fn(), draft: vi.fn(), letter: vi.fn(), signed: vi.fn(), save: vi.fn() }));
 vi.mock('react-redux', () => ({ useSelector: (select: (s: unknown) => unknown) => select({ user: { profile: { id: state.actorId, activeBrandId: state.brandId, brandCountry: 'Nigeria', phoneNumber: state.phoneNumber } } }), useDispatch: () => dispatch }));
 vi.mock('@/api/BrandApi', () => ({ brandApi: { getVerificationStatus: api.status, getVerificationDraft: api.draft, getVerificationLetter: api.letter, getSignedS3KeyUrl: api.signed, saveVerificationDraft: api.save } }));
 vi.mock('@/components/studio/verification/PersonalIdentityCheck', () => ({ default: () => null }));
-vi.mock('@/components/studio/verification/VisitScheduleModal', () => ({
-  default: () => null,
-  BRAND_VISIT_QUERY_KEY: ['verification', 'visit', 'me'],
-  VisitStepTrigger: () => null,
+vi.mock('@/api/PhysicalVerificationApi', () => ({ physicalVerificationApi: { mine: visitMine } }));
+vi.mock('@/components/studio/verification/VisitScheduleModal', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/components/studio/verification/VisitScheduleModal')>(),
+  default: ({ open, onClose }: { open: boolean; onClose: () => void }) => open ? (
+    <div role="dialog" aria-label="Visit schedule">
+      <button type="button" onClick={onClose}>Close schedule</button>
+    </div>
+  ) : null,
 }));
 let client: QueryClient;
 const status = () => ({ brandId: state.brandId, verificationStatus: 'NOT_SUBMITTED', canSubmit: true, cooldownRemainingDays: 0, rejectionReasons: [], infoRequestedItems: [], badgeState: { isVerifiedBrand: false, verificationBadgeVisible: false, verifiedExplanationUrl: null } });
@@ -30,6 +35,7 @@ beforeEach(() => {
   state.actorId = 'actor-a'; state.brandId = 'brand-a'; state.phoneNumber = ''; vi.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 180_000, gcTime: 1_800_000, refetchOnMount: false } } });
   api.status.mockImplementation(async () => status());
+  visitMine.mockResolvedValue(null);
   api.draft.mockResolvedValue({ source: 'DRAFT', draftData: { ownerLegalFirstName: 'Ada', ownerNin: 'private-evidence-value' } });
   api.letter.mockResolvedValue({ version: 1, title: 'Letter', body: 'Declaration', brandName: 'Ada Studio', ownerName: 'Ada' });
   api.save.mockResolvedValue({ ok: true });
@@ -208,6 +214,47 @@ describe('Studio verification cache', () => {
     expect(snapshot.queries).toEqual([]);
     expect(PRIVATE_QUERY_ROOTS.has(verificationWizardKey(state.actorId, state.brandId)[0])).toBe(true);
     expect(PRIVATE_QUERY_ROOTS.has('store')).toBe(true);
+  });
+});
+
+describe('Studio verification appointment entry points', () => {
+  it('puts Appointment in checklist row 4 and keeps the progress stage and recommended button separate', async () => {
+    api.status.mockResolvedValue({ ...status(), verificationStatus: 'PHYSICAL_PENDING', canSubmit: false });
+    visitMine.mockResolvedValue({
+      id: 'visit-fixture',
+      status: 'SCHEDULE_CONFIRMED',
+      mode: 'IN_PERSON',
+      canRespond: false,
+      selectedSlotAt: '2026-12-20T10:00:00.000Z',
+      selectedSlotEndAt: '2026-12-20T11:00:00.000Z',
+    });
+    render(<StoreVerificationPage />, { wrapper: Wrapper });
+
+    const appointment = await screen.findByRole('button', { name: 'Open your verification visit details' });
+    const checklist = screen.getByRole('list', { name: 'Verification flow checklist' });
+    const row = within(checklist).getAllByRole('listitem')[3];
+    expect(within(row).getByText('4. Verification visit or video call')).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'Open your verification visit details' })).toBe(appointment);
+    expect(appointment.parentElement).toHaveClass('ml-auto', 'shrink-0');
+    const visitStage = screen.getByText('Visit', { exact: true });
+    expect(visitStage).toHaveClass('text-primary');
+    expect(visitStage.previousElementSibling).toHaveClass('bg-tertiary', 'animate-pulse');
+    expect(within(visitStage.parentElement!).queryByRole('button')).toBeNull();
+
+    fireEvent.click(appointment);
+    const dialog = screen.getByRole('dialog', { name: 'Visit schedule' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close schedule' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View appointment' }));
+    expect(screen.getByRole('dialog', { name: 'Visit schedule' })).toBeTruthy();
+  });
+
+  it('does not show a visit trigger in the checklist when no visit is available', async () => {
+    api.status.mockResolvedValue({ ...status(), verificationStatus: 'PHYSICAL_PENDING', canSubmit: false });
+    render(<StoreVerificationPage />, { wrapper: Wrapper });
+
+    const checklist = await screen.findByRole('list', { name: 'Verification flow checklist' });
+    await waitFor(() => expect(visitMine).toHaveBeenCalledTimes(1));
+    expect(within(checklist).queryByRole('button')).not.toBeInTheDocument();
   });
 });
 
