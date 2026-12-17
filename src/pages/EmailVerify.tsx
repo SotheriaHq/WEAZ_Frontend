@@ -1,18 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { apiClient, getApiSessionScope } from '@/api/httpClient';
 import { env } from '@/config/env';
-import type { AuthProfileResponse, AuthUserDto } from '@/types/auth';
-import { unwrapApiResponse } from '@/types/auth';
-import { setUser } from '@/features/userSlice';
+import { patchUser } from '@/features/userSlice';
+import { notifyEmailVerificationConfirmed, refreshEmailVerification } from '@/utils/emailVerificationSync';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import type { RootState } from '@/store';
 
-type VerifyStatus = 'ready' | 'verifying' | 'success' | 'invalid' | 'retry' | 'pending';
+type VerifyStatus = 'verifying' | 'success' | 'expired' | 'invalid' | 'retry' | 'pending';
 const primaryClass = 'w-full rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--brand-primary-strong)] disabled:opacity-60';
 const secondaryClass = 'text-sm font-semibold text-[var(--brand-primary)] underline';
 const safeOrigin = 'https://same-origin.invalid';
+const signInPath = '/email/sign-in';
+
+const signInHref = () => {
+  // This selects a browser-supported handoff format, not whether the app is installed.
+  // The browser resolves the explicit package or visits the HTTPS fallback.
+  const agent = window.navigator.userAgent;
+  if (!/Android/i.test(agent) || !/(?:Chrome|Chromium|EdgA)\//i.test(agent)) return signInPath;
+  const fallback = new URL(signInPath, window.location.origin).href;
+  return `intent://login#Intent;scheme=arumobile;package=com.wiez.wiez;S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+};
 
 const sanitizeNextPath = (path: string): string => {
   const hasControlCharacter = [...path].some((character) => {
@@ -55,21 +63,21 @@ const VerifyEmailConfirmation: React.FC = () => {
   const navigate = useNavigate();
   const userId = useSelector((state: RootState) => state.user.profile?.id);
   const [{ token, pending, emailHint, nextPath }] = useState(() => readLink(location.search, location.hash));
-  const [status, setStatus] = useState<VerifyStatus>(token ? 'ready' : pending ? 'pending' : 'invalid');
+  const [status, setStatus] = useState<VerifyStatus>(token ? 'verifying' : pending ? 'pending' : 'invalid');
   const submitting = useRef(false);
   const webDestination = userId ? '/profile' : '/login';
-  const androidSignIn = /android/i.test(window.navigator.userAgent)
-    ? `intent://login#Intent;scheme=arumobile;package=com.wiez.wiez;S.browser_fallback_url=${encodeURIComponent(new URL(webDestination, window.location.origin).href)};end`
-    : null;
-  // Capture the fragment (or old query token) in memory before clearing it from
-  // browser history. Opening the link, prefetching, and previews never submit.
+  const automaticStarted = useRef(false);
+  const currentUserId = useRef(userId);
+  currentUserId.current = userId;
+
+  // Keep tokens in memory only; scrub the original URL before any handoff.
   useEffect(() => {
     if (token && (location.search || location.hash)) {
       navigate(location.pathname, { replace: true, state: location.state });
     }
   }, [location.hash, location.pathname, location.search, location.state, navigate, token]);
 
-  const verify = async () => {
+  const verify = useCallback(async () => {
     if (!token || submitting.current) return;
     submitting.current = true;
     setStatus('verifying');
@@ -86,7 +94,15 @@ const VerifyEmailConfirmation: React.FC = () => {
         signal: abort.signal,
       });
       if (!response.ok) {
-        setStatus([400, 404, 410, 422].includes(response.status) ? 'invalid' : 'retry');
+        if (![400, 404, 410, 422].includes(response.status)) {
+          setStatus('retry');
+          return;
+        }
+        const failure = await response.json().catch(() => null) as { message?: unknown } | null;
+        const expired = response.status === 410 || (
+          typeof failure?.message === 'string' && /^This verification link has expired\b/i.test(failure.message)
+        );
+        setStatus(expired ? 'expired' : 'invalid');
         return;
       }
       const payload = await response.json() as { verified?: boolean; data?: { verified?: boolean } };
@@ -95,31 +111,47 @@ const VerifyEmailConfirmation: React.FC = () => {
         return;
       }
       setStatus('success');
-      if (userId) {
-        // Refresh the existing session only; never infer its identity/status
-        // from the email link, which may have been issued for another account.
-        const scope = getApiSessionScope();
-        void apiClient.get('/auth/profile', { params: { _authProfileTs: Date.now() } })
-          .then(({ data }) => {
-            const profile = unwrapApiResponse<AuthProfileResponse | AuthUserDto>(data);
-            const user = 'user' in profile ? profile.user : profile;
-            if (getApiSessionScope() === scope && user?.id === userId) dispatch(setUser(user));
-          })
-          .catch(() => undefined);
+      // The link may be for a different account. Never set the flag from its response.
+      const signedInId = currentUserId.current;
+      if (signedInId) {
+        void refreshEmailVerification(signedInId, (isEmailVerified) =>
+          isEmailVerified && dispatch(patchUser({ id: signedInId, isEmailVerified }))).catch(() => undefined);
       }
+      notifyEmailVerificationConfirmed();
     } catch {
       setStatus('retry');
     } finally {
       window.clearTimeout(timeout);
       submitting.current = false;
     }
-  };
+  }, [dispatch, token]);
+
+  // A GET/preview does not verify. The active document POSTs automatically,
+  // although a scanner that executes a visible JS page can still behave like a browser.
+  useEffect(() => {
+    if (!token) return;
+    const start = () => {
+      if (automaticStarted.current || document.visibilityState !== 'visible' ||
+          (document as Document & { prerendering?: boolean }).prerendering) return;
+      automaticStarted.current = true;
+      void verify();
+    };
+    document.addEventListener('visibilitychange', start);
+    document.addEventListener('prerenderingchange', start);
+    start();
+    return () => {
+      document.removeEventListener('visibilitychange', start);
+      document.removeEventListener('prerenderingchange', start);
+    };
+  }, [token, verify]);
 
   const content = {
-    ready: ['Verify your email', 'Confirm this email address for the ARu account you signed up for.'],
     verifying: ['Verifying your email', 'This should only take a moment.'],
-    success: ['Email verified', 'You can now sign in to your ARu account.'],
-    invalid: ['Link unavailable', 'This link is missing, invalid or expired. Sign in to the account you signed up with and choose Resend email to get a new link.'],
+    success: ['Email verified', userId
+      ? 'Your current sign-in has not changed. If this link was for a different account, sign in with that account separately.'
+      : 'Sign in to continue to ARu.'],
+    expired: ['Link expired', 'Sign in to the account you signed up with, open Profile, and choose Resend email for a new link.'],
+    invalid: ['Link unavailable', 'This link is missing, invalid or expired. Sign in to the account you signed up with, open Profile, and choose Resend email for a new link.'],
     retry: ['Verification didn’t finish', 'Please try again.'],
     pending: ['Verify your email', emailHint
       ? `We sent a verification link to ${emailHint}. Open the email to confirm your address.`
@@ -137,19 +169,14 @@ const VerifyEmailConfirmation: React.FC = () => {
           <p className="text-sm text-gray-600 leading-relaxed">{content[1]}</p>
         </div>
         <div className="mt-8 flex w-full flex-col items-center gap-4">
-          {(status === 'ready' || status === 'retry' || status === 'verifying') && (
-            <button type="button" onClick={() => void verify()} disabled={status === 'verifying'} className={primaryClass}>
-              {status === 'retry' ? 'Try again' : status === 'verifying' ? 'Verifying…' : 'Verify email'}
-            </button>
+          {status === 'retry' && (
+            <button type="button" onClick={() => void verify()} className={primaryClass}>Try again</button>
           )}
           {status === 'success' && (
-            <>
-              {androidSignIn && <a href={androidSignIn} className={secondaryClass}>Sign in on the ARu app</a>}
-              <Link to={webDestination} replace className={primaryClass}>Continue on web</Link>
-            </>
+            <a href={signInHref()} className={primaryClass}>Sign in</a>
           )}
-          {status === 'invalid' && (
-            <Link to={webDestination} replace className={primaryClass}>{userId ? 'Go to profile' : 'Sign in to request a new link'}</Link>
+          {(status === 'invalid' || status === 'expired') && (
+            <Link to={webDestination} replace className={primaryClass}>{userId ? 'Open profile to resend' : 'Sign in to request a new link'}</Link>
           )}
           {status === 'pending' && (
             <>
