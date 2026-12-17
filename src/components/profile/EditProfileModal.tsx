@@ -1,3 +1,4 @@
+import { parseBrandOutboundLink, type BrandLinkPlatform } from '@/utils/brandOutboundLink';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, type FieldErrors } from 'react-hook-form';
@@ -36,21 +37,10 @@ import {
   PHONE_INVALID_MESSAGE,
 } from '@/utils/phoneNumber';
 
-const urlRegex = /^https?:\/\//i;
-const socialHandleRegex = /^@?[A-Za-z0-9._-]{2,50}$/;
-
-const optionalSocialSchema = z
-  .string()
-  .trim()
-  .optional()
-  .refine(
-    (value) =>
-      !value ||
-      value.length === 0 ||
-      urlRegex.test(value) ||
-      socialHandleRegex.test(value),
-    { message: 'Enter a valid URL or username/handle' },
-  );
+const optionalSocialSchema = (platform: BrandLinkPlatform) => z.string().trim().optional().refine(
+  (value) => !value || parseBrandOutboundLink(platform, value) !== null,
+  { message: platform === 'website' ? 'Enter a domain or an HTTPS link' : 'Enter a handle or an HTTPS link to this social platform' },
+);
 
 const profileSchema = z
   .object({
@@ -78,10 +68,10 @@ const profileSchema = z
         message: `Choose up to ${BRAND_TAG_SELECTION_LIMIT} tags.`,
       })
       .optional(),
-    socialInstagram: optionalSocialSchema,
-    socialFacebook: optionalSocialSchema,
-    socialTwitter: optionalSocialSchema,
-    socialWebsite: optionalSocialSchema,
+    socialInstagram: optionalSocialSchema('instagram'),
+    socialFacebook: optionalSocialSchema('facebook'),
+    socialTwitter: optionalSocialSchema('twitter'),
+    socialWebsite: optionalSocialSchema('website'),
     phoneNumber: z
       .string()
       .trim()
@@ -134,33 +124,8 @@ const getFirstErrorMessage = (errors: unknown): string | null => {
   return null;
 };
 
-const ensureHttps = (value?: string | null): string | undefined => {
-  const trimmed = value?.trim() ?? '';
-  if (!trimmed) return undefined;
-  if (urlRegex.test(trimmed)) return trimmed;
-  return `https://${trimmed.replace(/^https?:\/\//i, '')}`;
-};
-
-const normalizeSocialLink = (
-  platform: 'instagram' | 'facebook' | 'twitter' | 'website',
-  value?: string | null,
-): string | undefined => {
-  const trimmed = value?.trim() ?? '';
-  if (!trimmed) return undefined;
-  const asUrl = urlRegex.test(trimmed) ? ensureHttps(trimmed) : undefined;
-  if (asUrl) return asUrl;
-  const handle = socialHandleRegex.test(trimmed) ? trimmed.replace(/^@/, '') : trimmed;
-  if (!handle) return undefined;
-  const base =
-    platform === 'instagram'
-      ? 'https://instagram.com'
-      : platform === 'facebook'
-        ? 'https://facebook.com'
-        : platform === 'twitter'
-          ? 'https://x.com'
-          : '';
-  return base ? `${base}/${handle}` : ensureHttps(trimmed);
-};
+const normalizeSocialLink = (platform: BrandLinkPlatform, value?: string | null): string | undefined =>
+  parseBrandOutboundLink(platform, value)?.href;
 
 interface EditProfileModalProps {
   isOpen: boolean;
