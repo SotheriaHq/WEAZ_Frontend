@@ -49,10 +49,8 @@ describe('third-party theme alignment', () => {
   });
 
   it('renders PrimeReact-compatible surfaces under ThemeProvider without breaking dark root state', () => {
-    localStorage.setItem('vite-ui-theme', 'dark');
-
     render(
-      <ThemeProvider>
+      <ThemeProvider defaultTheme="dark">
         <div className="p-dropdown p-component" data-testid="prime-dropdown">
           <span className="p-dropdown-label">Atelier</span>
         </div>

@@ -171,7 +171,7 @@ const createStore = () =>
 
 const renderPage = (
   ui: React.ReactNode,
-  { initialEntries }: { initialEntries?: string[] } = {},
+  { initialEntries, preference }: { initialEntries?: string[]; preference?: 'light' | 'dark' } = {},
 ) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -181,7 +181,7 @@ const renderPage = (
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={initialEntries}>
           <ScrollRestoreProvider>
-            <ThemeProvider>{ui}</ThemeProvider>
+            <ThemeProvider defaultTheme={preference}>{ui}</ThemeProvider>
           </ScrollRestoreProvider>
         </MemoryRouter>
       </QueryClientProvider>
@@ -190,8 +190,7 @@ const renderPage = (
 };
 
 const renderRunway = (preference: 'light' | 'dark') => {
-  localStorage.setItem('vite-ui-theme', preference);
-  renderPage(<Runway />);
+  renderPage(<Runway />, { preference });
 };
 
 describe('feature page theme token migration', () => {
@@ -235,13 +234,11 @@ describe('feature page theme token migration', () => {
   });
 
   it('renders the design creation shared sections in dark mode', async () => {
-    localStorage.setItem('vite-ui-theme', 'dark');
-
     renderPage(
       <Routes>
         <Route path="/profile/collections/create" element={<CreateDesignPage />} />
       </Routes>,
-      { initialEntries: ['/profile/collections/create'] },
+      { preference: 'dark', initialEntries: ['/profile/collections/create'] },
     );
 
     expect(await screen.findByText('Design Details')).toBeInTheDocument();
@@ -251,26 +248,22 @@ describe('feature page theme token migration', () => {
   });
 
   it('renders the product edit page in dark mode', async () => {
-    localStorage.setItem('vite-ui-theme', 'dark');
-
     renderPage(
       <Routes>
         <Route path="/studio/products/new" element={<EditProduct />} />
       </Routes>,
-      { initialEntries: ['/studio/products/new'] },
+      { preference: 'dark', initialEntries: ['/studio/products/new'] },
     );
 
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it.skip('renders the store collection creation page in dark mode', async () => {
-    localStorage.setItem('vite-ui-theme', 'dark');
-
     renderPage(
       <Routes>
         <Route path="/studio/store/collections/new" element={<StoreCollectionCreate />} />
       </Routes>,
-      { initialEntries: ['/studio/store/collections/new'] },
+      { preference: 'dark', initialEntries: ['/studio/store/collections/new'] },
     );
 
     expect(document.documentElement.dataset.theme).toBe('dark');

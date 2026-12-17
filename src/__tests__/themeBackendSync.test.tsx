@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render as renderTree, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderTree, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,16 +15,16 @@ import type { ThemePreference } from '@/types/theme';
 
 const authState = vi.hoisted(() => ({ loading: false }));
 const render = (children: ReactNode) => renderTree(<MemoryRouter>{children}</MemoryRouter>);
-const patchMock = vi.hoisted(() => vi.fn());
+const { patchMock, getMock, authScope, toastError } = vi.hoisted(() => ({ patchMock: vi.fn(), getMock: vi.fn(), authScope: { value: 0 }, toastError: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { error: toastError } }));
 
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => authState,
 }));
 
 vi.mock('@/api/httpClient', () => ({
-  apiClient: {
-    patch: patchMock,
-  },
+  getApiSessionScope: () => authScope.value,
+  apiClient: { patch: patchMock, get: getMock },
 }));
 
 const setSystemDark = (matches: boolean) => {
@@ -113,271 +113,111 @@ const SyncedPreferenceButton = ({ value }: { value: ThemePreference }) => {
   );
 };
 
-const ThemeButton = ({ value }: { value: ThemePreference }) => {
-  const { setThemePreference } = useTheme();
-  return (
-    <button type="button" onClick={() => setThemePreference(value)}>
-      set {value}
-    </button>
-  );
-};
+const mountTheme = (store: ReturnType<typeof createStore>, ...values: ThemePreference[]) => render(
+  <Provider store={store}>
+    <ThemeProvider>
+      <ThemeBackendSync />
+      <PreferenceProbe />
+      {values.map(value => <SyncedPreferenceButton key={value} value={value} />)}
+    </ThemeProvider>
+  </Provider>,
+);
 
 describe('web theme backend sync', () => {
   beforeEach(() => {
     authState.loading = false;
+    authScope.value = 0;
     patchMock.mockReset();
+    getMock.mockReset();
+    toastError.mockReset();
     localStorage.clear();
+    sessionStorage.clear();
     document.documentElement.className = '';
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-theme-preference');
     document.documentElement.style.colorScheme = '';
-    let themeColorMeta = document.querySelector('meta[name="theme-color"]');
-    if (!themeColorMeta) {
-      themeColorMeta = document.createElement('meta');
-      themeColorMeta.setAttribute('name', 'theme-color');
-      document.head.appendChild(themeColorMeta);
-    }
-    themeColorMeta.setAttribute('content', '#ffffff');
     setSystemDark(false);
   });
 
-  it('keeps the pre-render boot script on the same storage key and root contract', () => {
+  it('prepaints Light without reading a previously signed in account’s browser preference', () => {
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
     expect(html).toContain('src="/boot/theme-init.js"');
-    const indexHtml = readFileSync(resolve(process.cwd(), 'public/boot/theme-init.js'), 'utf8');
-
-    expect(indexHtml).toContain("var storageKey = 'vite-ui-theme'");
-    expect(indexHtml).toContain("root.dataset.theme = className");
-    expect(indexHtml).toContain('root.dataset.themePreference = theme');
-    expect(indexHtml).toContain('root.style.colorScheme = className');
-    expect(indexHtml).toContain('meta[name="theme-color"]');
+    const boot = readFileSync(resolve(process.cwd(), 'public/boot/theme-init.js'), 'utf8');
+    expect(boot).toContain("var theme = embeddedTheme || 'light'");
+    expect(boot).not.toContain('localStorage');
   });
 
   it('disables component transitions during runtime theme flips', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-
     expect(css).toContain('html.theme-transitioning *::after');
     expect(css).toMatch(/html\.theme-transitioning[\s\S]*transition:\s*none !important;/);
     expect(css).not.toContain('background-color 0.2s cubic-bezier');
   });
 
-  it('boots from localStorage before backend hydration', () => {
+  it('does not inherit a cached Dark theme or dark OS in a new guest session', () => {
     localStorage.setItem('vite-ui-theme', 'dark');
-
-    render(
-      <ThemeProvider>
-        <PreferenceProbe />
-      </ThemeProvider>,
-    );
-
-    expect(screen.getByTestId('themePreference')).toHaveTextContent('dark');
-    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('dark');
-    expect(document.documentElement).toHaveClass('dark');
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(document.documentElement.dataset.themePreference).toBe('dark');
-    expect(document.documentElement.style.colorScheme).toBe('dark');
-    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute(
-      'content',
-      '#0a0a0a',
-    );
-  });
-
-  it('normalizes invalid localStorage to system and synchronizes root state', () => {
-    localStorage.setItem('vite-ui-theme', 'time');
-
-    render(
-      <ThemeProvider>
-        <PreferenceProbe />
-      </ThemeProvider>,
-    );
-
-    expect(screen.getByTestId('themePreference')).toHaveTextContent('system');
+    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.dataset.themePreference = 'dark';
+    setSystemDark(true);
+    mountTheme(createStore());
     expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('light');
-    expect(document.documentElement).toHaveClass('light');
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(document.documentElement.dataset.themePreference).toBe('system');
+    expect(document.documentElement.dataset.themePreference).toBe('light');
     expect(document.documentElement.style.colorScheme).toBe('light');
   });
 
-  it('resolves system to dark when matchMedia prefers dark', () => {
+  it('preserves an existing deliberate System preference', () => {
     setSystemDark(true);
-    localStorage.setItem('vite-ui-theme', 'system');
-
-    render(
-      <ThemeProvider>
-        <PreferenceProbe />
-      </ThemeProvider>,
-    );
-
+    mountTheme(createStore({ ...baseUser, themePreference: 'system' }));
     expect(screen.getByTestId('themePreference')).toHaveTextContent('system');
     expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('dark');
-    expect(document.documentElement).toHaveClass('dark');
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(document.documentElement.dataset.themePreference).toBe('system');
   });
 
-  it('resolves system to light when matchMedia prefers light', () => {
-    setSystemDark(false);
-    localStorage.setItem('vite-ui-theme', 'system');
-
-    render(
-      <ThemeProvider>
-        <PreferenceProbe />
-      </ThemeProvider>,
-    );
-
-    expect(screen.getByTestId('themePreference')).toHaveTextContent('system');
-    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('light');
-    expect(document.documentElement).toHaveClass('light');
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(document.documentElement.dataset.themePreference).toBe('system');
-  });
-
-  it('updates runtime root theme state atomically', () => {
-    localStorage.setItem('vite-ui-theme', 'light');
-
-    render(
-      <ThemeProvider>
-        <ThemeButton value="dark" />
-      </ThemeProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button'));
-
-    expect(document.documentElement).toHaveClass('dark');
-    expect(document.documentElement).not.toHaveClass('light');
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(document.documentElement.dataset.themePreference).toBe('dark');
-    expect(document.documentElement.style.colorScheme).toBe('dark');
-    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute(
-      'content',
-      '#0a0a0a',
-    );
-  });
-
-  it('does not treat explicit preloaded dark as the system scheme', () => {
-    setSystemDark(false);
-    document.documentElement.dataset.theme = 'dark';
-    document.documentElement.dataset.themePreference = 'dark';
-    document.documentElement.classList.add('dark');
-
-    render(
-      <ThemeProvider>
-        <PreferenceProbe />
-        <ThemeButton value="system" />
-      </ThemeProvider>,
-    );
-
-    expect(screen.getByTestId('themePreference')).toHaveTextContent('dark');
-    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('dark');
-
-    fireEvent.click(screen.getByRole('button'));
-
-    expect(screen.getByTestId('themePreference')).toHaveTextContent('system');
-    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('light');
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(document.documentElement.dataset.themePreference).toBe('system');
-  });
-
-  it('applies backend preference after auth hydration', async () => {
-    localStorage.setItem('vite-ui-theme', 'light');
+  it('hydrates the account preference and resets immediately on logout/account switch', () => {
     const store = createStore({ ...baseUser, themePreference: 'dark' });
-
-    render(
-      <Provider store={store}>
-        <ThemeProvider>
-          <ThemeBackendSync />
-          <PreferenceProbe />
-        </ThemeProvider>
-      </Provider>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId('themePreference')).toHaveTextContent('dark');
-      expect(localStorage.getItem('vite-ui-theme')).toBe('dark');
-    });
+    mountTheme(store);
+    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('dark');
+    expect(localStorage.getItem('vite-ui-theme')).toBeNull();
+    act(() => { authScope.value++; store.dispatch({ type: 'user/clearUser' }); });
+    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('light');
+    act(() => { authScope.value++; store.dispatch({ type: 'user/setUser', payload: { ...baseUser, id: 'user-2', themePreference: 'light' } }); });
+    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('light');
   });
 
-  it('normalizes invalid backend preference to system', async () => {
-    localStorage.setItem('vite-ui-theme', 'dark');
-    const store = createStore({
-      ...baseUser,
-      themePreference: 'time' as ThemePreference,
-    });
-
-    render(
-      <Provider store={store}>
-        <ThemeProvider>
-          <ThemeBackendSync />
-          <PreferenceProbe />
-        </ThemeProvider>
-      </Provider>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId('themePreference')).toHaveTextContent('system');
-      expect(localStorage.getItem('vite-ui-theme')).toBe('system');
-    });
+  it('normalizes malformed server preference to Light', () => {
+    setSystemDark(true);
+    mountTheme(createStore({ ...baseUser, themePreference: 'time' as ThemePreference }));
+    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('light');
   });
 
-  it.each(['light', 'dark', 'system'] as const)(
-    'updates local UI immediately and patches only themePreference for %s',
-    async (nextPreference) => {
-      const store = createStore({ ...baseUser, themePreference: 'system' });
-      patchMock.mockResolvedValue({ data: { themePreference: nextPreference } });
+  it.each(['light', 'dark', 'system'] as const)('paints %s without waiting and persists only the preference', async (next) => {
+    patchMock.mockReturnValue(new Promise(() => undefined));
+    mountTheme(createStore({ ...baseUser, themePreference: 'light' }), next);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByTestId('themePreference')).toHaveTextContent(next);
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith('/users/me/preferences', { themePreference: next }, { _authScope: 0 }));
+  });
 
-      render(
-        <Provider store={store}>
-          <ThemeProvider>
-            <SyncedPreferenceButton value={nextPreference} />
-          </ThemeProvider>
-        </Provider>,
-      );
-
-      fireEvent.click(screen.getByRole('button'));
-
-      expect(screen.getByRole('button')).toHaveTextContent(nextPreference);
-      expect(localStorage.getItem('vite-ui-theme')).toBe(nextPreference);
-
-      await waitFor(() => {
-        expect(patchMock).toHaveBeenCalledWith('/users/me/preferences', {
-          themePreference: nextPreference,
-        });
-      });
-
-      expect(patchMock.mock.calls[0][1]).not.toHaveProperty('resolvedTheme');
-      expect(store.getState().user.profile?.themePreference).toBe(nextPreference);
-    },
-  );
-
-  it('never reverts profile changes made while the theme request was in flight', async () => {
-    const store = createStore({ ...baseUser, type: 'BRAND', themePreference: 'system' });
-    let resolvePatch: (value: unknown) => void = () => undefined;
-    patchMock.mockReturnValue(new Promise((resolve) => { resolvePatch = resolve; }));
-
-    render(
-      <Provider store={store}>
-        <ThemeProvider>
-          <SyncedPreferenceButton value="dark" />
-        </ThemeProvider>
-      </Provider>,
-    );
-
+  it('refreshes the same account on foreground but discards an older read after an explicit tap', async () => {
+    let respond: (value: unknown) => void = () => undefined;
+    getMock.mockReturnValueOnce(new Promise(resolve => { respond = resolve; }));
+    patchMock.mockResolvedValue({ data: { themePreference: 'dark' } });
+    mountTheme(createStore({ ...baseUser, themePreference: 'light' }), 'dark');
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(getMock).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button'));
     await waitFor(() => expect(patchMock).toHaveBeenCalled());
+    await act(async () => respond({ data: { user: { id: baseUser.id, themePreference: 'light' } } }));
+    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('dark');
+    getMock.mockResolvedValueOnce({ data: { user: { id: baseUser.id, themePreference: 'light' } } });
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('light'));
+  });
 
-    const current = store.getState().user.profile!;
-    store.dispatch({
-      type: 'user/setUser',
-      payload: { ...current, storeId: 'store-1', activeBrandId: 'brand-1', brandFullName: 'Ebi Line' },
-    });
-
-    resolvePatch({ data: { themePreference: 'dark' } });
-
-    await waitFor(() => expect(store.getState().user.profile?.themePreference).toBe('dark'));
-    const profile = store.getState().user.profile!;
-    expect(profile.storeId).toBe('store-1');
-    expect((profile as { activeBrandId?: string }).activeBrandId).toBe('brand-1');
-    expect(profile.brandFullName).toBe('Ebi Line');
+  it('keeps the local choice on failed save and does not claim it synced', async () => {
+    patchMock.mockRejectedValue(new Error('offline'));
+    mountTheme(createStore({ ...baseUser, themePreference: 'light' }), 'dark');
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/could not be saved/)));
+    expect(screen.getByTestId('resolvedTheme')).toHaveTextContent('dark');
   });
 });

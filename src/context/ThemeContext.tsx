@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useState, useMemo, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { createThemeSession } from '@/theme/themeSession';
 import {
-  isThemePreference,
   normalizeThemePreference,
   type ResolvedTheme,
   type ThemePreference,
@@ -52,6 +52,7 @@ const getEmbeddedTheme = (): ResolvedTheme | null => {
 };
 
 interface ThemeProviderState {
+  themeSession: ReturnType<typeof createThemeSession>;
   theme: ThemePreference;
   themePreference: ThemePreference;
   resolvedTheme: ResolvedTheme;
@@ -62,8 +63,9 @@ interface ThemeProviderState {
 }
 
 const initialState: ThemeProviderState = {
-  theme: 'system',
-  themePreference: 'system',
+  themeSession: createThemeSession(),
+  theme: 'light',
+  themePreference: 'light',
   resolvedTheme: 'light',
   systemScheme: 'light',
   setThemePreference: () => null,
@@ -76,7 +78,6 @@ const ThemeProviderContext = createContext<ThemeProviderState>(initialState);
 interface ThemeProviderProps {
   children: ReactNode;
   defaultTheme?: ThemePreference;
-  storageKey?: string;
 }
 
 const resolveThemePreference = (
@@ -116,39 +117,14 @@ const applyThemeRootState = (
 
 export function ThemeProvider({ 
   children, 
-  defaultTheme = 'system', 
-  storageKey = 'vite-ui-theme', 
+  defaultTheme = 'light',
   ...props 
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<ThemePreference>(() => {
-    if (typeof window === 'undefined') return defaultTheme;
-
-    const embeddedTheme = getEmbeddedTheme();
-    if (embeddedTheme) return embeddedTheme;
-
-    const preloadedPreference = window.document.documentElement.dataset.themePreference;
-    if (isThemePreference(preloadedPreference)) return preloadedPreference;
-
-    try {
-      return normalizeThemePreference(window.localStorage.getItem(storageKey), defaultTheme);
-    } catch {
-      return defaultTheme;
-    }
-  });
-  const [embeddedTheme] = useState<ResolvedTheme | null>(() => getEmbeddedTheme());
+  const [themeSession] = useState(createThemeSession);
+  const [theme, setThemeState] = useState<ThemePreference>(() => getEmbeddedTheme() ?? defaultTheme);
   const [systemScheme, setSystemScheme] = useState<ResolvedTheme>(() => {
     if (typeof window === 'undefined') {
       return 'light';
-    }
-
-    const root = window.document.documentElement;
-    const preloadedPreference = root.dataset.themePreference;
-    const preloadedTheme = root.dataset.theme;
-    if (
-      preloadedPreference === 'system' &&
-      (preloadedTheme === 'light' || preloadedTheme === 'dark')
-    ) {
-      return preloadedTheme;
     }
 
     if (typeof window.matchMedia !== 'function') {
@@ -159,18 +135,13 @@ export function ThemeProvider({
   const transitionTimerRef = useRef<number | null>(null);
   const resolvedTheme: ResolvedTheme = resolveThemePreference(theme, systemScheme);
 
-  const persistThemePreference = useCallback((newTheme: ThemePreference) => {
-    try {
-      window.localStorage.setItem(storageKey, newTheme);
-      if (newTheme === 'light' || newTheme === 'dark') {
-        window.sessionStorage.setItem('WIEZ.studio.embeddedTheme', newTheme);
-        window.sessionStorage.setItem('wiez.studio.embeddedTheme', newTheme);
-      }
-    } catch {
-      // no-op: localStorage can be unavailable in some browsing contexts
-    }
+  const setThemePreference = useCallback((newTheme: ThemePreference) => {
     setThemeState(newTheme);
-  }, [storageKey]);
+  }, []);
+
+  const syncThemePreferenceFromBackend = useCallback((backendTheme: unknown) => {
+    if (!getEmbeddedTheme()) setThemeState(normalizeThemePreference(backendTheme));
+  }, []);
 
   useLayoutEffect(() => {
     const root = window.document.documentElement;
@@ -224,20 +195,10 @@ export function ThemeProvider({
     };
     mql.addEventListener?.('change', handleMql);
 
-    const onStorage = (e: StorageEvent) => {
-      if (embeddedTheme || e.key !== storageKey) return;
-
-      const incoming = normalizeThemePreference(e.newValue, defaultTheme);
-      if (incoming !== theme) {
-        setThemeState(incoming);
-      }
-    };
-    window.addEventListener('storage', onStorage);
-
     const onThemeChanged = (e: Event) => {
       const customEvent = e as CustomEvent<{ theme?: ResolvedTheme }>;
       const next = customEvent.detail?.theme;
-      if (next === 'light' || next === 'dark') {
+      if (getEmbeddedTheme() && (next === 'light' || next === 'dark')) {
         setThemeState(next);
       }
     };
@@ -245,31 +206,22 @@ export function ThemeProvider({
 
     return () => {
       mql.removeEventListener?.('change', handleMql);
-      window.removeEventListener('storage', onStorage);
       window.removeEventListener('wiez:theme-changed', onThemeChanged);
     };
-  }, [defaultTheme, embeddedTheme, storageKey, theme]);
+  }, []);
 
   const value = useMemo(() => {
-    const setThemePreference = (newTheme: ThemePreference) => {
-      persistThemePreference(newTheme);
-    };
-
     return {
+      themeSession,
       theme,
       themePreference: theme,
       resolvedTheme,
       systemScheme,
       setThemePreference,
-      syncThemePreferenceFromBackend: (backendTheme: unknown) => {
-        if (getEmbeddedTheme()) {
-          return;
-        }
-        persistThemePreference(normalizeThemePreference(backendTheme));
-      },
+      syncThemePreferenceFromBackend,
       setTheme: setThemePreference,
     };
-  }, [persistThemePreference, resolvedTheme, systemScheme, theme]);
+  }, [resolvedTheme, setThemePreference, syncThemePreferenceFromBackend, systemScheme, theme, themeSession]);
 
   return (
     <ThemeProviderContext.Provider value={value} {...props}>

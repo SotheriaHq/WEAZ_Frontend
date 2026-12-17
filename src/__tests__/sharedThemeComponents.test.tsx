@@ -7,6 +7,7 @@ import type React from 'react';
 import { Navbar } from '@/components/Navbar';
 import { ThemeSelector } from '@/components/ThemeSelector';
 import AdminThemeSwitcher from '@/components/admin/AdminThemeSwitcher';
+import { ThemeBackendSync } from '@/components/theme/ThemeBackendSync';
 import { ThemeProvider } from '@/context/ThemeContext';
 import cartReducer from '@/features/cartSlice';
 import notificationsReducer from '@/features/notificationsSlice';
@@ -36,6 +37,7 @@ vi.mock('../context/LanguageContext', () => ({
 
 vi.mock('@/api/httpClient', () => ({
   apiClient: apiMocks,
+  getApiSessionScope: () => 0,
   dropStoredAccessToken: vi.fn(),
 }));
 
@@ -138,7 +140,7 @@ const renderWithProviders = (element: React.ReactNode, user: AuthUserDto | null 
   render(
     <Provider store={store}>
       <MemoryRouter>
-        <ThemeProvider>{element}</ThemeProvider>
+        <ThemeProvider><ThemeBackendSync />{element}</ThemeProvider>
       </MemoryRouter>
     </Provider>,
   );
@@ -174,11 +176,11 @@ describe('shared web theme components', () => {
 
     fireEvent.click(systemButton);
 
-    expect(localStorage.getItem('vite-ui-theme')).toBe('system');
+    expect(document.documentElement.dataset.themePreference).toBe('system');
     await waitFor(() => {
       expect(apiMocks.patch).toHaveBeenCalledWith('/users/me/preferences', {
         themePreference: 'system',
-      });
+      }, { _authScope: 0 });
     });
     expect(apiMocks.patch.mock.calls.at(-1)?.[1]).not.toHaveProperty('resolvedTheme');
   });
@@ -191,7 +193,7 @@ describe('shared web theme components', () => {
     await waitFor(() => {
       expect(apiMocks.patch).toHaveBeenCalledWith('/users/me/preferences', {
         themePreference: 'system',
-      });
+      }, { _authScope: 0 });
     });
     expect(apiMocks.patch.mock.calls.at(-1)?.[1]).not.toHaveProperty('resolvedTheme');
   });
@@ -204,7 +206,7 @@ describe('shared web theme components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'System' }));
 
     await waitFor(() => {
-      expect(localStorage.getItem('vite-ui-theme')).toBe('system');
+      expect(document.documentElement.dataset.themePreference).toBe('system');
     });
   });
 });
