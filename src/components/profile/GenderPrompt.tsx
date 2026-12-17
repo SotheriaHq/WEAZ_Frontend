@@ -20,6 +20,7 @@ export const SKIP_PATH_PREFIXES = [
   '/forgot-password',
   '/reset-password',
   '/verify',
+  '/email/verify',
   '/legal',
   '/accept-invite',
   '/account-reactivation',

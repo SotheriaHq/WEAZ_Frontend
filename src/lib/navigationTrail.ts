@@ -1,6 +1,6 @@
 export const NAVIGATION_TRAIL_STORAGE_KEY = 'aru.navigation.trail';
 const MAX_TRAIL_LENGTH = 200;
-const TRANSIENT_PATHS = /^\/(login|signup|sign-up|forgot-password|reset-password|verify-email|auth)(\/|$)/;
+const TRANSIENT_PATHS = /^\/(login|signup|sign-up|forgot-password|reset-password|verify-email|email\/verify|auth)(\/|$)/;
 
 export type TrailAction = 'PUSH' | 'REPLACE' | 'POP';
 
