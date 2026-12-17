@@ -463,9 +463,6 @@ export default function StoreVerificationPage() {
                   >
                     {label}
                   </span>
-                  {step === 4 && physicalPending && visit ? (
-                    <VisitStepTrigger visit={visit} onOpen={() => setVisitOpen(true)} />
-                  ) : null}
                 </div>
               );
             })}
@@ -757,10 +754,11 @@ export default function StoreVerificationPage() {
             <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-3">
               Verification Flow Checklist
             </p>
-            <ol className="space-y-3">
+            <ol aria-label="Verification flow checklist" className="space-y-3">
               {VERIFICATION_CHECKLIST.map((item) => {
                 const isDone = currentStep >= item.doneFrom;
                 const isActive = !isDone && currentStep === item.activeAt;
+                const checklistVisit = item.step === 4 && physicalPending ? visit : null;
                 return (
                   <li key={item.step} className="flex items-start gap-3">
                     <span
@@ -774,11 +772,21 @@ export default function StoreVerificationPage() {
                     >
                       {isDone ? '✓' : item.step}
                     </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-on-surface">
-                        {item.step}. {item.title}
-                      </p>
-                      <p className="text-[11px] text-on-surface-variant">{item.body}</p>
+                    <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-1.5">
+                      <div className="min-w-0 flex-1 basis-40">
+                        <p className="text-xs font-bold text-on-surface">
+                          {item.step}. {item.title}
+                        </p>
+                        <p className="text-[11px] text-on-surface-variant">{item.body}</p>
+                      </div>
+                      {checklistVisit ? (
+                        <div className="ml-auto shrink-0">
+                          <VisitStepTrigger
+                            visit={checklistVisit}
+                            onOpen={() => setVisitOpen(true)}
+                          />
+                        </div>
+                      ) : null}
                     </div>
                   </li>
                 );
