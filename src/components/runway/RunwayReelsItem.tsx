@@ -367,6 +367,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
 
         <div className="flex flex-col items-center gap-0.5 text-white">
           <ThreadButton
+            variant="runway"
             contentType="COLLECTION_MEDIA"
             contentId={item.id}
             initialCount={item.threadsCount ?? 0}

@@ -420,6 +420,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
 
           <div className="flex origin-bottom-right scale-[0.62] flex-col items-center gap-1 sm:scale-[0.88] sm:gap-2 lg:scale-100 lg:gap-3">
             <ThreadButton
+              variant={isRunwayCard ? 'runway' : undefined}
               contentType="COLLECTION_MEDIA"
               contentId={item.id}
               initialCount={item.threadsCount ?? 0}

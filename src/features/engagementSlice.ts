@@ -3,11 +3,18 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 
 type Key = string; // `${contentType}:${contentId}`
 
+interface RunwayThreadSnapshot {
+  threadedByMe: boolean;
+  threadCount: number;
+  locallyUpdated: boolean;
+}
+
 interface ItemState {
   threadedByMe: boolean;
   threadCount: number;
   commentCount: number;
   collabCount: number;
+  runwayThreads?: Record<string, RunwayThreadSnapshot>;
 }
 
 interface EngagementState { items: Record<Key, ItemState>; }
@@ -48,6 +55,30 @@ export const engagementSlice = createSlice({
       const item = ensureItem(state, k);
       item.threadedByMe = action.payload.threadedByMe;
       item.threadCount = action.payload.threadCount;
+    },
+
+    syncRunwayThread: (state, action: PayloadAction<{
+      contentType: string;
+      contentId: string;
+      viewerScope: string;
+      threadedByMe: boolean;
+      threadCount: number;
+      source: 'feed' | 'mutation' | 'realtime';
+    }>) => {
+      const { contentType, contentId, viewerScope, threadedByMe, threadCount, source } = action.payload;
+      const item = ensureItem(state, key(contentType, contentId));
+      const byViewer = (item.runwayThreads ??= {});
+      const previous = byViewer[viewerScope];
+
+      // A returning card may still have the pre-toggle feed snapshot. Prefer
+      // the viewer's reconciled interaction over those props; live counts
+      // can still advance, without changing whether this viewer threaded it.
+      if (source === 'feed' && previous?.locallyUpdated) return;
+      byViewer[viewerScope] = {
+        threadedByMe: source === 'realtime' && previous ? previous.threadedByMe : threadedByMe,
+        threadCount,
+        locallyUpdated: source === 'mutation' || Boolean(previous?.locallyUpdated),
+      };
     },
 
     optimisticToggle: (state, action: PayloadAction<{ contentType: string; contentId: string; nextThreaded: boolean }>) => {
@@ -124,6 +155,7 @@ export const engagementSlice = createSlice({
 export const {
   setEngagementState,
   setThreadState,
+  syncRunwayThread,
   optimisticToggle,
   reconcile,
   wsApplied,

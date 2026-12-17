@@ -107,3 +107,29 @@
     animation-duration: 1ms;
   }
 }
+
+.thread-activity-indicator--runway.thread-activity-indicator--adding {
+  animation-name: thread-runway-spin-add;
+  animation-duration: 640ms;
+}
+
+.thread-activity-indicator--runway.thread-activity-indicator--removing {
+  animation-name: thread-runway-spin-remove;
+}
+
+@keyframes thread-runway-spin-add {
+  from { transform: perspective(500px) rotateY(0deg); }
+  to { transform: perspective(500px) rotateY(360deg); }
+}
+
+@keyframes thread-runway-spin-remove {
+  from { transform: perspective(500px) rotateY(0deg); }
+  to { transform: perspective(500px) rotateY(-360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-activity-indicator--runway.thread-activity-indicator--adding,
+  .thread-activity-indicator--runway.thread-activity-indicator--removing {
+    animation-duration: 1ms;
+  }
+}
