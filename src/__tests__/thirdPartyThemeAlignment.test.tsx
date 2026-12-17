@@ -38,7 +38,7 @@ describe('third-party theme alignment', () => {
   it('binds PrimeReact and portal surface selectors to ARU semantic tokens', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
-    expect(css).toContain('PrimeReact and third-party portal theme alignment');
+    expect(css).toMatch(/(?:^|\n)\.p-dropdown-panel,[^{]*\.p-dialog,[^{]*\{\s*background-color:\s*var\(--p-overlay-bg\)/);
     expect(css).toContain('--surface-a: var(--surface-primary)');
     expect(css).toContain('--text-color: var(--text-primary)');
     expect(css).toContain('.p-dropdown-panel');

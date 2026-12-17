@@ -241,9 +241,9 @@ describe('feature page theme token migration', () => {
       { preference: 'dark', initialEntries: ['/profile/collections/create'] },
     );
 
-    expect(await screen.findByText('Design Details')).toBeInTheDocument();
-    expect(screen.getAllByText(/Front/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Back/i).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('heading', { name: 'Create Design' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Design Title' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '9:16 Reel' })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
