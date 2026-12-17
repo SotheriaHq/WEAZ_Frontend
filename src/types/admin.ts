@@ -1380,6 +1380,8 @@ export interface AdminReconciliationCoverage {
   stageIndex?: number;
   pages?: number;
   scanned?: Record<string, number>;
+  consistency?: 'ROLLING_PAGE_SNAPSHOTS';
+  pointInTime?: boolean;
 }
 
 export interface AdminReconciliationPage<T> {
