@@ -28,6 +28,7 @@ import type {
   AdminStandardOrderDetail,
 } from '@/types/admin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
+import { describeReconciliationCoverage } from './reconciliationCoverage';
 
 type FinanceTab =
   | 'overview'
@@ -227,14 +228,6 @@ const relativeTime = (value?: string | null) => {
 const prettify = (value?: string | null) => String(value || 'UNKNOWN').replaceAll('_', ' ');
 const compactId = (value?: string | null) => (value ? `#${String(value).slice(0, 8).toUpperCase()}` : '—');
 const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleString() : '—');
-const coverageLabel = (run: AdminReconciliationRun) => {
-  const coverage = run.coverage;
-  if (!coverage?.tracked) return 'Not tracked';
-  const scanned = Object.values(coverage.scanned ?? {})
-    .reduce((total, value) => total + (Number.isFinite(value) ? value : 0), 0)
-    .toLocaleString();
-  return coverage.complete ? `Complete · ${scanned} checked` : `Partial · ${scanned} checked so far`;
-};
 const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
 const amountOf = (value: number | string | null | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
@@ -1500,14 +1493,19 @@ const AdminFinancePage: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {reconciliationRuns.map((run) => (
+                      {reconciliationRuns.map((run) => {
+                        const coverage = describeReconciliationCoverage(run.coverage);
+                        return (
                         <tr key={run.id} className="border-b border-black/5 last:border-b-0 dark:border-white/5">
                           <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{prettify(run.scope)}</td>
                           <td className="px-4 py-3"><Badge tone={toneFor(run.status, 'run')} label={prettify(run.status)} /></td>
                           <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDate(run.startedAt)}</td>
                           <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDate(run.completedAt || run.failedAt)}</td>
                           <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{run._count?.items ?? '—'}</td>
-                          <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{coverageLabel(run)}</td>
+                          <td className="px-4 py-3 text-slate-500 dark:text-slate-400">
+                            {coverage.label}
+                            {coverage.note && <small className="block">{coverage.note}</small>}
+                          </td>
                           <td className="px-4 py-3">
                             {canProcess && run.status !== 'COMPLETED' && run.coverage?.tracked ? (
                               <button type="button" onClick={() => void handleResumeReconciliationRun(run)} disabled={busyKey === `resume:${run.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
@@ -1516,7 +1514,8 @@ const AdminFinancePage: React.FC = () => {
                             ) : '—'}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </TableWrap>
