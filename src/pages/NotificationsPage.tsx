@@ -194,7 +194,7 @@ const NotificationsPage: React.FC = () => {
           <div className="mt-3 flex justify-center">
             <Button
               type="button"
-              variant="secondary"
+              variant="secondary-fill"
               size="sm"
               onClick={() =>
                 void dispatch(fetchNotifications({ limit: NOTIFICATIONS_PAGE_SIZE }))

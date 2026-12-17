@@ -132,7 +132,7 @@ function StoreFilterDrawerPanel({ title, groups, onClose }: Omit<StoreFilterDraw
           >
             <Button
               type="button"
-              variant="secondary"
+              variant="secondary-fill"
               size="md"
               className="shrink-0 whitespace-nowrap"
               disabled={!canReset}

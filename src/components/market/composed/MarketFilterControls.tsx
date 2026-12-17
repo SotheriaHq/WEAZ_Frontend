@@ -34,7 +34,9 @@ export function MarketFilterChip({ label, count, pressed, disabled = false, disa
       className={`inline-flex min-h-[32px] max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] disabled:cursor-not-allowed ${
         pressed
           ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft font-bold'
-          : 'bg-black/[0.05] text-[color:var(--wiez-text-primary)] hover:bg-black/10 disabled:opacity-60 dark:bg-white/10 dark:hover:bg-white/15'
+          : disabled
+            ? 'bg-black/[0.05] text-theme opacity-60 dark:bg-white/10'
+            : 'aru-secondary-control'
       }`}
     >
       <span className="break-words">{label}</span>

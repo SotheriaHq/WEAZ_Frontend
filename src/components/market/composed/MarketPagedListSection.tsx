@@ -163,7 +163,7 @@ export function MarketPagedListSection({
                     Clear filters
                   </Button>
                 ) : (
-                  <Button type="button" size="sm" variant="secondary" onClick={list.retry}>
+                  <Button type="button" size="sm" variant="secondary-fill" onClick={list.retry}>
                     Try again
                   </Button>
                 )}

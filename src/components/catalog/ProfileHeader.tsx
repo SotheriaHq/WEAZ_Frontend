@@ -228,7 +228,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 glued beside the name; FitText scales the name down to fit the
                 remaining width instead of wrapping or truncating. */}
             <h1
-              className={`flex flex-nowrap items-center gap-1.5 font-semibold italic tracking-[0.08em] leading-tight ${
+              className={`flex flex-nowrap items-center gap-1.5 font-bold italic tracking-[0.08em] leading-tight ${
                 showBanner ? 'text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]' : 'text-gray-900 dark:text-white'
               }`}
             >
@@ -236,7 +236,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 text={profileName}
                 maxPx={24}
                 minPx={12}
-                className="font-semibold italic tracking-[0.08em] leading-tight"
+                className="font-bold italic tracking-[0.08em] leading-tight"
               />
               {/* Positive verification badge only; NEVER an unverified badge.
                   Storefront availability distinguishes OPEN, CLOSED, and LIMITED. */}
@@ -266,7 +266,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
             </h1>
             {/* LOCATION + @username + tags — public identity (visitors + owners). */}
             {(profile.location || profile.address) ? (
-              <p className={`flex w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 font-semibold text-gray-700 dark:text-gray-300`}>
+              <p className="flex w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 font-semibold text-theme">
                 <span aria-hidden="true" className="flex-shrink-0 text-sm">📍</span>
                 <FitText
                   text={(profile.location || profile.address || '').trim()}
@@ -312,7 +312,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               <button
                 type="button"
                 onClick={onEditProfile}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-fuchsia-500 text-lg shadow-lg transition hover:scale-105 hover:bg-fuchsia-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-300"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full aru-secondary-control text-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
                 aria-label="Quick edit profile"
                 title="Quick edit"
               >

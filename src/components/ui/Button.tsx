@@ -4,7 +4,7 @@ import { MuseLoader } from '@/components/loaders/MuseLoader';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode;
-  variant?: 'primary' | 'brand' | 'secondary' | 'outline' | 'ghost' | 'link' | 'danger' | 'neumorphic';
+  variant?: 'primary' | 'brand' | 'secondary' | 'secondary-fill' | 'outline' | 'ghost' | 'link' | 'danger' | 'neumorphic';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   fullWidth?: boolean;
@@ -51,6 +51,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     primary:   `${GLASS} wiez-lg-regular wiez-lg-borderless wiez-lg-tone-ink`,
     brand:     `${GLASS} wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand`,
     secondary: `${GLASS} wiez-lg-regular wiez-lg-borderless`,
+    'secondary-fill': disabled || loading || props['aria-disabled'] === true || props['aria-disabled'] === 'true'
+      ? `${GLASS} wiez-lg-regular wiez-lg-borderless`
+      : 'aru-secondary-control border border-transparent',
     neumorphic: `${GLASS} wiez-lg-regular wiez-lg-borderless`,
     outline:   `${GLASS} wiez-lg-regular border-2`,
     ghost:     `${GLASS} wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-ghost text-[color:var(--wiez-text-secondary)]`,

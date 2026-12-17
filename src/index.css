@@ -206,6 +206,7 @@ html {
     --wiez-brand-subtle: #f3e8ff;
     --wiez-brand-border: #e9d5ff;
 
+    --wiez-action-secondary-fill: #E4D2FA;
     --wiez-action-primary: #0a0a0a;
     --wiez-action-primary-hover: #171717;
     --wiez-action-primary-text: #ffffff;
@@ -417,6 +418,7 @@ html {
     --wiez-brand-subtle: rgba(175, 135, 244, 0.12);
     --wiez-brand-border: rgba(175, 135, 244, 0.24);
 
+    --wiez-action-secondary-fill: #3B2164;
     --wiez-action-primary: #fafafa;
     --wiez-action-primary-hover: #ffffff;
     --wiez-action-primary-text: #0a0a0a;
@@ -1198,6 +1200,15 @@ html {
     --wiez-lg-local-hover-bg: color-mix(in srgb, var(--wiez-action-brand) 30%, transparent);
     color: var(--wiez-lg-active-text);
   }
+  .aru-secondary-control:not(:disabled):not([aria-disabled='true']) {
+    background-color: var(--wiez-action-secondary-fill);
+    color: var(--wiez-text-primary);
+  }
+
+  .aru-secondary-control:not(:disabled):not([aria-disabled='true']):hover {
+    background-color: color-mix(in srgb, var(--wiez-action-secondary-fill) 94%, var(--wiez-text-primary));
+  }
+
   .wiez-lg-surface.wiez-lg-tone-ghost {
     --wiez-lg-local-bg: color-mix(in srgb, var(--wiez-lg-lens-tint) 140%, transparent);
     --wiez-lg-local-hover-bg: var(--wiez-lg-lens-hover-tint);

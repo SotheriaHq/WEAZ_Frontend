@@ -33,7 +33,7 @@ export default function BrandOutboundLinks({ links, centered = false }: { links:
           rel="noopener noreferrer"
           aria-label={labels[platform] + ': ' + hostname + ' (opens outside ARu in a new tab)'}
           title={hostname + ' · Opens outside ARu'}
-          className="inline-flex max-w-full items-center gap-2 rounded-full bg-gray-100 p-2 text-gray-600 transition hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+          className="inline-flex max-w-full items-center gap-2 rounded-full aru-secondary-control p-2 transition-colors focus-visible:outline focus-visible:outline-2"
         >
           <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
           {platform === 'website' && <span className="break-all text-xs">{hostname} <span className="whitespace-nowrap">· External site</span></span>}
