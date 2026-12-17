@@ -57,6 +57,7 @@ describe('web email confirmation', () => {
   );
 
   it('waits until the document is visible and then offers one tokenless sign-in link', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Desktop Firefox/142.0');
     let visible = false;
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visible ? 'visible' : 'hidden');
     const send = vi.fn().mockResolvedValue(Response.json({ verified: true }));
@@ -69,6 +70,26 @@ describe('web email confirmation', () => {
     const login = await screen.findByRole('link', { name: 'Sign in' });
     expect(login.getAttribute('href')).toBe('/email/sign-in');
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses one Android Chrome intent with the exact Web fallback and no verification token', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Android 15 Chrome/143.0');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ verified: true })));
+    open('/email/verify#token=synthetic');
+    const links = await screen.findAllByRole('link', { name: 'Sign in' });
+    expect(links).toHaveLength(1);
+    const fallback = new URL('/email/sign-in', window.location.origin).href;
+    expect(links[0].getAttribute('href')).toBe(
+      `intent://login#Intent;scheme=arumobile;package=com.wiez.wiez;S.browser_fallback_url=${encodeURIComponent(fallback)};end`,
+    );
+    expect(links[0].getAttribute('href')).not.toContain('synthetic');
+  });
+
+  it('keeps Android browsers without Chromium intent format on the HTTPS route', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Android 15 Firefox/142.0');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ verified: true })));
+    open('/email/verify#token=synthetic');
+    expect((await screen.findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('/email/sign-in');
   });
 
   it('refreshes only the matching signed-in account from the server', async () => {
@@ -92,7 +113,17 @@ describe('web email confirmation', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it('offers a safe resend path on an expired link; no success or app link', async () => {
+  it('explicitly marks confirmed expiry and offers the existing resend route', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      message: 'This verification link has expired. Open ARU and request a new one.',
+    }, { status: 400 })));
+    open('/email/verify#token=expired');
+    await screen.findByRole('heading', { name: 'Link expired' });
+    expect(screen.getByRole('link', { name: 'Sign in to request a new link' }).getAttribute('href')).toBe('/login');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+  });
+
+  it('offers a safe resend path when the server does not distinguish invalid from expired', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 400 })));
     open('/email/verify#token=expired');
     await screen.findByRole('heading', { name: 'Link unavailable' });

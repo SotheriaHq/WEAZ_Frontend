@@ -7,10 +7,20 @@ import { notifyEmailVerificationConfirmed, refreshEmailVerification } from '@/ut
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import type { RootState } from '@/store';
 
-type VerifyStatus = 'verifying' | 'success' | 'invalid' | 'retry' | 'pending';
+type VerifyStatus = 'verifying' | 'success' | 'expired' | 'invalid' | 'retry' | 'pending';
 const primaryClass = 'w-full rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--brand-primary-strong)] disabled:opacity-60';
 const secondaryClass = 'text-sm font-semibold text-[var(--brand-primary)] underline';
 const safeOrigin = 'https://same-origin.invalid';
+const signInPath = '/email/sign-in';
+
+const signInHref = () => {
+  // This selects a browser-supported handoff format, not whether the app is installed.
+  // The browser resolves the explicit package or visits the HTTPS fallback.
+  const agent = window.navigator.userAgent;
+  if (!/Android/i.test(agent) || !/(?:Chrome|Chromium|EdgA)\//i.test(agent)) return signInPath;
+  const fallback = new URL(signInPath, window.location.origin).href;
+  return `intent://login#Intent;scheme=arumobile;package=com.wiez.wiez;S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+};
 
 const sanitizeNextPath = (path: string): string => {
   const hasControlCharacter = [...path].some((character) => {
@@ -84,7 +94,15 @@ const VerifyEmailConfirmation: React.FC = () => {
         signal: abort.signal,
       });
       if (!response.ok) {
-        setStatus([400, 404, 410, 422].includes(response.status) ? 'invalid' : 'retry');
+        if (![400, 404, 410, 422].includes(response.status)) {
+          setStatus('retry');
+          return;
+        }
+        const failure = await response.json().catch(() => null) as { message?: unknown } | null;
+        const expired = response.status === 410 || (
+          typeof failure?.message === 'string' && /^This verification link has expired\b/i.test(failure.message)
+        );
+        setStatus(expired ? 'expired' : 'invalid');
         return;
       }
       const payload = await response.json() as { verified?: boolean; data?: { verified?: boolean } };
@@ -132,6 +150,7 @@ const VerifyEmailConfirmation: React.FC = () => {
     success: ['Email verified', userId
       ? 'Your current sign-in has not changed. If this link was for a different account, sign in with that account separately.'
       : 'Sign in to continue to ARu.'],
+    expired: ['Link expired', 'Sign in to the account you signed up with, open Profile, and choose Resend email for a new link.'],
     invalid: ['Link unavailable', 'This link is missing, invalid or expired. Sign in to the account you signed up with, open Profile, and choose Resend email for a new link.'],
     retry: ['Verification didn’t finish', 'Please try again.'],
     pending: ['Verify your email', emailHint
@@ -154,9 +173,9 @@ const VerifyEmailConfirmation: React.FC = () => {
             <button type="button" onClick={() => void verify()} className={primaryClass}>Try again</button>
           )}
           {status === 'success' && (
-            <a href="/email/sign-in" className={primaryClass}>Sign in</a>
+            <a href={signInHref()} className={primaryClass}>Sign in</a>
           )}
-          {status === 'invalid' && (
+          {(status === 'invalid' || status === 'expired') && (
             <Link to={webDestination} replace className={primaryClass}>{userId ? 'Open profile to resend' : 'Sign in to request a new link'}</Link>
           )}
           {status === 'pending' && (
