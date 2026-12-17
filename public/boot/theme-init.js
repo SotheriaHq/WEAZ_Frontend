@@ -5,22 +5,13 @@
  * CSP-safe home for logic that must run before first paint.
  */
 (function () {
-  var storageKey = 'vite-ui-theme';
   var embeddedSurfaceKey = 'WIEZ.studio.embeddedSurface';
   var embeddedThemeKey = 'WIEZ.studio.embeddedTheme';
-  var fallbackTheme = 'system';
   var root = document.documentElement;
-  var storedTheme = null;
   var params = new URLSearchParams(window.location.search);
   var explicitEmbeddedSurface = params.get('surface') === 'mobile-app';
   var sessionEmbeddedSurface = false;
   var embeddedTheme = null;
-
-  try {
-    storedTheme = localStorage.getItem(storageKey);
-  } catch (_error) {
-    storedTheme = null;
-  }
 
   try {
     sessionEmbeddedSurface =
@@ -55,17 +46,8 @@
     }
   }
 
-  var theme =
-    embeddedTheme ||
-    (storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
-      ? storedTheme
-      : fallbackTheme);
-
-  var prefersDark =
-    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  var className = theme === 'dark' || (theme === 'system' && prefersDark)
-    ? 'dark'
-    : 'light';
+  var theme = embeddedTheme || 'light';
+  var className = theme;
 
   root.classList.remove('light', 'dark');
   root.classList.add(className);

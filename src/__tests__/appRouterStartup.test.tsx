@@ -3,14 +3,12 @@ import { Provider } from 'react-redux';
 import { render, screen } from '@testing-library/react';
 import { beforeAll, expect, it, vi } from 'vitest';
 import RootErrorBoundary from '@/components/RootErrorBoundary';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { store } from '@/store';
 
 vi.mock('@/context/AuthContext', () => ({
   AuthProvider: ({ children }: React.PropsWithChildren) => children,
   useAuth: () => ({ loading: false, user: null }),
-}));
-vi.mock('@/context/ThemeContext', () => ({
-  useTheme: () => ({ syncThemePreferenceFromBackend: vi.fn() }),
 }));
 vi.mock('@/hooks/useVerificationStateSync', () => ({ useVerificationStateSync: vi.fn() }));
 vi.mock('@/hooks/useNotifications', () => ({ useNotificationsBootstrap: vi.fn() }));
@@ -34,7 +32,7 @@ beforeAll(async () => {
 }, 30_000);
 
 it('boots the actual app with route-dependent theme sync inside its router', async () => {
-  render(<Provider store={store}><App /></Provider>);
+  render(<Provider store={store}><ThemeProvider><App /></ThemeProvider></Provider>);
   expect(await screen.findByRole('heading', { name: 'Application started' })).toBeInTheDocument();
   expect(document.documentElement.dataset.embeddedSurface).toBe('mobile-app');
 });
