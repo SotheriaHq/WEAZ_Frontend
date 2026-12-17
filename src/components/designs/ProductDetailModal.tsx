@@ -634,7 +634,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         {/* Share button */}
                         <div className="relative" ref={shareMenuRef}>
                           <Button
-                            variant="secondary"
+                            variant="secondary-fill"
                             onClick={() => setIsShareMenuOpen(!isShareMenuOpen)}
                             className="w-12 h-12 !px-0 rounded-xl flex items-center justify-center"
                             aria-label="Share product"

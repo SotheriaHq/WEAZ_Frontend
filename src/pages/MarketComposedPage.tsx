@@ -204,7 +204,7 @@ function MarketComposedHome({
             <span className="min-w-0 flex-1 text-sm font-semibold text-[color:var(--wiez-text-secondary)]">
               {pageCopy.title}. {pageCopy.body}
             </span>
-            <Button type="button" size="sm" variant="secondary" onClick={home.retryPage}>
+            <Button type="button" size="sm" variant="secondary-fill" onClick={home.retryPage}>
               Try again
             </Button>
           </div>

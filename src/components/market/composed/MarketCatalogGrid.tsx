@@ -109,7 +109,7 @@ export function MarketCatalogGrid({
             <p className="text-sm font-semibold text-[color:var(--wiez-text-secondary)]">
               {marketErrorCopy(nextPageErrorKind).nextPage}
             </p>
-            <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+            <Button type="button" variant="secondary-fill" size="sm" onClick={onRetry}>
               Try again
             </Button>
           </>
@@ -117,7 +117,7 @@ export function MarketCatalogGrid({
           isFetchingNextPage ? (
             <p className="sr-only">Loading more pieces</p>
           ) : (
-            <Button type="button" variant="secondary" size="sm" onClick={onLoadMore}>
+            <Button type="button" variant="secondary-fill" size="sm" onClick={onLoadMore}>
               Load more pieces
             </Button>
           )

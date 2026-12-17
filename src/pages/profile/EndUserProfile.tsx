@@ -1302,7 +1302,7 @@ export const EndUserProfile: React.FC = () => {
                 </p>
               ) : null}
               {profile.location ? (
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-theme-secondary sm:text-xs">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-theme sm:text-xs">
                   <span className="flex items-center gap-0.5">
                     <span aria-hidden="true">📍</span> {profile.location}
                   </span>
@@ -1575,10 +1575,12 @@ export const EndUserProfile: React.FC = () => {
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`relative flex min-w-0 flex-shrink-0 items-center gap-2 px-4 py-3.5 text-sm font-semibold transition-colors sm:px-6 ${
+                  className={`relative flex min-w-0 flex-shrink-0 items-center gap-2 px-4 py-3.5 text-sm transition-colors sm:px-6 ${key === 'Patches' ? 'font-bold' : 'font-semibold'} ${
                     active
                       ? 'text-fuchsia-600 dark:text-fuchsia-400'
-                      : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                      : key === 'Patches'
+                        ? 'text-theme'
+                        : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
                   }`}
                 >
                   <span className="text-base leading-none">{TAB_ICONS[key]}</span>

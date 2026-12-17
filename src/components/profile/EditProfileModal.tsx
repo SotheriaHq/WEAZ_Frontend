@@ -851,7 +851,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
               ) : null}
               <Button
                 type="button"
-                variant="secondary"
+                variant="secondary-fill"
                 onClick={onClose}
                 disabled={isSubmitting}
                 className="px-6 py-2.5 text-sm"

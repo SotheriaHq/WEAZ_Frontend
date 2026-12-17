@@ -289,7 +289,7 @@ const SearchResultsPage: React.FC = () => {
                   onClick={loadMore}
                   disabled={isLoadingMore}
                   loading={isLoadingMore}
-                  variant="secondary"
+                  variant="secondary-fill"
                   size="md"
                 >
                   Load more

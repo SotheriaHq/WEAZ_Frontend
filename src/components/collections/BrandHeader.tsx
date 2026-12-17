@@ -96,7 +96,7 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
             {typeof totalPatches === 'number' && (
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-gray-900 dark:text-white">{totalPatches}</span>
-                <span className="text-gray-500 dark:text-gray-400">patch{totalPatches !== 1 ? 'es' : ''}</span>
+                <span className="font-semibold text-theme">patch{totalPatches !== 1 ? 'es' : ''}</span>
               </div>
             )}
           </div>

@@ -168,7 +168,7 @@ export function MarketFilterSheet({
           <div className="flex items-center gap-3 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.25)]">
             <Button
               type="button"
-              variant="secondary"
+              variant="secondary-fill"
               size="md"
               className="shrink-0 whitespace-nowrap"
               disabled={!canClearDraft}

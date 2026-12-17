@@ -188,7 +188,7 @@ const ProductActionsMenu: React.FC<ProductActionsMenuProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="mt-2 w-full rounded-2xl bg-black/5 dark:bg-white/5 py-2.5 text-xs font-bold text-theme hover:bg-black/10 dark:hover:bg-white/10 transition"
+            className="mt-2 w-full rounded-2xl aru-secondary-control py-2.5 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2"
           >
             Cancel
           </button>

@@ -333,7 +333,7 @@ export default function StoreManagement() {
                 <button
                   type="button"
                   onClick={handleOpenBio}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-xs dark:bg-white/[0.06] lg:hidden"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl aru-secondary-control text-xs transition-colors focus-visible:outline focus-visible:outline-2 lg:hidden"
                   aria-label="View brand bio"
                   title={brandDescription}
                 >
