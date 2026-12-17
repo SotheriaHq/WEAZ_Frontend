@@ -17,7 +17,7 @@ const AccountReactivationRequestPage: React.FC = () => {
         email: email.trim(),
         reason: reason.trim(),
       });
-      toast.success('Reactivation request submitted');
+      toast.success('If your request can be reviewed, we’ll follow up by email.');
       setReason('');
     } catch (err: any) {
       toast.error(
@@ -34,8 +34,9 @@ const AccountReactivationRequestPage: React.FC = () => {
         <div className="space-y-2">
           <h1 className="text-2xl font-bold">🧾 Account Reactivation Request</h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            If your account is suspended or deactivated, submit a leniency request for admin review.
+            If repeated sign-in attempts were the issue, try resetting your password first. For other account access issues, request staff review.
           </p>
+          <Link to="/forgot-password" className="text-sm font-medium underline">Reset password</Link>
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4">

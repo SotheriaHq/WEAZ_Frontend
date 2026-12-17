@@ -158,11 +158,6 @@ const LoginPage = () => {
   const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showReactivationLink, setShowReactivationLink] = useState(false);
-  const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
-  const [lockoutSecondsLeft, setLockoutSecondsLeft] = useState(0);
-  const [attemptsWarning, setAttemptsWarning] = useState('');
-  const [showLockoutResetHint, setShowLockoutResetHint] = useState(false);
   const [rememberMe, setRememberMe] = useState<boolean>(rememberedState.remember);
   const [emailSuggestions, setEmailSuggestions] = useState<string[]>(rememberedState.emails);
   const [showEmailSuggestions, setShowEmailSuggestions] = useState(false);
@@ -215,22 +210,6 @@ const LoginPage = () => {
   }, [resendCooldownUntil]);
 
   useEffect(() => {
-    if (lockoutUntil === null) return;
-    const tick = () => {
-      const remaining = Math.ceil((lockoutUntil - Date.now()) / 1000);
-      if (remaining <= 0) {
-        setLockoutUntil(null);
-        setLockoutSecondsLeft(0);
-        return;
-      }
-      setLockoutSecondsLeft(remaining);
-    };
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [lockoutUntil]);
-
-  useEffect(() => {
     if (typeof window === 'undefined') return;
 
     if (!rememberMe) {
@@ -265,7 +244,6 @@ const LoginPage = () => {
     formState: { errors },
     reset,
     setError,
-    clearErrors,
     setValue,
     watch,
   } = useForm<LoginFormValues>({
@@ -297,9 +275,6 @@ const LoginPage = () => {
     setPasswordSetupToken('');
     setSetupPassword('');
     setSetupConfirmPassword('');
-    setShowReactivationLink(false);
-    setAttemptsWarning('');
-    setShowLockoutResetHint(false);
   };
 
   const filteredSuggestions = useMemo(() => {
@@ -368,11 +343,6 @@ const LoginPage = () => {
     dispatch(setUser(user));
     dispatch(addLocalNotification({ message: 'Signed in successfully.' }));
     toast.success('Login successful!');
-    setShowReactivationLink(false);
-    setLockoutUntil(null);
-    setLockoutSecondsLeft(0);
-    setAttemptsWarning('');
-    setShowLockoutResetHint(false);
 
     const redirectPath =
       user.role === 'SuperAdmin' || user.role === 'Admin'
@@ -396,7 +366,6 @@ const LoginPage = () => {
     }
 
     setFlowError('');
-    setShowReactivationLink(false);
     setLoginOptionsLoading(true);
     try {
       const options = await AuthApi.getLoginOptions({ email: normalizedEmail });
@@ -699,57 +668,16 @@ const LoginPage = () => {
       completeLogin(payload, normalizedEmail);
     } catch (error: unknown) {
       if (isAxiosError(error)) {
-        const structuredData = error.response?.data as Record<string, unknown> | undefined;
-        const structuredErrors =
-          structuredData &&
-          typeof structuredData.errors === 'object' &&
-          structuredData.errors !== null &&
-          !Array.isArray(structuredData.errors)
-            ? (structuredData.errors as Record<string, unknown>)
-            : undefined;
-        const structuredCode =
-          typeof structuredErrors?.code === 'string' ? structuredErrors.code : undefined;
-        const structuredAttemptsRemaining =
-          typeof structuredErrors?.attemptsRemaining === 'number'
-            ? structuredErrors.attemptsRemaining
-            : null;
-
-        if (structuredAttemptsRemaining !== null && structuredAttemptsRemaining <= 5) {
-          setAttemptsWarning(
-            structuredAttemptsRemaining <= 1
-              ? 'Final warning: one more failed attempt will suspend this account.'
-              : `${structuredAttemptsRemaining} attempts remaining before this account is suspended.`,
-          );
-        }
-
-        if (structuredCode === 'LOGIN_TEMPORARILY_LOCKED') {
-          const rawRetryAfter = Number(structuredErrors?.retryAfterSeconds ?? 60);
-          const seconds =
-            Number.isFinite(rawRetryAfter) && rawRetryAfter > 0
-              ? Math.ceil(rawRetryAfter)
-              : 60;
-          setLockoutUntil(Date.now() + seconds * 1000);
-          setLockoutSecondsLeft(seconds);
-          clearErrors('password');
-          setAttemptsWarning('');
+        const status = error.response?.status;
+        const responseMessage = getFriendlyErrorMessage(error, 'Login failed. Please try again.');
+        const isForceResetRequired =
+          responseMessage.toLowerCase().includes('password reset required for this admin account before login');
+        if (!isForceResetRequired && (status === 401 || status === 403 || status === 423)) {
+          const message = 'Invalid credentials';
+          setError('password', { type: 'server', message });
+          toast.error(message);
           setValue('password', '', { shouldDirty: false });
           setShowPassword(false);
-          setIsLoading(false);
-          return;
-        }
-
-        if (structuredCode === 'ACCOUNT_SUSPENDED_LOGIN_LOCKOUT') {
-          const msg =
-            (typeof structuredData?.message === 'string' && structuredData.message) ||
-            'This account has been suspended after too many failed sign-in attempts.';
-          setError('password', { type: 'server', message: msg });
-          toast.error(msg);
-          setShowReactivationLink(true);
-          setShowLockoutResetHint(true);
-          setAttemptsWarning('');
-          setValue('password', '', { shouldDirty: false });
-          setShowPassword(false);
-          setIsLoading(false);
           return;
         }
 
@@ -767,16 +695,6 @@ const LoginPage = () => {
         }
 
         const responseData = error.response?.data as Record<string, unknown> | undefined;
-        const responseMessage = getFriendlyErrorMessage(error, 'Login failed. Please try again.');
-
-        const normalizedMessage = responseMessage.toLowerCase();
-        const isForceResetRequired =
-          normalizedMessage.includes('password reset required for this admin account before login');
-        const accountBlocked =
-          normalizedMessage.includes('suspended') ||
-          normalizedMessage.includes('deactivated');
-        setShowReactivationLink(accountBlocked);
-
         if (isForceResetRequired) {
           setShowForceResetModal(true);
           setForceResetEmail(normalizedEmail);
@@ -986,13 +904,6 @@ const LoginPage = () => {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center ml-1">
                     <label htmlFor="login-password" className="text-xs font-medium auth-label uppercase tracking-wider">Password</label>
-                    <Link
-                      to="/forgot-password"
-                      tabIndex={-1}
-                      className="text-xs text-[var(--brand-primary)] hover:text-[var(--brand-primary-strong)] transition-colors"
-                    >
-                      Forgot password?
-                    </Link>
                   </div>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -1264,42 +1175,9 @@ const LoginPage = () => {
                   </button>
                 ) : loginStep === 'password' ? (
                   <>
-                    {attemptsWarning && lockoutSecondsLeft <= 0 && (
-                      <div className="auth-notice rounded-xl p-3 text-xs">
-                        ⚠️ {attemptsWarning}{' '}
-                        <Link
-                          to="/forgot-password"
-                          className="auth-warn-strong auth-hover-strong font-medium underline"
-                        >
-                          Forgot your password?
-                        </Link>
-                      </div>
-                    )}
-                    {lockoutSecondsLeft > 0 && (
-                      <p
-                        className="auth-notice-plain text-xs"
-                        role="status"
-                        aria-live="polite"
-                      >
-                        🔒 Sign-in is paused after repeated failed attempts. You can
-                        try again in{' '}
-                        <span className="auth-warn-strong font-semibold tabular-nums">
-                          {Math.floor(lockoutSecondsLeft / 60)}:
-                          {String(lockoutSecondsLeft % 60).padStart(2, '0')}
-                        </span>
-                        , or{' '}
-                        <Link
-                          to="/forgot-password"
-                          className="auth-warn-text auth-hover-strong font-medium underline"
-                        >
-                          reset your password
-                        </Link>{' '}
-                        now.
-                      </p>
-                    )}
                     <button
                       type="submit"
-                      disabled={isLoading || lockoutSecondsLeft > 0}
+                      disabled={isLoading}
                       className="auth-btn-primary w-full py-3.5 rounded-xl text-sm font-medium tracking-wide disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isLoading ? (
@@ -1307,8 +1185,6 @@ const LoginPage = () => {
                           <MuseLoader size={16} />
                           Signing In...
                         </span>
-                      ) : lockoutSecondsLeft > 0 ? (
-                        `Try again in ${Math.floor(lockoutSecondsLeft / 60)}:${String(lockoutSecondsLeft % 60).padStart(2, '0')}`
                       ) : (
                         'Sign In'
                       )}
@@ -1352,34 +1228,14 @@ const LoginPage = () => {
                   )}
               </form>
 
-              {showReactivationLink && (
-                <div className="auth-notice mt-4 rounded-xl p-3">
-                  <p className="auth-warn-text text-xs">
-                    Account access is currently restricted. You can submit a leniency/reactivation request.
-                  </p>
-                  {showLockoutResetHint && (
-                    <p className="auth-warn-text mt-2 text-xs">
-                      Fastest fix:{' '}
-                      <Link
-                        to="/forgot-password"
-                        className="auth-warn-strong auth-hover-strong font-medium underline"
-                      >
-                        reset your password
-                      </Link>{' '}
-                      — completing a reset from your email restores access
-                      immediately.
-                    </p>
-                  )}
-                  <Link
-                    to={`/account-reactivation?email=${encodeURIComponent(
-                      (watchEmail ?? '').trim(),
-                    )}`}
-                    className="auth-warn-strong auth-hover-strong mt-2 inline-block text-xs font-medium underline"
-                  >
-                    Submit reactivation request
-                  </Link>
-                </div>
-              )}
+              <nav aria-label="Account recovery" className="mt-4 flex flex-wrap justify-center gap-4 text-xs">
+                <Link to="/forgot-password" className="auth-quiet-btn font-medium underline">
+                  Forgot password?
+                </Link>
+                <Link to="/account-reactivation" className="auth-quiet-btn font-medium underline">
+                  Need help with account access?
+                </Link>
+              </nav>
 
               {/* Divider */}
               <div className="relative my-8">
