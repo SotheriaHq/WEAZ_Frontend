@@ -1,3 +1,4 @@
+import { toMonochromePaint } from './monochromePaint';
 import React, { useId, useMemo, useSyncExternalStore } from 'react';
 import {
   resolveIconColor,
@@ -12,6 +13,8 @@ import { ARU_SHARED_GRADIENTS } from './sharedGradients';
 export interface AruIconBaseProps {
   size?: number;
   active?: boolean;
+  /** Opt-in neutral paint for an inactive store-status seal. */
+  monochrome?: boolean;
   theme?: IconThemeMode;
   label?: string;
   className?: string;
@@ -63,6 +66,7 @@ function renderWebPrimitive(
   idx: number,
   mode: IconThemeMode,
   active: boolean,
+  monochrome: boolean,
   gradientIdMap: Readonly<Record<string, string>> | undefined,
   clipIdMap: Readonly<Record<string, string>> | undefined,
 ): React.ReactNode {
@@ -71,15 +75,17 @@ function renderWebPrimitive(
     return (
       <g key={idx} transform={p.transform} clipPath={clipUrl} opacity={p.opacity}>
         {p.children.map((child, childIdx) =>
-          renderWebPrimitive(child, childIdx, mode, active, gradientIdMap, clipIdMap),
+          renderWebPrimitive(child, childIdx, mode, active, monochrome, gradientIdMap, clipIdMap),
         )}
       </g>
     );
   }
 
-  const fill = resolveIconColor(p.fill, mode, active, gradientIdMap);
+  const resolvedFill = resolveIconColor(p.fill, mode, active, gradientIdMap);
+  const fill = monochrome ? toMonochromePaint(resolvedFill) : resolvedFill;
   const fillOpacity = resolveIconOpacity(p.fillOpacity, mode, active);
-  const stroke = resolveIconColor(p.stroke, mode, active, gradientIdMap);
+  const resolvedStroke = resolveIconColor(p.stroke, mode, active, gradientIdMap);
+  const stroke = monochrome ? toMonochromePaint(resolvedStroke) : resolvedStroke;
   const common = {
     fill: fill ?? 'none',
     fillOpacity,
@@ -113,6 +119,7 @@ export const AruIconGlyph: React.FC<AruIconGlyphProps> = React.memo(function Aru
   def,
   size = 22,
   active = false,
+  monochrome = false,
   theme,
   label,
   className,
@@ -172,7 +179,7 @@ export const AruIconGlyph: React.FC<AruIconGlyphProps> = React.memo(function Aru
                   <stop
                     key={`${gradKey}-${idx}`}
                     offset={stop.offset}
-                    stopColor={resolveIconColor(stop.color, resolvedMode, active)}
+                    stopColor={monochrome ? toMonochromePaint(resolveIconColor(stop.color, resolvedMode, active)) : resolveIconColor(stop.color, resolvedMode, active)}
                   />
                 ))}
               </linearGradient>
@@ -184,7 +191,7 @@ export const AruIconGlyph: React.FC<AruIconGlyphProps> = React.memo(function Aru
             return (
               <clipPath key={cp.key} id={id}>
                 {cp.primitives.map((child, childIdx) =>
-                  renderWebPrimitive(child, childIdx, resolvedMode, active, gradientIdMap, clipIdMap),
+                  renderWebPrimitive(child, childIdx, resolvedMode, active, monochrome, gradientIdMap, clipIdMap),
                 )}
               </clipPath>
             );
@@ -193,7 +200,7 @@ export const AruIconGlyph: React.FC<AruIconGlyphProps> = React.memo(function Aru
       ) : null}
 
       {def.primitives.map((p, idx) =>
-        renderWebPrimitive(p, idx, resolvedMode, active, gradientIdMap, clipIdMap),
+        renderWebPrimitive(p, idx, resolvedMode, active, monochrome, gradientIdMap, clipIdMap),
       )}
     </svg>
   );
