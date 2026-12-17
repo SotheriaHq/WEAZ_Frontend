@@ -3,6 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { apiClient, getApiSessionScope } from '@/api/httpClient';
 import { env } from '@/config/env';
+import {
+  attemptAutomaticVerificationAppSignIn,
+  verificationAppSignInUrl,
+} from '@/auth/verificationAppHandoff';
 import type { AuthProfileResponse, AuthUserDto } from '@/types/auth';
 import { unwrapApiResponse } from '@/types/auth';
 import { setUser } from '@/features/userSlice';
@@ -15,7 +19,11 @@ const secondaryClass = 'text-sm font-semibold text-[var(--brand-primary)] underl
 const safeOrigin = 'https://same-origin.invalid';
 
 const sanitizeNextPath = (path: string): string => {
-  if (!path.startsWith('/') || /[\\\u0000-\u001f\u007f]/u.test(path)) return '/';
+  const hasControlCharacter = [...path].some((character) => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+  if (!path.startsWith('/') || path.includes('\\') || hasControlCharacter) return '/';
   try {
     const url = new URL(path, safeOrigin);
     if (url.origin !== safeOrigin) return '/';
@@ -54,9 +62,17 @@ const VerifyEmailConfirmation: React.FC = () => {
   const [status, setStatus] = useState<VerifyStatus>(token ? 'ready' : pending ? 'pending' : 'invalid');
   const submitting = useRef(false);
   const webDestination = userId ? '/profile' : '/login';
-  const nativeDestination = /android/i.test(window.navigator.userAgent)
-    ? `intent://login#Intent;scheme=arumobile;package=com.wiez.wiez;S.browser_fallback_url=${encodeURIComponent(new URL(webDestination, window.location.origin).href)};end`
-    : 'arumobile://login';
+  const nativeDestination = verificationAppSignInUrl(
+    window.navigator.userAgent,
+    new URL(webDestination, window.location.origin).href,
+  );
+  const automaticLaunchAttempted = useRef(false);
+
+  useEffect(() => {
+    if (status !== 'success' || automaticLaunchAttempted.current) return;
+    automaticLaunchAttempted.current = true;
+    attemptAutomaticVerificationAppSignIn();
+  }, [status]);
 
   // Capture the fragment (or old query token) in memory before clearing it from
   // browser history. Opening the link, prefetching, and previews never submit.
