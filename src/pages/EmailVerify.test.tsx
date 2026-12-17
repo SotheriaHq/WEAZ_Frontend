@@ -3,13 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import EmailVerifyPage from './EmailVerify';
 
-const { profileGet, dispatch, autoOpen } = vi.hoisted(() => ({
-  profileGet: vi.fn(), dispatch: vi.fn(), autoOpen: vi.fn(),
-}));
-vi.mock('@/auth/verificationAppHandoff', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/auth/verificationAppHandoff')>(),
-  attemptAutomaticVerificationAppSignIn: autoOpen,
-}));
+const { profileGet, dispatch } = vi.hoisted(() => ({ profileGet: vi.fn(), dispatch: vi.fn() }));
 
 vi.mock('react-redux', () => ({
   useDispatch: () => dispatch,
@@ -36,6 +30,7 @@ function open(link: string) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -48,22 +43,32 @@ describe('web email confirmation', () => {
       open(link);
 
       expect(send).not.toHaveBeenCalled();
-      expect(autoOpen).not.toHaveBeenCalled();
       await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(link.split(/[?#]/)[0]));
       expect(screen.queryByRole('link', { name: 'Sign in on the ARu app' })).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: 'Verify email' }));
       await screen.findByRole('heading', { name: 'Email verified' });
-      await waitFor(() => expect(autoOpen).toHaveBeenCalledTimes(1));
+      expect(screen.queryByRole('link', { name: 'Sign in on the ARu app' })).toBeNull();
 
       expect(send).toHaveBeenCalledExactlyOnceWith('https://api.aru.invalid/auth/verify-email/confirm',
         expect.objectContaining({ method: 'POST', credentials: 'omit', body: '{"token":"synthetic"}' }));
-      expect(screen.getByRole('link', { name: 'Sign in on the ARu app' }).getAttribute('href')).toBe('arumobile://login');
       expect(screen.getByRole('link', { name: 'Continue on web' }).getAttribute('href')).toBe('/login');
       expect(profileGet).not.toHaveBeenCalled();
       expect(dispatch).not.toHaveBeenCalled();
     },
   );
+
+  it('offers a manual, tokenless Android sign-in option only after confirmation', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Android 15 Chrome');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ verified: true })));
+    open('/email/verify#token=synthetic');
+    expect(screen.queryByRole('link', { name: 'Sign in on the ARu app' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Verify email' }));
+    const app = await screen.findByRole('link', { name: 'Sign in on the ARu app' });
+    expect(app.getAttribute('href')).toMatch(/^intent:\/\/login#Intent;scheme=arumobile;/);
+    expect(app.getAttribute('href')).not.toContain('synthetic');
+    expect(screen.getByRole('link', { name: 'Continue on web' })).toBeTruthy();
+  });
 
   it('offers a safe resend path on an expired link; no success or app link', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 400 })));
@@ -72,7 +77,6 @@ describe('web email confirmation', () => {
     await screen.findByRole('heading', { name: 'Link unavailable' });
     expect(screen.getByRole('link', { name: 'Sign in to request a new link' }).getAttribute('href')).toBe('/login');
     expect(screen.queryByRole('link', { name: 'Sign in on the ARu app' })).toBeNull();
-    expect(autoOpen).not.toHaveBeenCalled();
   });
 
   it('offers retry after a temporary failure without reloading or exposing the link', async () => {
@@ -84,15 +88,13 @@ describe('web email confirmation', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Email verified' })).toBeTruthy());
     expect(send).toHaveBeenCalledTimes(2);
-    expect(autoOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('does not attempt app launch on a generic successful HTTP response', async () => {
+  it('does not claim verification on a generic successful HTTP response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ message: 'OK' })));
     open('/email/verify#token=synthetic');
     fireEvent.click(screen.getByRole('button', { name: 'Verify email' }));
     await screen.findByRole('button', { name: 'Try again' });
-    expect(autoOpen).not.toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: 'Sign in on the ARu app' })).toBeNull();
   });
 
