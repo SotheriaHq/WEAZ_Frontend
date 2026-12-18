@@ -362,7 +362,7 @@ const MyOrders: React.FC = () => {
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">Custom order queue</p>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Open your made-to-measure workspaces, check messages, and follow delivery without leaving this page.</p>
               </div>
-              <button type="button" onClick={() => navigate('/custom-orders/new')} className="rounded-full bg-gray-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-gray-900">
+              <button type="button" onClick={() => navigate('/custom-orders/new')} className="rounded-full px-4 py-2 text-sm font-semibold wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand">
                 Start custom order
               </button>
             </div>
