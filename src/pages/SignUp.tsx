@@ -250,6 +250,7 @@ const SignUpPage = () => {
           ...(data.userType === 'BRAND' && data.brandFullName ? { brandFullName: data.brandFullName.trim() } : {}),
           legalAcceptances,
         },
+        { headers: { Accept: 'application/json, application/vnd.aru.signup-outcome-v1+json;q=0.9' } },
       );
       await completeSignup(unwrapApiResponse(signupRes.data));
     } catch (error: unknown) {
