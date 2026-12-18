@@ -4,6 +4,7 @@ import type { FC, ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
+import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import { toast } from 'sonner';
 import { adminBrandsApi } from '@/api/AdminApi';
@@ -171,6 +172,8 @@ export default function AdminBrandVerificationReviewPage() {
   const { id = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { isSuperAdmin, hasPermission } = useAdminPermissions();
+  const canReadVisits = isSuperAdmin || hasPermission('VERIFICATION_PHYSICAL_READ');
   const [details, setDetails] = useState<AdminVerificationDetails | null>(null);
   const [reasons, setReasons] = useState<VerificationReason[]>([]);
   const [selectedReasonCodes, setSelectedReasonCodes] = useState<string[]>([]);
@@ -454,14 +457,22 @@ export default function AdminBrandVerificationReviewPage() {
     }
     try {
       setSaving(true);
-      await adminBrandsApi.reviewVerification(id, {
+      const response = await adminBrandsApi.reviewVerification(id, {
         decision,
         rejectionReasons: decision === 'REJECTED' ? selectedReasons : undefined,
         expectedUpdatedAt: details?.updatedAt,
       });
-      toast.success(
-        decision === 'APPROVED' ? 'Verification approved' : 'Verification rejected',
-      );
+      const result = unwrapApiResponse<{ verificationStatus?: string }>(response.data);
+      if (decision === 'APPROVED') {
+        const visitPending = result?.verificationStatus === 'PHYSICAL_PENDING';
+        toast.success(visitPending
+          ? 'Documents approved. The verification visit or video call is next.'
+          : 'Documents approved.', visitPending && canReadVisits ? {
+          action: { label: 'Open verification visits', onClick: () => navigate('/admin/verification/visits') },
+        } : undefined);
+      } else {
+        toast.success('Verification rejected');
+      }
       navigate(returnTo, { replace: true, state: { verificationActionCompleted: true } });
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Unable to submit review decision');
@@ -1029,7 +1040,7 @@ export default function AdminBrandVerificationReviewPage() {
                 onClick={() => void handleReview('APPROVED')}
                 disabled={saving || !assignment.canDecide}
               >
-                Approve
+                Approve documents
               </Button>
             </div>
 
