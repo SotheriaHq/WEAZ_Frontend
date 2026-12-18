@@ -343,9 +343,11 @@ const LoginPage = () => {
       const data = isAxiosError(error)
         ? (error.response?.data as Record<string, unknown> | undefined)
         : undefined;
-      if (data?.code === 'GOOGLE_NO_ACCOUNT') {
-        toast.info("No account found for that Google sign-in — let's get you signed up.");
-        navigate('/signup');
+      const code = data?.code ?? (data?.errors as { code?: string } | undefined)?.code;
+      if (code === 'GOOGLE_LINK_REQUIRED' || code === 'GOOGLE_NO_ACCOUNT') {
+        setFlowError(typeof data?.message === 'string'
+          ? data.message
+          : 'Google sign-in is not connected. Sign in with your existing method or choose Sign up.');
         return;
       }
       toast.error(getAuthFlowErrorMessage(error, 'Google sign-in could not be completed.'));
