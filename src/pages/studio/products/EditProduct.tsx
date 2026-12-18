@@ -130,7 +130,7 @@ import {
   validateProductForPublish,
   type ProductPublishField,
 } from "./productPublishValidation";
-import { hasDuplicateProductVariants, normalizeProductVariantSize, PRODUCT_VARIANT_SIZE_LABELS, PRODUCT_VARIANT_SIZE_OPTIONS } from "./productVariantSize";
+import { hasDuplicateProductVariants, normalizeProductVariantSize, PRODUCT_VARIANT_SIZE_LABELS } from "./productVariantSize";
 
 const RENDERABLE_MEDIA_SLOTS: MediaViewSlot[] = MEDIA_VIEW_SLOT_OPTIONS.slice(
   0,
