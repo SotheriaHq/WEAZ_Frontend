@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -158,6 +159,66 @@ describe('LoginPage Google progressive auth', () => {
         return Promise.resolve(() => {});
       },
     );
+  });
+
+  it('purges both remembered email records immediately when opted out', async () => {
+    localStorage.setItem('wiez-remembered-login', JSON.stringify({ remember: true, email: 'ada@example.com' }));
+    localStorage.setItem('wiez-remembered-emails', JSON.stringify(['ada@example.com', 'other@example.com']));
+    getLoginOptions.mockResolvedValueOnce({ requestId: 'current', methods: { password: true } });
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    const control = await screen.findByRole('checkbox', { name: /remember me/i });
+    await userEvent.setup().click(control);
+    expect(localStorage.getItem('wiez-remembered-login')).toBeNull();
+    expect(localStorage.getItem('wiez-remembered-emails')).toBeNull();
+  });
+
+  it('lets keyboard users reach and select a remembered email', async () => {
+    localStorage.setItem('wiez-remembered-login', JSON.stringify({ remember: true, email: 'ada@example.com' }));
+    localStorage.setItem('wiez-remembered-emails', JSON.stringify(['other@example.com']));
+    renderLogin();
+    const keyboard = userEvent.setup();
+    const input = screen.getByLabelText(/email address/i);
+    await keyboard.clear(input);
+    await keyboard.tab();
+    const suggestion = screen.getByRole('button', { name: 'ada@example.com' });
+    expect(suggestion).toHaveFocus();
+    await keyboard.keyboard('{Enter}');
+    expect(input).toHaveValue('ada@example.com');
+    expect(input).toHaveFocus();
+  });
+
+  it('ignores the old login-options response after the email is edited', async () => {
+    let resolveOptions!: (options: unknown) => void;
+    getLoginOptions.mockImplementationOnce(() => new Promise(resolve => { resolveOptions = resolve; }));
+    renderLogin();
+    const input = screen.getByLabelText(/email address/i);
+    fireEvent.change(input, { target: { value: 'ada@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    await waitFor(() => expect(getLoginOptions).toHaveBeenCalledOnce());
+    fireEvent.change(input, { target: { value: 'grace@example.com' } });
+    await act(async () => resolveOptions({ requestId: 'old', methods: { password: true } }));
+    expect(input).toHaveValue('grace@example.com');
+    expect(screen.queryByLabelText(/^password$/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^continue$/i })).toBeEnabled();
+  });
+
+  it('still signs in when remembering the email cannot write to storage', async () => {
+    localStorage.setItem('wiez-remembered-login', JSON.stringify({ remember: true, email: 'ada@example.com' }));
+    googleAuth.mockResolvedValueOnce({
+      accessToken: 'access-token',
+      user: { id: 'user-1', email: 'ada@example.com', role: 'User', type: 'REGULAR' },
+    });
+    renderLogin();
+    await waitFor(() => expect(mountGoogleSignInButton).toHaveBeenCalled());
+    const brokenStorage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage disabled'); });
+    try {
+      await act(async () => googleMountState.onToken?.('google-id-token'));
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Login successful!'));
+      expect(persistAccessToken).toHaveBeenCalledWith('access-token');
+    } finally {
+      brokenStorage.mockRestore();
+    }
   });
 
   it('starts with email first and does not render the password field initially', () => {
