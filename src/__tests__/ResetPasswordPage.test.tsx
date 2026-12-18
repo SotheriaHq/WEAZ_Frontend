@@ -37,6 +37,20 @@ describe('ResetPasswordPage', () => {
     );
   });
 
+  it('offers a new link after the server rejects an expired token', async () => {
+    confirmPasswordReset.mockRejectedValueOnce({ response: { data: { message: 'Reset link expired' } } });
+    const { container } = render(
+      <MemoryRouter initialEntries={['/reset-password?token=expired-fixture']}>
+        <ResetPasswordPage />
+      </MemoryRouter>,
+    );
+    for (const input of container.querySelectorAll('input[type="password"]')) {
+      fireEvent.change(input, { target: { value: 'very-long-password-12345' } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
+    expect(await screen.findByRole('link', { name: /request new link/i })).toHaveAttribute('href', '/forgot-password');
+  });
+
   it('submits the trimmed query token and removes it from browser history after success', async () => {
     const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
 

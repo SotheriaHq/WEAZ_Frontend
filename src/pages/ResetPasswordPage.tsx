@@ -245,7 +245,12 @@ const ResetPasswordPage: React.FC = () => {
                   {/* Error */}
                   {error && (
                     <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3">
-                      <p className="text-xs auth-error-text">{error}</p>
+                      <p className="text-xs auth-error-text" role="alert">{error}</p>
+                      {/expired|invalid|used|no longer/i.test(error) && (
+                        <Link to="/forgot-password" className="auth-quiet-btn mt-2 inline-block text-xs font-medium underline">
+                          Request new link
+                        </Link>
+                      )}
                     </div>
                   )}
 
