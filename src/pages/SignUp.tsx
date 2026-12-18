@@ -29,7 +29,7 @@ import {
 import { AppleLogoIcon } from '@/components/auth/SocialAuthIcons';
 import { PRODUCT_NAME } from '@/brand/identity';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
-import { getPersonNameError, type PersonNameLabel } from '@/lib/personName';
+import { signupPersonNameField } from '@/lib/signupPersonName';
 import { PASSWORD_POLICY_MIN_LENGTH, getPasswordPolicyErrorMessage } from '@/lib/passwordPolicy';
 
 const CONFETTI_STORAGE_KEY = 'wiez-signup-confetti';
@@ -87,18 +87,9 @@ const celebrateSignupOnce = async (userId: string | undefined | null) => {
   markCelebratedSignup(userId);
 };
 
-const personNameField = (label: PersonNameLabel) =>
-  z
-    .string()
-    .trim()
-    .superRefine((value, context) => {
-      const message = getPersonNameError(label, value);
-      if (message) context.addIssue({ code: 'custom', message });
-    });
-
 const signupSchema = z.object({
-  firstName: personNameField('First name'),
-  lastName: personNameField('Last name'),
+  firstName: signupPersonNameField('First name'),
+  lastName: signupPersonNameField('Last name'),
   brandFullName: z
     .string()
     .trim()
@@ -242,8 +233,8 @@ const SignUpPage = () => {
       const signupRes = await apiClient.post<ApiSuccessPayload<AuthTokensResponse>>(
         '/auth/signup',
         {
-          firstName: data.firstName.trim(),
-          lastName: data.lastName.trim(),
+          firstName: data.firstName,
+          lastName: data.lastName,
           email: normalizedEmail,
           password: data.password,
           type: data.userType,
