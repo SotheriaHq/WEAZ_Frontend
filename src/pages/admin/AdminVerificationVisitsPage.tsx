@@ -40,7 +40,7 @@ import {
 
 const BTN =
   'inline-flex h-9 min-w-[92px] items-center justify-center rounded-lg px-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60';
-const BTN_PRIMARY = `${BTN} bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900`;
+const BTN_PRIMARY = `${BTN} bg-[color:var(--wiez-action-brand)] text-white hover:bg-[color:var(--wiez-action-brand-hover)]`;
 const BTN_QUIET = `${BTN} bg-black/[0.05] text-slate-700 hover:bg-black/[0.08] dark:bg-white/10 dark:text-slate-200`;
 const BTN_OK = `${BTN} bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300`;
 const BTN_NO = `${BTN} bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-300`;
@@ -318,6 +318,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const [meetingUrlDraft, setMeetingUrlDraft] = useState<string | null>(null);
   const [offerAttempted, setOfferAttempted] = useState(false);
   const [withdrawNote, setWithdrawNote] = useState('');
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
 
   useEffect(() => {
     setOfferModeChoice(null);
@@ -326,6 +327,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
     setProposeNote('');
     setOfferAttempted(false);
     setWithdrawNote('');
+    setRescheduleOpen(false);
   }, [selectedId]);
 
   const offerMode: PhysicalVerificationMode = detail?.videoCallAllowed
@@ -361,20 +363,17 @@ const AdminVerificationVisitsPage: React.FC = () => {
   ];
   const offerReady = offerBlockers.length === 0;
 
-  const [proofFile, setProofFile] = useState<File | null>(null);
-  const [proofInputKey, setProofInputKey] = useState(0);
-  const proofProblem = proofFileProblem(proofFile);
   const [proofKind, setProofKind] = useState<PhysicalVerificationProofKind>('WORKSPACE');
-  const [proofCaption, setProofCaption] = useState('');
+  const [proofSlots, setProofSlots] = useState<Record<string, { file: File; caption: string; error?: string; uploadedKey?: string }>>({});
+  const [busyProofSlot, setBusyProofSlot] = useState<string | null>(null);
+  const proofSlotKey = (index: number) => `${selectedId}:${proofKind}:${index}`;
 
   const [failureReason, setFailureReason] = useState('');
   const [decisionNotes, setDecisionNotes] = useState('');
 
   useEffect(() => {
-    setProofFile(null);
-    setProofInputKey(value => value + 1);
+    setProofSlots({});
     setProofKind('WORKSPACE');
-    setProofCaption('');
     setFailureReason('');
     setDecisionNotes('');
   }, [selectedId]);
@@ -397,6 +396,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
       setProposeNote('');
       setMeetingUrlDraft(null);
       setOfferAttempted(false);
+      setRescheduleOpen(false);
     }, isVideoOffer ? 'Call times and link sent to the brand.' : 'Visit times sent to the brand.');
   };
 
@@ -632,10 +632,20 @@ const AdminVerificationVisitsPage: React.FC = () => {
                 </div>
               ) : null}
 
-              {detail.assignedAgentId && OFFERABLE.includes(detail.status) ? (
+              {detail.status === 'SCHEDULE_CONFIRMED' && detail.assignedAgentId ? (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <button type="button" className={BTN_QUIET} disabled={busy} aria-expanded={rescheduleOpen} aria-controls="verification-reschedule" onClick={() => setRescheduleOpen((open) => !open)}>
+                    {rescheduleOpen ? 'Hide reschedule options' : 'Reschedule'}
+                  </button>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">The current booking stays in place until you send replacement times.</span>
+                </div>
+              ) : null}
+
+              {detail.assignedAgentId && OFFERABLE.includes(detail.status) && (detail.status !== 'SCHEDULE_CONFIRMED' || rescheduleOpen) ? (
                 <form
                   className="mt-6"
                   noValidate
+                  id="verification-reschedule"
                   aria-labelledby="offer-times"
                   onSubmit={(event) => {
                     event.preventDefault();
@@ -856,25 +866,9 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     </ul>
                   ) : null}
 
-                  <div className="mt-3 grid gap-x-3 sm:grid-cols-[minmax(0,1fr)_200px]">
-                    <Input
-                      key={proofInputKey}
-                      type="file"
-                      label="Evidence file"
-                      required
-                      inputSize="sm"
-                      accept={PROOF_FILE_ACCEPT}
-                      disabled={busy}
-                      error={proofProblem ?? undefined}
-                      helperText={
-                        proofProblem
-                          ? undefined
-                          : 'A photo or screenshot from the visit, or a PDF. JPG, PNG, WebP or PDF, up to 10 MB.'
-                      }
-                      onChange={(event) => setProofFile(event.target.files?.[0] ?? null)}
-                    />
+                  <div className="mt-3 max-w-xs">
                     <UniversalSelect
-                      label="Evidence type"
+                      label="Evidence category"
                       value={proofKind}
                       onChange={(value) => setProofKind(value as PhysicalVerificationProofKind)}
                       options={PROOF_KIND_OPTIONS}
@@ -883,46 +877,86 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       size="sm"
                     />
                   </div>
-                  <div className="mt-1 flex flex-wrap items-start gap-2">
-                    <Input
-                      className="min-w-[220px] flex-1"
-                      label="Caption"
-                      inputSize="sm"
-                      value={proofCaption}
-                      disabled={busy}
-                      placeholder="Optional"
-                      onChange={(event) => setProofCaption(event.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className={`${BTN_QUIET} sm:mt-6`}
-                      disabled={busy || !proofFile || Boolean(proofProblem)}
-                      onClick={() => {
-                        if (!proofFile || proofProblem) return;
-                        const file = proofFile;
-                        void run(async () => {
-                          const uploaded = await physicalVerificationApi.uploadProofFile(
-                            detail.id,
-                            file,
-                          );
-                          await physicalVerificationApi.addProof(detail.id, {
-                            fileKey: uploaded.s3Key,
-                            kind: proofKind,
-                            caption: proofCaption.trim() || undefined,
-                          });
-                          setProofFile(null);
-                          setProofInputKey((value) => value + 1);
-                          setProofCaption('');
-                        }, 'Evidence attached.');
-                      }}
-                    >
-                      Attach
-                    </button>
-                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Attach at least {detail.minProofsForDecision} pieces total across categories. JPG, PNG, WebP or PDF, up to 10 MB each.
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {[0, 1, 2].map((index) => {
+                      const key = proofSlotKey(index);
+                      const slot = proofSlots[key];
+                      const problem = proofFileProblem(slot?.file ?? null);
+                      return (
+                        <li key={key} className={`${INSET} p-2`}>
+                          <div className="flex flex-wrap items-end gap-2">
+                            <Input
+                              key={slot ? 'selected' : 'empty'}
+                              className="min-w-0 flex-1"
+                              type="file"
+                              label={`Evidence file ${index + 1}`}
+                              inputSize="sm"
+                              accept={PROOF_FILE_ACCEPT}
+                              multiple={index === 0}
+                              disabled={busy}
+                              error={problem ?? undefined}
+                              onChange={(event) => {
+                                const files = Array.from(event.target.files ?? []).slice(0, 3 - index);
+                                setProofSlots((previous) => {
+                                  const next = { ...previous };
+                                  if (!files.length) delete next[key];
+                                  files.forEach((file, offset) => { next[proofSlotKey(index + offset)] = { file, caption: '' }; });
+                                  return next;
+                                });
+                                event.target.value = '';
+                              }}
+                            />
+                            <button type="button" className={BTN_QUIET} disabled={busy || !slot || Boolean(problem)} onClick={() => {
+                              if (!slot || problem) return;
+                              const visitId = detail.id;
+                              const kind = proofKind;
+                              setBusyProofSlot(key);
+                              void run(async () => {
+                                try {
+                                  const fileKey = slot.uploadedKey ?? (await physicalVerificationApi.uploadProofFile(visitId, slot.file)).s3Key;
+                                  setProofSlots((previous) => previous[key] === slot ? { ...previous, [key]: { ...slot, uploadedKey: fileKey, error: undefined } } : previous);
+                                  await physicalVerificationApi.addProof(visitId, { fileKey, kind, caption: slot.caption.trim() || undefined });
+                                  setProofSlots((previous) => { const next = { ...previous }; delete next[key]; return next; });
+                                } catch (error) {
+                                  setProofSlots((previous) => previous[key]?.file === slot.file ? { ...previous, [key]: { ...previous[key], error: errorMessage(error) } } : previous);
+                                  throw error;
+                                } finally {
+                                  setBusyProofSlot(null);
+                                }
+                              }, 'Evidence attached.');
+                            }}>
+                              {busyProofSlot === key ? 'Uploading…' : slot?.error ? 'Retry upload' : 'Upload evidence'}
+                            </button>
+                          </div>
+                          {slot ? (
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                              <span className="min-w-0 break-all">{slot.file.name}</span>
+                              {!problem ? <button type="button" className={BTN_QUIET} onClick={() => {
+                                const url = URL.createObjectURL(slot.file);
+                                window.open(url, '_blank', 'noopener,noreferrer');
+                                window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                              }}>Preview</button> : null}
+                              <details><summary>Optional caption</summary>
+                                <Input label="Caption" inputSize="sm" value={slot.caption} disabled={busy} onChange={(event) => {
+                                  const caption = event.target.value;
+                                  setProofSlots((previous) => previous[key] ? { ...previous, [key]: { ...previous[key], caption } } : previous);
+                                }} />
+                              </details>
+                            </div>
+                          ) : null}
+                          {slot?.error ? <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">{slot.error}</p> : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {!enoughProof ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Saved evidence: {detail.proofCount} of {detail.minProofsForDecision}. The verdict requires the minimum and a completed visit.</p> : null}
                 </div>
               ) : null}
 
-              {detail.status === 'VISIT_COMPLETED' ? (
+              {detail.status === 'VISIT_COMPLETED' && detail.proofCount > 0 ? (
                 <div className="mt-6">
                   <h3 className={FIELD_LABEL}>Verdict</h3>
                   <Textarea
