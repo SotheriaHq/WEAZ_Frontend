@@ -55,6 +55,9 @@ jobs:
         run: npm run test:session-response-isolation
       - name: Device-session modals and identity-bound actions
         run: npm run test:session-devices
+      - name: International signup name parity
+        run: npx vitest run --maxWorkers=3 src/lib/signupPersonName.test.ts
+
       - name: Session-bound realtime recovery
         run: npm run test:session-socket
 
