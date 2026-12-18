@@ -33,7 +33,6 @@ describe('ResetPasswordPage', () => {
       <MemoryRouter initialEntries={['/reset-password']}>
         <ResetPasswordPage />
         <LocationProbe />
-        <LocationProbe />
       </MemoryRouter>,
     );
 
@@ -60,8 +59,6 @@ describe('ResetPasswordPage', () => {
   });
 
   it('scrubs the address before submitting while retaining the trimmed credential in memory', async () => {
-
-
     const { container } = render(
       <MemoryRouter initialEntries={['/reset-password?token=%20reset-token%20&from=email#form']}>
         <ResetPasswordPage />
