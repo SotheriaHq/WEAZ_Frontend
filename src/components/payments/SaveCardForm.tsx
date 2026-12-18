@@ -149,7 +149,7 @@ export const SaveCardForm: React.FC<SaveCardFormProps> = ({ onSaved, onCancel })
           type="button"
           onClick={() => void submit()}
           disabled={busy || digits.length < 12}
-          className="inline-flex h-11 min-w-[120px] items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-slate-900"
+          className="inline-flex h-11 min-w-[120px] items-center justify-center rounded-xl px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand"
         >
           {busy ? 'Saving…' : 'Save card'}
         </button>

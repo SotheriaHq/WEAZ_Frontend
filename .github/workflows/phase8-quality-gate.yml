@@ -45,6 +45,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Canonical brand action contract
+        run: node --test scripts/test-promoted-brand-actions.cjs
+
       - name: Focused media and query tests
         run: npm run test:release-boot
       - name: Held subscription quote API

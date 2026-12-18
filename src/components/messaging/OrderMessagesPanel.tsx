@@ -596,7 +596,7 @@ const OrderMessagesPanel: React.FC<OrderMessagesPanelProps> = ({
             type="button"
             disabled={!canSend}
             onClick={() => void handleSend()}
-            className="rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-black"
+            className="rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-60 wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand"
           >
             {sending ? 'Sending...' : 'Send message'}
           </button>

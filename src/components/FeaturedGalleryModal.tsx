@@ -170,7 +170,7 @@ const FeaturedGalleryModal: React.FC<FeaturedGalleryModalProps> = ({ open, onClo
                       <button
                         type="button"
                         onClick={() => handleViewItem(item)}
-                        className="flex-1 rounded-lg bg-gray-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100"
+                        className="flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand"
                       >
                         👀 View {item.entityType === 'PRODUCT' ? 'Product' : 'Design'}
                       </button>
