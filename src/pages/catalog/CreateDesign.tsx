@@ -1400,6 +1400,10 @@ const CreateDesignInner: React.FC = () => {
           taskId: task.id,
           error: recoveryError instanceof Error ? recoveryError.message : String(recoveryError),
         });
+        removePublishTask(task.id, publishTaskScope);
+        setShowPublishModal(false);
+        toast.error('This browser could not save upload recovery. Your design is still in the editor. Enable browser storage and retry, or save a draft.');
+        return;
       }
 
       setShowPublishModal(false);
