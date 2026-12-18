@@ -3,20 +3,23 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { SecurityMfaApi, mfaErrorMessage, type AdminMfaRecoveryRequest, type MfaRecoveryReviewInput } from '@/api/SecurityMfaApi';
 import { mfaRecoveryLabels } from '@/auth/useMfaRecovery';
+import { getStoredAccessToken } from '@/api/httpClient';
+import { securityIdentityFromToken } from '@/auth/securityChallenge';
 import Button from '@/components/ui/Button';
 import TextField from '@/components/forms/TextField';
 import TextAreaField from '@/components/forms/TextAreaField';
 
-function ReviewRequest({ request, actorId, onDone }: { request: AdminMfaRecoveryRequest; actorId: string; onDone: () => void }) {
+const reviewerIdentity = () => securityIdentityFromToken(getStoredAccessToken(), value => atob(value));
+function ReviewRequest({ request, actorId, session, onDone, onConflict }: { request: AdminMfaRecoveryRequest; actorId: string; session: string | null; onDone: () => void; onConflict: () => void }) {
   const [decision, setDecision] = useState<MfaRecoveryReviewInput['decision']>('REQUEST_INFORMATION');
   const [reference, setReference] = useState(''), [message, setMessage] = useState('');
   const [attested, setAttested] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const alive = useRef(true), locked = useRef(false), pending = useRef<AbortController | null>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; pending.current?.abort(); }; }, []);
   const reviewed = request.reviews.some(review => review.reviewerId === actorId && review.revision === request.revision);
-  const canReview = request.status === 'PENDING_REVIEW' && !reviewed && request.userId !== actorId;
+  const canReview = Boolean(session) && request.status === 'PENDING_REVIEW' && !reviewed && request.userId !== actorId;
   const submit = async () => {
-    if (!canReview || locked.current) return;
+    if (!canReview || locked.current || reviewerIdentity() !== session) return;
     if (!reference.trim() || (decision !== 'APPROVE' && !message.trim()) || (decision === 'APPROVE' && !attested)) {
       setError('Record an evidence reference, provide any requested explanation, and confirm independent ownership verification before approval.'); return;
     }
@@ -24,8 +27,12 @@ function ReviewRequest({ request, actorId, onDone }: { request: AdminMfaRecovery
     try {
       await SecurityMfaApi.reviewRecovery(request.id, { revision: request.revision, decision, evidenceReference: reference.trim(),
         ...(decision === 'APPROVE' ? { identityVerified: true } : { message: message.trim() }) }, pending.current.signal);
-      if (alive.current) onDone();
-    } catch (failure) { if (alive.current && !pending.current.signal.aborted) setError(mfaErrorMessage(failure)); }
+      if (alive.current && reviewerIdentity() === session) onDone();
+    } catch (failure) {
+      if (!alive.current || pending.current.signal.aborted || reviewerIdentity() !== session) return;
+      if ((failure as { response?: { status?: number } } | null)?.response?.status === 409) onConflict();
+      else setError(mfaErrorMessage(failure));
+    }
     finally { locked.current = false; if (alive.current) setBusy(false); }
   };
   return <section className="space-y-4 py-6 break-words">
@@ -53,22 +60,32 @@ function ReviewRequest({ request, actorId, onDone }: { request: AdminMfaRecovery
 }
 export default function AdminMfaRecoveryPage() {
   const actorId = useSelector((state: RootState) => state.user.profile?.id ?? '');
+  const session = reviewerIdentity();
+  return <AdminRecoveryQueue key={session ?? actorId} actorId={actorId} session={session} />;
+}
+function AdminRecoveryQueue({ actorId, session }: { actorId: string; session: string | null }) {
   const [page, setPage] = useState<{ items: AdminMfaRecoveryRequest[]; nextCursor: string | null } | null>(null);
   const [cursor, setCursor] = useState<string | undefined>(), [version, setVersion] = useState(0), [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   useEffect(() => {
+    if (!session) return;
     const controller = new AbortController(); setError(''); setPage(null);
-    SecurityMfaApi.adminRecoveryQueue(cursor, controller.signal).then(result => { if (!controller.signal.aborted) setPage(result); })
+    SecurityMfaApi.adminRecoveryQueue(cursor, controller.signal).then(result => { if (!controller.signal.aborted && reviewerIdentity() === session) setPage(result); })
       .catch(failure => { if (!controller.signal.aborted) setError(mfaErrorMessage(failure)); });
     return () => controller.abort();
-  }, [cursor, version, actorId]);
+  }, [cursor, version, actorId, session]);
   return <main className="space-y-5 break-words">
-    <h1 className="text-2xl font-semibold">Verification recovery reviews</h1>
+    <h1 className="text-2xl font-semibold">Sign-in security recovery reviews</h1>
     <p>Two independent approvals are required. Existing methods stay active until a verified replacement is confirmed.</p>
     <p>Never ask for passwords, setup keys or recovery codes. Reject requests when ownership cannot be established.</p>
-    {!page && !error ? <p role="status">Loading recovery requests…</p> : null}
+    {!session ? <p role="alert">Sign in again to review recovery requests.</p> : null}
+    {notice ? <p role="status">{notice}</p> : null}
+    {session && !page && !error ? <p role="status">Loading recovery requests…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
     {page?.items.length === 0 ? <p>No open recovery requests.</p> : null}
-    {page?.items.map(request => <ReviewRequest key={`${request.id}:${request.revision}:${request.status}`} request={request} actorId={actorId} onDone={() => setVersion(value => value + 1)} />)}
+    {page?.items.map(request => <ReviewRequest key={`${request.id}:${request.revision}:${request.status}`} request={request} actorId={actorId} session={session} onDone={() => { setNotice(''); setVersion(value => value + 1); }} onConflict={() => {
+      setPage(null); setNotice('This request changed. Reloading the latest revision.'); setVersion(value => value + 1);
+    }} />)}
     <div className="flex flex-wrap gap-3">
       <Button variant="secondary" onClick={() => setVersion(value => value + 1)}>Refresh requests</Button>
       {page?.nextCursor ? <Button variant="secondary" onClick={() => setCursor(page.nextCursor!)}>More requests</Button> : null}
