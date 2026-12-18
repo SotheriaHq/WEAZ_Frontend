@@ -39,7 +39,10 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
       {mode.kind === 'replace' ? <p>Your current authenticator stays active until the replacement is confirmed.</p> : null}
       {mode.kind === 'remove' ? <p>Remove this selected method? You must keep at least one verified method. You will verify this exact change before it is applied.</p> : null}
       {mode.kind === 'regenerate' ? <p>All previous recovery codes will stop working. You will verify this exact change before new codes are created.</p> : null}
-      {!flow.status?.setup?.hasPassword ? <p>Set a password before managing verification. <Link to="/forgot-password" className="underline">Set or reset your password</Link></p> : null}
+      {!flow.status?.setup?.hasPassword ? <div>
+        <p>Set a password before managing verification. If you joined with Google and never set a password, the password-reset form cannot set your first password.</p>
+        <p>Close this dialog and sign out when you’re ready. On Sign in, enter your account email, choose <strong>Email me a sign-in code instead</strong>, then choose <strong>Create a password with email code</strong>. Set your password, sign in again, and return here to set up verification.</p>
+      </div> : null}
       {!flow.status?.setup?.emailVerified ? <>
         <p>Verify your account email before starting setup.</p>
         <Button variant="secondary" disabled={flow.busy} onClick={() => void flow.requestAccountVerification()}>Send verification link</Button>

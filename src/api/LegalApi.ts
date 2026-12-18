@@ -70,9 +70,14 @@ let cachedVersions: Promise<LegalVersionsResponse> | null = null;
 
 export async function getLegalVersions(options?: { forceRefresh?: boolean }) {
   if (!cachedVersions || options?.forceRefresh) {
-    cachedVersions = apiClient
+    const request: Promise<LegalVersionsResponse> = apiClient
       .get('/legal/versions')
-      .then((response) => unwrapData<LegalVersionsResponse>(response.data));
+      .then((response) => unwrapData<LegalVersionsResponse>(response.data))
+      .catch((error: unknown) => {
+        if (cachedVersions === request) cachedVersions = null;
+        throw error;
+      });
+    cachedVersions = request;
   }
   return cachedVersions;
 }
