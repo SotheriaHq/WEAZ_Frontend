@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 // Keep the credential in component memory only, never in history state or persistence.
@@ -11,7 +11,7 @@ export function useResetLinkToken() {
   const [token, setToken] = useState(queryToken);
   const scrub = useRef<{ from: string; target: string; cleanKey?: string } | undefined>(undefined);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (hasQueryToken) {
       if (scrub.current?.from === location.key) return;
       const clean = new URLSearchParams(location.search);

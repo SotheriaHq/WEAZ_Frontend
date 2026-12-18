@@ -66,7 +66,10 @@ describe('ResetPasswordPage', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByTestId('reset-location')).toHaveTextContent('/reset-password?from=email#form');
+    await waitFor(() => {
+      expect(screen.getByTestId('reset-location')).toHaveTextContent('/reset-password?from=email#form');
+      expect(screen.getByTestId('reset-location')).not.toHaveTextContent('token=');
+    });
     const passwordInputs = container.querySelectorAll('input[type="password"]');
     expect(passwordInputs.length).toBe(2);
 
