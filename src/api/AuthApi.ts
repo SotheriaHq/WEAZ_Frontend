@@ -93,7 +93,9 @@ const unwrapMessageResponse = (payload: unknown): MessageResponse => {
 
 export class AuthApi {
   static async googleAuth(payload: GoogleAuthPayload): Promise<AuthTokensResponse> {
-    const response = await apiClient.post<ApiSuccessPayload<AuthTokensResponse>>('/auth/google', payload);
+    const response = await apiClient.post<ApiSuccessPayload<AuthTokensResponse>>('/auth/google', payload,
+      payload.intent === 'SIGNUP' ? { headers: { Accept: 'application/json, application/vnd.aru.signup-outcome-v1+json;q=0.9' } } : undefined,
+    );
     return unwrapApiResponse<AuthTokensResponse>(response.data);
   }
 
