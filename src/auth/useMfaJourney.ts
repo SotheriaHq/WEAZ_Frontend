@@ -7,7 +7,7 @@ import { securityChallenges } from './securityChallenge';
 
 export type MfaJourneyMode = { kind: 'add' } | { kind: 'passkey' } | { kind: 'replace'; factorId: string } | { kind: 'recover'; requestId: string } |
   { kind: 'remove'; factorId: string } | { kind: 'regenerate' };
-type Step = 'loading' | 'password' | 'email' | 'authenticator' | 'passkey' | 'codes' | 'complete';
+type Step = 'loading' | 'password' | 'email' | 'authenticator' | 'passkey' | 'codes' | 'complete' | 'recovery-status';
 
 export function useMfaJourney(mode: MfaJourneyMode, isCurrent: () => boolean) {
   const current = useRef(isCurrent); current.current = isCurrent;
@@ -22,6 +22,7 @@ export function useMfaJourney(mode: MfaJourneyMode, isCurrent: () => boolean) {
   const [passkeyResponse, setPasskeyResponse] = useState<RegistrationResponseJSON | null>(null);
   const [passkeyLabel, setPasskeyLabel] = useState('My passkey');
   const passkeySupport = usePasskeySupport(status?.passkeys);
+  const [recoveryCodesUnavailable, setRecoveryCodesUnavailable] = useState(false);
   const [codes, setCodes] = useState<string[]>([]);
   const [saved, setSaved] = useState(false), [busy, setBusy] = useState(false);
   const [verificationEmailSent, setVerificationEmailSent] = useState(false);
@@ -78,6 +79,14 @@ export function useMfaJourney(mode: MfaJourneyMode, isCurrent: () => boolean) {
     if (valid() && !signal.aborted) { setPassword(''); setCode(''); setSetup(result); setStep('authenticator');
       setDeadline(started + result.expiresInSeconds * 1000); setClock(performance.now()); }
   };
+  const reconcileRecovery = async (requestId: string, signal: AbortSignal) => {
+    const { request: recovered } = await SecurityMfaApi.recoveryStatus(signal);
+    if (!valid() || signal.aborted) return;
+    if (recovered?.id === requestId && recovered.status === 'COMPLETED') {
+      setRecoveryCodesUnavailable(true); setStep('complete');
+    } else setError('Completion has not been confirmed. Close setup and refresh your recovery request before trying again.');
+  };
+  const checkRecoveryStatus = () => mode.kind === 'recover' ? run(signal => reconcileRecovery(mode.requestId, signal)) : Promise.resolve();
   const submit = () => run(async signal => {
     if (deadline && performance.now() >= deadline) { setError('This setup expired. Close it, reload your methods, and start again.'); return; }
     if (step === 'password') {
@@ -108,7 +117,15 @@ export function useMfaJourney(mode: MfaJourneyMode, isCurrent: () => boolean) {
       if (valid() && !signal.aborted) await begin(signal, confirmed.enrollmentProof);
     } else if (step === 'authenticator' && setup) {
       if (!/^\d{6}$/.test(code)) { setError('Enter the six-digit code from your authenticator app.'); return; }
-      const result = await SecurityMfaApi.confirmTotp(setup.factorId, code, signal);
+      let result: Awaited<ReturnType<typeof SecurityMfaApi.confirmTotp>>;
+      try { result = await SecurityMfaApi.confirmTotp(setup.factorId, code, signal); }
+      catch (failure) {
+        const httpStatus = (failure as { response?: { status?: number } } | null)?.response?.status;
+        if (mode.kind !== 'recover' || (httpStatus != null && httpStatus < 500 && httpStatus !== 409) || !valid() || signal.aborted) throw failure;
+        setCode(''); setSetup(null); setDeadline(null); setStep('recovery-status');
+        await reconcileRecovery(mode.requestId, signal);
+        return;
+      }
       if (valid() && !signal.aborted) { setCode(''); setSetup(null); setDeadline(null); setCodes(result.recoveryCodes);
         setStep(result.recoveryCodes.length ? 'codes' : 'complete'); }
     } else if (step === 'passkey' && passkey) {
@@ -133,7 +150,7 @@ export function useMfaJourney(mode: MfaJourneyMode, isCurrent: () => boolean) {
   });
   return { step, status, password, setPassword, code, setCode, setup, codes, saved, setSaved,
     passkeySupport, passkeyLabel, setPasskeyLabel, passkeyResponse,
-    busy, error, submit, resend, reload: load, requestAccountVerification, verificationEmailSent,
+    recoveryCodesUnavailable, checkRecoveryStatus, busy, error, submit, resend, reload: load, requestAccountVerification, verificationEmailSent,
     expired: deadline !== null && clock >= deadline,
     remainingSeconds: deadline === null ? null : Math.max(0, Math.ceil((deadline - clock) / 1000)),
   };

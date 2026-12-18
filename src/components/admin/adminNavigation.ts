@@ -88,7 +88,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/admin', emoji: '📊', iconDef: dashboardIconDef },
   { key: 'orders', label: 'Orders', path: '/admin/orders', emoji: '🧾', iconDef: ordersIconDef },
   { key: 'users', label: 'Users', path: '/admin/users', emoji: '👤', iconDef: meIconDef },
-  { key: 'mfa-recovery', label: 'Verification recovery', path: '/admin/security/mfa-recovery', emoji: '🔐' },
+  { key: 'mfa-recovery', label: 'Sign-in security recovery', path: '/admin/security/mfa-recovery', emoji: '🔐' },
   {
     key: 'content',
     label: 'Content Management',

@@ -14,8 +14,8 @@ vi.mock('@/api/SecurityMfaApi', async importOriginal => ({
 }));
 const request = (status: MfaRecoveryRequest['status']): MfaRecoveryRequest => ({ id: 'recovery-reference', status,
   revision: 1, reason: 'Lost device', message: null, approvals: status === 'APPROVED' ? 2 : 0, requiredApprovals: 2,
-  createdAt: '2026-11-02T00:00:00Z', expiresAt: '2026-11-09T00:00:00Z',
-  approvedUntil: status === 'APPROVED' ? '2026-11-03T00:00:00Z' : null, completedAt: null });
+  createdAt: '2026-11-02T00:00:00Z', expiresAt: '2099-11-09T00:00:00Z',
+  approvedUntil: status === 'APPROVED' ? '2099-11-03T00:00:00Z' : null, completedAt: null });
 const open = () => render(<MemoryRouter><MfaRecoveryPage /></MemoryRouter>);
 beforeEach(() => vi.resetAllMocks());
 
@@ -64,6 +64,12 @@ describe('account-holder recovery screens', () => {
     await waitFor(() => expect(SecurityMfaApi.updateRecovery).toHaveBeenCalledWith('recovery-reference', 'local-only-password', 'Case reference 123', expect.any(AbortSignal)));
     await waitFor(() => expect(screen.getByLabelText('Current password')).toHaveValue(''));
     expect(SecurityMfaApi.requestRecovery).not.toHaveBeenCalled();
+  });
+  it('hides the replacement action on expired approval', async () => {
+    vi.mocked(SecurityMfaApi.recoveryStatus).mockResolvedValue({ request: { ...request('APPROVED'), approvedUntil: '2020-01-01T00:00:00Z' } });
+    open();
+    expect(await screen.findByText(/recovery request or approval has expired/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set up replacement authenticator' })).not.toBeInTheDocument();
   });
   it('offers retry after an offline status request and never fabricates a submitted request', async () => {
     vi.mocked(SecurityMfaApi.recoveryStatus).mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ request: null });
