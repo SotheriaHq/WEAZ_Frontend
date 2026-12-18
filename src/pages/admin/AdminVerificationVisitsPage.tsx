@@ -319,6 +319,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const [offerAttempted, setOfferAttempted] = useState(false);
   const [withdrawNote, setWithdrawNote] = useState('');
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [cancelBookingOpen, setCancelBookingOpen] = useState(false);
 
   useEffect(() => {
     setOfferModeChoice(null);
@@ -328,6 +329,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
     setOfferAttempted(false);
     setWithdrawNote('');
     setRescheduleOpen(false);
+    setCancelBookingOpen(false);
   }, [selectedId]);
 
   const offerMode: PhysicalVerificationMode = detail?.videoCallAllowed
@@ -637,7 +639,9 @@ const AdminVerificationVisitsPage: React.FC = () => {
                   <button type="button" className={BTN_QUIET} disabled={busy} aria-expanded={rescheduleOpen} aria-controls="verification-reschedule" onClick={() => setRescheduleOpen((open) => !open)}>
                     {rescheduleOpen ? 'Hide reschedule options' : 'Reschedule'}
                   </button>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">The current booking stays in place until you send replacement times.</span>
+                  <button type="button" className={BTN_NO} disabled={busy} aria-expanded={cancelBookingOpen} aria-controls="verification-cancel-booking" onClick={() => setCancelBookingOpen((open) => !open)}>
+                    {cancelBookingOpen ? 'Hide cancellation options' : 'Cancel booking'}
+                  </button>
                 </div>
               ) : null}
 
@@ -763,11 +767,11 @@ const AdminVerificationVisitsPage: React.FC = () => {
                 </form>
               ) : null}
 
-              {detail.assignedAgentId && WITHDRAWABLE.includes(detail.status) ? (
-                <div className="mt-5 flex flex-wrap items-start gap-2">
+              {detail.assignedAgentId && WITHDRAWABLE.includes(detail.status) && (detail.status !== 'SCHEDULE_CONFIRMED' || cancelBookingOpen) ? (
+                <div id="verification-cancel-booking" className="mt-3 flex flex-wrap items-start gap-2">
                   <Input
                     className="min-w-[220px] flex-1"
-                    label="Reason for withdrawing"
+                    label={detail.status === 'SCHEDULE_CONFIRMED' ? 'Reason for cancellation' : 'Reason for withdrawing'}
                     inputSize="sm"
                     maxLength={500}
                     value={withdrawNote}
@@ -787,7 +791,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                             : 'Withdraw these times?',
                         message:
                           'The brand is told and can no longer accept them. The visit waits until you offer new times.',
-                        confirmText: 'Withdraw',
+                        confirmText: detail.status === 'SCHEDULE_CONFIRMED' ? 'Cancel booking' : 'Withdraw',
                         isDestructive: true,
                       });
                       if (!ok) return;
@@ -802,7 +806,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       setWithdrawNote('');
                     }}
                   >
-                    {detail.status === 'SCHEDULE_CONFIRMED' ? 'Cancel booking' : 'Withdraw times'}
+                    {detail.status === 'SCHEDULE_CONFIRMED' ? 'Review cancellation' : 'Withdraw times'}
                   </button>
                 </div>
               ) : null}
@@ -903,7 +907,10 @@ const AdminVerificationVisitsPage: React.FC = () => {
                                 setProofSlots((previous) => {
                                   const next = { ...previous };
                                   if (!files.length) delete next[key];
-                                  files.forEach((file, offset) => { next[proofSlotKey(index + offset)] = { file, caption: '' }; });
+                                  files.forEach((file, offset) => {
+                                    const destination = proofSlotKey(index + offset);
+                                    if (offset === 0 || !next[destination]) next[destination] = { file, caption: '' };
+                                  });
                                   return next;
                                 });
                                 event.target.value = '';
@@ -939,6 +946,11 @@ const AdminVerificationVisitsPage: React.FC = () => {
                                 window.open(url, '_blank', 'noopener,noreferrer');
                                 window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
                               }}>Preview</button> : null}
+                              <button type="button" className={BTN_QUIET} disabled={busy} onClick={() => setProofSlots((previous) => {
+                                const next = { ...previous };
+                                delete next[key];
+                                return next;
+                              })}>Remove draft</button>
                               <details><summary>Optional caption</summary>
                                 <Input label="Caption" inputSize="sm" value={slot.caption} disabled={busy} onChange={(event) => {
                                   const caption = event.target.value;
