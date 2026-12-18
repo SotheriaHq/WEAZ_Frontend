@@ -425,14 +425,19 @@ const AdminVerificationVisitsPage: React.FC = () => {
             Assign a visit, agree a time with the brand, record what you found.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setOnlyMine((prev) => !prev)}
-          aria-pressed={onlyMine}
-          className={onlyMine ? BTN_PRIMARY : BTN_QUIET}
-        >
-          {onlyMine ? 'Mine' : 'All'}
-        </button>
+        <div role="group" aria-label="Filter visit queue" className="inline-flex items-center gap-1 rounded-xl bg-black/[0.04] p-1 dark:bg-white/[0.06]">
+          {[{ label: 'All', mine: false }, { label: 'Mine', mine: true }].map(({ label, mine }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setOnlyMine(mine)}
+              aria-pressed={onlyMine === mine}
+              className={onlyMine === mine ? BTN_PRIMARY : BTN_QUIET}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(200px,23%)_minmax(0,1fr)]">
