@@ -12,6 +12,8 @@ import { PRIVATE_QUERY_ROOTS, queryKeys } from '@/query/queryKeys';
 
 const state = vi.hoisted(() => ({ actorId: 'actor-a', brandId: 'brand-a', phoneNumber: '' }));
 const dispatch = vi.hoisted(() => vi.fn());
+const onVerificationNotification = vi.hoisted(() => vi.fn(() => () => undefined));
+vi.mock('@/realtime', () => ({ useRealtime: () => ({ onNotification: onVerificationNotification }) }));
 const api = vi.hoisted(() => ({ status: vi.fn(), draft: vi.fn(), letter: vi.fn(), signed: vi.fn(), save: vi.fn() }));
 vi.mock('react-redux', () => ({ useSelector: (select: (s: unknown) => unknown) => select({ user: { profile: { id: state.actorId, activeBrandId: state.brandId, brandCountry: 'Nigeria', phoneNumber: state.phoneNumber } } }), useDispatch: () => dispatch }));
 vi.mock('@/api/BrandApi', () => ({ brandApi: { getVerificationStatus: api.status, getVerificationDraft: api.draft, getVerificationLetter: api.letter, getSignedS3KeyUrl: api.signed, saveVerificationDraft: api.save } }));
@@ -129,7 +131,7 @@ describe('Studio verification cache', () => {
   it('opens the correction form with reviewer feedback from a cached pending workspace', async () => {
     const pending = { ...status(), verificationStatus: 'PENDING', canSubmit: false,
       verificationAttemptNumber: 1, cooldownRemainingDays: 0, attemptHistory: [] };
-    client.setQueryData(['store', 'management', 'verification', state.actorId], pending);
+    client.setQueryData(['store', 'management', 'verification', state.actorId, state.brandId], pending);
     api.status.mockResolvedValue({ ...pending, verificationStatus: 'ADDITIONAL_INFO_REQUESTED',
       infoRequestMessage: 'Correct the registered business number',
       infoRequestedItems: [{ field: 'cacNumber', label: 'CAC number', message: 'Use the registered number' }] });
@@ -232,13 +234,13 @@ describe('Studio verification routing', () => {
   });
 
   it('returns Save draft to the status workspace and refreshes its cached status', async () => {
-    client.setQueryData(['store', 'management', 'verification', state.actorId], status());
+    client.setQueryData(['store', 'management', 'verification', state.actorId, state.brandId], status());
     client.setQueryData(['store', 'verification', 'hasDraft', state.actorId], false);
     render(<RoutedWrapper />);
     await screen.findByDisplayValue('Ada');
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('status workspace')).toBeTruthy();
-    expect(client.getQueryState(['store', 'management', 'verification', state.actorId])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['store', 'management', 'verification', state.actorId, state.brandId])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['store', 'verification', 'hasDraft', state.actorId])?.isInvalidated).toBe(true);
   });
 });
