@@ -21,6 +21,9 @@ import VisitScheduleModal, {
 } from '@/components/studio/verification/VisitScheduleModal';
 import { physicalVerificationApi, type BrandVisitView } from '@/api/PhysicalVerificationApi';
 import { formatWindow } from '@/components/verification/visitPresentation';
+import { getActiveBrandId } from '@/lib/brandAccess';
+import { useRealtime } from '@/realtime';
+import { getVisitAppointmentState, getBrandBadgeDisplay } from './verificationWorkspacePresentation';
 import { showNotice } from '@/components/ui/NoticeModal';
 
 const VERIFICATION_JOURNEY = [
@@ -28,7 +31,7 @@ const VERIFICATION_JOURNEY = [
   { step: 2, label: 'Apply', heading: 'Identity & evidence submission' },
   { step: 3, label: 'Review', heading: 'Under ARU review' },
   { step: 4, label: 'Visit', heading: 'Verification visit or video call' },
-  { step: 5, label: 'Active', heading: 'Badge is active 🎉' },
+  { step: 5, label: 'Approved', heading: 'Verification approved' },
 ] as const;
 const TOTAL_VERIFICATION_STEPS = VERIFICATION_JOURNEY.length;
 
@@ -84,11 +87,13 @@ export default function StoreVerificationPage() {
   const dispatch = useDispatch();
   const user = useSelector((state: RootState) => state.user.profile);
   const brandId = user?.id;
+  const activeBrandId = getActiveBrandId(user) ?? brandId;
+  const { onNotification } = useRealtime();
 
   const queryClient = useQueryClient();
   const verificationKey = useMemo(
-    () => ['store', 'management', 'verification', brandId ?? 'anon'] as const,
-    [brandId],
+    () => ['store', 'management', 'verification', brandId ?? 'anon', activeBrandId ?? 'none'] as const,
+    [brandId, activeBrandId],
   );
   const statusQuery = useQuery<VerificationStatusResponse | null>({
     queryKey: verificationKey,
@@ -168,12 +173,31 @@ export default function StoreVerificationPage() {
   }, [loadError]);
 
   const physicalPending = status?.verificationStatus === 'PHYSICAL_PENDING';
-  const visitResource = useCachedResource<BrandVisitView | null>({
-    queryKey: [...BRAND_VISIT_QUERY_KEY],
+  const visitKey = useMemo(
+    () => [...BRAND_VISIT_QUERY_KEY, brandId ?? 'anon', activeBrandId ?? 'none'] as const,
+    [brandId, activeBrandId],
+  );
+  const visitResource = useQuery<BrandVisitView | null>({
+    queryKey: visitKey,
     queryFn: () => physicalVerificationApi.mine(),
-    enabled: physicalPending,
+    enabled: Boolean(brandId) && physicalPending,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: physicalPending ? 30_000 : false,
   });
+  useEffect(() => {
+    if (!brandId) return;
+    return onNotification((notification: { type?: string; payload?: { brandId?: string } }) => {
+      if (!notification.type?.startsWith('VERIFICATION_')) return;
+      if (notification.payload?.brandId && notification.payload.brandId !== activeBrandId &&
+          notification.payload.brandId !== brandId) return;
+      void queryClient.invalidateQueries({ queryKey: verificationKey });
+      void queryClient.invalidateQueries({ queryKey: visitKey });
+    });
+  }, [activeBrandId, brandId, onNotification, queryClient, verificationKey, visitKey]);
   const visit = physicalPending ? (visitResource.data ?? null) : null;
+  const appointment = getVisitAppointmentState(visit, visitResource.isPending, visitResource.isError);
+  const badge = getBrandBadgeDisplay(status?.verificationStatus, status?.badgeState.verificationBadgeVisible);
   const [visitOpen, setVisitOpen] = useState(false);
   const refetchVisit = visitResource.refetch;
   const refetchStatus = statusQuery.refetch;
@@ -321,6 +345,12 @@ export default function StoreVerificationPage() {
   const handlePrimaryAction = () => {
     if (physicalPending) {
       if (visit) setVisitOpen(true);
+      else if (appointment === 'error') void refetchVisit();
+      return;
+    }
+
+    if (badge.approved) {
+      navigate('/studio/store');
       return;
     }
 
@@ -366,7 +396,12 @@ export default function StoreVerificationPage() {
     });
   };
 
-  const heroPrimaryLabel = visitAction
+  const appointmentLabel = appointment === 'error' ? 'Retry appointment check' :
+    appointment === 'loading' ? 'Checking appointment…' : 'Waiting for appointment';
+  const heroPrimaryLabel = physicalPending
+    ? (visitAction?.label ?? appointmentLabel)
+    : badge.approved ? 'View store'
+    : visitAction
     ? visitAction.label
     : callToAction.primaryTo === '/studio/verification' &&
     (status?.verificationStatus === 'PENDING' ||
@@ -375,7 +410,7 @@ export default function StoreVerificationPage() {
       : callToAction.primaryLabel;
 
   const currentStep = useMemo(() => {
-    if (status?.badgeState.isVerifiedBrand) return 5;
+    if (badge.approved) return 5;
     if (status?.verificationStatus === 'PHYSICAL_PENDING') return 4;
     if (
       status?.verificationStatus === 'PENDING' ||
@@ -383,14 +418,17 @@ export default function StoreVerificationPage() {
     )
       return 3;
     return 2;
-  }, [status]);
+  }, [badge.approved, status]);
   const currentJourney =
     VERIFICATION_JOURNEY.find((entry) => entry.step === currentStep) ?? VERIFICATION_JOURNEY[1];
   const nextActionBody =
     currentStep === 5
-      ? 'Your badge is live across your storefront, catalog items and brand cards.'
+      ? badge.body
       : currentStep === 4
-        ? (visitAction?.body ?? 'Your documents passed. Times for your visit or video call will be sent to you.')
+        ? (visitAction?.body ?? (appointment === 'error'
+          ? 'We could not check your appointment. Retry to load the current status.'
+          : appointment === 'loading' ? 'Checking for your visit or video call…'
+          : 'Your documents passed. No appointment times have been offered yet.'))
         : currentStep === 3
           ? 'ARU is reviewing your documents. You will be notified when anything changes.'
           : 'Complete your verification sequence to earn verified brand status. Draft state saves automatically.';
@@ -630,18 +668,18 @@ export default function StoreVerificationPage() {
               <AruIcon
                 name="verification-seal"
                 size={22}
-                active={Boolean(status?.badgeState.isVerifiedBrand)}
+                active={badge.visible}
               />
               <div className="min-w-0">
                 <h3 className={`text-sm font-extrabold ${
-                  status?.badgeState.isVerifiedBrand
+                  badge.visible
                     ? 'text-emerald-700 dark:text-emerald-300'
                     : 'text-amber-700 dark:text-amber-300'
                 }`}>
-                  {status?.badgeState.isVerifiedBrand ? 'Verified Brand' : 'Verification Incomplete'}
+                  {badge.label}
                 </h3>
                 <p className="mt-0.5 text-[11px] leading-snug text-on-surface-variant">
-                  {status?.badgeState.isVerifiedBrand
+                  {badge.visible
                     ? 'Your trust badge is displayed across storefronts, catalog items, and brand cards.'
                     : 'Complete verification to earn your official ARU verification badge.'}
                 </p>
@@ -726,14 +764,14 @@ export default function StoreVerificationPage() {
               Next Recommended Action
             </p>
             <h3 className="text-base font-bold text-on-surface">
-              {visitAction?.label ?? callToAction.primaryLabel}
+              {heroPrimaryLabel}
             </h3>
             <p className="mt-1.5 text-xs text-on-surface-variant leading-relaxed">
               {nextActionBody}
             </p>
 
             <div className="mt-4 flex flex-wrap gap-3">
-              <Button onClick={handlePrimaryAction} className="rounded-xl px-5 shadow-sm">
+              <Button onClick={handlePrimaryAction} disabled={physicalPending && !visit && appointment !== 'error'} className="rounded-xl px-5 shadow-sm">
                 {heroPrimaryLabel}
               </Button>
               {status &&
