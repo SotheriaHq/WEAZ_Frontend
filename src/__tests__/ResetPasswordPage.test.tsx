@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { confirmPasswordReset } = vi.hoisted(() => ({
@@ -14,6 +14,11 @@ vi.mock('@/api/AuthApi', () => ({
 
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="reset-location">{location.pathname}{location.search}{location.hash}</div>;
+}
+
 describe('ResetPasswordPage', () => {
   beforeEach(() => {
     confirmPasswordReset.mockResolvedValue({ message: 'Password reset successful' });
@@ -27,6 +32,7 @@ describe('ResetPasswordPage', () => {
     render(
       <MemoryRouter initialEntries={['/reset-password']}>
         <ResetPasswordPage />
+        <LocationProbe />
       </MemoryRouter>,
     );
 
@@ -42,6 +48,7 @@ describe('ResetPasswordPage', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/reset-password?token=expired-fixture']}>
         <ResetPasswordPage />
+        <LocationProbe />
       </MemoryRouter>,
     );
     for (const input of container.querySelectorAll('input[type="password"]')) {
@@ -51,15 +58,18 @@ describe('ResetPasswordPage', () => {
     expect(await screen.findByRole('link', { name: /request new link/i })).toHaveAttribute('href', '/forgot-password');
   });
 
-  it('submits the trimmed query token and removes it from browser history after success', async () => {
-    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
-
+  it('scrubs the address before submitting while retaining the trimmed credential in memory', async () => {
     const { container } = render(
-      <MemoryRouter initialEntries={['/reset-password?token=%20reset-token%20']}>
+      <MemoryRouter initialEntries={['/reset-password?token=%20reset-token%20&from=email#form']}>
         <ResetPasswordPage />
+        <LocationProbe />
       </MemoryRouter>,
     );
 
+    await waitFor(() => {
+      expect(screen.getByTestId('reset-location')).toHaveTextContent('/reset-password?from=email#form');
+      expect(screen.getByTestId('reset-location')).not.toHaveTextContent('token=');
+    });
     const passwordInputs = container.querySelectorAll('input[type="password"]');
     expect(passwordInputs.length).toBe(2);
 
@@ -79,6 +89,6 @@ describe('ResetPasswordPage', () => {
     });
 
     expect(await screen.findByText(/password reset successfully/i)).toBeInTheDocument();
-    expect(replaceStateSpy).toHaveBeenCalledWith({}, document.title, '/reset-password');
+
   });
 });
