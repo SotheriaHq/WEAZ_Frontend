@@ -1,6 +1,6 @@
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import { PAYOUT_ACCOUNT_ANCHOR_ID } from '@/lib/payoutAccountIssue';
@@ -994,6 +994,14 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           </div>
         ) : null}
       </div>
+
+      <p className="text-sm text-gray-600 dark:text-gray-300">
+        Saving payout details requires an extra identity check. If this is your first time,
+        ARU will guide you through setting up a passkey or authenticator app.{' '}
+        <Link to="/settings/mfa-recovery" className="font-medium underline">
+          Need help recovering verification access?
+        </Link>
+      </p>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="min-w-0 origin-top scale-[0.92] sm:scale-100">
