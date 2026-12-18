@@ -14,6 +14,7 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { openConsentSettings } from '@/privacy/consent';
 import { apiClient, persistAccessToken, dropStoredAccessToken } from '../api/httpClient';
 import { AuthApi } from '@/api/AuthApi';
+import { clearRememberedLogin, readRememberedLogin, saveRememberedLogin } from '@/utils/rememberedLogin';
 import type { LoginOptionsResponse } from '@/api/AuthApi';
 import { env } from '@/config/env';
 
@@ -54,8 +55,6 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-const REMEMBERED_LOGIN_KEY = 'wiez-remembered-login';
-const REMEMBERED_EMAILS_KEY = 'wiez-remembered-emails';
 const PASSWORD_SETUP_PURPOSE = 'PASSWORD_SETUP' as const;
 
 type LoginStep =
@@ -93,47 +92,7 @@ const LoadingScreen = () => (
 );
 
 const LoginPage = () => {
-  const rememberedState = useMemo(() => {
-    if (typeof window === 'undefined') {
-      return { remember: false, lastEmail: '', emails: [] as string[] };
-    }
-
-    try {
-      const storedLoginRaw = window.localStorage.getItem(REMEMBERED_LOGIN_KEY);
-      const storedEmailsRaw = window.localStorage.getItem(REMEMBERED_EMAILS_KEY);
-
-      const storedLogin =
-        storedLoginRaw !== null
-          ? (JSON.parse(storedLoginRaw) as { remember?: boolean; email?: string })
-          : null;
-      const storedEmailsParsed =
-        storedEmailsRaw !== null ? (JSON.parse(storedEmailsRaw) as unknown) : [];
-
-      const sanitizedEmails = Array.isArray(storedEmailsParsed)
-        ? storedEmailsParsed
-            .filter((entry): entry is string => typeof entry === 'string')
-            .map((entry) => entry.trim())
-            .filter((entry) => entry.length > 0)
-        : [];
-
-      const lastEmail =
-        typeof storedLogin?.email === 'string'
-          ? storedLogin.email.trim()
-          : sanitizedEmails[0] ?? '';
-
-      const uniqueEmails = Array.from(
-        new Set<string>(lastEmail ? [lastEmail, ...sanitizedEmails] : sanitizedEmails),
-      );
-
-      return {
-        remember: Boolean(storedLogin?.remember) && Boolean(lastEmail),
-        lastEmail,
-        emails: uniqueEmails,
-      };
-    } catch {
-      return { remember: false, lastEmail: '', emails: [] as string[] };
-    }
-  }, []);
+  const [rememberedState] = useState(readRememberedLogin);
 
   const [isLoading, setIsLoading] = useState(false);
   const [loginStep, setLoginStep] = useState<LoginStep>('email');
@@ -170,7 +129,9 @@ const LoginPage = () => {
   const [showResetNew, setShowResetNew] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isSubmittingForceReset, setIsSubmittingForceReset] = useState(false);
-  const suggestionHideTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emailInput = useRef<HTMLInputElement | null>(null);
+  const emailFlowVersion = useRef(0);
+  const rememberMeRef = useRef(rememberedState.remember);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -183,13 +144,7 @@ const LoginPage = () => {
     return toInternalPath(new URLSearchParams(location.search).get('returnTo'));
   }, [location.search]);
 
-  useEffect(() => {
-    return () => {
-      if (suggestionHideTimeout.current) {
-        clearTimeout(suggestionHideTimeout.current);
-      }
-    };
-  }, []);
+  useEffect(() => () => { emailFlowVersion.current += 1; }, []);
 
   useEffect(() => {
     if (resendCooldownUntil === null) return;
@@ -210,33 +165,8 @@ const LoginPage = () => {
   }, [resendCooldownUntil]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    if (!rememberMe) {
-      window.localStorage.setItem(REMEMBERED_LOGIN_KEY, JSON.stringify({ remember: false, email: '' }));
-      setEmailSuggestions([]);
-      return;
-    }
-
-    try {
-      const storedEmailsRaw = window.localStorage.getItem(REMEMBERED_EMAILS_KEY);
-      if (storedEmailsRaw) {
-        const parsed = JSON.parse(storedEmailsRaw) as unknown;
-        if (Array.isArray(parsed)) {
-          const sanitized = parsed
-            .filter((entry): entry is string => typeof entry === 'string')
-            .map((entry) => entry.trim())
-            .filter((entry) => entry.length > 0);
-
-          if (sanitized.length > 0) {
-            setEmailSuggestions(Array.from(new Set(sanitized)).slice(0, 5));
-          }
-        }
-      }
-    } catch {
-      // ignore parse errors
-    }
-  }, [rememberMe]);
+    if (!rememberedState.remember) clearRememberedLogin();
+  }, [rememberedState.remember]);
 
   const {
     register,
@@ -265,6 +195,12 @@ const LoginPage = () => {
     forceResetNewPassword === forceResetConfirmPassword;
 
   const resetProgressiveFlow = () => {
+    emailFlowVersion.current += 1;
+    setLoginOptionsLoading(false);
+    setDirectLoginSendLoading(false);
+    setDirectLoginConfirmLoading(false);
+    setEmailCodeLoading(false);
+    setSetupPasswordLoading(false);
     setLoginStep('email');
     setLoginOptions(null);
     setFlowError('');
@@ -298,20 +234,10 @@ const LoginPage = () => {
     }
   };
 
-  const handleEmailBlur = () => {
-    if (suggestionHideTimeout.current) {
-      clearTimeout(suggestionHideTimeout.current);
-    }
-    suggestionHideTimeout.current = setTimeout(() => {
-      setShowEmailSuggestions(false);
-    }, 120);
-  };
-
   const handleSuggestionSelect = (email: string) => {
-    if (suggestionHideTimeout.current) {
-      clearTimeout(suggestionHideTimeout.current);
-    }
+    resetProgressiveFlow();
     setValue('email', email, { shouldDirty: true, shouldValidate: true });
+    emailInput.current?.focus();
     setShowEmailSuggestions(false);
   };
 
@@ -326,18 +252,18 @@ const LoginPage = () => {
       persistAccessToken(accessToken);
     }
 
-    if (rememberMe) {
+    const shouldRemember = rememberMeRef.current;
+    if (shouldRemember) {
       const updatedEmails = [
         normalizedEmail,
         ...emailSuggestions.filter((email) => email.toLowerCase() !== normalizedEmail.toLowerCase()),
       ].slice(0, 5);
       setEmailSuggestions(updatedEmails);
       setShowEmailSuggestions(false);
-      localStorage.setItem(REMEMBERED_EMAILS_KEY, JSON.stringify(updatedEmails));
-      localStorage.setItem(REMEMBERED_LOGIN_KEY, JSON.stringify({ remember: true, email: normalizedEmail }));
+      saveRememberedLogin(normalizedEmail, updatedEmails);
     } else {
       setShowEmailSuggestions(false);
-      localStorage.setItem(REMEMBERED_LOGIN_KEY, JSON.stringify({ remember: false, email: '' }));
+      clearRememberedLogin();
     }
 
     dispatch(setUser(user));
@@ -350,7 +276,7 @@ const LoginPage = () => {
         : redirectFromQuery || redirectFromState || '/profile';
     navigate(redirectPath, { replace: true });
     setIsRedirecting(true);
-    reset({ email: rememberMe ? normalizedEmail : '', password: '' });
+    reset({ email: shouldRemember ? normalizedEmail : '', password: '' });
     setShowPassword(false);
   };
 
@@ -365,10 +291,12 @@ const LoginPage = () => {
       return;
     }
 
+    const version = ++emailFlowVersion.current;
     setFlowError('');
     setLoginOptionsLoading(true);
     try {
       const options = await AuthApi.getLoginOptions({ email: normalizedEmail });
+      if (version !== emailFlowVersion.current) return;
       setLoginOptions(options);
 
       if (options.methods.password) {
@@ -379,7 +307,7 @@ const LoginPage = () => {
       if (options.methods.google || options.methods.passwordSetupAvailable) {
         setDirectLoginCode('');
         setShowDirectLoginCode(false);
-        if (await sendDirectLoginCode(normalizedEmail, options.requestId)) {
+        if (await sendDirectLoginCode(normalizedEmail, options.requestId, version) && version === emailFlowVersion.current) {
           setLoginStep('code-login');
         }
         return;
@@ -387,6 +315,7 @@ const LoginPage = () => {
 
       setFlowError('Invalid credentials');
     } catch (error) {
+      if (version !== emailFlowVersion.current) return;
       if (isAxiosError(error) && error.response?.status === 429) {
         const rawRetryAfter = error.response.headers?.['retry-after'];
         const seconds = parseInt(String(rawRetryAfter ?? '60'), 10);
@@ -398,7 +327,7 @@ const LoginPage = () => {
         setFlowError(getAuthFlowErrorMessage(error, 'Unable to check sign-in options. Try again.'));
       }
     } finally {
-      setLoginOptionsLoading(false);
+      if (version === emailFlowVersion.current) setLoginOptionsLoading(false);
     }
   };
 
@@ -446,21 +375,23 @@ const LoginPage = () => {
   };
 
   const startCodeLogin = async () => {
+    const version = emailFlowVersion.current;
     setFlowError('');
     setDirectLoginCode('');
     setShowDirectLoginCode(false);
-    if (await sendDirectLoginCode((watchEmail ?? '').trim(), loginOptions?.requestId)) {
+    if (await sendDirectLoginCode((watchEmail ?? '').trim(), loginOptions?.requestId, version) && version === emailFlowVersion.current) {
       setLoginStep('code-login');
     }
   };
 
-  const sendDirectLoginCode = async (email: string, requestId?: string): Promise<boolean> => {
+  const sendDirectLoginCode = async (email: string, requestId?: string, version = emailFlowVersion.current): Promise<boolean> => {
     if (resendCooldownUntil !== null && Date.now() < resendCooldownUntil) return false;
     setDirectLoginSendLoading(true);
     try {
       await AuthApi.requestEmailLoginCode({ email, purpose: 'DIRECT_LOGIN', requestId });
-      return true;
+      return version === emailFlowVersion.current;
     } catch (error) {
+      if (version !== emailFlowVersion.current) return false;
       if (isAxiosError(error) && error.response?.status === 429) {
         const rawRetryAfter = error.response.headers?.['retry-after'];
         const seconds = parseInt(String(rawRetryAfter ?? '60'), 10);
@@ -473,13 +404,14 @@ const LoginPage = () => {
       }
       return false;
     } finally {
-      setDirectLoginSendLoading(false);
+      if (version === emailFlowVersion.current) setDirectLoginSendLoading(false);
     }
   };
 
   const confirmDirectLoginCodeFn = async () => {
     const normalizedEmail = (watchEmail ?? '').trim();
     const code = directLoginCode.trim();
+    const version = emailFlowVersion.current;
     if (!code) {
       setFlowError('Enter the code from your inbox.');
       return;
@@ -488,15 +420,17 @@ const LoginPage = () => {
     setDirectLoginConfirmLoading(true);
     try {
       const result = await AuthApi.confirmDirectLoginCode(normalizedEmail, code);
+      if (version !== emailFlowVersion.current) return;
       completeLogin(result, result.user?.email || normalizedEmail);
     } catch (error) {
+      if (version !== emailFlowVersion.current) return;
       if (isAxiosError(error) && error.response?.status === 429) {
         setFlowError('Too many attempts. Please wait a moment before trying again.');
       } else {
         setFlowError(getAuthFlowErrorMessage(error, 'Invalid or expired code.'));
       }
     } finally {
-      setDirectLoginConfirmLoading(false);
+      if (version === emailFlowVersion.current) setDirectLoginConfirmLoading(false);
     }
   };
 
@@ -506,6 +440,7 @@ const LoginPage = () => {
 
   const requestPasswordSetupCode = async () => {
     const normalizedEmail = (watchEmail ?? '').trim();
+    const version = emailFlowVersion.current;
     if (!normalizedEmail) {
       setFlowError('Enter your email first.');
       return;
@@ -520,11 +455,13 @@ const LoginPage = () => {
         purpose: PASSWORD_SETUP_PURPOSE,
         requestId: loginOptions?.requestId,
       });
+      if (version !== emailFlowVersion.current) return;
       setEmailCode('');
       setShowEmailCode(false);
       setLoginStep('code');
       toast.success('If eligible, a password setup code has been sent.');
     } catch (error) {
+      if (version !== emailFlowVersion.current) return;
       if (isAxiosError(error) && error.response?.status === 429) {
         const rawRetryAfter = error.response.headers?.['retry-after'];
         const seconds = parseInt(String(rawRetryAfter ?? '60'), 10);
@@ -536,13 +473,14 @@ const LoginPage = () => {
         setFlowError(getAuthFlowErrorMessage(error, 'Unable to send a password setup code.'));
       }
     } finally {
-      setEmailCodeLoading(false);
+      if (version === emailFlowVersion.current) setEmailCodeLoading(false);
     }
   };
 
   const confirmPasswordSetupCode = async () => {
     const normalizedEmail = (watchEmail ?? '').trim();
     const code = emailCode.trim();
+    const version = emailFlowVersion.current;
     if (!code) {
       setFlowError('Enter the verification code from your email.');
       return;
@@ -556,23 +494,26 @@ const LoginPage = () => {
         code,
         purpose: PASSWORD_SETUP_PURPOSE,
       });
+      if (version !== emailFlowVersion.current) return;
       setPasswordSetupToken(result.passwordSetupToken);
       setEmailCode('');
       setShowEmailCode(false);
       setLoginStep('password-setup');
     } catch (error) {
+      if (version !== emailFlowVersion.current) return;
       if (isAxiosError(error) && error.response?.status === 429) {
         setFlowError('Too many attempts. Please wait a moment before trying again.');
       } else {
         setFlowError(getAuthFlowErrorMessage(error, 'Invalid or expired verification code.'));
       }
     } finally {
-      setEmailCodeLoading(false);
+      if (version === emailFlowVersion.current) setEmailCodeLoading(false);
     }
   };
 
   const submitPasswordSetup = async () => {
     setFlowError('');
+    const version = emailFlowVersion.current;
     if (!passwordSetupToken) {
       setFlowError('Your password setup session expired. Request a new code.');
       setLoginStep('code');
@@ -593,15 +534,17 @@ const LoginPage = () => {
         passwordSetupToken,
         newPassword: setupPassword,
       });
+      if (version !== emailFlowVersion.current) return;
       setPasswordSetupToken('');
       setSetupPassword('');
       setSetupConfirmPassword('');
       setLoginStep('setup-success');
       toast.success('Password created. Sign in with your new password.');
     } catch (error) {
+      if (version !== emailFlowVersion.current) return;
       setFlowError(getAuthFlowErrorMessage(error, 'Unable to create your password.'));
     } finally {
-      setSetupPasswordLoading(false);
+      if (version === emailFlowVersion.current) setSetupPasswordLoading(false);
     }
   };
 
@@ -747,6 +690,7 @@ const LoginPage = () => {
   }
 
   const emailFieldRegistration = register('email');
+  const suggestionsOpen = showEmailSuggestions && filteredSuggestions.length > 0;
   const passwordFieldRegistration = register('password');
   const canShowPasswordSetup =
     Boolean(loginOptions?.methods.passwordSetupAvailable) ||
@@ -854,7 +798,19 @@ const LoginPage = () => {
                   <label htmlFor="login-email" className="text-xs font-medium auth-label uppercase tracking-wider ml-1">
                     Email Address
                   </label>
-                  <div className="relative">
+                  <div
+                    className="relative"
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget)) setShowEmailSuggestions(false);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && suggestionsOpen) {
+                        event.preventDefault();
+                        emailInput.current?.focus();
+                        setShowEmailSuggestions(false);
+                      }
+                    }}
+                  >
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                       <Mail className="auth-field-icon h-4 w-4" />
                     </div>
@@ -866,22 +822,21 @@ const LoginPage = () => {
                       placeholder="name@example.com"
                       className="auth-input w-full rounded-xl py-3.5 pl-11 pr-4 text-sm"
                       onFocus={handleEmailFocus}
-                      onBlur={handleEmailBlur}
+                      ref={(node) => { emailInput.current = node; emailFieldRegistration.ref(node); }}
                       onChange={(event) => {
                         emailFieldRegistration.onChange(event);
-                        if (loginStep !== 'email') {
-                          resetProgressiveFlow();
-                        }
+                        resetProgressiveFlow();
+                        setShowEmailSuggestions(rememberMeRef.current);
                       }}
                     />
-                    {showEmailSuggestions && filteredSuggestions.length > 0 && (
-                      <div className="absolute left-0 right-0 top-full mt-1 auth-popover rounded-lg shadow-lg z-30 max-h-40 overflow-auto">
+                    {suggestionsOpen && (
+                      <div role="group" aria-label="Remembered email addresses" className="absolute left-0 right-0 top-full mt-1 auth-popover rounded-lg shadow-lg z-30 max-h-40 overflow-auto">
                         {filteredSuggestions.map((suggestion) => (
                           <button
                             type="button"
                             key={suggestion}
                             className="auth-popover-item w-full text-left px-4 py-2.5 text-sm transition-colors"
-                            onMouseDown={() => handleSuggestionSelect(suggestion)}
+                            onClick={() => handleSuggestionSelect(suggestion)}
                           >
                             {suggestion}
                           </button>
@@ -947,8 +902,13 @@ const LoginPage = () => {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => {
+                      rememberMeRef.current = e.target.checked;
                       setRememberMe(e.target.checked);
-                      if (!e.target.checked) setShowEmailSuggestions(false);
+                      if (!e.target.checked) {
+                        clearRememberedLogin();
+                        setEmailSuggestions([]);
+                        setShowEmailSuggestions(false);
+                      }
                     }}
                     className="auth-checkbox"
                   />
