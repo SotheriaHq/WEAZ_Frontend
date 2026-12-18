@@ -1,6 +1,7 @@
 type StoredJob = { ownerId: string; taskId: string; updatedAt: number; blocked: boolean; value: unknown };
 const NAME = 'aru-product-publish-recovery';
 const STORE = 'checkpoints';
+const UPDATED_AT = 'updatedAt';
 const MAX_AGE = 24 * 60 * 60 * 1000;
 let generation = 0;
 
@@ -9,17 +10,39 @@ export const productRestartGeneration = () => generation;
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new Error('Recovery storage unavailable'));
-    const request = indexedDB.open(NAME, 1);
-    request.onupgradeneeded = () => { request.result.createObjectStore(STORE, { keyPath: ['ownerId', 'taskId'] }); };
+    const request = indexedDB.open(NAME, 2);
+    request.onupgradeneeded = () => {
+      const store = request.result.objectStoreNames.contains(STORE)
+        ? request.transaction!.objectStore(STORE)
+        : request.result.createObjectStore(STORE, { keyPath: ['ownerId', 'taskId'] });
+      if (!store.indexNames.contains(UPDATED_AT)) store.createIndex(UPDATED_AT, UPDATED_AT);
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error('Recovery storage blocked'));
   });
 }
 
+function pruneExpiredProductRestarts(db: IDBDatabase): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const cursor = store.index(UPDATED_AT).openKeyCursor(IDBKeyRange.upperBound(Date.now() - MAX_AGE, true));
+    cursor.onsuccess = () => {
+      const item = cursor.result;
+      if (!item) return;
+      store.delete(item.primaryKey);
+      item.continue();
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error ?? cursor.error);
+  });
+}
+
 async function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await open();
   try {
+    await pruneExpiredProductRestarts(db);
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
       let request: IDBRequest<T>;
