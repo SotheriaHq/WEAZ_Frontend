@@ -194,3 +194,19 @@ describe('product launch with custom ordering and stock', () => {
     expect(stored(input.taskId)?.message).toBe('In review');
   });
 });
+
+describe('standalone create acknowledgement', () => {
+  it('does not offer another create when the first response was not received', async () => {
+    vi.clearAllMocks();
+    const { id } = task();
+    vi.mocked(productApi.createProduct).mockRejectedValueOnce(new Error('response unavailable'));
+    await runProductPublishJob({
+      ownerId: scope.ownerId, taskId: id, title: 'Synthetic product',
+      payload: { title: 'Synthetic product' } as never, finalStatus: 'DRAFT', pendingUploads: [],
+    });
+    expect(productApi.createProduct).toHaveBeenCalledTimes(1);
+    expect(productApi.uploadProductMedia).not.toHaveBeenCalled();
+    expect(getRetryableProductPublishJob(id)).toBeUndefined();
+    expect(stored(id)?.status).toBe('failed');
+  });
+});

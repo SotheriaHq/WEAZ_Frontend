@@ -1,3 +1,4 @@
+import { deleteProductRestart, productRestartGeneration, putProductRestart, readProductRestart } from './productRestartStore';
 import { productApi, type ProductCreateDto } from '@/api/ProductApi';
 import {
   customOrderConfigurationsApi,
@@ -41,7 +42,7 @@ export type ProductPublishJobInput = {
 };
 
 const activeJobs = new Set<string>();
-const retryableInputs = new Map<string, ProductPublishJobInput>();
+const retryableInputs = new Map<string, { generation: number; input: ProductPublishJobInput }>();
 
 export function isProductPublishJobRunning(taskId: string): boolean {
   return activeJobs.has(taskId);
@@ -49,10 +50,12 @@ export function isProductPublishJobRunning(taskId: string): boolean {
 export function getRetryableProductPublishJob(
   taskId: string,
 ): ProductPublishJobInput | undefined {
-  return retryableInputs.get(taskId);
+  const entry = retryableInputs.get(taskId);
+  return entry?.generation === productRestartGeneration() ? entry.input : undefined;
 }
-export function clearRetryableProductPublishJob(taskId: string): void {
+export function clearRetryableProductPublishJob(taskId: string, ownerId?: string): void {
   retryableInputs.delete(taskId);
+  if (ownerId) void deleteProductRestart(ownerId, taskId);
 }
 
 export async function resumeInterruptedProductLaunch(
@@ -121,8 +124,9 @@ async function resolveDraftWithBasis(
   return { ...draft, fabricRuleBasisId: hiddenBasis.id };
 }
 
-export async function runProductPublishJob(
+async function runProductPublishJobInternal(
   input: ProductPublishJobInput,
+  durableRetry = false,
 ): Promise<void> {
   if (activeJobs.has(input.taskId)) {
     addClientDiagnostic('warn', 'product-publish-job', 'Job already running', {
@@ -167,11 +171,33 @@ export async function runProductPublishJob(
     );
   };
 
+  const token = productRestartGeneration();
+  const ownerId = input.ownerId;
+  let persistent = false;
+  let createRequested = false;
+  const checkpoint = async (blocked: boolean) => {
+    if (token !== productRestartGeneration()) throw new Error('Product recovery session ended');
+    if (!ownerId || !persistent) return;
+    const { onComplete: _done, onError: _error, ...serializable } = input;
+    await putProductRestart({ ownerId, taskId: input.taskId, blocked, value: {
+      ...serializable, existingProductId: productId ?? input.existingProductId,
+      completedUploadIds: [...uploadedMediaIds], customOrderBasisId, customOrderConfigured,
+    } }, token);
+  };
+
   const finalStatus = input.finalStatus ?? 'ACTIVE';
   const hasUploads = input.pendingUploads.length > 0;
   const createAsDraftForUploads = hasUploads && finalStatus === 'ACTIVE';
 
   try {
+    if (ownerId && input.pendingUploads.length && typeof navigator !== 'undefined' && navigator.locks) {
+      persistent = true;
+      try { await checkpoint(false); }
+      catch {
+        if (durableRetry || token !== productRestartGeneration()) throw new Error('Product recovery unavailable');
+        persistent = false;
+      }
+    }
     if (input.acknowledgeContentPolicy) {
       try {
         await productApi.acknowledgeContentPolicy();
@@ -203,18 +229,23 @@ export async function runProductPublishJob(
       setProgress(20, 'Uploading…');
     } else {
       setProgress(8, 'Creating…');
+      await checkpoint(true);
+      createRequested = true;
       created = await productApi.createProduct(
         createAsDraftForUploads
           ? { ...input.payload, status: 'DRAFT' }
           : input.payload,
       );
+      if (!created?.id) throw new Error('Product creation could not be confirmed');
       productId = created.id;
+      await checkpoint(false);
       setProgress(20, 'Uploading…');
     }
 
     for (let i = uploadedMediaIds.length; i < input.pendingUploads.length; i += 1) {
       const upload = input.pendingUploads[i];
       let result: { id: string };
+      await checkpoint(true);
       try {
         result = await productApi.uploadProductMedia(
           created.id,
@@ -237,6 +268,7 @@ export async function runProductPublishJob(
         );
       }
       uploadedMediaIds.push(result.id);
+      await checkpoint(false);
       setProgress(
         20 + Math.round(((i + 1) / input.pendingUploads.length) * 60),
         'Uploading…',
@@ -245,6 +277,7 @@ export async function runProductPublishJob(
 
     if (input.pendingCustomOrderDraft && !customOrderConfigured) {
       setProgress(84, 'Setting up…', 'finalizing');
+      await checkpoint(true);
       const draftWithBasis = await resolveDraftWithBasis(
         input.pendingCustomOrderDraft,
         input.title,
@@ -262,6 +295,7 @@ export async function runProductPublishJob(
         }
       }
       customOrderConfigured = true;
+      await checkpoint(false);
     }
 
     if (createAsDraftForUploads) {
@@ -277,6 +311,7 @@ export async function runProductPublishJob(
       const expectedStockVersion =
         created.stockVersion ??
         (await productApi.getProduct(created.id))?.stockVersion;
+      await checkpoint(true);
       await productApi.updateProduct(created.id, {
         ...input.payload,
         status: finalStatus,
@@ -285,6 +320,8 @@ export async function runProductPublishJob(
       } as Partial<ProductCreateDto>);
     }
 
+    if (ownerId && persistent) await deleteProductRestart(ownerId, input.taskId);
+    if (token !== productRestartGeneration()) return;
     setProgress(100, finalStatus === 'DRAFT' ? 'Draft saved' : 'In review', 'published');
     emitProductStudioSync({ productId: created.id, reason: 'product-created' });
     input.onComplete?.({ productId: created.id, payload: created });
@@ -296,6 +333,7 @@ export async function runProductPublishJob(
     });
     window.setTimeout(() => removePublishTask(input.taskId, scope), 30_000);
   } catch (error) {
+    if (token !== productRestartGeneration()) return;
     const err = new Error(failureReason(error));
     addClientDiagnostic('error', 'product-publish-job', 'Publish job failed', {
       taskId: input.taskId,
@@ -303,12 +341,12 @@ export async function runProductPublishJob(
       durationMs: Date.now() - startedAt,
       error: err.message,
     });
-    retryableInputs.set(input.taskId, { ...input,
+    if (productId || !createRequested) retryableInputs.set(input.taskId, { generation: token, input: { ...input,
       existingProductId: productId ?? input.existingProductId,
       completedUploadIds: [...uploadedMediaIds],
       customOrderBasisId,
       customOrderConfigured,
-    });
+    } });
     updatePublishTask(
       input.taskId,
       {
@@ -328,4 +366,25 @@ export async function runProductPublishJob(
   } finally {
     activeJobs.delete(input.taskId);
   }
+}
+
+export async function runProductPublishJob(input: ProductPublishJobInput): Promise<void> {
+  if (typeof navigator === 'undefined' || !navigator.locks || !input.ownerId) return runProductPublishJobInternal(input);
+  await navigator.locks.request(`aru-product-job:${input.ownerId}:${input.taskId}`, { ifAvailable: true }, async (lock) => {
+    if (lock) await runProductPublishJobInternal(input);
+  });
+}
+
+export async function resumeSavedProductUpload(taskId: string, ownerId?: string): Promise<boolean> {
+  if (!ownerId || typeof navigator === 'undefined' || !navigator.locks) return false;
+  const token = productRestartGeneration();
+  return navigator.locks.request(`aru-product-job:${ownerId}:${taskId}`, { ifAvailable: true }, async (lock) => {
+    if (!lock) return true;
+    const saved = await readProductRestart(ownerId, taskId);
+    const input = saved?.value as ProductPublishJobInput | undefined;
+    if (token !== productRestartGeneration() || !saved || saved.blocked || !input ||
+        input.ownerId !== ownerId || input.taskId !== taskId) return false;
+    await runProductPublishJobInternal(input, true);
+    return true;
+  });
 }
