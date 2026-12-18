@@ -189,13 +189,24 @@ const SignUpPage = () => {
   const watchConfirmPassword = watch('confirmPassword') || '';
   const watchUserType = watch('userType');
 
-  const completeSignup = async (payload: AuthTokensResponse) => {
+  const completeSignup = async (payload: AuthTokensResponse & {
+    sessionStatus?: 'STARTED' | 'SIGN_IN_REQUIRED';
+    verificationEmail?: { status?: string };
+  }) => {
     const { accessToken, user } = payload;
     if (!user || !user.id) throw new Error('Invalid signup response');
 
-    if (accessToken) {
-      persistAccessToken(accessToken);
+    const delivery = payload.verificationEmail?.status;
+    if (delivery === 'QUEUED') toast.info('Verification email queued. Check your inbox in a moment.');
+    if (delivery === 'FAILED' || delivery === 'SUPPRESSED' || delivery === 'SKIPPED') {
+      toast.info('Verification email was not sent. You can request another link after signing in.');
     }
+    if (payload.sessionStatus === 'SIGN_IN_REQUIRED' || !accessToken) {
+      toast.success('Account created. Please sign in to continue.');
+      navigate('/login', { replace: true });
+      return;
+    }
+    persistAccessToken(accessToken);
 
     dispatch(setUser(user));
     dispatch(addLocalNotification({ message: 'Account created successfully!' }));
