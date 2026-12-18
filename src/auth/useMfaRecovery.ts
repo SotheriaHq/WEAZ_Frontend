@@ -20,23 +20,28 @@ export function useMfaRecovery(isCurrent: () => boolean) {
   const alive = useRef(true), locked = useRef(false), controller = useRef<AbortController | null>(null);
   const [request, setRequest] = useState<MfaRecoveryRequest | null>(null);
   const [loaded, setLoaded] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now);
   const [password, setPassword] = useState(''), [reason, setReason] = useState('');
   const valid = () => alive.current && current.current();
-  const run = async (work: (signal: AbortSignal) => Promise<{ request: MfaRecoveryRequest | null }>) => {
+  const run = async (work: (signal: AbortSignal) => Promise<{ request: MfaRecoveryRequest | null }>, refresh = false) => {
     if (!valid()) { if (alive.current) setError('Your sign-in session changed. Sign in again before managing recovery.'); return; }
     if (locked.current) return;
     locked.current = true; setBusy(true); setError('');
     const owned = new AbortController(); controller.current = owned;
     try { const result = await work(owned.signal);
-      if (valid() && !owned.signal.aborted) { setRequest(result.request); setLoaded(true); setPassword(''); } }
+      if (valid() && !owned.signal.aborted) { setRequest(result.request); setLoaded(true); if (!refresh) setPassword(''); } }
     catch (failure) { if (valid() && !owned.signal.aborted) setError(mfaErrorMessage(failure)); }
     finally { if (controller.current === owned) { controller.current = null; locked.current = false; if (valid()) setBusy(false); } }
   };
-  const reload = () => run(signal => SecurityMfaApi.recoveryStatus(signal));
+  const reload = () => run(signal => SecurityMfaApi.recoveryStatus(signal), true);
   useEffect(() => {
     alive.current = true; void reload();
+    const refresh = () => { setNow(Date.now()); if (!document.hidden) void reload(); };
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
     const cancel = securityChallenges.onCancel(() => { controller.current?.abort(); setRequest(null); setPassword(''); setReason(''); });
-    return () => { alive.current = false; controller.current?.abort(); locked.current = false; cancel(); };
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); alive.current = false; controller.current?.abort(); locked.current = false; cancel(); };
     // One view per authenticated account/session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -54,8 +59,10 @@ export function useMfaRecovery(isCurrent: () => boolean) {
   const canContinueWithoutReview = mfaRecoveryCanContinueWithoutReview(request);
   const continueRecovery = () => requirePassword() && request && canContinueWithoutReview
     ? run(signal => SecurityMfaApi.requestRecovery(password, request.reason, signal)) : Promise.resolve();
-  return { request, loaded, busy, error, password, setPassword, reason, setReason, reload, submit, cancel,
-    active: Boolean(active), canContinueWithoutReview, continueRecovery,
-    canSubmit: loaded && (!active || (request?.status === 'NEEDS_INFORMATION' && !canContinueWithoutReview)),
-    canEnroll: request?.status === 'APPROVED' && !request.reviewChanged };
+  const expiry = request?.status === 'APPROVED' ? request.approvedUntil : request?.expiresAt;
+  const expired = Boolean(active && expiry && Date.parse(expiry) <= now);
+  return { request, expired, loaded, busy, error, password, setPassword, reason, setReason, reload, submit, cancel,
+    active: Boolean(active && !expired), canContinueWithoutReview: canContinueWithoutReview && !expired, continueRecovery,
+    canSubmit: loaded && !expired && (!active || (request?.status === 'NEEDS_INFORMATION' && !canContinueWithoutReview)),
+    canEnroll: request?.status === 'APPROVED' && Boolean(request.approvedUntil) && !expired && !request.reviewChanged };
 }
