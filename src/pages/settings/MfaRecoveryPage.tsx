@@ -57,9 +57,10 @@ function RecoveryContent() {
 }
 export default function MfaRecoveryPage() {
   const actorId = useSelector((state: RootState) => state.user.profile?.id);
+  const session = identity();
   return <main className="wiez-settings-screen mx-auto max-w-2xl space-y-6 px-5 py-8">
     <Link className="inline-block py-3 underline" to="/settings">Back to Settings</Link>
     <h1 className="text-2xl font-semibold">Sign-in security recovery</h1>
-    {actorId ? <RecoveryContent key={actorId} /> : <Link to="/login">Sign in to review account recovery</Link>}
+    {actorId && session ? <RecoveryContent key={session} /> : <Link to="/login">Sign in to review account recovery</Link>}
   </main>;
 }
