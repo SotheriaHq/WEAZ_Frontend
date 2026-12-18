@@ -3,7 +3,16 @@ import { productApi } from '@/api/ProductApi';
 import { customOrderConfigurationsApi } from '@/api/CustomOrderApi';
 import { createPublishTask, readPublishTasks } from '@/utils/publishTracker';
 import { resumeInterruptedProductLaunch, runProductPublishJob, getRetryableProductPublishJob,
-  clearRetryableProductPublishJob } from './productPublishJob';
+  clearRetryableProductPublishJob, resumeSavedProductUpload } from './productPublishJob';
+
+import { readProductRestart } from './productRestartStore';
+
+vi.mock('./productRestartStore', () => ({
+  readProductRestart: vi.fn(),
+  putProductRestart: vi.fn().mockResolvedValue(undefined),
+  deleteProductRestart: vi.fn().mockResolvedValue(undefined),
+  productRestartGeneration: () => 0,
+}));
 
 vi.mock('@/api/ProductApi', () => ({ productApi: { submitProductForReview: vi.fn(),
   createProduct: vi.fn(), uploadProductMedia: vi.fn(), updateProduct: vi.fn(), getProduct: vi.fn() } }));
@@ -208,5 +217,50 @@ describe('standalone create acknowledgement', () => {
     expect(productApi.uploadProductMedia).not.toHaveBeenCalled();
     expect(getRetryableProductPublishJob(id)).toBeUndefined();
     expect(stored(id)?.status).toBe('failed');
+  });
+});
+
+describe('durable product restart', () => {
+  const fakeLock = () => vi.stubGlobal('navigator', {
+    locks: { request: (_name: string, _options: unknown, work: (lock: object) => unknown) => work({}) },
+  });
+  it('refuses to replay a pending write or a record for another owner', async () => {
+    vi.clearAllMocks();
+    fakeLock();
+    try {
+      const { id } = task();
+      const record = { ownerId: scope.ownerId, taskId: id, updatedAt: Date.now(), blocked: true, value: { ownerId: scope.ownerId, taskId: id } };
+      vi.mocked(readProductRestart).mockResolvedValueOnce(record);
+      await expect(resumeSavedProductUpload(id, scope.ownerId)).resolves.toBe(false);
+      vi.mocked(readProductRestart).mockResolvedValueOnce({ ...record, blocked: false, value: { ...record.value, ownerId: 'other' } });
+      await expect(resumeSavedProductUpload(id, scope.ownerId)).resolves.toBe(false);
+      expect(productApi.createProduct).not.toHaveBeenCalled();
+      expect(productApi.uploadProductMedia).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('resumes known draft at the last acknowledged media index', async () => {
+    vi.clearAllMocks();
+    fakeLock();
+    try {
+      const { id } = task();
+      const pending = new File(['fixture'], 'back.webp', { type: 'image/webp' });
+      vi.mocked(readProductRestart).mockResolvedValueOnce({
+        ownerId: scope.ownerId, taskId: id, updatedAt: Date.now(), blocked: false,
+        value: { ownerId: scope.ownerId, taskId: id, title: 'Synthetic',
+          payload: { title: 'Synthetic' }, finalStatus: 'DRAFT', existingProductId: 'known-1',
+          completedUploadIds: ['already-uploaded'],
+          pendingUploads: [{ file: new File(['fixture'], 'front.webp'), isPrimary: true, viewSlot: 'front' },
+            { file: pending, isPrimary: false, viewSlot: 'back' }] },
+      });
+      vi.mocked(productApi.uploadProductMedia).mockResolvedValueOnce({ id: 'known-back' } as never);
+      await expect(resumeSavedProductUpload(id, scope.ownerId)).resolves.toBe(true);
+      expect(productApi.createProduct).not.toHaveBeenCalled();
+      expect(productApi.uploadProductMedia).toHaveBeenCalledExactlyOnceWith('known-1', pending, false, 'back');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
