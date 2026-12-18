@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useResetLinkToken } from '@/hooks/useResetLinkToken';
 import { AuthApi } from '@/api/AuthApi';
 import {
   PASSWORD_POLICY_MIN_LENGTH,
@@ -12,8 +13,7 @@ import {
 } from '@/components/auth/PasswordPolicyFeedback';
 
 const AdminResetPasswordPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const tokenFromQuery = searchParams.get('token')?.trim() ?? '';
+  const tokenFromQuery = useResetLinkToken();
 
   const [email, setEmail] = useState('');
   const [token, setToken] = useState(tokenFromQuery);
@@ -44,11 +44,11 @@ const AdminResetPasswordPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const result = await AuthApi.requestAdminPasswordReset(normalizedEmail);
+      await AuthApi.requestAdminPasswordReset(normalizedEmail);
       setRequestCompleted(true);
       setManualTokenEntry(false);
       setMessage(
-        result.message || 'If the account exists, a reset link has been generated.',
+        'If the account is eligible, we’ll send a password reset link.',
       );
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to request reset');
@@ -88,7 +88,6 @@ const AdminResetPasswordPage: React.FC = () => {
 
       setResetCompleted(true);
       setMessage('Password reset successful. You can now log in with your new password.');
-      window.history.replaceState({}, document.title, '/admin/reset-password');
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to reset password');
     } finally {
@@ -129,7 +128,7 @@ const AdminResetPasswordPage: React.FC = () => {
             <div className="space-y-2">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Check your inbox</h2>
               <p className="text-sm text-gray-600">
-                If that admin account exists, we sent a reset link to {email.trim()}.
+                If the account is eligible, we’ll send a password reset link.
               </p>
             </div>
             <p className="text-xs text-gray-500">{message}</p>

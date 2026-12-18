@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useResetLinkToken } from '@/hooks/useResetLinkToken';
 import { AuthApi } from '@/api/AuthApi';
 import {
   PASSWORD_POLICY_MIN_LENGTH,
@@ -16,8 +17,7 @@ import { PRODUCT_NAME } from '@/brand/identity';
 import '../styles/auth.css';
 
 const ResetPasswordPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('token')?.trim() ?? '';
+  const token = useResetLinkToken();
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -59,7 +59,6 @@ const ResetPasswordPage: React.FC = () => {
         newPassword,
       });
       setSuccess(true);
-      window.history.replaceState({}, document.title, '/reset-password');
     } catch (err: any) {
       const message =
         err?.response?.data?.message || 'Failed to reset password. The link may be expired or invalid.';
