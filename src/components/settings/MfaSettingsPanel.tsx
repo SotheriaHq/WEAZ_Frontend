@@ -78,8 +78,11 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
       <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={flow.saved} onChange={event => flow.setSaved(event.target.checked)} /><span>I saved my recovery codes somewhere private.</span></label>
     </> : null}
     {flow.step === 'complete' ? <p role="status">{mode.kind === 'recover' ? 'Recovery completed. Earlier methods, recovery codes and other sessions were retired.' : 'Your verification methods are updated. Existing recovery codes remain valid unless you replaced them.'}</p> : null}
+    {flow.step === 'recovery-status' ? <p role="status">The confirmation response was interrupted. Check the recovery status without sending another code.</p> : null}
+    {flow.recoveryCodesUnavailable ? <p role="status">Your replacement is active. The one-time codes cannot be shown again. In Account Security, choose Replace recovery codes, verify with the new authenticator, and save the new codes privately.</p> : null}
     {flow.error ? <p role="alert" className="text-rose-600 dark:text-rose-300">{flow.error}</p> : null}
     {flow.step === 'codes' || flow.step === 'complete' ? <Button disabled={flow.step === 'codes' && !flow.saved} onClick={onDone}>Done</Button> :
+      flow.step === 'recovery-status' ? <Button disabled={flow.busy} onClick={() => void flow.checkRecoveryStatus()}>Check recovery status</Button> :
       flow.step !== 'loading' && !blocked ? <Button loading={flow.busy} disabled={flow.busy || flow.expired || (mode.kind === 'passkey' && !flow.passkeySupport.available)} onClick={() => void flow.submit()}>{flow.step === 'password' ? 'Continue securely' : flow.step === 'passkey' ? flow.passkeyResponse ? 'Retry passkey confirmation' : 'Create passkey' : 'Confirm code'}</Button> : null}
   </div>;
 }
@@ -132,7 +135,7 @@ function MfaVerifyContent({ prompt }: { prompt: SecurityPrompt }) {
         <TextField id="mfa-verification-code" label={flow.method === 'totp' ? 'Authenticator code' : 'Unused recovery code'} aria-label={flow.method === 'totp' ? 'Authenticator code' : 'Unused recovery code'} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} value={flow.code} maxLength={flow.method === 'totp' ? 6 : 64} onChange={event => flow.setCode(event.target.value)} />}
       <Button loading={flow.busy} disabled={flow.busy || (flow.method === 'passkey' ? !flow.passkeyOptions || !flow.passkeySupport.available : !flow.code)} onClick={() => void flow.submit()}>{flow.method === 'passkey' ? 'Use passkey' : 'Verify and continue'}</Button>
       <p>Lost every method and recovery code? Account recovery requires support review. Email access alone cannot remove verification.</p>
-      <Button variant="secondary" onClick={() => { prompt.cancel(); navigate('/settings/mfa-recovery'); }}>Review account recovery</Button>
+      <Button variant="secondary" onClick={() => { prompt.cancel(); navigate('/settings/mfa-recovery'); }}>Review sign-in security recovery</Button>
     </>}
     {flow.error ? <p role="alert" className="text-rose-600 dark:text-rose-300">{flow.error}</p> : null}
   </div>;
@@ -232,7 +235,7 @@ export function MfaSettingsPanel({ actorId }: { actorId: string }) {
       {status.factors.length >= 10 ? <p>You have 10 verified methods. Remove an unused method before adding another.</p> : null}
       <Button variant="secondary" onClick={() => setVersion(value => value + 1)}>Refresh verification methods</Button>
     </> : null}
-    <Link to="/settings/mfa-recovery" className="inline-block py-3 underline">Lost your verification methods? Review account recovery</Link>
+    <Link to="/settings/mfa-recovery" className="inline-block py-3 underline">Lost your verification methods? Review sign-in security recovery</Link>
     {mode ? <MfaSetupModal mode={mode} isCurrent={() => chosenMode.current === mode && current()} onClose={close} /> : null}
   </section>;
 }
