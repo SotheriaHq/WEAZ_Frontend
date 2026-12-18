@@ -130,6 +130,7 @@ import {
   validateProductForPublish,
   type ProductPublishField,
 } from "./productPublishValidation";
+import { hasDuplicateProductVariants, normalizeProductVariantSize, PRODUCT_VARIANT_SIZE_LABELS, PRODUCT_VARIANT_SIZE_OPTIONS } from "./productVariantSize";
 
 const RENDERABLE_MEDIA_SLOTS: MediaViewSlot[] = MEDIA_VIEW_SLOT_OPTIONS.slice(
   0,
@@ -215,44 +216,9 @@ function buildVariantSku(
   return `${toSkuToken(baseSku)}-${tail}`;
 }
 
-const PRODUCT_VARIANT_SIZE_OPTIONS = [
-  "XXS",
-  "XS",
-  "S",
-  "M",
-  "L",
-  "XL",
-  "XXL",
-  "XXXL",
-  "XXXXL",
-] as const;
-
-const PRODUCT_VARIANT_SIZE_ALIAS_MAP: Record<string, string> = {
-  XSM: "XS",
-  "2XL": "XXL",
-  "3XL": "XXXL",
-  "4XL": "XXXXL",
-};
-
 const MIN_PUBLISH_VARIANT_COUNT = 5;
 
 const MAX_PRODUCT_TAGS = 20;
-
-const PRODUCT_VARIANT_SIZE_LABELS = PRODUCT_VARIANT_SIZE_OPTIONS.join(", ");
-
-const normalizeProductVariantSize = (
-  value: string | null | undefined,
-): string | null => {
-  const normalized = String(value ?? "").trim();
-  if (!normalized) return null;
-  const compact = normalized.toUpperCase().replace(/[\s-]+/g, "");
-  const aliased = PRODUCT_VARIANT_SIZE_ALIAS_MAP[compact] ?? compact;
-  return PRODUCT_VARIANT_SIZE_OPTIONS.includes(
-    aliased as (typeof PRODUCT_VARIANT_SIZE_OPTIONS)[number],
-  )
-    ? aliased
-    : null;
-};
 
 type ShippingRegionOption = {
   code: string;
@@ -852,22 +818,10 @@ const EditProduct: React.FC = () => {
     return prices.length ? Math.min(...prices) : 0;
   }, [form.variants]);
 
-  const variantKeyCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const v of form.variants) {
-      const key = `${(v.color ?? "").trim().toLowerCase()}::${(v.size ?? "").trim().toLowerCase()}`;
-      if (key === "::") continue;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
-  }, [form.variants]);
-
-  const hasDuplicateVariants = useMemo(() => {
-    for (const [, count] of variantKeyCounts) {
-      if (count > 1) return true;
-    }
-    return false;
-  }, [variantKeyCounts]);
+  const hasDuplicateVariants = useMemo(
+    () => hasDuplicateProductVariants(form.variants),
+    [form.variants],
+  );
 
   const selectedFilterValueIds = useMemo(
     () =>
