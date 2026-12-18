@@ -39,7 +39,7 @@ describe('passkey setup screens', () => {
       ...status, factors: [], setup: { hasPassword: false, emailVerified: true },
     });
     open();
-    expect(await screen.findByText('Create a password with email code')).toBeVisible();
+    await waitFor(() => expect(screen.getByText('Create a password with email code')).toBeVisible());
     expect(screen.queryByRole('link', { name: /set or reset your password/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument();
     expect(SecurityMfaApi.beginPasskey).not.toHaveBeenCalled();
