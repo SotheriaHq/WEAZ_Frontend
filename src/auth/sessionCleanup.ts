@@ -1,3 +1,4 @@
+import { clearProductRestart } from '@/features/products/productRestartStore';
 import { clearDesignDetailCache } from '@/api/DesignApi';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
@@ -100,6 +101,7 @@ export const clearWebPrivateSessionState = async ({
 } = {}) => {
   dropStoredAccessToken();
   clearWebPrivateCaches(client);
+  await clearProductRestart();
   clearWebRealtimeSession();
   if (!preserveSharedAuthStorage) {
     WebSessionStorageAdapter.clearSession();

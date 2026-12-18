@@ -51,7 +51,7 @@ import {
 } from '@/utils/publishTracker';
 import {
   runProductPublishJob,
-  resumeInterruptedProductLaunch,
+  resumeSavedProductUpload,
   isProductPublishJobRunning,
   getRetryableProductPublishJob,
   clearRetryableProductPublishJob,
@@ -497,25 +497,24 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     return subscribePublishTasks(sync);
   }, [productPublishScope]);
 
-  const resumedLaunchIdsRef = useRef<Set<string>>(new Set());
+  const interruptedJobIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const interrupted = productPublishTasks.filter(
       (task) =>
-        task.kind === 'publish' &&
         (task.status === 'uploading' || task.status === 'finalizing') &&
-        Boolean(getPublishTaskDesignId(task)) &&
         !isProductPublishJobRunning(task.id) &&
-        !resumedLaunchIdsRef.current.has(task.id),
+        !interruptedJobIdsRef.current.has(task.id),
     );
     if (interrupted.length === 0) return;
     const quietMs = 20_000;
     const lastActivity = Math.max(...interrupted.map((task) => task.updatedAt));
     const timer = window.setTimeout(() => {
       for (const task of interrupted) {
-        const productId = getPublishTaskDesignId(task);
-        if (!productId) continue;
-        resumedLaunchIdsRef.current.add(task.id);
-        void resumeInterruptedProductLaunch(task.id, productId, productPublishScope);
+        if (isProductPublishJobRunning(task.id)) continue;
+        interruptedJobIdsRef.current.add(task.id);
+        updatePublishTask(task.id, {
+          status: 'failed', message: 'Upload interrupted. Check the saved progress before continuing.',
+        }, productPublishScope);
       }
     }, Math.max(0, lastActivity + quietMs - Date.now()));
     return () => window.clearTimeout(timer);
@@ -1311,7 +1310,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [visibleProductFillers]);
 
   const handleRetryProductPublish = useCallback(
-    (task: PublishTask) => {
+    async (task: PublishTask) => {
       const productId = getPublishTaskDesignId(task);
       const input = getRetryableProductPublishJob(task.id);
 
@@ -1325,28 +1324,17 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           { status: 'uploading', progress: 1, message: 'Retrying…', error: undefined },
           productPublishScope,
         );
-        void runProductPublishJob({ ...input, existingProductId: productId ?? null });
+        void runProductPublishJob({ ...input, existingProductId: input.existingProductId ?? productId ?? null });
         return;
       }
 
+      if (await resumeSavedProductUpload(task.id, productPublishScope.ownerId)) return;
       if (productId) {
-        void (async () => {
-          const reason =
-            task.kind === 'publish'
-              ? await resumeInterruptedProductLaunch(task.id, productId, productPublishScope)
-              : 'Add the product images here to finish publishing.';
-          if (reason === null) return;
-          clearRetryableProductPublishJob(task.id);
-          removePublishTask(task.id, productPublishScope);
-          navigate(`/studio/store/products/${productId}/edit`);
-          toast.info(reason);
-        })();
+        toast.info('The last upload could not be confirmed. Check the saved product and reselect any missing files.');
+        navigate(`/studio/store/products/${encodeURIComponent(productId)}/edit`);
         return;
       }
-
-      toast.error(
-        "This upload can't be retried on this device. Remove it and create the product again.",
-      );
+      toast.error('We could not confirm whether the product was created. Check Studio products and drafts before creating another.');
     },
     [navigate, productPublishScope],
   );
@@ -1354,7 +1342,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const handleRemoveProductFiller = useCallback(
     (task: PublishTask) => {
       const productId = getPublishTaskDesignId(task);
-      clearRetryableProductPublishJob(task.id);
+      clearRetryableProductPublishJob(task.id, productPublishScope.ownerId);
       removePublishTask(task.id, productPublishScope);
       if (productId) {
         void productApi
