@@ -352,7 +352,7 @@ export const PriceChangePreviewModal: React.FC<PriceChangePreviewModalProps> = (
               <button
                 onClick={handleConfirm}
                 disabled={isConfirming}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-black dark:bg-white text-white dark:text-black font-semibold rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 font-semibold rounded-xl disabled:opacity-50 transition-opacity wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand"
               >
                 {isConfirming ? (
                   <>

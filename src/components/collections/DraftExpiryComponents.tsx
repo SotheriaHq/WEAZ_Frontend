@@ -159,7 +159,7 @@ export const DraftExpiryListItem: React.FC<DraftExpiryProps & { mediaCount?: num
           {onEdit && (
             <button
               onClick={onEdit}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-black dark:bg-white text-white dark:text-black rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-opacity wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand"
             >
               Continue
               <ArrowRight className="w-3.5 h-3.5" />

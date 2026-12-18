@@ -1067,7 +1067,7 @@ const AdminCustomOrderDetailPage: React.FC = () => {
                       }),
                   })
                 }
-                className="mt-3 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-black"
+                className="mt-3 rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-60 wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand"
               >
                 Send notice
               </button>
