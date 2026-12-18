@@ -1,13 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMfaJourney } from './useMfaJourney';
-import { SecurityMfaApi, type MfaSetup, type MfaStatus } from '../api/SecurityMfaApi';
+import { SecurityMfaApi, type MfaSetup, type MfaStatus, type MfaRecoveryRequest } from '../api/SecurityMfaApi';
 import { createPasskey, passkeyAvailability } from './passkeys';
 import type { RegistrationResponseJSON } from '@simplewebauthn/browser';
 
 vi.mock('../api/SecurityMfaApi', () => ({
   SecurityMfaApi: { status: vi.fn(), requestEmail: vi.fn(), confirmEmail: vi.fn(), beginTotp: vi.fn(),
-    confirmTotp: vi.fn(), revoke: vi.fn(), regenerate: vi.fn(), beginPasskey: vi.fn(), confirmPasskey: vi.fn() },
+    confirmTotp: vi.fn(), recoveryStatus: vi.fn(), requestRecoveryCode: vi.fn(), confirmRecoveryCode: vi.fn(), beginRecovery: vi.fn(), revoke: vi.fn(), regenerate: vi.fn(), beginPasskey: vi.fn(), confirmPasskey: vi.fn() },
   mfaErrorMessage: () => 'Could not finish. Retry safely.',
 }));
 vi.mock('./passkeys', () => ({ createPasskey: vi.fn(), passkeyAvailability: vi.fn() }));
@@ -49,6 +49,29 @@ describe('ephemeral MFA setup', () => {
     await act(async () => result.current.submit());
     expect(result.current.step).toBe('codes'); expect(result.current.setup).toBeNull();
     expect(result.current.code).toBe(''); expect(result.current.saved).toBe(false);
+  });
+  it('reads recovery status after an interrupted confirmation without replaying the one-time codes', async () => {
+    vi.mocked(SecurityMfaApi.requestRecoveryCode).mockResolvedValue({ challengeId: 'email', expiresInSeconds: 600 });
+    vi.mocked(SecurityMfaApi.confirmRecoveryCode).mockResolvedValue({ enrollmentProof: 'email-proof' });
+    vi.mocked(SecurityMfaApi.beginRecovery).mockResolvedValue(setup);
+    vi.mocked(SecurityMfaApi.confirmTotp).mockRejectedValue(new Error('connection interrupted'));
+    vi.mocked(SecurityMfaApi.recoveryStatus).mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ request: { id: 'recovery', status: 'COMPLETED' } as MfaRecoveryRequest });
+    const { result } = renderHook(() => useMfaJourney({ kind: 'recover', requestId: 'recovery' }, () => true));
+    await waitFor(() => expect(result.current.step).toBe('password'));
+    act(() => result.current.setPassword('current-password'));
+    await act(async () => result.current.submit());
+    act(() => result.current.setCode('12345678'));
+    await act(async () => result.current.submit());
+    act(() => result.current.setCode('123456'));
+    await act(async () => result.current.submit());
+    expect(result.current.step).toBe('recovery-status');
+    expect(result.current.code).toBe('');
+    await act(async () => result.current.checkRecoveryStatus());
+    expect(result.current.step).toBe('complete');
+    expect(result.current.recoveryCodesUnavailable).toBe(true);
+    expect(result.current.codes).toEqual([]);
+    expect(SecurityMfaApi.confirmTotp).toHaveBeenCalledOnce();
   });
   it('does not mutate when the account changes while the user is entering a code', async () => {
     let current = true;
