@@ -544,6 +544,7 @@ const EditProduct: React.FC = () => {
   const isCollectionContext = returnContext === "collection";
   const isCollectionFlow = isCollectionContext && !isEditMode;
   const createRecoveryRef = useRef<{ scope: string; productId?: string } | null>(null);
+  const createInFlightRef = useRef(false);
   const createScope = JSON.stringify([user?.id, collectionContextId, returnTo]);
   const pageTitle = isCollectionFlow
     ? "Add Product to Collection"
@@ -1997,6 +1998,7 @@ const EditProduct: React.FC = () => {
         return;
       }
 
+      let ownsCollectionCreate = false;
       setSaving(true);
       try {
         if (shouldValidatePublish && !isCollectionFlow) {
@@ -2204,6 +2206,9 @@ const EditProduct: React.FC = () => {
             return;
           }
 
+          if (createInFlightRef.current) return;
+          createInFlightRef.current = true;
+          ownsCollectionCreate = true;
           const shouldCreateAsDraftForUploads =
             pendingUploads.length > 0 && finalStatus === "ACTIVE";
           let created: Awaited<ReturnType<typeof productApi.createProduct>>;
@@ -2287,7 +2292,8 @@ const EditProduct: React.FC = () => {
           ),
         );
       } finally {
-        setSaving(false);
+        if (ownsCollectionCreate) createInFlightRef.current = false;
+        if (!createInFlightRef.current) setSaving(false);
       }
     },
     [
