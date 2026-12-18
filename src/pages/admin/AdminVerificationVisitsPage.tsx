@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   physicalVerificationApi,
+  getVisitEvidenceProgress,
   type EligibleVisitAgent,
   type PhysicalVerificationDetail,
   type PhysicalVerificationMode,
@@ -380,8 +381,8 @@ const AdminVerificationVisitsPage: React.FC = () => {
     setDecisionNotes('');
   }, [selectedId]);
 
-  const enoughProof =
-    detail != null && detail.proofCount >= detail.minProofsForDecision;
+  const evidence = detail ? getVisitEvidenceProgress(detail) : null;
+  const enoughProof = evidence?.canDecide ?? false;
 
   const sendOffer = () => {
     if (!detail) return;
@@ -503,7 +504,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       : 'Not booked',
                   ],
                   ['Reschedules', `${detail.rescheduleCount} / ${detail.maxReschedules}`],
-                  ['Evidence', `${detail.proofCount} / ${detail.minProofsForDecision}`],
+                  ['Evidence', `${evidence?.count} / ${evidence?.required}`],
                 ].map(([label, value]) => (
                   <div key={label} className={`${INSET} px-3 py-2.5`}>
                     <dt className={FIELD_LABEL}>{label}</dt>
@@ -815,15 +816,23 @@ const AdminVerificationVisitsPage: React.FC = () => {
                 <div className="mt-6">
                   <h3 className={FIELD_LABEL}>
                     {detail.mode === 'VIDEO_CALL'
-                      ? `Evidence: screenshots from the call (${detail.proofCount} of ${detail.minProofsForDecision} needed)`
-                      : `Evidence (${detail.proofCount} of ${detail.minProofsForDecision} needed)`}
+                      ? `Evidence: screenshots from the call (${evidence?.count} of ${evidence?.required} needed)`
+                      : `Evidence (${evidence?.count} of ${evidence?.required} needed)`}
                   </h3>
+                  {evidence?.needsReupload ? (
+                    <p role="status" className="mt-2 rounded-lg border border-amber-500/30 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
+                      Earlier evidence needs to be uploaded again. The original records are kept but do not count toward a verdict. Upload replacement evidence below in this visit; you do not need to reschedule.
+                    </p>
+                  ) : null}
                   {detail.proofs.length > 0 ? (
                     <ul className={`${INSET} ${ROW_DIVIDER} mt-2 overflow-hidden`}>
                       {detail.proofs.map((proof) => (
                         <li key={proof.id} className="flex items-center gap-3 px-3 py-2.5">
                           <span className="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-200">
                             {proof.caption || proof.fileName || proof.fileKey}
+                            {proof.evidenceStatus === 'REUPLOAD_REQUIRED' ? (
+                              <span className="ml-2 font-semibold text-amber-800 dark:text-amber-200">Re-upload required</span>
+                            ) : null}
                           </span>
                           <span
                             className={`${CHIP_BASE} bg-black/[0.05] text-slate-600 dark:bg-white/10 dark:text-slate-300`}
@@ -882,7 +891,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     />
                   </div>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Attach at least {detail.minProofsForDecision} pieces total across categories. JPG, PNG, WebP or PDF, up to 10 MB each.
+                    Attach at least {evidence?.required} pieces total across categories. JPG, PNG, WebP or PDF, up to 10 MB each.
                   </p>
                   <ul className="mt-2 space-y-2">
                     {[0, 1, 2].map((index) => {
@@ -964,7 +973,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       );
                     })}
                   </ul>
-                  {!enoughProof ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Saved evidence: {detail.proofCount} of {detail.minProofsForDecision}. The verdict requires the minimum and a completed visit.</p> : null}
+                  {!enoughProof ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Saved evidence: {evidence?.count} of {evidence?.required}. The verdict requires the minimum and a completed visit.</p> : null}
                 </div>
               ) : null}
 
@@ -1027,7 +1036,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     </button>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {!enoughProof
-                        ? `A verdict needs ${detail.minProofsForDecision} pieces of evidence.`
+                        ? `A verdict needs ${evidence?.required} pieces of evidence.`
                         : !failureReason.trim()
                           ? 'Add a reason to fail the visit.'
                           : ''}
