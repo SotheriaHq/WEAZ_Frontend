@@ -80,7 +80,7 @@ jobs:
         run: npm run check:perf-regressions
 
       - name: Brand verification appointment and badge presentation
-        run: npx vitest run src/pages/studio/store/verificationWorkspacePresentation.test.ts
+        run: npx vitest run src/pages/studio/store/verificationWorkspacePresentation.test.ts src/api/PhysicalVerificationApi.test.ts
 
       - name: Studio access and Settings destination state matrix
         run: npm run test:studio-access

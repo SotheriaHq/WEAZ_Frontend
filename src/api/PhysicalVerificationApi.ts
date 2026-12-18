@@ -30,7 +30,10 @@ export type PhysicalVerificationProofKind =
   | 'EQUIPMENT'
   | 'OTHER';
 
+export type PhysicalVerificationEvidenceStatus = 'VERIFIED' | 'REUPLOAD_REQUIRED' | 'HISTORICAL';
+
 export interface PhysicalVerificationProof {
+  evidenceStatus?: PhysicalVerificationEvidenceStatus;
   id: string;
   kind: PhysicalVerificationProofKind;
   fileKey: string;
@@ -98,7 +101,21 @@ export interface PhysicalVerificationSummary {
 
 export interface PhysicalVerificationDetail extends PhysicalVerificationSummary {
   proofs: PhysicalVerificationProof[];
+  proofEvidence?: { required: number; verified: number; requiresReupload: boolean } | null;
   videoCallAllowed: boolean;
+}
+
+export function getVisitEvidenceProgress(detail: Pick<PhysicalVerificationDetail, 'status' | 'proofCount' | 'minProofsForDecision' | 'proofEvidence'>) {
+  const editable = ['SCHEDULE_CONFIRMED', 'VISIT_COMPLETED', 'ASSIGNED'].includes(detail.status);
+  const evidence = editable ? detail.proofEvidence : undefined;
+  const count = evidence?.verified ?? detail.proofCount;
+  const required = evidence?.required ?? detail.minProofsForDecision;
+  return {
+    count,
+    required,
+    needsReupload: evidence?.requiresReupload ?? false,
+    canDecide: detail.status === 'VISIT_COMPLETED' && count >= required,
+  };
 }
 
 export interface BrandVisitView
