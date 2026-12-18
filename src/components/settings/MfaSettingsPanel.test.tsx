@@ -34,6 +34,17 @@ async function prepare() {
   await screen.findByRole('button', { name: 'Create passkey' });
 }
 describe('passkey setup screens', () => {
+  it('guides passwordless accounts to first-password setup instead of password reset', async () => {
+    vi.mocked(SecurityMfaApi.status).mockResolvedValue({
+      ...status, factors: [], setup: { hasPassword: false, emailVerified: true },
+    });
+    open();
+    expect(await screen.findByText('Create a password with email code')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /set or reset your password/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument();
+    expect(SecurityMfaApi.beginPasskey).not.toHaveBeenCalled();
+  });
+
   it('explains unsupported environments and leaves other methods unchanged', async () => {
     vi.mocked(passkeyAvailability).mockResolvedValue({ available: false, message: 'Use an authenticator app on this device.' });
     open(); await screen.findByText('Use an authenticator app on this device.');

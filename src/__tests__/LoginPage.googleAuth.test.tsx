@@ -377,6 +377,20 @@ describe('LoginPage Google progressive auth', () => {
     expect(requestGoogleIdToken).not.toHaveBeenCalled();
   });
 
+  it('keeps the user on sign-in and shows the server guidance when Google is not linked', async () => {
+    const message = 'Google sign-in is not connected. Sign in with your existing method first, or start from Sign up to create an account.';
+    googleAuth.mockRejectedValueOnce({ isAxiosError: true, response: { data: {
+      errors: { code: 'GOOGLE_LINK_REQUIRED' },
+      message,
+    } } });
+    renderLogin();
+    await waitFor(() => expect(mountGoogleSignInButton).toHaveBeenCalled());
+    googleMountState.onToken?.('google-id-token');
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^sign up$/i })).toHaveAttribute('href', '/signup');
+    expect(dispatchMock).not.toHaveBeenCalled();
+  });
+
   it('keeps the Google label and a contained loader while Google auth starts', async () => {
     let resolveAuth!: () => void;
     googleAuth.mockReturnValueOnce(
