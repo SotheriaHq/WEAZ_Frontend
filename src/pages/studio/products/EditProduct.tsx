@@ -82,6 +82,7 @@ import { emitProductStudioSync } from "@/utils/productStudioEvents";
 import { toInternalPath } from "@/utils/internalPath";
 import { createPublishTask } from "@/utils/publishTracker";
 import { runProductPublishJob } from "@/features/products/productPublishJob";
+import { isDefinitiveCollectionCreateRejection, settleCollectionProductSetup } from "@/features/products/collectionCreateRecovery";
 import { TourOverlay, type TourStep } from "@/components/ui/TourOverlay";
 import { useOneTimeTour } from "@/hooks/useOneTimeTour";
 import StudioPageSkeleton from "@/components/studio/StudioPageSkeleton";
@@ -542,6 +543,9 @@ const EditProduct: React.FC = () => {
   const isEditMode = Boolean(productId);
   const isCollectionContext = returnContext === "collection";
   const isCollectionFlow = isCollectionContext && !isEditMode;
+  const createRecoveryRef = useRef<{ scope: string; productId?: string } | null>(null);
+  const createInFlightRef = useRef(false);
+  const createScope = JSON.stringify([user?.id, collectionContextId, returnTo]);
   const pageTitle = isCollectionFlow
     ? "Add Product to Collection"
     : isCollectionContext && isEditMode
@@ -1753,11 +1757,32 @@ const EditProduct: React.FC = () => {
   );
 
 
+  const showCollectionRecovery = useCallback((savedId?: string) => {
+    const params = new URLSearchParams({ returnContext: 'collection' });
+    if (returnTo) params.set('returnTo', returnTo);
+    if (collectionContextId) params.set('collectionId', collectionContextId);
+    toast.error(savedId
+      ? 'The product was saved, but setup did not finish. Open it to check which photos and details were saved.'
+      : 'We could not confirm whether the product was saved. Check your Studio products and drafts before creating another.', {
+      id: 'collection-product-create-recovery',
+      duration: 15_000,
+      action: savedId ? {
+        label: 'Open saved product',
+        onClick: () => navigate(`/studio/store/products/${encodeURIComponent(savedId)}/edit?${params}`, { replace: true }),
+      } : { label: 'Check Studio products', onClick: () => navigate('/studio/store') },
+    });
+  }, [collectionContextId, navigate, returnTo]);
+
   const handleSave = useCallback(
     async (
       asDraft = false,
       options?: { forceStatus?: FormState["status"] },
     ) => {
+      const previousCreate = createRecoveryRef.current;
+      if (isCollectionFlow && previousCreate?.scope === createScope) {
+        showCollectionRecovery(previousCreate.productId);
+        return;
+      }
       const forcedStatus = options?.forceStatus;
       const normalizedForcedStatus: FormState["status"] | undefined =
         isCollectionFlow ? "DRAFT" : forcedStatus;
@@ -1973,6 +1998,7 @@ const EditProduct: React.FC = () => {
         return;
       }
 
+      let ownsCollectionCreate = false;
       setSaving(true);
       try {
         if (shouldValidatePublish && !isCollectionFlow) {
@@ -2180,87 +2206,53 @@ const EditProduct: React.FC = () => {
             return;
           }
 
+          if (createInFlightRef.current) return;
+          createInFlightRef.current = true;
+          ownsCollectionCreate = true;
           const shouldCreateAsDraftForUploads =
             pendingUploads.length > 0 && finalStatus === "ACTIVE";
-          const created = await productApi.createProduct(
-            shouldCreateAsDraftForUploads
-              ? { ...payload, status: "DRAFT" }
-              : payload,
-          );
-          createdProductId = created.id;
-
+          let created: Awaited<ReturnType<typeof productApi.createProduct>>;
           try {
-            const [customOrderSaveResult, mediaUploadResult] =
-              await Promise.allSettled([
-                pendingCustomOrderDraft
-                  ? createCustomOrderConfigurationWithBasis(
-                      pendingCustomOrderDraft,
-                      created.id,
-                      form.title,
-                    )
-                  : Promise.resolve(),
-                pendingUploads.length > 0
-                  ? Promise.all(
-                      pendingUploads.map((upload) =>
-                        productApi.uploadProductMedia(
-                          created.id,
-                          upload.file,
-                          upload.isPrimary,
-                          upload.viewSlot,
-                        ),
-                      ),
-                    )
-                  : Promise.resolve([]),
-              ]);
-
-            if (customOrderSaveResult.status === "rejected") {
-              throw customOrderSaveResult.reason;
-            }
-
-            if (mediaUploadResult.status === "rejected") {
-              throw mediaUploadResult.reason;
-            }
-
-            if (pendingUploads.length > 0) {
-              notifyProductStudioSync("product-media-uploaded", created.id);
-            }
-
+            created = await productApi.createProduct(
+              shouldCreateAsDraftForUploads ? { ...payload, status: "DRAFT" } : payload,
+            );
+            if (!created?.id) throw new Error('Product ID was not returned');
+          } catch (error) {
+            if (isDefinitiveCollectionCreateRejection(error)) throw error;
+            createRecoveryRef.current = { scope: createScope };
+            notifyProductStudioSync("product-create-unconfirmed");
+            showCollectionRecovery();
+            return;
+          }
+          createdProductId = created.id;
+          try {
+            const uploaded = await settleCollectionProductSetup(
+              () => pendingCustomOrderDraft
+                ? createCustomOrderConfigurationWithBasis(pendingCustomOrderDraft, created.id, form.title)
+                : Promise.resolve(),
+              pendingUploads.map((upload) => () =>
+                productApi.uploadProductMedia(created.id, upload.file, upload.isPrimary, upload.viewSlot)),
+            );
+            if (uploaded.length) notifyProductStudioSync("product-media-uploaded", created.id);
             if (shouldCreateAsDraftForUploads) {
-              const uploadedMedia = (
-                mediaUploadResult.status === "fulfilled"
-                  ? mediaUploadResult.value
-                  : []
-              ).map((item, index) => ({
-                fileUploadId: item.id,
-                viewSlot: toBackendMediaViewSlot(
-                  pendingUploads[index]?.viewSlot,
-                  index,
-                ),
-                orderIndex: index,
-              }));
               const updated = await productApi.updateProduct(created.id, {
                 ...payload,
                 status: finalStatus,
-                media: uploadedMedia,
-                ...(created.stockVersion
-                  ? { expectedStockVersion: created.stockVersion }
-                  : {}),
+                media: uploaded.map((item, index) => ({
+                  fileUploadId: item.id,
+                  viewSlot: toBackendMediaViewSlot(pendingUploads[index]?.viewSlot, index),
+                  orderIndex: index,
+                })),
+                ...(created.stockVersion ? { expectedStockVersion: created.stockVersion } : {}),
               });
-              queryClient.setQueryData(
-                queryKeys.store.product(created.id, { includeDeleted: false }),
-                updated,
-              );
-              setContentStatus(
-                String((updated as any).publicationStatus || (updated as any).status || finalStatus),
-              );
+              queryClient.setQueryData(queryKeys.store.product(created.id, { includeDeleted: false }), updated);
+              setContentStatus(String((updated as any).publicationStatus || (updated as any).status || finalStatus));
             }
-          } catch (createError: any) {
-            await rollbackCreatedProduct(created.id);
-            throw new Error(
-              createError?.response?.data?.message ||
-                createError?.message ||
-                "Product save failed and was rolled back.",
-            );
+          } catch {
+            createRecoveryRef.current = { scope: createScope, productId: created.id };
+            notifyProductStudioSync("product-create-incomplete", created.id);
+            showCollectionRecovery(created.id);
+            return;
           }
 
           const successMessage = isCollectionContext
@@ -2292,15 +2284,16 @@ const EditProduct: React.FC = () => {
         const message =
           error?.response?.data?.message ||
           error?.message ||
-          "Failed to save product. No changes were committed.";
+          "Could not finish saving the product. Check Studio before trying again.";
         toast.error(
           mapCreatorMetadataError(
             message,
-            "Failed to save product. No changes were committed.",
+            "Could not finish saving the product. Check Studio before trying again.",
           ),
         );
       } finally {
-        setSaving(false);
+        if (ownsCollectionCreate) createInFlightRef.current = false;
+        if (!createInFlightRef.current) setSaving(false);
       }
     },
     [
@@ -2322,7 +2315,8 @@ const EditProduct: React.FC = () => {
       originalPrice,
       showPricePreview,
       notifyProductStudioSync,
-      rollbackCreatedProduct,
+      showCollectionRecovery,
+      createScope,
       returnContext,
       returnTo,
       syncShippingRegions,
