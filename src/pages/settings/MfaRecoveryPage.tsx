@@ -31,6 +31,7 @@ function RecoveryContent() {
       <p>Request expiry: {new Date(flow.request.expiresAt).toLocaleString()}</p>
       {flow.request.message ? <p>{flow.request.message}</p> : null}
       {flow.request.reviewChanged ? <p role="alert">An approval is no longer valid. Cancel this request and ask for a new review.</p> : null}
+      {flow.expired ? <p role="status">This recovery request or approval has expired. Refresh to see the next step.</p> : null}
       {flow.canEnroll ? <>
         <p>Approval expires: {flow.request.approvedUntil ? new Date(flow.request.approvedUntil).toLocaleString() : 'Check status again'}.</p>
         <p>Your old methods stay active until the replacement works. Completing recovery retires old methods, old recovery codes and other signed-in sessions.</p>
@@ -58,7 +59,7 @@ export default function MfaRecoveryPage() {
   const actorId = useSelector((state: RootState) => state.user.profile?.id);
   return <main className="wiez-settings-screen mx-auto max-w-2xl space-y-6 px-5 py-8">
     <Link className="inline-block py-3 underline" to="/settings">Back to Settings</Link>
-    <h1 className="text-2xl font-semibold">Verification recovery</h1>
+    <h1 className="text-2xl font-semibold">Sign-in security recovery</h1>
     {actorId ? <RecoveryContent key={actorId} /> : <Link to="/login">Sign in to review account recovery</Link>}
   </main>;
 }
