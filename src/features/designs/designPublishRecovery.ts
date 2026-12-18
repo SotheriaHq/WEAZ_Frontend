@@ -40,6 +40,7 @@ const openDb = () =>
 
     const request = window.indexedDB.open(DB_NAME, DB_VERSION);
     request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'));
+    request.onblocked = () => reject(new Error('IndexedDB open blocked'));
     request.onsuccess = () => resolve(request.result);
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -59,22 +60,10 @@ const withStore = async <T>(
       const tx = db.transaction(STORE_NAME, mode);
       const store = tx.objectStore(STORE_NAME);
       const request = action(store);
-      let settled = false;
-
       if (request) {
-        request.onsuccess = () => {
-          settled = true;
-          resolve(request.result);
-        };
-        request.onerror = () => {
-          settled = true;
-          reject(request.error ?? new Error('IndexedDB request failed'));
-        };
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
       }
-
-      tx.oncomplete = () => {
-        if (!settled) resolve(undefined as T);
-      };
+      tx.oncomplete = () => resolve(request ? request.result : (undefined as T));
       tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
       tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
     });
