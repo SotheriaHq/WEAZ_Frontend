@@ -12,6 +12,8 @@ export type SponsoredPlacement = {
   headline: string;
   imageUrl: string | null;
   label: 'Sponsored';
+  validUntil: string;
+  measurementAllowed: boolean;
 };
 
 export type SponsorshipDraft = {
@@ -70,12 +72,12 @@ export async function getSponsoredPlacements(categoryId: string, signal: AbortSi
   if (!Array.isArray(body?.items)) return [];
   return body.items.slice(0, 1).flatMap((item: unknown) => {
     if (!item || typeof item !== 'object') return [];
-    const { id, productId, headline, imageUrl, label } = item as Partial<SponsoredPlacement>;
+    const { id, productId, headline, imageUrl, label, validUntil, measurementAllowed } = item as Partial<SponsoredPlacement>;
     if (typeof id !== 'string' || !sponsorshipUuid.test(id) ||
         typeof productId !== 'string' || !sponsorshipUuid.test(productId) ||
         typeof headline !== 'string' || !headline.trim() || headline.length > 180 ||
-        label !== 'Sponsored') return [];
-    return [{ id, productId, headline, imageUrl: typeof imageUrl === 'string' ? sponsoredMediaUrl(imageUrl) : null, label }];
+        label !== 'Sponsored' || typeof validUntil !== 'string' || !(Date.parse(validUntil) > Date.now())) return [];
+    return [{ id, productId, headline, imageUrl: typeof imageUrl === 'string' ? sponsoredMediaUrl(imageUrl) : null, label, validUntil, measurementAllowed: measurementAllowed === true }];
   });
 }
 

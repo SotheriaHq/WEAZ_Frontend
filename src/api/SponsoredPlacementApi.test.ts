@@ -30,13 +30,14 @@ describe('sponsored placement API', () => {
   });
 
   it('uses only the explicit category and market without application identifiers', async () => {
+    const validUntil = new Date(Date.now() + 30_000).toISOString();
     const fetch = vi.fn().mockResolvedValueOnce(response({
-      data: { items: [{ id, productId, headline: 'Summer edit', imageUrl: 'https://tracker.example.test/image', label: 'Sponsored' }] },
+      data: { items: [{ id, productId, headline: 'Summer edit', imageUrl: 'https://tracker.example.test/image', label: 'Sponsored', validUntil }] },
     })).mockResolvedValueOnce({ ok: true });
     vi.stubGlobal('fetch', fetch);
     const client = await api(true);
     expect(await client.getSponsoredPlacements(categoryId, new AbortController().signal)).toEqual([
-      { id, productId, headline: 'Summer edit', imageUrl: null, label: 'Sponsored' },
+      { id, productId, headline: 'Summer edit', imageUrl: null, label: 'Sponsored', validUntil, measurementAllowed: false },
     ]);
     expect(fetch).toHaveBeenNthCalledWith(1, `https://api.example.test/api/sponsored-placements?categoryId=${categoryId}&market=NG`, {
       credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: expect.any(AbortSignal),
@@ -49,9 +50,15 @@ describe('sponsored placement API', () => {
     });
   });
 
-  it('does not display placements without the explicit sponsored label', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ items: [{ id, productId, headline: 'Summer edit' }] })));
+  it('ignores expired placements and placements without the explicit sponsored label', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(response({ items: [{ id, productId, headline: 'Summer edit' }] }))
+      .mockResolvedValueOnce(response({
+        items: [{ id, productId, headline: 'Summer edit', label: 'Sponsored', validUntil: new Date(0).toISOString() }],
+      }));
+    vi.stubGlobal('fetch', fetch);
     const client = await api(true);
+    expect(await client.getSponsoredPlacements(categoryId, new AbortController().signal)).toEqual([]);
     expect(await client.getSponsoredPlacements(categoryId, new AbortController().signal)).toEqual([]);
   });
 });

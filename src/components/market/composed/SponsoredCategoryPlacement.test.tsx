@@ -35,6 +35,16 @@ describe('contextual Market placement', () => {
     expect(getSponsoredPlacements).not.toHaveBeenCalled();
   });
 
+  it('does not transmit counts without the server measurement permission', async () => {
+    getSponsoredPlacements.mockResolvedValue([{
+      id, productId, headline: 'Summer edit', label: 'Sponsored', measurementAllowed: false,
+      imageUrl: null, validUntil: new Date(Date.now() + 30_000).toISOString(),
+    }]);
+    render(<MemoryRouter><SponsoredCategoryPlacement online categories={[category]} /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('link', { name: 'Summer edit' }));
+    expect(recordSponsoredExposure).not.toHaveBeenCalled();
+  });
+
   it('labels the placement and records exposure only after visibility or a click', async () => {
     let onVisibility: IntersectionObserverCallback | undefined;
     const observer = { observe: vi.fn(), disconnect: vi.fn() };
@@ -43,7 +53,7 @@ describe('contextual Market placement', () => {
       observe = observer.observe;
       disconnect = observer.disconnect;
     });
-    getSponsoredPlacements.mockResolvedValue([{ id, productId, headline: 'Summer edit', label: 'Sponsored', imageUrl: null }]);
+    getSponsoredPlacements.mockResolvedValue([{ id, productId, headline: 'Summer edit', label: 'Sponsored', measurementAllowed: true, imageUrl: null, validUntil: new Date(Date.now() + 30_000).toISOString() }]);
     render(<MemoryRouter><SponsoredCategoryPlacement online categories={[category]} /></MemoryRouter>);
     const link = await screen.findByRole('link', { name: 'Summer edit' });
     expect(screen.getByText('Sponsored')).toBeTruthy();
