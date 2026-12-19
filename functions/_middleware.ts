@@ -2,6 +2,7 @@ import {
   BOT_HTML_SECURITY_HEADERS,
   fetchWithTimeout,
   isCrawlerRequest,
+  isPublicSeoOrigin,
   resolveApiBaseUrl,
   shouldCanonicalRedirect,
   shouldServeBotHtml,
@@ -28,6 +29,31 @@ const rejectSpaFallbackForAsset = async (
   });
 };
 
+const noindexHtml = (response: Response): Response => {
+  if (!response.headers.get('Content-Type')?.toLowerCase().startsWith('text/html')) {
+    return response;
+  }
+
+  const headers = new Headers(response.headers);
+  headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+};
+
+const unavailableDiscovery = (pathname: string): Response | null => {
+  if (pathname === '/robots.txt') {
+    return new Response('User-agent: *\nDisallow: /\n', {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+  if (pathname === '/sitemap.xml') {
+    return new Response('Not Found', {
+      status: 404,
+      headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
+    });
+  }
+  return null;
+};
+
 export const onRequest: PagesFunction = async (context) => {
   const url = new URL(context.request.url);
   const userAgent = context.request.headers.get('user-agent') ?? '';
@@ -50,6 +76,12 @@ export const onRequest: PagesFunction = async (context) => {
 
   if (HASHED_ASSET_PATH.test(url.pathname)) {
     return rejectSpaFallbackForAsset(context);
+  }
+
+  const publicSeoOrigin = isPublicSeoOrigin(url.origin, context.env);
+  if (!publicSeoOrigin) {
+    const restrictedDiscovery = unavailableDiscovery(url.pathname);
+    if (restrictedDiscovery) return restrictedDiscovery;
   }
 
   if (shouldCanonicalRedirect(url.pathname)) {
@@ -77,19 +109,19 @@ export const onRequest: PagesFunction = async (context) => {
     }
   }
 
-  if (!isCrawlerRequest(userAgent) || !shouldServeBotHtml(url.pathname)) {
-    return context.next();
+  if (!publicSeoOrigin || !isCrawlerRequest(userAgent) || !shouldServeBotHtml(url.pathname)) {
+    return noindexHtml(await context.next());
   }
 
   try {
     const apiBase = resolveApiBaseUrl(context.env as Record<string, string>);
     const response = await fetchWithTimeout(
       `${apiBase}/public/seo/bot-html?path=${encodeURIComponent(path)}`,
-      { headers: { Accept: 'text/html' } },
+      { headers: { Accept: 'text/html' }, redirect: 'error' },
     );
 
-    if (response.status >= 500) {
-      return context.next();
+    if (response.status >= 500 || !response.headers.get('Content-Type')?.toLowerCase().startsWith('text/html')) {
+      return noindexHtml(await context.next());
     }
 
     const html = await response.text();
@@ -106,9 +138,10 @@ export const onRequest: PagesFunction = async (context) => {
         'Cache-Control': cacheControl,
         Vary: 'User-Agent',
         ...BOT_HTML_SECURITY_HEADERS,
+        ...(response.status === 200 ? {} : { 'X-Robots-Tag': 'noindex, nofollow' }),
       },
     });
   } catch {
-    return context.next();
+    return noindexHtml(await context.next());
   }
 };
