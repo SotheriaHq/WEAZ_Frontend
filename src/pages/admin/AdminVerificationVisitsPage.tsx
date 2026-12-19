@@ -367,16 +367,23 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const offerReady = offerBlockers.length === 0;
 
   const [proofKind, setProofKind] = useState<PhysicalVerificationProofKind>('WORKSPACE');
-  const [proofSlots, setProofSlots] = useState<Record<string, { file: File; caption: string; error?: string; uploadedKey?: string }>>({});
+  type ProofSlots = Record<string, { file: File; caption: string; error?: string; uploadedKey?: string }>;
+  const [proofDraft, setProofDraft] = useState<{ slots: ProofSlots; overflow: { scope: string; count: number } | null }>({ slots: {}, overflow: null });
+  const proofSlots = proofDraft.slots;
+  const setProofSlots = (update: ProofSlots | ((previous: ProofSlots) => ProofSlots)) =>
+    setProofDraft((previous) => ({ slots: typeof update === 'function' ? update(previous.slots) : update, overflow: null }));
   const [busyProofSlot, setBusyProofSlot] = useState<string | null>(null);
-  const proofSlotKey = (index: number) => `${selectedId}:${proofKind}:${index}`;
+  const proofScope = `${selectedId}:${proofKind}`;
+  const proofSlotKey = (index: number) => `${proofScope}:${index}`;
+  const proofOverflow = proofDraft.overflow?.scope === proofScope ? proofDraft.overflow.count : 0;
   const queueProofFiles = (files: File[]) => {
     if (!files.length || busy) return;
-    setProofSlots((previous) => {
-      const next = { ...previous };
-      const available = [0, 1, 2].map(proofSlotKey).filter((key) => !previous[key]);
-      available.forEach((key, index) => { if (files[index]) next[key] = { file: files[index], caption: '' }; });
-      return next;
+    setProofDraft((previous) => {
+      const slots = { ...previous.slots };
+      const available = [0, 1, 2].map(proofSlotKey).filter((key) => !slots[key]);
+      available.forEach((key, index) => { if (files[index]) slots[key] = { file: files[index], caption: '' }; });
+      const count = Math.max(0, files.length - available.length);
+      return { slots, overflow: count ? { scope: proofScope, count } : null };
     });
   };
   const openProofSlots = [0, 1, 2].filter((index) => !proofSlots[proofSlotKey(index)]).length;
@@ -905,7 +912,10 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     <UniversalSelect
                       label="Evidence category"
                       value={proofKind}
-                      onChange={(value) => setProofKind(value as PhysicalVerificationProofKind)}
+                      onChange={(value) => {
+                        setProofKind(value as PhysicalVerificationProofKind);
+                        setProofDraft((previous) => ({ ...previous, overflow: null }));
+                      }}
                       options={PROOF_KIND_OPTIONS}
                       disabled={busy}
                       searchable={false}
@@ -915,7 +925,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                   </div>
                   <div
                     className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 p-3 dark:border-white/20"
-                    onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = busy || !openProofSlots ? 'none' : 'copy'; }}
+                    onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = busy ? 'none' : 'copy'; }}
                     onDrop={(event) => { event.preventDefault(); queueProofFiles(Array.from(event.dataTransfer.files)); }}
                   >
                     <div>
@@ -931,6 +941,9 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       }} />
                     </label>
                   </div>
+                  <p role="status" className={proofOverflow ? 'mt-2 text-xs font-medium text-amber-800 dark:text-amber-200' : 'sr-only'}>
+                    {proofOverflow ? `${proofOverflow} ${proofOverflow === 1 ? 'file was' : 'files were'} not added. Upload or remove a draft to free a slot in this category.` : ''}
+                  </p>
                   <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                     {[0, 1, 2].map((index) => {
                       const key = proofSlotKey(index);
