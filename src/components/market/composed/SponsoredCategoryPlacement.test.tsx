@@ -14,6 +14,8 @@ vi.mock('@/api/SponsoredPlacementApi', () => ({
   recordSponsoredExposure,
 }));
 
+vi.mock('@/components/media/MediaRenderer', () => ({ MediaRenderer: () => null }));
+
 const category = '00000000-0000-4000-8000-000000000001';
 const productId = '00000000-0000-4000-8000-000000000002';
 const id = '00000000-0000-4000-8000-000000000003';

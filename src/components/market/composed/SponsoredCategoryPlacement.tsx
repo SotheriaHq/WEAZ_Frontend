@@ -1,15 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { MediaRenderer } from '@/components/media/MediaRenderer';
 import { getSponsoredPlacements, recordSponsoredExposure, sponsorshipPilotEnabled, type SponsoredPlacement } from '@/api/SponsoredPlacementApi';
 
 function SponsoredCard({ placement, categoryId }: { placement: SponsoredPlacement; categoryId: string }) {
   const element = useRef<HTMLElement>(null);
   const impression = useRef(false);
-  const [showImage, setShowImage] = useState(Boolean(placement.imageUrl));
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    const url = placement.imageUrl;
+    if (!url) return;
+    const request = new AbortController();
+    let objectUrl: string | undefined;
+    const maxBytes = 8 * 1024 * 1024;
+    void fetch(url, {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error',
+      signal: request.signal,
+    }).then(async (response) => {
+      if (!response.ok || Number(response.headers.get('content-length')) > maxBytes) return;
+      const image = await response.blob();
+      if (request.signal.aborted || image.size > maxBytes || !/^image\/(?:avif|gif|jpeg|png|webp)$/.test(image.type)) return;
+      objectUrl = URL.createObjectURL(image);
+      setPreview(objectUrl);
+    }).catch(() => undefined);
+    return () => {
+      request.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [placement.imageUrl]);
   useEffect(() => {
     if (!placement.measurementAllowed || !element.current || typeof IntersectionObserver === 'undefined' || impression.current) return;
     const observer = new IntersectionObserver((entries) => {
-      if (impression.current || document.visibilityState !== 'visible' ||
+      if (impression.current || Date.parse(placement.validUntil) <= Date.now() || document.visibilityState !== 'visible' ||
           !entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) return;
       impression.current = true;
       observer.disconnect();
@@ -17,28 +41,25 @@ function SponsoredCard({ placement, categoryId }: { placement: SponsoredPlacemen
     }, { threshold: 0.5 });
     observer.observe(element.current);
     return () => observer.disconnect();
-  }, [placement.id, placement.measurementAllowed, categoryId]);
+  }, [placement.id, placement.measurementAllowed, placement.validUntil, categoryId]);
 
   return (
     <aside ref={element} aria-label="Sponsored placement" className="mb-6 rounded-2xl border border-black/10 p-4 dark:border-white/15 sm:p-5">
       <div className="flex items-center gap-4">
-        {showImage && placement.imageUrl ? (
-          <img
-            src={placement.imageUrl}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            crossOrigin="anonymous"
-            onError={() => setShowImage(false)}
-            className="h-16 w-16 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20"
-          />
+        {preview && placement.imageUrl ? (
+          <MediaRenderer kind="image" fit="cover" src={preview} alt=""
+            className="h-16 w-16 shrink-0 overflow-hidden rounded-xl sm:h-20 sm:w-20" />
         ) : null}
         <div className="min-w-0">
           <p className="text-xs font-bold text-[color:var(--wiez-text-secondary)]">Sponsored</p>
           <Link
             to={`/products/${placement.productId}`}
             onClick={placement.measurementAllowed
-              ? () => void recordSponsoredExposure(placement.id, categoryId, 'CLICK').catch(() => undefined)
+              ? () => {
+                  if (Date.parse(placement.validUntil) > Date.now()) {
+                    void recordSponsoredExposure(placement.id, categoryId, 'CLICK').catch(() => undefined);
+                  }
+                }
               : undefined}
             className="mt-1 block break-words text-sm font-bold text-[color:var(--wiez-text-primary)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] sm:text-base"
           >
@@ -84,7 +105,7 @@ function CategoryPlacement({ categoryId }: { categoryId: string }) {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [categoryId]);
-  return placement ? <SponsoredCard key={placement.id} placement={placement} categoryId={categoryId} /> : null;
+  return placement ? <SponsoredCard key={`${placement.id}:${placement.imageUrl ?? ''}`} placement={placement} categoryId={categoryId} /> : null;
 }
 
 export function SponsoredCategoryPlacement({ categories, online }: { categories: readonly string[]; online: boolean }) {
