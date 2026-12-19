@@ -39,6 +39,9 @@ jobs:
       - name: Production deployment readiness contract
         run: node --test scripts/test-cloudflare-deploy-wait.cjs
 
+      - name: Robots upstream fallback contract
+        run: npx vitest run tests/edge/robots.test.ts
+
       - name: Build
         run: npm run build
 
