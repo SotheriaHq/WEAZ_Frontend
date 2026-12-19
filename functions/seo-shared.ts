@@ -1,5 +1,7 @@
 export interface PagesEnv {
   VITE_API_BASE_URL?: string;
+  VITE_APP_ENV?: string;
+  SEO_PUBLIC_ORIGIN?: string;
 }
 
 const CRAWLER_UA_PATTERN =
@@ -31,6 +33,19 @@ const STATIC_FILE_EXTENSION_PATTERN =
 export const resolveApiBaseUrl = (env: PagesEnv): string => {
   const configured = String(env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
   return configured || 'https://api.weaz.me';
+};
+
+export const isPublicSeoOrigin = (requestOrigin: string, env: PagesEnv): boolean => {
+  if (!/^(?:production|prod)$/i.test(env.VITE_APP_ENV?.trim() ?? '')) return false;
+
+  try {
+    const configured = new URL(env.SEO_PUBLIC_ORIGIN?.trim() ?? '');
+    return configured.protocol === 'https:' && !configured.username && !configured.password &&
+      configured.pathname === '/' && !configured.search && !configured.hash &&
+      configured.origin === requestOrigin;
+  } catch {
+    return false;
+  }
 };
 
 export const isCrawlerRequest = (userAgent: string): boolean =>

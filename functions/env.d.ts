@@ -1,5 +1,7 @@
 interface PagesEnv {
   VITE_API_BASE_URL?: string;
+  VITE_APP_ENV?: string;
+  SEO_PUBLIC_ORIGIN?: string;
 }
 
 type PagesFunction<
