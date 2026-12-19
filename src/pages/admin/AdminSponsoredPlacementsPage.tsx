@@ -120,11 +120,11 @@ function CampaignRow({ item, canManage, canApprove, refresh }: {
       ) : null}
       <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={showReport}>View campaign totals</Button>
       {report ? (
-        <p role="status" className="text-sm">
-          {report.suppressed || !Number.isSafeInteger(report.impressions) || !Number.isSafeInteger(report.clicks)
-            ? 'Campaign totals are withheld until the minimum reporting threshold is met.'
-            : `Recorded impressions: ${report.impressions}. Recorded clicks: ${report.clicks}.`}
-        </p>
+        <div role="status" className="space-y-1 text-sm">
+          <p>Recorded impressions: {Number.isSafeInteger(report.impressions) ? report.impressions : 'Withheld'}</p>
+          <p>Recorded clicks: {Number.isSafeInteger(report.clicks) ? report.clicks : 'Withheld'}</p>
+          {report.suppressed ? <p>Totals are withheld before a campaign closes or when below the reporting threshold.</p> : null}
+        </div>
       ) : null}
       {notice ? <p role="alert" className="text-sm font-semibold">{notice}</p> : null}
     </li>

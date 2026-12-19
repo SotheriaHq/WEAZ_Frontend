@@ -52,10 +52,12 @@ export const sponsoredMediaUrl = (value: string) => {
   try {
     const url = new URL(value, window.location.origin);
     const apiOrigin = new URL(env.apiBaseUrl || '/', window.location.origin).origin;
-    const configuredOrigin = import.meta.env.VITE_CONTEXTUAL_SPONSORSHIP_MEDIA_ORIGIN;
+    const configuredOrigins = [import.meta.env.VITE_MEDIA_GATEWAY_BASE_URL, import.meta.env.VITE_R2_STORAGE_ORIGIN];
     const allowed = new Set([window.location.origin, apiOrigin]);
-    if (typeof configuredOrigin === 'string' && configuredOrigin) allowed.add(new URL(configuredOrigin).origin);
-    return url.protocol === 'https:' && !url.username && !url.password && allowed.has(url.origin)
+    for (const origin of configuredOrigins) {
+      if (typeof origin === 'string' && origin) allowed.add(new URL(origin).origin);
+    }
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash && allowed.has(url.origin)
       ? url.href
       : null;
   } catch {
