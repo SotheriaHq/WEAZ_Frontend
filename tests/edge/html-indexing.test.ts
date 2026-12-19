@@ -38,6 +38,28 @@ describe('HTML indexing boundary', () => {
     expect(sitemap.status).toBe(404);
   });
 
+  it('does not redirect a staging product to a different SEO origin', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, {
+      status: 301,
+      headers: { Location: 'https://public.example.test/products/checked' },
+    })));
+    const response = await request('https://preview.example.test/products/original', launchEnv);
+    expect(response.status).toBe(200);
+    expect(response.headers.has('Location')).toBe(false);
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+  });
+
+  it('keeps a same-origin staging redirect without positive indexing signals', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, {
+      status: 301,
+      headers: { Location: '/products/checked' },
+    })));
+    const response = await request('https://preview.example.test/products/original', launchEnv);
+    expect(response.status).toBe(301);
+    expect(response.headers.get('Location')).toBe('/products/checked');
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+  });
+
   it('keeps sensitive pages private regardless of the public site configuration', async () => {
     const response = await request('https://public.example.test/admin', launchEnv, 'Googlebot');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
@@ -55,8 +77,8 @@ describe('HTML indexing boundary', () => {
     expect(upstream).toHaveBeenCalledOnce();
   });
 
-  it('does not index the fallback when the approved host has an SEO backend error', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('Unavailable', { status: 503 })));
+  it.each([503, 200])('does not index an unavailable or empty SEO response (%s)', async (status) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status, headers: { 'Content-Type': 'text/html' } })));
     const response = await request('https://public.example.test/', launchEnv, 'Googlebot');
     expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
     expect(await response.text()).toContain('noindex,nofollow');
