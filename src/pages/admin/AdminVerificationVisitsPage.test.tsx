@@ -28,7 +28,7 @@ const files = (...names: string[]) => names.map(name => new File(['synthetic'], 
 const select = (...names: string[]) => fireEvent.change(screen.getByLabelText('Add evidence files'), { target: { files: files(...names) } });
 const drop = (...names: string[]) => fireEvent.drop(screen.getByText('Drop evidence files here, or browse'), { dataTransfer: { files: files(...names) } });
 
-it.each([['picker', select], ['drop', drop]] as const)('stages only what fits and announces overflow from the %s', (_, add) => {
+it.each<[string, (...names: string[]) => void]>([['picker', select], ['drop', drop]])('stages only what fits and announces overflow from the %s', (_, add) => {
   render(<MemoryRouter><Page /></MemoryRouter>);
   select('existing-a', 'existing-b');
   add('fits', 'overflow-a', 'overflow-b');
