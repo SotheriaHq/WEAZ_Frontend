@@ -370,8 +370,9 @@ const AdminVerificationVisitsPage: React.FC = () => {
   type ProofSlots = Record<string, { file: File; caption: string; error?: string; uploadedKey?: string }>;
   const [proofDraft, setProofDraft] = useState<{ slots: ProofSlots; overflow: { scope: string; count: number } | null }>({ slots: {}, overflow: null });
   const proofSlots = proofDraft.slots;
-  const setProofSlots = (update: ProofSlots | ((previous: ProofSlots) => ProofSlots)) =>
+  const setProofSlots = useCallback((update: ProofSlots | ((previous: ProofSlots) => ProofSlots)) => {
     setProofDraft((previous) => ({ slots: typeof update === 'function' ? update(previous.slots) : update, overflow: null }));
+  }, []);
   const [busyProofSlot, setBusyProofSlot] = useState<string | null>(null);
   const proofScope = `${selectedId}:${proofKind}`;
   const proofSlotKey = (index: number) => `${proofScope}:${index}`;
@@ -396,7 +397,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
     setProofKind('WORKSPACE');
     setFailureReason('');
     setDecisionNotes('');
-  }, [selectedId]);
+  }, [selectedId, setProofSlots]);
 
   const evidence = detail ? getVisitEvidenceProgress(detail) : null;
   const enoughProof = evidence?.canDecide ?? false;
