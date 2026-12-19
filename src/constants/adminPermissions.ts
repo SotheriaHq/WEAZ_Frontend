@@ -406,6 +406,28 @@ const CATALOGUE = [
   },
 
   {
+    key: 'SPONSORSHIP_READ',
+    code: 'sponsorship.read',
+    group: 'Market',
+    label: 'View sponsored placements',
+    description: 'Read Nigeria pilot campaigns and their aggregate reporting.',
+  },
+  {
+    key: 'SPONSORSHIP_MANAGE',
+    code: 'sponsorship.manage',
+    group: 'Market',
+    label: 'Manage sponsored placements',
+    description: 'Create or revoke Nigeria pilot campaigns. Does not grant approval.',
+  },
+  {
+    key: 'SPONSORSHIP_APPROVE',
+    code: 'sponsorship.approve',
+    group: 'Market',
+    label: 'Approve sponsored placements',
+    description: 'Approve a campaign created by another authorized administrator.',
+    superAdminOnly: true,
+  },
+  {
     key: 'MARKET_GOVERNANCE_READ',
     code: 'market.governance.read',
     group: 'Market governance',

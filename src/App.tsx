@@ -133,6 +133,7 @@ const AdminModerationPage = lazy(() => import('./pages/admin/AdminModerationPage
 const AdminReviewsPage = lazy(() => import('./pages/admin/AdminReviewsPage'));
 const AdminAuditPage = lazy(() => import('./pages/admin/AdminAuditPage'));
 const AdminMonitoringPage = lazy(() => import('./pages/admin/AdminMonitoringPage'));
+const AdminSponsoredPlacementsPage = lazy(() => import('./pages/admin/AdminSponsoredPlacementsPage'));
 const AdminMarketGovernancePage = lazy(() => import('./pages/admin/AdminMarketGovernancePage'));
 const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
 const AdminForceResetPasswordPage = lazy(() => import('./pages/admin/AdminForceResetPasswordPage'));
@@ -1013,6 +1014,7 @@ const router = createBrowserRouter([
           { path: 'audit', element: <RequireAdminPermission permission="AUDIT_READ"><AdminAuditPage /></RequireAdminPermission> },
           { path: 'monitoring', element: <RequireAdminPermission permission="ALERTS_READ"><AdminMonitoringPage /></RequireAdminPermission> },
           { path: 'alerts', element: <Navigate to="/admin/monitoring" replace /> },
+          { path: 'sponsored-placements', element: <RequireAdminPermission permission="sponsorship.read">{withRouteFallback(<AdminSponsoredPlacementsPage />)}</RequireAdminPermission> },
           { path: 'market-governance', element: <RequireAdminPermission permission="MARKET_GOVERNANCE_READ"><AdminMarketGovernancePage /></RequireAdminPermission> },
           { path: 'settings', element: <RequireAdminPermission superAdminOnly permission={['SYSTEM_SLA_READ', 'SYSTEM_FEATURE_FLAGS_WRITE', 'SYSTEM_SETTINGS_WRITE']}><AdminSettingsPage /></RequireAdminPermission> },
           { path: 'settings/sla', element: <RequireAdminPermission superAdminOnly permission={['SYSTEM_SLA_READ', 'SYSTEM_FEATURE_FLAGS_WRITE', 'SYSTEM_SETTINGS_WRITE']}><AdminSettingsPage /></RequireAdminPermission> },

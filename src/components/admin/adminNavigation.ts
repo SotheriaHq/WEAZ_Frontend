@@ -49,6 +49,7 @@ export const ADMIN_ROUTE_ACCESS: AdminRouteAccess[] = [
   { prefix: '/admin/audit', permissions: ['AUDIT_READ'] },
   { prefix: '/admin/monitoring', permissions: ['ALERTS_READ'] },
   { prefix: '/admin/alerts', permissions: ['ALERTS_READ'] },
+  { prefix: '/admin/sponsored-placements', permissions: ['sponsorship.read'] },
   {
     prefix: '/admin/market-governance',
     permissions: ['MARKET_GOVERNANCE_READ'],
@@ -113,6 +114,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { key: 'audit', label: 'Audit', path: '/admin/audit', emoji: '📋' },
   { key: 'settings', label: 'Settings', path: '/admin/settings', emoji: '⚙️', iconDef: settingsIconDef },
   { key: 'monitoring', label: 'Monitoring', path: '/admin/monitoring', emoji: 'MON' },
+  { key: 'sponsored-placements', label: 'Sponsored placements', path: '/admin/sponsored-placements', emoji: '📣' },
   {
     key: 'market-governance',
     label: 'Market Governance',

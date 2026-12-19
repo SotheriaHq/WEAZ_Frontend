@@ -12,6 +12,7 @@ import { useMarketSignals } from '@/hooks/useMarketSignals';
 import { MarketComposedRail } from '@/components/market/composed/MarketComposedRail';
 import { MarketCuratedHero } from '@/components/market/composed/MarketCuratedHero';
 import { MarketFilterChip } from '@/components/market/composed/MarketFilterControls';
+import { SponsoredCategoryPlacement } from '@/components/market/composed/SponsoredCategoryPlacement';
 import { MarketNotice } from '@/components/market/composed/MarketNotice';
 import { MarketPagedListSection } from '@/components/market/composed/MarketPagedListSection';
 import { marketErrorCopy } from '@/components/market/composed/marketCopy';
@@ -196,6 +197,10 @@ function MarketComposedHome({
             </Link>
           </div>
         ) : null}
+
+        {hasActiveMarketFilters({ ...filters, category: [] }) ? null : (
+          <SponsoredCategoryPlacement categories={filters.category} online={online} />
+        )}
 
         {!sectionsSettled ? (
           <SectionsSkeleton />
