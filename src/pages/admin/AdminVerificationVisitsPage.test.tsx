@@ -41,7 +41,7 @@ it.each<[string, (...names: string[]) => void]>([['picker', select], ['drop', dr
   expect(screen.getByRole('status')).toHaveTextContent('1 file was not added.');
   expect(screen.queryByText('another.png')).not.toBeInTheDocument();
   expect(screen.getByText(/Saved evidence: 0 of 3/)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Pass', exact: true })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Pass$/ })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Evidence category'), { target: { value: 'PACKAGING' } });
   expect(screen.getByRole('status')).toBeEmptyDOMElement();
   fireEvent.change(screen.getByLabelText('Evidence category'), { target: { value: 'WORKSPACE' } });
