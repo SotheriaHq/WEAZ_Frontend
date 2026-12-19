@@ -12,11 +12,12 @@ import {
 import { fetchWishlist } from '@/features/wishlistSlice';
 import { useScrollRestore } from '@/components/ScrollRestoreProvider';
 import { useMarketSignals } from '@/hooks/useMarketSignals';
+import { SponsoredCategoryPlacement } from '@/components/market/composed/SponsoredCategoryPlacement';
 import { MarketNotice } from '@/components/market/composed/MarketNotice';
 import { MarketPagedListSection } from '@/components/market/composed/MarketPagedListSection';
 import { MARKET_SECTION_ORDER_LABEL } from '@/components/market/composed/marketCopy';
 import { queryKeys } from '@/query/queryKeys';
-import { EMPTY_MARKET_FILTERS, marketFiltersKey } from '@/features/market-v2/marketFilterState';
+import { EMPTY_MARKET_FILTERS, hasActiveMarketFilters, marketFiltersKey } from '@/features/market-v2/marketFilterState';
 import { withStableMarketCategoryFacets } from '@/features/market-v2/stabilizeMarketCategories';
 import { useMarketUrlState } from '@/features/market-v2/useMarketUrlState';
 import { useMarketViewerScope } from '@/features/market-v2/useMarketHome';
@@ -157,6 +158,9 @@ export default function MarketSectionComposedPage() {
         </div>
       </header>
 
+      {section && !hasActiveMarketFilters({ ...filters, category: [] }) ? (
+        <SponsoredCategoryPlacement categories={filters.category} online={online} />
+      ) : null}
       <MarketPagedListSection
         id="market-section-pieces"
         heading={section ? 'All pieces' : 'Pieces'}
