@@ -56,6 +56,27 @@ describe('web email confirmation', () => {
     },
   );
 
+  it('keeps an ambiguous response recoverable after a retry is rejected', async () => {
+    const send = vi.fn().mockRejectedValueOnce(new TypeError('connection closed'))
+      .mockResolvedValueOnce(Response.json({ message: 'Invalid or expired verification link' }, { status: 400 }));
+    vi.stubGlobal('fetch', send);
+    open('/email/verify#token=synthetic');
+    await screen.findByRole('heading', { name: 'Verification not confirmed' });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    await screen.findByRole('heading', { name: 'Verification not confirmed' });
+    expect(screen.getByRole('link', { name: 'Sign in to check verification' }).getAttribute('href')).toBe('/login');
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('offers recovery after a reload of the scrubbed URL', () => {
+    const send = vi.fn();
+    vi.stubGlobal('fetch', send);
+    open('/email/verify');
+    expect(screen.getByText(/Reopen the original email link/)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('waits until the document is visible and then offers one tokenless sign-in link', async () => {
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Desktop Firefox/142.0');
     let visible = false;
