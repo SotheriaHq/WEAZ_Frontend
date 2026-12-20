@@ -61,7 +61,7 @@ jobs:
         run: npx vitest run src/__tests__/ResetPasswordPage.test.tsx
 
       - name: Session response and cookie rotation isolation
-        run: npm run test:session-response-isolation
+        run: npm run test:session-response-isolation && npx vitest run src/auth/deferredLogout.test.ts
       - name: Device-session modals and identity-bound actions
         run: npm run test:session-devices
       - name: International signup name parity

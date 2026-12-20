@@ -1,7 +1,7 @@
 import { getSecurityDeviceId } from '@/auth/securityDevice';
 import { securityChallenges, securityIdentityFromToken, SecurityVerificationCancelled } from '@/auth/securityChallenge';
 import { verifyChallengedRequest, type SecurityRequestState } from '@/auth/securityRequestRetry';
-import { flushWebLogouts, rememberLogoutProof, stageWebLogout, watchWebLogouts } from '@/auth/deferredLogout';
+import { flushWebLogouts, rememberLogoutProof, stageWebLogout } from '@/auth/deferredLogout';
 import { withSessionRefreshLock } from '@/auth/sessionRefreshLock';
 import { isPasswordSessionRotation } from '@/auth/passwordSessionRotation';
 import axios, { AxiosError, AxiosHeaders } from 'axios';
@@ -111,8 +111,6 @@ export const dropStoredAccessToken = () => {
 
 export const apiClient: AxiosInstance = axios.create(env.api.defaultConfig);
 const refreshClient: AxiosInstance = axios.create(env.api.defaultConfig);
-
-export const watchDeferredWebLogouts = () => watchWebLogouts(env.api.defaultConfig.baseURL ?? '');
 
 export const logoutCurrentSession = async () => {
   const outgoing = volatileAccessToken;

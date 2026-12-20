@@ -7,7 +7,7 @@ let flushPromise: Promise<void> | undefined;
 
 const valid = (value: Partial<Revocation> | null): value is Revocation =>
   !!value && typeof value.proof === 'string' && value.proof.length > 0 &&
-  value.proof.length <= 2048 && typeof value.expires === 'number' &&
+  value.proof.length <= 512 && typeof value.expires === 'number' &&
   Number.isFinite(value.expires) && value.expires > Date.now();
 
 export const rememberLogoutProof = (identity: string | null, payload: {
