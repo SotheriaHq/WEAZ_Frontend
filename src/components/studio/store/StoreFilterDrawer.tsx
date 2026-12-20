@@ -81,11 +81,12 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
       >
         <div
           aria-hidden="true"
+          data-testid="store-filter-drag-handle"
           className="flex h-7 shrink-0 touch-none items-center justify-center md:hidden"
           onPointerDown={(event) => {
             if (!event.isPrimary || event.button !== 0) return;
             gesture.current = event.clientY;
-            event.currentTarget.setPointerCapture(event.pointerId);
+            event.currentTarget.setPointerCapture?.(event.pointerId);
             if (panelRef.current) panelRef.current.style.transition = 'none';
           }}
           onPointerMove={(event) => {
