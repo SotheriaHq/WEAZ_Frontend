@@ -237,6 +237,7 @@ interface CollectionGalleryImage {
 
 interface StoreProductsPanelProps {
   layoutMode?: boolean;
+  toolbarActions?: React.ReactNode;
   onToggleLayoutMode?: () => void;
   draftCollections?: any[];
   draftCollectionsLoading?: boolean;
@@ -391,32 +392,32 @@ const getCollectionPreviewSources = (
 const CollectionActionsControl: React.FC<{
   onCreate: () => void;
   onManage: () => void;
-  onAddProduct: () => void;
-  addProductLabel: string;
-}> = ({ onCreate, onManage, onAddProduct, addProductLabel }) => {
+}> = ({ onCreate, onManage }) => {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const items: Array<{ key: string; marker: string; label: string; onSelect: () => void }> = [
     { key: 'create', marker: '🗂️', label: 'Create collection', onSelect: onCreate },
     { key: 'manage', marker: '📁', label: 'Manage collections', onSelect: onManage },
   ];
 
-  const phoneItems = [
-    { key: 'add-product', marker: '➕', label: addProductLabel, onSelect: onAddProduct },
-    ...items,
-  ];
-
   return (
     <>
       {/* Phones */}
-      <div className="relative sm:hidden">
+      <div className="relative sm:hidden" onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false);
+          triggerRef.current?.focus({ preventScroll: true });
+        }
+      }}>
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen((prev) => !prev)}
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label="Collection actions"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-purple-50 text-lg font-semibold leading-none text-purple-700 transition-colors hover:bg-purple-100 dark:border-white/10 dark:bg-purple-500/10 dark:text-purple-300 dark:hover:bg-purple-500/20"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-xl font-semibold leading-none text-purple-700 focus-visible:outline focus-visible:outline-2 dark:text-purple-300"
         >
           <span aria-hidden="true">+</span>
         </button>
@@ -427,18 +428,17 @@ const CollectionActionsControl: React.FC<{
             <button
               type="button"
               aria-label="Close collection actions"
+              tabIndex={-1}
               onClick={() => setOpen(false)}
               className="fixed inset-0 z-40 cursor-default"
             />
             <div
-              role="menu"
               className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-white/10 dark:bg-[#15151b]"
             >
-              {phoneItems.map((item) => (
+              {items.map((item) => (
                 <button
                   key={item.key}
                   type="button"
-                  role="menuitem"
                   onClick={() => {
                     setOpen(false);
                     item.onSelect();
@@ -473,6 +473,7 @@ const CollectionActionsControl: React.FC<{
 
 const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   layoutMode = false,
+  toolbarActions,
   onToggleLayoutMode,
   draftCollections = [],
   draftCollectionsLoading = false,
@@ -582,15 +583,15 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     Record<string, HTMLButtonElement | null>
   >({});
 
-  const [searchCollapsed, setSearchCollapsed] = useState(true);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
   const [collectionSearchCollapsed, setCollectionSearchCollapsed] = useState(true);
   const collectionSearchContainerRef = useRef<HTMLDivElement>(null);
 
   const [showFiltersMenu, setShowFiltersMenu] = useState(false);
   const [showQuickActions, setShowQuickActions] = useState(false);
+  const quickActionsTrigger = useRef<HTMLButtonElement>(null);
   const [showDrafts, setShowDrafts] = useState(false);
   const isCompactLayout = useMediaQuery('(max-width: 1023px)');
+  const usesCollectionFilterDrawer = useMediaQuery('(max-width: 1279px)');
   const [outletView, setOutletView] = useState<OutletView>(
     new URLSearchParams(location.search).get('view') === 'collections' ? 'collections' : 'products',
   );
@@ -706,6 +707,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     );
   }, [draftCollections]);
 
+  const hasProductQuery = Boolean(searchQuery.trim());
   const primaryProductActionLabel = products.length === 0 ? 'Create Product' : 'Add Product';
 
   const visibleCollections = useMemo(
@@ -1170,19 +1172,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     const height = listRef.current.getBoundingClientRect().height;
     if (height > 0) setListMinHeight(height);
   }, [loading, outletView]);
-
-  useEffect(() => {
-    if (searchCollapsed) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        if (!searchQuery.trim()) {
-          setSearchCollapsed(true);
-        }
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [searchCollapsed, searchQuery]);
 
   useEffect(() => {
     if (collectionSearchCollapsed) return;
@@ -2099,7 +2088,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   ];
 
   const quickCollections = (
-      <div className="overflow-hidden rounded-2xl">
+      <div className="rounded-2xl">
         <div className="space-y-3 p-3 sm:p-4 lg:p-6 lg:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
@@ -2110,20 +2099,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 Slow carousel preview with cover images always visible.
               </p>
             </div>
-            {/*
-              Phones get a "+" that opens the two actions; tablets and desktop
-              keep both buttons inline. Two full-width word pills next to a
-              heading left the collections header wrapping onto three lines on a
-              narrow screen, before any collection was even visible.
-
-              Breakpoint is `sm` (640px), so iPad — portrait included — stays on
-              the inline pair exactly as it is today.
-            */}
             <CollectionActionsControl
               onCreate={() => navigate('/studio/store/collections/new')}
               onManage={() => navigate('/studio/store?view=collections')}
-              onAddProduct={() => navigate('/studio/store/products/new')}
-              addProductLabel={primaryProductActionLabel}
             />
           </div>
 
@@ -2247,19 +2225,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                   ))}
               </div>
             </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-gray-300/80 bg-gray-50/70 p-5 text-center dark:border-white/10 dark:bg-white/5">
-              <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">No collections yet</p>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Create a collection to see quick access previews here.</p>
-              <button
-                type="button"
-                onClick={() => navigate('/studio/store/collections/new')}
-                className="mt-3 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-700"
-              >
-                Create collection
-              </button>
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
   );
@@ -2270,7 +2236,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         {/* Header Row — Strictly stays on one row, smoothly scales down without rearranging */}
         <div className="relative z-40 p-2.5 sm:p-4 lg:p-5">
           <div className="flex items-center justify-between gap-2 sm:gap-4 flex-nowrap">
-            <div className="min-w-0 flex-1 transition-all duration-300">
+            <div className="min-w-0 flex-1">
               <h2 className="text-sm sm:text-xl font-bold tracking-tight text-gray-900 dark:text-white truncate">
                 Your Catalog
               </h2>
@@ -2279,52 +2245,14 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Expandable emoji search — smoothly scales down sibling components without breaking row */}
-              <div
-                ref={searchContainerRef}
-                className={`transition-all duration-300 ease-out ${
-                  searchCollapsed
-                    ? 'w-9 sm:w-10'
-                    : 'w-44 sm:w-64 max-w-[calc(100vw-130px)]'
-                }`}
-              >
-                {searchCollapsed ? (
-                  <button
-                    type="button"
-                    onClick={() => setSearchCollapsed(false)}
-                    className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border-0 bg-white/90 text-gray-700 shadow-md transition-all hover:scale-105 active:scale-95 dark:bg-white/10 dark:text-gray-200"
-                    aria-label="Open search"
-                  >
-                    <AruIconGlyph def={searchIconDef} size={16} />
-                  </button>
-                ) : (
-                  <div className="relative flex items-center">
-                    <SearchField
-                      value={searchQuery}
-                      onChange={setSearchQuery}
-                      placeholder="Search..."
-                      showFilter={false}
-                      collapsible={false}
-                      className="!max-w-none w-full shadow-md border-0 animate-in fade-in slide-in-from-left-2 duration-200 text-xs sm:text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchCollapsed(true);
-                        setSearchQuery('');
-                      }}
-                      className="absolute right-2.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"
-                      aria-label="Close search"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                )}
-              </div>
-
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              {toolbarActions}
               <button
                 type="button"
+                ref={quickActionsTrigger}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setShowQuickActions(false);
+                }}
                 onClick={() => setShowQuickActions((v) => !v)}
                 className={`flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl neu-pressed-button transition-all border-0 shadow-sm ${
                   showQuickActions
@@ -2351,12 +2279,99 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
               <StoreFilterTrigger
                 groups={productFilterGroups}
+                hasSearch={Boolean(searchQuery.trim())}
                 open={showFiltersMenu}
                 onOpen={() => setShowFiltersMenu(true)}
               />
             </div>
           </div>
 
+          {showQuickActions && (
+            <>
+              <button type="button" tabIndex={-1} aria-label="Close quick actions" className="fixed inset-0 z-40 cursor-default" onClick={() => setShowQuickActions(false)} />
+              <div
+                aria-label="Catalog quick actions"
+                className="absolute inset-x-2 top-full z-50 rounded-xl border border-gray-200 bg-[color:var(--surface-primary)] shadow-xl dark:border-white/10"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setShowQuickActions(false);
+                    quickActionsTrigger.current?.focus({ preventScroll: true });
+                  }
+                }}
+              >
+                <div
+                  className="scrollbar-hide flex items-center gap-2 overflow-x-auto p-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => navigate('/studio/store/collections/new')}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 dark:bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-colors whitespace-nowrap"
+                  >
+                    📦 Add Collection
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(buildDesignRoute({ mode: 'create' }))}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 dark:bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-colors whitespace-nowrap"
+                  >
+                    🎨 Create Look
+                  </button>
+
+                  {onToggleLayoutMode && (
+                    <button
+                      type="button"
+                      onClick={onToggleLayoutMode}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        layoutMode
+                          ? 'bg-purple-600 text-white shadow-md'
+                          : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      🎯 {layoutMode ? 'Exit Layout' : 'Layout Mode'}
+                    </button>
+                  )}
+
+                  {(storeDraftCollections.length > 0 || draftCollectionsLoading) && (
+                    <>
+                      <div className="h-5 w-px bg-gray-200 dark:bg-white/10 mx-1" />
+                    <button
+                      type="button"
+                      onClick={() => setShowDrafts((v) => !v)}
+                      className={`flex-shrink-0 h-9 rounded-xl border border-gray-200 dark:border-white/10 bg-white/80 dark:bg-white/5 hover:bg-amber-50 dark:hover:bg-white/10 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-1.5 px-2.5 shadow-sm ${
+                        showDrafts
+                          ? 'text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10'
+                          : 'text-gray-700 dark:text-gray-200'
+                      }`}
+                      aria-expanded={showDrafts}
+                      aria-label={showDrafts ? 'Hide draft collections' : 'Show draft collections'}
+                    >
+                      <span className="text-sm">📝</span>
+                      <span className="text-[10px] font-bold tabular-nums">{storeDraftCollections.length}</span>
+                    </button>
+                    {showDrafts && (
+                      <div className="flex shrink-0 items-center gap-2">
+                      {draftCollectionsLoading ? (
+                        <div className="h-9 w-32 rounded-lg bg-gray-100 dark:bg-white/5 animate-pulse" />
+                      ) : (
+                        storeDraftCollections.map((draft: any) => (
+                          <button
+                            key={draft.id}
+                            type="button"
+                            onClick={() => navigate(`/studio/store/collections/new?collectionId=${draft.id}`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
+                          >
+                            📝 {draft.title?.trim() || 'Untitled Draft'}
+                          </button>
+                        ))
+                      )}
+                      </div>
+                    )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         <StoreActiveFilters groups={productFilterGroups} />
@@ -2412,34 +2427,37 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       {outletView === 'collections' && !inlineProduct && (
         <div className="overflow-hidden rounded-2xl">
           <div className="border-b border-gray-200/80 dark:border-white/10 p-4 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-              <button
-                type="button"
-                onClick={() => navigate('/studio/store')}
-                className="rounded-md px-2 py-1 hover:bg-gray-100 dark:hover:bg-white/10"
-              >
-                Store
-              </button>
-              <span>/</span>
-              {activeCollection ? (
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
                 <button
                   type="button"
-                  onClick={handleCloseActiveCollectionView}
+                  onClick={() => navigate('/studio/store')}
                   className="rounded-md px-2 py-1 hover:bg-gray-100 dark:hover:bg-white/10"
                 >
-                  Collections
+                  Store
                 </button>
-              ) : (
-                <span className="text-gray-900 dark:text-white">Collections</span>
-              )}
-              {activeCollection && (
-                <>
-                  <span>/</span>
-                  <span className="text-gray-900 dark:text-white break-words max-w-[200px]">
-                    {activeCollection.name}
-                  </span>
-                </>
-              )}
+                <span>/</span>
+                {activeCollection ? (
+                  <button
+                    type="button"
+                    onClick={handleCloseActiveCollectionView}
+                    className="rounded-md px-2 py-1 hover:bg-gray-100 dark:hover:bg-white/10"
+                  >
+                    Collections
+                  </button>
+                ) : (
+                  <span className="text-gray-900 dark:text-white">Collections</span>
+                )}
+                {activeCollection && (
+                  <>
+                    <span>/</span>
+                    <span className="text-gray-900 dark:text-white break-words max-w-[200px]">
+                      {activeCollection.name}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">{toolbarActions}</div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -2499,7 +2517,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               <div className="mt-4 flex items-center gap-2 xl:grid xl:grid-cols-4">
                 <div
                   ref={collectionSearchContainerRef}
-                  className={`transition-all duration-300 ease-out ${collectionSearchCollapsed ? 'w-11' : 'w-full'}`}
+                  className={`hidden xl:block transition-all duration-300 ease-out ${collectionSearchCollapsed ? 'w-11' : 'w-full'}`}
                 >
                   {collectionSearchCollapsed ? (
                     <button
@@ -2534,9 +2552,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     </div>
                   )}
                 </div>
-                {isCompactLayout ? (
+                {usesCollectionFilterDrawer ? (
                   <StoreFilterTrigger
                     groups={collectionFilterGroups}
+                    hasSearch={Boolean(collectionSearch.trim())}
                     open={showFiltersMenu}
                     onOpen={() => setShowFiltersMenu(true)}
                   />
@@ -2941,103 +2960,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       {/* Products - with CSS containment for smooth tab transitions */}
       {outletView === 'products' && !inlineProduct && (
       <div className="rounded-2xl">
-        {/*
-          Quick Actions — the drawer the ⚡ in the toolbar opens.
-
-          It lives INSIDE the results card, above the grid, rather than as its
-          own strip between two panels. Create-a-collection, create-a-look and
-          layout mode all act on the catalog you are looking at, so they belong
-          in the same container as the catalog; floating between panels made
-          them read as chrome belonging to neither, and cost a band of vertical
-          space on a phone.
-
-          Collapsed it is genuinely zero-height (max-height and opacity animate
-          together on one element), so a closed drawer costs nothing instead of
-          leaving an empty padded strip.
-        */}
-        <div
-          aria-hidden={!showQuickActions}
-          className={`overflow-hidden transition-all duration-300 ease-out ${
-            showQuickActions ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0'
-          }`}
-        >
-          <div
-            className="scrollbar-hide flex items-center gap-2 overflow-x-auto px-5 pb-4 pt-4"
-          >
-            <button
-              type="button"
-              onClick={() => navigate('/studio/store/collections/new')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 dark:bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-colors whitespace-nowrap"
-            >
-              📦 Add Collection
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(buildDesignRoute({ mode: 'create' }))}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 dark:bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-colors whitespace-nowrap"
-            >
-              🎨 Create Look
-            </button>
-            {/* Import action hidden until the bulk-import feature is implemented
-                (button previously rendered with no handler — read as broken). */}
-            {onToggleLayoutMode && (
-              <button
-                type="button"
-                onClick={onToggleLayoutMode}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  layoutMode
-                    ? 'bg-purple-600 text-white shadow-md'
-                    : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
-                }`}
-              >
-                🎯 {layoutMode ? 'Exit Layout' : 'Layout Mode'}
-              </button>
-            )}
-
-            {/* ─── Draft Collections: inline scroll-out ─── */}
-            {(storeDraftCollections.length > 0 || draftCollectionsLoading) && (
-              <>
-                <div className="h-5 w-px bg-gray-200 dark:bg-white/10 mx-1" />
-              <button
-                type="button"
-                onClick={() => setShowDrafts((v) => !v)}
-                className={`flex-shrink-0 h-9 rounded-xl border border-gray-200 dark:border-white/10 bg-white/80 dark:bg-white/5 hover:bg-amber-50 dark:hover:bg-white/10 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-1.5 px-2.5 shadow-sm ${
-                  showDrafts
-                    ? 'text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10'
-                    : 'text-gray-700 dark:text-gray-200'
-                }`}
-                aria-label={showDrafts ? 'Hide draft collections' : 'Show draft collections'}
-              >
-                <span className="text-sm">📝</span>
-                <span className="text-[10px] font-bold tabular-nums">{storeDraftCollections.length}</span>
-              </button>
-              <div
-                className={`flex items-center gap-2 transition-all duration-300 ease-out ${
-                  showDrafts
-                    ? 'max-w-[calc(100vw-7rem)] overflow-x-auto scrollbar-hide opacity-100 sm:max-w-[600px]'
-                    : 'max-w-0 overflow-hidden opacity-0'
-                }`}
-              >
-                {draftCollectionsLoading ? (
-                  <div className="h-9 w-32 rounded-lg bg-gray-100 dark:bg-white/5 animate-pulse" />
-                ) : (
-                  storeDraftCollections.map((draft: any) => (
-                    <button
-                      key={draft.id}
-                      type="button"
-                      onClick={() => navigate(`/studio/store/collections/new?collectionId=${draft.id}`)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
-                    >
-                      📝 {draft.title?.trim() || 'Untitled Draft'}
-                    </button>
-                  ))
-                )}
-              </div>
-              </>
-            )}
-          </div>
-        </div>
-
         {/* Inline filter dropdowns */}
         <div className="hidden xl:flex items-center gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
           <FilterDropdown
@@ -3068,7 +2990,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               contain: 'layout style',
               willChange: 'contents',
             }}
-            className={`transition-opacity duration-300 ease-out ${loading ? 'opacity-50' : 'opacity-100'}`}
+            aria-busy={loading}
           >
             {/*
               Two columns at the native catalog's proportions.
@@ -3401,15 +3323,15 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               </div>
             )}
             {/* Filter empty — products exist but none match the filter */}
-            {!loading && filteredProducts.length === 0 && products.length > 0 && !showDraftCollectionsInProductArea && visibleProductFillers.length === 0 && (
-              <div className="col-span-full py-16 text-center text-gray-500 dark:text-gray-400">
+            {!loading && filteredProducts.length === 0 && (products.length > 0 || hasProductQuery) && !showDraftCollectionsInProductArea && visibleProductFillers.length === 0 && (
+              <div className="col-span-full py-6 text-center text-gray-500 dark:text-gray-400">
                 No products match this filter.
               </div>
             )}
             {/* Absolute empty — no products at all. Rendered here so it sits inside
                 the same card container rather than creating a second orphan box.
                 Suppressed while a creation filler card is showing. */}
-            {!loading && products.length === 0 && !showDraftCollectionsInProductArea && visibleProductFillers.length === 0 && (() => {
+            {!loading && products.length === 0 && !hasProductQuery && !showDraftCollectionsInProductArea && visibleProductFillers.length === 0 && (() => {
               const getEmptyStateType = (): EmptyStateType => {
                 switch (filterStatus) {
                   case 'archived': return 'no-archived';
@@ -3487,9 +3409,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       </div>
 
       <StoreFilterDrawer
-        open={showFiltersMenu && isCompactLayout}
+        open={showFiltersMenu}
         title={outletView === 'collections' ? 'Filter collections' : 'Filter products'}
         groups={outletView === 'collections' ? collectionFilterGroups : productFilterGroups}
+        search={outletView === 'collections' ? collectionSearch : searchQuery}
+        onSearchChange={outletView === 'collections' ? setCollectionSearch : setSearchQuery}
         onClose={() => setShowFiltersMenu(false)}
       />
 

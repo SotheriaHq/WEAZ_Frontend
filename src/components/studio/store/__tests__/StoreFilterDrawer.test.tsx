@@ -74,6 +74,37 @@ describe('store filter drawer', () => {
     expect(onSort).toHaveBeenCalledExactlyOnceWith('newest');
   });
 
+  it('keeps search and sort local while the layer is open and discards them on dismissal', () => {
+    const { list, onSort } = groups();
+    const onSearchChange = vi.fn();
+    const onClose = vi.fn();
+    const view = (open: boolean) => (
+      <MemoryRouter>
+        <StoreFilterDrawer open={open} title="Filter products" groups={list} search="Tay" onSearchChange={onSearchChange} onClose={onClose} />
+        <p>Catalog stays mounted</p>
+      </MemoryRouter>
+    );
+    const { rerender } = render(view(true));
+    const catalog = screen.getByText('Catalog stays mounted');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'Silk' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Price' }));
+    expect(onSearchChange).not.toHaveBeenCalled();
+    expect(onSort).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    rerender(view(false));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Catalog stays mounted')).toBe(catalog);
+    rerender(view(true));
+    expect(screen.getByRole('searchbox')).toHaveValue('Tay');
+    expect(screen.getByRole('button', { name: 'Newest' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Silk' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Price' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show results' }));
+    expect(onSearchChange).toHaveBeenCalledExactlyOnceWith('Silk');
+    expect(onSort).toHaveBeenCalledExactlyOnceWith('price');
+  });
+
   it('shows what is active and lets it be removed', () => {
     const { list, onStatus } = groups({ status: 'draft' });
     const onOpen = vi.fn();
@@ -83,7 +114,7 @@ describe('store filter drawer', () => {
         <StoreActiveFilters groups={list} />
       </>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort, 1 active' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search, filter and sort, 1 active' }));
     expect(onOpen).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Remove Status filter: Drafts' }));
     expect(onStatus).toHaveBeenCalledWith('all');
