@@ -21,6 +21,7 @@ function LocationProbe() {
 
 describe('ResetPasswordPage', () => {
   beforeEach(() => {
+    confirmPasswordReset.mockReset();
     confirmPasswordReset.mockResolvedValue({ message: 'Password reset successful' });
   });
 
@@ -56,6 +57,24 @@ describe('ResetPasswordPage', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
     expect(await screen.findByRole('link', { name: /request new link/i })).toHaveAttribute('href', '/forgot-password');
+  });
+
+  it.each([new Error('connection lost'), { response: { status: 502 } }])('offers sign-in and a fresh link when completion is uncertain (%j)', async (failure) => {
+    confirmPasswordReset.mockRejectedValueOnce(failure);
+    const { container } = render(
+      <MemoryRouter initialEntries={['/reset-password?token=synthetic-fixture']}>
+        <ResetPasswordPage />
+      </MemoryRouter>,
+    );
+    for (const input of container.querySelectorAll('input[type="password"]')) {
+      fireEvent.change(input, { target: { value: 'very-long-password-12345' } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
+    expect(await screen.findByRole('heading', { name: /password change not confirmed/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign In' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: /request new link/i })).toHaveAttribute('href', '/forgot-password');
+    expect(screen.queryByRole('button', { name: /reset password/i })).not.toBeInTheDocument();
+    expect(confirmPasswordReset).toHaveBeenCalledTimes(1);
   });
 
   it('scrubs the address before submitting while retaining the trimmed credential in memory', async () => {
