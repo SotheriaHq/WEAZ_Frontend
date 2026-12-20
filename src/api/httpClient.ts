@@ -348,7 +348,7 @@ apiClient.interceptors.response.use(
 
     const method = String(response.config?.method ?? 'get').toUpperCase();
     if (method !== 'GET') invalidateGetDedupe();
-    if (method === 'POST' && /^\/auth\/(login|signup|google|email-login-code\/confirm|studio-handoff\/exchange)$/.test(response.config.url ?? '')) {
+    if (method === 'POST' && /^\/auth\/(login|signup|google|(?:admin\/)?change-password|email-login-code\/confirm|studio-handoff\/exchange)$/.test(response.config.url ?? '')) {
       const payload = unwrapApiResponse<AuthTokensResponse>(response.data);
       rememberLogoutProof(securityIdentity(payload?.accessToken ?? null), payload);
     }
