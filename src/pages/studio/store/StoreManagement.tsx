@@ -64,7 +64,6 @@ export default function StoreManagement() {
     }, signal),
   });
 
-  const [analyticsOpen] = useState(true);
   const [analyticsCollapsed, setAnalyticsCollapsed] = useState(true);
   const [layoutMode, setLayoutMode] = useState(false);
   const [showStoreQr, setShowStoreQr] = useState(false);
@@ -216,6 +215,30 @@ export default function StoreManagement() {
       ? `Verification · ${verificationStatusLabel(verificationStatus)}`
       : 'View verification';
 
+  const verificationIcons: Record<string, string> = {
+    NOT_SUBMITTED: '📝',
+    PENDING: '⏳',
+    IN_REVIEW: '🔎',
+    ADDITIONAL_INFO_REQUESTED: '↩️',
+    PHYSICAL_PENDING: '📅',
+    REJECTED: '❌',
+    CANCELLED: '⏹️',
+  };
+  const verificationAction = (
+    <Link
+      to="/studio/verification"
+      aria-label={verificationLabel}
+      title={verificationLabel}
+      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-purple-700 focus-visible:outline focus-visible:outline-2 dark:text-purple-300"
+    >
+      <span aria-hidden="true">
+        {verificationStatus === 'APPROVED'
+          ? <AruIcon name="verification-seal" size={16} active />
+          : verificationIcons[verificationStatus ?? ''] ?? 'ℹ️'}
+      </span>
+    </Link>
+  );
+
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat('en-NG', {
       style: 'currency',
@@ -300,7 +323,7 @@ export default function StoreManagement() {
         </div>
       ) : null}
 
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2">
+      {!isEmbeddedMobile && <header className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2">
         {!isEmbeddedMobile && (
           <>
             <h1 className="min-w-0 break-words text-base font-bold leading-tight text-theme">
@@ -322,7 +345,7 @@ export default function StoreManagement() {
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           <Link
             to="/studio/verification"
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-purple-700 hover:underline dark:text-purple-300"
+            className="hidden min-h-8 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-purple-700 hover:underline md:inline-flex dark:text-purple-300"
           >
             <AruIcon name="verification-seal" size={16} active={verificationStatus === 'APPROVED'} />
             {verificationLabel}
@@ -365,11 +388,28 @@ export default function StoreManagement() {
             </>
           )}
         </div>
-      </header>
+      </header>}
 
       <StoreProductsPanel
         key={user?.id}
         layoutMode={layoutMode}
+        toolbarActions={
+          <>
+            <span className={isEmbeddedMobile ? 'flex shrink-0' : 'flex shrink-0 md:hidden'}>{verificationAction}</span>
+            {showStudioFloatingControls && (
+              <button
+                type="button"
+                onClick={() => setAnalyticsCollapsed((value) => !value)}
+                aria-label="Analytics"
+                aria-expanded={!analyticsCollapsed}
+                title="Analytics"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline focus-visible:outline-2"
+              >
+                <span aria-hidden="true">📊</span>
+              </button>
+            )}
+          </>
+        }
         onToggleLayoutMode={() => setLayoutMode((prev) => !prev)}
       />
 
@@ -389,31 +429,15 @@ export default function StoreManagement() {
         username={overview?.store?.slug || user?.username}
       />
 
-      {showStudioFloatingControls && analyticsOpen && analyticsCollapsed ? (
-        <button
-          type="button"
-          onClick={() => setAnalyticsCollapsed(false)}
-          className={`fixed right-3 z-40 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 text-white px-4 py-2 text-sm font-semibold transition active:scale-95 sm:right-6 ${
-            isEmbeddedMobile
-              ? 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]'
-              : 'bottom-24 lg:bottom-20'
-          }`}
-          aria-label="Open analytics panel"
-        >
-          📊 Analytics
-          <span className="text-xs font-semibold text-green-200">● Live</span>
-        </button>
-      ) : null}
-
-      {showStudioFloatingControls && analyticsOpen && !analyticsCollapsed ? (
+      {showStudioFloatingControls && !analyticsCollapsed ? (
         <aside
           className={`fixed inset-x-3 z-40 w-auto max-w-[94vw] overflow-y-auto rounded-2xl border border-gray-200 bg-white/95 shadow-2xl sm:inset-x-auto sm:right-6 sm:w-[320px] sm:max-w-[90vw] dark:border-white/10 dark:bg-white/5 ${
             isEmbeddedMobile
-              ? 'bottom-[calc(env(safe-area-inset-bottom)+1rem)] top-4'
+              ? 'bottom-[calc(env(safe-area-inset-bottom)+6rem)] top-4'
               : 'bottom-24 top-[88px] sm:bottom-6 sm:top-24'
           }`}
         >
-          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-100 bg-[color:var(--surface-primary)] px-5 py-4">
             <div>
               <h3 className="text-base font-bold text-theme">Analytics</h3>
               <p className="text-xs text-gray-500">Live store performance</p>
@@ -425,9 +449,10 @@ export default function StoreManagement() {
               <button
                 type="button"
                 onClick={() => setAnalyticsCollapsed(true)}
-                className="text-sm text-gray-500 hover:text-gray-800"
+                aria-label="Close analytics panel"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-sm text-theme-secondary focus-visible:outline focus-visible:outline-2"
               >
-                ▾
+                ×
               </button>
             </div>
           </div>

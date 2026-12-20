@@ -26,6 +26,8 @@ type StoreFilterDrawerProps = {
   open: boolean;
   title: string;
   groups: StoreFilterGroup[];
+  search?: string;
+  onSearchChange?: (value: string) => void;
   onClose: () => void;
 };
 
@@ -33,10 +35,12 @@ export function StoreFilterDrawer({ open, ...rest }: StoreFilterDrawerProps) {
   return open ? <StoreFilterDrawerPanel {...rest} /> : null;
 }
 
-function StoreFilterDrawerPanel({ title, groups, onClose }: Omit<StoreFilterDrawerProps, 'open'>) {
+function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, onClose }: Omit<StoreFilterDrawerProps, 'open'>) {
   const embedded = useEmbeddedSurface() === 'mobile-app';
   const panelRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
+  const searchId = useId();
+  const [draftSearch, setDraftSearch] = useState(search);
   const [draft, setDraft] = useState<Record<string, string>>(() =>
     Object.fromEntries(groups.map((group) => [group.key, group.value])),
   );
@@ -46,9 +50,10 @@ function StoreFilterDrawerPanel({ title, groups, onClose }: Omit<StoreFilterDraw
   useFocusTrap({ active: true, containerRef: panelRef, onEscape: onClose });
 
   const valueOf = (group: StoreFilterGroup) => draft[group.key] ?? group.value;
-  const canReset = groups.some((group) => valueOf(group) !== group.defaultValue);
+  const canReset = Boolean(draftSearch) || groups.some((group) => valueOf(group) !== group.defaultValue);
 
   const apply = () => {
+    if (draftSearch !== search) onSearchChange?.(draftSearch);
     for (const group of groups) {
       const next = valueOf(group);
       if (next !== group.value) group.onChange(next);
@@ -58,7 +63,7 @@ function StoreFilterDrawerPanel({ title, groups, onClose }: Omit<StoreFilterDraw
 
   return (
     <OverlayPortal>
-      <div className="fixed inset-0 z-layer-modal flex items-end justify-center md:items-stretch md:justify-end xl:hidden">
+      <div className="fixed inset-0 z-layer-modal flex items-end justify-center md:items-stretch md:justify-end">
         <button
           type="button"
           aria-label="Dismiss filters"
@@ -93,6 +98,18 @@ function StoreFilterDrawerPanel({ title, groups, onClose }: Omit<StoreFilterDraw
           </div>
 
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pb-6">
+            {onSearchChange && (
+              <form onSubmit={(event) => { event.preventDefault(); apply(); }}>
+                <label htmlFor={searchId} className="mb-2 block text-sm font-bold text-[color:var(--wiez-text-primary)]">Search</label>
+                <input
+                  id={searchId}
+                  type="search"
+                  value={draftSearch}
+                  onChange={(event) => setDraftSearch(event.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-gray-300 bg-transparent px-3 text-base text-[color:var(--wiez-text-primary)] focus-visible:outline focus-visible:outline-2 dark:border-white/20"
+                />
+              </form>
+            )}
             {groups.map((group) => (
               <fieldset key={group.key}>
                 <legend className="mb-2.5 text-sm font-bold text-[color:var(--wiez-text-primary)]">
@@ -136,9 +153,10 @@ function StoreFilterDrawerPanel({ title, groups, onClose }: Omit<StoreFilterDraw
               size="md"
               className="shrink-0 whitespace-nowrap"
               disabled={!canReset}
-              onClick={() =>
-                setDraft(Object.fromEntries(groups.map((group) => [group.key, group.defaultValue])))
-              }
+              onClick={() => {
+                setDraftSearch('');
+                setDraft(Object.fromEntries(groups.map((group) => [group.key, group.defaultValue])));
+              }}
             >
               Clear all
             </Button>

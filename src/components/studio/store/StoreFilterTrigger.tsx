@@ -7,13 +7,15 @@ import { countActiveStoreFilters } from './StoreFilterDrawer';
 export function StoreFilterTrigger({
   groups,
   open,
+  hasSearch = false,
   onOpen,
 }: {
   groups: StoreFilterGroup[];
   open: boolean;
+  hasSearch?: boolean;
   onOpen: () => void;
 }) {
-  const count = countActiveStoreFilters(groups);
+  const count = countActiveStoreFilters(groups) + Number(hasSearch);
 
   return (
     <button
@@ -21,8 +23,8 @@ export function StoreFilterTrigger({
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-label={count > 0 ? `Filter and sort, ${count} active` : 'Filter and sort'}
-      className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-0 shadow-sm transition-all sm:h-10 sm:w-10 xl:hidden ${
+      aria-label={count > 0 ? `Search, filter and sort, ${count} active` : 'Search, filter and sort'}
+      className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-0 shadow-sm transition-all sm:h-10 sm:w-10 ${
         count > 0
           ? 'bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-300'
           : 'bg-white/80 text-gray-700 hover:bg-purple-50 dark:bg-white/5 dark:text-gray-200 dark:hover:bg-white/10'
