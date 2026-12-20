@@ -1,6 +1,7 @@
 import { getSecurityDeviceId } from '@/auth/securityDevice';
 import { securityChallenges, securityIdentityFromToken, SecurityVerificationCancelled } from '@/auth/securityChallenge';
 import { verifyChallengedRequest, type SecurityRequestState } from '@/auth/securityRequestRetry';
+import { flushWebLogouts, rememberLogoutProof, stageWebLogout } from '@/auth/deferredLogout';
 import { withSessionRefreshLock } from '@/auth/sessionRefreshLock';
 import { isPasswordSessionRotation } from '@/auth/passwordSessionRotation';
 import axios, { AxiosError, AxiosHeaders } from 'axios';
@@ -111,8 +112,12 @@ export const dropStoredAccessToken = () => {
 export const apiClient: AxiosInstance = axios.create(env.api.defaultConfig);
 const refreshClient: AxiosInstance = axios.create(env.api.defaultConfig);
 
-export const logoutCurrentSession = () => {
+export const logoutCurrentSession = async () => {
   const outgoing = volatileAccessToken;
+  if (stageWebLogout(currentSecurityIdentity())) {
+    await flushWebLogouts(env.api.defaultConfig.baseURL ?? '');
+    return;
+  }
   return apiClient.post('/auth/logout', {}, { _sessionLogout: true, _logoutToken: outgoing } as AxiosRequestConfig);
 };
 
@@ -265,6 +270,7 @@ export const refreshAccessToken = async (): Promise<string | null> => {
           return null;
         }
         if (token) {
+          rememberLogoutProof(securityIdentity(token), payload);
           persistAccessToken(token);
         } else {
           dropStoredAccessToken();
@@ -340,6 +346,10 @@ apiClient.interceptors.response.use(
 
     const method = String(response.config?.method ?? 'get').toUpperCase();
     if (method !== 'GET') invalidateGetDedupe();
+    if (method === 'POST' && /^\/auth\/(login|signup|google|(?:admin\/)?change-password|email-login-code\/confirm|studio-handoff\/exchange)$/.test(response.config.url ?? '')) {
+      const payload = unwrapApiResponse<AuthTokensResponse>(response.data);
+      rememberLogoutProof(securityIdentity(payload?.accessToken ?? null), payload);
+    }
 
     return response;
   },

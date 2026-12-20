@@ -20,6 +20,7 @@ import {
 } from '../api/httpClient';
 import { isAxiosError, isCancel } from 'axios';
 import { toast } from 'sonner';
+import { watchWebLogouts } from '@/auth/deferredLogout';
 import { queryClient } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
 import { clearWebPrivateSessionState } from '@/auth/sessionCleanup';
@@ -304,6 +305,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setLoading(false);
     }
   };
+
+  useEffect(() => watchWebLogouts(env.api.defaultConfig.baseURL ?? ''), []);
 
   const logout = () => {
     void logoutCurrentSession().catch(() => undefined);
