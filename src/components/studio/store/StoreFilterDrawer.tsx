@@ -38,6 +38,7 @@ export function StoreFilterDrawer({ open, ...rest }: StoreFilterDrawerProps) {
 function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, onClose }: Omit<StoreFilterDrawerProps, 'open'>) {
   const embedded = useEmbeddedSurface() === 'mobile-app';
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const gesture = useRef<number | null>(null);
   const titleId = useId();
   const searchId = useId();
   const [draftSearch, setDraftSearch] = useState(search);
@@ -68,7 +69,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
         aria-label="Dismiss filters"
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm dark:bg-black/60"
+        className="absolute inset-0 bg-slate-950/40 dark:bg-black/60"
       />
       <div
         ref={panelRef}
@@ -76,12 +77,36 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-[color:var(--surface-primary)] shadow-2xl outline-none md:max-h-none md:w-[min(26rem,60vw)] md:rounded-l-3xl md:rounded-tr-none"
+        className="relative flex max-h-[85svh] w-full flex-col overflow-hidden rounded-t-3xl bg-[color:var(--surface-primary)] shadow-2xl outline-none md:max-h-none md:w-[min(26rem,60vw)] md:rounded-l-3xl md:rounded-tr-none"
       >
-        <span
+        <div
           aria-hidden="true"
-          className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-black/15 dark:bg-white/20 md:hidden"
-        />
+          className="flex h-7 shrink-0 touch-none items-center justify-center md:hidden"
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            gesture.current = event.clientY;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            if (panelRef.current) panelRef.current.style.transition = 'none';
+          }}
+          onPointerMove={(event) => {
+            if (gesture.current === null || !panelRef.current) return;
+            panelRef.current.style.transform = `translateY(${Math.max(0, event.clientY - gesture.current)}px)`;
+          }}
+          onPointerUp={(event) => {
+            if (gesture.current === null || !panelRef.current) return;
+            const distance = event.clientY - gesture.current;
+            gesture.current = null;
+            if (distance > 64) { onClose(); return; }
+            panelRef.current.style.transition = 'transform 140ms ease-out';
+            panelRef.current.style.transform = '';
+          }}
+          onPointerCancel={() => {
+            gesture.current = null;
+            if (panelRef.current) panelRef.current.style.transform = '';
+          }}
+        >
+          <span className="h-1 w-10 rounded-full bg-black/15 dark:bg-white/20" />
+        </div>
         <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-3 md:pt-6">
           <h2 id={titleId} className="text-lg font-extrabold text-[color:var(--wiez-text-primary)]">
             {title}
