@@ -94,6 +94,9 @@ jobs:
       - name: Studio access and Settings destination state matrix
         run: npm run test:studio-access
 
+      - name: Admin content review modes
+        run: npx vitest run src/pages/admin/AdminContentReviewPage.test.tsx
+
       - name: Studio cache reuse, draft safety and private-data persistence
         run: npm run test:studio-cache
 
