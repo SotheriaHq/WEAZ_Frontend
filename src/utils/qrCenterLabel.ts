@@ -54,6 +54,7 @@ export function drawQrCenterLabel(
   canvas: HTMLCanvasElement,
   text: string,
   colors: QrCenterLabelColors,
+  compact = false,
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -61,7 +62,11 @@ export function drawQrCenterLabel(
   const size = Math.min(canvas.width, canvas.height);
   if (!size) return;
 
-  const geometry = resolveQrCenterLabelGeometry(text, size, (value, fontSize) => {
+  const geometry = compact ? {
+    fontSize: Math.min(size * 0.042, size * 0.195 / (text.length * 0.75)),
+    plateWidth: size * 0.21,
+    plateHeight: size * 0.09,
+  } : resolveQrCenterLabelGeometry(text, size, (value, fontSize) => {
     ctx.font = qrCenterLabelFont(fontSize);
     return ctx.measureText(value).width;
   });
@@ -73,6 +78,7 @@ export function drawQrCenterLabel(
   const radius = geometry.plateHeight / 2;
 
   ctx.save();
+  if (compact) ctx.setTransform(1, 0, 0, 1, 0, 0);
 
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') {
