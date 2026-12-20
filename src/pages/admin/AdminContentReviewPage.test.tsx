@@ -209,6 +209,9 @@ describe('AdminContentReviewPage', () => {
 
     expect(await screen.findByText('No content waiting for review.')).toBeTruthy();
     expect(screen.getByText('Submissions that need approval will appear here.')).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Post-review Allowed' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Pre-review Required' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Auto-publish Allowed' })).toBeTruthy();
   });
 
   it('renders media slots and blocks request changes without a reason', async () => {

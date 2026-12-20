@@ -84,7 +84,6 @@ const TRUST_OPTIONS = [
 const REVIEW_MODE_OPTIONS = [
   { value: 'ALL', label: 'All review modes' },
   { value: 'PRE_REVIEW_REQUIRED', label: 'Pre-review Required' },
-  { value: 'POST_REVIEW_ALLOWED', label: 'Post-review Allowed' },
   { value: 'AUTO_PUBLISH_ALLOWED', label: 'Auto-publish Allowed' },
   { value: 'PUBLISH_DISABLED', label: 'Publish Disabled' },
 ];
