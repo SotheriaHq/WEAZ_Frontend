@@ -37,7 +37,6 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { Select } from '@/components/ui/Select';
-import StoreEmptyState, { type EmptyStateType } from '@/components/designs/StoreEmptyState';
 import InlineProductDetail from '@/components/catalog/InlineProductDetail';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 import { PRODUCT_STUDIO_SYNC_EVENT } from '@/utils/productStudioEvents';
@@ -3332,20 +3331,15 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 the same card container rather than creating a second orphan box.
                 Suppressed while a creation filler card is showing. */}
             {!loading && products.length === 0 && !hasProductQuery && !showDraftCollectionsInProductArea && visibleProductFillers.length === 0 && (() => {
-              const getEmptyStateType = (): EmptyStateType => {
-                switch (filterStatus) {
-                  case 'archived': return 'no-archived';
-                  case 'deleted': return 'no-deleted';
-                  case 'draft': return 'no-drafts';
-                  default: return 'no-products';
-                }
-              };
+              const title = filterStatus === 'archived' ? 'No archived products'
+                : filterStatus === 'deleted' ? 'Nothing in the trash'
+                  : filterStatus === 'draft' ? 'No draft products' : 'Create your first product';
               return (
-                <div className="col-span-full">
-                  <StoreEmptyState
-                    type={getEmptyStateType()}
-                    isOwner={false}
-                  />
+                <div className="col-span-full rounded-xl px-4 py-6 text-center">
+                  <h3 className="text-sm font-semibold text-theme">{title}</h3>
+                  {filterStatus === 'all' && (
+                    <p className="mt-1 text-xs text-theme-secondary">Start with photos, a clear title, and a price.</p>
+                  )}
                 </div>
               );
             })()}
