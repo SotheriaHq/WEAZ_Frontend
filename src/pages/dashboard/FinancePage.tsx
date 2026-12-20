@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
@@ -78,6 +78,14 @@ type FinanceOverview = {
   queuedCustomOrderCount?: number;
   pendingRefundAmount?: number;
   negativeBalance: boolean;
+};
+
+type PayoutRow = {
+  id: string | number;
+  reference?: string;
+  createdAt: string | number;
+  amount?: string | number;
+  status: string;
 };
 
 type IncomingTransaction = {
@@ -195,14 +203,6 @@ const buildSellerReceiptStates = (transaction: IncomingTransaction) => {
   ];
 };
 
-type FinancePageData = {
-  brandId: string;
-  overview: FinanceOverview | null;
-  payouts: any[];
-  incomingTransactions: IncomingTransaction[];
-  heldFunds: HeldFundsItem[];
-};
-
 const toArrayOrItems = <T,>(value: any): T[] =>
   Array.isArray(value?.items) ? value.items : Array.isArray(value) ? value : [];
 
@@ -218,21 +218,22 @@ const FinancePage: React.FC = () => {
   const [heldDetailLoading, setHeldDetailLoading] = useState(false);
   const [heldDetailError, setHeldDetailError] = useState<string | null>(null);
 
-  const financeResource = useCachedResource<FinancePageData>({
-    queryKey: queryKeys.brand.finance(user?.id),
+  const financeKey = queryKeys.brand.finance(user?.id);
+  const store = useCachedResource({
+    queryKey: [...financeKey, 'store'],
+    queryFn: () => getStoreStatus(),
+    enabled: Boolean(user?.id),
+    retainPreviousData: false,
+  });
+  const brandId = store.data?.brandId ?? null;
+  const sectionKey = [...financeKey, brandId];
+  const sectionOptions = { enabled: Boolean(brandId && user?.id), retainPreviousData: false };
+  const balanceResource = useCachedResource<FinanceOverview | null>({
+    ...sectionOptions,
+    queryKey: [...sectionKey, 'balance'],
     queryFn: async () => {
-      const storeStatus = await getStoreStatus();
-
-      const [overviewData, payoutsData, incomingData, heldFundsData] = await Promise.all([
-        brandApi.getPayoutOverview(storeStatus.brandId),
-        brandApi.getPayouts(storeStatus.brandId),
-        brandApi.getIncomingTransactions(storeStatus.brandId, { page: 1, limit: 20 }),
-        brandApi.getHeldFunds(storeStatus.brandId, { page: 1, limit: 20 }),
-      ]);
-
-      return {
-        brandId: storeStatus.brandId,
-        overview: overviewData
+      const overviewData = await brandApi.getPayoutOverview(brandId!);
+      return overviewData
           ? {
               currency: overviewData.currency || 'NGN',
               availableBalance: Number(overviewData.availableBalance || 0),
@@ -248,29 +249,37 @@ const FinancePage: React.FC = () => {
               pendingRefundAmount: Number(overviewData.pendingRefundAmount || 0),
               negativeBalance: Boolean(overviewData.negativeBalance),
             }
-          : null,
-        payouts: toArrayOrItems(payoutsData),
-        incomingTransactions: toArrayOrItems<IncomingTransaction>(incomingData),
-        heldFunds: toArrayOrItems<HeldFundsItem>(heldFundsData),
-      };
+          : null;
     },
-    enabled: Boolean(user?.id),
+  });
+  const payoutsResource = useCachedResource({
+    ...sectionOptions,
+    queryKey: [...sectionKey, 'payouts'],
+    queryFn: async () => toArrayOrItems<PayoutRow>(await brandApi.getPayouts(brandId!)),
+  });
+  const incomingResource = useCachedResource({
+    ...sectionOptions,
+    queryKey: [...sectionKey, 'incoming'],
+    queryFn: async () => toArrayOrItems<IncomingTransaction>(
+      await brandApi.getIncomingTransactions(brandId!, { page: 1, limit: 20 }),
+    ),
+  });
+  const heldResource = useCachedResource({
+    ...sectionOptions,
+    queryKey: [...sectionKey, 'held'],
+    queryFn: async () => toArrayOrItems<HeldFundsItem>(
+      await brandApi.getHeldFunds(brandId!, { page: 1, limit: 20 }),
+    ),
   });
 
-  const loading = financeResource.loading;
-  const brandId = financeResource.data?.brandId ?? null;
-  const overview = financeResource.data?.overview ?? null;
-  const payouts = financeResource.data?.payouts ?? [];
-  const incomingTransactions = financeResource.data?.incomingTransactions ?? [];
-  const heldFunds = financeResource.data?.heldFunds ?? [];
-  const financeError = financeResource.error;
-  const refetchFinance = financeResource.refetch;
-
-  useEffect(() => {
-    if (!financeError) return;
-    console.error('Failed to fetch finance data', financeError);
-    toast.error('Failed to load finance data');
-  }, [financeError]);
+  const loading = store.loading || balanceResource.loading;
+  const overview = balanceResource.data ?? null;
+  const payouts = payoutsResource.data ?? [];
+  const incomingTransactions = incomingResource.data ?? [];
+  const heldFunds = heldResource.data ?? [];
+  const refetchFinance = () => Promise.all([
+    balanceResource.refetch(), payoutsResource.refetch(), incomingResource.refetch(), heldResource.refetch(),
+  ]);
 
   const availableBalance = overview?.availableBalance ?? 0;
   const currency = overview?.currency || 'NGN';
@@ -553,8 +562,8 @@ const FinancePage: React.FC = () => {
   }, [currency, formatCurrency, heldBreakdown, selectedHeldCustomOrder, selectedHeldFund]);
 
   const canRequestPayout = useMemo(
-    () => !loading && !requesting && availableBalance >= 5000,
-    [availableBalance, loading, requesting],
+    () => Boolean(brandId) && !loading && !balanceResource.error && !requesting && availableBalance >= 5000,
+    [availableBalance, balanceResource.error, brandId, loading, requesting],
   );
 
   const handleRequestPayout = async () => {
@@ -662,10 +671,10 @@ const FinancePage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="min-w-0 space-y-3 sm:space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
             {user?.brandFullName?.trim() || (user?.username ? `@${user.username.replace(/^@/, '')}` : 'Store')} Finance
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -674,11 +683,13 @@ const FinancePage: React.FC = () => {
         </div>
       </div>
 
+      {store.error ? <FinanceRetry label="store" retry={store.refetch} /> : null}
+
       <section
         aria-label="Balance summary"
-        className="wiez-card-base wiez-shade-9 rounded-2xl border-0 p-4 text-slate-900 shadow-sm dark:text-white sm:p-6"
+        className="wiez-card-base wiez-shade-9 rounded-2xl border-0 p-3 text-slate-900 shadow-sm dark:text-white sm:p-4"
       >
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-purple-800 dark:text-purple-200">Available balance</h2>
@@ -690,8 +701,8 @@ const FinancePage: React.FC = () => {
                 {availableBalance >= 5000 ? '✓ Ready to payout' : 'Minimum payout ₦5,000'}
               </span>
             </div>
-            <p className="mt-2 break-words text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">
-              {loading ? '—' : formatCurrency(availableBalance)}
+            <p className="mt-1 break-words text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
+              {!overview ? '—' : formatCurrency(availableBalance)}
             </p>
             {overview?.negativeBalance ? (
               <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">
@@ -709,7 +720,7 @@ const FinancePage: React.FC = () => {
           </button>
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 border-t-2 border-purple-900/10 dark:border-white/10 pt-4 sm:grid-cols-3 xl:grid-cols-6">
+        <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-purple-900/10 pt-2 dark:border-white/10 sm:grid-cols-3 xl:grid-cols-6">
           {balanceFigures.map((figure) => (
             <div key={figure.label} className="min-w-0">
               <dt className="flex items-center gap-1.5 text-xs font-semibold text-purple-800 dark:text-purple-200">
@@ -717,24 +728,25 @@ const FinancePage: React.FC = () => {
                 {figure.label}
               </dt>
               <dd className="mt-1 break-words text-base font-bold tabular-nums sm:text-lg">
-                {loading ? '—' : formatCurrency(figure.value)}
+                {!overview ? '—' : formatCurrency(figure.value)}
               </dd>
               <dd className="text-[11px] text-slate-600 dark:text-white/70">{figure.note}</dd>
             </div>
           ))}
         </dl>
 
-        <p className="mt-4 text-xs leading-5 text-slate-600 dark:text-white/70">
+        {balanceResource.error ? <FinanceRetry label="balance" retry={balanceResource.refetch} /> : null}
+        <p className="mt-2 text-xs leading-4 text-slate-600 dark:text-white/70">
           Money for waiting custom orders, including queue-jump fees, cannot be withdrawn until the order is Active.
           A refund that is processing has not reached the shopper yet.
         </p>
       </section>
 
-      <section className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-11">
-        <div className="border-b border-gray-100 px-6 py-5 dark:border-gray-800">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <section aria-labelledby="heldResource-heading" className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-11">
+        <div className="border-b border-gray-100 px-3 py-2 sm:px-4 dark:border-gray-800">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold">Held Funds</h2>
+              <h2 className="text-sm font-semibold" id="heldResource-heading">Held Funds</h2>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 Escrowed funds that are still waiting on delivery confirmation, release milestones, or admin action.
               </p>
@@ -747,35 +759,24 @@ const FinancePage: React.FC = () => {
             </div>
           </div>
         </div>
-        <div className="overflow-x-auto scrollbar-hide">
+        {heldResource.error && displayHeldFunds.length > 0 ? <FinanceRetry label="held funds" retry={heldResource.refetch} /> : null}
+        {displayHeldFunds.length > 0 ? <div role="region" aria-label="Held Funds list" tabIndex={0} className="max-h-[min(22rem,55dvh)] overflow-auto overscroll-contain">
+
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-gray-50 text-gray-500 dark:bg-gray-800/50 dark:text-gray-400">
+            <thead className="sticky top-0 z-10 bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
               <tr>
-                <th className="px-6 py-4 font-medium">Reference</th>
-                <th className="px-6 py-4 font-medium">Buyer</th>
-                <th className="px-6 py-4 font-medium">Gross</th>
-                <th className="px-6 py-4 font-medium">Commission</th>
-                <th className="px-6 py-4 font-medium">Released</th>
-                <th className="px-6 py-4 font-medium">Still held</th>
-                <th className="px-6 py-4 font-medium">Release rule</th>
-                <th className="px-6 py-4 font-medium">Status</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Reference</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Buyer</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Gross</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Commission</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Released</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Still held</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Release rule</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {loading ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center">
-                    <MuseLoader size={32} />
-                  </td>
-                </tr>
-              ) : displayHeldFunds.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                    No held funds right now.
-                  </td>
-                </tr>
-              ) : (
-                displayHeldFunds.map((hold) => (
+              {displayHeldFunds.map((hold) => (
                   <tr
                     key={hold.id}
                     tabIndex={0}
@@ -791,33 +792,33 @@ const FinancePage: React.FC = () => {
                     }}
                     className="cursor-pointer hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-400/30 dark:hover:bg-gray-800/40"
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-2 sm:px-4">
                       <div className="font-medium text-gray-900 dark:text-white">{hold.title}</div>
                       {hold.queueLane ? <p className="mt-1 text-xs font-semibold text-violet-700 dark:text-violet-200">Queue lane: {hold.queueLane.replaceAll('_', ' ')}. Priority fee held: {formatCurrency(Number(hold.queueJumpHeldAmount ?? 0), hold.currency || currency)}.</p> : null}
                       <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {formatHoldTypeLabel(hold.holdType)} {hold.referenceId ? `• ${formatReferenceCode(hold.referenceId)}` : ''}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{hold.counterparty || 'Buyer'}</td>
-                    <td className="px-6 py-4 font-semibold tabular-nums text-gray-900 dark:text-white">
+                    <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">{hold.counterparty || 'Buyer'}</td>
+                    <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-gray-900 dark:text-white">
                       {formatCurrency(Number(hold.grossAmount || 0), hold.currency || currency)}
                     </td>
-                    <td className="px-6 py-4 font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                    <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                       {formatCurrency(Number(hold.commissionAmount || 0), hold.currency || currency)}
                     </td>
-                    <td className="px-6 py-4 font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+                    <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-sky-600 dark:text-sky-400">
                       {formatCurrency(Number(hold.releasedNetAmount || 0), hold.currency || currency)}
                     </td>
-                    <td className="px-6 py-4 font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                    <td className="px-3 py-2 sm:px-4 font-bold tabular-nums text-amber-700 dark:text-amber-300">
                       {formatCurrency(Number(hold.heldNetAmount || 0), hold.currency || currency)}
                     </td>
-                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                    <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
                       <div>{String(hold.releaseCondition || 'MANUAL').replaceAll('_', ' ')}</div>
                       <div className="mt-1 text-xs">
                         {hold.nextReleaseAt ? `Next: ${new Date(hold.nextReleaseAt).toLocaleString()}` : 'Awaiting completion milestone'}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-2 sm:px-4">
                       <span
                         className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${
                           hold.status === 'FROZEN'
@@ -847,18 +848,23 @@ const FinancePage: React.FC = () => {
                       ) : null}
                     </td>
                   </tr>
-                ))
-              )}
+                ))}
             </tbody>
           </table>
-        </div>
+        </div> : <FinanceEmpty
+          busy={store.loading || heldResource.loading}
+          failed={Boolean(store.error || heldResource.error)}
+          label="held funds"
+          empty="No held funds right now."
+          retry={store.error ? store.refetch : heldResource.refetch}
+        />}
       </section>
 
-      <section className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-10">
-        <div className="border-b border-gray-100 px-6 py-5 dark:border-gray-800">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <section aria-labelledby="incomingResource-heading" className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-10">
+        <div className="border-b border-gray-100 px-3 py-2 sm:px-4 dark:border-gray-800">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold">Incoming Transactions</h2>
+              <h2 className="text-sm font-semibold" id="incomingResource-heading">Incoming Transactions</h2>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 Credits released into your brand wallet after shipment, delivery, or custom-order milestones.
               </p>
@@ -871,34 +877,23 @@ const FinancePage: React.FC = () => {
             </div>
           </div>
         </div>
-        <div className="overflow-x-auto scrollbar-hide">
+        {incomingResource.error && incomingTransactions.length > 0 ? <FinanceRetry label="incoming transactions" retry={incomingResource.refetch} /> : null}
+        {incomingTransactions.length > 0 ? <div role="region" aria-label="Incoming Transactions list" tabIndex={0} className="max-h-[min(22rem,55dvh)] overflow-auto overscroll-contain">
+
           <table className="w-full min-w-[620px] text-left text-sm sm:min-w-[700px] lg:min-w-[760px]">
-            <thead className="bg-gray-50 text-gray-500 dark:bg-gray-800/50 dark:text-gray-400">
+            <thead className="sticky top-0 z-10 bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
               <tr>
-                <th className="px-6 py-4 font-medium">Transaction</th>
-                <th className="px-6 py-4 font-medium">Counterparty</th>
-                <th className="px-6 py-4 font-medium">Date</th>
-                <th className="px-6 py-4 font-medium">Gross</th>
-                <th className="px-6 py-4 font-medium">Commission</th>
-                <th className="px-6 py-4 font-medium">Net</th>
-                <th className="px-6 py-4 font-medium">Stage</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Transaction</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Counterparty</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Date</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Gross</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Commission</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Net</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Stage</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center">
-                    <MuseLoader size={32} />
-                  </td>
-                </tr>
-              ) : incomingTransactions.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                    No incoming transactions recorded yet.
-                  </td>
-                </tr>
-              ) : (
-                incomingTransactions.map((transaction) => {
+              {incomingTransactions.map((transaction) => {
                   const stage = String(transaction.stage || 'RELEASE').toUpperCase();
                   return (
                     <tr
@@ -914,7 +909,7 @@ const FinancePage: React.FC = () => {
                       }}
                       className="cursor-pointer hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-fuchsia-400/30 dark:hover:bg-gray-800/40"
                     >
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-2 sm:px-4">
                         <div className="font-medium text-gray-900 dark:text-white">
                           {transaction.title || transaction.description || 'Incoming transaction'}
                         </div>
@@ -938,31 +933,31 @@ const FinancePage: React.FC = () => {
                           </div>
                         ) : null}
                       </td>
-                      <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                      <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
                         {transaction.counterparty || 'Buyer'}
                       </td>
-                      <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                      <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
                         {new Date(transaction.createdAt).toLocaleString()}
                       </td>
-                      <td className="px-6 py-4 font-semibold tabular-nums text-gray-900 dark:text-white">
+                      <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-gray-900 dark:text-white">
                         {formatCurrency(
                           Number(transaction.grossAmount ?? transaction.amount ?? 0),
                           transaction.currency || currency,
                         )}
                       </td>
-                      <td className="px-6 py-4 font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                      <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                         {formatCurrency(
                           Number(transaction.commissionAmount ?? 0),
                           transaction.currency || currency,
                         )}
                       </td>
-                      <td className="px-6 py-4 font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      <td className="px-3 py-2 sm:px-4 font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                         +{formatCurrency(
                           Number(transaction.netAmount ?? transaction.amount ?? 0),
                           transaction.currency || currency,
                         )}
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-2 sm:px-4">
                         <span
                           className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${
                             INCOMING_STAGE_THEME[stage] ||
@@ -975,53 +970,47 @@ const FinancePage: React.FC = () => {
                       </td>
                     </tr>
                   );
-                })
-              )}
+                })}
             </tbody>
           </table>
-        </div>
+        </div> : <FinanceEmpty
+          busy={store.loading || incomingResource.loading}
+          failed={Boolean(store.error || incomingResource.error)}
+          label="incoming transactions"
+          empty="No incoming transactions recorded yet."
+          retry={store.error ? store.refetch : incomingResource.refetch}
+        />}
       </section>
 
-      <section className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-10">
-        <div className="border-b border-gray-100 px-6 py-5 dark:border-gray-800">
-          <h2 className="text-lg font-semibold">Payout History</h2>
+      <section aria-labelledby="payoutsResource-heading" className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-10">
+        <div className="border-b border-gray-100 px-3 py-2 sm:px-4 dark:border-gray-800">
+          <h2 className="text-sm font-semibold" id="payoutsResource-heading">Payout History</h2>
         </div>
-        <div className="overflow-x-auto scrollbar-hide">
+        {payoutsResource.error && payouts.length > 0 ? <FinanceRetry label="payout history" retry={payoutsResource.refetch} /> : null}
+        {payouts.length > 0 ? <div role="region" aria-label="Payout History list" tabIndex={0} className="max-h-[min(22rem,55dvh)] overflow-auto overscroll-contain">
+
           <table className="w-full min-w-[560px] text-left text-sm sm:min-w-[620px] lg:min-w-[680px]">
-            <thead className="bg-gray-50 text-gray-500 dark:bg-gray-800/50 dark:text-gray-400">
+            <thead className="sticky top-0 z-10 bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
               <tr>
-                <th className="px-6 py-4 font-medium">Reference</th>
-                <th className="px-6 py-4 font-medium">Date</th>
-                <th className="px-6 py-4 font-medium">Amount</th>
-                <th className="px-6 py-4 font-medium">Status</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Reference</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Date</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Amount</th>
+                <th className="px-3 py-2 sm:px-4 font-medium">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {loading ? (
-                <tr>
-                  <td colSpan={4} className="px-6 py-12 text-center">
-                    <MuseLoader size={32} />
-                  </td>
-                </tr>
-              ) : payouts.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                    No payout history found.
-                  </td>
-                </tr>
-              ) : (
-                payouts.map((payout) => (
+              {payouts.map((payout) => (
                   <tr key={payout.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
-                    <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">
+                    <td className="px-3 py-2 sm:px-4 font-medium text-gray-900 dark:text-white">
                       {payout.reference || `#${String(payout.id).slice(0, 8)}`}
                     </td>
-                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                    <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
                       {new Date(payout.createdAt).toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 font-bold tabular-nums text-gray-900 dark:text-white">
+                    <td className="px-3 py-2 sm:px-4 font-bold tabular-nums text-gray-900 dark:text-white">
                       {formatCurrency(Number(payout.amount || 0))}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-2 sm:px-4">
                       <span
                         className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${
                           STATUS_THEME[payout.status] ||
@@ -1033,11 +1022,16 @@ const FinancePage: React.FC = () => {
                       </span>
                     </td>
                   </tr>
-                ))
-              )}
+                ))}
             </tbody>
           </table>
-        </div>
+        </div> : <FinanceEmpty
+          busy={store.loading || payoutsResource.loading}
+          failed={Boolean(store.error || payoutsResource.error)}
+          label="payout history"
+          empty="No payout history found."
+          retry={store.error ? store.refetch : payoutsResource.refetch}
+        />}
       </section>
 
       <Modal
@@ -1303,6 +1297,27 @@ const FinancePage: React.FC = () => {
     </div>
   );
 };
+
+const FinanceRetry = ({ label, retry }: { label: string; retry: () => Promise<void> }) => (
+  <div role="status" className="flex flex-wrap items-center gap-x-2 px-3 text-xs text-theme-secondary">
+    <span>Could not load {label}.</span>
+    <button type="button" className="min-h-11 font-semibold underline" onClick={() => void retry()}>
+      Retry {label}
+    </button>
+  </div>
+);
+
+const FinanceEmpty = ({ busy, failed, label, empty, retry }: {
+  busy: boolean;
+  failed: boolean;
+  label: string;
+  empty: string;
+  retry: () => Promise<void>;
+}) => failed ? <FinanceRetry label={label} retry={retry} /> : (
+  <p role={busy ? 'status' : undefined} className="grid min-h-11 place-items-center px-3 py-2 text-center text-sm text-theme-secondary">
+    {busy ? `Loading ${label}…` : empty}
+  </p>
+);
 
 const FinanceReceiptMetric: React.FC<{
   label: string;
