@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import BrandedQRCode from './BrandedQRCode';
-import QRExportFrame from './QRExportFrame';
 import { shareOrCopyLink } from '@/utils/publicLinks';
 import { downloadQrPng } from '@/utils/qrExport';
 import { sanitizeQrFilename } from '@/utils/qrFilename';
@@ -93,31 +92,28 @@ export const EntityQrModal: React.FC<EntityQrModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl border border-gray-200/80 bg-white text-sm transition hover:bg-gray-50 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 sm:h-10 sm:w-10 sm:rounded-2xl"
+              className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-base text-gray-900 transition hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-white/10"
               aria-label="Close"
             >
               ✕
             </button>
           </div>
 
-          <div className="mt-3 sm:mt-5">
-            <QRExportFrame>
-              <BrandedQRCode
-                ref={qrRootRef}
-                value={url}
-                logo={{ url: logoUrl, fileId: logoFileId }}
-                username={username}
-                previewSize={236}
-                exportSize={960}
-              />
-            </QRExportFrame>
+          <div className="mt-2 grid place-items-center">
+            <BrandedQRCode
+              ref={qrRootRef}
+              value={url}
+              logo={{ url: logoUrl, fileId: logoFileId }}
+              username={username}
+              previewSize={270}
+              exportSize={960}
+              compactProfile
+            />
           </div>
 
-          <div className="mt-3 rounded-xl border border-gray-200/80 bg-gray-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/5 sm:mt-4 sm:rounded-2xl sm:py-3">
-            <p className="break-all text-[11px] font-medium text-gray-800 dark:text-gray-200 sm:text-xs">
-              {url}
-            </p>
-          </div>
+          <p className="mt-2 truncate text-center text-xs font-semibold text-gray-700 dark:text-gray-200" title={url}>
+            {url}
+          </p>
 
           <div className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-2.5">
             <button
