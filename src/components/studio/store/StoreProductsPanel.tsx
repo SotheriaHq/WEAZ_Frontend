@@ -2299,79 +2299,76 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                   }
                 }}
               >
-          <div
-            className="scrollbar-hide flex items-center gap-2 overflow-x-auto p-2"
-          >
-            <button
-              type="button"
-              onClick={() => navigate('/studio/store/collections/new')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 dark:bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-colors whitespace-nowrap"
-            >
-              📦 Add Collection
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(buildDesignRoute({ mode: 'create' }))}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 dark:bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-colors whitespace-nowrap"
-            >
-              🎨 Create Look
-            </button>
+                <div
+                  className="scrollbar-hide flex items-center gap-2 overflow-x-auto p-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => navigate('/studio/store/collections/new')}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 dark:bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-colors whitespace-nowrap"
+                  >
+                    📦 Add Collection
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(buildDesignRoute({ mode: 'create' }))}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 dark:bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-colors whitespace-nowrap"
+                  >
+                    🎨 Create Look
+                  </button>
 
-            {onToggleLayoutMode && (
-              <button
-                type="button"
-                onClick={onToggleLayoutMode}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  layoutMode
-                    ? 'bg-purple-600 text-white shadow-md'
-                    : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
-                }`}
-              >
-                🎯 {layoutMode ? 'Exit Layout' : 'Layout Mode'}
-              </button>
-            )}
-
-            {(storeDraftCollections.length > 0 || draftCollectionsLoading) && (
-              <>
-                <div className="h-5 w-px bg-gray-200 dark:bg-white/10 mx-1" />
-              <button
-                type="button"
-                onClick={() => setShowDrafts((v) => !v)}
-                className={`flex-shrink-0 h-9 rounded-xl border border-gray-200 dark:border-white/10 bg-white/80 dark:bg-white/5 hover:bg-amber-50 dark:hover:bg-white/10 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-1.5 px-2.5 shadow-sm ${
-                  showDrafts
-                    ? 'text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10'
-                    : 'text-gray-700 dark:text-gray-200'
-                }`}
-                aria-label={showDrafts ? 'Hide draft collections' : 'Show draft collections'}
-              >
-                <span className="text-sm">📝</span>
-                <span className="text-[10px] font-bold tabular-nums">{storeDraftCollections.length}</span>
-              </button>
-              <div
-                className={`flex items-center gap-2 transition-all duration-300 ease-out ${
-                  showDrafts
-                    ? 'max-w-[calc(100vw-7rem)] overflow-x-auto scrollbar-hide opacity-100 sm:max-w-[600px]'
-                    : 'max-w-0 overflow-hidden opacity-0'
-                }`}
-              >
-                {draftCollectionsLoading ? (
-                  <div className="h-9 w-32 rounded-lg bg-gray-100 dark:bg-white/5 animate-pulse" />
-                ) : (
-                  storeDraftCollections.map((draft: any) => (
+                  {onToggleLayoutMode && (
                     <button
-                      key={draft.id}
                       type="button"
-                      onClick={() => navigate(`/studio/store/collections/new?collectionId=${draft.id}`)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
+                      onClick={onToggleLayoutMode}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        layoutMode
+                          ? 'bg-purple-600 text-white shadow-md'
+                          : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                      }`}
                     >
-                      📝 {draft.title?.trim() || 'Untitled Draft'}
+                      🎯 {layoutMode ? 'Exit Layout' : 'Layout Mode'}
                     </button>
-                  ))
-                )}
-              </div>
-              </>
-            )}
-          </div>
+                  )}
+
+                  {(storeDraftCollections.length > 0 || draftCollectionsLoading) && (
+                    <>
+                      <div className="h-5 w-px bg-gray-200 dark:bg-white/10 mx-1" />
+                    <button
+                      type="button"
+                      onClick={() => setShowDrafts((v) => !v)}
+                      className={`flex-shrink-0 h-9 rounded-xl border border-gray-200 dark:border-white/10 bg-white/80 dark:bg-white/5 hover:bg-amber-50 dark:hover:bg-white/10 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-1.5 px-2.5 shadow-sm ${
+                        showDrafts
+                          ? 'text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10'
+                          : 'text-gray-700 dark:text-gray-200'
+                      }`}
+                      aria-expanded={showDrafts}
+                      aria-label={showDrafts ? 'Hide draft collections' : 'Show draft collections'}
+                    >
+                      <span className="text-sm">📝</span>
+                      <span className="text-[10px] font-bold tabular-nums">{storeDraftCollections.length}</span>
+                    </button>
+                    {showDrafts && (
+                      <div className="flex shrink-0 items-center gap-2">
+                      {draftCollectionsLoading ? (
+                        <div className="h-9 w-32 rounded-lg bg-gray-100 dark:bg-white/5 animate-pulse" />
+                      ) : (
+                        storeDraftCollections.map((draft: any) => (
+                          <button
+                            key={draft.id}
+                            type="button"
+                            onClick={() => navigate(`/studio/store/collections/new?collectionId=${draft.id}`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
+                          >
+                            📝 {draft.title?.trim() || 'Untitled Draft'}
+                          </button>
+                        ))
+                      )}
+                      </div>
+                    )}
+                    </>
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -2430,34 +2427,37 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       {outletView === 'collections' && !inlineProduct && (
         <div className="overflow-hidden rounded-2xl">
           <div className="border-b border-gray-200/80 dark:border-white/10 p-4 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-              <button
-                type="button"
-                onClick={() => navigate('/studio/store')}
-                className="rounded-md px-2 py-1 hover:bg-gray-100 dark:hover:bg-white/10"
-              >
-                Store
-              </button>
-              <span>/</span>
-              {activeCollection ? (
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
                 <button
                   type="button"
-                  onClick={handleCloseActiveCollectionView}
+                  onClick={() => navigate('/studio/store')}
                   className="rounded-md px-2 py-1 hover:bg-gray-100 dark:hover:bg-white/10"
                 >
-                  Collections
+                  Store
                 </button>
-              ) : (
-                <span className="text-gray-900 dark:text-white">Collections</span>
-              )}
-              {activeCollection && (
-                <>
-                  <span>/</span>
-                  <span className="text-gray-900 dark:text-white break-words max-w-[200px]">
-                    {activeCollection.name}
-                  </span>
-                </>
-              )}
+                <span>/</span>
+                {activeCollection ? (
+                  <button
+                    type="button"
+                    onClick={handleCloseActiveCollectionView}
+                    className="rounded-md px-2 py-1 hover:bg-gray-100 dark:hover:bg-white/10"
+                  >
+                    Collections
+                  </button>
+                ) : (
+                  <span className="text-gray-900 dark:text-white">Collections</span>
+                )}
+                {activeCollection && (
+                  <>
+                    <span>/</span>
+                    <span className="text-gray-900 dark:text-white break-words max-w-[200px]">
+                      {activeCollection.name}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">{toolbarActions}</div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
