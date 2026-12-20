@@ -149,6 +149,13 @@ const VerifyEmailConfirmation: React.FC = () => {
     };
   }, [token, verify]);
 
+  const checkSignedInStatus = () => {
+    const signedInId = currentUserId.current;
+    if (!signedInId) return;
+    void refreshEmailVerification(signedInId, (isEmailVerified) =>
+      isEmailVerified && dispatch(patchUser({ id: signedInId, isEmailVerified }))).catch(() => undefined);
+  };
+
   const content = {
     verifying: ['Verifying your email', 'This should only take a moment.'],
     success: ['Email verified', userId
@@ -176,14 +183,14 @@ const VerifyEmailConfirmation: React.FC = () => {
           {status === 'retry' && (
             <>
               <button type="button" onClick={() => void verify()} className={primaryClass}>Try again</button>
-              <Link to={webDestination} replace className={secondaryClass}>{userId ? 'Check your profile' : 'Sign in to check verification'}</Link>
+              <Link to={webDestination} replace onClick={checkSignedInStatus} className={secondaryClass}>{userId ? 'Check your profile' : 'Sign in to check verification'}</Link>
             </>
           )}
           {status === 'success' && (
             <a href={signInHref()} className={primaryClass}>Sign in</a>
           )}
           {(status === 'invalid' || status === 'expired') && (
-            <Link to={webDestination} replace className={primaryClass}>{userId ? 'Open profile to resend' : 'Sign in to request a new link'}</Link>
+            <Link to={webDestination} replace onClick={checkSignedInStatus} className={primaryClass}>{userId ? 'Open profile to resend' : 'Sign in to request a new link'}</Link>
           )}
           {status === 'pending' && (
             <>
