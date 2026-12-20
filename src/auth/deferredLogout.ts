@@ -63,6 +63,8 @@ export const flushWebLogouts = (base: string) => {
         remove(key, value);
         continue;
       }
+      const controller = new AbortController();
+      const deadline = setTimeout(() => controller.abort(), 8000);
       try {
         const response = await fetch(base.replace(/\/$/, '') + '/auth/logout/deferred', {
           method: 'POST',
@@ -70,10 +72,10 @@ export const flushWebLogouts = (base: string) => {
           cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ proof: value.proof }),
-          signal: AbortSignal.timeout(8000),
+          signal: controller.signal,
         });
         if (response.ok) remove(key, value);
-      } catch {}
+      } catch {} finally { clearTimeout(deadline); }
     }
   })();
   flushPromise = work;
