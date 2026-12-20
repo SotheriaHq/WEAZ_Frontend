@@ -394,6 +394,7 @@ const CollectionActionsControl: React.FC<{
   onManage: () => void;
 }> = ({ onCreate, onManage }) => {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const items: Array<{ key: string; marker: string; label: string; onSelect: () => void }> = [
     { key: 'create', marker: '🗂️', label: 'Create collection', onSelect: onCreate },
@@ -403,8 +404,14 @@ const CollectionActionsControl: React.FC<{
   return (
     <>
       {/* Phones */}
-      <div className="relative sm:hidden">
+      <div className="relative sm:hidden" onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false);
+          triggerRef.current?.focus({ preventScroll: true });
+        }
+      }}>
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen((prev) => !prev)}
           aria-haspopup="menu"
@@ -421,6 +428,7 @@ const CollectionActionsControl: React.FC<{
             <button
               type="button"
               aria-label="Close collection actions"
+              tabIndex={-1}
               onClick={() => setOpen(false)}
               className="fixed inset-0 z-40 cursor-default"
             />
@@ -582,7 +590,8 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const [showQuickActions, setShowQuickActions] = useState(false);
   const quickActionsTrigger = useRef<HTMLButtonElement>(null);
   const [showDrafts, setShowDrafts] = useState(false);
-  const isCompactLayout = useMediaQuery('(max-width: 1279px)');
+  const isCompactLayout = useMediaQuery('(max-width: 1023px)');
+  const usesCollectionFilterDrawer = useMediaQuery('(max-width: 1279px)');
   const [outletView, setOutletView] = useState<OutletView>(
     new URLSearchParams(location.search).get('view') === 'collections' ? 'collections' : 'products',
   );
@@ -2543,7 +2552,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     </div>
                   )}
                 </div>
-                {isCompactLayout ? (
+                {usesCollectionFilterDrawer ? (
                   <StoreFilterTrigger
                     groups={collectionFilterGroups}
                     hasSearch={Boolean(collectionSearch.trim())}
@@ -3315,7 +3324,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             )}
             {/* Filter empty — products exist but none match the filter */}
             {!loading && filteredProducts.length === 0 && (products.length > 0 || hasProductQuery) && !showDraftCollectionsInProductArea && visibleProductFillers.length === 0 && (
-              <div className="col-span-full py-16 text-center text-gray-500 dark:text-gray-400">
+              <div className="col-span-full py-6 text-center text-gray-500 dark:text-gray-400">
                 No products match this filter.
               </div>
             )}
