@@ -114,10 +114,10 @@ const QueueRow: React.FC<{
     type="button"
     onClick={onSelect}
     aria-current={active ? 'true' : undefined}
-    className={`flex w-full items-center gap-3 px-4 py-3 text-left transition ${
+    className={`flex w-full items-start gap-2 border-l-2 px-3 py-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${
       active
-        ? 'bg-black/[0.05] dark:bg-white/[0.08]'
-        : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+        ? 'border-[color:var(--wiez-action-brand)] bg-black/[0.05] dark:bg-white/[0.08]'
+        : 'border-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
     }`}
   >
     <span className="min-w-0 flex-1">
@@ -367,9 +367,27 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const offerReady = offerBlockers.length === 0;
 
   const [proofKind, setProofKind] = useState<PhysicalVerificationProofKind>('WORKSPACE');
-  const [proofSlots, setProofSlots] = useState<Record<string, { file: File; caption: string; error?: string; uploadedKey?: string }>>({});
+  type ProofSlots = Record<string, { file: File; caption: string; error?: string; uploadedKey?: string }>;
+  const [proofDraft, setProofDraft] = useState<{ slots: ProofSlots; overflow: { scope: string; count: number } | null }>({ slots: {}, overflow: null });
+  const proofSlots = proofDraft.slots;
+  const setProofSlots = useCallback((update: ProofSlots | ((previous: ProofSlots) => ProofSlots)) => {
+    setProofDraft((previous) => ({ slots: typeof update === 'function' ? update(previous.slots) : update, overflow: null }));
+  }, []);
   const [busyProofSlot, setBusyProofSlot] = useState<string | null>(null);
-  const proofSlotKey = (index: number) => `${selectedId}:${proofKind}:${index}`;
+  const proofScope = `${selectedId}:${proofKind}`;
+  const proofSlotKey = (index: number) => `${proofScope}:${index}`;
+  const proofOverflow = proofDraft.overflow?.scope === proofScope ? proofDraft.overflow.count : 0;
+  const queueProofFiles = (files: File[]) => {
+    if (!files.length || busy) return;
+    setProofDraft((previous) => {
+      const slots = { ...previous.slots };
+      const available = [0, 1, 2].map(proofSlotKey).filter((key) => !slots[key]);
+      available.forEach((key, index) => { if (files[index]) slots[key] = { file: files[index], caption: '' }; });
+      const count = Math.max(0, files.length - available.length);
+      return { slots, overflow: count ? { scope: proofScope, count } : null };
+    });
+  };
+  const openProofSlots = [0, 1, 2].filter((index) => !proofSlots[proofSlotKey(index)]).length;
 
   const [failureReason, setFailureReason] = useState('');
   const [decisionNotes, setDecisionNotes] = useState('');
@@ -379,7 +397,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
     setProofKind('WORKSPACE');
     setFailureReason('');
     setDecisionNotes('');
-  }, [selectedId]);
+  }, [selectedId, setProofSlots]);
 
   const evidence = detail ? getVisitEvidenceProgress(detail) : null;
   const enoughProof = evidence?.canDecide ?? false;
@@ -404,9 +422,9 @@ const AdminVerificationVisitsPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 py-6">
+    <div className="mx-auto w-full max-w-[1360px] px-3 py-4 sm:px-6 sm:py-6">
       {ConfirmDialog}
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 pb-3 dark:border-white/10">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">
             Verification visits
@@ -415,19 +433,28 @@ const AdminVerificationVisitsPage: React.FC = () => {
             Assign a visit, agree a time with the brand, record what you found.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setOnlyMine((prev) => !prev)}
-          aria-pressed={onlyMine}
-          className={onlyMine ? BTN_PRIMARY : BTN_QUIET}
-        >
-          {onlyMine ? 'Mine' : 'All'}
-        </button>
+        <div role="group" aria-label="Filter visit queue" className="inline-flex items-center gap-1 rounded-xl bg-black/[0.04] p-1 dark:bg-white/[0.06]">
+          {[{ label: 'All', mine: false }, { label: 'Mine', mine: true }].map(({ label, mine }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setOnlyMine(mine)}
+              aria-pressed={onlyMine === mine}
+              className={onlyMine === mine ? BTN_PRIMARY : BTN_QUIET}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(200px,23%)_minmax(0,1fr)]">
         <section className={`${PANEL} overflow-hidden`} aria-label="Visit queue">
-          <div className={`${ROW_DIVIDER} max-h-[70vh] overflow-y-auto`}>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2.5 dark:border-white/10">
+            <h2 className={FIELD_LABEL}>{onlyMine ? 'My visit queue' : 'Visit queue'}</h2>
+            {!queueLoading ? <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-xs tabular-nums dark:bg-white/10">{ordered.length}</span> : null}
+          </div>
+          <div className={`${ROW_DIVIDER} max-h-[45vh] overflow-y-auto lg:max-h-[70vh]`}>
             {queueLoading ? (
               [0, 1, 2, 3].map((key) => (
                 <div key={key} className="flex h-[62px] items-center px-4">
@@ -451,7 +478,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
           </div>
         </section>
 
-        <section className={`${PANEL} min-h-[420px] p-5`}>
+        <section className={`${PANEL} min-h-[420px] min-w-0 p-3 sm:p-5`} aria-label="Visit workspace">
           {detailLoading || !detail ? (
             <div className="animate-pulse" aria-hidden>
               <div className="h-3 w-24 rounded bg-black/[0.06] dark:bg-white/10" />
@@ -460,14 +487,14 @@ const AdminVerificationVisitsPage: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">
+                <div className="min-w-0 flex-1 basis-48">
                   <p className={FIELD_LABEL}>Brand</p>
-                  <h2 className="mt-1 truncate text-lg font-bold text-slate-900 dark:text-white">
+                  <h2 className="mt-1 break-words text-lg font-bold text-slate-900 dark:text-white">
                     {detail.brandName}
                   </h2>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span
                     className={`${CHIP_BASE} ${
                       detail.mode === 'VIDEO_CALL'
@@ -481,6 +508,16 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     {VISIT_STATUS_LABEL[detail.status]}
                   </span>
                 </div>
+                {detail.status === 'SCHEDULE_CONFIRMED' && detail.assignedAgentId ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className={BTN_QUIET} disabled={busy} aria-expanded={rescheduleOpen} aria-controls="verification-reschedule" onClick={() => setRescheduleOpen((open) => !open)}>
+                    {rescheduleOpen ? 'Hide reschedule options' : 'Reschedule'}
+                  </button>
+                  <button type="button" className={BTN_NO} disabled={busy} aria-expanded={cancelBookingOpen} aria-controls="verification-cancel-booking" onClick={() => setCancelBookingOpen((open) => !open)}>
+                    {cancelBookingOpen ? 'Hide cancellation options' : 'Cancel booking'}
+                  </button>
+                </div>
+              ) : null}
               </div>
 
               {detail.videoCallRequestedAt ? (
@@ -509,7 +546,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                   <div key={label} className={`${INSET} px-3 py-2.5`}>
                     <dt className={FIELD_LABEL}>{label}</dt>
                     <dd
-                      className="mt-1 truncate text-sm font-semibold text-slate-900 dark:text-white"
+                      className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-white"
                       title={value}
                     >
                       {value}
@@ -632,17 +669,6 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       Or offer different times below.
                     </p>
                   </div>
-                </div>
-              ) : null}
-
-              {detail.status === 'SCHEDULE_CONFIRMED' && detail.assignedAgentId ? (
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <button type="button" className={BTN_QUIET} disabled={busy} aria-expanded={rescheduleOpen} aria-controls="verification-reschedule" onClick={() => setRescheduleOpen((open) => !open)}>
-                    {rescheduleOpen ? 'Hide reschedule options' : 'Reschedule'}
-                  </button>
-                  <button type="button" className={BTN_NO} disabled={busy} aria-expanded={cancelBookingOpen} aria-controls="verification-cancel-booking" onClick={() => setCancelBookingOpen((open) => !open)}>
-                    {cancelBookingOpen ? 'Hide cancellation options' : 'Cancel booking'}
-                  </button>
                 </div>
               ) : null}
 
@@ -813,7 +839,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
               ) : null}
 
               {['SCHEDULE_CONFIRMED', 'VISIT_COMPLETED', 'ASSIGNED'].includes(detail.status) ? (
-                <div className="mt-6">
+                <div className={`${INSET} mt-5 min-w-0 p-3 sm:p-4`}>
                   <h3 className={FIELD_LABEL}>
                     {detail.mode === 'VIDEO_CALL'
                       ? `Evidence: screenshots from the call (${evidence?.count} of ${evidence?.required} needed)`
@@ -879,40 +905,66 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     </ul>
                   ) : null}
 
-                  <div className="mt-3 max-w-xs">
+                  <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <p className="max-w-prose text-xs text-slate-500 dark:text-slate-400">
+                      Attach at least {evidence?.required} pieces total across categories. JPG, PNG, WebP or PDF, up to 10 MB each.
+                    </p>
+                    <div className="w-full sm:max-w-[210px]">
                     <UniversalSelect
                       label="Evidence category"
                       value={proofKind}
-                      onChange={(value) => setProofKind(value as PhysicalVerificationProofKind)}
+                      onChange={(value) => {
+                        setProofKind(value as PhysicalVerificationProofKind);
+                        setProofDraft((previous) => ({ ...previous, overflow: null }));
+                      }}
                       options={PROOF_KIND_OPTIONS}
                       disabled={busy}
                       searchable={false}
                       size="sm"
                     />
                   </div>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Attach at least {evidence?.required} pieces total across categories. JPG, PNG, WebP or PDF, up to 10 MB each.
+                  </div>
+                  <div
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 p-3 dark:border-white/20"
+                    onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = busy ? 'none' : 'copy'; }}
+                    onDrop={(event) => { event.preventDefault(); queueProofFiles(Array.from(event.dataTransfer.files)); }}
+                  >
+                    <div>
+                      <p className="text-sm font-semibold">Drop evidence files here, or browse</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {openProofSlots ? `${openProofSlots} draft slot${openProofSlots === 1 ? '' : 's'} available for ${PROOF_KIND_LABEL[proofKind]}` : 'Upload or remove a draft to free a slot.'}
+                      </p>
+                    </div>
+                    <label className={`${BTN_QUIET} relative focus-within:outline focus-within:outline-2 ${busy || !openProofSlots ? 'opacity-60' : 'cursor-pointer'}`}>
+                      Add files
+                      <input className="sr-only" type="file" aria-label="Add evidence files" accept={PROOF_FILE_ACCEPT} multiple disabled={busy || !openProofSlots} onChange={(event) => {
+                        queueProofFiles(Array.from(event.target.files ?? [])); event.target.value = '';
+                      }} />
+                    </label>
+                  </div>
+                  <p role="status" className={proofOverflow ? 'mt-2 text-xs font-medium text-amber-800 dark:text-amber-200' : 'sr-only'}>
+                    {proofOverflow ? `${proofOverflow} ${proofOverflow === 1 ? 'file was' : 'files were'} not added. Upload or remove a draft to free a slot in this category.` : ''}
                   </p>
-                  <ul className="mt-2 space-y-2">
+                  <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                     {[0, 1, 2].map((index) => {
                       const key = proofSlotKey(index);
                       const slot = proofSlots[key];
                       const problem = proofFileProblem(slot?.file ?? null);
                       return (
-                        <li key={key} className={`${INSET} p-2`}>
+                        <li key={key} className={`${PANEL} min-w-0 p-2`}>
+                          <p className={`${FIELD_LABEL} mb-1`}>Slot {index + 1}{!slot ? ' · Empty' : ' · Draft'}</p>
                           <div className="flex flex-wrap items-end gap-2">
                             <Input
                               key={slot ? 'selected' : 'empty'}
                               className="min-w-0 flex-1"
                               type="file"
-                              label={`Evidence file ${index + 1}`}
+                              label={slot ? `Replace file in slot ${index + 1}` : `Choose file for slot ${index + 1}`}
                               inputSize="sm"
                               accept={PROOF_FILE_ACCEPT}
-                              multiple={index === 0}
                               disabled={busy}
                               error={problem ?? undefined}
                               onChange={(event) => {
-                                const files = Array.from(event.target.files ?? []).slice(0, 3 - index);
+                                const files = Array.from(event.target.files ?? []).slice(0, 1);
                                 setProofSlots((previous) => {
                                   const next = { ...previous };
                                   if (!files.length) delete next[key];
@@ -978,7 +1030,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
               ) : null}
 
               {detail.status === 'VISIT_COMPLETED' && detail.proofCount > 0 ? (
-                <div className="mt-6">
+                <div className={`${INSET} mt-5 p-3 sm:p-4`}>
                   <h3 className={FIELD_LABEL}>Verdict</h3>
                   <Textarea
                     className="mt-2"
