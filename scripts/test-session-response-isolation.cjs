@@ -58,7 +58,10 @@ function fixture(root, native) {
     dependencies[`../${name}`] = value;
   }
   dependencies['../types/auth'] = { unwrapApiResponse: data => data?.data ?? data };
-  if (!native) dependencies['@/auth/sessionRefreshLock'] = load(path.join(root, 'src/auth/sessionRefreshLock.ts'), {});
+  if (!native) {
+    dependencies['@/auth/sessionRefreshLock'] = load(path.join(root, 'src/auth/sessionRefreshLock.ts'), {});
+    dependencies['@/auth/deferredLogout'] = load(path.join(root, 'src/auth/deferredLogout.ts'), {});
+  }
   dependencies['@/src/storage/secureStorage'] = { setSessionTokens: async (access, refresh, current) => {
     if (!current()) return false; writes.push({ access, refresh }); return true;
   } };
