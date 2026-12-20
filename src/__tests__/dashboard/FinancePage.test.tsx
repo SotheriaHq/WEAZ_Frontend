@@ -101,6 +101,26 @@ describe('FinancePage', () => {
     expect(api.requestPayout).toHaveBeenCalledExactlyOnceWith('brand-1', 15000);
   });
 
+  it('keeps healthy sections visible and retries only the failed section', async () => {
+    api.getHeldFunds.mockRejectedValueOnce(new Error('Held funds unavailable'));
+    renderPage();
+    const held = await screen.findByRole('region', { name: 'Held Funds' });
+    const retry = await within(held).findByRole('button', { name: 'Retry held funds' });
+    expect(await screen.findByText('COMPLETED')).toBeInTheDocument();
+    const payouts = screen.getByRole('region', { name: 'Payout History list' });
+    const balance = screen.getByRole('button', { name: /Request payout/ });
+    await waitFor(() => expect(balance).toBeEnabled());
+
+    fireEvent.click(retry);
+    expect(await within(held).findByText('No held funds right now.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Payout History list' })).toBe(payouts);
+    expect(screen.getByRole('button', { name: /Request payout/ })).toBe(balance);
+    expect(api.getHeldFunds).toHaveBeenCalledTimes(2);
+    expect(api.getPayouts).toHaveBeenCalledTimes(1);
+    expect(api.getPayoutOverview).toHaveBeenCalledTimes(1);
+    expect(api.getIncomingTransactions).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps payout off below the minimum', async () => {
     api.getPayoutOverview.mockResolvedValue({ ...overview, availableBalance: 4000 });
     renderPage();
