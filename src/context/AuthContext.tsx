@@ -15,6 +15,7 @@ import {
   dropStoredAccessToken,
   persistAccessToken,
   logoutCurrentSession,
+  watchDeferredWebLogouts,
   getStoredAccessToken,
   refreshAccessToken,
 } from '../api/httpClient';
@@ -304,6 +305,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setLoading(false);
     }
   };
+
+  useEffect(watchDeferredWebLogouts, []);
 
   const logout = () => {
     void logoutCurrentSession().catch(() => undefined);

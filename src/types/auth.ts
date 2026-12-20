@@ -82,6 +82,8 @@ export interface AuthTokensResponse {
   user: AuthUserDto;
   accessToken?: string | null;
   refreshToken?: string | null;
+  logoutRevocationProof?: string;
+  logoutRevocationExpiresAt?: string;
   message?: string;
 }
 
