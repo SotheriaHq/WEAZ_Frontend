@@ -60,6 +60,9 @@ jobs:
       - name: Password reset URL privacy and form recovery
         run: npx vitest run src/__tests__/ResetPasswordPage.test.tsx
 
+      - name: Email verification interruption and retry
+        run: npx vitest run src/pages/EmailVerify.test.tsx
+
       - name: Session response and cookie rotation isolation
         run: npm run test:session-response-isolation
       - name: Device-session modals and identity-bound actions
