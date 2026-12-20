@@ -25,6 +25,7 @@ const ResetPasswordPage: React.FC = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const passwordLength = useMemo(() => getPasswordLength(newPassword), [newPassword]);
@@ -39,7 +40,7 @@ const ResetPasswordPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!token || isLoading || unconfirmed || success) return;
 
     if (passwordLength < PASSWORD_POLICY_MIN_LENGTH) {
       setError(getPasswordPolicyErrorMessage());
@@ -60,6 +61,12 @@ const ResetPasswordPage: React.FC = () => {
       });
       setSuccess(true);
     } catch (err: any) {
+      if (!err?.response || err.response.status >= 500) {
+        setNewPassword('');
+        setConfirmPassword('');
+        setUnconfirmed(true);
+        return;
+      }
       const message =
         err?.response?.data?.message || 'Failed to reset password. The link may be expired or invalid.';
       setError(message);
@@ -152,7 +159,14 @@ const ResetPasswordPage: React.FC = () => {
             {/* Top Gradient Accent */}
             <div className="auth-top-gradient" style={{ position: 'absolute', top: 0, left: 0, right: 0, borderRadius: '1rem 1rem 0 0' }} />
 
-            {!success ? (
+            {unconfirmed ? (
+              <div className="text-center py-4" role="status">
+                <h2 className="text-xl font-bold auth-heading mb-3">Password change not confirmed</h2>
+                <p className="text-sm auth-muted mb-6">Your password may already be updated. Try signing in with your new password. If that does not work, request a new reset link.</p>
+                <Link to="/login" className="auth-btn-primary inline-block px-8 py-3 rounded-xl">Sign In</Link>
+                <Link to="/forgot-password" className="mt-3 block text-sm underline">Request new link</Link>
+              </div>
+            ) : !success ? (
               <>
                 <div className="text-center mb-8">
                   <div className="w-14 h-14 rounded-full bg-[var(--brand-accent)]/15 flex items-center justify-center mx-auto mb-5">
@@ -294,7 +308,7 @@ const ResetPasswordPage: React.FC = () => {
             )}
 
             {/* Back to Login (only on form, not success) */}
-            {!success && (
+            {!success && !unconfirmed && (
               <div className="mt-8 text-center">
                 <Link
                   to="/login"
