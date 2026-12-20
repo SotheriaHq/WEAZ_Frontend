@@ -80,6 +80,14 @@ type FinanceOverview = {
   negativeBalance: boolean;
 };
 
+type PayoutRow = {
+  id: string | number;
+  reference?: string;
+  createdAt: string | number;
+  amount?: string | number;
+  status: string;
+};
+
 type IncomingTransaction = {
   id: string;
   amount: number | string;
@@ -220,7 +228,7 @@ const FinancePage: React.FC = () => {
   const brandId = store.data?.brandId ?? null;
   const sectionKey = [...financeKey, brandId];
   const sectionOptions = { enabled: Boolean(brandId && user?.id), retainPreviousData: false };
-  const balanceResource = useCachedResource({
+  const balanceResource = useCachedResource<FinanceOverview | null>({
     ...sectionOptions,
     queryKey: [...sectionKey, 'balance'],
     queryFn: async () => {
@@ -247,7 +255,7 @@ const FinancePage: React.FC = () => {
   const payoutsResource = useCachedResource({
     ...sectionOptions,
     queryKey: [...sectionKey, 'payouts'],
-    queryFn: async () => toArrayOrItems(await brandApi.getPayouts(brandId!)),
+    queryFn: async () => toArrayOrItems<PayoutRow>(await brandApi.getPayouts(brandId!)),
   });
   const incomingResource = useCachedResource({
     ...sectionOptions,
