@@ -34,9 +34,9 @@ const SegmentChips: React.FC<SegmentChipsProps> = ({ options, value, onChange, c
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(opt.key)}
-            className={`rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-focus-ring)] ${sizes.chip} ` +
+            className={`border-0 rounded-full font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-focus-ring)] ${sizes.chip} ` +
               (selected
-                ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft font-semibold'
+                ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft'
                 : 'text-[color:var(--wiez-text-secondary)] hover:text-[color:var(--wiez-text-primary)]')}
           >
             {opt.label}

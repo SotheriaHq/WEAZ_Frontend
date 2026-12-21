@@ -197,28 +197,24 @@ export default function HashtagPickerModal({
               </div>
 
               {/* Sticky Selected Tags horizontal bar */}
-              {selected.length > 0 && (
-                <div className="border-b border-gray-100 dark:border-white/10 px-4 py-2.5 bg-gray-50/50 dark:bg-zinc-900/50 z-10">
+              <div className="border-b border-gray-100 dark:border-white/10 px-4 py-2.5 bg-gray-50/50 dark:bg-zinc-900/50 z-10">
                   <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-theme-secondary">
                     Selected ({selected.length}/{maxTags}) — tap to remove
                   </p>
-                  <div className="flex overflow-x-auto whitespace-nowrap gap-2 pb-1 scrollbar-none">
+                  <div className="flex h-9 overflow-x-auto overflow-y-hidden whitespace-nowrap gap-2 pb-1 scrollbar-none">
                     {selected.map((tag) => (
-                      <motion.button
+                      <button
                         key={tag}
-                        layoutId={`selected-${tag}`}
-                        whileTap={{ scale: 0.9 }}
                         type="button"
                         onClick={() => onToggle(tag)}
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-purple-600 px-3 py-1 text-[11px] font-bold text-white shadow-sm shadow-purple-500/20 hover:bg-purple-500 transition-colors"
+                        className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-purple-600 px-3 py-1 text-[11px] font-bold text-white shadow-sm shadow-purple-500/20 hover:bg-purple-500 transition-colors"
                       >
                         <span>{normalizeHashtagLabel(tag)}</span>
                         <span className="text-[9px] opacity-80" aria-hidden="true">✕</span>
-                      </motion.button>
+                      </button>
                     ))}
                   </div>
                 </div>
-              )}
 
               {/* Tags Grid List */}
               <div className="flex-1 overflow-y-auto px-4 py-3 bg-white dark:bg-zinc-900">
@@ -235,23 +231,22 @@ export default function HashtagPickerModal({
                     {visibleTags.map((tag) => {
                       const isSelected = selectedSet.has(tag.toLowerCase());
                       return (
-                        <motion.button
+                        <button
                           key={tag}
-                          layout
-                          whileTap={{ scale: 0.95 }}
                           type="button"
                           onClick={() => onToggle(tag)}
+                          aria-pressed={isSelected}
                           disabled={atCap && !isSelected}
-                          className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-all duration-200 border-2 ${
+                          className={`inline-flex min-h-9 min-w-0 max-w-full items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors duration-200 border-2 ${
                             isSelected
                               ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-600 shadow-md shadow-purple-500/25'
                               : atCap
                                 ? 'cursor-not-allowed opacity-40 border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/5 text-gray-400'
-                                : 'tag-badge-outline border-purple-500/20 text-theme-secondary hover:border-purple-500 hover:text-purple-600 dark:hover:text-purple-300'
+                                : 'border-purple-500/20 bg-purple-500/5 text-theme-secondary hover:border-purple-500 hover:text-purple-600 dark:bg-purple-500/10 dark:hover:text-purple-300'
                           }`}
                         >
-                          <span className="whitespace-nowrap">{normalizeHashtagLabel(tag)}</span>
-                        </motion.button>
+                          <span className="truncate">{normalizeHashtagLabel(tag)}</span>
+                        </button>
                       );
                     })}
                   </div>

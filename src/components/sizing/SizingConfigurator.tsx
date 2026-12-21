@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import Select from '@/components/ui/Select';
+import { StableMeasurementOptions } from './StableMeasurementOptions';
 import { MeasurementPointsApi } from '@/api/MeasurementPointsApi';
 import { useMeasurementPoints } from '@/hooks/useMeasurementPoints';
 import type {
@@ -55,7 +56,6 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
     useState<MeasurementPointCategory>('GENERAL');
   const [isSubmittingFreeform, setIsSubmittingFreeform] = useState(false);
   const [addedPoints, setAddedPoints] = useState<MeasurementPoint[]>([]);
-  const [showAllPoints, setShowAllPoints] = useState(false);
   const selectedKeys = customMeasurementKeys;
 
   const INITIAL_DISPLAY_COUNT = 12;
@@ -88,42 +88,6 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
     }
     return Array.from(byKey.values());
   }, [addedPoints, points]);
-
-  const selectedPoints = useMemo(() => {
-    const pointsByKey = new Map(mergedPoints.map((point) => [point.key, point]));
-    return selectedKeys.map((key) => {
-      const existing = pointsByKey.get(key);
-      if (existing) return existing;
-
-      const fallbackLabel = key
-        .replace(/^BRAND_[^_]+_/, '')
-        .replace(/_/g, ' ')
-        .trim();
-
-      return {
-        id: key,
-        key,
-        label: fallbackLabel.length > 0 ? fallbackLabel : key,
-        description: null,
-        category: 'GENERAL' as MeasurementPointCategory,
-        gender: measurementGender ?? null,
-        source: 'BRAND_FREEFORM' as const,
-        status: 'BRAND_ONLY' as const,
-        brandId: null,
-        minValueCm: null,
-        maxValueCm: null,
-        minValueChildCm: null,
-        maxValueChildCm: null,
-        sortOrder: 999,
-        isActive: true,
-      } as MeasurementPoint;
-    });
-  }, [mergedPoints, selectedKeys, measurementGender]);
-
-  const unselectedPoints = useMemo(
-    () => mergedPoints.filter((p) => !selectedKeys.includes(p.key)),
-    [mergedPoints, selectedKeys],
-  );
 
   const handleAddFreeformPoint = async () => {
     const label = freeformLabel.trim();
@@ -225,71 +189,14 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
 
       {isCustomSizingMode(sizingMode) && (
         <div className="space-y-3">
-          {/* Selected measurement points — compact chips */}
-          {selectedPoints.length > 0 && (
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
-                Selected Points ({selectedPoints.length})
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {selectedPoints.map((point) => (
-                  <button
-                    key={point.id}
-                    type="button"
-                    onClick={() => toggleMeasurementKey(point.key)}
-                    disabled={disabled}
-                    className="neu-inset-chip selected inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-[0_2px_8px_rgba(168,85,247,0.3)] transition-all"
-                  >
-                    <span className="whitespace-normal break-words">{point.label}</span>
-                    <span className="text-purple-400 text-[9px]">✕</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Available measurement points — selectable chips */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
-              Available Points{unselectedPoints.length > 0 && ` (${unselectedPoints.length})`}
-            </label>
-            <div className="rounded-xl p-2 bg-purple-500/[0.02] dark:bg-white/[0.02]">
-              {isLoading ? (
-                <p className="text-xs text-gray-500">Loading measurement points...</p>
-              ) : unselectedPoints.length === 0 ? (
-                <p className="text-[11px] text-gray-400">All available points are selected</p>
-              ) : (
-                <>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(showAllPoints ? unselectedPoints : unselectedPoints.slice(0, INITIAL_DISPLAY_COUNT)).map((point) => (
-                      <button
-                        key={point.id}
-                        type="button"
-                        onClick={() => toggleMeasurementKey(point.key)}
-                        disabled={disabled}
-                        className="neu-pressed-button inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-all"
-                        title={`Click to select — ${point.label}`}
-                      >
-                        <span className="whitespace-normal break-words">{point.label}</span>
-                        <span className="text-[9px] text-gray-400">+</span>
-                      </button>
-                    ))}
-                  </div>
-                  {unselectedPoints.length > INITIAL_DISPLAY_COUNT && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllPoints((v) => !v)}
-                      className="mt-2 text-xs font-medium text-purple-600 dark:text-purple-400 hover:underline"
-                    >
-                      {showAllPoints
-                        ? 'Show less'
-                        : `Show all ${unselectedPoints.length} points (+${unselectedPoints.length - INITIAL_DISPLAY_COUNT} more)`}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
+          <StableMeasurementOptions
+            options={mergedPoints}
+            selectedKeys={selectedKeys}
+            onToggle={toggleMeasurementKey}
+            disabled={disabled}
+            initialLimit={INITIAL_DISPLAY_COUNT}
+            emptyLabel={isLoading ? 'Loading measurement points…' : 'No measurement points are available.'}
+          />
 
           {/* Add Custom Measurement Point — compact form */}
           <div className="rounded-lg border border-gray-200/70 dark:border-white/10 p-2.5 space-y-2">

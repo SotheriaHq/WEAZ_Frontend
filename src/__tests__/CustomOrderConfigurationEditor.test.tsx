@@ -233,8 +233,8 @@ describe('CustomOrderConfigurationEditor', () => {
     await addMeasurementKey(user, 'BUST', 1);
 
     await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring your final measurements.');
-    await user.type(screen.getByPlaceholderText('120000'), '120000');
-    await user.type(screen.getByPlaceholderText('10000'), '10000');
+    await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
+    await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
 
     await waitFor(() => {
       expect(editorRef.current).not.toBeNull();
@@ -291,8 +291,8 @@ describe('CustomOrderConfigurationEditor', () => {
     await addMeasurementKey(user, 'BUST', 1);
 
     await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring your final measurements.');
-    await user.type(screen.getByPlaceholderText('120000'), '120000');
-    await user.type(screen.getByPlaceholderText('10000'), '10000');
+    await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
+    await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
     await user.click(screen.getByRole('checkbox', { name: /rush ordering enabled/i }));
 
     await waitFor(() => {
@@ -332,8 +332,8 @@ describe('CustomOrderConfigurationEditor', () => {
 
     expect(screen.getByText('No measurement points are available. Run the measurement registry seed or contact an admin.')).toBeInTheDocument();
 
-    await user.type(screen.getByPlaceholderText('120000'), '120000');
-    await user.type(screen.getByPlaceholderText('10000'), '10000');
+    await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
+    await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
 
     await waitFor(() => {
       expect(editorRef.current).not.toBeNull();
@@ -374,8 +374,8 @@ describe('CustomOrderConfigurationEditor', () => {
     await addMeasurementKey(user, 'BUST', 1);
 
     await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring your final measurements.');
-    await user.type(screen.getByPlaceholderText('120000'), '120000');
-    await user.type(screen.getByPlaceholderText('10000'), '10000');
+    await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
+    await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
     await user.click(screen.getByRole('checkbox', { name: /rush ordering enabled/i }));
     await user.clear(screen.getByPlaceholderText('e.g. 5000'));
     await user.type(screen.getByPlaceholderText('e.g. 5000'), '0');
@@ -431,8 +431,8 @@ describe('CustomOrderConfigurationEditor', () => {
     await addMeasurementKey(user, 'BUST', 1);
 
     await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring your final measurements.');
-    await user.type(screen.getByPlaceholderText('120000'), '120000');
-    await user.type(screen.getByPlaceholderText('10000'), '10000');
+    await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
+    await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
 
     await waitFor(() => {
       expect(editorRef.current).not.toBeNull();

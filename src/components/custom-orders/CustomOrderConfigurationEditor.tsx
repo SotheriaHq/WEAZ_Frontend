@@ -4,6 +4,7 @@ import { getStoreStatus } from '@/api/StoreApi';
 import { MeasurementPointsApi } from '@/api/MeasurementPointsApi';
 import { useMeasurementPoints } from '@/hooks/useMeasurementPoints';
 import UniversalSelect from '@/components/forms/UniversalSelect';
+import { StableMeasurementOptions } from '@/components/sizing/StableMeasurementOptions';
 import { sanitizeDecimalInput, sanitizeIntegerInput } from '@/utils/numericInput';
 import {
   customOrderConfigurationsApi,
@@ -461,8 +462,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   const [manualMeasurementKeyInput, setManualMeasurementKeyInput] = useState('');
   const [isSubmittingManualKey, setIsSubmittingManualKey] = useState(false);
   const [hasEditedBaseCharge, setHasEditedBaseCharge] = useState(false);
-  const [showAllSelectedKeys, setShowAllSelectedKeys] = useState(false);
-  const [showAllPoolKeys, setShowAllPoolKeys] = useState(false);
   const [validationMessage, setValidationMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [draftBlockedFields, setDraftBlockedFields] = useState<string[]>([]);
@@ -843,18 +842,9 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       .forEach((point) => pushUnique(point.key, point.label));
 
     measurementKeys.forEach((key) => pushUnique(key));
-    form.requiredMeasurementKeys.forEach((key) => pushUnique(key));
 
     return keys;
-  }, [form.requiredMeasurementKeys, measurementKeys, measurementPointLabelMap, measurementPoints]);
-
-  const selectedMeasurementKeys = useMemo(
-    () =>
-      form.requiredMeasurementKeys.filter((key) =>
-        availableMeasurementKeys.includes(key),
-      ),
-    [availableMeasurementKeys, form.requiredMeasurementKeys],
-  );
+  }, [measurementKeys, measurementPointLabelMap, measurementPoints]);
 
   const normalizedSelectedMeasurementKeys = useMemo(
     () => normalizeMeasurementKeyList(form.requiredMeasurementKeys),
@@ -864,30 +854,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   useEffect(() => {
     onRequiredMeasurementKeysChange?.(normalizedSelectedMeasurementKeys);
   }, [normalizedSelectedMeasurementKeys, onRequiredMeasurementKeysChange]);
-
-  const selectableMeasurementKeys = useMemo(
-    () =>
-      availableMeasurementKeys.filter(
-        (key) => !form.requiredMeasurementKeys.includes(key),
-      ),
-    [availableMeasurementKeys, form.requiredMeasurementKeys],
-  );
-
-  const selectedKeysVisible = showAllSelectedKeys
-    ? selectedMeasurementKeys
-    : selectedMeasurementKeys.slice(0, KEY_CHIP_PREVIEW_LIMIT);
-  const selectedKeysHiddenCount = Math.max(
-    selectedMeasurementKeys.length - selectedKeysVisible.length,
-    0,
-  );
-
-  const poolKeysVisible = showAllPoolKeys
-    ? selectableMeasurementKeys
-    : selectableMeasurementKeys.slice(0, KEY_CHIP_PREVIEW_LIMIT);
-  const poolKeysHiddenCount = Math.max(
-    selectableMeasurementKeys.length - poolKeysVisible.length,
-    0,
-  );
 
   const basisOptions = useMemo(
     () => [
@@ -1797,107 +1763,23 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         {usesSharedMeasurements ? null : (
         <>
         <div className="mt-3">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
-            In use
-            {selectedMeasurementKeys.length > 0 && (
-              <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
-                {selectedMeasurementKeys.length}
-              </span>
+          <StableMeasurementOptions
+            options={availableMeasurementKeys.map((key) => ({ key, label: getMeasurementLabel(key) }))}
+            selectedKeys={form.requiredMeasurementKeys}
+            onToggle={(key) => updateForm(
+              'requiredMeasurementKeys',
+              form.requiredMeasurementKeys.includes(key)
+                ? form.requiredMeasurementKeys.filter((entry) => entry !== key)
+                : [...form.requiredMeasurementKeys, key],
             )}
-          </div>
-          <div className="w-full min-h-[2.75rem] rounded-xl border-none bg-emerald-500/5 p-3 sm:p-4 dark:bg-emerald-400/10">
-            {selectedMeasurementKeys.length === 0 ? (
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Select measurement points below to build this custom order.
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full">
-                {selectedKeysVisible.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() =>
-                      updateForm(
-                        'requiredMeasurementKeys',
-                        form.requiredMeasurementKeys.filter((entry) => entry !== key),
-                      )
-                    }
-                    disabled={disabled}
-                    className="group inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 pl-2.5 pr-1.5 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:border-emerald-300/20 dark:text-emerald-200"
-                    title="Remove measurement key"
-                  >
-                    {getMeasurementLabel(key)}
-                    <span aria-hidden="true" className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/20 text-[9px] leading-none group-hover:bg-emerald-500/40">×</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {selectedMeasurementKeys.length > KEY_CHIP_PREVIEW_LIMIT ? (
-              <button
-                type="button"
-                onClick={() => setShowAllSelectedKeys((current) => !current)}
-                disabled={disabled}
-                className="mt-2 rounded-full border border-emerald-500/25 px-3 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 disabled:opacity-60 dark:border-emerald-300/20 dark:text-emerald-200"
-              >
-                {showAllSelectedKeys ? 'Show less' : `Show more (${selectedKeysHiddenCount})`}
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-3 w-full max-h-none overflow-y-visible rounded-xl border-none p-3 sm:p-4 dark:bg-white/[0.02] sm:max-h-44 sm:overflow-y-auto">
-          <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-l-2 border-purple-500 pl-2.5">
-            Left in pool
-            {selectableMeasurementKeys.length > 0 && (
-              <span className="rounded-full bg-black/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums dark:bg-white/[0.08]">
-                {selectableMeasurementKeys.length}
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full">
-          {selectableMeasurementKeys.length === 0 ? (
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              {isMeasurementPointsLoading
-                ? 'Loading measurement points...'
-                : measurementPointsError
-                  ? MEASUREMENT_REGISTRY_LOAD_ERROR_MESSAGE
-                  : availableMeasurementKeys.length === 0
-                    ? MEASUREMENT_REGISTRY_EMPTY_MESSAGE
-                    : 'All available measurement points are selected.'}
-            </div>
-          ) : (
-            poolKeysVisible.map((key) => {
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() =>
-                    updateForm(
-                      'requiredMeasurementKeys',
-                      [...form.requiredMeasurementKeys, key],
-                    )
-                  }
-                  disabled={disabled}
-                  className="rounded-full bg-black/[0.05] px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-purple-500/10 hover:text-purple-700 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-purple-400/15 dark:hover:text-purple-300"
-                >
-                  + {getMeasurementLabel(key)}
-                </button>
-              );
-            })
-          )}
-          </div>
-
-          {selectableMeasurementKeys.length > KEY_CHIP_PREVIEW_LIMIT ? (
-            <button
-              type="button"
-              onClick={() => setShowAllPoolKeys((current) => !current)}
-              disabled={disabled}
-              className="mt-2 rounded-full surface-control surface-interactive-hover border-0 shadow-[0_2px_8px_rgba(168,85,247,0.08)] px-3 py-1 text-[11px] font-semibold text-slate-700 disabled:opacity-60 dark:text-slate-200"
-            >
-              {showAllPoolKeys ? 'Show less' : `Show more (${poolKeysHiddenCount})`}
-            </button>
-          ) : null}
+            disabled={disabled}
+            initialLimit={KEY_CHIP_PREVIEW_LIMIT}
+            emptyLabel={isMeasurementPointsLoading
+              ? 'Loading measurement points…'
+              : measurementPointsError
+                ? MEASUREMENT_REGISTRY_LOAD_ERROR_MESSAGE
+                : MEASUREMENT_REGISTRY_EMPTY_MESSAGE}
+          />
         </div>
         <div className="mt-4 flex gap-2">
           <input
