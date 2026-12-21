@@ -1,6 +1,7 @@
 import {
   getMediaViewSlotLabel,
   getMissingRequiredMediaSlots,
+  toBackendMediaViewSlot,
 } from '@/utils/contentIntegrity';
 
 export interface MediaItem {
@@ -56,3 +57,17 @@ export const validateMedia = (
   }
   return { ok: true };
 };
+
+export function buildDraftMediaSlotPayload<T extends MediaItem & { fileUploadId?: string | null }>(items: T[]) {
+  const order = normalizePrimary(items)
+    .map((item, index) => ({ ...item, viewSlot: toBackendMediaViewSlot(item.viewSlot, index) }))
+    .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+  if (!order.length || order.some((item) => !item.fileUploadId || item.fileUploadId.startsWith('pending-'))) {
+    throw new Error('Finish uploading or replace the unavailable image before saving the new image positions.');
+  }
+  return order.map((item, orderIndex) => ({
+    fileUploadId: item.fileUploadId!,
+    viewSlot: item.viewSlot,
+    orderIndex,
+  }));
+}

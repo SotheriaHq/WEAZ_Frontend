@@ -86,6 +86,10 @@ export interface ProductPublishInput {
 
 export type ProductPublishErrors = Partial<Record<ProductPublishField, string>>;
 
+export function resolveProductInventoryStock(baseStock: number, variantCount: number, totalVariantStock: number): number {
+  return variantCount > 0 ? totalVariantStock : baseStock;
+}
+
 export function validateProductForPublish(
   input: ProductPublishInput,
 ): ProductPublishErrors {

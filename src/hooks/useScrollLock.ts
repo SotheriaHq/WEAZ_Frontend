@@ -1,37 +1,51 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
-export function useScrollLock(isLocked: boolean): void {
-    const originalStyleRef = useRef<string | null>(null);
-    const originalScrollY = useRef<number>(0);
+let ownerCount = 0;
+let classOwnerCount = 0;
+let restoreOverflow: (() => void) | undefined;
+let restoreModalClass: (() => void) | undefined;
 
-    useEffect(() => {
-        if (!isLocked) {
-            return;
-        }
+function acquireDocumentScrollLock(markModal: boolean): () => void {
+  const { body, documentElement: root } = document;
+  if (ownerCount++ === 0) {
+    const bodyOverflow = body.style.overflow;
+    const rootOverflow = root.style.overflow;
+    body.style.overflow = 'hidden';
+    root.style.overflow = 'hidden';
+    restoreOverflow = () => {
+      body.style.overflow = bodyOverflow;
+      root.style.overflow = rootOverflow;
+    };
+  }
 
-        originalStyleRef.current = document.body.style.overflow;
-        originalScrollY.current = window.scrollY;
+  if (markModal && classOwnerCount++ === 0) {
+    const bodyHadClass = body.classList.contains('modal-open');
+    const rootHadClass = root.classList.contains('modal-open');
+    body.classList.add('modal-open');
+    root.classList.add('modal-open');
+    restoreModalClass = () => {
+      body.classList.toggle('modal-open', bodyHadClass);
+      root.classList.toggle('modal-open', rootHadClass);
+    };
+  }
 
-        document.body.classList.add('modal-open');
-        document.documentElement.classList.add('modal-open');
-        document.body.style.overflow = 'hidden';
-        document.documentElement.style.overflow = 'hidden';
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (markModal && --classOwnerCount === 0) {
+      restoreModalClass?.();
+      restoreModalClass = undefined;
+    }
+    if (--ownerCount === 0) {
+      restoreOverflow?.();
+      restoreOverflow = undefined;
+    }
+  };
+}
 
-        return () => {
-            document.body.classList.remove('modal-open');
-            document.documentElement.classList.remove('modal-open');
-
-            if (originalStyleRef.current !== null) {
-                document.body.style.overflow = originalStyleRef.current;
-                document.documentElement.style.overflow = '';
-            } else {
-                document.body.style.overflow = '';
-                document.documentElement.style.overflow = '';
-            }
-
-            // Optional: Restore scroll position if needed
-            // This prevents jump when closing modal
-            // window.scrollTo(0, originalScrollY.current);
-        };
-    }, [isLocked]);
+export function useScrollLock(isLocked: boolean, markModal = true): void {
+  useEffect(() => {
+    if (isLocked) return acquireDocumentScrollLock(markModal);
+  }, [isLocked, markModal]);
 }
