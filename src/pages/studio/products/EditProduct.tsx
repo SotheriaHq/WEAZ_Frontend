@@ -619,6 +619,19 @@ const EditProduct: React.FC = () => {
   >([]);
   const pendingPreviewUrlsRef = useRef<Map<string, string>>(new Map());
   const [carouselIndex, setCarouselIndex] = useState(0);
+  const preparingMediaRef = useRef<{ urls: string[] } | null>(null);
+  const [preparingPreviews, setPreparingPreviews] = useState<Array<ProductMediaPreview & { viewSlot: MediaViewSlot }>>([]);
+  const [preparingMedia, setPreparingMedia] = useState(false);
+
+  useEffect(() => {
+    setPreparingPreviews([]);
+    setPreparingMedia(false);
+    return () => {
+      const current = preparingMediaRef.current;
+      preparingMediaRef.current = null;
+      current?.urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [productId, createScope]);
 
   const [originalPrice, setOriginalPrice] = useState<number | null>(null);
   const [showPricePreview, setShowPricePreview] = useState(false);
@@ -742,6 +755,7 @@ const EditProduct: React.FC = () => {
   );
 
   const openMediaPickerForSlot = useCallback((slot: MediaViewSlot) => {
+    if (preparingMediaRef.current) return;
     pendingUploadSlotRef.current = slot;
     mediaFileInputRef.current?.click();
   }, []);
@@ -1626,6 +1640,10 @@ const EditProduct: React.FC = () => {
       asDraft = false,
       options?: { forceStatus?: FormState["status"] },
     ) => {
+      if (preparingMediaRef.current) {
+        toast.info("Wait for your images to finish preparing before saving.");
+        return;
+      }
       const previousCreate = createRecoveryRef.current;
       if (isCollectionFlow && previousCreate?.scope === createScope) {
         showCollectionRecovery(previousCreate.productId);
@@ -2174,6 +2192,10 @@ const EditProduct: React.FC = () => {
   );
 
   const handlePriceChangeConfirm = useCallback(async () => {
+    if (preparingMediaRef.current) {
+      toast.info("Wait for your images to finish preparing before saving.");
+      return;
+    }
     const pendingCustomOrderDraft =
       form.customOrderEnabled
         ? customOrderEditorRef.current?.buildConfigurationDraft() ?? null
@@ -2463,7 +2485,8 @@ const EditProduct: React.FC = () => {
       {
         makePrimary,
         replacingSlot = false,
-      }: { makePrimary: boolean; replacingSlot?: boolean },
+        requestedSlot,
+      }: { makePrimary: boolean; replacingSlot?: boolean; requestedSlot?: MediaViewSlot },
     ): Array<{
       id: string;
       tempId: string;
@@ -2485,27 +2508,25 @@ const EditProduct: React.FC = () => {
       }
 
       const now = Date.now();
-      const requestedSlot = pendingUploadSlotRef.current;
-      pendingUploadSlotRef.current = null;
       const occupiedSlots = new Set(
         mediaUrls.map((item, index) => normalizeMediaViewSlot(item.viewSlot, index)),
       );
       const availableSlots = MEDIA_VIEW_SLOT_OPTIONS.slice(0, maxMediaCount)
         .map((option) => option.value)
-        .filter((slot) => !occupiedSlots.has(slot));
+        .filter((slot) => slot !== requestedSlot && !occupiedSlots.has(slot));
       const nextPending = toAdd.map((file, idx) => {
         const previewUrl = URL.createObjectURL(file);
         const tempId = `pending-${now}-${idx}-${Math.random().toString(16).slice(2)}`;
         const viewSlot =
           idx === 0 && requestedSlot
             ? requestedSlot
-            : availableSlots[idx] ?? normalizeMediaViewSlot(null, mediaUrls.length + idx);
+            : availableSlots[requestedSlot ? idx - 1 : idx] ?? normalizeMediaViewSlot(null, mediaUrls.length + idx);
         return {
           id: tempId,
           tempId,
           file,
           previewUrl,
-          isPrimary: false,
+          isPrimary: makePrimary && idx === 0,
           viewSlot,
         };
       });
@@ -2615,32 +2636,47 @@ const EditProduct: React.FC = () => {
   const processAndUploadFiles = async (
     selectedFiles: File[],
     targetSlot?: MediaViewSlot,
-    options?: { replacingSlot?: boolean },
+    replaceExisting?: () => Promise<boolean>,
   ) => {
-    const replacingSlot = options?.replacingSlot === true;
+    if (preparingMediaRef.current || submitLockRef.current || saving) return;
+    const replacingSlot = Boolean(replaceExisting);
 
     if (!canAddMoreMedia && !replacingSlot) {
       toast.error(`You can upload up to ${maxMediaCount} images`);
       return;
     }
 
-    const files = await preprocessProductMediaFiles(selectedFiles);
-    if (!files.length) return;
+    const capacity = Math.max(0, maxMediaCount - mediaUrls.length + (replacingSlot ? 1 : 0));
+    const candidates = selectedFiles.slice(0, targetSlot ? Math.min(capacity, 1) : capacity);
+    if (!candidates.length) return;
+    const batch = { urls: [] as string[] };
+    preparingMediaRef.current = batch;
+    setPreparingMedia(true);
 
-    if (targetSlot) {
-      pendingUploadSlotRef.current = targetSlot;
-    }
-
-    if (isEditMode && productId) {
-      const uploadQueue = files.slice(
-        0,
-        Math.max(0, maxMediaCount - mediaUrls.length + (replacingSlot ? 1 : 0)),
-      );
-      const queuedPreviews = pushMediaPreviews(uploadQueue, {
-        makePrimary: !hasPrimaryMedia,
-        replacingSlot,
+    try {
+      const slots = MEDIA_VIEW_SLOT_OPTIONS.slice(0, maxMediaCount)
+        .map((option) => option.value)
+        .filter((slot) => !mediaBySlot.has(slot));
+      const previews = candidates.map((file, index) => {
+        const url = URL.createObjectURL(file);
+        batch.urls.push(url);
+        const viewSlot = targetSlot ?? slots[index] ?? normalizeMediaViewSlot(null, mediaUrls.length + index);
+        const isPrimary = mediaBySlot.get(viewSlot)?.isPrimary ?? (!hasPrimaryMedia && index === 0);
+        return { id: `preparing-${index}`, url, viewSlot, isPrimary };
       });
-      if (!queuedPreviews.length) return;
+      setPreparingPreviews(previews);
+
+      const files = await preprocessProductMediaFiles(candidates);
+      if (preparingMediaRef.current !== batch || !files.length) return;
+      if (replaceExisting && !(await replaceExisting())) return;
+      if (preparingMediaRef.current !== batch) return;
+      const queuedPreviews = pushMediaPreviews(files, {
+        makePrimary: !hasPrimaryMedia || Boolean(targetSlot && mediaBySlot.get(targetSlot)?.isPrimary),
+        replacingSlot,
+        requestedSlot: targetSlot,
+      });
+      if (!queuedPreviews.length || !isEditMode || !productId) return;
+      setPreparingPreviews([]);
 
       const results = await Promise.all(
         queuedPreviews.map(async (pending) => {
@@ -2651,6 +2687,8 @@ const EditProduct: React.FC = () => {
               pending.isPrimary,
               pending.viewSlot,
             );
+
+            if (preparingMediaRef.current !== batch) return { ok: true as const, reason: null };
 
             setMediaUrls((prev) => {
               const next = prev.map((item) =>
@@ -2679,6 +2717,7 @@ const EditProduct: React.FC = () => {
 
             return { ok: true as const, reason: null };
           } catch (err) {
+            if (preparingMediaRef.current !== batch) return { ok: true as const, reason: null };
             console.error("Upload failed", err);
             const reason =
               (err as any)?.response?.data?.message ??
@@ -2704,6 +2743,7 @@ const EditProduct: React.FC = () => {
         }),
       );
 
+      if (preparingMediaRef.current !== batch) return;
       const successCount = results.filter((result) => result.ok).length;
       const failedCount = results.length - successCount;
       const failureReasons = Array.from(
@@ -2733,11 +2773,16 @@ const EditProduct: React.FC = () => {
               : summary,
         );
       }
-      return;
+    } catch {
+      if (preparingMediaRef.current === batch) toast.error("Couldn't prepare the selected images.");
+    } finally {
+      if (preparingMediaRef.current === batch) {
+        preparingMediaRef.current = null;
+        setPreparingPreviews([]);
+        setPreparingMedia(false);
+        batch.urls.forEach((url) => URL.revokeObjectURL(url));
+      }
     }
-
-    const makePrimary = !hasPrimaryMedia;
-    pushMediaPreviews(files, { makePrimary, replacingSlot });
   };
 
   const handleMediaFilesSelected: React.ChangeEventHandler<
@@ -2746,9 +2791,12 @@ const EditProduct: React.FC = () => {
     const selectedFiles = Array.from(e.target.files ?? []).filter((f) =>
       f.type.startsWith("image/"),
     );
+    const targetSlot = pendingUploadSlotRef.current ?? undefined;
+    pendingUploadSlotRef.current = null;
     e.target.value = "";
     if (!selectedFiles.length) return;
-    await processAndUploadFiles(selectedFiles);
+    if (targetSlot && mediaBySlot.has(targetSlot)) return;
+    await processAndUploadFiles(selectedFiles, targetSlot);
   };
 
 
@@ -2798,9 +2846,23 @@ const EditProduct: React.FC = () => {
     [mediaBySlot, normalizePending, productId, syncPersistedMediaIds],
   );
 
+  const displayMediaBySlot = useMemo(() => {
+    if (!preparingPreviews.length) return mediaBySlot;
+    const bySlot = new Map(mediaBySlot);
+    preparingPreviews.forEach((item) => bySlot.set(item.viewSlot, item));
+    return bySlot;
+  }, [mediaBySlot, preparingPreviews]);
+  const displayMedia = preparingPreviews.length ? [...displayMediaBySlot.values()] : mediaUrls;
+  const lastDisplayMediaIndex = Math.max(0, displayMedia.length - 1);
+  const displayedCarouselIndex = Math.min(carouselIndex, lastDisplayMediaIndex);
+
+  useEffect(() => {
+    setCarouselIndex((index) => Math.min(index, lastDisplayMediaIndex));
+  }, [lastDisplayMediaIndex]);
+
   const slotGridMedia = useMemo(() => {
     const grid = new Map<MediaViewSlot, MediaSlotGridItem>();
-    mediaBySlot.forEach((item, slot) => {
+    displayMediaBySlot.forEach((item, slot) => {
       grid.set(slot, {
         id: item.id,
         url: item.url,
@@ -2809,7 +2871,7 @@ const EditProduct: React.FC = () => {
       });
     });
     return grid;
-  }, [mediaBySlot]);
+  }, [displayMediaBySlot]);
 
   const handleSetCover = useCallback(
     async (mediaId: string) => {
@@ -2837,7 +2899,7 @@ const EditProduct: React.FC = () => {
   const handleDeleteMedia = useCallback(
     async (mediaId: string) => {
       const target = mediaUrls.find((m) => m.id === mediaId);
-      if (!target) return;
+      if (!target) return false;
 
       const pendingTarget = pendingMediaFiles.find((p) => p.tempId === mediaId);
       if (pendingTarget) {
@@ -2866,8 +2928,10 @@ const EditProduct: React.FC = () => {
         } catch {
           toast.error("Failed to delete image");
           setMediaUrls((prev) => normalizePrimary([...prev, target]));
+          return false;
         }
       }
+      return true;
     },
     [
       isEditMode,
@@ -2880,27 +2944,12 @@ const EditProduct: React.FC = () => {
     ],
   );
 
-  const handleDropFilesOnSlot = useCallback(
-    async (targetSlot: MediaViewSlot, files: File[]) => {
-      const images = files.filter((file) => file.type.startsWith("image/"));
-      if (!images.length) return;
-
-      const existing = mediaBySlot.get(targetSlot);
-      if (!existing && !canAddMoreMedia) {
-        toast.error(`You can upload up to ${maxMediaCount} images`);
-        return;
-      }
-
-      if (existing) {
-        await handleDeleteMedia(existing.id);
-      }
-      await processAndUploadFiles(images, targetSlot, {
-        replacingSlot: Boolean(existing),
-      });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [handleDeleteMedia, mediaBySlot, canAddMoreMedia],
-  );
+  const handleDropFilesOnSlot = async (targetSlot: MediaViewSlot, files: File[]) => {
+    const images = files.filter((file) => file.type.startsWith("image/"));
+    if (!images.length) return;
+    const existing = mediaBySlot.get(targetSlot);
+    await processAndUploadFiles(images, targetSlot, existing ? () => handleDeleteMedia(existing.id) : undefined);
+  };
 
   const handleReorderMedia = useCallback(
     async (fromIndex: number, toIndex: number) => {
@@ -3243,7 +3292,7 @@ const EditProduct: React.FC = () => {
               />
 
               {/* Carousel for media (shows one at a time with navigation) */}
-              {mediaUrls.length > 0 ? (
+              {displayMedia.length > 0 ? (
                 <div className="relative">
                   {/*
                     Main preview, sized by the media — the same treatment the
@@ -3262,11 +3311,11 @@ const EditProduct: React.FC = () => {
                     creation does, while still never running off the screen.
                   */}
                   <div className="relative flex max-h-[85vh] min-h-[300px] w-full items-center justify-center overflow-hidden rounded-2xl border-0 shadow-[0_4px_24px_-4px_rgba(168,85,247,0.12)] dark:shadow-[0_4px_24px_-4px_rgba(147,51,234,0.25)] bg-gradient-to-br from-white via-purple-50/20 to-purple-100/30 dark:from-[#171026] dark:to-[#0e0817] sm:min-h-[440px] lg:min-h-[620px]">
-                    {mediaUrls[carouselIndex] && (
+                    {displayMedia[displayedCarouselIndex] && (
                       <>
                         <MediaRenderer
                           kind="image"
-                          src={mediaUrls[carouselIndex].url}
+                          src={displayMedia[displayedCarouselIndex].url}
                           alt="Product"
                           fit="contain"
                           maxHeightClassName="max-h-[85vh]"
@@ -3277,16 +3326,16 @@ const EditProduct: React.FC = () => {
 
                         {/* Slot label overlay */}
                         <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                          {mediaUrls[carouselIndex].isPrimary && (
+                          {displayMedia[displayedCarouselIndex].isPrimary && (
                             <span className="px-2 py-1 bg-black/70 backdrop-blur-sm rounded text-[10px] font-semibold text-white">
                               Cover
                             </span>
                           )}
                           <span className="px-2 py-1 bg-black/60 backdrop-blur-sm rounded text-[10px] font-medium text-white/90">
-                            {carouselIndex + 1}. {getMediaViewSlotLabel(
+                            {displayedCarouselIndex + 1}. {getMediaViewSlotLabel(
                               normalizeMediaViewSlot(
-                                mediaUrls[carouselIndex].viewSlot,
-                                carouselIndex,
+                                displayMedia[displayedCarouselIndex].viewSlot,
+                                displayedCarouselIndex,
                               ),
                             )}
                           </span>
@@ -3294,13 +3343,14 @@ const EditProduct: React.FC = () => {
 
                         {/* Action buttons - Set cover + Delete only */}
                         <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 px-3 py-3 bg-gradient-to-t from-black/80 to-transparent">
-                          {!mediaUrls[carouselIndex].isPrimary && (
+                          {!displayMedia[displayedCarouselIndex].isPrimary && (
                             <button
                               type="button"
                               onClick={() =>
-                                handleSetCover(mediaUrls[carouselIndex].id)
+                                handleSetCover(displayMedia[displayedCarouselIndex].id)
                               }
                               className="px-3 py-1.5 rounded-lg bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white text-sm font-medium flex items-center gap-1.5"
+                              disabled={preparingMedia || saving}
                               title="Set this image as the product cover"
                             >
                               <span>⭐</span>
@@ -3310,10 +3360,11 @@ const EditProduct: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              handleDeleteMedia(mediaUrls[carouselIndex].id);
-                              setCarouselIndex(Math.max(0, carouselIndex - 1));
+                              handleDeleteMedia(displayMedia[displayedCarouselIndex].id);
+                              setCarouselIndex(Math.max(0, displayedCarouselIndex - 1));
                             }}
                             className="p-2 rounded-lg bg-red-500/80 backdrop-blur-sm hover:bg-red-600 text-white"
+                            disabled={preparingMedia || saving}
                             title="Delete this image"
                           >
                             <X className="w-4 h-4" />
@@ -3323,14 +3374,14 @@ const EditProduct: React.FC = () => {
                     )}
 
                     {/* Navigation arrows */}
-                    {mediaUrls.length > 1 && (
+                    {displayMedia.length > 1 && (
                       <>
                         <button
                           type="button"
                           onClick={() =>
-                            setCarouselIndex(Math.max(0, carouselIndex - 1))
+                            setCarouselIndex(Math.max(0, displayedCarouselIndex - 1))
                           }
-                          disabled={carouselIndex === 0}
+                          disabled={displayedCarouselIndex === 0}
                           className="absolute left-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 backdrop-blur-sm text-white hover:bg-black/70 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                           aria-label="Previous image"
                         >
@@ -3340,10 +3391,10 @@ const EditProduct: React.FC = () => {
                           type="button"
                           onClick={() =>
                             setCarouselIndex(
-                              Math.min(mediaUrls.length - 1, carouselIndex + 1),
+                              Math.min(displayMedia.length - 1, displayedCarouselIndex + 1),
                             )
                           }
-                          disabled={carouselIndex === mediaUrls.length - 1}
+                          disabled={displayedCarouselIndex === displayMedia.length - 1}
                           className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 backdrop-blur-sm text-white hover:bg-black/70 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                           aria-label="Next image"
                         >
@@ -3355,13 +3406,13 @@ const EditProduct: React.FC = () => {
 
                   {/* Dot indicators + add button */}
                   <div className="flex items-center justify-center gap-2 mt-3">
-                    {mediaUrls.map((_, idx) => (
+                    {displayMedia.map((_, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setCarouselIndex(idx)}
                         className={`w-2.5 h-2.5 rounded-full transition-all ${
-                          idx === carouselIndex
+                          idx === displayedCarouselIndex
                             ? "bg-purple-600 scale-110"
                             : "surface-control-muted hover:bg-gray-400"
                         }`}
@@ -3371,7 +3422,11 @@ const EditProduct: React.FC = () => {
                     {canAddMoreMedia && (
                       <button
                         type="button"
-                        onClick={() => mediaFileInputRef.current?.click()}
+                        onClick={() => {
+                          pendingUploadSlotRef.current = null;
+                          mediaFileInputRef.current?.click();
+                        }}
+                        disabled={preparingMedia || saving}
                         className="w-6 h-6 rounded-full border-2 border-dashed border-theme-strong flex items-center justify-center text-gray-400 hover:border-gray-400 hover:text-purple-500 transition-all"
                         aria-label="Add more images"
                       >
@@ -3383,7 +3438,11 @@ const EditProduct: React.FC = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => mediaFileInputRef.current?.click()}
+                  onClick={() => {
+                    pendingUploadSlotRef.current = null;
+                    mediaFileInputRef.current?.click();
+                  }}
+                  disabled={preparingMedia || saving}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={async (e) => {
                     e.preventDefault();
@@ -3402,17 +3461,22 @@ const EditProduct: React.FC = () => {
                 </button>
               )}
 
+              {preparingMedia && (
+                <p role="status" className="text-xs text-theme-secondary">
+                  {isEditMode ? "Preparing and uploading images…" : "Preparing images…"}
+                </p>
+              )}
               <MediaSlotGrid
                 className="mt-4"
                 mediaBySlot={slotGridMedia}
                 maxSlots={maxMediaCount}
                 missingRequiredSlots={missingRequiredProductMediaSlots}
-                selectedId={mediaUrls[carouselIndex]?.id ?? null}
-                disabled={saving}
+                selectedId={displayMedia[displayedCarouselIndex]?.id ?? null}
+                disabled={saving || preparingMedia}
                 canAddMore={canAddMoreMedia}
                 onPickForSlot={(slot) => openMediaPickerForSlot(slot)}
                 onSelect={(item) => {
-                  const idx = mediaUrls.findIndex((media) => media.id === item.id);
+                  const idx = displayMedia.findIndex((media) => media.id === item.id);
                   if (idx !== -1) setCarouselIndex(idx);
                 }}
                 onDelete={(item) => void handleDeleteMedia(item.id)}
