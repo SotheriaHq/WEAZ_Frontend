@@ -1,5 +1,5 @@
 import StudioCollectionBack from '@/components/studio/store/StudioCollectionBack';
-import { studioCollectionEditorUrl } from '@/utils/studioCollectionLifecycle';
+import { studioCollectionCardUrl, studioCollectionEditorUrl } from '@/utils/studioCollectionLifecycle';
 import useDebounce from '@/hooks/useDebounce';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import { getStudioProductsPage } from '@/api/StudioStoreApi';
@@ -1703,15 +1703,13 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   };
 
   const handleOpenCollectionView = (collection: CollectionOption) => {
+    const destination = studioCollectionCardUrl(collection.id, collection.status, location.search);
     if (collection.status === 'DRAFT') {
-      openCollectionEditor(collection);
+      navigate(destination);
       return;
     }
     setActiveCollectionId(collection.id);
-    const params = new URLSearchParams(location.search);
-    params.set('view', 'collections');
-    params.set('collectionId', collection.id);
-    navigate(`/studio/store?${params.toString()}`, { replace: true });
+    navigate(destination, { replace: true });
   };
 
   const navigateToStudioProductDetails = (productId: string) => {
