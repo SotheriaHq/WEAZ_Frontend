@@ -122,3 +122,6 @@ jobs:
         run: |
           node scripts/test-aru-icon-architecture.cjs
           npx vitest run --maxWorkers=3 src/components/icons/__tests__/aruIcons.test.tsx src/components/brand/__tests__/phase5Badges.test.tsx src/__tests__/aruSecondaryControls.test.tsx
+
+      - name: Studio collection gallery assets
+        run: npx vitest run src/components/studio/store/collectionGalleryImages.test.ts
