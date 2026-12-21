@@ -1,3 +1,6 @@
+import { dehydrate, QueryClient } from '@tanstack/react-query';
+import { shouldDehydrateWiezQuery } from '@/query/queryPersistor';
+import cachedResourceSource from '@/hooks/useCachedResource.ts?raw';
 import { describe, expect, it } from 'vitest';
 import panel from '@/components/studio/store/StoreProductsPanel.tsx?raw';
 import builder from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
@@ -67,5 +70,30 @@ describe('Studio publication feedback', () => {
   it('distinguishes private publication from public catalog eligibility', () => {
     expect(builder).toContain('Private collection published. It is not visible to shoppers.');
     expect(builder).toContain('Only eligible products appear in the shop.');
+  });
+});
+
+
+describe('Studio collection publication freshness', () => {
+  it('does not reuse or persist pre-approval collection status across reloads', () => {
+    const client = new QueryClient();
+    const legacy = ['store', 'panel', 'collections', 'owner'];
+    const fresh = [...legacy, 'publication'];
+    const inventory = ['store', 'panel', 'inventory', 'owner'];
+    client.setQueryData(legacy, [{ status: 'IN_REVIEW' }]);
+    expect(client.getQueryData(fresh)).toBeUndefined();
+
+    client.setQueryData(fresh, [{ status: 'DRAFT' }]);
+    client.setQueryData(inventory, [{ status: 'PUBLISHED' }]);
+    expect(dehydrate(client, { shouldDehydrateQuery: shouldDehydrateWiezQuery })
+      .queries.map((query) => query.queryKey)).toEqual([inventory]);
+
+    expect(panel).toContain("['store', 'panel', 'collections', user?.id ?? 'anon', 'publication']");
+    expect(panel).toContain("refetchOnMount: 'always'");
+    expect(panel).toContain("refetchOnWindowFocus: 'always'");
+    expect(panel).toContain("previousOutletView.current !== 'collections' && outletView === 'collections'");
+    expect(panel).toContain("invalidateQueries({ queryKey: storeCollectionsQueryKey, exact: true })");
+    expect(cachedResourceSource).toContain('...(refetchOnMount !== undefined ? { refetchOnMount } : {})');
+    expect(cachedResourceSource).toContain('...(refetchOnWindowFocus !== undefined ? { refetchOnWindowFocus } : {})');
   });
 });

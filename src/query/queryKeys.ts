@@ -272,6 +272,7 @@ export const PRIVATE_QUERY_ROOTS = new Set<string>([
 export const isPersistableWiezQueryKey = (queryKey: readonly unknown[]) => {
   const [root, scope] = queryKey;
   if (root === 'store') {
+    if (scope === 'panel' && queryKey[2] === 'collections') return false;
     return scope === 'management' || scope === 'panel' || scope === 'product';
   }
   if (root === 'dashboard') {
