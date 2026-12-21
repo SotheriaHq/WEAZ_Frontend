@@ -225,6 +225,9 @@ interface CollectionOption {
   coverFileId?: string;
   previewImages?: Array<{ url?: string | null; fileId?: string | null }>;
   itemCount?: number;
+  linkedProductCount?: number;
+  catalogEligibleProductCount?: number;
+  visibility?: CollectionDto['visibility'];
   updatedAt?: string;
   createdAt?: string;
 }
@@ -934,6 +937,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           visibility: 'all',
           scope: 'store',
           forceRefresh: true,
+          includeStudioCounts: true,
         });
         const mappedCollections: CollectionOption[] = (collectionsRes || [])
           .map((c: CollectionDto) => ({
@@ -951,6 +955,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               ? ((c as any).previewImages as Array<{ url?: string | null; fileId?: string | null }>)
               : undefined,
             itemCount: typeof c.itemCount === 'number' ? c.itemCount : c.postsCount,
+            linkedProductCount: c.linkedProductCount,
+            catalogEligibleProductCount: c.catalogEligibleProductCount,
+            visibility: c.visibility,
             updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : undefined,
             createdAt: typeof c.createdAt === 'string' ? c.createdAt : undefined,
           }));
@@ -2175,7 +2182,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           {collection.name}
                         </p>
                         <p className="mt-0.5 hidden text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:block sm:text-xs">
-                          {collection.itemCount ?? 0} items
+                          {collection.linkedProductCount === undefined
+                                    ? `${collection.itemCount ?? 0} items`
+                                    : `${collection.linkedProductCount} linked${collection.catalogEligibleProductCount === undefined ? '' : ` · ${collection.catalogEligibleProductCount} catalog-ready`}`}
+                                  {collection.visibility === 'PRIVATE' ? ' · Private' : ''}
                         </p>
                       </div>
                     </button>
@@ -2568,7 +2578,12 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <h4 className="truncate text-sm font-bold text-theme">{collection.name}</h4>
-                            <p className="text-xs text-theme-secondary">{collection.itemCount ?? 0} items</p>
+                            <p className="text-xs text-theme-secondary">
+                              {collection.linkedProductCount === undefined
+                                ? `${collection.itemCount ?? 0} items`
+                                : `${collection.linkedProductCount} linked${collection.catalogEligibleProductCount === undefined ? '' : ` · ${collection.catalogEligibleProductCount} catalog-ready`}`}
+                              {collection.visibility === 'PRIVATE' ? ' · Private' : ''}
+                            </p>
                           </div>
                           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                             status === 'DRAFT' ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'

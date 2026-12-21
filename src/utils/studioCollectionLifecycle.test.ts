@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import panel from '@/components/studio/store/StoreProductsPanel.tsx?raw';
 import builder from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
+import brandApiSource from '@/api/BrandApi.ts?raw';
 import back from '@/components/studio/store/StudioCollectionBack.tsx?raw';
 import { planCollectionMembership, studioCollectionCardUrl } from './studioCollectionLifecycle';
 
@@ -46,5 +47,20 @@ describe('Studio collection lifecycle', () => {
     expect(builder).toContain('navigateAway(STUDIO_COLLECTIONS_URL)');
     expect(back).toContain('aria-hidden="true">👈');
     expect(back).toContain("label = 'Back to collections'");
+  });
+});
+
+describe('Studio publication feedback', () => {
+  it('keeps the owner count projection out of the general brand list cache', () => {
+    expect(panel).toContain('includeStudioCounts: true');
+    expect(panel).toContain('c.linkedProductCount');
+    expect(panel).toContain('c.catalogEligibleProductCount');
+    expect(brandApiSource).toContain('includeStudioCounts: opts?.includeStudioCounts === true');
+    expect(brandApiSource).toContain("opts?.includeStudioCounts === true && resolvedScope === 'store'");
+  });
+
+  it('distinguishes private publication from public catalog eligibility', () => {
+    expect(builder).toContain('Private collection published. It is not visible to shoppers.');
+    expect(builder).toContain('Only eligible products appear in the shop.');
   });
 });
