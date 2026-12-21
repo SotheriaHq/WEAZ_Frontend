@@ -2277,7 +2277,7 @@ const StoreCollectionCreate: React.FC = () => {
               {product.name}
             </p>
             <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px]">
-              <p className="font-semibold text-theme">
+              <p className="font-bold aru-price-current">
                 {formatCurrency(product.price)}
               </p>
               <p className="text-theme-secondary">
@@ -3214,7 +3214,7 @@ const StoreCollectionCreate: React.FC = () => {
                     <div className="text-2xl font-bold bg-gradient-to-r from-gray-900 via-purple-800 to-gray-900 dark:from-white dark:via-purple-200 dark:to-white bg-clip-text text-transparent">
                       {previewProduct.name}
                     </div>
-                    <div className="text-lg font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mt-1">
+                    <div className="text-lg font-bold aru-price-current mt-1">
                       {formatCurrency(previewProduct.price)}
                     </div>
                   </div>

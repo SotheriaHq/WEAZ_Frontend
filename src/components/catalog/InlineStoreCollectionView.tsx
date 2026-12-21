@@ -410,7 +410,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
                 {products.length} product{products.length === 1 ? '' : 's'}
               </span>
               {priceRange && (
-                <span className="text-gray-900 dark:text-white font-semibold">
+                <span className="font-bold aru-price-current">
                   {priceRange.min === priceRange.max
                     ? formatPrice(priceRange.min)
                     : `${formatPrice(priceRange.min)} – ${formatPrice(priceRange.max)}`}

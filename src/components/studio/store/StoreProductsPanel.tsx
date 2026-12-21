@@ -93,6 +93,12 @@ type ProductSortBy = 'newest' | 'price_asc' | 'price_desc' | 'popular';
 type CollectionStatusFilter = 'all' | 'published' | 'draft' | 'archived';
 type CollectionSortBy = 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'items_desc';
 
+function StudioListingPrice({ price, salePrice }: Pick<BackendProduct, 'price' | 'salePrice'>) {
+  const current = typeof salePrice === 'number' && salePrice > 0 && salePrice < price ? salePrice : price;
+  const format = (amount: number) => `₦${amount.toLocaleString()}`;
+  return <ProductTile.Price price={format(current)} compareAt={current < price ? format(price) : null} />;
+}
+
 const PRODUCT_STATUS_OPTIONS: Array<{
   value: ProductStatusFilter;
   label: string;
@@ -2851,9 +2857,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                       <p className="text-xs text-gray-500 dark:text-gray-400">
                         Stock: {product.totalStock ?? 0}
                       </p>
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                        NGN {product.price.toLocaleString()}
-                      </p>
+                      <StudioListingPrice price={product.price} salePrice={product.salePrice} />
                     </div>
                   </button>
                 ))}
@@ -3259,14 +3263,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     </div>
 
                     <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <ProductTile.Price
-                        price={`₦${product.price.toLocaleString()}`}
-                        compareAt={
-                          typeof product.salePrice === 'number' && product.salePrice > 0
-                            ? `₦${product.salePrice.toLocaleString()}`
-                            : null
-                        }
-                      />
+                      <StudioListingPrice price={product.price} salePrice={product.salePrice} />
                       <div className="flex items-center gap-1">
                         <BagItButton
                           compact

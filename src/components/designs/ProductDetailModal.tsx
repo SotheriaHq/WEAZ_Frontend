@@ -450,12 +450,12 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                     {/* Price */}
                     <div className="flex items-baseline gap-3 mb-6">
-                      <span className="text-3xl font-bold text-[color:var(--wiez-text-primary)]">
+                      <span className="text-3xl font-bold aru-price-current">
                         {formatPrice(effectivePrice)}
                       </span>
                       {isOnSale && (
                         <>
-                          <span className="text-lg text-[color:var(--wiez-text-muted)] line-through">
+                          <span className="text-lg aru-price-former">
                             {formatPrice(product.price)}
                           </span>
                           <span className="px-2 py-0.5 rounded bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-semibold">
@@ -884,11 +884,11 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             {relProd.name}
                           </h4>
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-[color:var(--wiez-text-primary)]">
+                            <span className="text-sm font-bold aru-price-current">
                               {formatPrice(relProd.salePrice || relProd.price)}
                             </span>
                             {relProd.salePrice && (
-                              <span className="text-xs text-[color:var(--wiez-text-muted)] line-through">
+                              <span className="text-xs aru-price-former">
                                 {formatPrice(relProd.price)}
                               </span>
                             )}
@@ -905,11 +905,11 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <div className="flex items-center gap-3">
                   {/* Price display */}
                   <div className="flex-shrink-0">
-                    <div className="text-lg font-bold text-[color:var(--wiez-text-primary)]">
+                    <div className="text-lg font-bold aru-price-current">
                       {formatPrice(effectivePrice)}
                     </div>
                     {isOnSale && (
-                      <div className="text-xs text-[color:var(--wiez-text-muted)] line-through">
+                      <div className="text-xs aru-price-former">
                         {formatPrice(product.price)}
                       </div>
                     )}

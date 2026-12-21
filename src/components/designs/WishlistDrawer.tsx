@@ -404,11 +404,11 @@ const WishlistDrawer: React.FC = () => {
                                   </div>
 
                                   <div className="flex items-center gap-1.5 mt-0.5">
-                                    <span className="text-sm font-bold text-theme leading-none">
+                                    <span className="text-sm font-bold aru-price-current leading-none">
                                       {formatPrice(product.effectivePrice, product.brand?.currency)}
                                     </span>
                                     {isOnSale && (
-                                      <span className="text-[10px] text-theme-secondary line-through">
+                                      <span className="text-[10px] aru-price-former">
                                         {formatPrice(product.price, product.brand?.currency)}
                                       </span>
                                     )}

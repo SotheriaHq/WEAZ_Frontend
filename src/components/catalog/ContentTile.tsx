@@ -83,7 +83,7 @@ const ContentTile: React.FC<ContentTileProps> = ({
           <p className={`mt-0.5 line-clamp-1 text-[11px] text-white/80 ${SUB_SHADOW}`}>{subtitle}</p>
         ) : null}
         {priceLabel ? (
-          <p className={`mt-1 text-sm font-bold text-white ${TITLE_SHADOW}`}>{priceLabel}</p>
+          <p className={`mt-1 w-fit max-w-full text-sm font-bold aru-price-on-media ${TITLE_SHADOW}`}>{priceLabel}</p>
         ) : null}
         {footer}
       </div>

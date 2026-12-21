@@ -184,7 +184,7 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
                     <h3 className="font-medium text-gray-900 dark:text-white truncate">
                       {product.name}
                     </h3>
-                    <p className="text-purple-600 dark:text-purple-400 font-semibold">
+                    <p className="font-bold aru-price-current">
                       ₦{product.price.toLocaleString()}
                     </p>
                   </div>

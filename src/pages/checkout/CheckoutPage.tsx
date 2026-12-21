@@ -1925,11 +1925,11 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           <span className="font-medium flex-shrink-0">
                             {notice ? (
                               <>
-                                <span className="line-through text-gray-400 mr-1 text-xs">{formatPrice(notice.oldPrice * item.quantity)}</span>
-                                <span className="text-amber-600 dark:text-amber-300">{formatPrice(notice.newPrice * item.quantity)}</span>
+                                <span className="aru-price-former mr-1 text-xs">{formatPrice(notice.oldPrice * item.quantity)}</span>
+                                <span className="font-bold aru-price-current">{formatPrice(notice.newPrice * item.quantity)}</span>
                               </>
                             ) : (
-                              formatPrice(item.itemTotal)
+                              <span className="font-bold aru-price-current">{formatPrice(item.itemTotal)}</span>
                             )}
                           </span>
                         </div>
@@ -2032,7 +2032,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{item.product.name}</p>
                           <p className="text-xs text-slate-500 dark:text-slate-400">{item.brand.name}</p>
                         </div>
-                        <span className="text-sm font-semibold text-slate-950 dark:text-white">{formatPrice(item.itemTotal)}</span>
+                        <span className="text-sm font-bold aru-price-current">{formatPrice(item.itemTotal)}</span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {item.selectedSize ? `Size: ${item.selectedSize}` : 'Size selected'}
