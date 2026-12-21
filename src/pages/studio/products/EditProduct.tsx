@@ -53,6 +53,7 @@ import {
   type CustomOrderConfigurationUpsertInput,
 } from '@/api/CustomOrderApi';
 import {
+  buildDraftMediaSlotPayload,
   normalizePrimary,
   reorderItems,
   setPrimary,
@@ -79,6 +80,7 @@ import {
   updateStorePolicies,
   type CollectionPriceImpact,
 } from "@/api/StoreApi";
+import { isProductStockConflict } from '@/features/products/productStockConflict';
 import { emitProductStudioSync } from "@/utils/productStudioEvents";
 import { toInternalPath } from "@/utils/internalPath";
 import { createPublishTask } from "@/utils/publishTracker";
@@ -128,6 +130,7 @@ import {
   PRODUCT_PUBLISH_FIELD_LABEL,
   PRODUCT_PUBLISH_FIELD_STEP,
   fieldsForStep,
+  resolveProductInventoryStock,
   validateProductForPublish,
   type ProductPublishField,
 } from "./productPublishValidation";
@@ -644,6 +647,7 @@ const EditProduct: React.FC = () => {
   const [submitLocked, setSubmitLocked] = useState(false);
   const submitLockRef = useRef(false);
   const stockVersionRef = useRef<string | undefined>(undefined);
+  const [stockReloadRequest, setStockReloadRequest] = useState(0);
   const [hasChanges, setHasChanges] = useState(false);
 
   useEffect(() => {
@@ -686,6 +690,7 @@ const EditProduct: React.FC = () => {
   const mediaFileInputRef = useRef<HTMLInputElement | null>(null);
   const quickAddSizeInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const pendingUploadSlotRef = useRef<MediaViewSlot | null>(null);
+  const draftMediaSlotEditRef = useRef<{ productId: string } | null>(null);
   const [pendingMediaFiles, setPendingMediaFiles] = useState<
     Array<{
       id: string;
@@ -841,6 +846,8 @@ const EditProduct: React.FC = () => {
     );
   }, [form.variants]);
 
+  const effectiveInventoryStock = resolveProductInventoryStock(form.stock, form.variants.length, variantTotalStock);
+
   const minVariantPrice = useMemo(() => {
     const prices = form.variants
       .map((v) => (typeof v.price === "number" && v.price > 0 ? v.price : null))
@@ -891,7 +898,7 @@ const EditProduct: React.FC = () => {
           missingRequiredProductMediaSlots.map(getMediaViewSlotLabel),
         styleDetailCount: selectedFilterValueIds.length,
         trackInventory: form.trackInventory,
-        stock: form.stock,
+        stock: effectiveInventoryStock,
         customOrderEnabled: form.customOrderEnabled,
       }),
     [
@@ -904,7 +911,7 @@ const EditProduct: React.FC = () => {
       form.price,
       form.variants.length,
       form.trackInventory,
-      form.stock,
+      effectiveInventoryStock,
       form.customOrderEnabled,
       minVariantPrice,
       hasDuplicateVariants,
@@ -1090,14 +1097,11 @@ const EditProduct: React.FC = () => {
     const loadProduct = async () => {
       try {
         const cached = queryClient.getQueryData<ProductDto | null>(productDetailQueryKey);
-        setLoading(cached === undefined);
+        setLoading(cached === undefined || stockReloadRequest > 0);
         const product = await queryClient.fetchQuery({
           queryKey: productDetailQueryKey,
-          queryFn: () =>
-            productApi.getProduct(
-              productId,
-              includeDeleted ? { includeDeleted: true } : undefined,
-            ),
+          staleTime: 0,
+          queryFn: () => productApi.getProduct(productId, { includeDeleted, freshInventory: true }),
         });
         if (!product || !mounted) return;
         const resolvedStatus = (() => {
@@ -1245,7 +1249,7 @@ const EditProduct: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, [includeDeleted, isEditMode, productDetailQueryKey, productId, queryClient, smartBack]);
+  }, [includeDeleted, isEditMode, productDetailQueryKey, productId, queryClient, smartBack, stockReloadRequest]);
 
   const effectiveCollectionId = useMemo(
     () => (isCollectionFlow ? collectionContextId || form.categoryId : form.categoryId),
@@ -1738,6 +1742,33 @@ const EditProduct: React.FC = () => {
     });
   }, [collectionContextId, navigate, returnTo]);
 
+  const handleStockConflict = useCallback((error: unknown) => {
+    if (!isProductStockConflict(error)) return false;
+    void queryClient.invalidateQueries({ queryKey: productDetailQueryKey, exact: true, refetchType: 'none' });
+    setPublishValidationNotice({
+      title: "Stock has changed",
+      description: "Your changes have not been saved. Reload the product to see the latest stock before editing again.",
+      primaryAction: {
+        label: "Reload product",
+        onClick: () => {
+          void (async () => {
+            const reload = await confirm({
+              title: "Reload current stock?",
+              message: "Reloading replaces your unsaved edits with the latest saved product.",
+              confirmText: "Reload product",
+              cancelText: "Keep editing",
+            });
+            if (!reload) return;
+            setHasChanges(false);
+            setPublishValidationNotice(null);
+            setStockReloadRequest((previous) => previous + 1);
+          })();
+        },
+      },
+    });
+    return true;
+  }, [confirm, productDetailQueryKey, queryClient]);
+
   const handleSave = useCallback(
     async (
       asDraft = false,
@@ -1923,9 +1954,9 @@ const EditProduct: React.FC = () => {
         form.customOrderEnabled
           ? customOrderEditorRef.current?.buildConfigurationDraft() ?? null
           : null;
-      const structuredMediaPayload = shouldValidatePublish
-        ? buildStructuredMediaPayload()
-        : undefined;
+      const draftMediaSlotEdit = effectiveDraft && productId === draftMediaSlotEditRef.current?.productId
+        ? draftMediaSlotEditRef.current
+        : null;
 
       if (shouldValidatePublish && form.customOrderEnabled && !pendingCustomOrderDraft) {
         revealCustomOrderProblems();
@@ -1966,6 +1997,9 @@ const EditProduct: React.FC = () => {
       let ownsCollectionCreate = false;
       setSaving(true);
       try {
+        const structuredMediaPayload = shouldValidatePublish
+          ? buildStructuredMediaPayload()
+          : draftMediaSlotEdit ? buildDraftMediaSlotPayload(mediaUrls) : undefined;
         if (shouldValidatePublish && !isCollectionFlow) {
           await productApi.acknowledgeContentPolicy();
         }
@@ -2029,7 +2063,7 @@ const EditProduct: React.FC = () => {
           sustainabilityClaim: form.sustainabilityClaim,
           trackInventory: form.trackInventory,
           allowBackorders: form.allowBackorders,
-          stock: form.variants.length > 0 ? variantTotalStock : form.stock,
+          stock: effectiveInventoryStock,
           lowStockThreshold: form.lowStockThreshold,
           status: finalStatus,
           isPhysicalProduct: form.isPhysicalProduct,
@@ -2076,6 +2110,7 @@ const EditProduct: React.FC = () => {
           }
 
           const updated = await productApi.updateProduct(productId, { ...payload, expectedStockVersion: stockVersionRef.current });
+        if (draftMediaSlotEditRef.current === draftMediaSlotEdit) draftMediaSlotEditRef.current = null;
         stockVersionRef.current = updated.stockVersion;
           queryClient.setQueryData(productDetailQueryKey, updated);
           setContentStatus(
@@ -2241,6 +2276,7 @@ const EditProduct: React.FC = () => {
         }
         smartBack();
       } catch (error: any) {
+        if (handleStockConflict(error)) return;
         if (error?.message === "MISSING_SHIPPING_REGION") {
           toast.error("Select at least one shipping country for this product.");
           return;
@@ -2263,6 +2299,7 @@ const EditProduct: React.FC = () => {
     },
     [
       form,
+      handleStockConflict,
       revealCustomOrderProblems,
       selectedFilterValueIds,
       hasDuplicateVariants,
@@ -2277,6 +2314,7 @@ const EditProduct: React.FC = () => {
       pendingMediaFiles,
       productId,
       variantTotalStock,
+      effectiveInventoryStock,
       originalPrice,
       showPricePreview,
       notifyProductStudioSync,
@@ -2315,8 +2353,12 @@ const EditProduct: React.FC = () => {
         : pendingSaveDraft;
       const statusToPersist =
         normalizedPendingStatus ?? (effectiveDraft ? "DRAFT" : form.status);
+      const draftMediaSlotEdit = effectiveDraft && productId === draftMediaSlotEditRef.current?.productId
+        ? draftMediaSlotEditRef.current
+        : null;
       const structuredMediaPayload =
-        statusToPersist === "ACTIVE" ? buildStructuredMediaPayload() : undefined;
+        statusToPersist === "ACTIVE" ? buildStructuredMediaPayload() :
+          draftMediaSlotEdit ? buildDraftMediaSlotPayload(mediaUrls) : undefined;
       const ensuredSku =
         form.sku?.trim() ||
         buildBaseSku({
@@ -2384,7 +2426,7 @@ const EditProduct: React.FC = () => {
         sustainabilityClaim: form.sustainabilityClaim,
         trackInventory: form.trackInventory,
         allowBackorders: form.allowBackorders,
-        stock: form.variants.length > 0 ? variantTotalStock : form.stock,
+        stock: effectiveInventoryStock,
         lowStockThreshold: form.lowStockThreshold,
         status: statusToPersist,
         isPhysicalProduct: form.isPhysicalProduct,
@@ -2432,6 +2474,7 @@ const EditProduct: React.FC = () => {
         }
 
         const updated = await productApi.updateProduct(productId, { ...payload, expectedStockVersion: stockVersionRef.current });
+        if (draftMediaSlotEditRef.current === draftMediaSlotEdit) draftMediaSlotEditRef.current = null;
         stockVersionRef.current = updated.stockVersion;
         queryClient.setQueryData(productDetailQueryKey, updated);
         setContentStatus(
@@ -2468,6 +2511,7 @@ const EditProduct: React.FC = () => {
       }
       smartBack();
     } catch (error: any) {
+      if (handleStockConflict(error)) return;
       if (error?.message === "MISSING_SHIPPING_REGION") {
         toast.error("Select at least one shipping country for this product.");
         return;
@@ -2489,6 +2533,7 @@ const EditProduct: React.FC = () => {
     }
   }, [
     form,
+      handleStockConflict,
     revealCustomOrderProblems,
     selectedFilterValueIds,
     user,
@@ -2496,7 +2541,7 @@ const EditProduct: React.FC = () => {
     collectionContextId,
     pendingSaveDraft,
     pendingStatusOverride,
-    variantTotalStock,
+    effectiveInventoryStock,
     productId,
     navigate,
     smartBack,
@@ -2505,6 +2550,7 @@ const EditProduct: React.FC = () => {
     syncShippingRegions,
     notifyProductStudioSync,
     rollbackCreatedProduct,
+    mediaUrls,
     buildStructuredMediaPayload,
     productDetailQueryKey,
     queryClient,
@@ -2883,6 +2929,7 @@ const EditProduct: React.FC = () => {
       const sourceItem = mediaBySlot.get(sourceSlotNormalized);
       const targetItem = mediaBySlot.get(targetSlotNormalized);
       if (!sourceItem && !targetItem) return;
+      if (productId) draftMediaSlotEditRef.current = { productId };
 
       const slotUpdates = new Map<string, MediaViewSlot>();
       if (sourceItem) slotUpdates.set(sourceItem.id, targetSlotNormalized);
@@ -2915,7 +2962,7 @@ const EditProduct: React.FC = () => {
         `Swapped positions: ${getMediaViewSlotLabel(sourceSlotNormalized)} and ${getMediaViewSlotLabel(targetSlotNormalized)}`,
       );
     },
-    [mediaBySlot, normalizePending, syncPersistedMediaIds],
+    [mediaBySlot, normalizePending, productId, syncPersistedMediaIds],
   );
 
   const slotGridMedia = useMemo(() => {

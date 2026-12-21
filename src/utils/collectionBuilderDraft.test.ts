@@ -3,6 +3,12 @@ import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
 import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
+  it('protects hydrated collection filter IDs from later product-derived suggestions', () => {
+    expect(source).toMatch(/const detailFilterSelection = normalizeFilterSelectionFromDetail\(detail\);\s*if \(Object.keys\(detailFilterSelection\).length > 0\) \{\s*setHasManualFilterEdits\(true\);\s*setFilterSelection\(detailFilterSelection\);/);
+    expect(source).toMatch(/if \(!hasManualFilterEdits\) \{\s*const inferredSelection: FilterSelection/);
+    expect(source).toContain('filterValueIds: selectedFilterValueIds');
+  });
+
   it('recovers only matching auto-resumed missing drafts, not an edit, handoff, or temporary failure', () => {
     expect(isStaleAutoRestoredCollection(404, 'stale', 'stale')).toBe(true);
     expect(isStaleAutoRestoredCollection(410, 'stale', 'stale')).toBe(true);
