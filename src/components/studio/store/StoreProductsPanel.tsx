@@ -931,7 +931,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [hoveredCollectionId, previewSourcesByCollectionId]);
 
   const storeCollectionsQueryKey = useMemo(
-    () => ['store', 'panel', 'collections', user?.id ?? 'anon'] as const,
+    () => ['store', 'panel', 'collections', user?.id ?? 'anon', 'publication'] as const,
     [user?.id],
   );
 
@@ -939,6 +939,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     useCachedResource<CollectionOption[]>({
       queryKey: storeCollectionsQueryKey,
       enabled: Boolean(user?.id),
+      retainPreviousData: false,
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: 'always',
       queryFn: async () => {
         const collectionsRes = await brandApi.getCollections(user!.id, {
           visibility: 'all',
@@ -975,11 +978,20 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       },
     });
   const collectionsLoading = Boolean(user?.id) && collectionsQueryLoading;
+  const previousOutletView = useRef(outletView);
+
+  useEffect(() => {
+    const enteringCollections = previousOutletView.current !== 'collections' && outletView === 'collections';
+    previousOutletView.current = outletView;
+    if (enteringCollections && user?.id) {
+      void queryClient.invalidateQueries({ queryKey: storeCollectionsQueryKey, exact: true });
+    }
+  }, [outletView, queryClient, storeCollectionsQueryKey, user?.id]);
 
   useEffect(() => {
     if (cachedStoreCollections) {
       setCollections(cachedStoreCollections);
-    } else if (!user?.id) {
+    } else {
       setCollections([]);
     }
   }, [cachedStoreCollections, user?.id]);
