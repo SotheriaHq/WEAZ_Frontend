@@ -37,6 +37,7 @@ import {
 } from './modals';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { collectionPublicationBlockerText } from '@/utils/storeCollectionPublication';
 import { StudioCollectionMedia } from '@/components/studio/store/StudioCollectionMedia';
 import { buildCollectionGalleryImages, type CollectionGalleryImage } from '@/components/studio/store/collectionGalleryImages';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
@@ -94,7 +95,7 @@ type ProductStatusFilter =
   | 'archived'
   | 'deleted';
 type ProductSortBy = 'newest' | 'price_asc' | 'price_desc' | 'popular';
-type CollectionStatusFilter = 'all' | 'published' | 'draft' | 'archived';
+type CollectionStatusFilter = 'all' | 'published' | 'draft' | 'in_review' | 'archived';
 type CollectionSortBy = 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'items_desc';
 
 const PRODUCT_STATUS_OPTIONS: Array<{
@@ -146,6 +147,7 @@ const COLLECTION_STATUS_FILTER_VALUES = new Set<CollectionStatusFilter>([
   'all',
   'published',
   'draft',
+  'in_review',
   'archived',
 ]);
 const STOCK_FILTER_OPTIONS = [
@@ -159,6 +161,7 @@ const COLLECTION_STATUS_OPTIONS = [
   { value: 'all', label: 'All statuses' },
   { value: 'published', label: 'Published' },
   { value: 'draft', label: 'Draft' },
+  { value: 'in_review', label: 'In Review' },
   { value: 'archived', label: 'Archived' },
 ];
 const COLLECTION_SORT_OPTIONS = [
@@ -213,6 +216,9 @@ interface ProductsResponse {
 }
 
 interface CollectionOption {
+  storedStatus?: string | null;
+  hasUnpublishedProducts?: boolean;
+  publicationBlockedReason?: string | null;
   id: string;
   name: string;
   description?: string;
@@ -765,6 +771,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         const status = String(collection.status || '').toUpperCase();
         if (collectionStatusFilter === 'published') return status === 'PUBLISHED';
         if (collectionStatusFilter === 'draft') return status === 'DRAFT';
+        if (collectionStatusFilter === 'in_review') return status === 'IN_REVIEW';
         if (collectionStatusFilter === 'archived') return status === 'ARCHIVED';
         return true;
       });
@@ -945,6 +952,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             name: String(c.title || c.name || 'Untitled collection'),
             description: typeof c.description === 'string' ? c.description : '',
             status: c.status,
+            storedStatus: c.storedStatus,
+            hasUnpublishedProducts: c.hasUnpublishedProducts,
+            publicationBlockedReason: c.publicationBlockedReason,
             deletedAt: c.deletedAt ?? null,
             deleteExpiresAt: c.deleteExpiresAt ?? null,
             isAvailableInStore: c.isAvailableInStore,
@@ -1703,8 +1713,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   };
 
   const handleOpenCollectionView = (collection: CollectionOption) => {
-    const destination = studioCollectionCardUrl(collection.id, collection.status, location.search);
-    if (collection.status === 'DRAFT') {
+    const navigationStatus = collection.storedStatus ?? collection.status;
+    const destination = studioCollectionCardUrl(collection.id, navigationStatus, location.search);
+    if (navigationStatus === 'DRAFT') {
       navigate(destination);
       return;
     }
@@ -2569,6 +2580,8 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                   {pagedManagedCollections.map((collection) => {
                     const status = String(collection.status || 'PUBLISHED').toUpperCase();
                     const isArchived = status === 'ARCHIVED';
+                    const isDraft = (collection.storedStatus ?? status) === 'DRAFT';
+                    const publicationBlockerText = collectionPublicationBlockerText(collection.publicationBlockedReason, collection.hasUnpublishedProducts);
                     const previewSources = previewSourcesByCollectionId.get(collection.id) ?? getCollectionPreviewSources(collection);
                     const collectionMenuId = `collection-menu-${collection.id}`;
                     const isMenuOpen = dropdownManager.openId === collectionMenuId;
@@ -2586,10 +2599,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             </p>
                           </div>
                           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            status === 'DRAFT' ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
+                            status === 'DRAFT' || status === 'IN_REVIEW' ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
                             : isArchived ? 'surface-control text-theme-secondary'
                             : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
-                          }`}>{status}</span>
+                          }`}>{status === 'IN_REVIEW' ? 'In Review' : status}</span>
                           <div className="collection-menu-host relative shrink-0">
                             <button
                               type="button"
@@ -2640,12 +2653,15 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           </div>
                         </div>
                         <button type="button"
-                          aria-label={`${status === 'DRAFT' ? 'Open draft' : 'View collection'} ${collection.name}`}
+                          aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
                           className="mt-2 block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
                           onClick={() => handleOpenCollectionView(collection)}>
                           <StudioCollectionMedia images={previewSources} layout="strip" label={`${collection.name} thumbnails`} />
                         </button>
-                        <div className="mt-1 flex justify-end">{renderDirectCollectionActions(collection)}</div>
+                        <div className="mt-1 flex items-center justify-end gap-2">
+                          {publicationBlockerText && <p className="mr-auto min-w-0 text-xs text-theme-secondary">{publicationBlockerText}</p>}
+                          {renderDirectCollectionActions(collection)}
+                        </div>
                       </article>
                     );
                   })}

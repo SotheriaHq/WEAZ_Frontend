@@ -4,6 +4,10 @@ import type { ProfilePhotoViewState } from './profilePhoto';
 import type { VerificationStatusValue } from './verification';
 
 export interface CollectionDto {
+  storedStatus?: string | null;
+  hasUnpublishedProducts?: boolean;
+  hasProductsInReview?: boolean;
+  publicationBlockedReason?: string | null;
   id: string;
   entityType?: CatalogEntityType;
   status?: ContentPublicationStatus | 'ARCHIVED' | 'REMOVED' | string;

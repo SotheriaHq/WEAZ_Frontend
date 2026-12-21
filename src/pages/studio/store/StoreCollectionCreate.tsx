@@ -1,3 +1,4 @@
+import { collectionProductBlocker, effectiveCollectionEditorStatus } from "@/utils/storeCollectionPublication";
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -373,6 +374,9 @@ const normalizeLinkedProduct = (raw: any): StoreProduct | null => {
           }
         : undefined,
     isActive: raw.isActive !== false,
+    publicationStatus: typeof raw.publicationStatus === 'string' ? raw.publicationStatus : null,
+    archivedAt: typeof raw.archivedAt === 'string' ? raw.archivedAt : null,
+    deletedAt: typeof raw.deletedAt === 'string' ? raw.deletedAt : null,
     isFeatured: Boolean(raw.isFeatured),
     viewsCount: typeof raw.viewsCount === "number" ? raw.viewsCount : 0,
     threadsCount: typeof raw.threadsCount === "number" ? raw.threadsCount : 0,
@@ -811,28 +815,22 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         autoRestoredSessionRef.current = null;
         toast.info("Restored your in-progress collection draft.");
       }
+      const storedStatus = detail.storedStatus ?? detail.status;
       setExistingCollectionStatus(
-        detail.status === "DRAFT" ||
-          detail.status === "PUBLISHED" ||
-          detail.status === "ARCHIVED" ||
-          detail.status === "IN_REVIEW" ||
-          detail.status === "CHANGES_REQUESTED" ||
-          detail.status === "REJECTED"
-          ? detail.status
+        storedStatus === "DRAFT" ||
+          storedStatus === "PUBLISHED" ||
+          storedStatus === "ARCHIVED" ||
+          storedStatus === "IN_REVIEW" ||
+          storedStatus === "CHANGES_REQUESTED" ||
+          storedStatus === "REJECTED"
+          ? storedStatus
           : null,
       );
 
       const links = Array.isArray(detail.products) ? detail.products : [];
-      const includeInactiveLinkedProducts = detail.status === "DRAFT";
-      const eligibleLinks = links.filter((link: any) => {
-        const product = link?.product;
-        if (!product || typeof product !== "object") return false;
-        if (product.deletedAt || product.archivedAt) return false;
-        if (!includeInactiveLinkedProducts && product.isActive === false) {
-          return false;
-        }
-        return true;
-      });
+      const eligibleLinks = links.filter((link: any) =>
+        link?.product && typeof link.product === 'object' && !link.product.deletedAt,
+      );
       const orderedLinks = [...eligibleLinks].sort((a: any, b: any) => {
         const aOrder =
           typeof a?.orderIndex === "number" ? a.orderIndex : Number.MAX_SAFE_INTEGER;
@@ -888,12 +886,14 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
               return filterCount + hasCategory + hasSubCategory + hasTags;
             };
 
-            if (metadataScore(product) > metadataScore(existing)) {
-              merged.set(product.id, {
-                ...existing,
-                ...product,
-              });
-            }
+            merged.set(product.id, {
+              ...existing,
+              ...(metadataScore(product) > metadataScore(existing) ? product : {}),
+              publicationStatus: product.publicationStatus ?? existing.publicationStatus,
+              archivedAt: product.archivedAt,
+              deletedAt: product.deletedAt,
+              isActive: product.isActive,
+            });
           });
           return Array.from(merged.values());
         });
@@ -1668,6 +1668,12 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   );
 
   const hasPendingSelectedProducts = nonReadyCollectionProducts.length > 0;
+  const collectionBlockers = collectionProducts.flatMap((entry) => {
+    const reason = collectionProductBlocker(entry.product, entry.status === 'ready');
+    return reason ? [{ id: entry.id, name: entry.product?.name ?? entry.queueItem?.name ?? 'Selected product', reason }] : [];
+  });
+  const effectiveEditorStatus = effectiveCollectionEditorStatus(existingCollectionStatus, collectionBlockers.map(({ reason }) => reason), selectedProductIds.length);
+  const publishBlockedByProducts = collectionBlockers.length > 0 || selectedProductIds.length === 0;
 
   const isExistingCollectionEditMode = useMemo(
     () =>
@@ -1838,6 +1844,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     }
 
     if (action === "publish") {
+      if (publishBlockedByProducts) {
+        toast.error(selectedProductIds.length === 0 ? "Select at least one product to go live." : "Only published products can go live in this collection.");
+        return;
+      }
       if (!categoryId) {
         toast.error("Choose what this item is.");
         return;
@@ -1961,6 +1971,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       if (rawMessage && typeof rawMessage === "object") {
         const code = rawMessage?.code;
         const message = rawMessage?.message;
+        if (code === "STORE_COLLECTION_PRODUCTS_NOT_PUBLISHED") {
+          toast.error(typeof message === "string" ? message : "Publish or remove all unpublished products before going live.");
+          return;
+        }
         if (code === "COLLECTION_MAX_MEMBERSHIP") {
           toast.error("One or more products already belong to 3 collections.");
           setSubmitting(false);
@@ -2356,6 +2370,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
           </p>
           <h1 className="text-2xl font-bold text-theme">
             {isDraftCollectionEditMode ? "Edit Collection Draft" : isExistingCollectionEditMode ? "Edit Collection" : "Create Collection"}
+            <span className="ml-2 align-middle text-xs font-semibold text-theme-secondary">{effectiveEditorStatus}</span>
           </h1>
           <p className="text-sm text-theme-secondary">
             {isExistingCollectionEditMode
@@ -2905,10 +2920,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                     const product = entry.product;
                     const displayName =
                       product?.name || entry.queueItem?.name || "New Product";
-                    const isDraft =
-                      entry.type === "draft" ||
-                      product?.isActive === false ||
-                      (product ? sessionDraftProductIds.includes(product.id) : false);
+                    const publicationBlocker = entry.status === 'ready' ? collectionProductBlocker(product) : null;
                     const isPrimary = product ? primaryProductId === product.id : false;
                     const canSetPrimary = Boolean(product && entry.status === "ready");
                     const canEdit = Boolean(product?.id);
@@ -2932,9 +2944,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                               Primary
                             </span>
                           )}
-                          {isDraft && (
+                          {publicationBlocker && (
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
-                              Draft
+                              {publicationBlocker}
                             </span>
                           )}
                           {entry.status !== "ready" && (
@@ -2995,6 +3007,16 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       {/* What pressing the primary action will actually do. Without it, an owner
           in a change-request cycle has no confirmation that resubmitting sends
           the collection back to review rather than publishing it outright. */}
+      {publishBlockedByProducts && (
+        <div className="space-y-1 text-xs text-theme-secondary" role="status">
+          <p>{selectedProductIds.length === 0 ? 'Select at least one published product before going live.' : 'Publish or remove these products before the collection can go live:'}</p>
+          {collectionBlockers.length > 0 && (
+            <ul className="list-disc pl-4">
+              {collectionBlockers.map(({ id, name, reason }) => <li key={id}>{name}: {reason}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
       {collectionReviewHint && (
         <p className="pt-2 text-xs text-theme-secondary">{collectionReviewHint}</p>
       )}
@@ -3006,11 +3028,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
           as a draft, or resubmit — because that is the point at which the owner
           most needs both, and the single-button bar is what stranded them.
         */}
-        {isExistingCollectionEditMode && !collectionNeedsResubmission ? (
+        {isExistingCollectionEditMode && !collectionNeedsResubmission && !publishBlockedByProducts ? (
           <button
             type="button"
             onClick={() => handleSubmit("publish")}
-            disabled={submitting || hasPendingSelectedProducts}
+            disabled={submitting || hasPendingSelectedProducts || publishBlockedByProducts}
             className="rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 disabled:opacity-60 inline-flex items-center gap-2"
           >
             {submitting && (
@@ -3036,7 +3058,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
             <button
               type="button"
               onClick={() => handleSubmit("publish")}
-              disabled={submitting || hasPendingSelectedProducts}
+              disabled={submitting || hasPendingSelectedProducts || publishBlockedByProducts}
               className="rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 disabled:opacity-60 inline-flex items-center gap-2"
             >
               {submitting && submitAction === "publish" && (
