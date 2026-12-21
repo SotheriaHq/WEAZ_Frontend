@@ -479,6 +479,7 @@ export interface AdminStandardOrderListResponse {
 }
 
 export interface AdminProduct {
+  publicationStatus?: string | null;
   id: string;
   name: string;
   description: string | null;
