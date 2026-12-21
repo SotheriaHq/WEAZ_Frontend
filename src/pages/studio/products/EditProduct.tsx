@@ -82,6 +82,7 @@ import { emitProductStudioSync } from "@/utils/productStudioEvents";
 import { toInternalPath } from "@/utils/internalPath";
 import { createPublishTask } from "@/utils/publishTracker";
 import { runProductPublishJob } from "@/features/products/productPublishJob";
+import { productPriceCurrencyPrefix, suggestProductFabricPricing } from "@/features/products/fabricPricingSuggestion";
 import { isDefinitiveCollectionCreateRejection, settleCollectionProductSetup } from "@/features/products/collectionCreateRecovery";
 import { TourOverlay, type TourStep } from "@/components/ui/TourOverlay";
 import { useOneTimeTour } from "@/hooks/useOneTimeTour";
@@ -441,15 +442,16 @@ const defaultFormState: FormState = {
 const STANDALONE_COLLECTION_VALUE = "__standalone__";
 
 
-const formatCurrency = (amount: number, currency = "NGN"): string => {
+const formatCurrency = (amount: number, currency = "NGN", fractionDigits = 0): string => {
   try {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
     }).format(amount);
   } catch {
-    return `₦${amount.toLocaleString()}`;
+    return `${currency} ${amount.toLocaleString()}`;
   }
 };
 
@@ -606,6 +608,17 @@ const EditProduct: React.FC = () => {
     });
 
   const [form, setForm] = useState<FormState>(defaultFormState);
+  const [includedFabricYards, setIncludedFabricYards] = useState("");
+  const [fabricSellingRate, setFabricSellingRate] = useState("");
+  const currencyPrefix = useMemo(() => productPriceCurrencyPrefix(form.currency), [form.currency]);
+  const fabricSuggestion = useMemo(
+    () => suggestProductFabricPricing(form.price, includedFabricYards, fabricSellingRate),
+    [fabricSellingRate, form.price, includedFabricYards],
+  );
+  useEffect(() => {
+    setIncludedFabricYards("");
+    setFabricSellingRate("");
+  }, [productId]);
   const [contentStatus, setContentStatus] = useState<string | null>(null);
   const [reviewSearchParams] = useSearchParams();
   const reviewNoteParam = reviewSearchParams.get('reviewNote')?.trim() || '';
@@ -705,6 +718,23 @@ const EditProduct: React.FC = () => {
   } | null>(null);
   const customOrderEditorRef =
     useRef<CustomOrderConfigurationEditorHandle | null>(null);
+
+  const applyFabricPricing = async () => {
+    if (!fabricSuggestion || !form.customOrderEnabled) return;
+    const approved = await confirm({
+      title: "Use this custom-order pricing?",
+      message: "This replaces the custom-order base production charge and material rate per yard. Saved yard profiles and sizing rules stay unchanged.",
+      confirmText: "Apply suggestion",
+      cancelText: "Keep current pricing",
+    });
+    if (!approved) return;
+    if (!customOrderEditorRef.current?.applyProductFabricPricing(fabricSuggestion)) {
+      toast.info("Wait for Custom Order to finish loading, then try again.");
+      return;
+    }
+    setHasChanges(true);
+    toast.success("Suggestion applied to Custom Order. Save the product to keep it.");
+  };
 
   useEffect(() => {
     if (form.customOrderEnabled) setShowCustomOrderForm(true);
@@ -1115,7 +1145,7 @@ const EditProduct: React.FC = () => {
             (product as any).salePrice || product.compareAtPrice || 0,
           costPerItem: product.costPerItem || 0,
           currency:
-            (product as any)?.brand?.currency || product.currency || "NGN",
+            product.currency || (product as any)?.brand?.currency || "NGN",
           sku: product.sku || "",
           weight: product.weight || 0,
           weightUnit: product.weightUnit || "kg",
@@ -2000,7 +2030,7 @@ const EditProduct: React.FC = () => {
               ? form.compareAtPrice
               : undefined,
           costPerItem: form.costPerItem || undefined,
-          currency: form.currency,
+          ...(!productId ? { currency: form.currency } : {}),
           sku: ensuredSku,
           weight: form.weight || undefined,
           weightUnit: form.weightUnit,
@@ -2355,7 +2385,7 @@ const EditProduct: React.FC = () => {
             ? form.compareAtPrice
             : undefined,
         costPerItem: form.costPerItem || undefined,
-        currency: form.currency,
+        ...(!productId ? { currency: form.currency } : {}),
         sku: ensuredSku,
         weight: form.weight || undefined,
         weightUnit: form.weightUnit,
@@ -3903,7 +3933,7 @@ const EditProduct: React.FC = () => {
                   </div>
 
                   {!collapsedSections.pricing && (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 items-start">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 items-start">
                       <Input
                         label="Price"
                         required
@@ -3917,7 +3947,7 @@ const EditProduct: React.FC = () => {
                         placeholder="0"
                         startIcon={
                           <span className="text-theme-secondary text-xs">
-                            ₦
+                            {currencyPrefix}
                           </span>
                         }
                         data-testid="product-price-input"
@@ -3935,7 +3965,7 @@ const EditProduct: React.FC = () => {
                         disabled={!form.onSale}
                         startIcon={
                           <span className="text-theme-secondary text-xs">
-                            ₦
+                            {currencyPrefix}
                           </span>
                         }
                         inputSize="sm"
@@ -3952,7 +3982,7 @@ const EditProduct: React.FC = () => {
                           placeholder="0"
                           startIcon={
                             <span className="text-theme-secondary text-xs">
-                              ₦
+                              {currencyPrefix}
                             </span>
                           }
                           inputSize="sm"
@@ -3965,15 +3995,50 @@ const EditProduct: React.FC = () => {
                           </p>
                         )}
                       </div>
-                      <Input
-                        label="Currency"
-                        type="text"
-                        value={form.currency}
-                        onChange={() => {}}
-                        disabled
-                        inputSize="sm"
-                        className="[&_label]:text-xs [&_label]:mb-1"
-                      />
+                      {form.customOrderEnabled ? (
+                        <div className="col-span-full rounded-xl bg-[color:var(--wiez-surface-subtle)] p-2.5">
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <Input
+                              label="Included fabric yards"
+                              inputMode="decimal"
+                              value={includedFabricYards}
+                              onChange={(event) => setIncludedFabricYards(event.target.value)}
+                              placeholder="e.g. 2.5"
+                              disabled={saving}
+                              inputSize="sm"
+                              className="[&_label]:mb-1 [&_label]:text-xs"
+                            />
+                            <Input
+                              label="Fabric selling price per yard"
+                              inputMode="decimal"
+                              value={fabricSellingRate}
+                              onChange={(event) => setFabricSellingRate(event.target.value)}
+                              placeholder="e.g. 4000"
+                              disabled={saving}
+                              startIcon={<span className="text-theme-secondary text-xs" aria-hidden="true">{currencyPrefix}</span>}
+                              inputSize="sm"
+                              className="[&_label]:mb-1 [&_label]:text-xs"
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-theme-secondary" aria-live="polite">
+                              {fabricSuggestion ? (
+                                <>Suggested production charge: <strong>{formatCurrency(Number(fabricSuggestion.baseProductionCharge), form.currency, 2)}</strong></>
+                              ) : includedFabricYards && fabricSellingRate ? (
+                                "Use positive amounts with up to two decimal places. Fabric must cost less than the regular product price."
+                              ) : "Regular price minus the cost of the included fabric."}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => void applyFabricPricing()}
+                              disabled={!fabricSuggestion || saving}
+                              className="surface-control rounded-lg px-3 py-1.5 text-xs font-semibold text-purple-700 disabled:opacity-50 dark:text-purple-300"
+                            >
+                              Use in Custom Order
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   )}
                 </div>
@@ -4146,7 +4211,7 @@ const EditProduct: React.FC = () => {
                               {group.variants.length > 0 && (
                                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_auto] items-center gap-2 px-3 pt-1.5 text-[9px] font-semibold uppercase tracking-wide text-gray-400 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto]">
                                   <span>Size</span>
-                                  <span>Price (₦)</span>
+                                  <span>Price ({currencyPrefix})</span>
                                   <span>Stock</span>
                                   <span className="hidden sm:block">SKU</span>
                                   <span className="w-6" />
@@ -4190,7 +4255,7 @@ const EditProduct: React.FC = () => {
                                         placeholder={form.price ? `e.g. ${form.price}` : "e.g. 25,000"}
                                         startIcon={
                                           <span className="text-theme-secondary text-[10px]">
-                                            ₦
+                                            {currencyPrefix}
                                           </span>
                                         }
                                         inputSize="sm"
