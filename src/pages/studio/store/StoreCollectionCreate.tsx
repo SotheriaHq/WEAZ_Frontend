@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { X } from "lucide-react";
+import { Check, Eye, Info, Pencil, Shirt, Star, X } from "lucide-react";
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import type { RootState } from "@/store";
 import { brandApi } from "@/api/BrandApi";
@@ -1276,18 +1276,14 @@ const StoreCollectionCreate: React.FC = () => {
   }, [creationMode, filteredProducts, sessionFlowProductIds, sessionProducts]);
 
   const displayedProducts = useMemo(() => {
-    const selectedSet = new Set(selectedProductIds);
     const linkedSet = new Set(existingLinkedProductIds);
     return [...visibleProducts].sort((a, b) => {
-      const aSelected = selectedSet.has(a.id);
-      const bSelected = selectedSet.has(b.id);
-      if (aSelected !== bSelected) return aSelected ? -1 : 1;
       const aLinked = linkedSet.has(a.id);
       const bLinked = linkedSet.has(b.id);
       if (aLinked !== bLinked) return aLinked ? -1 : 1;
       return 0;
     });
-  }, [existingLinkedProductIds, selectedProductIds, visibleProducts]);
+  }, [existingLinkedProductIds, visibleProducts]);
 
   const queuedDraftProductsByTempId = useMemo(
     () => new Map(queuedDraftProducts.map((item) => [item.tempId, item])),
@@ -2227,31 +2223,25 @@ const StoreCollectionCreate: React.FC = () => {
     const showSessionBadge = options?.showSessionBadge ?? isSession;
 
     const actionButtonBase =
-      "h-7 w-full rounded-md px-1.5 text-[10px] font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
+      "inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
+    const linkedContext = showLinkedBadge ? "Already in collection" : showSessionBadge ? "New product" : null;
 
     return (
       <article
         key={product.id}
-        onClick={() => toggleProduct(product.id)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            toggleProduct(product.id);
-          }
-        }}
-        role="button"
-        aria-pressed={selected}
-        tabIndex={0}
-        className={`group relative rounded-lg border p-2.5 text-left transition-all duration-200 cursor-pointer ${
-          selected
-            ? "border-gray-200 bg-gradient-to-br from-purple-50 via-white to-pink-50 dark:border-white/10 dark:from-purple-600/20 dark:via-fuchsia-600/10 dark:to-pink-600/10 shadow-sm"
-            : "surface-card hover:border-gray-300 dark:hover:border-white/20 hover:shadow-md"
+        className={`min-w-0 overflow-hidden rounded-xl border surface-card transition-colors motion-reduce:transition-none ${
+          selected ? "border-purple-600 ring-1 ring-inset ring-purple-600 dark:border-purple-400" : "border-theme"
         }`}
       >
-        <div className="relative mb-2 aspect-[5/4] w-full overflow-hidden rounded-lg border border-theme bg-theme-muted">
+        <div className="relative aspect-[7/4] w-full overflow-hidden bg-theme-muted">
           {selected && (
-            <span className="absolute right-2 top-2 z-10 rounded-full bg-purple-600 px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">
-              Selected
+            <span className="absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-purple-700 px-2 py-0.5 text-[10px] font-semibold text-white">
+              <Check size={11} aria-hidden="true" /> Selected
+            </span>
+          )}
+          {linkedContext && (
+            <span className="absolute bottom-1.5 right-1.5 z-10 max-w-[calc(100%-12px)] truncate rounded-full bg-black/75 px-2 py-0.5 text-[9px] font-medium text-white">
+              {linkedContext}
             </span>
           )}
           {image.src || image.fileId ? (
@@ -2265,106 +2255,74 @@ const StoreCollectionCreate: React.FC = () => {
               rounded="none"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-[11px] text-theme-secondary">
-              No image
+            <div className="flex h-full w-full items-center justify-center text-theme-secondary">
+              <Shirt size={26} aria-label="No product image" role="img" />
             </div>
           )}
         </div>
-
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-2.5 p-3">
           <div className="min-w-0">
-            <p className="line-clamp-1 text-xs font-semibold text-theme">
+            <p className="truncate text-xs font-semibold text-theme" title={product.name}>
               {product.name}
             </p>
-            <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px]">
-              <p className="font-semibold text-theme">
+            <div className="mt-1 flex min-w-0 items-center justify-between gap-1 text-[10px] tabular-nums">
+              <p className="truncate font-semibold text-theme" title={formatCurrency(product.price)}>
                 {formatCurrency(product.price)}
               </p>
-              <p className="text-theme-secondary">
-                Stock:{" "}
-                {typeof product.totalStock === "number"
-                  ? product.totalStock
-                  : "-"}
+              <p className="shrink-0 text-theme-secondary">
+                Stock: {typeof product.totalStock === "number" ? product.totalStock : "-"}
               </p>
             </div>
           </div>
-
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {isPrimary && (
-              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
-                Primary cover
-              </span>
-            )}
-            {showLinkedBadge && (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200">
-                Already in collection
-              </span>
-            )}
-            {showSessionBadge && (
-              <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-700 dark:bg-purple-500/20 dark:text-purple-200">
-                New / Collection Flow
-              </span>
-            )}
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => toggleProduct(product.id)}
+              aria-label={`Select ${product.name}`}
+              aria-pressed={selected}
+              className={`${actionButtonBase} ${
+                selected ? "bg-purple-700 text-white hover:bg-purple-600" : "surface-control surface-interactive-hover"
+              }`}
+            >
+              {selected && <Check size={13} aria-hidden="true" />}
+              {selected ? "Selected" : "Select"}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetPrimary(product.id)}
+              aria-label={`Set ${product.name} as primary`}
+              aria-pressed={isPrimary}
+              disabled={!selected || !readySelectedProductIds.includes(product.id)}
+              className={`${actionButtonBase} border border-theme ${
+                isPrimary ? "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-200" : "surface-interactive-hover text-theme"
+              } disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              <Star size={12} aria-hidden="true" />
+              {isPrimary ? "Primary" : "Set Primary"}
+            </button>
           </div>
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              toggleProduct(product.id);
-            }}
-            className={`${actionButtonBase} ${
-              selected
-                ? "bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-sm"
-                : "surface-control surface-interactive-hover"
-            }`}
-          >
-            {selected ? "Selected" : "Select"}
-          </button>
-
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleSetPrimary(product.id);
-            }}
-            disabled={!selected}
-            className={`${actionButtonBase} ${
-              isPrimary
-                ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm"
-                : selected
-                  ? "bg-slate-700 text-white hover:bg-slate-600"
-                  : "surface-control-muted cursor-not-allowed"
-            }`}
-          >
-            {isPrimary ? "Primary" : "Set Primary"}
-          </button>
-
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              setPreviewImageIndex(0);
-              setPreviewProduct(product);
-            }}
-            className={`${actionButtonBase} bg-indigo-600 text-white hover:bg-indigo-500 shadow-sm`}
-          >
-            View
-          </button>
-
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              void openCollectionProductEditor(product.id);
-            }}
-            disabled={openingProductEditor}
-            className={`${actionButtonBase} bg-violet-600 text-white hover:bg-violet-500 shadow-sm disabled:cursor-not-allowed disabled:opacity-60`}
-          >
-            Edit
-          </button>
+          <div className="grid grid-cols-2 gap-1 border-t border-theme pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setPreviewImageIndex(0);
+                setPreviewProduct(product);
+              }}
+              aria-label={`View ${product.name}`}
+              className={`${actionButtonBase} surface-interactive-hover text-theme-secondary`}
+            >
+              <Eye size={12} aria-hidden="true" /> View
+            </button>
+            <button
+              type="button"
+              onClick={() => void openCollectionProductEditor(product.id)}
+              aria-label={`Edit ${product.name}`}
+              disabled={openingProductEditor}
+              className={`${actionButtonBase} surface-interactive-hover text-theme-secondary disabled:cursor-not-allowed disabled:opacity-60`}
+            >
+              <Pencil size={11} aria-hidden="true" /> Edit
+            </button>
+          </div>
         </div>
       </article>
     );
@@ -2525,7 +2483,7 @@ const StoreCollectionCreate: React.FC = () => {
               <h2 className="text-lg font-semibold text-theme">
                 Products
               </h2>
-              <span className="text-xs font-semibold text-theme-secondary">
+              <span className="rounded-full bg-purple-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-purple-800 dark:bg-purple-500/20 dark:text-purple-200" role="status">
                 Selected {selectedProductIds.length}/{MAX_PRODUCTS}
               </span>
             </div>
@@ -2537,12 +2495,15 @@ const StoreCollectionCreate: React.FC = () => {
                   below.
                 </div>
               )}
-            {readySelectedProductIds.length > 0 && !hasPrimarySelection && (
-              <div className="mb-4 rounded-xl border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-300">
-                Choose one selected product as the primary product before you
-                can save or go live.
-              </div>
-            )}
+            <div
+              aria-hidden={readySelectedProductIds.length === 0 || hasPrimarySelection}
+              className={`mb-4 flex items-center gap-2 rounded-xl border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-300 ${
+                readySelectedProductIds.length === 0 || hasPrimarySelection ? "invisible" : ""
+              }`}
+            >
+              <Info size={14} className="shrink-0" aria-hidden="true" />
+              Choose one selected product as the primary product before you can save or go live.
+            </div>
             {hasPendingSelectedProducts && (
               <div className="mb-4 rounded-xl border border-sky-200/70 bg-sky-50/80 px-3 py-2 text-xs font-semibold text-sky-700 dark:border-sky-400/30 dark:bg-sky-500/10 dark:text-sky-300">
                 Collection save is disabled until all selected products are ready.
@@ -2608,7 +2569,7 @@ const StoreCollectionCreate: React.FC = () => {
                     No products found.
                   </div>
                 ) : (
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  <div className="mt-4 grid max-h-[min(62vh,38rem)] grid-cols-2 items-start gap-3 overflow-y-auto overscroll-y-contain p-0.5 md:grid-cols-3">
                     {displayedProducts.map((product) =>
                       renderProductSelectionCard(product),
                     )}
@@ -2626,7 +2587,7 @@ const StoreCollectionCreate: React.FC = () => {
                     items to this collection.
                   </div>
                 ) : (
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  <div className="mt-4 grid max-h-[min(62vh,38rem)] grid-cols-2 items-start gap-3 overflow-y-auto overscroll-y-contain p-0.5 md:grid-cols-3">
                     {sessionProducts.map((product) =>
                       renderProductSelectionCard(product, {
                         showLinkedBadge: false,
