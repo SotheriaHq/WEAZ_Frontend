@@ -905,8 +905,15 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = busy ? 'none' : 'copy'; }}
                     onDrop={(event) => { event.preventDefault(); queueProofFiles(Array.from(event.dataTransfer.files)); }}>
                     <div className="flex min-w-0 items-center gap-2">
-                      <span aria-hidden="true" className="text-lg">📎</span>
-                      <p className="text-xs font-medium text-slate-600 dark:text-slate-300">JPG, PNG, WebP or PDF · Up to 10 MB each</p>
+                      <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet-500/10 text-violet-700 shadow-sm dark:bg-violet-400/15 dark:text-violet-200">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                          <path d="m8 13 5.7-5.7a2 2 0 0 1 2.8 2.8l-7.1 7.1a3.5 3.5 0 0 1-5-5L12 4.6a5 5 0 0 1 7.1 7.1l-7.5 7.5" />
+                        </svg>
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold">Drop evidence files here, or browse</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">JPG, PNG, WebP or PDF · Up to 10 MB each</p>
+                      </div>
                     </div>
                     {Object.keys(proofSlots).length > 0 ? <button type="button" className={BTN_QUIET} disabled={busy} onClick={() => { setProofSlots({}); setProofNotice(''); }}>Reset drafts</button> : null}
                     <label className={`${BTN_QUIET} relative cursor-pointer focus-within:outline focus-within:outline-2`}>
@@ -917,22 +924,28 @@ const AdminVerificationVisitsPage: React.FC = () => {
                   </div>
                   <p role="status" className={proofNotice ? 'mt-2 text-xs font-medium text-amber-800 dark:text-amber-200' : 'sr-only'}>{proofNotice}</p>
                   <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Evidence files">
-                    {detail.proofs.map((proof) => (
+                    {detail.proofs.map((proof, index) => (
                       <li key={proof.id} className="min-w-0">
-                        <button type="button" className={`${PANEL} w-full min-w-0 px-3 py-2 text-left hover:bg-black/[0.04] dark:hover:bg-white/10`}
+                        <button type="button" className={`${PANEL} flex w-full min-w-0 items-center gap-2 px-2 py-1.5 text-left hover:bg-black/[0.04] dark:hover:bg-white/10`}
                           onClick={() => setProofViewer({ key: proof.id, saved: true })}>
+                          <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-violet-500/10 text-[11px] font-semibold text-violet-700 dark:text-violet-200">{index + 1}</span>
+                          <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold">{proof.fileName || proof.caption || proof.fileKey}</span>
                           <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{PROOF_KIND_LABEL[proof.kind] ?? proof.kind}{proof.evidenceStatus === 'REUPLOAD_REQUIRED' ? ' · Re-upload required' : ''}</span>
+                          </span>
                         </button>
                       </li>
                     ))}
-                    {Object.entries(proofSlots).map(([key, slot]) => (
+                    {Object.entries(proofSlots).map(([key, slot], index) => (
                       <li key={key} className="min-w-0">
                         <button type="button" className={`${PANEL} w-full min-w-0 px-3 py-2 text-left hover:bg-black/[0.04] dark:hover:bg-white/10`}
                           onClick={() => setProofViewer({ key, saved: false })}>
+                          <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-violet-500/10 text-[11px] font-semibold text-violet-700 dark:text-violet-200">{detail.proofs.length + index + 1}</span>
+                          <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold">{slot.file.name}</span>
                           <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
                             {slot.kind ? PROOF_KIND_LABEL[slot.kind] : 'Choose category'} · {slot.error ? 'Retry upload' : 'Draft'}
+                          </span>
                           </span>
                         </button>
                       </li>
@@ -940,7 +953,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     {Array.from({ length: Math.max(evidenceVacancy ? 1 : 0, (evidence?.required ?? 3) - detail.proofs.length - Object.keys(proofSlots).length) }, (_, index) => (
                       <li key={index} className="flex min-h-12 min-w-0 items-center justify-center rounded-xl bg-black/[0.035] text-slate-500 dark:bg-white/[0.06] dark:text-slate-300">
                         <label className="relative flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 text-xs focus-within:outline focus-within:outline-2">
-                          <span aria-hidden="true">+</span> Add file
+                          <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-md bg-violet-500/10 text-[11px] font-semibold text-violet-700 dark:text-violet-200">{detail.proofs.length + Object.keys(proofSlots).length + index + 1}</span> Add file
                           <input type="file" className="sr-only" aria-label={`Add file to evidence slot ${index + 1}`} accept={PROOF_FILE_ACCEPT} disabled={busy}
                             onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />
                         </label>
@@ -1035,7 +1048,11 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       ) : null}
                     </dialog>
                   ) : null}
-                  {!enoughProof ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Saved evidence: {evidence?.count} of {evidence?.required}. The verdict requires the minimum and a completed visit.</p> : null}
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Saved evidence: {evidence?.count} of {evidence?.required}.{!enoughProof ? ' Complete the visit and attach the minimum before a verdict.' : ''}</p>
+                    {!proofViewer ? <button type="button" className={BTN_PRIMARY} disabled={busy || !Object.keys(proofSlots).length}
+                      onClick={() => { const key = Object.keys(proofSlots)[0]; if (key) setProofViewer({ key, saved: false }); }}>Upload evidence</button> : null}
+                  </div>
                 </div>
               ) : null}
 
