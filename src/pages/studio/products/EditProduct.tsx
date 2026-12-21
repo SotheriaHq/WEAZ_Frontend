@@ -630,7 +630,7 @@ const EditProduct: React.FC = () => {
   const [pendingSaveDraft, setPendingSaveDraft] = useState(false);
   const [showCustomOrderForm, setShowCustomOrderForm] = useState(false);
   const customOrderSectionRef = useRef<HTMLDivElement | null>(null);
-  const [customOrderMissingFields, setCustomOrderMissingFields] = useState<string[]>([]);
+  const [customOrderIssues, setCustomOrderIssues] = useState<string[]>([]);
   const [publishValidationNotice, setPublishValidationNotice] = useState<{
     title: string;
     description: string;
@@ -1811,13 +1811,13 @@ const EditProduct: React.FC = () => {
 
       if (shouldValidatePublish && form.customOrderEnabled && !pendingCustomOrderDraft) {
         revealCustomOrderProblems();
-        const missingLabels = customOrderMissingFields.length > 0
-          ? customOrderMissingFields
+        const missingLabels = customOrderIssues.length > 0
+          ? customOrderIssues
           : ['Base production charge', 'Fabric cost per yard', 'Production lead time', 'Measurement points'];
 
         setPublishValidationNotice({
           title: 'Custom Order Setup Incomplete',
-          description: `Custom orders are enabled, but ${missingLabels.length} required field${missingLabels.length === 1 ? '' : 's'} must be completed before going live:`,
+          description: 'Complete or correct these custom order fields before going live:',
           missingFields: missingLabels.map((lbl) => ({
             label: lbl,
             step: 2,
@@ -3035,12 +3035,18 @@ const EditProduct: React.FC = () => {
       : wizardStep === 1
         ? step1Missing
         : step2Missing;
-  const canAdvanceFromCurrentStep = currentStepMissing.length === 0;
+  const hasCustomOrderIssues = !isDraftOnlySubmit && form.customOrderEnabled && customOrderIssues.length > 0;
+  const canAdvanceFromCurrentStep = currentStepMissing.length === 0 && !(wizardStep === 2 && hasCustomOrderIssues);
 
   const handleContinue = () => {
     if (canAdvanceFromCurrentStep) {
       setPublishValidationNotice(null);
       goToStep((wizardStep + 1) as 1 | 2 | 3);
+      return;
+    }
+
+    if (wizardStep === 2 && hasCustomOrderIssues && currentStepMissing.length === 0) {
+      revealCustomOrderProblems();
       return;
     }
 
@@ -4270,7 +4276,7 @@ const EditProduct: React.FC = () => {
                         defaultProductionLeadLabel={storeCustomOrderLeadTimeLabel}
                         maxProductionLeadDays={storeMaxProductionLeadDays}
                         disabled={saving}
-                        onCompletenessChange={setCustomOrderMissingFields}
+                        onCompletenessChange={setCustomOrderIssues}
                       />
                     </div>
                   )}
@@ -4776,17 +4782,17 @@ const EditProduct: React.FC = () => {
                   <dd className="text-sm text-theme">
                     {!form.customOrderEnabled ? (
                       "Off"
-                    ) : customOrderMissingFields.length === 0 ? (
+                    ) : customOrderIssues.length === 0 ? (
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                         Enabled — Ready
                       </span>
                     ) : (
                       <div className="space-y-1.5">
                         <span className="font-semibold text-amber-600 dark:text-amber-400">
-                          Enabled — setup incomplete ({customOrderMissingFields.length} missing)
+                          Enabled — setup needs attention
                         </span>
                         <div className="flex flex-wrap gap-1">
-                          {customOrderMissingFields.map((f, i) => (
+                          {customOrderIssues.map((f, i) => (
                             <span key={i} className="inline-flex items-center rounded-lg bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
                               {f}
                             </span>
@@ -5014,14 +5020,14 @@ const EditProduct: React.FC = () => {
                   })
                 }
                 disabled={
-                  saving || submitLocked || blockingPublishFields.length > 0
+                  saving || submitLocked || blockingPublishFields.length > 0 || hasCustomOrderIssues
                 }
                 title={
                   blockingPublishFields.length > 0
                     ? `Still needed: ${blockingPublishFields
                         .map((field) => PRODUCT_PUBLISH_FIELD_LABEL[field])
                         .join(", ")}`
-                    : undefined
+                    : hasCustomOrderIssues ? "Correct the custom order setup before submitting." : undefined
                 }
                 className="relative inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-purple-500 active:scale-[0.985] disabled:cursor-not-allowed disabled:bg-purple-600/50 md:min-h-10 md:flex-initial md:px-6 md:text-sm"
               >
