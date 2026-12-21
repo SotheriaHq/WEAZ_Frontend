@@ -37,6 +37,7 @@ import {
 } from './modals';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { StudioCollectionMedia } from '@/components/studio/store/StudioCollectionMedia';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { Select } from '@/components/ui/Select';
 import InlineProductDetail from '@/components/catalog/InlineProductDetail';
@@ -1790,16 +1791,16 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
   };
 
-  const renderDraftActions = (collection: CollectionOption) => (
+  const renderDirectCollectionActions = (collection: CollectionOption) => (
     <div className="flex items-center gap-2">
       <button type="button" aria-label={`Edit ${collection.name}`}
-        className="surface-control surface-interactive-hover rounded-lg px-2 py-1 text-xs font-semibold"
+        className="surface-control surface-interactive-hover inline-flex min-h-9 items-center rounded-lg px-2 py-1 text-xs font-semibold"
         onClick={(event) => { event.stopPropagation(); openCollectionEditor(collection); }}>
         Edit
       </button>
       <button type="button" aria-label={`Delete ${collection.name}`}
         disabled={collectionBusyId === collection.id}
-        className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:text-rose-300 dark:hover:bg-rose-500/15"
+        className="inline-flex min-h-9 items-center rounded-lg px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:text-rose-300 dark:hover:bg-rose-500/15"
         onClick={(event) => { event.stopPropagation(); setCollectionConfirm({ mode: 'delete', collection }); }}>
         Delete
       </button>
@@ -2388,7 +2389,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                               >
                                 📝 {draft.title?.trim() || 'Untitled Draft'}
                               </button>
-                              {renderDraftActions({ id: String(draft.id), name: draft.title?.trim() || 'Untitled Draft', status: 'DRAFT' })}
+                              {renderDirectCollectionActions({ id: String(draft.id), name: draft.title?.trim() || 'Untitled Draft', status: 'DRAFT' })}
                             </div>
                         ))
                       )}
@@ -2607,228 +2608,102 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             {!activeCollection ? <StoreActiveFilters groups={collectionFilterGroups} /> : null}
           </div>
 
-          <div className="p-4 sm:p-6">
+          <div className="space-y-3 p-4 sm:p-6">
+            {activeCollection && (
+              <StudioCollectionMedia
+                images={[
+                  { src: activeCollection.coverImage ?? null, fileId: activeCollection.coverFileId ?? null, alt: activeCollection.name },
+                  ...getCollectionPreviewSources(activeCollection),
+                ]}
+                layout="mosaic"
+                label={`${activeCollection.name} collection preview`}
+              />
+            )}
             {!activeCollection ? (
               managedCollectionsTotal === 0 ? (
                 <div className="rounded-2xl p-6 text-sm text-gray-600 dark:text-gray-300">
                   No collections match your current filters.
                 </div>
               ) : (
-                <div className={isEmbeddedMobile ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'}>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {pagedManagedCollections.map((collection) => {
                     const status = String(collection.status || 'PUBLISHED').toUpperCase();
                     const isArchived = status === 'ARCHIVED';
-                    const previewSources =
-                      previewSourcesByCollectionId.get(collection.id) ??
-                      getCollectionPreviewSources(collection);
-                    const previewFrame = hoverPreviewFrame[collection.id] ?? 0;
-                    const activePreview =
-                      previewSources.length > 0
-                        ? previewSources[previewFrame % previewSources.length]
-                        : {
-                            src: collection.coverImage ?? null,
-                            fileId: collection.coverFileId ?? null,
-                            alt: collection.name,
-                            productName: undefined as string | undefined,
-                          };
-
+                    const previewSources = previewSourcesByCollectionId.get(collection.id) ?? getCollectionPreviewSources(collection);
                     const collectionMenuId = `collection-menu-${collection.id}`;
                     const isMenuOpen = dropdownManager.openId === collectionMenuId;
 
                     return (
-                      <article
-                        key={collection.id}
-                        onMouseEnter={() => setHoveredCollectionId(collection.id)}
-                        onMouseLeave={() => {
-                          setHoveredCollectionId((prev) => (prev === collection.id ? null : prev));
-                          setHoverPreviewFrame((prev) => ({ ...prev, [collection.id]: 0 }));
-                        }}
-                        className="group overflow-hidden rounded-xl border border-gray-200 shadow-sm transition-all hover:shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-zinc-900/70"
-                      >
-                        <div className="relative h-64 w-full bg-gray-100 dark:bg-white/5">
-                          <button type="button" aria-label={`${status === 'DRAFT' ? 'Open draft' : 'View collection'} ${collection.name}`}
-                            onClick={() => handleOpenCollectionView(collection)}
-                            className="absolute inset-0 z-[35] rounded-t-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500" />
-                          {/* Opacity-based crossfade stack — fills entire card */}
-                          {previewSources.length > 0 ? (
-                            <>
-                              {previewSources.map((preview, pIdx) => (
-                                <div
-                                  key={`${preview.src ?? preview.fileId ?? pIdx}`}
-                                  className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                                    pIdx === previewFrame ? 'opacity-100 z-10' : 'opacity-0 z-0'
-                                  }`}
-                                >
-                                  <ImageWithFallback
-                                    src={preview.src}
-                                    fileId={preview.fileId}
-                                    alt={preview.alt}
-                                    fit="cover"
-                                    rounded="none"
-                                    containerClassName="h-full w-full"
-                                    className="h-full w-full"
-                                    fallbackName={collection.name}
-                                  />
-                                </div>
-                              ))}
-                              {/* Product name badge - Top Left to avoid bottom text overlap */}
-                              {previewSources.length > 1 && activePreview.productName && (
-                                <div className="absolute top-3 left-3 z-30 max-w-[calc(100%-4rem)]">
-                                  <span className="inline-block rounded-full bg-white/20 dark:bg-black/30 backdrop-blur-md border border-white/20 dark:border-white/10 px-3 py-1 text-xs font-medium text-white break-words shadow-sm transition-opacity duration-300">
-                                    {activePreview.productName}
-                                  </span>
-                                </div>
-                              )}
-                              {/* Dot indicators - Top Right, beside menu */}
-                              {previewSources.length > 1 && (
-                                <div className="absolute top-4 right-14 z-30 flex items-center gap-1.5">
-                                  {previewSources.map((_, dotIdx) => (
-                                    <div
-                                      key={dotIdx}
-                                      className={`w-1.5 h-1.5 rounded-full transition-all duration-200 shadow-sm ${
-                                        dotIdx === previewFrame ? 'bg-white scale-125' : 'bg-white/40'
-                                      }`}
-                                    />
-                                  ))}
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              <ImageWithFallback
-                                src={activePreview.src}
-                                fileId={activePreview.fileId}
-                                alt={activePreview.alt}
-                                fit="cover"
-                                rounded="none"
-                                containerClassName="h-full w-full relative z-10"
-                                className="h-full w-full"
-                                fallbackName={collection.name}
-                              />
-                              {!activePreview.src && !activePreview.fileId && (
-                                <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex -translate-y-1/2 flex-col items-center gap-1 px-4 text-center">
-                                  <span className="text-xl" aria-hidden="true">📷</span>
-                                  <span className="text-[11px] font-semibold text-white/90 drop-shadow-sm">
-                                    No cover yet — add products or a cover image
-                                  </span>
-                                </div>
-                              )}
-                            </>
-                          )}
-
-                          {/* Menu host — Top Right */}
-                          <div
-                            className={`collection-menu-host absolute right-3 top-3 z-40 transition-opacity ${
-                              isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
-                            }`}
-                          >
+                      <article key={collection.id} className="relative min-w-0 rounded-xl border border-gray-200/70 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900/70">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <h4 className="truncate text-sm font-bold text-theme">{collection.name}</h4>
+                            <p className="text-xs text-theme-secondary">{collection.itemCount ?? 0} items</p>
+                          </div>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            status === 'DRAFT' ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
+                            : isArchived ? 'surface-control text-theme-secondary'
+                            : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
+                          }`}>{status}</span>
+                          <div className="collection-menu-host relative shrink-0">
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                dropdownManager.setOpenId(isMenuOpen ? null : collectionMenuId);
-                              }}
-                              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 dark:bg-black/30 backdrop-blur-md border border-white/20 dark:border-white/10 text-white transition hover:bg-white/30 dark:hover:bg-black/50"
-                              aria-label="Collection actions"
+                              onClick={() => dropdownManager.setOpenId(isMenuOpen ? null : collectionMenuId)}
+                              aria-label={`Collection actions for ${collection.name}`}
+                              aria-expanded={isMenuOpen}
+                              className="flex h-10 w-10 items-center justify-center rounded-lg surface-control surface-interactive-hover focus-visible:outline focus-visible:outline-2"
                             >
-                              <span className="text-base font-bold pb-1">...</span>
+                              <span aria-hidden="true">•••</span>
                             </button>
                             {isMenuOpen && (
-                              <div
-                                className="absolute right-0 mt-2 w-44 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-900"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    dropdownManager.setOpenId(null);
-                                    void handleOpenCollectionGallery(collection);
-                                  }}
-                                  className="w-full px-3 py-2 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/10"
-                                >
-                                  Gallery
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    dropdownManager.setOpenId(null);
-                                    void handleDuplicateCollection(collection);
-                                  }}
-                                  className="w-full px-3 py-2 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/10"
-                                >
-                                  Duplicate
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    dropdownManager.setOpenId(null);
-                                    openCollectionEditor(collection);
-                                  }}
-                                  className="w-full px-3 py-2 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/10"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    dropdownManager.setOpenId(null);
-                                    setCollectionConfirm({
-                                      mode: isArchived ? 'unarchive' : 'archive',
-                                      collection,
-                                    });
-                                  }}
-                                  className="w-full px-3 py-2 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/10"
-                                >
-                                  {isArchived ? 'Unarchive' : 'Archive'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    dropdownManager.setOpenId(null);
-                                    setCollectionConfirm({ mode: 'delete', collection });
-                                  }}
-                                  className="w-full px-3 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10"
-                                >
-                                  Delete
-                                </button>
+                              <div className="absolute right-0 top-full z-40 mt-1 w-44 rounded-lg border border-gray-200 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-900">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            dropdownManager.setOpenId(null);
+                            void handleOpenCollectionGallery(collection);
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/10"
+                        >
+                          Gallery
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            dropdownManager.setOpenId(null);
+                            void handleDuplicateCollection(collection);
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/10"
+                        >
+                          Duplicate
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            dropdownManager.setOpenId(null);
+                            setCollectionConfirm({
+                              mode: isArchived ? 'unarchive' : 'archive',
+                              collection,
+                            });
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/10"
+                        >
+                          {isArchived ? 'Unarchive' : 'Archive'}
+                        </button>
                               </div>
                             )}
                           </div>
-
-                          {/* Frosted Glass Text Component - Bottom Overlay */}
-                          <div className="absolute bottom-0 left-0 right-0 z-30 space-y-2 p-4 bg-white/60 dark:bg-black/60 backdrop-blur-md border-t border-white/20 dark:border-white/10 transition-transform duration-300">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="break-words text-sm font-bold text-gray-900 dark:text-white drop-shadow-sm">
-                                  {collection.name}
-                                </p>
-                                <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mt-0.5">
-                                  {collection.itemCount ?? 0} items
-                                </p>
-                              </div>
-                              <span
-                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm backdrop-blur-md ${
-                                  status === 'ARCHIVED'
-                                    ? 'bg-gray-500/20 text-gray-800 border-gray-400/30 dark:bg-white/20 dark:text-gray-200 dark:border-white/20'
-                                    : status === 'DRAFT'
-                                      ? 'bg-amber-400/20 text-amber-900 border-amber-400/30 dark:bg-amber-500/30 dark:text-amber-200 dark:border-amber-400/20'
-                                      : 'bg-emerald-400/20 text-emerald-900 border-emerald-400/30 dark:bg-emerald-500/30 dark:text-emerald-200 dark:border-emerald-400/20'
-                                }`}
-                              >
-                                {status}
-                              </span>
-                            </div>
-
-                            <p className="break-words text-xs font-medium text-gray-800 dark:text-gray-200 leading-relaxed">
-                              {collection.description?.trim() || 'No description yet.'}
-                            </p>
-                          </div>
                         </div>
-                        {status === 'DRAFT' && (
-                          <div className="border-t border-theme px-3 py-2">
-                            {renderDraftActions(collection)}
-                          </div>
-                        )}
+                        <button type="button"
+                          aria-label={`${status === 'DRAFT' ? 'Open draft' : 'View collection'} ${collection.name}`}
+                          className="mt-2 block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
+                          onClick={() => handleOpenCollectionView(collection)}>
+                          <StudioCollectionMedia images={previewSources} layout="strip" label={`${collection.name} thumbnails`} />
+                        </button>
+                        <div className="mt-1 flex min-w-0 items-center justify-between gap-2">
+                          <p className="truncate text-xs text-theme-secondary">{collection.description?.trim() || 'No description yet.'}</p>
+                          <div className="shrink-0">{renderDirectCollectionActions(collection)}</div>
+                        </div>
                       </article>
                     );
                   })}
@@ -3337,7 +3212,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         >
                           📝 {draft.title?.trim() || 'Untitled Draft'}
                         </button>
-                        {renderDraftActions({ id: String(draft.id), name: draft.title?.trim() || 'Untitled Draft', status: 'DRAFT' })}
+                        {renderDirectCollectionActions({ id: String(draft.id), name: draft.title?.trim() || 'Untitled Draft', status: 'DRAFT' })}
                       </div>
                   ))}
                 </div>
