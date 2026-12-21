@@ -376,6 +376,8 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const activeSaved = proofViewer?.saved ? detail?.proofs.find((proof) => proof.id === proofViewer.key) : undefined;
   const [draftPreview, setDraftPreview] = useState('');
   const selectedProofFile = activeDraft?.file;
+  const canReplaceSaved = detail?.status === 'VISIT_COMPLETED' && detail.proofEvidence?.supportsReplacement === true;
+  const replacementConflict = activeDraft?.replaces && detail?.proofs.find((proof) => proof.id === activeDraft.replaces)?.fileKey !== activeDraft.expectedFileKey;
   const savedProofKey = activeSaved?.fileKey;
   const [savedPreview, setSavedPreview] = useState<{ key: string; url?: string; error?: string }>();
   const [previewRetry, setPreviewRetry] = useState(0);
@@ -903,6 +905,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       <span aria-hidden="true" className="text-lg">📎</span>
                       <p className="text-xs font-medium text-slate-600 dark:text-slate-300">JPG, PNG, WebP or PDF · Up to 10 MB each</p>
                     </div>
+                    {Object.keys(proofSlots).length > 0 ? <button type="button" className={BTN_QUIET} disabled={busy} onClick={() => { setProofSlots({}); setProofNotice(''); }}>Reset drafts</button> : null}
                     <label className={`${BTN_QUIET} relative cursor-pointer focus-within:outline focus-within:outline-2`}>
                       Add files
                       <input className="sr-only" type="file" aria-label="Add evidence files" accept={PROOF_FILE_ACCEPT} multiple disabled={busy || Object.keys(proofSlots).length >= PROOF_KIND_OPTIONS.length * 3}
@@ -943,7 +946,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                   </ul>
                   {proofViewer && (activeDraft || activeSaved) ? (
                     <dialog ref={proofDialog} aria-labelledby="visit-proof-title" className="w-[min(92vw,440px)] rounded-2xl bg-white p-4 text-slate-900 shadow-xl backdrop:bg-black/45 dark:bg-slate-900 dark:text-white"
-                      onCancel={(event) => { event.preventDefault(); if (!busy) setProofViewer(null); }}>
+                      onCancel={(event) => { event.preventDefault(); if (!busy) { setProofViewer(null); setProofNotice(''); } }}>
                       <div className="flex items-start justify-between gap-3">
                         <h4 id="visit-proof-title" className="min-w-0 break-words text-sm font-semibold">{activeDraft?.file.name ?? (activeSaved?.fileName || activeSaved?.caption || 'Saved evidence')}</h4>
                         <button type="button" aria-label="Close evidence viewer" className="min-h-9 min-w-9 rounded-lg text-lg" disabled={busy} onClick={() => { setProofViewer(null); setProofNotice(''); }}>×</button>
@@ -970,24 +973,27 @@ const AdminVerificationVisitsPage: React.FC = () => {
                               setProofSlots((previous) => previous[key] ? { ...previous, [key]: { ...previous[key], caption } } : previous);
                             }} />
                           </details>
-                          {proofNotice || activeDraft.error ? <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{proofNotice || activeDraft.error}</p> : null}
+                          {proofNotice || activeDraft.error || replacementConflict ? <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{replacementConflict ? 'The saved file changed. Delete this draft and reopen the saved slot before replacing it.' : proofNotice || activeDraft.error}</p> : null}
                           <div className="flex flex-wrap gap-2">
                             <label className={`${BTN_QUIET} relative cursor-pointer focus-within:outline focus-within:outline-2`}>Replace file
                               <input type="file" aria-label="Replace draft file" className="sr-only" accept={PROOF_FILE_ACCEPT} disabled={busy}
                                 onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? []), proofViewer.key); event.currentTarget.value = ''; }} />
                             </label>
                             <button type="button" className={BTN_NO} disabled={busy} onClick={() => removeDraftProof(proofViewer.key)}>Delete draft</button>
-                            <button type="button" className={BTN_PRIMARY} disabled={busy || !activeDraft.kind} onClick={() => {
+                            <button type="button" className={BTN_PRIMARY} disabled={busy || !activeDraft.kind || Boolean(activeDraft.replaces && !canReplaceSaved) || Boolean(replacementConflict)} onClick={() => {
                               const key = proofViewer.key;
                               const slot = activeDraft;
                               const kind = slot.kind;
-                              if (!kind) return;
+                              if (!kind || (slot.replaces && (!canReplaceSaved || replacementConflict))) return;
                               const visitId = detail.id;
                               void run(async () => {
                                 try {
                                   const fileKey = slot.uploadedKey ?? (await physicalVerificationApi.uploadProofFile(visitId, slot.file)).s3Key;
                                   setProofSlots((previous) => previous[key] === slot ? { ...previous, [key]: { ...slot, uploadedKey: fileKey, error: undefined } } : previous);
-                                  await physicalVerificationApi.addProof(visitId, { fileKey, kind, caption: slot.caption.trim() || undefined, replaceProofId: slot.replaces, expectedFileKey: slot.expectedFileKey });
+                                  const updated = await physicalVerificationApi.addProof(visitId, { fileKey, kind, caption: slot.caption.trim() || undefined, replaceProofId: slot.replaces, expectedFileKey: slot.expectedFileKey });
+                                  if (slot.replaces && !updated.proofs.some((proof) => proof.id === slot.replaces && proof.fileKey === fileKey)) {
+                                    throw new Error('The saved slot did not confirm the replacement. The original was not deleted.');
+                                  }
                                   removeDraftProof(key);
                                 } catch (error) {
                                   setProofSlots((previous) => previous[key]?.file === slot.file ? { ...previous, [key]: { ...previous[key], error: errorMessage(error) } } : previous);
@@ -1008,7 +1014,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                             ) : savedPreview?.key === activeSaved.fileKey && savedPreview.error ? (
                               <button type="button" className={BTN_QUIET} onClick={() => setPreviewRetry((version) => version + 1)}>Retry preview</button>
                             ) : <span role="status" className="text-xs">Loading preview…</span>}
-                            {detail.status === 'VISIT_COMPLETED' ? (
+                            {canReplaceSaved ? (
                               <label className={`${BTN_QUIET} relative cursor-pointer focus-within:outline focus-within:outline-2`}>Replace file
                                 <input type="file" aria-label="Replace saved file" className="sr-only" accept={PROOF_FILE_ACCEPT} disabled={busy}
                                   onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? []), undefined, activeSaved); event.currentTarget.value = ''; }} />
