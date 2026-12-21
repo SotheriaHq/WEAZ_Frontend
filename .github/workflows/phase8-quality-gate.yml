@@ -83,7 +83,7 @@ jobs:
         run: npx vitest run src/features/products/fabricPricingSuggestion.test.ts
 
       - name: Product draft save and retry regression
-        run: npx vitest run --maxWorkers=3 src/lib/__tests__/navigationTrail.test.ts src/hooks/__tests__/useSmartBack.test.tsx src/utils/__tests__/studioReadySignal.test.ts src/components/forms/PhoneNumberField.test.tsx src/components/studio/store/__tests__/StoreFilterDrawer.test.tsx src/components/navigation/__tests__/MobileExitGuard.test.tsx src/query/queryPersistor.test.ts src/components/messaging/pendingAttachments.test.ts src/pages/messages/conversationReceipts.test.ts src/features/products/productPublishJob.test.ts src/features/designs/designPublishRecovery.test.ts src/pages/studio/products/productVariantSize.test.ts src/features/products/collectionCreateRecovery.test.ts
+        run: npx vitest run --maxWorkers=3 src/lib/__tests__/navigationTrail.test.ts src/hooks/__tests__/useSmartBack.test.tsx src/utils/__tests__/studioReadySignal.test.ts src/components/forms/PhoneNumberField.test.tsx src/components/studio/store/__tests__/StoreFilterDrawer.test.tsx src/components/navigation/__tests__/MobileExitGuard.test.tsx src/query/queryPersistor.test.ts src/components/messaging/pendingAttachments.test.ts src/pages/messages/conversationReceipts.test.ts src/features/products/productPublishJob.test.ts src/features/designs/designPublishRecovery.test.ts src/pages/studio/products/productVariantSize.test.ts src/pages/studio/products/productPublishValidation.test.ts src/features/products/collectionCreateRecovery.test.ts
 
       - name: H I J private cache regressions
         run: npx vitest run --maxWorkers=3 src/auth/sessionCleanup.test.ts src/api/DesignApi.cache.test.ts src/__tests__/dashboard/OrderManagement.test.tsx
@@ -122,6 +122,9 @@ jobs:
         run: |
           node scripts/test-aru-icon-architecture.cjs
           npx vitest run --maxWorkers=3 src/components/icons/__tests__/aruIcons.test.tsx src/components/brand/__tests__/phase5Badges.test.tsx src/__tests__/aruSecondaryControls.test.tsx
+
+      - name: Studio collection gallery assets
+        run: npx vitest run src/components/studio/store/collectionGalleryImages.test.ts
 
       - name: Studio collection editorial media
         run: npx vitest run src/components/studio/store/StudioCollectionMedia.test.tsx

@@ -38,6 +38,7 @@ import {
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { StudioCollectionMedia } from '@/components/studio/store/StudioCollectionMedia';
+import { buildCollectionGalleryImages, type CollectionGalleryImage } from '@/components/studio/store/collectionGalleryImages';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { Select } from '@/components/ui/Select';
 import InlineProductDetail from '@/components/catalog/InlineProductDetail';
@@ -191,7 +192,7 @@ interface BackendProduct {
   canBagWhenOutOfStock?: boolean;
   thumbnail?: string | null;
   images?: string[];
-  media?: Array<{ id: string; url: string; type: string; isPrimary?: boolean }>;
+  media?: Array<{ id: string; url: string; type: string; isPrimary?: boolean; fileUploadId?: string | null; sourceUrl?: string | null }>;
   mediaIds?: string[];
   collectionId?: string;
   collection?: { id: string; title: string };
@@ -226,15 +227,6 @@ interface CollectionOption {
   itemCount?: number;
   updatedAt?: string;
   createdAt?: string;
-}
-
-interface CollectionGalleryImage {
-  id: string;
-  src: string | null;
-  fileId: string | null;
-  alt: string;
-  productName?: string;
-  productId?: string;
 }
 
 interface StoreProductsPanelProps {
@@ -1917,47 +1909,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
   };
 
-  const mapProductToGalleryImages = (product: BackendProduct): CollectionGalleryImage[] => {
-    const seen = new Set<string>();
-    const images: CollectionGalleryImage[] = [];
-
-    const pushCandidate = (src: string | null | undefined, fileId: string | null | undefined) => {
-      const normalizedSrc = typeof src === 'string' && src.trim().length > 0 ? src.trim() : null;
-      const normalizedFileId =
-        typeof fileId === 'string' && fileId.trim().length > 0 ? fileId.trim() : null;
-      if (!normalizedSrc && !normalizedFileId) return;
-
-      const key = `${normalizedSrc ?? ''}|${normalizedFileId ?? ''}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-
-      images.push({
-        id: `${product.id}-${images.length}`,
-        src: normalizedSrc,
-        fileId: normalizedFileId,
-        alt: `${product.name || 'Collection image'} image ${images.length + 1}`,
-        productId: product.id,
-        productName: product.name,
-      });
-    };
-
-    const thumbnailSource = toRenderableMediaSource(product.thumbnail ?? null);
-    pushCandidate(thumbnailSource.src, thumbnailSource.fileId);
-
-    (product.images ?? []).forEach((imageUrl) => {
-      const imageSource = toRenderableMediaSource(imageUrl);
-      pushCandidate(imageSource.src, imageSource.fileId);
-    });
-
-    (product.media ?? []).forEach((media) => {
-      const mediaType = String(media.type || '').toLowerCase();
-      if (mediaType.includes('video')) return;
-      pushCandidate(media.url, media.id);
-    });
-
-    return images;
-  };
-
   const handleOpenCollectionGallery = async (collection: CollectionOption) => {
     if (!user?.id) return;
 
@@ -2006,28 +1957,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         currentPage += 1;
       }
 
-      const flattenedImages = allProducts.flatMap((product) => mapProductToGalleryImages(product));
-      const dedupedImages: CollectionGalleryImage[] = [];
-      const imageKeys = new Set<string>();
-
-      flattenedImages.forEach((image) => {
-        const key = `${image.src ?? ''}|${image.fileId ?? ''}`;
-        if (imageKeys.has(key)) return;
-        imageKeys.add(key);
-        dedupedImages.push({ ...image, id: `${image.productId ?? 'collection'}-${dedupedImages.length}` });
-      });
-
-      if (dedupedImages.length === 0 && (collection.coverImage || collection.coverFileId)) {
-        dedupedImages.push({
-          id: `${collection.id}-cover`,
-          src: collection.coverImage ?? null,
-          fileId: collection.coverFileId ?? null,
-          alt: `${collection.name} cover image`,
-          productName: collection.name,
-        });
-      }
-
-      setCollectionGalleryImages(dedupedImages);
+      setCollectionGalleryImages(buildCollectionGalleryImages(allProducts, collection));
     } catch (error) {
       const message = (error as any)?.response?.data?.message ?? 'Unable to load collection gallery.';
       toast.error(typeof message === 'string' ? message : 'Unable to load collection gallery.');
