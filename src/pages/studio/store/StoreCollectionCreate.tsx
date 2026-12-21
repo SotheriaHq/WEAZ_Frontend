@@ -1,4 +1,5 @@
 import { collectionProductBlocker, effectiveCollectionEditorStatus } from "@/utils/storeCollectionPublication";
+import { readCollectionProductHandoff, resolveCollectionHandoff, restoreCollectionProductProvenance } from "@/utils/collectionProductProvenance";
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -104,6 +105,8 @@ const COLLECTION_DRAFT_ACTIVE_STORAGE_PREFIX =
 type CollectionDraftSnapshot = {
   sessionId: string;
   workspaceKey: string;
+  productProvenanceVersion?: 1;
+  ownsDraftCleanup?: boolean;
   creationMode: "existing" | "new";
   title: string;
   description: string;
@@ -436,7 +439,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   const [productsError, setProductsError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [creationMode, setCreationMode] = useState<"existing" | "new">(
-    "existing",
+    () => searchParams.get("mode") === "new" ? "new" : "existing",
   );
 
   const [mobileStep, setMobileStep] = useState<"products" | "details">(
@@ -457,9 +460,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   const freshStart = searchParams.get("fresh") === "1";
   const autoRestoredSessionRef = useRef<string | null>(null);
   const preselectProductId = searchParams.get("productId");
+  const returnedCreatedProductId = searchParams.get("createdProductId");
   const prefillCollectionId = searchParams.get("collectionId");
   const returnMode = searchParams.get("mode");
-  const autoCleanupParam = searchParams.get("autoclean");
   const [collectionSessionId, setCollectionSessionId] = useState<string | null>(
     null,
   );
@@ -491,9 +494,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   const submitLockRef = useRef(false);
   const hydratedSelectionMetaRef = useRef<Set<string>>(new Set());
   const ensureSessionPromiseRef = useRef<Promise<string> | null>(null);
-  const autoCleanupSessionRef = useRef(
-    autoCleanupParam === "1" || returnMode === "new" || returnMode === "existing",
-  );
+  const autoCleanupSessionRef = useRef(false);
   const restoredDraftSnapshotRef = useRef(false);
   const { data: cachedCategories = [], loading: loadingCategories } =
     useCachedResource<CategoryOption[]>({
@@ -586,12 +587,6 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   }, [prefillCollectionId]);
 
   useEffect(() => {
-    if (autoCleanupParam === "1" || returnMode === "new" || returnMode === "existing") {
-      autoCleanupSessionRef.current = true;
-    }
-  }, [autoCleanupParam, returnMode]);
-
-  useEffect(() => {
     if (
       freshStart ||
       collectionSessionId ||
@@ -617,10 +612,13 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       if (!parsed || typeof parsed !== "object") return;
       if (!canRestoreCollectionDraft(parsed, workspaceKey, activeSessionId, prefillCollectionId)) return;
 
+      const provenance = restoreCollectionProductProvenance(parsed);
       snapshot = {
         sessionId: activeSessionId,
         workspaceKey,
-        creationMode: parsed.creationMode === "new" ? "new" : "existing",
+        productProvenanceVersion: 1,
+        ownsDraftCleanup: provenance.ownsDraftCleanup,
+        creationMode: returnMode === "new" || (returnMode !== "existing" && provenance.trusted && parsed.creationMode === "new") ? "new" : "existing",
         title: typeof parsed.title === "string" ? parsed.title : "",
         description:
           typeof parsed.description === "string" ? parsed.description : "",
@@ -652,16 +650,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
           typeof parsed.primaryProductId === "string"
             ? parsed.primaryProductId
             : null,
-        sessionDraftProductIds: Array.isArray(parsed.sessionDraftProductIds)
-          ? parsed.sessionDraftProductIds.filter(
-              (id): id is string => typeof id === "string" && id.length > 0,
-            )
-          : [],
-        sessionFlowProductIds: Array.isArray(parsed.sessionFlowProductIds)
-          ? parsed.sessionFlowProductIds.filter(
-              (id): id is string => typeof id === "string" && id.length > 0,
-            )
-          : [],
+        sessionDraftProductIds: provenance.draftIds,
+        sessionFlowProductIds: provenance.createdIds,
         existingLinkedProductIds: Array.isArray(parsed.existingLinkedProductIds)
           ? parsed.existingLinkedProductIds.filter(
               (id): id is string => typeof id === "string" && id.length > 0,
@@ -682,7 +672,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
     restoredDraftSnapshotRef.current = true;
     if (!prefillCollectionId) autoRestoredSessionRef.current = snapshot.sessionId;
-    if (!prefillCollectionId || autoCleanupParam === "1") autoCleanupSessionRef.current = true;
+    if (snapshot.ownsDraftCleanup && returnMode !== "edit") autoCleanupSessionRef.current = true;
 
     setCollectionSessionId(snapshot.sessionId);
     setCreationMode(snapshot.creationMode);
@@ -707,12 +697,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("collectionId", snapshot.sessionId);
     nextParams.set("mode", returnMode === "edit" ? "edit" : snapshot.creationMode);
-    if (autoCleanupSessionRef.current) nextParams.set("autoclean", "1");
+    nextParams.delete("autoclean");
     if (nextParams.toString() !== searchParams.toString()) setSearchParams(nextParams, { replace: true });
 
     if (prefillCollectionId) toast.info("Restored your in-progress collection draft.");
   }, [
-    autoCleanupParam,
     collectionSessionId,
     freshStart,
     prefillCollectionId,
@@ -725,17 +714,14 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   useEffect(() => {
     if (!collectionSessionId) return;
 
-    const expectedMode = creationMode === "new" ? "new" : "existing";
+    const expectedMode = returnMode === "edit" ? "edit" : creationMode === "new" ? "new" : "existing";
     const currentCollectionId = searchParams.get("collectionId");
     const currentMode = searchParams.get("mode");
     const currentAutoclean = searchParams.get("autoclean");
-    const shouldAutoclean = autoCleanupSessionRef.current;
 
     const isCollectionSynced = currentCollectionId === collectionSessionId;
     const isModeSynced = currentMode === expectedMode;
-    const isAutocleanSynced =
-      (shouldAutoclean && currentAutoclean === "1") ||
-      (!shouldAutoclean && !currentAutoclean);
+    const isAutocleanSynced = currentAutoclean === null;
 
     if (isCollectionSynced && isModeSynced && isAutocleanSynced) {
       return;
@@ -744,15 +730,12 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("collectionId", collectionSessionId);
     nextParams.set("mode", expectedMode);
-    if (shouldAutoclean) {
-      nextParams.set("autoclean", "1");
-    } else {
-      nextParams.delete("autoclean");
-    }
+    nextParams.delete("autoclean");
     setSearchParams(nextParams, { replace: true });
   }, [
     collectionSessionId,
     creationMode,
+    returnMode,
     searchParams,
     setSearchParams,
   ]);
@@ -848,13 +831,6 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         .map((link: any) => normalizeLinkedProduct(link?.product))
         .filter(Boolean) as StoreProduct[];
       setExistingLinkedProductIds(linkedIds);
-      const shouldTreatLinkedAsFlowProducts =
-        autoCleanupSessionRef.current || returnMode === "new";
-      const draftIds = linkedProducts
-        .filter((product) => product.isActive === false)
-        .map((product) => String(product.id || ""))
-        .filter(Boolean);
-
       if (linkedProducts.length > 0) {
         setProducts((prev) => {
           const merged = new Map(prev.map((product) => [product.id, product]));
@@ -903,30 +879,12 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         setSelectedProductIds((prev) =>
           appendCollectionProductIds(prev, linkedIds, MAX_PRODUCTS),
         );
-        if (shouldTreatLinkedAsFlowProducts) {
-          setSessionFlowProductIds((prev) =>
-            Array.from(new Set([...prev, ...linkedIds])),
-          );
-          setCreationMode("new");
-        }
         const nextPrimaryId =
           primaryLink?.product?.id || primaryLink?.productId || null;
         if (nextPrimaryId) {
           setPrimaryProductId((prev) => prev ?? String(nextPrimaryId));
         }
       }
-      if (draftIds.length > 0) {
-        setSessionDraftProductIds((prev) =>
-          Array.from(new Set([...prev, ...draftIds])),
-        );
-        setSessionFlowProductIds((prev) =>
-          Array.from(new Set([...prev, ...draftIds])),
-        );
-        if (shouldTreatLinkedAsFlowProducts) {
-          setCreationMode("new");
-        }
-      }
-
       if (!preselectProductId && !restoredDraftSnapshotRef.current) {
         setTitle(typeof detail.title === "string" ? detail.title : "");
         setDescription(
@@ -1048,11 +1006,16 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   useEffect(() => {
     if (!preselectProductId) return;
     void loadProducts({ forceRefresh: true });
-    setSessionFlowProductIds((prev) =>
-      prev.includes(preselectProductId) ? prev : [...prev, preselectProductId],
-    );
+    const handoff = resolveCollectionHandoff(preselectProductId, returnedCreatedProductId, readCollectionProductHandoff(collectionSessionId, preselectProductId));
+    const { createdId, draftId } = handoff;
+    if (createdId) {
+      setSessionFlowProductIds((prev) => Array.from(new Set([...prev, createdId])));
+      setCreationMode("new");
+    }
+    if (draftId) {
+      setSessionDraftProductIds((prev) => Array.from(new Set([...prev, draftId])));
+    }
     setSelectedProductIds((prev) => appendCollectionProductIds(prev, [preselectProductId], MAX_PRODUCTS));
-    setCreationMode("new");
 
     if (collectionSessionId) {
       addProductsToCollection(collectionSessionId, [preselectProductId]).catch(
@@ -1065,7 +1028,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         },
       );
     }
-  }, [preselectProductId, loadProducts, collectionSessionId]);
+  }, [preselectProductId, returnedCreatedProductId, loadProducts, collectionSessionId]);
 
   useEffect(() => {
     if (returnMode === "new") {
@@ -1079,6 +1042,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const snapshot: CollectionDraftSnapshot = {
       sessionId,
       workspaceKey,
+      productProvenanceVersion: 1,
+      ownsDraftCleanup: autoCleanupSessionRef.current,
       creationMode,
       title,
       description,
@@ -1796,10 +1761,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     try {
       const sessionId = await ensureCollectionSession();
       persistCollectionDraft(sessionId);
-      const mode = creationMode === "new" ? "new" : "existing";
-      const returnPath = `/studio/store/collections/new?collectionId=${sessionId}&mode=${mode}${
-        autoCleanupSessionRef.current ? "&autoclean=1" : ""
-      }`;
+      const mode = returnMode === "edit" ? "edit" : creationMode === "new" ? "new" : "existing";
+      const returnPath = `/studio/store/collections/new?collectionId=${sessionId}&mode=${mode}`;
       const basePath = productId
         ? `/studio/store/products/${productId}/edit`
         : "/studio/store/products/new";
@@ -2204,7 +2167,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
     const actionButtonBase =
       "inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
-    const linkedContext = showLinkedBadge ? "Already in collection" : showSessionBadge ? "New product" : null;
+    const linkedContext = showSessionBadge && isSession ? "New product" : showLinkedBadge ? "Already in collection" : null;
 
     return (
       <article

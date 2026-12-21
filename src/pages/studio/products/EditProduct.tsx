@@ -79,6 +79,7 @@ import {
   getStorePolicies,
   type CollectionPriceImpact,
 } from "@/api/StoreApi";
+import { recordCollectionProductHandoff } from '@/utils/collectionProductProvenance';
 import { isProductStockConflict } from '@/features/products/productStockConflict';
 import { emitProductStudioSync } from "@/utils/productStudioEvents";
 import { toInternalPath } from "@/utils/internalPath";
@@ -2109,7 +2110,9 @@ const EditProduct: React.FC = () => {
           toast.success(successMessage);
           if (returnTo && returnContext === "collection") {
             const joiner = returnTo.includes("?") ? "&" : "?";
-            navigate(`${returnTo}${joiner}productId=${created.id}`);
+            const createdId = encodeURIComponent(created.id);
+            if (collectionContextId) recordCollectionProductHandoff(collectionContextId, created.id, effectiveDraft);
+            navigate(`${returnTo}${joiner}productId=${createdId}&createdProductId=${createdId}`);
             return;
           }
         }
