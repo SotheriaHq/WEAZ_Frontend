@@ -125,3 +125,6 @@ jobs:
 
       - name: Studio collection gallery assets
         run: npx vitest run src/components/studio/store/collectionGalleryImages.test.ts
+
+      - name: Studio collection editorial media
+        run: npx vitest run src/components/studio/store/StudioCollectionMedia.test.tsx
