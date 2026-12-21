@@ -14,6 +14,9 @@ const extractData = <T>(res: AxiosResponse): T => {
 
 
 export interface Product {
+  publicationStatus?: string | null;
+  deletedAt?: string | null;
+  archivedAt?: string | null;
   id: string;
   collectionId: string;
   brandId: string;

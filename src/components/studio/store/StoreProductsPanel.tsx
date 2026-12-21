@@ -92,7 +92,7 @@ type ProductStatusFilter =
   | 'archived'
   | 'deleted';
 type ProductSortBy = 'newest' | 'price_asc' | 'price_desc' | 'popular';
-type CollectionStatusFilter = 'all' | 'published' | 'draft' | 'archived';
+type CollectionStatusFilter = 'all' | 'published' | 'draft' | 'in_review' | 'archived';
 type CollectionSortBy = 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'items_desc';
 
 const PRODUCT_STATUS_OPTIONS: Array<{
@@ -144,6 +144,7 @@ const COLLECTION_STATUS_FILTER_VALUES = new Set<CollectionStatusFilter>([
   'all',
   'published',
   'draft',
+  'in_review',
   'archived',
 ]);
 const STOCK_FILTER_OPTIONS = [
@@ -157,6 +158,7 @@ const COLLECTION_STATUS_OPTIONS = [
   { value: 'all', label: 'All statuses' },
   { value: 'published', label: 'Published' },
   { value: 'draft', label: 'Draft' },
+  { value: 'in_review', label: 'In Review' },
   { value: 'archived', label: 'Archived' },
 ];
 const COLLECTION_SORT_OPTIONS = [
@@ -211,6 +213,9 @@ interface ProductsResponse {
 }
 
 interface CollectionOption {
+  storedStatus?: string | null;
+  hasUnpublishedProducts?: boolean;
+  publicationBlockedReason?: string | null;
   id: string;
   name: string;
   description?: string;
@@ -769,6 +774,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         const status = String(collection.status || '').toUpperCase();
         if (collectionStatusFilter === 'published') return status === 'PUBLISHED';
         if (collectionStatusFilter === 'draft') return status === 'DRAFT';
+        if (collectionStatusFilter === 'in_review') return status === 'IN_REVIEW';
         if (collectionStatusFilter === 'archived') return status === 'ARCHIVED';
         return true;
       });
@@ -948,6 +954,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             name: String(c.title || c.name || 'Untitled collection'),
             description: typeof c.description === 'string' ? c.description : '',
             status: c.status,
+            storedStatus: c.storedStatus,
+            hasUnpublishedProducts: c.hasUnpublishedProducts,
+            publicationBlockedReason: c.publicationBlockedReason,
             deletedAt: c.deletedAt ?? null,
             deleteExpiresAt: c.deleteExpiresAt ?? null,
             isAvailableInStore: c.isAvailableInStore,
@@ -1703,8 +1712,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   };
 
   const handleOpenCollectionView = (collection: CollectionOption) => {
-    const destination = studioCollectionCardUrl(collection.id, collection.status, location.search);
-    if (collection.status === 'DRAFT') {
+    const navigationStatus = collection.storedStatus ?? collection.status;
+    const destination = studioCollectionCardUrl(collection.id, navigationStatus, location.search);
+    if (navigationStatus === 'DRAFT') {
       navigate(destination);
       return;
     }
@@ -2618,6 +2628,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                   {pagedManagedCollections.map((collection) => {
                     const status = String(collection.status || 'PUBLISHED').toUpperCase();
                     const isArchived = status === 'ARCHIVED';
+                    const isDraft = (collection.storedStatus ?? status) === 'DRAFT';
                     const previewSources =
                       previewSourcesByCollectionId.get(collection.id) ??
                       getCollectionPreviewSources(collection);
@@ -2646,7 +2657,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         className="group overflow-hidden rounded-xl border border-gray-200 shadow-sm transition-all hover:shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-zinc-900/70"
                       >
                         <div className="relative h-64 w-full bg-gray-100 dark:bg-white/5">
-                          <button type="button" aria-label={`${status === 'DRAFT' ? 'Open draft' : 'View collection'} ${collection.name}`}
+                          <button type="button" aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
                             onClick={() => handleOpenCollectionView(collection)}
                             className="absolute inset-0 z-[35] rounded-t-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500" />
                           {/* Opacity-based crossfade stack — fills entire card */}
@@ -2810,21 +2821,21 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                                 className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm backdrop-blur-md ${
                                   status === 'ARCHIVED'
                                     ? 'bg-gray-500/20 text-gray-800 border-gray-400/30 dark:bg-white/20 dark:text-gray-200 dark:border-white/20'
-                                    : status === 'DRAFT'
+                                    : status === 'DRAFT' || status === 'IN_REVIEW'
                                       ? 'bg-amber-400/20 text-amber-900 border-amber-400/30 dark:bg-amber-500/30 dark:text-amber-200 dark:border-amber-400/20'
                                       : 'bg-emerald-400/20 text-emerald-900 border-emerald-400/30 dark:bg-emerald-500/30 dark:text-emerald-200 dark:border-emerald-400/20'
                                 }`}
                               >
-                                {status}
+                                {status === 'IN_REVIEW' ? 'In Review' : status}
                               </span>
                             </div>
 
                             <p className="break-words text-xs font-medium text-gray-800 dark:text-gray-200 leading-relaxed">
-                              {collection.description?.trim() || 'No description yet.'}
+                              {collection.hasUnpublishedProducts ? collection.publicationBlockedReason || 'Some linked products are not published.' : collection.description?.trim() || 'No description yet.'}
                             </p>
                           </div>
                         </div>
-                        {status === 'DRAFT' && (
+                        {isDraft && (
                           <div className="border-t border-theme px-3 py-2">
                             {renderDraftActions(collection)}
                           </div>
