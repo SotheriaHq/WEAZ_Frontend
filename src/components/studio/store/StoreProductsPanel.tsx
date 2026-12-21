@@ -223,6 +223,9 @@ interface CollectionOption {
   coverFileId?: string;
   previewImages?: Array<{ url?: string | null; fileId?: string | null }>;
   itemCount?: number;
+  linkedProductCount?: number;
+  catalogEligibleProductCount?: number;
+  visibility?: CollectionDto['visibility'];
   updatedAt?: string;
   createdAt?: string;
 }
@@ -958,6 +961,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               ? ((c as any).previewImages as Array<{ url?: string | null; fileId?: string | null }>)
               : undefined,
             itemCount: typeof c.itemCount === 'number' ? c.itemCount : c.postsCount,
+            linkedProductCount: c.linkedProductCount,
+            catalogEligibleProductCount: c.catalogEligibleProductCount,
+            visibility: c.visibility,
             updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : undefined,
             createdAt: typeof c.createdAt === 'string' ? c.createdAt : undefined,
           }));
@@ -2244,7 +2250,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           {collection.name}
                         </p>
                         <p className="mt-0.5 hidden text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:block sm:text-xs">
-                          {collection.itemCount ?? 0} items
+                          {collection.linkedProductCount === undefined
+                                    ? `${collection.itemCount ?? 0} items`
+                                    : `${collection.linkedProductCount} linked${collection.catalogEligibleProductCount === undefined ? '' : ` · ${collection.catalogEligibleProductCount} catalog-ready`}`}
+                                  {collection.visibility === 'PRIVATE' ? ' · Private' : ''}
                         </p>
                       </div>
                     </button>
@@ -2803,7 +2812,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                                   {collection.name}
                                 </p>
                                 <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mt-0.5">
-                                  {collection.itemCount ?? 0} items
+                                  {collection.linkedProductCount === undefined
+                                    ? `${collection.itemCount ?? 0} items`
+                                    : `${collection.linkedProductCount} linked${collection.catalogEligibleProductCount === undefined ? '' : ` · ${collection.catalogEligibleProductCount} catalog-ready`}`}
+                                  {collection.visibility === 'PRIVATE' ? ' · Private' : ''}
                                 </p>
                               </div>
                               <span
