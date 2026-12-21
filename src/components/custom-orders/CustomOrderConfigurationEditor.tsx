@@ -187,7 +187,7 @@ const FIELD_ERRORS_BY_FORM_KEY: Partial<
   baseProductionCharge: ['baseProductionCharge'],
   fabricCostPerYard: ['fabricCostPerYard'],
   productionLeadDays: ['productionLeadDays', 'rushProductionLeadDays'],
-  deliveryMinDays: ['deliveryMinDays'],
+  deliveryMinDays: ['deliveryMinDays', 'deliveryMaxDays'],
   deliveryMaxDays: ['deliveryMaxDays'],
   revisionPolicy: ['revisionPolicy'],
   returnPolicy: ['returnPolicy'],
@@ -489,10 +489,25 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   const productionLeadCapMessage = productionLeadCap
     ? `Production timeline cannot exceed your store's custom-order lead time${defaultProductionLeadLabel ? ` of ${defaultProductionLeadLabel}` : ''}. Use ${productionLeadCap} ${productionLeadCap === 1 ? 'day' : 'days'} or fewer.`
     : null;
-  const productionLeadCapError =
-    productionLeadCap && form.productionLeadDays.trim() && Number(form.productionLeadDays) > productionLeadCap
-      ? productionLeadCapMessage
-      : null;
+  const { productionLeadDays, deliveryMinDays, deliveryMaxDays } = form;
+  const timingErrors = useMemo(() => {
+    const errors: FieldErrors = {};
+    const validDay = (value: string) =>
+      Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 7;
+    if (productionLeadDays.trim()) {
+      if (!validDay(productionLeadDays)) errors.productionLeadDays = 'Production lead days must be between 1 and 7.';
+      else if (productionLeadCap && Number(productionLeadDays) > productionLeadCap && productionLeadCapMessage)
+        errors.productionLeadDays = productionLeadCapMessage;
+    }
+    if (deliveryMinDays.trim() && !validDay(deliveryMinDays))
+      errors.deliveryMinDays = 'Delivery days must be between 1 and 7.';
+    if (deliveryMaxDays.trim() && !validDay(deliveryMaxDays))
+      errors.deliveryMaxDays = 'Delivery days must be between 1 and 7.';
+    if (validDay(deliveryMinDays) && validDay(deliveryMaxDays) && Number(deliveryMinDays) > Number(deliveryMaxDays))
+      errors.deliveryMaxDays = 'Minimum delivery days cannot exceed maximum delivery days.';
+    return errors;
+  }, [productionLeadDays, deliveryMinDays, deliveryMaxDays, productionLeadCap, productionLeadCapMessage]);
+  const timingIssue = timingErrors.productionLeadDays ?? timingErrors.deliveryMinDays ?? timingErrors.deliveryMaxDays;
 
   const measurementFilter = useMemo(
     () => (measurementGender && measurementGender !== 'UNISEX' ? { gender: measurementGender } : undefined),
@@ -1076,7 +1091,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     }
   };
 
-  const missingRequiredFieldLabels = useMemo(() => {
+  const configurationIssueLabels = useMemo(() => {
     const missing = new Set<keyof FieldErrors>();
     if (!form.baseProductionCharge.trim()) missing.add('baseProductionCharge');
     if (!form.fabricCostPerYard.trim()) missing.add('fabricCostPerYard');
@@ -1094,12 +1109,12 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     }
     return FIELD_ERROR_FOCUS_ORDER.filter((key) => missing.has(key)).map(
       (key) => CONFIGURATION_FIELD_LABELS[key],
-    );
-  }, [form, showFabricRules]);
+    ).concat(Object.values(timingErrors).filter((message): message is string => Boolean(message)));
+  }, [form, showFabricRules, timingErrors]);
 
   useEffect(() => {
-    onCompletenessChange?.(missingRequiredFieldLabels);
-  }, [missingRequiredFieldLabels, onCompletenessChange]);
+    onCompletenessChange?.(configurationIssueLabels);
+  }, [configurationIssueLabels, onCompletenessChange]);
 
   const buildConfigurationDraft = useCallback((buildOptions?: { silent?: boolean }) => {
     const silent = buildOptions?.silent === true;
@@ -1246,47 +1261,10 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       return failDraftValidation(REQUIRED_FIELDS_SUMMARY, missingFieldErrors);
     }
 
+    if (timingIssue) {
+      return failDraftValidation(timingIssue, timingErrors, { showBanner: false });
+    }
     const productionLeadDaysValue = payload.productionLeadDays;
-    if (
-      !Number.isFinite(productionLeadDaysValue) ||
-      !Number.isInteger(productionLeadDaysValue) ||
-      productionLeadDaysValue < 1 ||
-      productionLeadDaysValue > 7
-    ) {
-      return failDraftValidation('Production lead days must be between 1 and 7.', {
-        productionLeadDays: 'Production lead days must be between 1 and 7.',
-      }, { showBanner: false });
-    }
-    if (productionLeadCap && productionLeadDaysValue > productionLeadCap && productionLeadCapMessage) {
-      return failDraftValidation(productionLeadCapMessage, {
-        productionLeadDays: productionLeadCapMessage,
-      }, { showBanner: false });
-    }
-
-    const deliveryMinDaysValue = Number(form.deliveryMinDays);
-    const deliveryMaxDaysValue = Number(form.deliveryMaxDays);
-    const isDeliveryDayValid = (value: number) =>
-      Number.isFinite(value) && Number.isInteger(value) && value >= 1 && value <= 7;
-    if (!isDeliveryDayValid(deliveryMinDaysValue)) {
-      return failDraftValidation('Delivery days must be between 1 and 7.', {
-        deliveryMinDays: 'Delivery days must be between 1 and 7.',
-      }, { showBanner: false });
-    }
-    if (!isDeliveryDayValid(deliveryMaxDaysValue)) {
-      return failDraftValidation('Delivery days must be between 1 and 7.', {
-        deliveryMaxDays: 'Delivery days must be between 1 and 7.',
-      }, { showBanner: false });
-    }
-    if (deliveryMinDaysValue > deliveryMaxDaysValue) {
-      return failDraftValidation(
-        'Minimum delivery days cannot exceed maximum delivery days.',
-        {
-          deliveryMaxDays:
-            'Minimum delivery days cannot exceed maximum delivery days.',
-        },
-        { showBanner: false },
-      );
-    }
 
     if (form.rushEnabled) {
       const rushFeeValue = Number(form.rushFee);
@@ -1352,8 +1330,8 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     focusFirstFieldError,
     measurementPointByKey,
     form,
-    productionLeadCap,
-    productionLeadCapMessage,
+    timingErrors,
+    timingIssue,
     showFabricRules,
     ruleRows,
     sizeExtraRows,
@@ -1480,13 +1458,9 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   const timingGuideId = 'custom-order-timing-guide';
   const describeTimingField = (key: keyof FieldErrors, invalid: boolean) =>
     invalid ? `${timingGuideId} ${getFieldErrorId(key)}` : timingGuideId;
-  const validDayCount = (value: string, cap: number) =>
-    /^\d+$/.test(value.trim()) && Number(value) >= 1 && Number(value) <= cap;
-  const showTimingEstimate =
-    validDayCount(form.productionLeadDays, productionLeadCap ?? 7) &&
-    validDayCount(form.deliveryMinDays, 7) &&
-    validDayCount(form.deliveryMaxDays, 7) &&
-    Number(form.deliveryMinDays) <= Number(form.deliveryMaxDays);
+  const showTimingEstimate = !timingIssue && Boolean(
+    form.productionLeadDays.trim() && form.deliveryMinDays.trim() && form.deliveryMaxDays.trim()
+  );
   const totalMinDays = Number(form.productionLeadDays) + Number(form.deliveryMinDays);
   const totalMaxDays = Number(form.productionLeadDays) + Number(form.deliveryMaxDays);
   const getFieldErrorId = (key: keyof FieldErrors) =>
@@ -1662,15 +1636,15 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             onChange={(event) => updateForm('productionLeadDays', sanitizeIntegerInput(event.target.value))}
             disabled={disabled}
             inputMode="numeric"
-            aria-invalid={Boolean(fieldErrors.productionLeadDays || productionLeadCapError)}
+            aria-invalid={Boolean(fieldErrors.productionLeadDays || timingErrors.productionLeadDays)}
             aria-required="true"
-            aria-describedby={describeTimingField('productionLeadDays', Boolean(fieldErrors.productionLeadDays || productionLeadCapError))}
-            className={`${fieldClassName} ${fieldErrors.productionLeadDays || productionLeadCapError ? 'wiez-field-input-error' : ''}`}
+            aria-describedby={describeTimingField('productionLeadDays', Boolean(fieldErrors.productionLeadDays || timingErrors.productionLeadDays))}
+            className={`${fieldClassName} ${fieldErrors.productionLeadDays || timingErrors.productionLeadDays ? 'wiez-field-input-error' : ''}`}
             placeholder={`e.g. ${Math.min(4, productionLeadCap ?? 7)}`}
           />
-          {fieldErrors.productionLeadDays ? renderFieldError('productionLeadDays') : productionLeadCapError ? (
+          {fieldErrors.productionLeadDays ? renderFieldError('productionLeadDays') : timingErrors.productionLeadDays ? (
             <p id={getFieldErrorId('productionLeadDays')} role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-300">
-              {productionLeadCapError}
+              {timingErrors.productionLeadDays}
             </p>
           ) : null}
         </label>
@@ -1687,13 +1661,17 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             value={form.deliveryMinDays}
             onChange={(event) => updateForm('deliveryMinDays', sanitizeIntegerInput(event.target.value))}
             disabled={disabled}
-            aria-invalid={Boolean(fieldErrors.deliveryMinDays)}
+            aria-invalid={Boolean(timingErrors.deliveryMinDays || fieldErrors.deliveryMinDays)}
             aria-required="true"
-            aria-describedby={describeTimingField('deliveryMinDays', Boolean(fieldErrors.deliveryMinDays))}
-            className={getFieldInputClassName('deliveryMinDays')}
+            aria-describedby={describeTimingField('deliveryMinDays', Boolean(timingErrors.deliveryMinDays || fieldErrors.deliveryMinDays))}
+            className={`${fieldClassName} ${timingErrors.deliveryMinDays || fieldErrors.deliveryMinDays ? 'wiez-field-input-error' : ''}`}
             placeholder="e.g. 2"
           />
-          {renderFieldError('deliveryMinDays')}
+          {timingErrors.deliveryMinDays && !fieldErrors.deliveryMinDays ? (
+            <p id={getFieldErrorId('deliveryMinDays')} role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-300">
+              {timingErrors.deliveryMinDays}
+            </p>
+          ) : renderFieldError('deliveryMinDays')}
         </label>
         <label
           ref={registerFieldErrorRef('deliveryMaxDays')}
@@ -1708,13 +1686,17 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             value={form.deliveryMaxDays}
             onChange={(event) => updateForm('deliveryMaxDays', sanitizeIntegerInput(event.target.value))}
             disabled={disabled}
-            aria-invalid={Boolean(fieldErrors.deliveryMaxDays)}
+            aria-invalid={Boolean(timingErrors.deliveryMaxDays || fieldErrors.deliveryMaxDays)}
             aria-required="true"
-            aria-describedby={describeTimingField('deliveryMaxDays', Boolean(fieldErrors.deliveryMaxDays))}
-            className={getFieldInputClassName('deliveryMaxDays')}
+            aria-describedby={describeTimingField('deliveryMaxDays', Boolean(timingErrors.deliveryMaxDays || fieldErrors.deliveryMaxDays))}
+            className={`${fieldClassName} ${timingErrors.deliveryMaxDays || fieldErrors.deliveryMaxDays ? 'wiez-field-input-error' : ''}`}
             placeholder="e.g. 5"
           />
-          {renderFieldError('deliveryMaxDays')}
+          {timingErrors.deliveryMaxDays && !fieldErrors.deliveryMaxDays ? (
+            <p id={getFieldErrorId('deliveryMaxDays')} role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-300">
+              {timingErrors.deliveryMaxDays}
+            </p>
+          ) : renderFieldError('deliveryMaxDays')}
         </label>
       </div>
 
@@ -1726,7 +1708,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         <p aria-live="polite">
           {showTimingEstimate
             ? `Estimated total from acceptance: ${totalMinDays === totalMaxDays ? totalMinDays : `${totalMinDays}–${totalMaxDays}`} ${totalMaxDays === 1 ? 'day' : 'days'}.`
-            : 'Enter all three values to see the total estimate.'}
+            : timingIssue ? 'Correct the highlighted timing to see the total estimate.' : 'Enter all three values to see the total estimate.'}
         </p>
       </div>
 

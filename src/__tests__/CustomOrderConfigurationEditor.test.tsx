@@ -247,6 +247,40 @@ describe('CustomOrderConfigurationEditor', () => {
     expect(screen.getByText('Estimated total from acceptance: 9–12 days.')).toBeVisible();
   });
 
+  it.each(['PRODUCT', 'DESIGN'] as const)('flags a reversed %s delivery range before submit and clears it when corrected', async (sourceType) => {
+    const user = userEvent.setup();
+    const onCompletenessChange = vi.fn();
+    const editorRef = createRef<CustomOrderConfigurationEditorHandle>();
+    render(
+      <CustomOrderConfigurationEditor
+        ref={editorRef}
+        sourceType={sourceType}
+        measurementKeys={[]}
+        maxProductionLeadDays={5}
+        onCompletenessChange={onCompletenessChange}
+      />,
+    );
+    const lead = await screen.findByRole('textbox', { name: /production lead days/i });
+    const minimum = screen.getByRole('textbox', { name: /min delivery/i });
+    const maximum = screen.getByRole('textbox', { name: /max delivery/i });
+    expect(screen.getByText('Enter all three values to see the total estimate.')).toBeVisible();
+    await user.type(lead, '3');
+    await user.type(minimum, '4');
+    await user.type(maximum, '2');
+    const issue = 'Minimum delivery days cannot exceed maximum delivery days.';
+    expect(maximum).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(issue)).toBeVisible();
+    expect(screen.getByText('Correct the highlighted timing to see the total estimate.')).toBeVisible();
+    expect(onCompletenessChange).toHaveBeenLastCalledWith(expect.arrayContaining([issue]));
+
+    await user.clear(minimum);
+    await user.type(minimum, '2');
+    expect(maximum).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByText(issue)).not.toBeInTheDocument();
+    expect(screen.getByText('Estimated total from acceptance: 5 days.')).toBeVisible();
+    expect(onCompletenessChange.mock.lastCall?.[0]).not.toContain(issue);
+  });
+
   it('keeps timing numbers from a saved draft configuration', async () => {
     const fixture = await createConfiguration();
     getActiveForDesign.mockResolvedValue({ ...fixture, productionLeadDays: 4, deliveryMinDays: 3, deliveryMaxDays: 6 });
