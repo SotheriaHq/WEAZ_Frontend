@@ -944,6 +944,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           visibility: 'all',
           scope: 'store',
           forceRefresh: true,
+          includeStudioCounts: true,
         });
         const mappedCollections: CollectionOption[] = (collectionsRes || [])
           .map((c: CollectionDto) => ({
