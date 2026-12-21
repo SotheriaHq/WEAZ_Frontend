@@ -250,13 +250,13 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
       {(hasPriceData || availabilityInStore) && (
         <div className="rounded-lg px-3 py-2 border border-gray-200 dark:border-white/15 bg-white/70 dark:bg-white/5 backdrop-blur-md shadow-sm flex flex-col gap-1">
           {saleBand ? (
-            <div className="text-xs text-gray-500 dark:text-gray-400 line-through decoration-red-500/50 decoration-2" aria-label="Original price">
+            <div className="text-xs aru-price-former" aria-label="Original price">
               {baseBand}
             </div>
           ) : (
             <div className="text-xs flex items-center gap-1">
               <span className="text-gray-600 dark:text-gray-400">Price:</span>
-              <span className="font-bold text-gray-900 dark:text-white" style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>{baseBand}</span>
+              <span className="font-bold aru-price-current" style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>{baseBand}</span>
             </div>
           )}
           {availabilityInStore && (
@@ -270,7 +270,7 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
         <div className="rounded-lg px-3 py-2 border border-emerald-200/50 dark:border-emerald-500/20 bg-emerald-50/50 dark:bg-emerald-900/10 backdrop-blur-md shadow-sm flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400" aria-label="Sale price">{saleBand}</span>
+              <span className="text-sm font-bold aru-price-current" aria-label="Sale price">{saleBand}</span>
               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                 Sale
               </span>

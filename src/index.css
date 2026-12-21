@@ -3887,3 +3887,7 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   border-radius: 0.25em;
   padding-inline: 0.25em;
 }
+
+.aru-price-on-media.aru-price-former {
+  color: #e4e4e7;
+}
