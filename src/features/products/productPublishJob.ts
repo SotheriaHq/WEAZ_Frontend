@@ -4,7 +4,6 @@ import {
   customOrderConfigurationsApi,
   type CustomOrderConfigurationUpsertInput,
 } from '@/api/CustomOrderApi';
-import { updateStorePolicies } from '@/api/StoreApi';
 import { addClientDiagnostic } from '@/utils/clientDiagnostics';
 import { emitProductStudioSync } from '@/utils/productStudioEvents';
 import { updatePublishTask, removePublishTask } from '@/utils/publishTracker';
@@ -34,7 +33,6 @@ export type ProductPublishJobInput = {
     CustomOrderConfigurationUpsertInput,
     'sourceId'
   > | null;
-  shippingRegionsToPersist?: string[] | null;
   acknowledgeContentPolicy?: boolean;
   publishTaskScope?: { ownerId?: string };
   onComplete?: (result: { productId: string; payload: unknown }) => void;
@@ -204,20 +202,6 @@ async function runProductPublishJobInternal(
       } catch (ackError) {
         addClientDiagnostic('warn', 'product-publish-job', 'Content policy ack failed', {
           error: ackError instanceof Error ? ackError.message : String(ackError),
-        });
-      }
-    }
-    if (input.shippingRegionsToPersist && input.shippingRegionsToPersist.length) {
-      try {
-        await updateStorePolicies({
-          shippingRegions: input.shippingRegionsToPersist,
-        });
-      } catch (policyError) {
-        addClientDiagnostic('warn', 'product-publish-job', 'Shipping policy persist failed', {
-          error:
-            policyError instanceof Error
-              ? policyError.message
-              : String(policyError),
         });
       }
     }
