@@ -101,7 +101,7 @@ export interface PhysicalVerificationSummary {
 
 export interface PhysicalVerificationDetail extends PhysicalVerificationSummary {
   proofs: PhysicalVerificationProof[];
-  proofEvidence?: { required: number; verified: number; requiresReupload: boolean } | null;
+  proofEvidence?: { required: number; verified: number; requiresReupload: boolean; supportsReplacement?: boolean } | null;
   videoCallAllowed: boolean;
 }
 
