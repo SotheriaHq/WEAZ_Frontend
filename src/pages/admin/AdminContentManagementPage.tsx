@@ -1,3 +1,4 @@
+import { canRenderAdminProduct, canRepublishAdminProduct, getAdminProductInventoryLabel } from '@/utils/adminProductInventory';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
@@ -148,7 +149,8 @@ const AdminContentManagementPage: React.FC = () => {
 
       if (tab === 'products') {
         const res = await adminProductsApi.list(params);
-        return parsePage<AdminProduct>(res.data);
+        const page = parsePage<AdminProduct>(res.data);
+        return { ...page, items: page.items.filter(canRenderAdminProduct) };
       }
       if (tab === 'designs') {
         if (designVisibility) params.visibility = designVisibility;
@@ -222,7 +224,7 @@ const AdminContentManagementPage: React.FC = () => {
     product: AdminProduct,
     action: 'UNPUBLISH' | 'REPUBLISH' | 'HARD_DELETE',
   ) => {
-    if (!canModerateProducts) return;
+    if (!canModerateProducts || (action === 'REPUBLISH' && !canRepublishAdminProduct(product))) return;
     const label = action === 'UNPUBLISH' ? 'unpublish' : action === 'REPUBLISH' ? 'republish' : 'hard delete';
     const pastTense = action === 'UNPUBLISH' ? 'unpublished' : action === 'REPUBLISH' ? 'republished' : 'deleted';
 
@@ -496,12 +498,12 @@ const AdminContentManagementPage: React.FC = () => {
                         <td className="px-4 py-3.5">
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                              product.isActive
+                              product.publicationStatus === 'PUBLISHED' && product.isActive
                                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
                                 : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
                             }`}
                           >
-                            {product.isActive ? '🟢 Active' : '🔴 Inactive'}
+                            {getAdminProductInventoryLabel(product)}
                           </span>
                         </td>
                         {canModerateProducts && (
@@ -515,7 +517,7 @@ const AdminContentManagementPage: React.FC = () => {
                                 >
                                   Unpublish
                                 </button>
-                              ) : (
+                              ) : canRepublishAdminProduct(product) ? (
                                 <button
                                   type="button"
                                   onClick={() => handleProductAction(product, 'REPUBLISH')}
@@ -523,7 +525,7 @@ const AdminContentManagementPage: React.FC = () => {
                                 >
                                   Republish
                                 </button>
-                              )}
+                              ) : null}
                               <button
                                 type="button"
                                 onClick={() => handleProductAction(product, 'HARD_DELETE')}
