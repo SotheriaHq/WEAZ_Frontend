@@ -426,7 +426,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           : minimal
             ? 'border-b border-transparent bg-transparent'
             : isScrolled
-              ? 'wiez-nav-surface'
+              ? `wiez-nav-surface${isStudioProfileMenu ? ' wiez-studio-nav-surface' : ''}`
               : 'wiez-nav-surface-top'
       }`}
     >

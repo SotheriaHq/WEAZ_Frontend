@@ -10,8 +10,9 @@ vi.mock('@/api/TagsApi', () => ({
 
 function Fixture({ maxTags = 3 }: { maxTags?: number }) {
   const [selected, setSelected] = useState<string[]>(['linen']);
-  return <HashtagPickerModal open onClose={() => undefined} selected={selected} maxTags={maxTags}
-    onToggle={(tag) => setSelected((previous) => previous.includes(tag) ? previous.filter((v) => v !== tag) : [...previous, tag])} />;
+  const [open, setOpen] = useState(true);
+  return <><button type="button" onClick={() => setOpen(true)}>Open hashtags</button><HashtagPickerModal open={open} onClose={() => setOpen(false)} selected={selected} maxTags={maxTags}
+    onToggle={(tag) => setSelected((previous) => previous.includes(tag) ? previous.filter((v) => v !== tag) : [...previous, tag])} /></>;
 }
 
 describe('hashtag picker chip states', () => {
@@ -35,6 +36,27 @@ describe('hashtag picker chip states', () => {
     expect(screen.getByRole('button', { name: '#linen', pressed: false })).toBe(linen);
     expect(linen).not.toHaveTextContent('✓');
     expect(silk).toBeEnabled();
+  });
+
+  it('keeps the live dialog mounted on selection, then closes and restores scrolling atomically', async () => {
+    const before = document.body.style.overflow;
+    const { unmount } = render(<Fixture />);
+    const option = await screen.findByRole('button', { name: '#denim', pressed: false });
+    const dialog = screen.getByRole('dialog', { name: 'Choose hashtags' });
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(dialog).toHaveClass('h-[min(85svh,36rem)]');
+    fireEvent.click(option);
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Tags (2)' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: 'Open hashtags' }));
+    expect(screen.getByRole('dialog')).not.toBe(dialog);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    unmount();
+    expect(document.body.style.overflow).toBe(before);
   });
 
   it('keeps unselected options disabled at the cap while allowing deselection', async () => {
