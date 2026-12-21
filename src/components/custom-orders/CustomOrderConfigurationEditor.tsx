@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import type { ProductFabricPricingSuggestion } from '@/features/products/fabricPricingSuggestion';
 import { getStoreStatus } from '@/api/StoreApi';
 import { MeasurementPointsApi } from '@/api/MeasurementPointsApi';
 import { useMeasurementPoints } from '@/hooks/useMeasurementPoints';
@@ -37,6 +38,7 @@ interface CustomOrderConfigurationEditorProps {
 }
 
 export interface CustomOrderConfigurationEditorHandle {
+  applyProductFabricPricing: (pricing: ProductFabricPricingSuggestion) => boolean;
   saveConfiguration: (options?: { silentSuccess?: boolean; silent?: boolean }) => Promise<boolean>;
   buildConfigurationDraft: (options?: { silent?: boolean }) => Omit<CustomOrderConfigurationUpsertInput, 'sourceId'> | null;
 }
@@ -448,6 +450,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     parsePolicySelection(createDefaultForm().defectPolicy, DEFECT_POLICY_OPTIONS),
   );
   const [ruleRows, setRuleRows] = useState<RuleFormState[]>(() => createDefaultRules());
+  const seededFallbackYardsRef = useRef<string | null>(null);
   const [averageBaseYards, setAverageBaseYards] = useState('');
   const [sizeExtraRows, setSizeExtraRows] = useState<SizeExtraYardFormState[]>([
     { sizeLabel: 'XL', extraYards: '1.5' },
@@ -565,6 +568,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     let active = true;
 
     const load = async () => {
+      seededFallbackYardsRef.current = null;
       if (!sourceId) {
         if (!active) return;
         setBrandId(null);
@@ -1443,11 +1447,35 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     sourceId,
   ]);
 
+  const applyProductFabricPricing = useCallback((pricing: ProductFabricPricingSuggestion) => {
+    if (sourceType !== 'PRODUCT' || disabled || loading) return false;
+    setHasEditedBaseCharge(true);
+    setForm((current) => ({
+      ...current,
+      baseProductionCharge: pricing.baseProductionCharge,
+      fabricCostPerYard: pricing.materialPerYard,
+    }));
+    setValidationMessage(null);
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next.baseProductionCharge;
+      delete next.fabricCostPerYard;
+      return next;
+    });
+    if (!configuration && !averageBaseYards && ruleRows.length === 1 && ruleRows[0].isFallback &&
+      (ruleRows[0].outputYards === createDefaultRules()[0].outputYards || ruleRows[0].outputYards === seededFallbackYardsRef.current)) {
+      seededFallbackYardsRef.current = pricing.includedYards;
+      setRuleRows((current) => applyFallbackYardOutput(current, pricing.includedYards));
+    }
+    return true;
+  }, [averageBaseYards, configuration, disabled, loading, ruleRows, sourceType]);
+
   useImperativeHandle(ref, () => ({
+    applyProductFabricPricing,
     saveConfiguration: (options?: { silentSuccess?: boolean; silent?: boolean }) =>
       handleSaveConfiguration(options),
     buildConfigurationDraft: (options?: { silent?: boolean }) => buildConfigurationDraft(options),
-  }), [buildConfigurationDraft, handleSaveConfiguration]);
+  }), [applyProductFabricPricing, buildConfigurationDraft, handleSaveConfiguration]);
 
   const timingGuideId = 'custom-order-timing-guide';
   const describeTimingField = (key: keyof FieldErrors, invalid: boolean) =>
