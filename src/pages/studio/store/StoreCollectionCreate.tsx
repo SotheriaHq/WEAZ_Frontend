@@ -698,7 +698,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("collectionId", snapshot.sessionId);
-    nextParams.set("mode", snapshot.creationMode);
+    nextParams.set("mode", returnMode === "edit" ? "edit" : snapshot.creationMode);
     if (autoCleanupSessionRef.current) nextParams.set("autoclean", "1");
     if (nextParams.toString() !== searchParams.toString()) setSearchParams(nextParams, { replace: true });
 
@@ -707,6 +707,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     autoCleanupParam,
     collectionSessionId,
     prefillCollectionId,
+    returnMode,
     searchParams,
     setSearchParams,
     workspaceKey,
@@ -1250,9 +1251,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       return sessionProducts;
     }
     return filteredProducts.filter(
-      (p) => p.isActive !== false && !sessionFlowProductIds.includes(p.id),
+      (p) => (p.isActive !== false || (existingCollectionStatus === "DRAFT" && existingLinkedProductIds.includes(p.id))) && !sessionFlowProductIds.includes(p.id),
     );
-  }, [creationMode, filteredProducts, sessionFlowProductIds, sessionProducts]);
+  }, [creationMode, existingCollectionStatus, existingLinkedProductIds, filteredProducts, sessionFlowProductIds, sessionProducts]);
 
   const displayedProducts = useMemo(() => {
     const linkedSet = new Set(existingLinkedProductIds);
@@ -1917,7 +1918,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       const orphanedDraftIds = sessionDraftProductIds.filter(
         (id) => !selectedSet.has(id),
       );
-      if (orphanedDraftIds.length > 0) {
+      if (autoCleanupSessionRef.current && returnMode !== 'edit' && orphanedDraftIds.length > 0) {
         await Promise.allSettled(
           orphanedDraftIds.map((id) => productApi.deleteProduct(id)),
         );
