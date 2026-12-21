@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import panel from '@/components/studio/store/StoreProductsPanel.tsx?raw';
+import builder from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
+import back from '@/components/studio/store/StudioCollectionBack.tsx?raw';
+import { planCollectionMembership, studioCollectionCardUrl } from './studioCollectionLifecycle';
+
+describe('Studio collection lifecycle', () => {
+  it('opens a saved draft in the full editor and a published collection in its owner view', () => {
+    expect(studioCollectionCardUrl('draft id', 'DRAFT', '?view=collections'))
+      .toBe('/studio/store/collections/new?collectionId=draft%20id&mode=edit');
+    const live = new URL(studioCollectionCardUrl('live', 'PUBLISHED', '?view=products&sort=oldest'), 'https://example.test');
+    expect(live.pathname).toBe('/studio/store');
+    expect(live.searchParams.get('view')).toBe('collections');
+    expect(live.searchParams.get('collectionId')).toBe('live');
+    expect(live.searchParams.get('sort')).toBe('oldest');
+    expect(panel).toContain('studioCollectionCardUrl(collection.id, collection.status, location.search)');
+    expect(panel).toContain('activeCollection?.status === \'DRAFT\'');
+    expect(panel).toContain('renderDraftActions(collection)');
+    expect(panel).toContain("setCollectionConfirm({ mode: 'delete', collection })");
+  });
+
+  it('persists all five products in primary-first order on first save and reconciles resumed draft links', () => {
+    expect(planCollectionMembership(['new-one', 'new-two'], ['old-two', 'old-one', 'old-three', 'new-one', 'new-two'])).toEqual({
+      remove: [],
+      add: ['old-two', 'old-one', 'old-three'],
+      positions: ['old-two', 'old-one', 'old-three', 'new-one', 'new-two'].map((productId, orderIndex) => ({ productId, orderIndex })),
+    });
+    expect(planCollectionMembership(['a', 'b'], ['b', 'c'])).toEqual({
+      remove: ['a'],
+      add: ['c'],
+      positions: [{ productId: 'b', orderIndex: 0 }, { productId: 'c', orderIndex: 1 }],
+    });
+    expect(builder).toContain('const membership = planCollectionMembership(existingLinkedProductIds, nextIds)');
+    expect(builder).toContain('await reorderCollectionProducts(sessionId, membership.positions)');
+    expect(builder).toContain('const primaryLink = orderedLinks[0]');
+    expect(builder).toContain('returnMode !== \'edit\' && orphanedDraftIds.length > 0');
+  });
+
+  it('shows an explicit load state and a labeled emoji Back instead of an empty draft', () => {
+    expect(builder).toContain('prefillCollectionId && (collectionLoadError || !existingCollectionStatus)');
+    expect(builder).toContain('forceRefresh: true');
+    expect(builder).toContain('navigateAway(STUDIO_COLLECTIONS_URL)');
+    expect(back).toContain('aria-hidden="true">👈');
+    expect(back).toContain("label = 'Back to collections'");
+  });
+});
