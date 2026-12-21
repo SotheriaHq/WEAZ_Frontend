@@ -13,7 +13,12 @@ describe('Studio collection lifecycle', () => {
     expect(live.searchParams.get('view')).toBe('collections');
     expect(live.searchParams.get('collectionId')).toBe('live');
     expect(live.searchParams.get('sort')).toBe('oldest');
-    expect(panel).toContain('studioCollectionCardUrl(collection.id, collection.status, location.search)');
+    const openCard = panel.slice(panel.indexOf('const handleOpenCollectionView ='), panel.indexOf('const navigateToStudioProductDetails ='));
+    expect(openCard).toContain('const navigationStatus = collection.storedStatus ?? collection.status');
+    expect(openCard).toContain('studioCollectionCardUrl(collection.id, navigationStatus, location.search)');
+    expect(openCard).toContain("if (navigationStatus === 'DRAFT')");
+    expect(openCard).toContain('navigate(destination)');
+    expect(openCard).toContain('navigate(destination, { replace: true })');
     expect(panel).toContain('activeCollection?.status === \'DRAFT\'');
     expect(panel).toContain('renderDraftActions(collection)');
     expect(panel).toContain("setCollectionConfirm({ mode: 'delete', collection })");
