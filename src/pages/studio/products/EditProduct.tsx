@@ -91,7 +91,6 @@ import {
   resolveBrandProfileSetupDestination,
 } from "@/utils/storeSetup";
 import {
-  deriveProductionLeadDaysFromStoreTime,
   getCustomOrderLeadTimeMaxDays,
   getStoreProcessingTimeLabel,
 } from "@/utils/storeProcessing";
@@ -956,13 +955,6 @@ const EditProduct: React.FC = () => {
     [storeCustomOrderLeadTime, storeProcessingTime],
   );
   const storeMaxProductionLeadDays = getCustomOrderLeadTimeMaxDays(storeCustomOrderLeadTime);
-  const storeDefaultProductionLeadDays = useMemo(
-    () =>
-      deriveProductionLeadDaysFromStoreTime(
-        storeCustomOrderLeadTime || storeProcessingTime,
-      ),
-    [storeCustomOrderLeadTime, storeProcessingTime],
-  );
 
   const toggleShippingRegion = useCallback((regionCode: string) => {
     setShippingRegions((prev) => {
@@ -4355,7 +4347,6 @@ const EditProduct: React.FC = () => {
                               : "UNISEX"
                         }
                         defaultBaseCharge={form.price > 0 ? form.price : null}
-                        defaultProductionLeadDays={storeDefaultProductionLeadDays}
                         defaultProductionLeadLabel={storeCustomOrderLeadTimeLabel}
                         maxProductionLeadDays={storeMaxProductionLeadDays}
                         disabled={saving}

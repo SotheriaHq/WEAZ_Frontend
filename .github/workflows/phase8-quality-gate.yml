@@ -91,6 +91,9 @@ jobs:
       - name: Performance regression guard
         run: npm run check:perf-regressions
 
+      - name: Custom order timing and editor contracts
+        run: npx vitest run src/__tests__/CustomOrderConfigurationEditor.test.tsx
+
       - name: Brand verification appointment and badge presentation
         run: npx vitest run src/pages/studio/store/verificationWorkspacePresentation.test.ts src/api/PhysicalVerificationApi.test.ts
 

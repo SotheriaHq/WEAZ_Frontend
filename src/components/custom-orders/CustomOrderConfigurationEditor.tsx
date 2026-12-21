@@ -28,7 +28,6 @@ interface CustomOrderConfigurationEditorProps {
   sharedMeasurements?: SharedMeasurementSelection;
   measurementGender?: 'MEN' | 'WOMEN' | 'UNISEX';
   defaultBaseCharge?: string | number | null;
-  defaultProductionLeadDays?: string | number | null;
   defaultProductionLeadLabel?: string | null;
   maxProductionLeadDays?: number | null;
   disabled?: boolean;
@@ -350,9 +349,7 @@ const normalizeRulePayload = (
   });
 };
 
-const createDefaultForm = (
-  defaultProductionLeadDays?: string | number | null,
-): ConfigurationFormState => ({
+const createDefaultForm = (): ConfigurationFormState => ({
   buyerInstructionText: '',
   requiredMeasurementKeys: [],
   fabricRuleBasisId: '',
@@ -361,9 +358,9 @@ const createDefaultForm = (
   rushEnabled: false,
   rushFee: '',
   rushProductionLeadDays: '',
-  productionLeadDays: String(defaultProductionLeadDays ?? '').trim() || '7',
-  deliveryMinDays: '2',
-  deliveryMaxDays: '5',
+  productionLeadDays: '',
+  deliveryMinDays: '',
+  deliveryMaxDays: '',
   deliveryScope: DEFAULT_DELIVERY_SCOPE,
   revisionPolicy: 'One revision after delivery confirmation.',
   returnPolicy: 'Custom orders are not returnable except where required by policy.',
@@ -427,7 +424,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   sharedMeasurements,
   measurementGender,
   defaultBaseCharge,
-  defaultProductionLeadDays,
   defaultProductionLeadLabel,
   maxProductionLeadDays = null,
   disabled = false,
@@ -452,7 +448,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   );
   const [ruleRows, setRuleRows] = useState<RuleFormState[]>(() => createDefaultRules());
   const [averageBaseYards, setAverageBaseYards] = useState('');
-  const [hasEditedProductionLeadDays, setHasEditedProductionLeadDays] = useState(false);
   const [sizeExtraRows, setSizeExtraRows] = useState<SizeExtraYardFormState[]>([
     { sizeLabel: 'XL', extraYards: '1.5' },
     { sizeLabel: 'XXL', extraYards: '2' },
@@ -496,13 +491,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     productionLeadCap && form.productionLeadDays.trim() && Number(form.productionLeadDays) > productionLeadCap
       ? productionLeadCapMessage
       : null;
-
-  const normalizedDefaultProductionLeadDays = useMemo(() => {
-    if (defaultProductionLeadDays == null) return '';
-    const parsed = Number(defaultProductionLeadDays);
-    if (!Number.isFinite(parsed) || parsed <= 0) return '';
-    return String(Math.round(parsed));
-  }, [defaultProductionLeadDays]);
 
   const measurementFilter = useMemo(
     () => (measurementGender && measurementGender !== 'UNISEX' ? { gender: measurementGender } : undefined),
@@ -583,7 +571,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         setBrandId(null);
         setConfiguration(null);
         setHasEditedBaseCharge(false);
-        setHasEditedProductionLeadDays(false);
         setShowFabricRules(false);
         setFieldErrors({});
         setBases([]);
@@ -631,7 +618,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
 
         if (existingConfiguration) {
           setHasEditedBaseCharge(false);
-          setHasEditedProductionLeadDays(false);
           setShowFabricRules(true);
           const nextForm = mapConfigurationToForm(existingConfiguration);
           setForm(nextForm);
@@ -657,7 +643,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
           setDefectPolicyPreset(parsePolicySelection(nextForm.defectPolicy, DEFECT_POLICY_OPTIONS));
         } else {
           setHasEditedBaseCharge(false);
-          setHasEditedProductionLeadDays(false);
           setShowFabricRules(false);
           setFieldErrors({});
           setAverageBaseYards('');
@@ -705,28 +690,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       };
     });
   }, [configuration, hasEditedBaseCharge, normalizedDefaultBaseCharge]);
-
-  useEffect(() => {
-    if (configuration || hasEditedProductionLeadDays || !normalizedDefaultProductionLeadDays) {
-      return;
-    }
-
-    setForm((current) => {
-      if (current.productionLeadDays === normalizedDefaultProductionLeadDays) {
-        return current;
-      }
-
-      return {
-        ...current,
-        productionLeadDays: normalizedDefaultProductionLeadDays,
-      };
-    });
-  }, [
-    configuration,
-    form.productionLeadDays,
-    hasEditedProductionLeadDays,
-    normalizedDefaultProductionLeadDays,
-  ]);
 
   useEffect(() => {
     if (configuration || !sourceId || !showFabricRules) {
@@ -1112,9 +1075,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     if (errorsToClear?.length) {
       clearFieldErrors(errorsToClear);
     }
-    if (key === 'productionLeadDays') {
-      setHasEditedProductionLeadDays(true);
-    }
     setForm((current) => ({ ...current, [key]: value }));
   };
 
@@ -1316,7 +1276,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       return failDraftValidation(REQUIRED_FIELDS_SUMMARY, missingFieldErrors);
     }
 
-    const productionLeadDaysValue = form.productionLeadDays.trim() ? Number(form.productionLeadDays) : (Number(defaultProductionLeadDays) || 7);
+    const productionLeadDaysValue = payload.productionLeadDays;
     if (
       !Number.isFinite(productionLeadDaysValue) ||
       !Number.isInteger(productionLeadDaysValue) ||
@@ -1523,6 +1483,18 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     buildConfigurationDraft: (options?: { silent?: boolean }) => buildConfigurationDraft(options),
   }), [buildConfigurationDraft, handleSaveConfiguration]);
 
+  const timingGuideId = 'custom-order-timing-guide';
+  const describeTimingField = (key: keyof FieldErrors, invalid: boolean) =>
+    invalid ? `${timingGuideId} ${getFieldErrorId(key)}` : timingGuideId;
+  const validDayCount = (value: string, cap: number) =>
+    /^\d+$/.test(value.trim()) && Number(value) >= 1 && Number(value) <= cap;
+  const showTimingEstimate =
+    validDayCount(form.productionLeadDays, productionLeadCap ?? 7) &&
+    validDayCount(form.deliveryMinDays, 7) &&
+    validDayCount(form.deliveryMaxDays, 7) &&
+    Number(form.deliveryMinDays) <= Number(form.deliveryMaxDays);
+  const totalMinDays = Number(form.productionLeadDays) + Number(form.deliveryMinDays);
+  const totalMaxDays = Number(form.productionLeadDays) + Number(form.deliveryMaxDays);
   const getFieldErrorId = (key: keyof FieldErrors) =>
     `custom-order-${key}-error`;
   const getFieldInputClassName = (key: keyof FieldErrors) =>
@@ -1688,7 +1660,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
           className="block"
         >
           <span className={requiredFieldLabelClassName}>
-            Lead days {renderRequiredMark('productionLeadDays')}
+            Production lead days {renderRequiredMark('productionLeadDays')}
             <span className={infoBadgeClassName} title={`Production days before dispatch. Must be 1-${productionLeadCap ?? 7} days.`}>i</span>
           </span>
           <input
@@ -1697,22 +1669,14 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             disabled={disabled}
             inputMode="numeric"
             aria-invalid={Boolean(fieldErrors.productionLeadDays || productionLeadCapError)}
-            aria-describedby={fieldErrors.productionLeadDays || productionLeadCapError ? getFieldErrorId('productionLeadDays') : undefined}
+            aria-required="true"
+            aria-describedby={describeTimingField('productionLeadDays', Boolean(fieldErrors.productionLeadDays || productionLeadCapError))}
             className={`${fieldClassName} ${fieldErrors.productionLeadDays || productionLeadCapError ? 'wiez-field-input-error' : ''}`}
-            placeholder={String(productionLeadCap ?? 7)}
+            placeholder={`e.g. ${Math.min(4, productionLeadCap ?? 7)}`}
           />
           {fieldErrors.productionLeadDays ? renderFieldError('productionLeadDays') : productionLeadCapError ? (
             <p id={getFieldErrorId('productionLeadDays')} role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-300">
               {productionLeadCapError}
-            </p>
-          ) : null}
-          {productionLeadCap ? (
-            <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-              Store custom-order lead time{defaultProductionLeadLabel ? `: ${defaultProductionLeadLabel}` : ''}. Up to {productionLeadCap} {productionLeadCap === 1 ? 'day' : 'days'}.
-            </p>
-          ) : normalizedDefaultProductionLeadDays ? (
-            <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-              Default from store setup{defaultProductionLeadLabel ? `: ${defaultProductionLeadLabel}` : ''}. You can override for this item.
             </p>
           ) : null}
         </label>
@@ -1730,9 +1694,10 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             onChange={(event) => updateForm('deliveryMinDays', sanitizeIntegerInput(event.target.value))}
             disabled={disabled}
             aria-invalid={Boolean(fieldErrors.deliveryMinDays)}
-            aria-describedby={fieldErrors.deliveryMinDays ? getFieldErrorId('deliveryMinDays') : undefined}
+            aria-required="true"
+            aria-describedby={describeTimingField('deliveryMinDays', Boolean(fieldErrors.deliveryMinDays))}
             className={getFieldInputClassName('deliveryMinDays')}
-            placeholder="3"
+            placeholder="e.g. 2"
           />
           {renderFieldError('deliveryMinDays')}
         </label>
@@ -1750,12 +1715,25 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             onChange={(event) => updateForm('deliveryMaxDays', sanitizeIntegerInput(event.target.value))}
             disabled={disabled}
             aria-invalid={Boolean(fieldErrors.deliveryMaxDays)}
-            aria-describedby={fieldErrors.deliveryMaxDays ? getFieldErrorId('deliveryMaxDays') : undefined}
+            aria-required="true"
+            aria-describedby={describeTimingField('deliveryMaxDays', Boolean(fieldErrors.deliveryMaxDays))}
             className={getFieldInputClassName('deliveryMaxDays')}
-            placeholder="7"
+            placeholder="e.g. 5"
           />
           {renderFieldError('deliveryMaxDays')}
         </label>
+      </div>
+
+      <div id={timingGuideId} className="mt-1.5 min-h-8 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+        <p>
+          Production comes first; delivery starts after dispatch.
+          {productionLeadCap ? ` Store production cap: ${productionLeadCap} ${productionLeadCap === 1 ? 'day' : 'days'}${defaultProductionLeadLabel ? ` (${defaultProductionLeadLabel} policy)` : ''}.` : ''}
+        </p>
+        <p aria-live="polite">
+          {showTimingEstimate
+            ? `Estimated total from acceptance: ${totalMinDays === totalMaxDays ? totalMinDays : `${totalMinDays}–${totalMaxDays}`} ${totalMaxDays === 1 ? 'day' : 'days'}.`
+            : 'Enter all three values to see the total estimate.'}
+        </p>
       </div>
 
       <p className="mt-1.5 text-[10px] text-slate-400 dark:text-slate-500">
