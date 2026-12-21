@@ -215,29 +215,13 @@ export default function StoreManagement() {
       ? `Verification · ${verificationStatusLabel(verificationStatus)}`
       : 'View verification';
 
-  const verificationIcons: Record<string, string> = {
-    NOT_SUBMITTED: '📝',
-    PENDING: '⏳',
-    IN_REVIEW: '🔎',
-    ADDITIONAL_INFO_REQUESTED: '↩️',
-    PHYSICAL_PENDING: '📅',
-    REJECTED: '❌',
-    CANCELLED: '⏹️',
-  };
-  const verificationAction = (
-    <Link
-      to="/studio/verification"
-      aria-label={verificationLabel}
-      title={verificationLabel}
-      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-purple-700 focus-visible:outline focus-visible:outline-2 dark:text-purple-300"
-    >
-      <span aria-hidden="true">
-        {verificationStatus === 'APPROVED'
-          ? <AruIcon name="verification-seal" size={16} active />
-          : verificationIcons[verificationStatus ?? ''] ?? 'ℹ️'}
-      </span>
-    </Link>
-  );
+  useEffect(() => {
+    if (!isEmbeddedMobile) return;
+    postStudioNativeEvent({
+      type: 'STORE_VERIFICATION_STATUS',
+      status: verificationStatus ?? null,
+    });
+  }, [isEmbeddedMobile, verificationStatus]);
 
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat('en-NG', {
@@ -309,7 +293,7 @@ export default function StoreManagement() {
   }
 
   return (
-    <div className="animate-in fade-in space-y-4 duration-500 sm:space-y-8">
+    <div className="space-y-4 sm:space-y-8">
       {returnTo ? (
         <div className="flex items-center gap-3">
           <button
@@ -345,7 +329,7 @@ export default function StoreManagement() {
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           <Link
             to="/studio/verification"
-            className="hidden min-h-8 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-purple-700 hover:underline md:inline-flex dark:text-purple-300"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-purple-700 hover:underline md:inline-flex dark:text-purple-300"
           >
             <AruIcon name="verification-seal" size={16} active={verificationStatus === 'APPROVED'} />
             {verificationLabel}
@@ -395,7 +379,12 @@ export default function StoreManagement() {
         layoutMode={layoutMode}
         toolbarActions={
           <>
-            <span className={isEmbeddedMobile ? 'flex shrink-0' : 'flex shrink-0 md:hidden'}>{verificationAction}</span>
+            {isEmbeddedMobile && (
+              <Link to="/studio/verification" aria-label={verificationLabel} title={verificationLabel}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-purple-700 dark:text-purple-300 [html[data-native-store-verification=true]_&]:hidden">
+                <span aria-hidden="true"><AruIcon name="verification-seal" size={16} active={verificationStatus === 'APPROVED'} /></span>
+              </Link>
+            )}
             {showStudioFloatingControls && (
               <button
                 type="button"

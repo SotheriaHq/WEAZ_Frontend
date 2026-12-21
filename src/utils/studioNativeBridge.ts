@@ -1,4 +1,5 @@
 export type StudioNativeEvent =
+  | { type: 'STORE_VERIFICATION_STATUS'; status: string | null }
   | { type: 'SESSION_READY' }
   | { type: 'READY' }
   | { type: 'BOOT_FAILED' }

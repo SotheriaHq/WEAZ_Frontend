@@ -105,6 +105,23 @@ describe('store filter drawer', () => {
     expect(onSort).toHaveBeenCalledExactlyOnceWith('price');
   });
 
+  it('dismisses only a downward drag past the handle threshold', () => {
+    const { list } = groups();
+    const onClose = vi.fn();
+    render(<MemoryRouter><StoreFilterDrawer open title="Filter products" groups={list} onClose={onClose} /></MemoryRouter>);
+    const handle = screen.getByTestId('store-filter-drag-handle');
+    const pointer = (type: string, clientY: number) =>
+      fireEvent(handle, Object.assign(new Event(type, { bubbles: true }), { isPrimary: true, button: 0, pointerId: 1, clientY }));
+    pointer('pointerdown', 100);
+    pointer('pointermove', 120);
+    pointer('pointerup', 120);
+    expect(onClose).not.toHaveBeenCalled();
+    pointer('pointerdown', 100);
+    pointer('pointermove', 190);
+    pointer('pointerup', 190);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('shows what is active and lets it be removed', () => {
     const { list, onStatus } = groups({ status: 'draft' });
     const onOpen = vi.fn();

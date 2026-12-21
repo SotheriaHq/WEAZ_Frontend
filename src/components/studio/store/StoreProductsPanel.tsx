@@ -37,7 +37,6 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { Select } from '@/components/ui/Select';
-import StoreEmptyState, { type EmptyStateType } from '@/components/designs/StoreEmptyState';
 import InlineProductDetail from '@/components/catalog/InlineProductDetail';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 import { PRODUCT_STUDIO_SYNC_EVENT } from '@/utils/productStudioEvents';
@@ -417,7 +416,7 @@ const CollectionActionsControl: React.FC<{
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label="Collection actions"
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-xl font-semibold leading-none text-purple-700 focus-visible:outline focus-visible:outline-2 dark:text-purple-300"
+          className="flex h-12 w-12 items-center justify-center rounded-lg text-2xl font-semibold leading-none text-purple-700 focus-visible:outline focus-visible:outline-2 dark:text-purple-300"
         >
           <span aria-hidden="true">+</span>
         </button>
@@ -708,7 +707,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [draftCollections]);
 
   const hasProductQuery = Boolean(searchQuery.trim());
-  const primaryProductActionLabel = products.length === 0 ? 'Create Product' : 'Add Product';
+  const primaryProductActionLabel = 'Create Product';
 
   const visibleCollections = useMemo(
     () => collections.filter((collection) => !isSystemStoreCollection(collection)),
@@ -2269,11 +2268,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => navigate('/studio/store/products/new')}
-                className="hidden items-center gap-1.5 whitespace-nowrap rounded-xl bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] px-3 py-2 text-xs font-semibold text-white transition-all duration-200 active:scale-95 sm:inline-flex sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm border-0 shadow-sm"
+                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] px-3 py-2 text-xs font-semibold text-white transition-all duration-200 active:scale-95 sm:inline-flex sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm border-0 shadow-sm"
                 aria-label={primaryProductActionLabel}
                 title={primaryProductActionLabel}
               >
-                <span aria-hidden="true">➕</span>
+                <span aria-hidden="true" className="hidden sm:inline">➕</span>
                 <span>{primaryProductActionLabel}</span>
               </button>
 
@@ -3332,21 +3331,15 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 the same card container rather than creating a second orphan box.
                 Suppressed while a creation filler card is showing. */}
             {!loading && products.length === 0 && !hasProductQuery && !showDraftCollectionsInProductArea && visibleProductFillers.length === 0 && (() => {
-              const getEmptyStateType = (): EmptyStateType => {
-                switch (filterStatus) {
-                  case 'archived': return 'no-archived';
-                  case 'deleted': return 'no-deleted';
-                  case 'draft': return 'no-drafts';
-                  default: return 'no-products';
-                }
-              };
+              const title = filterStatus === 'archived' ? 'No archived products'
+                : filterStatus === 'deleted' ? 'Nothing in the trash'
+                  : filterStatus === 'draft' ? 'No draft products' : 'Create your first product';
               return (
-                <div className="col-span-full">
-                  <StoreEmptyState
-                    type={getEmptyStateType()}
-                    isOwner={true}
-                    onAction={filterStatus === 'draft' ? () => navigate('/studio/store/products/new') : undefined}
-                  />
+                <div className="col-span-full rounded-xl px-4 py-6 text-center">
+                  <h3 className="text-sm font-semibold text-theme">{title}</h3>
+                  {filterStatus === 'all' && (
+                    <p className="mt-1 text-xs text-theme-secondary">Start with photos, a clear title, and a price.</p>
+                  )}
                 </div>
               );
             })()}
