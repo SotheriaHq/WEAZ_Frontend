@@ -20,13 +20,19 @@ export function collectionProductBlocker(product: ProductReference | null, ready
   }
 }
 
-export function effectiveCollectionEditorStatus(storedStatus: string | null, blockers: string[]): string {
+export function effectiveCollectionEditorStatus(storedStatus: string | null, blockers: string[], memberCount = 1): string {
   if (storedStatus === 'ARCHIVED') return 'Archived';
   if (blockers.includes('In Review')) return 'In Review';
-  if (blockers.length) return 'Draft';
+  if (blockers.length || memberCount === 0) return 'Draft';
   if (storedStatus === 'PUBLISHED') return 'Published';
   if (storedStatus === 'IN_REVIEW') return 'In Review';
   if (storedStatus === 'CHANGES_REQUESTED') return 'Changes requested';
   if (storedStatus === 'REJECTED') return 'Rejected';
   return 'Draft';
+}
+
+export function collectionPublicationBlockerText(reason: string | null | undefined, hasUnpublishedProducts: boolean | undefined): string | null {
+  if (reason === 'NO_PRODUCTS') return 'Add at least one published product before going live.';
+  if (reason === 'PRODUCTS_IN_REVIEW') return 'Some linked products are still in review.';
+  return reason === 'PRODUCTS_NOT_PUBLISHED' || hasUnpublishedProducts ? 'Some linked products are not published or available.' : null;
 }

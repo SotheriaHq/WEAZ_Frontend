@@ -37,6 +37,7 @@ import {
 } from './modals';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { collectionPublicationBlockerText } from '@/utils/storeCollectionPublication';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { Select } from '@/components/ui/Select';
 import InlineProductDetail from '@/components/catalog/InlineProductDetail';
@@ -2629,6 +2630,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     const status = String(collection.status || 'PUBLISHED').toUpperCase();
                     const isArchived = status === 'ARCHIVED';
                     const isDraft = (collection.storedStatus ?? status) === 'DRAFT';
+                    const publicationBlockerText = collectionPublicationBlockerText(collection.publicationBlockedReason, collection.hasUnpublishedProducts);
                     const previewSources =
                       previewSourcesByCollectionId.get(collection.id) ??
                       getCollectionPreviewSources(collection);
@@ -2830,9 +2832,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                               </span>
                             </div>
 
-                            <p className="break-words text-xs font-medium text-gray-800 dark:text-gray-200 leading-relaxed">
-                              {collection.hasUnpublishedProducts ? collection.publicationBlockedReason || 'Some linked products are not published.' : collection.description?.trim() || 'No description yet.'}
-                            </p>
+                            {publicationBlockerText && (
+                              <p className="break-words text-xs font-medium text-gray-800 dark:text-gray-200 leading-relaxed">{publicationBlockerText}</p>
+                            )}
                           </div>
                         </div>
                         {isDraft && (

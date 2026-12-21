@@ -1671,8 +1671,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const reason = collectionProductBlocker(entry.product, entry.status === 'ready');
     return reason ? [{ id: entry.id, name: entry.product?.name ?? entry.queueItem?.name ?? 'Selected product', reason }] : [];
   });
-  const effectiveEditorStatus = effectiveCollectionEditorStatus(existingCollectionStatus, collectionBlockers.map(({ reason }) => reason));
-  const publishBlockedByProducts = collectionBlockers.length > 0;
+  const effectiveEditorStatus = effectiveCollectionEditorStatus(existingCollectionStatus, collectionBlockers.map(({ reason }) => reason), selectedProductIds.length);
+  const publishBlockedByProducts = collectionBlockers.length > 0 || selectedProductIds.length === 0;
 
   const isExistingCollectionEditMode = useMemo(
     () =>
@@ -1844,7 +1844,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
     if (action === "publish") {
       if (publishBlockedByProducts) {
-        toast.error("Only published products can go live in this collection.");
+        toast.error(selectedProductIds.length === 0 ? "Select at least one product to go live." : "Only published products can go live in this collection.");
         return;
       }
       if (!categoryId) {
@@ -3004,10 +3004,12 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
           the collection back to review rather than publishing it outright. */}
       {publishBlockedByProducts && (
         <div className="space-y-1 text-xs text-theme-secondary" role="status">
-          <p>Publish or remove these products before the collection can go live:</p>
-          <ul className="list-disc pl-4">
-            {collectionBlockers.map(({ id, name, reason }) => <li key={id}>{name}: {reason}</li>)}
-          </ul>
+          <p>{selectedProductIds.length === 0 ? 'Select at least one published product before going live.' : 'Publish or remove these products before the collection can go live:'}</p>
+          {collectionBlockers.length > 0 && (
+            <ul className="list-disc pl-4">
+              {collectionBlockers.map(({ id, name, reason }) => <li key={id}>{name}: {reason}</li>)}
+            </ul>
+          )}
         </div>
       )}
       {collectionReviewHint && (

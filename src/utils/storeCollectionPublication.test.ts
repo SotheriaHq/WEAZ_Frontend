@@ -19,6 +19,7 @@ describe('store collection publication', () => {
   it('keeps a published collection published when removal leaves no child blockers', () => {
     expect(effectiveCollectionEditorStatus('PUBLISHED', ['Draft'])).toBe('Draft');
     expect(effectiveCollectionEditorStatus('PUBLISHED', [])).toBe('Published');
+    expect(effectiveCollectionEditorStatus('PUBLISHED', [], 0)).toBe('Draft');
     expect(effectiveCollectionEditorStatus('ARCHIVED', ['In Review'])).toBe('Archived');
   });
 });
