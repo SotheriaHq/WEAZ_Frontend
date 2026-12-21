@@ -2279,17 +2279,17 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
           </div>
 
           {/* ── Internal notes ── */}
-          <div className="space-y-1.5">
+          <label className="block space-y-1.5">
             <span className={requiredFieldLabelClassName}>Internal notes (private)</span>
             <textarea
               value={form.notes}
               onChange={(event) => updateForm('notes', event.target.value)}
               disabled={disabled}
               rows={2}
-              className={fieldClassName}
+              className={`${fieldClassName} resize-y`}
               placeholder="Notes visible only to you — order context, reminders, etc."
             />
-          </div>
+          </label>
 
         </div>
       </details>

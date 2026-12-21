@@ -20,16 +20,15 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
 const variantStyles: Record<SelectVariant, string> = {
   default: `
     px-4 py-3 text-sm font-medium
-    bg-[color:var(--surface-primary)]
+    bg-[color:var(--wiez-surface-recessed)]
     border border-purple-500/15 dark:border-white/[0.08]
     rounded-2xl
     text-[color:var(--wiez-text-primary,var(--text-primary))]
     shadow-[0_2px_8px_rgba(124,58,237,0.04)] dark:shadow-[0_2px_8px_rgba(124,58,237,0.2)]
     hover:shadow-[0_4px_16px_rgba(124,58,237,0.08),0_1px_4px_rgba(168,85,247,0.04)] dark:hover:shadow-[0_4px_20px_rgba(147,51,234,0.3)]
     hover:border-purple-500/30 dark:hover:border-purple-400/30
-    hover:scale-[1.005]
     focus:outline-none focus:shadow-[0_0_0_1px_rgba(168,85,247,0.22),0_4px_20px_-2px_rgba(168,85,247,0.20)]
-    transition-all duration-200
+    transition-[box-shadow,border-color,background-color] duration-200
     cursor-pointer
   `,
   filter: `

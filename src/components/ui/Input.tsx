@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useId } from 'react';
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -32,6 +32,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     },
     ref
   ) => {
+    const fallbackFieldId = useId();
+    const fieldId = props.id ?? fallbackFieldId;
     const sizeClasses = {
       sm: 'px-3 py-2 text-sm',
       md: 'px-4 py-3 text-sm',
@@ -43,14 +45,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       ${sizeClasses[inputSize]} font-medium
       ${startIcon ? 'pl-10' : ''}
       ${endIcon ? 'pr-10' : ''}
-      bg-[color:var(--surface-primary)]
+      bg-[color:var(--wiez-surface-recessed)]
       rounded-2xl
       text-[color:var(--wiez-text-primary)]
       placeholder:text-[color:var(--wiez-text-placeholder)]
       shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(124,58,237,0.2)]
       border-0
-      focus:outline-none focus:shadow-[0_0_22px_2px_rgba(168,85,247,0.32),0_4px_14px_-2px_rgba(147,51,234,0.18)] dark:focus:shadow-[0_0_26px_3px_rgba(192,132,252,0.38),0_6px_20px_-2px_rgba(147,51,234,0.28)] focus:scale-[1.006]
-      transition-all duration-200
+      focus:outline-none focus:ring-2 focus:ring-[color:var(--brand-primary)]/60
+      transition-[box-shadow,background-color] duration-200
       ${
         error
           ? '!border-0 !border-transparent !shadow-[0_0_22px_2px_rgba(244,63,94,0.32),0_4px_14px_-2px_rgba(225,29,72,0.18)]'
@@ -67,10 +69,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const isOverLimit = showCounter && charCount! > maxCharCount!;
 
     return (
-      <div className={`${fullWidth ? 'w-full' : ''} ${className}`}>
+      <div className={`group ${fullWidth ? 'w-full' : ''} ${className}`}>
         {/* Label */}
         {label && (
-          <label className="block text-xs font-bold uppercase tracking-wider text-[color:var(--wiez-text-secondary)] mb-2">
+          <label htmlFor={fieldId} className="mb-2 block origin-left text-xs font-bold uppercase tracking-wider text-[color:var(--wiez-text-secondary)] transition-[transform,color] group-focus-within:scale-95 group-focus-within:text-[color:var(--brand-primary)] motion-reduce:transition-none">
             {label}
             {required && <span className="text-[color:var(--wiez-brand-accent)] ml-1">*</span>}
           </label>
@@ -88,6 +90,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           {/* Input */}
           <input
             ref={ref}
+            id={fieldId}
             disabled={disabled}
             className={baseClasses}
             {...props}
