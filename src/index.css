@@ -943,7 +943,7 @@ html {
     transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
   }
 
-  .wiez-nav-surface.wiez-studio-nav-surface {
+  nav.wiez-nav-surface.wiez-studio-nav-surface {
     background-color: var(--surface-primary) !important;
     background-image: none !important;
     box-shadow: none;
