@@ -1,3 +1,4 @@
+import { canRenderAdminProduct, canRepublishAdminProduct, getAdminProductInventoryLabel } from '@/utils/adminProductInventory';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminProductsApi, adminFeaturedApi } from '@/api/AdminApi';
 import { HOME_FEATURED_PLACEMENT } from '@/types/admin';
@@ -92,8 +93,8 @@ const AdminProductsPage: React.FC = () => {
       const data = unwrapApiResponse<
         { items?: AdminProduct[]; nextCursor?: string } | AdminProduct[]
       >(res.data as any);
-      if (Array.isArray(data)) return { items: data };
-      return { items: data.items ?? [], nextCursor: data.nextCursor };
+      if (Array.isArray(data)) return { items: data.filter(canRenderAdminProduct) };
+      return { items: (data.items ?? []).filter(canRenderAdminProduct), nextCursor: data.nextCursor };
     },
     [debouncedSearch, statusFilter],
   );
@@ -218,6 +219,7 @@ const AdminProductsPage: React.FC = () => {
   };
 
   const handleToggleActive = (product: AdminProduct) => {
+    if (!product.isActive && !canRepublishAdminProduct(product)) return;
     const newActive = !product.isActive;
     setConfirmAction({
       title: `${newActive ? 'Activate' : 'Deactivate'} product?`,
@@ -460,12 +462,11 @@ const AdminProductsPage: React.FC = () => {
                       <td className="px-3 py-3 font-semibold text-gray-800 dark:text-gray-100">{formatCurrency(product)}</td>
                       <td className="px-3 py-3">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          product.isActive
+                          product.publicationStatus === 'PUBLISHED' && product.isActive
                             ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200'
                             : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200'
                         }`}>
-                          <span>{product.isActive ? '🟢' : '🔴'}</span>
-                          {product.isActive ? 'Active' : 'Inactive'}
+                          {getAdminProductInventoryLabel(product)}
                         </span>
                       </td>
                       <td className="px-3 py-3 text-right font-mono text-xs tabular-nums text-gray-700 dark:text-gray-200">
@@ -479,7 +480,7 @@ const AdminProductsPage: React.FC = () => {
                       </td>
                       {canModerate && (
                         <td className="px-3 py-3">
-                          <button
+                          {product.isActive || canRepublishAdminProduct(product) ? <button
                             type="button"
                             onClick={() => handleToggleActive(product)}
                             className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
@@ -488,8 +489,8 @@ const AdminProductsPage: React.FC = () => {
                                 : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200 dark:hover:bg-emerald-500/30'
                             }`}
                           >
-                            {product.isActive ? 'Deactivate' : 'Activate'}
-                          </button>
+                            {product.isActive ? 'Deactivate' : 'Republish'}
+                          </button> : null}
                         </td>
                       )}
                     </tr>
@@ -518,18 +519,18 @@ const AdminProductsPage: React.FC = () => {
                         <p className="text-xs text-gray-500 dark:text-gray-400">{product.brand?.name ?? product.brandId}</p>
                       </div>
                       <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${
-                        product.isActive
+                        product.publicationStatus === 'PUBLISHED' && product.isActive
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200'
                           : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200'
                       }`}>
-                        {product.isActive ? 'Active' : 'Inactive'}
+                        {getAdminProductInventoryLabel(product)}
                       </span>
                     </div>
                     <p className="mt-4 text-xl font-black text-gray-900 dark:text-white">{formatCurrency(product)}</p>
                     <div className="mt-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
                       <span>{new Date(product.createdAt).toLocaleDateString()}</span>
                     </div>
-                    {canModerate && (
+                    {canModerate && (product.isActive || canRepublishAdminProduct(product)) && (
                       <div className="mt-4">
                         <button
                           type="button"
@@ -540,7 +541,7 @@ const AdminProductsPage: React.FC = () => {
                               : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200 dark:hover:bg-emerald-500/30'
                           }`}
                         >
-                          {product.isActive ? 'Deactivate' : 'Activate'}
+                          {product.isActive ? 'Deactivate' : 'Republish'}
                         </button>
                       </div>
                     )}
