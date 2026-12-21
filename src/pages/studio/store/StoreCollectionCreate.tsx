@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -99,6 +100,7 @@ const COLLECTION_DRAFT_ACTIVE_STORAGE_PREFIX =
 
 type CollectionDraftSnapshot = {
   sessionId: string;
+  workspaceKey: string;
   creationMode: "existing" | "new";
   title: string;
   description: string;
@@ -120,11 +122,11 @@ type CollectionDraftSnapshot = {
   updatedAt: number;
 };
 
-const getCollectionDraftStorageKey = (sessionId: string) =>
-  `${COLLECTION_DRAFT_STORAGE_PREFIX}${sessionId}`;
+const getCollectionDraftStorageKey = (sessionId: string, workspaceKey: string) =>
+  `${COLLECTION_DRAFT_STORAGE_PREFIX}${workspaceKey}:${sessionId}`;
 
-const getActiveCollectionDraftKey = (userId?: string | null) =>
-  `${COLLECTION_DRAFT_ACTIVE_STORAGE_PREFIX}${userId ?? "anonymous"}`;
+const getActiveCollectionDraftKey = (workspaceKey?: string | null) =>
+  `${COLLECTION_DRAFT_ACTIVE_STORAGE_PREFIX}${workspaceKey ?? "anonymous"}`;
 
 const areFilterSelectionsEqual = (
   a: FilterSelection,
@@ -389,14 +391,14 @@ const normalizeLinkedProduct = (raw: any): StoreProduct | null => {
   };
 };
 
-const StoreCollectionCreate: React.FC = () => {
+const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ workspaceKey }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const user = useSelector((state: RootState) => state.user.profile);
   const queryClient = useQueryClient();
   const storeCollectionProductsQueryKey = useMemo(
-    () => ['store-collection-create', 'products', user?.id ?? 'anon', 200] as const,
-    [user?.id],
+    () => ['store-collection-create', 'products', workspaceKey ?? 'anon', 200] as const,
+    [workspaceKey],
   );
   const cachedStoreProducts = user?.id
     ? queryClient.getQueryData<StoreProduct[]>(storeCollectionProductsQueryKey)
@@ -516,25 +518,25 @@ const StoreCollectionCreate: React.FC = () => {
 
   const clearCollectionDraftSnapshot = useCallback(
     (sessionId?: string | null) => {
-      if (!sessionId) return;
+      if (!sessionId || !workspaceKey) return;
       try {
-        localStorage.removeItem(getCollectionDraftStorageKey(sessionId));
+        localStorage.removeItem(getCollectionDraftStorageKey(sessionId, workspaceKey));
       } catch {
         // Ignore localStorage errors
       }
 
       try {
         const activeSessionId = localStorage.getItem(
-          getActiveCollectionDraftKey(user?.id),
+          getActiveCollectionDraftKey(workspaceKey),
         );
         if (activeSessionId === sessionId) {
-          localStorage.removeItem(getActiveCollectionDraftKey(user?.id));
+          localStorage.removeItem(getActiveCollectionDraftKey(workspaceKey));
         }
       } catch {
         // Ignore localStorage errors
       }
     },
-    [user?.id],
+    [workspaceKey],
   );
 
   const navigateAway = useCallback(
@@ -605,9 +607,8 @@ const StoreCollectionCreate: React.FC = () => {
 
   useEffect(() => {
     if (
-      prefillCollectionId ||
       collectionSessionId ||
-      !user?.id ||
+      !workspaceKey ||
       restoredDraftSnapshotRef.current
     ) {
       return;
@@ -616,21 +617,22 @@ const StoreCollectionCreate: React.FC = () => {
     let snapshot: CollectionDraftSnapshot | null = null;
     try {
       const activeSessionId = localStorage.getItem(
-        getActiveCollectionDraftKey(user.id),
+        getActiveCollectionDraftKey(workspaceKey),
       );
-      if (!activeSessionId) return;
+      if (!activeSessionId || (prefillCollectionId && prefillCollectionId !== activeSessionId)) return;
 
       const raw = localStorage.getItem(
-        getCollectionDraftStorageKey(activeSessionId),
+        getCollectionDraftStorageKey(activeSessionId, workspaceKey),
       );
       if (!raw) return;
 
       const parsed = JSON.parse(raw) as Partial<CollectionDraftSnapshot>;
       if (!parsed || typeof parsed !== "object") return;
-      if (parsed.sessionId !== activeSessionId) return;
+      if (!canRestoreCollectionDraft(parsed, workspaceKey, activeSessionId, prefillCollectionId)) return;
 
       snapshot = {
         sessionId: activeSessionId,
+        workspaceKey,
         creationMode: parsed.creationMode === "new" ? "new" : "existing",
         title: typeof parsed.title === "string" ? parsed.title : "",
         description:
@@ -692,7 +694,7 @@ const StoreCollectionCreate: React.FC = () => {
     if (!snapshot) return;
 
     restoredDraftSnapshotRef.current = true;
-    autoCleanupSessionRef.current = true;
+    if (!prefillCollectionId || autoCleanupParam === "1") autoCleanupSessionRef.current = true;
 
     setCollectionSessionId(snapshot.sessionId);
     setCreationMode(snapshot.creationMode);
@@ -717,16 +719,17 @@ const StoreCollectionCreate: React.FC = () => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("collectionId", snapshot.sessionId);
     nextParams.set("mode", snapshot.creationMode);
-    nextParams.set("autoclean", "1");
-    setSearchParams(nextParams, { replace: true });
+    if (autoCleanupSessionRef.current) nextParams.set("autoclean", "1");
+    if (nextParams.toString() !== searchParams.toString()) setSearchParams(nextParams, { replace: true });
 
     toast.info("Restored your in-progress collection draft.");
   }, [
+    autoCleanupParam,
     collectionSessionId,
     prefillCollectionId,
     searchParams,
     setSearchParams,
-    user?.id,
+    workspaceKey,
   ]);
 
   useEffect(() => {
@@ -904,7 +907,7 @@ const StoreCollectionCreate: React.FC = () => {
 
       if (linkedIds.length > 0) {
         setSelectedProductIds((prev) =>
-          Array.from(new Set([...prev, ...linkedIds])),
+          appendCollectionProductIds(prev, linkedIds, MAX_PRODUCTS),
         );
         if (shouldTreatLinkedAsFlowProducts) {
           setSessionFlowProductIds((prev) =>
@@ -948,11 +951,11 @@ const StoreCollectionCreate: React.FC = () => {
         }
         if (detail.visibility) setVisibility(detail.visibility);
         if (detail.type) setType(detail.type);
-        setTags(
-          Array.isArray(detail.tags)
-            ? detail.tags.filter((tag: any) => typeof tag === "string")
-            : [],
-        );
+        const savedTags = Array.isArray(detail.tags)
+          ? detail.tags.filter((tag: any) => typeof tag === "string")
+          : [];
+        setTags(savedTags);
+        if (savedTags.length > 0) setHasManualTagEdits(true);
 
         const detailFilterSelection = normalizeFilterSelectionFromDetail(detail);
         if (Object.keys(detailFilterSelection).length > 0) {
@@ -1052,11 +1055,7 @@ const StoreCollectionCreate: React.FC = () => {
     setSessionFlowProductIds((prev) =>
       prev.includes(preselectProductId) ? prev : [...prev, preselectProductId],
     );
-    setSelectedProductIds((prev) => {
-      if (prev.includes(preselectProductId)) return prev;
-      if (prev.length >= MAX_PRODUCTS) return prev;
-      return [...prev, preselectProductId];
-    });
+    setSelectedProductIds((prev) => appendCollectionProductIds(prev, [preselectProductId], MAX_PRODUCTS));
     setCreationMode("new");
 
     if (collectionSessionId) {
@@ -1078,11 +1077,12 @@ const StoreCollectionCreate: React.FC = () => {
     }
   }, [returnMode]);
 
-  useEffect(() => {
-    if (!collectionSessionId || !user?.id) return;
+  const persistCollectionDraft = useCallback((sessionId: string) => {
+    if (!workspaceKey) return;
 
     const snapshot: CollectionDraftSnapshot = {
-      sessionId: collectionSessionId,
+      sessionId,
+      workspaceKey,
       creationMode,
       title,
       description,
@@ -1106,12 +1106,12 @@ const StoreCollectionCreate: React.FC = () => {
 
     try {
       localStorage.setItem(
-        getCollectionDraftStorageKey(collectionSessionId),
+        getCollectionDraftStorageKey(sessionId, workspaceKey),
         JSON.stringify(snapshot),
       );
       localStorage.setItem(
-        getActiveCollectionDraftKey(user.id),
-        collectionSessionId,
+        getActiveCollectionDraftKey(workspaceKey),
+        sessionId,
       );
     } catch {
       // Ignore localStorage errors
@@ -1119,7 +1119,6 @@ const StoreCollectionCreate: React.FC = () => {
   }, [
     categoryId,
     categoryTypeId,
-    collectionSessionId,
     creationMode,
     description,
     existingLinkedProductIds,
@@ -1135,9 +1134,13 @@ const StoreCollectionCreate: React.FC = () => {
     tags,
     title,
     type,
-    user?.id,
+    workspaceKey,
     visibility,
   ]);
+
+  useEffect(() => {
+    if (collectionSessionId) persistCollectionDraft(collectionSessionId);
+  }, [collectionSessionId, persistCollectionDraft]);
 
   useEffect(() => {
     if (!categoryId) {
@@ -1516,34 +1519,7 @@ const StoreCollectionCreate: React.FC = () => {
           Object.keys(prev).length === 0 ? prev : {},
         );
       }
-      if (!hasManualTagEdits) {
-        setTags((prev) => (prev.length === 0 ? prev : []));
-      }
       return;
-    }
-
-    if (!hasManualTagEdits) {
-      const productTags = Array.from(
-        new Set(
-          selectedProducts.flatMap((product) =>
-            Array.isArray(product.tags)
-              ? product.tags.filter(
-                  (tag): tag is string =>
-                    typeof tag === "string" && tag.trim().length > 0,
-                )
-              : [],
-          ),
-        ),
-      ).slice(0, MAX_TAGS);
-      setTags((prev) => {
-        if (
-          productTags.length === prev.length &&
-          productTags.every((t, i) => t === prev[i])
-        ) {
-          return prev;
-        }
-        return productTags;
-      });
     }
 
     if (!hasManualFilterEdits) {
@@ -1646,7 +1622,37 @@ const StoreCollectionCreate: React.FC = () => {
         );
       }
     }
-  }, [selectedProducts, hasManualTagEdits, hasManualFilterEdits, hasManualCategoryEdit, hasManualSubCategoryEdit]);
+  }, [selectedProducts, hasManualFilterEdits, hasManualCategoryEdit, hasManualSubCategoryEdit]);
+
+  const inferredTagCandidates = useMemo(
+    () => selectedProducts.flatMap((product) => Array.isArray(product.tags) ? product.tags : []),
+    [selectedProducts],
+  );
+
+  const loadApprovedTags = useCallback((names: string[], signal?: AbortSignal) =>
+    getApprovedCollectionTags(names, MAX_TAGS, async (canonicalNames) => {
+      const response = await apiClient.get("/tags/approved-reuse", {
+        params: { names: canonicalNames.join(",") },
+        signal,
+      });
+      const { items } = unwrapApiResponse<{ items: string[] }>(response.data);
+      return items;
+    }),
+  []);
+
+  useEffect(() => {
+    if (hasManualTagEdits) return;
+    const controller = new AbortController();
+    void loadApprovedTags(inferredTagCandidates, controller.signal).then(
+      (approved) => {
+        if (!controller.signal.aborted) setTags(approved);
+      },
+      () => {
+        if (!controller.signal.aborted) setTags([]);
+      },
+    );
+    return () => controller.abort();
+  }, [hasManualTagEdits, inferredTagCandidates, loadApprovedTags]);
 
   const orderedSelectedProductIds = useMemo(() => {
     if (
@@ -1726,14 +1732,8 @@ const StoreCollectionCreate: React.FC = () => {
   );
 
   useEffect(() => {
-    if (
-      readySelectedProductIds.length === 0 ||
-      !primaryProductId ||
-      !readySelectedProductIds.includes(primaryProductId)
-    ) {
-      if (primaryProductId !== null) setPrimaryProductId(null);
-    }
-  }, [primaryProductId, readySelectedProductIds]);
+    if (primaryProductId && !selectedProductIds.includes(primaryProductId)) setPrimaryProductId(null);
+  }, [primaryProductId, selectedProductIds]);
 
   const ensureCollectionSession = useCallback(async () => {
     if (collectionSessionId) {
@@ -1750,7 +1750,6 @@ const StoreCollectionCreate: React.FC = () => {
           categoryId: categoryId || undefined,
           categoryTypeId: categoryTypeId || undefined,
           type,
-          tags: normalizedTags,
           isAvailableInStore: true,
           subCategoryId: categoryTypeId || undefined,
         });
@@ -1771,7 +1770,6 @@ const StoreCollectionCreate: React.FC = () => {
     collectionSessionId,
     creationMode,
     description,
-    normalizedTags,
     title,
     type,
     visibility,
@@ -1788,9 +1786,14 @@ const StoreCollectionCreate: React.FC = () => {
   }, [collectionSessionId, creationMode, ensureCollectionSession]);
 
   const openCollectionProductEditor = async (productId?: string) => {
+    if (!productId && selectedProductIds.length >= MAX_PRODUCTS) {
+      toast.error(`Collections can contain a maximum of ${MAX_PRODUCTS} products.`);
+      return;
+    }
     setOpeningProductEditor(true);
     try {
       const sessionId = await ensureCollectionSession();
+      persistCollectionDraft(sessionId);
       const mode = creationMode === "new" ? "new" : "existing";
       const returnPath = `/studio/store/collections/new?collectionId=${sessionId}&mode=${mode}${
         autoCleanupSessionRef.current ? "&autoclean=1" : ""
@@ -1855,10 +1858,6 @@ const StoreCollectionCreate: React.FC = () => {
         toast.error("Add at least one style detail.");
         return;
       }
-      if (normalizedTags.length === 0) {
-        toast.error("Add at least one hashtag.");
-        return;
-      }
       if (readySelectedProductIds.length === 0) {
         toast.error("Select at least one product to go live.");
         return;
@@ -1873,6 +1872,11 @@ const StoreCollectionCreate: React.FC = () => {
     setSubmitting(true);
     setSubmitAction(action);
     try {
+      const tagsToSave = hasManualTagEdits ? normalizedTags : await loadApprovedTags(inferredTagCandidates);
+      if (action === "publish" && tagsToSave.length === 0) {
+        toast.error("Add at least one hashtag.");
+        return;
+      }
       const sessionId = await ensureCollectionSession();
       try {
         localStorage.setItem(
@@ -1889,7 +1893,7 @@ const StoreCollectionCreate: React.FC = () => {
         type,
         categoryId: categoryId || undefined,
         categoryTypeId: categoryTypeId || undefined,
-        tags: normalizedTags,
+        tags: tagsToSave,
         filterValueIds: selectedFilterValueIds,
         isAvailableInStore: true,
         subCategoryId: categoryTypeId || undefined,
@@ -3240,4 +3244,8 @@ const StoreCollectionCreate: React.FC = () => {
   );
 };
 
-export default StoreCollectionCreate;
+export default function StoreCollectionCreateRoute() {
+  const user = useSelector((state: RootState) => state.user.profile);
+  const workspaceKey = user?.id ? JSON.stringify([user.id, user.activeBrandId ?? null]) : null;
+  return <StoreCollectionCreate key={workspaceKey ?? "anonymous"} workspaceKey={workspaceKey} />;
+}
