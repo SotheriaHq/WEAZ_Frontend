@@ -19,6 +19,15 @@ describe('collection product provenance', () => {
     })).toEqual({ trusted: true, createdIds: ['new-one'], draftIds: ['new-one'], ownsDraftCleanup: true });
   });
 
+  it('never grants automatic cleanup from a reopen or handoff URL', () => {
+    expect(builder).toContain('const autoCleanupSessionRef = useRef(false)');
+    expect(builder).not.toMatch(/autoclean=1|autoCleanupParam|shouldAutoclean/);
+    expect(builder).toContain('if (snapshot.ownsDraftCleanup && returnMode !== "edit")');
+    expect(builder.match(/autoCleanupSessionRef\.current = true/g)).toHaveLength(2);
+    expect(builder).toMatch(/autoCleanupSessionRef\.current = true;\s+setCollectionSessionId\(init\.sessionId\);/);
+    expect(builder).toContain('persistCollectionDraft(sessionId);');
+  });
+
   it('recognizes creation returns only with a matching receipt for that collection', () => {
     sessionStorage.clear();
     recordCollectionProductHandoff('draft-one', 'new-one', true);

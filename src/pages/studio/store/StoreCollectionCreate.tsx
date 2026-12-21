@@ -463,7 +463,6 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   const returnedCreatedProductId = searchParams.get("createdProductId");
   const prefillCollectionId = searchParams.get("collectionId");
   const returnMode = searchParams.get("mode");
-  const autoCleanupParam = searchParams.get("autoclean");
   const [collectionSessionId, setCollectionSessionId] = useState<string | null>(
     null,
   );
@@ -495,9 +494,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   const submitLockRef = useRef(false);
   const hydratedSelectionMetaRef = useRef<Set<string>>(new Set());
   const ensureSessionPromiseRef = useRef<Promise<string> | null>(null);
-  const autoCleanupSessionRef = useRef(
-    autoCleanupParam === "1",
-  );
+  const autoCleanupSessionRef = useRef(false);
   const restoredDraftSnapshotRef = useRef(false);
   const { data: cachedCategories = [], loading: loadingCategories } =
     useCachedResource<CategoryOption[]>({
@@ -590,12 +587,6 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   }, [prefillCollectionId]);
 
   useEffect(() => {
-    if (autoCleanupParam === "1" || returnMode === "new" || returnMode === "existing") {
-      autoCleanupSessionRef.current = true;
-    }
-  }, [autoCleanupParam]);
-
-  useEffect(() => {
     if (
       freshStart ||
       collectionSessionId ||
@@ -681,7 +672,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
     restoredDraftSnapshotRef.current = true;
     if (!prefillCollectionId) autoRestoredSessionRef.current = snapshot.sessionId;
-    if (snapshot.ownsDraftCleanup || autoCleanupParam === "1") autoCleanupSessionRef.current = true;
+    if (snapshot.ownsDraftCleanup && returnMode !== "edit") autoCleanupSessionRef.current = true;
 
     setCollectionSessionId(snapshot.sessionId);
     setCreationMode(snapshot.creationMode);
@@ -706,12 +697,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("collectionId", snapshot.sessionId);
     nextParams.set("mode", returnMode === "edit" ? "edit" : snapshot.creationMode);
-    if (autoCleanupSessionRef.current) nextParams.set("autoclean", "1");
+    nextParams.delete("autoclean");
     if (nextParams.toString() !== searchParams.toString()) setSearchParams(nextParams, { replace: true });
 
     if (prefillCollectionId) toast.info("Restored your in-progress collection draft.");
   }, [
-    autoCleanupParam,
     collectionSessionId,
     freshStart,
     prefillCollectionId,
@@ -728,13 +718,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const currentCollectionId = searchParams.get("collectionId");
     const currentMode = searchParams.get("mode");
     const currentAutoclean = searchParams.get("autoclean");
-    const shouldAutoclean = autoCleanupSessionRef.current;
 
     const isCollectionSynced = currentCollectionId === collectionSessionId;
     const isModeSynced = currentMode === expectedMode;
-    const isAutocleanSynced =
-      (shouldAutoclean && currentAutoclean === "1") ||
-      (!shouldAutoclean && !currentAutoclean);
+    const isAutocleanSynced = currentAutoclean === null;
 
     if (isCollectionSynced && isModeSynced && isAutocleanSynced) {
       return;
@@ -743,11 +730,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("collectionId", collectionSessionId);
     nextParams.set("mode", expectedMode);
-    if (shouldAutoclean) {
-      nextParams.set("autoclean", "1");
-    } else {
-      nextParams.delete("autoclean");
-    }
+    nextParams.delete("autoclean");
     setSearchParams(nextParams, { replace: true });
   }, [
     collectionSessionId,
@@ -1778,9 +1761,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       const sessionId = await ensureCollectionSession();
       persistCollectionDraft(sessionId);
       const mode = creationMode === "new" ? "new" : "existing";
-      const returnPath = `/studio/store/collections/new?collectionId=${sessionId}&mode=${mode}${
-        autoCleanupSessionRef.current ? "&autoclean=1" : ""
-      }`;
+      const returnPath = `/studio/store/collections/new?collectionId=${sessionId}&mode=${mode}`;
       const basePath = productId
         ? `/studio/store/products/${productId}/edit`
         : "/studio/store/products/new";
