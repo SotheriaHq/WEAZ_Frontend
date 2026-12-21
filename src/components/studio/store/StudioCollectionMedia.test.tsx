@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import panelSource from './StoreProductsPanel.tsx?raw';
 import { StudioCollectionMedia } from './StudioCollectionMedia';
 
 vi.mock('@/components/ImageWithFallback', () => ({
@@ -25,6 +26,12 @@ describe('Studio collection media', () => {
     expect(screen.getByText('No images yet')).toHaveClass('h-14', 'sm:h-16');
     rerender(<StudioCollectionMedia images={[]} layout="mosaic" label="Empty" />);
     expect(screen.queryByText('No images yet')).not.toBeInTheDocument();
+  });
+
+  it('keeps the editor description off management cards and available in detail', () => {
+    const cards = panelSource.slice(panelSource.indexOf('pagedManagedCollections.map'), panelSource.indexOf(') : activeCollectionProductsLoading ?'));
+    expect(cards).not.toMatch(/collection\.description/);
+    expect(panelSource).toContain('activeCollection.description?.trim()');
   });
 
   it('opens a lead plus two stacked previews in the detail mosaic only', () => {

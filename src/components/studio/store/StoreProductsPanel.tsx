@@ -2497,7 +2497,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 </h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                   {activeCollection
-                    ? 'Products in this collection. Open gallery to browse all collection images.'
+                    ? activeCollection.description?.trim() || 'Products in this collection. Open gallery to browse all collection images.'
                     : 'Edit, archive, unarchive, and view each collection in this store layout.'}
                 </p>
               </div>
@@ -2700,10 +2700,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           onClick={() => handleOpenCollectionView(collection)}>
                           <StudioCollectionMedia images={previewSources} layout="strip" label={`${collection.name} thumbnails`} />
                         </button>
-                        <div className="mt-1 flex min-w-0 items-center justify-between gap-2">
-                          <p className="truncate text-xs text-theme-secondary">{collection.description?.trim() || 'No description yet.'}</p>
-                          <div className="shrink-0">{renderDirectCollectionActions(collection)}</div>
-                        </div>
+                        <div className="mt-1 flex justify-end">{renderDirectCollectionActions(collection)}</div>
                       </article>
                     );
                   })}
