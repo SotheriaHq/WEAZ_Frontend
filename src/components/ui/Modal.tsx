@@ -3,6 +3,7 @@ import { clsx } from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { OverlayPortal } from './OverlayPortal';
+import { useScrollLock } from '@/hooks/useScrollLock';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
   useKeyboardInset,
@@ -57,20 +58,7 @@ const Modal: React.FC<ModalProps> = ({
     full: 'max-w-[95vw]',
   };
 
-  React.useEffect(() => {
-    if (open && scope === 'viewport') {
-      const originalBodyOverflow = document.body.style.overflow;
-      const originalHtmlOverflow = document.documentElement.style.overflow;
-      
-      document.body.style.overflow = 'hidden';
-      document.documentElement.style.overflow = 'hidden';
-
-      return () => {
-        document.body.style.overflow = originalBodyOverflow;
-        document.documentElement.style.overflow = originalHtmlOverflow;
-      };
-    }
-  }, [open, scope]);
+  useScrollLock(open && scope === 'viewport', false);
 
   const modalContent = (
     <div
