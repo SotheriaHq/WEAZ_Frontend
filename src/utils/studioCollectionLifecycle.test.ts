@@ -16,8 +16,12 @@ describe('Studio collection lifecycle', () => {
     expect(live.searchParams.get('sort')).toBe('oldest');
     expect(panel).toContain('studioCollectionCardUrl(collection.id, collection.status, location.search)');
     expect(panel).toContain('activeCollection?.status === \'DRAFT\'');
-    expect(panel).toContain('renderDraftActions(collection)');
-    expect(panel).toContain("setCollectionConfirm({ mode: 'delete', collection })");
+    const managementCards = panel.slice(panel.indexOf('pagedManagedCollections.map'), panel.indexOf(') : activeCollectionProductsLoading ?'));
+    expect(managementCards).toContain('onClick={() => handleOpenCollectionView(collection)}');
+    expect(managementCards).toContain('renderDirectCollectionActions(collection)');
+    const directActions = panel.slice(panel.indexOf('const renderDirectCollectionActions ='), panel.indexOf('const handleDuplicateCollection ='));
+    expect(directActions).toContain('openCollectionEditor(collection)');
+    expect(directActions).toContain("setCollectionConfirm({ mode: 'delete', collection })");
   });
 
   it('persists all five products in primary-first order on first save and reconciles resumed draft links', () => {

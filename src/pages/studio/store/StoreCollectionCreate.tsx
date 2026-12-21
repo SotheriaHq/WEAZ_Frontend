@@ -953,6 +953,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
         const detailFilterSelection = normalizeFilterSelectionFromDetail(detail);
         if (Object.keys(detailFilterSelection).length > 0) {
+          setHasManualFilterEdits(true);
           setFilterSelection(detailFilterSelection);
           try {
             localStorage.setItem(
