@@ -101,7 +101,7 @@ export interface PhysicalVerificationSummary {
 
 export interface PhysicalVerificationDetail extends PhysicalVerificationSummary {
   proofs: PhysicalVerificationProof[];
-  proofEvidence?: { required: number; verified: number; requiresReupload: boolean } | null;
+  proofEvidence?: { required: number; verified: number; requiresReupload: boolean; supportsReplacement?: boolean } | null;
   videoCallAllowed: boolean;
 }
 
@@ -283,7 +283,9 @@ export const physicalVerificationApi = {
     id: string,
     input: {
       fileKey: string;
-      kind?: PhysicalVerificationProofKind;
+      kind: PhysicalVerificationProofKind;
+      replaceProofId?: string;
+      expectedFileKey?: string;
       fileName?: string;
       mimeType?: string;
       sizeBytes?: number;
