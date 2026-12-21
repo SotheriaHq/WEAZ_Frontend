@@ -1,8 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags } from './collectionBuilderDraft';
+import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
+  it('recovers only matching auto-resumed missing drafts, not an edit, handoff, or temporary failure', () => {
+    expect(isStaleAutoRestoredCollection(404, 'stale', 'stale')).toBe(true);
+    expect(isStaleAutoRestoredCollection(410, 'stale', 'stale')).toBe(true);
+    expect(isStaleAutoRestoredCollection(404, null, 'explicit-edit')).toBe(false);
+    expect(isStaleAutoRestoredCollection(410, null, 'child-handoff')).toBe(false);
+    expect(isStaleAutoRestoredCollection(404, 'old', 'current')).toBe(false);
+    for (const status of [401, 403, 429, 500, NaN]) {
+      expect(isStaleAutoRestoredCollection(status, 'stale', 'stale')).toBe(false);
+    }
+    expect(source).toContain('if (!prefillCollectionId) autoRestoredSessionRef.current = snapshot.sessionId;');
+    expect(source).toContain('clearCollectionDraftSnapshot(collectionSessionId);');
+    expect(source).toContain('navigate("/studio/store/collections/new?fresh=1", { replace: true });');
+    expect(source).toContain('freshStart ||');
+    expect(source).toContain('freshStart ? "fresh" : "resume"');
+  });
+
   it('restores three existing picks and the primary through two editor handoffs', () => {
     const draft = { workspaceKey: 'account:brand', sessionId: 'draft', title: 'Set', primaryProductId: 'b', selectedProductIds: ['a', 'b', 'c'] };
     expect(canRestoreCollectionDraft(draft, 'account:brand', 'draft', 'draft')).toBe(true);
