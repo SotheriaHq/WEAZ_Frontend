@@ -2163,33 +2163,20 @@ const CreateDesignInner: React.FC = () => {
                       </label>
                     </div>
 
-                    {selectedTags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mb-2">
-                        <AnimatePresence>
-                          {selectedTags.map((tag) => (
-                            <motion.span
-                              key={tag}
-                              initial={{ opacity: 0, scale: 0.85, y: 4 }}
-                              animate={{ opacity: 1, scale: 1, y: 0 }}
-                              exit={{ opacity: 0, scale: 0.85, y: -4 }}
-                              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                              layout
-                              className="neu-inset-chip selected inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold cursor-pointer"
-                            >
-                              {normalizeHashtagLabel(tag)}
-                              <button
-                                type="button"
-                                onClick={() => removeTag(tag)}
-                                className="hover:scale-125 transition-transform"
-                                aria-label={`Remove ${tag}`}
-                              >
-                                <FiX className="w-3 h-3" />
-                              </button>
-                            </motion.span>
-                          ))}
-                        </AnimatePresence>
-                      </div>
-                    )}
+                    <div className="flex h-9 items-center gap-1.5 overflow-x-auto overflow-y-hidden" aria-label="Selected hashtags">
+                      {selectedTags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => removeTag(tag)}
+                          className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-xl bg-purple-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-purple-500"
+                          aria-label={`Remove ${tag}`}
+                        >
+                          {normalizeHashtagLabel(tag)}
+                          <FiX className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
 
                     {/* Search / Add Hashtags */}
                     <div className="relative">
@@ -2226,24 +2213,20 @@ const CreateDesignInner: React.FC = () => {
                             (t) => t.toLowerCase() === tag.toLowerCase(),
                           );
                           return (
-                            <motion.button
+                            <button
                               key={tag}
                               type="button"
                               onClick={() => isSelected ? removeTag(tag) : addTag(tag)}
                               disabled={disabled}
-                              whileHover={{ scale: 1.04 }}
-                              whileTap={{ scale: 0.94 }}
-                              layout
-                              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                              className={`px-2.5 py-1 text-xs font-medium rounded-xl border-0 appearance-none transition-all ${
-
+                              aria-pressed={isSelected}
+                              className={`px-2.5 py-1 text-xs font-medium rounded-xl border-0 appearance-none transition-colors ${
                                 isSelected
-                                  ? 'neu-inset-chip selected text-white shadow-[0_2px_10px_rgba(168,85,247,0.35)]'
-                                  : 'neu-pressed-button text-theme-secondary hover:text-theme'
+                                  ? 'bg-purple-600 text-white'
+                                  : 'bg-black/[0.05] text-theme-secondary hover:text-theme dark:bg-white/[0.08]'
                               }`}
                             >
                               {normalizeHashtagLabel(tag)}
-                            </motion.button>
+                            </button>
                           );
                         })}
                       </div>
