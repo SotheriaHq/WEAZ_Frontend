@@ -53,6 +53,7 @@ import {
   type CustomOrderConfigurationUpsertInput,
 } from '@/api/CustomOrderApi';
 import {
+  buildDraftMediaSlotPayload,
   normalizePrimary,
   reorderItems,
   setPrimary,
@@ -686,6 +687,7 @@ const EditProduct: React.FC = () => {
   const mediaFileInputRef = useRef<HTMLInputElement | null>(null);
   const quickAddSizeInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const pendingUploadSlotRef = useRef<MediaViewSlot | null>(null);
+  const draftMediaSlotEditRef = useRef<{ productId: string } | null>(null);
   const [pendingMediaFiles, setPendingMediaFiles] = useState<
     Array<{
       id: string;
@@ -1923,9 +1925,9 @@ const EditProduct: React.FC = () => {
         form.customOrderEnabled
           ? customOrderEditorRef.current?.buildConfigurationDraft() ?? null
           : null;
-      const structuredMediaPayload = shouldValidatePublish
-        ? buildStructuredMediaPayload()
-        : undefined;
+      const draftMediaSlotEdit = effectiveDraft && productId === draftMediaSlotEditRef.current?.productId
+        ? draftMediaSlotEditRef.current
+        : null;
 
       if (shouldValidatePublish && form.customOrderEnabled && !pendingCustomOrderDraft) {
         revealCustomOrderProblems();
@@ -1966,6 +1968,9 @@ const EditProduct: React.FC = () => {
       let ownsCollectionCreate = false;
       setSaving(true);
       try {
+        const structuredMediaPayload = shouldValidatePublish
+          ? buildStructuredMediaPayload()
+          : draftMediaSlotEdit ? buildDraftMediaSlotPayload(mediaUrls) : undefined;
         if (shouldValidatePublish && !isCollectionFlow) {
           await productApi.acknowledgeContentPolicy();
         }
@@ -2076,6 +2081,7 @@ const EditProduct: React.FC = () => {
           }
 
           const updated = await productApi.updateProduct(productId, { ...payload, expectedStockVersion: stockVersionRef.current });
+        if (draftMediaSlotEditRef.current === draftMediaSlotEdit) draftMediaSlotEditRef.current = null;
         stockVersionRef.current = updated.stockVersion;
           queryClient.setQueryData(productDetailQueryKey, updated);
           setContentStatus(
@@ -2315,8 +2321,12 @@ const EditProduct: React.FC = () => {
         : pendingSaveDraft;
       const statusToPersist =
         normalizedPendingStatus ?? (effectiveDraft ? "DRAFT" : form.status);
+      const draftMediaSlotEdit = effectiveDraft && productId === draftMediaSlotEditRef.current?.productId
+        ? draftMediaSlotEditRef.current
+        : null;
       const structuredMediaPayload =
-        statusToPersist === "ACTIVE" ? buildStructuredMediaPayload() : undefined;
+        statusToPersist === "ACTIVE" ? buildStructuredMediaPayload() :
+          draftMediaSlotEdit ? buildDraftMediaSlotPayload(mediaUrls) : undefined;
       const ensuredSku =
         form.sku?.trim() ||
         buildBaseSku({
@@ -2432,6 +2442,7 @@ const EditProduct: React.FC = () => {
         }
 
         const updated = await productApi.updateProduct(productId, { ...payload, expectedStockVersion: stockVersionRef.current });
+        if (draftMediaSlotEditRef.current === draftMediaSlotEdit) draftMediaSlotEditRef.current = null;
         stockVersionRef.current = updated.stockVersion;
         queryClient.setQueryData(productDetailQueryKey, updated);
         setContentStatus(
@@ -2505,6 +2516,7 @@ const EditProduct: React.FC = () => {
     syncShippingRegions,
     notifyProductStudioSync,
     rollbackCreatedProduct,
+    mediaUrls,
     buildStructuredMediaPayload,
     productDetailQueryKey,
     queryClient,
@@ -2883,6 +2895,7 @@ const EditProduct: React.FC = () => {
       const sourceItem = mediaBySlot.get(sourceSlotNormalized);
       const targetItem = mediaBySlot.get(targetSlotNormalized);
       if (!sourceItem && !targetItem) return;
+      if (productId) draftMediaSlotEditRef.current = { productId };
 
       const slotUpdates = new Map<string, MediaViewSlot>();
       if (sourceItem) slotUpdates.set(sourceItem.id, targetSlotNormalized);
@@ -2915,7 +2928,7 @@ const EditProduct: React.FC = () => {
         `Swapped positions: ${getMediaViewSlotLabel(sourceSlotNormalized)} and ${getMediaViewSlotLabel(targetSlotNormalized)}`,
       );
     },
-    [mediaBySlot, normalizePending, syncPersistedMediaIds],
+    [mediaBySlot, normalizePending, productId, syncPersistedMediaIds],
   );
 
   const slotGridMedia = useMemo(() => {
