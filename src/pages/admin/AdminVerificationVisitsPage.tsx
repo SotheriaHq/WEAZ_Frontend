@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -366,38 +366,84 @@ const AdminVerificationVisitsPage: React.FC = () => {
   ];
   const offerReady = offerBlockers.length === 0;
 
-  const [proofKind, setProofKind] = useState<PhysicalVerificationProofKind>('WORKSPACE');
-  type ProofSlots = Record<string, { file: File; caption: string; error?: string; uploadedKey?: string }>;
-  const [proofDraft, setProofDraft] = useState<{ slots: ProofSlots; overflow: { scope: string; count: number } | null }>({ slots: {}, overflow: null });
-  const proofSlots = proofDraft.slots;
-  const setProofSlots = useCallback((update: ProofSlots | ((previous: ProofSlots) => ProofSlots)) => {
-    setProofDraft((previous) => ({ slots: typeof update === 'function' ? update(previous.slots) : update, overflow: null }));
-  }, []);
-  const [busyProofSlot, setBusyProofSlot] = useState<string | null>(null);
-  const proofScope = `${selectedId}:${proofKind}`;
-  const proofSlotKey = (index: number) => `${proofScope}:${index}`;
-  const proofOverflow = proofDraft.overflow?.scope === proofScope ? proofDraft.overflow.count : 0;
-  const queueProofFiles = (files: File[]) => {
-    if (!files.length || busy) return;
-    setProofDraft((previous) => {
-      const slots = { ...previous.slots };
-      const available = [0, 1, 2].map(proofSlotKey).filter((key) => !slots[key]);
-      available.forEach((key, index) => { if (files[index]) slots[key] = { file: files[index], caption: '' }; });
-      const count = Math.max(0, files.length - available.length);
-      return { slots, overflow: count ? { scope: proofScope, count } : null };
+  type ProofSlot = { file: File; kind: PhysicalVerificationProofKind | ''; caption: string; error?: string; uploadedKey?: string; replaces?: string; expectedFileKey?: string };
+  const [proofSlots, setProofSlots] = useState<Record<string, ProofSlot>>({});
+  const [proofNotice, setProofNotice] = useState('');
+  const [proofViewer, setProofViewer] = useState<{ key: string; saved: boolean } | null>(null);
+  const proofSequence = useRef(0);
+  const proofDialog = useRef<HTMLDialogElement>(null);
+  const activeDraft = proofViewer && !proofViewer.saved ? proofSlots[proofViewer.key] : undefined;
+  const activeSaved = proofViewer?.saved ? detail?.proofs.find((proof) => proof.id === proofViewer.key) : undefined;
+  const [draftPreview, setDraftPreview] = useState('');
+  const selectedProofFile = activeDraft?.file;
+  const savedProofKey = activeSaved?.fileKey;
+  const [savedPreview, setSavedPreview] = useState<{ key: string; url?: string; error?: string }>();
+  const [previewRetry, setPreviewRetry] = useState(0);
+
+  useEffect(() => {
+    if (!savedProofKey) return;
+    let current = true;
+    setSavedPreview(undefined);
+    void physicalVerificationApi.proofFileUrl(savedProofKey).then((url) => {
+      if (current) setSavedPreview({ key: savedProofKey, url });
+    }).catch((error) => {
+      if (current) setSavedPreview({ key: savedProofKey, error: errorMessage(error) });
     });
+    return () => { current = false; };
+  }, [previewRetry, savedProofKey]);
+
+  useEffect(() => {
+    if (!selectedProofFile || typeof URL.createObjectURL !== 'function') return;
+    const url = URL.createObjectURL(selectedProofFile);
+    setDraftPreview(url);
+    return () => { URL.revokeObjectURL(url); setDraftPreview(''); };
+  }, [selectedProofFile]);
+
+  useEffect(() => {
+    const dialog = proofDialog.current;
+    if (!proofViewer || !dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }, [proofViewer]);
+
+  const queueProofFiles = (files: File[], target?: string, replacement?: { id: string; fileKey: string }) => {
+    if (!files.length || busy) return;
+    const valid = files.filter((file) => !proofFileProblem(file));
+    const available = target || replacement ? 1 : PROOF_KIND_OPTIONS.length * 3 - Object.keys(proofSlots).length;
+    const accepted = valid.slice(0, Math.max(0, available));
+    const rejected = files.length - accepted.length;
+    setProofNotice(rejected ? `${rejected} ${rejected === 1 ? 'file was' : 'files were'} not added. Use JPG, PNG, WebP or PDF up to 10 MB and check available slots.` : '');
+    if (!accepted.length) return;
+    const additions = accepted.map((file) => ({ key: target ?? String(++proofSequence.current), file }));
+    setProofSlots((previous) => ({
+      ...previous,
+      ...Object.fromEntries(additions.map(({ key, file }) => [key, {
+        file, kind: previous[key]?.kind ?? '', caption: previous[key]?.caption ?? '', replaces: replacement?.id ?? previous[key]?.replaces, expectedFileKey: replacement?.fileKey ?? previous[key]?.expectedFileKey,
+      }])),
+    }));
+    if (!target) setProofViewer({ key: additions[0].key, saved: false });
   };
-  const openProofSlots = [0, 1, 2].filter((index) => !proofSlots[proofSlotKey(index)]).length;
+
+  const removeDraftProof = (key: string) => {
+    setProofSlots((previous) => {
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+    setProofViewer(null);
+    setProofNotice('');
+  };
 
   const [failureReason, setFailureReason] = useState('');
   const [decisionNotes, setDecisionNotes] = useState('');
 
   useEffect(() => {
     setProofSlots({});
-    setProofKind('WORKSPACE');
+    setProofNotice('');
+    setProofViewer(null);
     setFailureReason('');
     setDecisionNotes('');
-  }, [selectedId, setProofSlots]);
+  }, [selectedId]);
 
   const evidence = detail ? getVisitEvidenceProgress(detail) : null;
   const enoughProof = evidence?.canDecide ?? false;
@@ -850,181 +896,135 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       Earlier evidence needs to be uploaded again. The original records are kept but do not count toward a verdict. Upload replacement evidence below in this visit; you do not need to reschedule.
                     </p>
                   ) : null}
-                  {detail.proofs.length > 0 ? (
-                    <ul className={`${INSET} ${ROW_DIVIDER} mt-2 overflow-hidden`}>
-                      {detail.proofs.map((proof) => (
-                        <li key={proof.id} className="flex items-center gap-3 px-3 py-2.5">
-                          <span className="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-200">
-                            {proof.caption || proof.fileName || proof.fileKey}
-                            {proof.evidenceStatus === 'REUPLOAD_REQUIRED' ? (
-                              <span className="ml-2 font-semibold text-amber-800 dark:text-amber-200">Re-upload required</span>
-                            ) : null}
-                          </span>
-                          <span
-                            className={`${CHIP_BASE} bg-black/[0.05] text-slate-600 dark:bg-white/10 dark:text-slate-300`}
-                          >
-                            {PROOF_KIND_LABEL[proof.kind] ?? proof.kind}
-                          </span>
-                          <button
-                            type="button"
-                            className="h-8 shrink-0 rounded-lg px-2 text-xs font-semibold text-slate-700 hover:bg-black/[0.05] dark:text-slate-200 dark:hover:bg-white/10"
-                            onClick={() => {
-                              const opened = window.open('about:blank', '_blank');
-                              if (opened) opened.opener = null;
-                              physicalVerificationApi
-                                .proofFileUrl(proof.fileKey)
-                                .then((url) => {
-                                  if (opened) opened.location.href = url;
-                                  else window.open(url, '_blank', 'noopener,noreferrer');
-                                })
-                                .catch((error) => {
-                                  opened?.close();
-                                  toast.error(errorMessage(error));
-                                });
-                            }}
-                          >
-                            View
-                          </button>
-                          {detail.status === 'VISIT_COMPLETED' ? (
-                            <button
-                              type="button"
-                              className="h-8 shrink-0 rounded-lg px-2 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-300"
-                              disabled={busy}
-                              onClick={() =>
-                                void run(
-                                  () => physicalVerificationApi.removeProof(detail.id, proof.id),
-                                  'Removed.',
-                                )
-                              }
-                            >
-                              Remove
-                            </button>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                    <p className="max-w-prose text-xs text-slate-500 dark:text-slate-400">
-                      Attach at least {evidence?.required} pieces total across categories. JPG, PNG, WebP or PDF, up to 10 MB each.
-                    </p>
-                    <div className="w-full sm:max-w-[210px]">
-                    <UniversalSelect
-                      label="Evidence category"
-                      value={proofKind}
-                      onChange={(value) => {
-                        setProofKind(value as PhysicalVerificationProofKind);
-                        setProofDraft((previous) => ({ ...previous, overflow: null }));
-                      }}
-                      options={PROOF_KIND_OPTIONS}
-                      disabled={busy}
-                      searchable={false}
-                      size="sm"
-                    />
-                  </div>
-                  </div>
-                  <div
-                    className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 p-3 dark:border-white/20"
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-black/[0.035] px-3 py-2 dark:bg-white/[0.06]"
                     onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = busy ? 'none' : 'copy'; }}
-                    onDrop={(event) => { event.preventDefault(); queueProofFiles(Array.from(event.dataTransfer.files)); }}
-                  >
-                    <div>
-                      <p className="text-sm font-semibold">Drop evidence files here, or browse</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {openProofSlots ? `${openProofSlots} draft slot${openProofSlots === 1 ? '' : 's'} available for ${PROOF_KIND_LABEL[proofKind]}` : 'Upload or remove a draft to free a slot.'}
-                      </p>
+                    onDrop={(event) => { event.preventDefault(); queueProofFiles(Array.from(event.dataTransfer.files)); }}>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span aria-hidden="true" className="text-lg">📎</span>
+                      <p className="text-xs font-medium text-slate-600 dark:text-slate-300">JPG, PNG, WebP or PDF · Up to 10 MB each</p>
                     </div>
-                    <label className={`${BTN_QUIET} relative focus-within:outline focus-within:outline-2 ${busy || !openProofSlots ? 'opacity-60' : 'cursor-pointer'}`}>
+                    <label className={`${BTN_QUIET} relative cursor-pointer focus-within:outline focus-within:outline-2`}>
                       Add files
-                      <input className="sr-only" type="file" aria-label="Add evidence files" accept={PROOF_FILE_ACCEPT} multiple disabled={busy || !openProofSlots} onChange={(event) => {
-                        queueProofFiles(Array.from(event.target.files ?? [])); event.target.value = '';
-                      }} />
+                      <input className="sr-only" type="file" aria-label="Add evidence files" accept={PROOF_FILE_ACCEPT} multiple disabled={busy || Object.keys(proofSlots).length >= PROOF_KIND_OPTIONS.length * 3}
+                        onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />
                     </label>
                   </div>
-                  <p role="status" className={proofOverflow ? 'mt-2 text-xs font-medium text-amber-800 dark:text-amber-200' : 'sr-only'}>
-                    {proofOverflow ? `${proofOverflow} ${proofOverflow === 1 ? 'file was' : 'files were'} not added. Upload or remove a draft to free a slot in this category.` : ''}
-                  </p>
-                  <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                    {[0, 1, 2].map((index) => {
-                      const key = proofSlotKey(index);
-                      const slot = proofSlots[key];
-                      const problem = proofFileProblem(slot?.file ?? null);
-                      return (
-                        <li key={key} className={`${PANEL} min-w-0 p-2`}>
-                          <p className={`${FIELD_LABEL} mb-1`}>Slot {index + 1}{!slot ? ' · Empty' : ' · Draft'}</p>
-                          <div className="flex flex-wrap items-end gap-2">
-                            <Input
-                              key={slot ? 'selected' : 'empty'}
-                              className="min-w-0 flex-1"
-                              type="file"
-                              label={slot ? `Replace file in slot ${index + 1}` : `Choose file for slot ${index + 1}`}
-                              inputSize="sm"
-                              accept={PROOF_FILE_ACCEPT}
-                              disabled={busy}
-                              error={problem ?? undefined}
-                              onChange={(event) => {
-                                const files = Array.from(event.target.files ?? []).slice(0, 1);
-                                setProofSlots((previous) => {
-                                  const next = { ...previous };
-                                  if (!files.length) delete next[key];
-                                  files.forEach((file, offset) => {
-                                    const destination = proofSlotKey(index + offset);
-                                    if (offset === 0 || !next[destination]) next[destination] = { file, caption: '' };
-                                  });
-                                  return next;
-                                });
-                                event.target.value = '';
-                              }}
-                            />
-                            <button type="button" className={BTN_QUIET} disabled={busy || !slot || Boolean(problem)} onClick={() => {
-                              if (!slot || problem) return;
+                  <p role="status" className={proofNotice ? 'mt-2 text-xs font-medium text-amber-800 dark:text-amber-200' : 'sr-only'}>{proofNotice}</p>
+                  <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Evidence files">
+                    {detail.proofs.map((proof) => (
+                      <li key={proof.id} className="min-w-0">
+                        <button type="button" className={`${PANEL} w-full min-w-0 px-3 py-2 text-left hover:bg-black/[0.04] dark:hover:bg-white/10`}
+                          onClick={() => setProofViewer({ key: proof.id, saved: true })}>
+                          <span className="block truncate text-xs font-semibold">{proof.fileName || proof.caption || proof.fileKey}</span>
+                          <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{PROOF_KIND_LABEL[proof.kind] ?? proof.kind}{proof.evidenceStatus === 'REUPLOAD_REQUIRED' ? ' · Re-upload required' : ''}</span>
+                        </button>
+                      </li>
+                    ))}
+                    {Object.entries(proofSlots).map(([key, slot]) => (
+                      <li key={key} className="min-w-0">
+                        <button type="button" className={`${PANEL} w-full min-w-0 px-3 py-2 text-left hover:bg-black/[0.04] dark:hover:bg-white/10`}
+                          onClick={() => setProofViewer({ key, saved: false })}>
+                          <span className="block truncate text-xs font-semibold">{slot.file.name}</span>
+                          <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {slot.kind ? PROOF_KIND_LABEL[slot.kind] : 'Choose category'} · {slot.error ? 'Retry upload' : 'Draft'}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                    {Array.from({ length: Math.max(0, (evidence?.required ?? 3) - detail.proofs.length - Object.keys(proofSlots).length) }, (_, index) => (
+                      <li key={index} className="flex min-h-12 min-w-0 items-center justify-center rounded-xl bg-black/[0.035] text-slate-500 dark:bg-white/[0.06] dark:text-slate-300">
+                        <label className="relative flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 text-xs focus-within:outline focus-within:outline-2">
+                          <span aria-hidden="true">+</span> Add file
+                          <input type="file" className="sr-only" aria-label={`Add file to evidence slot ${index + 1}`} accept={PROOF_FILE_ACCEPT} disabled={busy}
+                            onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  {proofViewer && (activeDraft || activeSaved) ? (
+                    <dialog ref={proofDialog} aria-labelledby="visit-proof-title" className="w-[min(92vw,440px)] rounded-2xl bg-white p-4 text-slate-900 shadow-xl backdrop:bg-black/45 dark:bg-slate-900 dark:text-white"
+                      onCancel={(event) => { event.preventDefault(); if (!busy) setProofViewer(null); }}>
+                      <div className="flex items-start justify-between gap-3">
+                        <h4 id="visit-proof-title" className="min-w-0 break-words text-sm font-semibold">{activeDraft?.file.name ?? (activeSaved?.fileName || activeSaved?.caption || 'Saved evidence')}</h4>
+                        <button type="button" aria-label="Close evidence viewer" className="min-h-9 min-w-9 rounded-lg text-lg" disabled={busy} onClick={() => { setProofViewer(null); setProofNotice(''); }}>×</button>
+                      </div>
+                      {activeDraft ? (
+                        <div className="mt-2 space-y-3">
+                          {draftPreview && activeDraft.file.type.startsWith('image/') ? <img src={draftPreview} alt={activeDraft.file.name} className="max-h-48 w-full rounded-xl object-contain" />
+                            : draftPreview ? <a href={draftPreview} target="_blank" rel="noopener noreferrer" className={BTN_QUIET}>Open file</a> : null}
+                          <UniversalSelect label="Evidence category" value={activeDraft.kind} options={[{ value: '', label: 'Choose category' }, ...PROOF_KIND_OPTIONS]} searchable={false} size="sm" disabled={busy}
+                            onChange={(value) => {
+                              const kind = value as ProofSlot['kind'];
+                              const key = proofViewer.key;
+                              if (kind && Object.entries(proofSlots).filter(([other, slot]) => other !== key && slot.kind === kind).length >= 3) {
+                                setProofNotice('This category already has three drafts. Upload or remove one first.');
+                                return;
+                              }
+                              setProofNotice('');
+                              setProofSlots((previous) => previous[key] ? { ...previous, [key]: { ...previous[key], kind } } : previous);
+                            }} />
+                          <details className="text-xs"><summary>Optional caption</summary>
+                            <Input label="Caption" inputSize="sm" value={activeDraft.caption} disabled={busy} onChange={(event) => {
+                              const key = proofViewer.key;
+                              const caption = event.currentTarget.value;
+                              setProofSlots((previous) => previous[key] ? { ...previous, [key]: { ...previous[key], caption } } : previous);
+                            }} />
+                          </details>
+                          {proofNotice || activeDraft.error ? <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{proofNotice || activeDraft.error}</p> : null}
+                          <div className="flex flex-wrap gap-2">
+                            <label className={`${BTN_QUIET} relative cursor-pointer focus-within:outline focus-within:outline-2`}>Replace file
+                              <input type="file" aria-label="Replace draft file" className="sr-only" accept={PROOF_FILE_ACCEPT} disabled={busy}
+                                onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? []), proofViewer.key); event.currentTarget.value = ''; }} />
+                            </label>
+                            <button type="button" className={BTN_NO} disabled={busy} onClick={() => removeDraftProof(proofViewer.key)}>Delete draft</button>
+                            <button type="button" className={BTN_PRIMARY} disabled={busy || !activeDraft.kind} onClick={() => {
+                              const key = proofViewer.key;
+                              const slot = activeDraft;
+                              const kind = slot.kind;
+                              if (!kind) return;
                               const visitId = detail.id;
-                              const kind = proofKind;
-                              setBusyProofSlot(key);
                               void run(async () => {
                                 try {
                                   const fileKey = slot.uploadedKey ?? (await physicalVerificationApi.uploadProofFile(visitId, slot.file)).s3Key;
                                   setProofSlots((previous) => previous[key] === slot ? { ...previous, [key]: { ...slot, uploadedKey: fileKey, error: undefined } } : previous);
-                                  await physicalVerificationApi.addProof(visitId, { fileKey, kind, caption: slot.caption.trim() || undefined });
-                                  setProofSlots((previous) => { const next = { ...previous }; delete next[key]; return next; });
+                                  await physicalVerificationApi.addProof(visitId, { fileKey, kind, caption: slot.caption.trim() || undefined, replaceProofId: slot.replaces, expectedFileKey: slot.expectedFileKey });
+                                  removeDraftProof(key);
                                 } catch (error) {
                                   setProofSlots((previous) => previous[key]?.file === slot.file ? { ...previous, [key]: { ...previous[key], error: errorMessage(error) } } : previous);
                                   throw error;
-                                } finally {
-                                  setBusyProofSlot(null);
                                 }
-                              }, 'Evidence attached.');
-                            }}>
-                              {busyProofSlot === key ? 'Uploading…' : slot?.error ? 'Retry upload' : 'Upload evidence'}
-                            </button>
+                              }, slot.replaces ? 'Evidence replaced.' : 'Evidence attached.');
+                            }}>{busy ? 'Uploading…' : activeDraft.error ? 'Retry upload' : 'Upload evidence'}</button>
                           </div>
-                          {slot ? (
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                              <span className="min-w-0 break-all">{slot.file.name}</span>
-                              {!problem ? <button type="button" className={BTN_QUIET} onClick={() => {
-                                const url = URL.createObjectURL(slot.file);
-                                window.open(url, '_blank', 'noopener,noreferrer');
-                                window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-                              }}>Preview</button> : null}
-                              <button type="button" className={BTN_QUIET} disabled={busy} onClick={() => setProofSlots((previous) => {
-                                const next = { ...previous };
-                                delete next[key];
-                                return next;
-                              })}>Remove draft</button>
-                              <details><summary>Optional caption</summary>
-                                <Input label="Caption" inputSize="sm" value={slot.caption} disabled={busy} onChange={(event) => {
-                                  const caption = event.target.value;
-                                  setProofSlots((previous) => previous[key] ? { ...previous, [key]: { ...previous[key], caption } } : previous);
-                                }} />
-                              </details>
-                            </div>
-                          ) : null}
-                          {slot?.error ? <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">{slot.error}</p> : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
+                        </div>
+                      ) : activeSaved ? (
+                        <div className="mt-2 space-y-3">
+                          <p className="text-xs text-slate-500 dark:text-slate-300">{PROOF_KIND_LABEL[activeSaved.kind] ?? activeSaved.kind}</p>
+                          {savedPreview?.key === activeSaved.fileKey && savedPreview.url && /\.(jpe?g|png|webp)$/i.test(activeSaved.fileName || activeSaved.fileKey) ? <img src={savedPreview.url} alt={activeSaved.fileName || 'Evidence image'} className="max-h-48 w-full rounded-xl object-contain" /> : null}
+                          {proofNotice || (savedPreview?.key === activeSaved.fileKey && savedPreview.error) ? <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{proofNotice || savedPreview?.error}</p> : null}
+                          <div className="flex flex-wrap gap-2">
+                            {savedPreview?.key === activeSaved.fileKey && savedPreview.url ? (
+                              <a className={BTN_QUIET} href={savedPreview.url} target="_blank" rel="noopener noreferrer">Open original</a>
+                            ) : savedPreview?.key === activeSaved.fileKey && savedPreview.error ? (
+                              <button type="button" className={BTN_QUIET} onClick={() => setPreviewRetry((version) => version + 1)}>Retry preview</button>
+                            ) : <span role="status" className="text-xs">Loading preview…</span>}
+                            {detail.status === 'VISIT_COMPLETED' ? (
+                              <label className={`${BTN_QUIET} relative cursor-pointer focus-within:outline focus-within:outline-2`}>Replace file
+                                <input type="file" aria-label="Replace saved file" className="sr-only" accept={PROOF_FILE_ACCEPT} disabled={busy}
+                                  onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? []), undefined, activeSaved); event.currentTarget.value = ''; }} />
+                              </label>
+                            ) : null}
+                            {detail.status === 'VISIT_COMPLETED' ? (
+                              <button type="button" className={BTN_NO} disabled={busy} onClick={() => void run(async () => {
+                                await physicalVerificationApi.removeProof(detail.id, activeSaved.id);
+                                setProofViewer(null);
+                              }, 'Evidence deleted.')}>Delete file</button>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : null}
+                    </dialog>
+                  ) : null}
                   {!enoughProof ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Saved evidence: {evidence?.count} of {evidence?.required}. The verdict requires the minimum and a completed visit.</p> : null}
                 </div>
               ) : null}
