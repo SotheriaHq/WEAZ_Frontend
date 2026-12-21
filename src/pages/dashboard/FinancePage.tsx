@@ -720,9 +720,18 @@ const FinancePage: React.FC = () => {
           </button>
         </div>
 
-        <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-purple-900/10 pt-2 dark:border-white/10 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="mt-2">
+          <div className="flex flex-wrap justify-between gap-x-2 text-xs text-slate-600 dark:text-white/70">
+            <span>{overview ? `Payout threshold (${Math.round(Math.min(100, Math.max(0, availableBalance / 50)))}%)` : 'Payout threshold'}</span>
+            <span>{overview ? (availableBalance >= 5000 ? 'Eligible' : `${formatCurrency(5000 - availableBalance)} left`) : '—'}</span>
+          </div>
+          <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-purple-900/10 dark:bg-white/10">
+            <div className={availableBalance >= 5000 ? 'h-full bg-emerald-600' : 'h-full bg-purple-600'} style={{ width: `${Math.min(100, Math.max(0, availableBalance / 50))}%` }} />
+          </div>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {balanceFigures.map((figure) => (
-            <div key={figure.label} className="min-w-0">
+            <div key={figure.label} className={`min-w-0 rounded-xl bg-white/65 px-3 py-2 dark:bg-black/20 ${figure.label === 'Waiting orders' || figure.label === 'Refunds processing' ? 'col-span-2' : ''}`}>
               <dt className="flex items-center gap-1.5 text-xs font-semibold text-purple-800 dark:text-purple-200">
                 <AruIconGlyph def={figure.iconDef} size={16} active />
                 {figure.label}
@@ -1314,7 +1323,7 @@ const FinanceEmpty = ({ busy, failed, label, empty, retry }: {
   empty: string;
   retry: () => Promise<void>;
 }) => failed ? <FinanceRetry label={label} retry={retry} /> : (
-  <p role={busy ? 'status' : undefined} className="grid min-h-11 place-items-center px-3 py-2 text-center text-sm text-theme-secondary">
+  <p role={busy ? 'status' : undefined} className="mx-3 mb-3 mt-2 flex min-h-10 items-center rounded-xl bg-gray-100 px-3 py-2 text-sm text-theme-secondary dark:bg-zinc-900">
     {busy ? `Loading ${label}…` : empty}
   </p>
 );
