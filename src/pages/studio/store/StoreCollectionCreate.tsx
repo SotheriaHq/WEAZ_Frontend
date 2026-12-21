@@ -2496,19 +2496,25 @@ const StoreCollectionCreate: React.FC = () => {
                 </div>
               )}
             <div
-              aria-hidden={readySelectedProductIds.length === 0 || hasPrimarySelection}
-              className={`mb-4 flex items-center gap-2 rounded-xl border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-300 ${
-                readySelectedProductIds.length === 0 || hasPrimarySelection ? "invisible" : ""
+              aria-hidden={!hasPendingSelectedProducts && (readySelectedProductIds.length === 0 || hasPrimarySelection)}
+              className={`mb-4 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                hasPendingSelectedProducts
+                  ? "border-sky-200/70 bg-sky-50/80 text-sky-800 dark:border-sky-400/30 dark:bg-sky-500/10 dark:text-sky-300"
+                  : "border-amber-200/70 bg-amber-50/80 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-300"
+              } ${
+                !hasPendingSelectedProducts && (readySelectedProductIds.length === 0 || hasPrimarySelection) ? "invisible" : ""
               }`}
             >
               <Info size={14} className="shrink-0" aria-hidden="true" />
-              Choose one selected product as the primary product before you can save or go live.
-            </div>
-            {hasPendingSelectedProducts && (
-              <div className="mb-4 rounded-xl border border-sky-200/70 bg-sky-50/80 px-3 py-2 text-xs font-semibold text-sky-700 dark:border-sky-400/30 dark:bg-sky-500/10 dark:text-sky-300">
-                Collection save is disabled until all selected products are ready.
+              <div className="grid min-w-0">
+                <span className={`col-start-1 row-start-1 ${hasPendingSelectedProducts ? "invisible" : ""}`}>
+                  Choose one selected product as the primary product before you can save or go live.
+                </span>
+                <span className={`col-start-1 row-start-1 ${hasPendingSelectedProducts ? "" : "invisible"}`}>
+                  Collection save is disabled until all selected products are ready.
+                </span>
               </div>
-            )}
+            </div>
 
             {creationMode === "existing" ? (
               <SearchField
