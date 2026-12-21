@@ -76,6 +76,9 @@ jobs:
       - name: Session-bound realtime recovery
         run: npm run test:session-socket
 
+      - name: Immediate product media preview regression
+        run: node --test scripts/test-product-media-preview.cjs
+
       - name: Product draft save and retry regression
         run: npx vitest run --maxWorkers=3 src/lib/__tests__/navigationTrail.test.ts src/hooks/__tests__/useSmartBack.test.tsx src/utils/__tests__/studioReadySignal.test.ts src/components/forms/PhoneNumberField.test.tsx src/components/studio/store/__tests__/StoreFilterDrawer.test.tsx src/components/navigation/__tests__/MobileExitGuard.test.tsx src/query/queryPersistor.test.ts src/components/messaging/pendingAttachments.test.ts src/pages/messages/conversationReceipts.test.ts src/features/products/productPublishJob.test.ts src/features/designs/designPublishRecovery.test.ts src/pages/studio/products/productVariantSize.test.ts src/features/products/collectionCreateRecovery.test.ts
 

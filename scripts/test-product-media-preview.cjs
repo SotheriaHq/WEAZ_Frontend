@@ -1,12 +1,16 @@
 const { readFileSync } = require('node:fs');
-const { stripTypeScriptTypes } = require('node:module');
+const stripTypeScript = (code) => {
+  const { stripTypeScriptTypes } = require('node:module');
+  if (stripTypeScriptTypes) return stripTypeScriptTypes(code);
+  return require('typescript').transpileModule(code, { compilerOptions: { target: 9, module: 99 } }).outputText;
+};
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const source = readFileSync('src/pages/studio/products/EditProduct.tsx', 'utf8');
 const start = source.indexOf('  const processAndUploadFiles =');
 const end = source.indexOf('  const handleMediaFilesSelected', start);
-const handler = stripTypeScriptTypes(source.slice(start, end));
+const handler = stripTypeScript(source.slice(start, end));
 
 function harness(edit = false) {
   const input = new File(['original'], 'original.jpg', { type: 'image/jpeg' });
