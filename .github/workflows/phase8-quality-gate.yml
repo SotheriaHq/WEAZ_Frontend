@@ -70,6 +70,9 @@ jobs:
         run: npm run test:session-response-isolation && npx vitest run src/auth/deferredLogout.test.ts
       - name: Device-session modals and identity-bound actions
         run: npm run test:session-devices
+      - name: Compact stable signup feedback
+        run: node --test scripts/test-signup-spacing.cjs
+
       - name: International signup name parity
         run: npx vitest run --maxWorkers=3 src/lib/signupPersonName.test.ts
 

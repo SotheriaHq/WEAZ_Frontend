@@ -448,7 +448,7 @@ const SignUpPage = () => {
         </div>
 
         {/* Right Side: Sign Up Form */}
-        <div className="w-full lg:w-1/2 flex flex-col justify-center items-center p-6 sm:p-12 relative z-10">
+        <div className="w-full lg:w-1/2 flex flex-col justify-center items-center px-4 pb-6 pt-5 sm:p-8 lg:p-12 relative z-10">
           {/* Mobile Logo */}
           <Link to="/" className="lg:hidden absolute top-8 left-8 flex items-center gap-3 group">
             <BrandWordmark
@@ -460,21 +460,22 @@ const SignUpPage = () => {
 
           <div className="w-full max-w-md mt-16 lg:mt-0">
             {/* Sign Up Card - Brighter glass panel */}
-            <div className="auth-glass-panel rounded-2xl p-8 sm:p-10 w-full">
-              <div className="text-center mb-8">
+            <div className="auth-glass-panel rounded-2xl p-5 sm:p-8 w-full">
+              <div className="text-center mb-5">
                 <h1 className="auth-heading text-4xl font-extrabold tracking-tight mb-3" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>Create Account</h1>
                 <p className="auth-subtext text-base font-medium">Start your fashion journey with {PRODUCT_NAME}.</p>
               </div>
 
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+              <form onSubmit={handleSubmit(onSubmit)} className="grid gap-2">
                 {/* User Type Selection */}
-                <div className="space-y-3">
-                  <label className="text-sm font-bold auth-label uppercase tracking-widest ml-1">
+                <div role="group" aria-labelledby="signup-role-label" aria-describedby="signup-role-feedback" className="grid gap-2">
+                  <p id="signup-role-label" className="text-sm font-bold auth-label uppercase tracking-widest ml-1">
                     I am a...
-                  </label>
+                  </p>
                   <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"
+                      aria-pressed={watchUserType === 'REGULAR'}
                       onClick={() => setValue('userType', 'REGULAR', { shouldValidate: true })}
                       className={`auth-selection-card p-4 rounded-xl text-left transition-all relative group ${
                         watchUserType === 'REGULAR' ? 'active' : ''
@@ -499,6 +500,7 @@ const SignUpPage = () => {
 
                     <button
                       type="button"
+                      aria-pressed={watchUserType === 'BRAND'}
                       onClick={() => setValue('userType', 'BRAND', { shouldValidate: true })}
                       className={`auth-selection-card p-4 rounded-xl text-left transition-all relative group ${
                         watchUserType === 'BRAND' ? 'active' : ''
@@ -542,12 +544,14 @@ const SignUpPage = () => {
                       </div>
                     </div>
                   )}
-                  {errors.userType && <p className="auth-error-text text-sm ml-1" role="alert">{errors.userType.message}</p>}
+                  <div id="signup-role-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
+                    {errors.userType && <p className="auth-error-text text-xs ml-1" role="alert">{errors.userType.message}</p>}
+                  </div>
                 </div>
 
                 {/* Full Name */}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
+                  <div className="grid min-w-0 content-start gap-1">
                     <label htmlFor="signup-firstName" className="text-xs font-bold auth-label uppercase tracking-widest ml-1">
                       First Name
                     </label>
@@ -557,27 +561,25 @@ const SignUpPage = () => {
                       </div>
                       <input
                         id="signup-firstName"
+                        aria-invalid={Boolean(errors.firstName)}
+                        aria-describedby="signup-firstName-feedback"
                         type="text"
                         autoComplete="given-name"
                         {...register('firstName')}
                         placeholder="John"
-                        className={`auth-input w-full rounded-xl py-3.5 pl-11 pr-10 text-sm ${
-                            errors.firstName ? 'error animate-shake' : ''
+                        className={`auth-input w-full min-h-11 rounded-xl py-2.5 pl-11 pr-10 text-sm ${
+                            errors.firstName ? 'error' : ''
                         } ${!errors.firstName && dirtyFields.firstName ? 'success' : ''}`}
                       />
                        <div className={`absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none input-check-icon ${!errors.firstName && dirtyFields.firstName ? 'visible' : ''}`}>
                           <Check className="h-4 w-4" />
                        </div>
                     </div>
-                    <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
-                    {errors.firstName ? (
-                      <p className="auth-error-text text-xs ml-1" role="alert">{errors.firstName.message}</p>
-                    ) : (
-                      <span className="invisible select-none pointer-events-none" aria-hidden="true">&nbsp;</span>
-                    )}
+                    <div id="signup-firstName-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
+                      {errors.firstName ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.firstName.message}</p> : null}
+                    </div>
                   </div>
-                  </div>
-                  <div className="space-y-2">
+                  <div className="grid min-w-0 content-start gap-1">
                     <label htmlFor="signup-lastName" className="text-xs font-bold auth-label uppercase tracking-widest ml-1">
                       Last Name
                     </label>
@@ -587,31 +589,29 @@ const SignUpPage = () => {
                       </div>
                       <input
                         id="signup-lastName"
+                        aria-invalid={Boolean(errors.lastName)}
+                        aria-describedby="signup-lastName-feedback"
                         type="text"
                         autoComplete="family-name"
                         {...register('lastName')}
                         placeholder="Doe"
-                        className={`auth-input w-full rounded-xl py-3.5 pl-11 pr-10 text-sm ${
-                            errors.lastName ? 'error animate-shake' : ''
+                        className={`auth-input w-full min-h-11 rounded-xl py-2.5 pl-11 pr-10 text-sm ${
+                            errors.lastName ? 'error' : ''
                         } ${!errors.lastName && dirtyFields.lastName ? 'success' : ''}`}
                       />
                        <div className={`absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none input-check-icon ${!errors.lastName && dirtyFields.lastName ? 'visible' : ''}`}>
                           <Check className="h-4 w-4" />
                        </div>
                     </div>
-                    <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
-                    {errors.lastName ? (
-                      <p className="auth-error-text text-xs ml-1" role="alert">{errors.lastName.message}</p>
-                    ) : (
-                      <span className="invisible select-none pointer-events-none" aria-hidden="true">&nbsp;</span>
-                    )}
-                  </div>
+                    <div id="signup-lastName-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
+                      {errors.lastName ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.lastName.message}</p> : null}
+                    </div>
                   </div>
                 </div>
 
                 {/* Brand Full Name - Only for Brand accounts */}
                 {watchUserType === 'BRAND' && (
-                  <div className="space-y-2">
+                  <div className="grid min-w-0 content-start gap-1">
                     <label htmlFor="signup-brandFullName" className="text-xs font-bold auth-label uppercase tracking-widest ml-1">
                       Brand Full Name
                     </label>
@@ -621,25 +621,23 @@ const SignUpPage = () => {
                       </div>
                       <input
                         id="signup-brandFullName"
+                        aria-invalid={Boolean(errors.brandFullName)}
+                        aria-describedby="signup-brandFullName-feedback"
                         type="text"
                         autoComplete="organization"
                         {...register('brandFullName')}
                         placeholder="Your Brand Name"
-                        className="auth-input w-full rounded-xl py-3.5 pl-11 pr-4 text-sm"
+                        className="auth-input w-full min-h-11 rounded-xl py-2.5 pl-11 pr-4 text-sm"
                       />
                     </div>
-                    <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
-                    {errors.brandFullName ? (
-                      <p className="auth-error-text text-xs ml-1" role="alert">{errors.brandFullName.message}</p>
-                    ) : (
-                      <span className="invisible select-none pointer-events-none" aria-hidden="true">&nbsp;</span>
-                    )}
-                  </div>
+                    <div id="signup-brandFullName-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
+                      {errors.brandFullName ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.brandFullName.message}</p> : null}
+                    </div>
                   </div>
                 )}
 
                 {/* Email */}
-                <div className="space-y-2">
+                <div className="grid min-w-0 content-start gap-1">
                   <label htmlFor="signup-email" className="text-xs font-bold auth-label uppercase tracking-widest ml-1">
                     Email Address
                   </label>
@@ -649,29 +647,27 @@ const SignUpPage = () => {
                     </div>
                     <input
                       id="signup-email"
+                    aria-invalid={Boolean(errors.email)}
+                    aria-describedby="signup-email-feedback"
                       type="email"
                       autoComplete="email"
                       {...register('email')}
                       placeholder="name@example.com"
-                      className={`auth-input w-full rounded-xl py-3.5 pl-11 pr-10 text-sm ${
-                        errors.email ? 'error animate-shake' : ''
+                      className={`auth-input w-full min-h-11 rounded-xl py-2.5 pl-11 pr-10 text-sm ${
+                        errors.email ? 'error' : ''
                       } ${!errors.email && dirtyFields.email ? 'success' : ''}`}
                     />
                     <div className={`absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none input-check-icon ${!errors.email && dirtyFields.email ? 'visible' : ''}`}>
                        <Check className="h-4 w-4" />
                     </div>
                   </div>
-                  <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
-                    {errors.email ? (
-                      <p className="auth-error-text text-xs ml-1" role="alert">{errors.email.message}</p>
-                    ) : (
-                      <span className="invisible select-none pointer-events-none" aria-hidden="true">&nbsp;</span>
-                    )}
+                  <div id="signup-email-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
+                    {errors.email ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.email.message}</p> : null}
                   </div>
                 </div>
 
                 {/* Password */}
-                <div className="space-y-2">
+                <div className="grid min-w-0 content-start gap-1">
                   <label htmlFor="signup-password" className="text-xs font-bold auth-label uppercase tracking-widest ml-1">
                     Password
                   </label>
@@ -681,14 +677,15 @@ const SignUpPage = () => {
                     </div>
                     <input
                       id="signup-password"
+                      aria-invalid={Boolean(errors.password)}
+                      aria-describedby="signup-password-feedback signup-password-policy"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="new-password"
                       {...register('password')}
                       minLength={PASSWORD_POLICY_MIN_LENGTH}
-                      aria-describedby="signup-password-policy"
                       placeholder="••••••••"
-                      className={`auth-input w-full rounded-xl py-3.5 pl-11 pr-12 text-sm ${
-                        errors.password ? 'error animate-shake' : ''
+                      className={`auth-input w-full min-h-11 rounded-xl py-2.5 pl-11 pr-12 text-sm ${
+                        errors.password ? 'error' : ''
                       }`}
                     />
                     <button
@@ -704,17 +701,13 @@ const SignUpPage = () => {
                     password={watchPassword}
                    
                   />
-                  <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
-                    {errors.password ? (
-                      <p className="auth-error-text text-xs ml-1" role="alert">{errors.password.message}</p>
-                    ) : (
-                      <span className="invisible select-none pointer-events-none" aria-hidden="true">&nbsp;</span>
-                    )}
+                  <div id="signup-password-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
+                    {errors.password ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.password.message}</p> : null}
                   </div>
                 </div>
 
                 {/* Confirm Password */}
-                <div className="space-y-2">
+                <div className="grid min-w-0 content-start gap-1">
                   <label htmlFor="signup-confirmPassword" className="text-xs font-bold auth-label uppercase tracking-widest ml-1">
                     Confirm Password
                   </label>
@@ -724,14 +717,16 @@ const SignUpPage = () => {
                     </div>
                     <input
                       id="signup-confirmPassword"
+                      aria-invalid={Boolean(errors.confirmPassword)}
+                      aria-describedby="signup-confirmPassword-feedback"
                       type={showConfirmPassword ? 'text' : 'password'}
                       autoComplete="new-password"
                       {...register('confirmPassword')}
                       minLength={PASSWORD_POLICY_MIN_LENGTH}
                       placeholder="••••••••"
-                      className={`auth-input w-full rounded-xl py-3.5 pl-11 pr-12 text-sm ${
+                      className={`auth-input w-full min-h-11 rounded-xl py-2.5 pl-11 pr-12 text-sm ${
                         errors.confirmPassword
-                          ? 'error animate-shake'
+                          ? 'error'
                           : watchConfirmPassword && watchPassword === watchConfirmPassword
                             ? 'success'
                             : ''
@@ -745,46 +740,43 @@ const SignUpPage = () => {
                       {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                  <PasswordMatchFeedback
-                    password={watchPassword}
-                    confirmPassword={watchConfirmPassword}
-                   
-                  />
-                  <div className="auth-feedback-slot text-xs flex items-center" aria-live="polite">
-                    {errors.confirmPassword ? (
-                      <p className="auth-error-text text-xs ml-1" role="alert">{errors.confirmPassword.message}</p>
-                    ) : (
-                      <span className="invisible select-none pointer-events-none" aria-hidden="true">&nbsp;</span>
-                    )}
+                  <div id="signup-confirmPassword-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
+                    {errors.confirmPassword ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.confirmPassword.message}</p> : <PasswordMatchFeedback password={watchPassword} confirmPassword={watchConfirmPassword} />}
                   </div>
                 </div>
 
                 {/* Terms Agreement */}
-                <div className="flex items-start gap-3">
-                  <input
-                    id="agree-terms"
-                    type="checkbox"
-                    {...register('agreeTerms')}
-                    className="auth-checkbox mt-0.5"
-                  />
-                  <label htmlFor="agree-terms" className="auth-muted text-sm cursor-pointer select-none leading-tight">
-                    I agree to the{' '}
-                    <Link to="/terms" className="auth-hover-strong text-[var(--brand-accent)] transition-colors">
-                      Terms of Service
-                    </Link>{' '}
-                    and{' '}
-                    <Link to="/privacy" className="auth-hover-strong text-[var(--brand-accent)] transition-colors">
-                      Privacy Policy
-                    </Link>
-                  </label>
+                <div className="grid gap-1">
+                  <div className="flex items-start gap-3">
+                    <input
+                      id="agree-terms"
+                      aria-invalid={Boolean(errors.agreeTerms)}
+                      aria-describedby="signup-terms-feedback"
+                      type="checkbox"
+                      {...register('agreeTerms')}
+                      className="auth-checkbox mt-0.5"
+                    />
+                    <label htmlFor="agree-terms" className="auth-muted text-sm cursor-pointer select-none leading-tight">
+                      I agree to the{' '}
+                      <Link to="/terms" className="auth-hover-strong text-[var(--brand-accent)] transition-colors">
+                        Terms of Service
+                      </Link>{' '}
+                      and{' '}
+                      <Link to="/privacy" className="auth-hover-strong text-[var(--brand-accent)] transition-colors">
+                        Privacy Policy
+                      </Link>
+                    </label>
+                  </div>
+                  <div id="signup-terms-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
+                    {errors.agreeTerms && <p className="auth-error-text text-xs ml-1" role="alert">{errors.agreeTerms.message}</p>}
+                  </div>
                 </div>
-                {errors.agreeTerms && <p className="auth-error-text text-sm ml-1" role="alert">{errors.agreeTerms.message}</p>}
 
                 {/* Submit */}
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="auth-btn-primary w-full py-3.5 rounded-xl text-sm font-medium tracking-wide mt-2"
+                  className="auth-btn-primary w-full min-h-11 py-2.5 rounded-xl text-sm font-medium tracking-wide"
                 >
                   {isLoading ? (
                     <span className="flex items-center justify-center gap-2">
