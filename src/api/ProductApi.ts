@@ -86,8 +86,6 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
     payload.customOrderEnabled = nextCustomOrderEnabled;
   if (data.isPhysicalProduct !== undefined)
     payload.isPhysicalProduct = data.isPhysicalProduct;
-  if (data.customsRegion !== undefined)
-    payload.customsRegion = data.customsRegion;
   if (data.metaTitle !== undefined) payload.metaTitle = data.metaTitle;
   if (data.metaDescription !== undefined)
     payload.metaDescription = data.metaDescription;
