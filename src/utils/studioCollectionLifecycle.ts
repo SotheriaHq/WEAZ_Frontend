@@ -3,10 +3,13 @@ export const STUDIO_COLLECTIONS_URL = '/studio/store?view=collections';
 export const studioCollectionEditorUrl = (id: string): string =>
   `/studio/store/collections/new?collectionId=${encodeURIComponent(id)}&mode=edit`;
 
-export const studioCollectionCardUrl = (id: string, status?: string): string =>
-  status === 'DRAFT'
-    ? studioCollectionEditorUrl(id)
-    : `${STUDIO_COLLECTIONS_URL}&collectionId=${encodeURIComponent(id)}`;
+export function studioCollectionCardUrl(id: string, status?: string, sourceSearch = ''): string {
+  if (status === 'DRAFT') return studioCollectionEditorUrl(id);
+  const params = new URLSearchParams(sourceSearch);
+  params.set('view', 'collections');
+  params.set('collectionId', id);
+  return `/studio/store?${params.toString()}`;
+}
 
 export function planCollectionMembership(previous: string[], ordered: string[]) {
   const prior = new Set(previous);
