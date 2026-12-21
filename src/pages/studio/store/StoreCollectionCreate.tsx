@@ -714,7 +714,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   useEffect(() => {
     if (!collectionSessionId) return;
 
-    const expectedMode = creationMode === "new" ? "new" : "existing";
+    const expectedMode = returnMode === "edit" ? "edit" : creationMode === "new" ? "new" : "existing";
     const currentCollectionId = searchParams.get("collectionId");
     const currentMode = searchParams.get("mode");
     const currentAutoclean = searchParams.get("autoclean");
@@ -735,6 +735,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   }, [
     collectionSessionId,
     creationMode,
+    returnMode,
     searchParams,
     setSearchParams,
   ]);
@@ -1760,7 +1761,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     try {
       const sessionId = await ensureCollectionSession();
       persistCollectionDraft(sessionId);
-      const mode = creationMode === "new" ? "new" : "existing";
+      const mode = returnMode === "edit" ? "edit" : creationMode === "new" ? "new" : "existing";
       const returnPath = `/studio/store/collections/new?collectionId=${sessionId}&mode=${mode}`;
       const basePath = productId
         ? `/studio/store/products/${productId}/edit`

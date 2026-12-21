@@ -26,6 +26,8 @@ describe('collection product provenance', () => {
     expect(builder.match(/autoCleanupSessionRef\.current = true/g)).toHaveLength(2);
     expect(builder).toMatch(/autoCleanupSessionRef\.current = true;\s+setCollectionSessionId\(init\.sessionId\);/);
     expect(builder).toContain('persistCollectionDraft(sessionId);');
+    expect(builder).toContain('const expectedMode = returnMode === "edit" ? "edit"');
+    expect(builder).toContain('const mode = returnMode === "edit" ? "edit"');
   });
 
   it('recognizes creation returns only with a matching receipt for that collection', () => {
