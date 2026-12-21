@@ -69,6 +69,7 @@ import FilterSelector, {
   type FilterSelection,
 } from "@/components/categories/FilterSelector";
 import SizingConfigurator from "@/components/sizing/SizingConfigurator";
+import { normalizeProductHashtag, normalizeProductHashtags, updateProductHashtags } from "@/utils/productHashtags";
 import HashtagPickerModal from "@/components/tags/HashtagPickerModal";
 import ReviewFeedbackBanner from "@/components/content-review/ReviewFeedbackBanner";
 import { PriceChangePreviewModal } from "@/components/collections/PriceChangePreviewModal";
@@ -849,7 +850,7 @@ const EditProduct: React.FC = () => {
         taxonomyCategoryId: form.taxonomyCategoryId,
         categoryTypeId: form.categoryTypeId,
         gender: form.gender,
-        tags: form.tags,
+        tags: normalizeProductHashtags(form.tags, MAX_PRODUCT_TAGS),
         price: form.price,
         minVariantPrice,
         variantCount: form.variants.length,
@@ -1109,7 +1110,7 @@ const EditProduct: React.FC = () => {
             product.gender === "EVERYBODY"
               ? product.gender
               : "EVERYBODY",
-          tags: product.tags || [],
+          tags: normalizeProductHashtags(product.tags || [], MAX_PRODUCT_TAGS),
           price: product.price || 0,
           compareAtPrice:
             (product as any).salePrice || product.compareAtPrice || 0,
@@ -1558,43 +1559,31 @@ const EditProduct: React.FC = () => {
     return groups;
   }, [form.variants]);
 
-  const handleAddTag = useCallback(() => {
-    const raw = tagInput.trim();
-    if (!raw) return;
-    const cleaned = raw.replace(/#/g, "").trim();
-    if (!cleaned) return;
-    if (!form.tags.includes(cleaned)) {
-      if (form.tags.length >= MAX_PRODUCT_TAGS) {
-        toast.error(`You can add up to ${MAX_PRODUCT_TAGS} hashtags`);
-        return;
-      }
-      updateForm("tags", [...form.tags, cleaned]);
+  const changeProductHashtag = useCallback((raw: string, toggle: boolean) => {
+    const tag = normalizeProductHashtag(raw);
+    if (!tag) {
+      toast.error("Add at least two letters or numbers to make a valid hashtag.");
+      return false;
     }
-    setTagInput("");
-  }, [tagInput, form.tags, updateForm]);
+    if (!form.tags.includes(tag) && form.tags.length >= MAX_PRODUCT_TAGS) {
+      toast.error(`You can add up to ${MAX_PRODUCT_TAGS} hashtags`);
+      return false;
+    }
+    setForm((previous) => ({
+      ...previous,
+      tags: updateProductHashtags(previous.tags, tag, toggle, MAX_PRODUCT_TAGS),
+    }));
+    setHasChanges(true);
+    return true;
+  }, [form.tags]);
 
-  const handleToggleTagFromPicker = useCallback(
-    (tag: string) => {
-      const cleaned = tag.replace(/#/g, "").trim();
-      if (!cleaned) return;
-      const existing = form.tags.find(
-        (t) => t.toLowerCase() === cleaned.toLowerCase(),
-      );
-      if (existing) {
-        updateForm(
-          "tags",
-          form.tags.filter((t) => t !== existing),
-        );
-        return;
-      }
-      if (form.tags.length >= MAX_PRODUCT_TAGS) {
-        toast.error(`You can add up to ${MAX_PRODUCT_TAGS} hashtags`);
-        return;
-      }
-      updateForm("tags", [...form.tags, cleaned]);
-    },
-    [form.tags, updateForm],
-  );
+  const handleAddTag = useCallback(() => {
+    if (tagInput.trim() && changeProductHashtag(tagInput, false)) setTagInput("");
+  }, [changeProductHashtag, tagInput]);
+
+  const handleToggleTagFromPicker = useCallback((tag: string) => {
+    changeProductHashtag(tag, true);
+  }, [changeProductHashtag]);
 
   const handleRemoveTag = useCallback(
     (tagToRemove: string) => {
@@ -1798,7 +1787,7 @@ const EditProduct: React.FC = () => {
           selectedFilterValueIds.length === 0
             ? 'Add at least one style detail.'
             : null,
-          form.tags.length === 0 ? 'Add at least one hashtag.' : null,
+          normalizeProductHashtags(form.tags, MAX_PRODUCT_TAGS).length === 0 ? 'Add at least one valid hashtag.' : null,
           form.price <= 0 ? 'Please enter a valid price' : null,
           form.onSale && form.compareAtPrice > 0 && form.compareAtPrice >= form.price
             ? 'Sale price must be less than the price'
@@ -1988,7 +1977,7 @@ const EditProduct: React.FC = () => {
           subCategoryId: payloadCategoryTypeId,
           categoryTypeId: payloadCategoryTypeId,
           gender: form.gender,
-          tags: form.tags,
+          tags: normalizeProductHashtags(form.tags, MAX_PRODUCT_TAGS),
           filterValueIds: selectedFilterValueIds,
           price: effectiveDraft
             ? form.price > 0
@@ -2343,7 +2332,7 @@ const EditProduct: React.FC = () => {
         subCategoryId: payloadCategoryTypeId,
         categoryTypeId: payloadCategoryTypeId,
         gender: form.gender,
-        tags: form.tags,
+        tags: normalizeProductHashtags(form.tags, MAX_PRODUCT_TAGS),
         filterValueIds: selectedFilterValueIds,
         price: effectiveDraft
           ? form.price > 0
@@ -3751,18 +3740,7 @@ const EditProduct: React.FC = () => {
                                   <button
                                     key={suggestion}
                                     type="button"
-                                    onClick={() => {
-                                      if (!form.tags.includes(suggestion)) {
-                                        if (form.tags.length >= MAX_PRODUCT_TAGS) {
-                                          toast.error(`You can add up to ${MAX_PRODUCT_TAGS} hashtags`);
-                                          return;
-                                        }
-                                        updateForm("tags", [
-                                          ...form.tags,
-                                          suggestion,
-                                        ]);
-                                      }
-                                    }}
+                                    onClick={() => changeProductHashtag(suggestion, false)}
                                     className="tag-badge-outline px-2.5 py-1.5 rounded-full text-[12px] font-medium sm:py-1"
                                   >
                                     + {normalizeHashtagLabel(suggestion)}
