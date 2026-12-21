@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import navbar from '@/components/Navbar.tsx?raw';
+import studioScaffold from '@/components/studio/StudioScaffold.tsx?raw';
 import { useEffect } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStudioNativeNavBridge } from '@/hooks/useStudioNativeNavBridge';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 
@@ -67,4 +71,24 @@ it('rejects protocol-relative external navigation', async () => {
   await act(async () => { window.__WIEZ_STUDIO_NAV__?.('//other.example/studio'); });
   expect(window.location.pathname).toBe('/studio');
   expect(window.location.search).toContain('tab=customers');
+});
+
+const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+
+describe('Studio navbar surface', () => {
+  it('uses the same themed page surface when scrolled, including dark and fallback styles', () => {
+    const scoped = css.match(/nav\.wiez-nav-surface\.wiez-studio-nav-surface\s*\{([^}]+)\}/)?.[1];
+    expect(studioScaffold).toContain('bg-[color:var(--surface-primary)]');
+    expect(scoped).toContain('background-color: var(--surface-primary) !important;');
+    expect(scoped).toContain('background-image: none !important;');
+    expect(scoped).not.toMatch(/(backdrop-filter|position|height|padding|outline)/);
+  });
+
+  it('keeps the public scroll, top and immersive branches unchanged', () => {
+    expect(navbar).toContain("isStudioProfileMenu ? ' wiez-studio-nav-surface' : ''");
+    expect(navbar).toContain("'wiez-nav-surface-top'");
+    expect(navbar).toContain("'border-b-0 bg-transparent'");
+    expect(css).toContain('background-color: var(--wiez-lg-nav-bg);');
+    expect(css).toContain('backdrop-filter: blur(var(--wiez-lg-blur-regular))');
+  });
 });
