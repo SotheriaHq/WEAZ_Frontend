@@ -113,6 +113,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const detailQuery = useCollectionDetailQuery(collectionId, 'store', {
     enabled: Boolean(collectionId),
+    publicView: true,
   });
 
   const [loading, setLoading] = useState(

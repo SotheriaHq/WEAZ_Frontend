@@ -935,6 +935,7 @@ export const brandApi = {
     opts?: {
       visibility?: 'public' | 'private' | 'all';
       scope?: CollectionScope;
+      publicView?: boolean;
       includeDeleted?: boolean;
       onlyDeleted?: boolean;
       forceRefresh?: boolean;
@@ -954,6 +955,7 @@ export const brandApi = {
       const cacheKey = JSON.stringify({
         ownerId,
         scope: resolvedScope,
+        publicView: Boolean(opts?.publicView),
         visibility: opts?.visibility ?? null,
         includeDeleted: Boolean(opts?.includeDeleted),
         onlyDeleted: Boolean(opts?.onlyDeleted),
@@ -973,6 +975,7 @@ export const brandApi = {
 
       const params = new URLSearchParams();
       if (opts?.visibility) params.append('visibility', opts.visibility);
+      if (resolvedScope === 'store' && opts?.publicView) params.append('view', 'public');
       if (opts?.includeDeleted) params.append('includeDeleted', 'true');
       if (opts?.onlyDeleted) params.append('onlyDeleted', 'true');
       if (forceRefresh) params.append('_cb', String(Date.now()));
@@ -1975,12 +1978,13 @@ export const brandApi = {
   },
   async getCollectionDetail(
     collectionId: string,
-    opts?: { scope?: CollectionScope; forceRefresh?: boolean },
+    opts?: { scope?: CollectionScope; forceRefresh?: boolean; publicView?: boolean },
   ): Promise<any> {
     try {
       const basePath = getCollectionBasePath(opts?.scope);
       const forceRefresh = opts?.forceRefresh === true;
-      const cacheKey = `${basePath}:${collectionId}`;
+      const publicView = opts?.scope === 'store' && opts.publicView === true;
+      const cacheKey = `${basePath}:${collectionId}${publicView ? ':public' : ''}`;
 
       if (forceRefresh) {
         collectionDetailCache.delete(cacheKey);
@@ -2000,15 +2004,13 @@ export const brandApi = {
       const request = (async () => {
         const response = await apiClient.get(
           `${basePath}/${collectionId}`,
-          forceRefresh
-            ? {
-                params: { _cb: Date.now() },
-                headers: {
-                  'Cache-Control': 'no-store',
-                  Pragma: 'no-cache',
-                },
-              }
-            : undefined,
+          {
+            params: {
+              ...(publicView ? { view: 'public' } : {}),
+              ...(forceRefresh ? { _cb: Date.now() } : {}),
+            },
+            ...(forceRefresh ? { headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' } } : {}),
+          },
         );
         const data = unwrapApiResponse<any>(response.data);
         collectionDetailCache.set(cacheKey, {
