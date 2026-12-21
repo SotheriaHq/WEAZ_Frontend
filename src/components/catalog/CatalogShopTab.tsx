@@ -26,6 +26,7 @@ import useDebounce from '@/hooks/useDebounce';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSavedBatchStatusQuery } from '@/query/queries';
 import { queryKeys } from '@/query/queryKeys';
+import { isPublishedCatalogProduct } from '@/utils/isPublishedCatalogProduct';
 import useCachedResource from '@/hooks/useCachedResource';
 
 interface ProductsResponse {
@@ -160,7 +161,7 @@ export default function CatalogShopTab({
         params?.page === 1 &&
         params?.limit === 20 &&
         params?.sortBy === 'newest' &&
-        params?.status === 'PUBLISHED' &&
+        params?.publicationStatus === 'PUBLISHED' &&
         !params?.cursor &&
         !params?.q &&
         !params?.minPrice &&
@@ -355,7 +356,7 @@ export default function CatalogShopTab({
         page: currentPage,
         limit: 20,
         sortBy,
-        status: 'PUBLISHED',
+        publicationStatus: 'PUBLISHED',
         cursor: cursor ?? null,
         q: debouncedSearch || null,
         minPrice: normalizedMinPrice ?? null,
@@ -390,7 +391,7 @@ export default function CatalogShopTab({
               page: currentPage,
               limit: 20,
               sortBy,
-              status: 'PUBLISHED',
+              publicationStatus: 'PUBLISHED',
             };
             if (cursor) params.cursor = cursor;
             if (debouncedSearch) params.q = debouncedSearch;
@@ -404,7 +405,7 @@ export default function CatalogShopTab({
               { params, signal },
             );
             const payload = unwrapApiResponse<Partial<ProductsResponse>>(response.data);
-            const items = Array.isArray(payload?.items) ? payload.items : [];
+            const items = Array.isArray(payload?.items) ? payload.items.filter((product) => isPublishedCatalogProduct(product)) : [];
             const responseNextCursor = payload?.nextCursor;
             return {
               items,
@@ -506,7 +507,7 @@ export default function CatalogShopTab({
   }, [products]);
 
   const filteredProducts = useMemo(() => {
-    let result = products;
+    let result = products.filter((product) => isPublishedCatalogProduct(product));
     if (selectedColors.length > 0) {
       result = result.filter((p) =>
         Array.isArray(p.colors) && p.colors.some((c) => selectedColors.includes(c))
@@ -539,7 +540,7 @@ export default function CatalogShopTab({
       if (c.deletedAt) return false;
       if (c.isAvailableInStore !== true) return false;
       const status = String(c.status || '').toUpperCase();
-      if (status.length > 0 && status !== 'PUBLISHED') return false;
+      if (status !== 'PUBLISHED' || String(c.publicationStatus ?? c.status).toUpperCase() !== 'PUBLISHED') return false;
       const itemCount = Number(c.itemCount ?? c.postsCount ?? 0);
       return Number.isFinite(itemCount) && itemCount > 0;
     });
