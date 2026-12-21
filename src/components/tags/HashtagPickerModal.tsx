@@ -242,7 +242,7 @@ export default function HashtagPickerModal({
                               ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-600 shadow-md shadow-purple-500/25'
                               : atCap
                                 ? 'cursor-not-allowed opacity-40 border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/5 text-gray-400'
-                                : 'tag-badge-outline border-purple-500/20 text-theme-secondary hover:border-purple-500 hover:text-purple-600 dark:hover:text-purple-300'
+                                : 'border-purple-500/20 bg-purple-500/5 text-theme-secondary hover:border-purple-500 hover:text-purple-600 dark:bg-purple-500/10 dark:hover:text-purple-300'
                           }`}
                         >
                           <span className="truncate">{normalizeHashtagLabel(tag)}</span>
