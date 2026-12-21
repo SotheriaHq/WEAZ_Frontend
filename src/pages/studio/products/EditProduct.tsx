@@ -129,6 +129,7 @@ import {
   PRODUCT_PUBLISH_FIELD_LABEL,
   PRODUCT_PUBLISH_FIELD_STEP,
   fieldsForStep,
+  resolveProductInventoryStock,
   validateProductForPublish,
   type ProductPublishField,
 } from "./productPublishValidation";
@@ -843,6 +844,8 @@ const EditProduct: React.FC = () => {
     );
   }, [form.variants]);
 
+  const effectiveInventoryStock = resolveProductInventoryStock(form.stock, form.variants.length, variantTotalStock);
+
   const minVariantPrice = useMemo(() => {
     const prices = form.variants
       .map((v) => (typeof v.price === "number" && v.price > 0 ? v.price : null))
@@ -893,7 +896,7 @@ const EditProduct: React.FC = () => {
           missingRequiredProductMediaSlots.map(getMediaViewSlotLabel),
         styleDetailCount: selectedFilterValueIds.length,
         trackInventory: form.trackInventory,
-        stock: form.stock,
+        stock: effectiveInventoryStock,
         customOrderEnabled: form.customOrderEnabled,
       }),
     [
@@ -906,7 +909,7 @@ const EditProduct: React.FC = () => {
       form.price,
       form.variants.length,
       form.trackInventory,
-      form.stock,
+      effectiveInventoryStock,
       form.customOrderEnabled,
       minVariantPrice,
       hasDuplicateVariants,
@@ -2034,7 +2037,7 @@ const EditProduct: React.FC = () => {
           sustainabilityClaim: form.sustainabilityClaim,
           trackInventory: form.trackInventory,
           allowBackorders: form.allowBackorders,
-          stock: form.variants.length > 0 ? variantTotalStock : form.stock,
+          stock: effectiveInventoryStock,
           lowStockThreshold: form.lowStockThreshold,
           status: finalStatus,
           isPhysicalProduct: form.isPhysicalProduct,
@@ -2283,6 +2286,7 @@ const EditProduct: React.FC = () => {
       pendingMediaFiles,
       productId,
       variantTotalStock,
+      effectiveInventoryStock,
       originalPrice,
       showPricePreview,
       notifyProductStudioSync,
@@ -2394,7 +2398,7 @@ const EditProduct: React.FC = () => {
         sustainabilityClaim: form.sustainabilityClaim,
         trackInventory: form.trackInventory,
         allowBackorders: form.allowBackorders,
-        stock: form.variants.length > 0 ? variantTotalStock : form.stock,
+        stock: effectiveInventoryStock,
         lowStockThreshold: form.lowStockThreshold,
         status: statusToPersist,
         isPhysicalProduct: form.isPhysicalProduct,
@@ -2507,7 +2511,7 @@ const EditProduct: React.FC = () => {
     collectionContextId,
     pendingSaveDraft,
     pendingStatusOverride,
-    variantTotalStock,
+    effectiveInventoryStock,
     productId,
     navigate,
     smartBack,
