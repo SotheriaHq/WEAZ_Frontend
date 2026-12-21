@@ -1,0 +1,145 @@
+import React from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { OverlayPortal } from '@/components/ui/OverlayPortal';
+import Button from '@/components/ui/Button';
+import { dismissNotice, type NoticePayload, type NoticeTone } from './NoticeModal';
+
+const TONE_STYLE: Record<NoticeTone, { glyph: string; title: string; plate: string }> = {
+  blocked: {
+    glyph: '🚫',
+    title: 'Not available yet',
+    plate: 'bg-rose-500/10 ring-rose-500/20 text-rose-500',
+  },
+  info: {
+    glyph: 'ℹ️',
+    title: 'Heads up',
+    plate: 'bg-sky-500/10 ring-sky-500/20 text-sky-500',
+  },
+  success: {
+    glyph: '🎉',
+    title: 'All done',
+    plate: 'bg-emerald-500/10 ring-emerald-500/20 text-emerald-500',
+  },
+  action: {
+    glyph: '👉',
+    title: 'Action needed',
+    plate: 'bg-[color:var(--wiez-action-brand-subtle,rgba(147,51,234,0.1))] ring-[color:var(--wiez-border-subtle)] text-[color:var(--wiez-action-brand,#9333ea)]',
+  },
+};
+
+export default function NoticeModalView({ notice, primaryRef, secondaryRef }: {
+  notice: (NoticePayload & { id: number }) | null;
+  primaryRef: React.RefObject<HTMLButtonElement | null>;
+  secondaryRef: React.RefObject<HTMLButtonElement | null>;
+}) {
+  const reduceMotion = useReducedMotion();
+  React.useEffect(() => {
+    if (!notice) return;
+    const frame = requestAnimationFrame(() => primaryRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [notice, primaryRef]);
+  const noticeId = notice?.id ?? null;
+  const tone: NoticeTone = notice?.tone ?? 'blocked';
+  const style = TONE_STYLE[tone];
+  const hasAction = Boolean(notice?.action);
+  const dismissLabel = notice?.dismissLabel ?? (hasAction ? 'Not now' : 'Got it');
+  const titleId = `wiez-notice-title-${noticeId ?? 0}`;
+  const bodyId = `wiez-notice-body-${noticeId ?? 0}`;
+
+  return (
+    <OverlayPortal>
+      <AnimatePresence>
+        {notice ? (
+          <motion.div
+            key={notice.id}
+            className="fixed inset-0 z-[10000] flex items-center justify-center p-4 backdrop-blur-sm"
+            style={{ backgroundColor: 'var(--wiez-surface-overlay, rgba(0,0,0,0.65))' }}
+            onClick={dismissNotice}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.16 }}
+          >
+            <motion.div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
+              aria-describedby={bodyId}
+              onClick={(event) => event.stopPropagation()}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="wiez-dialog-surface w-full max-w-[26rem] overflow-hidden rounded-[28px]"
+            >
+              <div className="flex items-start gap-4 p-6">
+                <span
+                  aria-hidden="true"
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl ${style.plate}`}
+                >
+                  {notice.emoji ?? style.glyph}
+                </span>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <h2
+                    id={titleId}
+                    className="text-base font-semibold text-[color:var(--wiez-text-primary)]"
+                  >
+                    {notice.title ?? style.title}
+                  </h2>
+                  <div id={bodyId}>
+                    <p className="mt-1.5 text-sm leading-relaxed text-[color:var(--wiez-text-secondary)]">
+                      {notice.message}
+                    </p>
+                    {notice.detail ? (
+                      <p className="mt-2 text-xs leading-relaxed text-[color:var(--wiez-text-tertiary)]">
+                        {notice.detail}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
+              {/*
+                Actions on their own band, so they read as the answer to the
+                text above rather than more of it. Stacked on a phone with the
+                primary on top — where a thumb lands first — side by side from
+                `sm`, primary on the right.
+              */}
+              <div className="wiez-dialog-actions flex flex-col-reverse gap-2 px-6 pb-6 pt-1 sm:flex-row sm:justify-end">
+                {hasAction ? (
+                  <Button
+                    ref={secondaryRef}
+                    type="button"
+                    variant="secondary"
+                    onClick={dismissNotice}
+                    className="rounded-full px-5 py-2.5 text-sm font-semibold"
+                  >
+                    {dismissLabel}
+                  </Button>
+                ) : null}
+                <Button
+                  ref={primaryRef}
+                  type="button"
+                  variant="brand"
+                  onClick={() => {
+                    const run = notice.action?.onSelect;
+                    dismissNotice();
+                    run?.();
+                  }}
+                  className="rounded-full px-5 py-2.5 text-sm font-semibold"
+                >
+                  {hasAction ? notice.action?.label : dismissLabel}
+                  {hasAction ? (
+                    <span aria-hidden="true" className="opacity-80">
+                      →
+                    </span>
+                  ) : null}
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </OverlayPortal>
+  );
+}

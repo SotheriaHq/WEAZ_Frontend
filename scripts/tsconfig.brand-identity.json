@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false,
+    "skipLibCheck": true
+  },
+  "include": [
+    "../src/components/studio/verification/PersonalIdentityCheck.tsx",
+    "../src/components/admin/IdentityReviewHistory.tsx",
+    "../src/pages/admin/AdminBrandVerificationReviewPage.tsx",
+    "../src/pages/studio/store/VerificationWizardPage.tsx",
+    "../src/pages/studio/store/StoreVerificationPage.tsx",
+    "../src/vite-env.d.ts"
+  ]
+}

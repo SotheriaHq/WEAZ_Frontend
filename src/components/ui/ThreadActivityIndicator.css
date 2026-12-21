@@ -1,0 +1,135 @@
+.thread-activity-indicator {
+  --thread-activity-size: 20px;
+  position: relative;
+  display: inline-flex;
+  width: var(--thread-activity-size);
+  height: var(--thread-activity-size);
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transform-origin: center;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.thread-activity-indicator__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+  transform-origin: center;
+}
+
+.thread-activity-indicator--active .thread-activity-indicator__glyph {
+  filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.45)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+}
+
+.thread-activity-indicator--adding {
+  animation: thread-activity-add 760ms cubic-bezier(0.35, 0, 0.2, 1);
+}
+
+.thread-activity-indicator--removing {
+  animation: thread-activity-remove 320ms cubic-bezier(0.35, 0, 0.2, 1);
+}
+
+.thread-activity-indicator--pending {
+  opacity: 0.84;
+}
+
+.thread-activity-indicator--reduced {
+  animation: thread-activity-reduced 150ms ease-out;
+}
+
+.thread-activity-indicator--revert {
+  animation: thread-activity-revert 180ms ease-out;
+}
+
+@keyframes thread-activity-add {
+  0% {
+    transform: perspective(500px) rotateY(0deg) scale(1);
+  }
+  50% {
+    transform: perspective(500px) rotateY(180deg) scale(1.16);
+  }
+  100% {
+    transform: perspective(500px) rotateY(360deg) scale(1);
+  }
+}
+
+@keyframes thread-activity-remove {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  38% {
+    opacity: 0.88;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes thread-activity-reduced {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes thread-activity-revert {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-activity-indicator--adding,
+  .thread-activity-indicator--removing,
+  .thread-activity-indicator--reduced,
+  .thread-activity-indicator--revert {
+    animation-duration: 1ms;
+  }
+}
+
+.thread-activity-indicator--runway.thread-activity-indicator--adding {
+  animation-name: thread-runway-spin-add;
+  animation-duration: 640ms;
+}
+
+.thread-activity-indicator--runway.thread-activity-indicator--removing {
+  animation-name: thread-runway-spin-remove;
+}
+
+@keyframes thread-runway-spin-add {
+  from { transform: perspective(500px) rotateY(0deg); }
+  to { transform: perspective(500px) rotateY(360deg); }
+}
+
+@keyframes thread-runway-spin-remove {
+  from { transform: perspective(500px) rotateY(0deg); }
+  to { transform: perspective(500px) rotateY(-360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-activity-indicator--runway.thread-activity-indicator--adding,
+  .thread-activity-indicator--runway.thread-activity-indicator--removing {
+    animation-duration: 1ms;
+  }
+}

@@ -1,0 +1,241 @@
+import { createContext, useCallback, useContext, useLayoutEffect, useState, useMemo, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { createThemeSession } from '@/theme/themeSession';
+import {
+  normalizeThemePreference,
+  type ResolvedTheme,
+  type ThemePreference,
+} from '@/types/theme';
+
+const THEME_TRANSITION_DURATION_MS = 300;
+const LIGHT_THEME_COLOR = '#ffffff';
+const DARK_THEME_COLOR = '#0a0a0a';
+
+const getEmbeddedTheme = (): ResolvedTheme | null => {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const explicitSurface = params.get('surface') === 'mobile-app';
+  const sessionSurface =
+    !explicitSurface &&
+    (() => {
+      try {
+        return (
+          window.sessionStorage.getItem('WIEZ.studio.embeddedSurface') === 'mobile-app' ||
+          window.sessionStorage.getItem('wiez.studio.embeddedSurface') === 'mobile-app'
+        );
+      } catch {
+        return false;
+      }
+    })();
+  if (!explicitSurface && !sessionSurface) return null;
+  const theme = params.get('theme');
+  if (theme === 'light' || theme === 'dark') {
+    try {
+      window.sessionStorage.setItem('WIEZ.studio.embeddedTheme', theme);
+      window.sessionStorage.setItem('wiez.studio.embeddedTheme', theme);
+      window.sessionStorage.setItem('WIEZ.studio.embeddedSurface', 'mobile-app');
+      window.sessionStorage.setItem('wiez.studio.embeddedSurface', 'mobile-app');
+    } catch {
+      // Storage can be unavailable in restricted WebViews.
+    }
+    return theme;
+  }
+
+  try {
+    const sessionTheme =
+      window.sessionStorage.getItem('WIEZ.studio.embeddedTheme') ||
+      window.sessionStorage.getItem('wiez.studio.embeddedTheme');
+    return sessionTheme === 'light' || sessionTheme === 'dark' ? sessionTheme : null;
+  } catch {
+    return null;
+  }
+};
+
+interface ThemeProviderState {
+  themeSession: ReturnType<typeof createThemeSession>;
+  theme: ThemePreference;
+  themePreference: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+  systemScheme: ResolvedTheme;
+  setThemePreference: (theme: ThemePreference) => void;
+  syncThemePreferenceFromBackend: (theme: unknown) => void;
+  setTheme: (theme: ThemePreference) => void;
+}
+
+const initialState: ThemeProviderState = {
+  themeSession: createThemeSession(),
+  theme: 'light',
+  themePreference: 'light',
+  resolvedTheme: 'light',
+  systemScheme: 'light',
+  setThemePreference: () => null,
+  syncThemePreferenceFromBackend: () => null,
+  setTheme: () => null,
+};
+
+const ThemeProviderContext = createContext<ThemeProviderState>(initialState);
+
+interface ThemeProviderProps {
+  children: ReactNode;
+  defaultTheme?: ThemePreference;
+}
+
+const resolveThemePreference = (
+  themePreference: ThemePreference,
+  systemScheme: ResolvedTheme,
+): ResolvedTheme => (themePreference === 'system' ? systemScheme : themePreference);
+
+const getRootResolvedTheme = (root: HTMLElement): ResolvedTheme | null => {
+  if (root.dataset.theme === 'light' || root.dataset.theme === 'dark') {
+    return root.dataset.theme;
+  }
+
+  if (root.classList.contains('dark')) return 'dark';
+  if (root.classList.contains('light')) return 'light';
+  return null;
+};
+
+const applyThemeRootState = (
+  root: HTMLElement,
+  themePreference: ThemePreference,
+  resolvedTheme: ResolvedTheme,
+) => {
+  root.classList.remove('light', 'dark');
+  root.classList.add(resolvedTheme);
+  root.dataset.theme = resolvedTheme;
+  root.dataset.themePreference = themePreference;
+  root.style.colorScheme = resolvedTheme;
+
+  const themeColorMeta = window.document.querySelector('meta[name="theme-color"]');
+  if (themeColorMeta) {
+    themeColorMeta.setAttribute(
+      'content',
+      resolvedTheme === 'dark' ? DARK_THEME_COLOR : LIGHT_THEME_COLOR,
+    );
+  }
+};
+
+export function ThemeProvider({ 
+  children, 
+  defaultTheme = 'light',
+  ...props 
+}: ThemeProviderProps) {
+  const [themeSession] = useState(createThemeSession);
+  const [theme, setThemeState] = useState<ThemePreference>(() => getEmbeddedTheme() ?? defaultTheme);
+  const [systemScheme, setSystemScheme] = useState<ResolvedTheme>(() => {
+    if (typeof window === 'undefined') {
+      return 'light';
+    }
+
+    if (typeof window.matchMedia !== 'function') {
+      return 'light';
+    }
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  const transitionTimerRef = useRef<number | null>(null);
+  const resolvedTheme: ResolvedTheme = resolveThemePreference(theme, systemScheme);
+
+  const setThemePreference = useCallback((newTheme: ThemePreference) => {
+    setThemeState(newTheme);
+  }, []);
+
+  const syncThemePreferenceFromBackend = useCallback((backendTheme: unknown) => {
+    if (!getEmbeddedTheme()) setThemeState(normalizeThemePreference(backendTheme));
+  }, []);
+
+  useLayoutEffect(() => {
+    const root = window.document.documentElement;
+    const previousResolvedTheme = getRootResolvedTheme(root);
+    const isChanging =
+      previousResolvedTheme !== null && previousResolvedTheme !== resolvedTheme;
+
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+
+    if (isChanging) {
+      root.classList.add('theme-transitioning');
+    } else {
+      root.classList.remove('theme-transitioning');
+    }
+
+    applyThemeRootState(root, theme, resolvedTheme);
+
+    if (isChanging) {
+      transitionTimerRef.current = window.setTimeout(
+        () => {
+          root.classList.remove('theme-transitioning');
+          transitionTimerRef.current = null;
+        },
+        THEME_TRANSITION_DURATION_MS,
+      );
+    }
+  }, [resolvedTheme, theme]);
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+        transitionTimerRef.current = null;
+      }
+      window.document.documentElement.classList.remove('theme-transitioning');
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const handleMql = () => {
+      setSystemScheme(mql.matches ? 'dark' : 'light');
+    };
+    mql.addEventListener?.('change', handleMql);
+
+    const onThemeChanged = (e: Event) => {
+      const customEvent = e as CustomEvent<{ theme?: ResolvedTheme }>;
+      const next = customEvent.detail?.theme;
+      if (getEmbeddedTheme() && (next === 'light' || next === 'dark')) {
+        setThemeState(next);
+      }
+    };
+    window.addEventListener('wiez:theme-changed', onThemeChanged);
+
+    return () => {
+      mql.removeEventListener?.('change', handleMql);
+      window.removeEventListener('wiez:theme-changed', onThemeChanged);
+    };
+  }, []);
+
+  const value = useMemo(() => {
+    return {
+      themeSession,
+      theme,
+      themePreference: theme,
+      resolvedTheme,
+      systemScheme,
+      setThemePreference,
+      syncThemePreferenceFromBackend,
+      setTheme: setThemePreference,
+    };
+  }, [resolvedTheme, setThemePreference, syncThemePreferenceFromBackend, systemScheme, theme, themeSession]);
+
+  return (
+    <ThemeProviderContext.Provider value={value} {...props}>
+      {children}
+    </ThemeProviderContext.Provider>
+  );
+}
+
+export const useTheme = () => {
+  const context = useContext(ThemeProviderContext);
+  if (context === undefined) {
+    throw new Error('useTheme must be used within a ThemeProvider');
+  }
+  return context;
+};
+
+

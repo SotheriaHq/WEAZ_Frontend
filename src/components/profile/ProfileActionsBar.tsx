@@ -1,0 +1,70 @@
+import React from 'react';
+
+
+export interface ProfileAction {
+  key: string;
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  pulse?: boolean;
+  hidden?: boolean;
+  showLabel?: boolean;
+}
+
+interface ProfileActionsBarProps {
+  actions: ProfileAction[];
+}
+
+const ProfileActionsBar: React.FC<ProfileActionsBarProps> = ({ actions }) => {
+  const visible = actions.filter((a) => !a.hidden);
+  if (visible.length === 0) return null;
+
+  return (
+    <nav
+      aria-label="Profile actions"
+      className="mt-4 flex flex-wrap items-stretch gap-2"
+    >
+      {visible.map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          onClick={action.onClick}
+          aria-label={action.label}
+          title={action.label}
+          className={`group relative flex min-w-[72px] flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 sm:min-w-[80px] sm:py-3.5 ${
+            action.pulse
+              ? 'border-amber-300/70 bg-amber-50/80 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 animate-[pulse_2s_ease-in-out_infinite] motion-reduce:animate-none'
+              : 'aru-secondary-control border-transparent'
+          }`}
+        >
+          {/* Icon */}
+          <span
+            className="text-xl leading-none transition-transform duration-150 group-hover:scale-110 motion-reduce:transition-none"
+            aria-hidden="true"
+          >
+            {action.icon}
+          </span>
+
+          {/* Label */}
+          {action.showLabel !== false ? (
+            <span className="whitespace-nowrap text-[11px] font-semibold leading-tight tracking-wide">
+              {action.label}
+            </span>
+          ) : (
+            <span className="sr-only">{action.label}</span>
+          )}
+
+          {/* Pulse ring */}
+          {action.pulse && (
+            <span
+              className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-amber-400/60 animate-ping motion-reduce:hidden"
+              aria-hidden="true"
+            />
+          )}
+        </button>
+      ))}
+    </nav>
+  );
+};
+
+export default ProfileActionsBar;
