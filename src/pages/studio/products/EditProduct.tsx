@@ -69,7 +69,7 @@ import FilterSelector, {
   type FilterSelection,
 } from "@/components/categories/FilterSelector";
 import SizingConfigurator from "@/components/sizing/SizingConfigurator";
-import { normalizeProductHashtag, normalizeProductHashtags } from "@/utils/productHashtags";
+import { normalizeProductHashtag, normalizeProductHashtags, updateProductHashtags } from "@/utils/productHashtags";
 import HashtagPickerModal from "@/components/tags/HashtagPickerModal";
 import ReviewFeedbackBanner from "@/components/content-review/ReviewFeedbackBanner";
 import { PriceChangePreviewModal } from "@/components/collections/PriceChangePreviewModal";
@@ -1569,13 +1569,10 @@ const EditProduct: React.FC = () => {
       toast.error(`You can add up to ${MAX_PRODUCT_TAGS} hashtags`);
       return false;
     }
-    setForm((previous) => {
-      const tags = normalizeProductHashtags(previous.tags, MAX_PRODUCT_TAGS);
-      if (tags.includes(tag)) {
-        return toggle ? { ...previous, tags: tags.filter((item) => item !== tag) } : previous;
-      }
-      return tags.length >= MAX_PRODUCT_TAGS ? previous : { ...previous, tags: [...tags, tag] };
-    });
+    setForm((previous) => ({
+      ...previous,
+      tags: updateProductHashtags(previous.tags, tag, toggle, MAX_PRODUCT_TAGS),
+    }));
     setHasChanges(true);
     return true;
   }, [form.tags]);
