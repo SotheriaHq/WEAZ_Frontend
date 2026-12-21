@@ -283,7 +283,9 @@ export const physicalVerificationApi = {
     id: string,
     input: {
       fileKey: string;
-      kind?: PhysicalVerificationProofKind;
+      kind: PhysicalVerificationProofKind;
+      replaceProofId?: string;
+      expectedFileKey?: string;
       fileName?: string;
       mimeType?: string;
       sizeBytes?: number;
