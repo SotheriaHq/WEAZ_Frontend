@@ -938,6 +938,7 @@ export const brandApi = {
       includeDeleted?: boolean;
       onlyDeleted?: boolean;
       forceRefresh?: boolean;
+      includeStudioCounts?: boolean;
     },
   ): Promise<CollectionDto[]> {
     try {
@@ -953,6 +954,7 @@ export const brandApi = {
 
       const cacheKey = JSON.stringify({
         ownerId,
+        includeStudioCounts: opts?.includeStudioCounts === true,
         scope: resolvedScope,
         visibility: opts?.visibility ?? null,
         includeDeleted: Boolean(opts?.includeDeleted),
@@ -1163,6 +1165,16 @@ export const brandApi = {
               ? ((backendItem as any).deleteExpiresAt as string)
               : null,
           itemCount: resolvedItemCount,
+          ...(opts?.includeStudioCounts === true && resolvedScope === 'store'
+            ? {
+                storedStatus: typeof backendItem.storedStatus === 'string' ? backendItem.storedStatus : undefined,
+                hasUnpublishedProducts: typeof backendItem.hasUnpublishedProducts === 'boolean' ? backendItem.hasUnpublishedProducts : undefined,
+                hasProductsInReview: typeof backendItem.hasProductsInReview === 'boolean' ? backendItem.hasProductsInReview : undefined,
+                publicationBlockedReason: typeof backendItem.publicationBlockedReason === 'string' ? backendItem.publicationBlockedReason : null,
+                linkedProductCount: typeof backendItem.linkedProductCount === 'number' ? backendItem.linkedProductCount : undefined,
+                catalogEligibleProductCount: typeof backendItem.catalogEligibleProductCount === 'number' ? backendItem.catalogEligibleProductCount : undefined,
+              }
+            : {}),
           postsCount: resolvedItemCount,
           threadsCount: totalThreads,
           commentsCount: totalComments,

@@ -31,6 +31,8 @@ export interface CollectionDto {
   deletedAt?: string | null;
   deleteExpiresAt?: string | null;
   itemCount?: number;
+  linkedProductCount?: number;
+  catalogEligibleProductCount?: number;
   createdAt: string;
   updatedAt: string;
   postsCount?: number;

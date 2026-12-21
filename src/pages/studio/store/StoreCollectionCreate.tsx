@@ -953,6 +953,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
         const detailFilterSelection = normalizeFilterSelectionFromDetail(detail);
         if (Object.keys(detailFilterSelection).length > 0) {
+          setHasManualFilterEdits(true);
           setFilterSelection(detailFilterSelection);
           try {
             localStorage.setItem(
@@ -1956,7 +1957,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       clearSessionFilterCache(sessionId);
       clearCollectionDraftSnapshot(sessionId);
       toast.success(
-        action === "publish" ? "Collection is live." : "Draft saved.",
+        action !== "publish"
+          ? "Draft saved."
+          : visibility === "PRIVATE"
+            ? "Private collection published. It is not visible to shoppers."
+            : "Collection published. Only eligible products appear in the shop.",
       );
       await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collections"] });
       await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collectionProducts"] });

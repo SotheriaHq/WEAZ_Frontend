@@ -86,8 +86,6 @@ function buildStoreProductPayload(data: Partial<ProductCreateDto>) {
     payload.customOrderEnabled = nextCustomOrderEnabled;
   if (data.isPhysicalProduct !== undefined)
     payload.isPhysicalProduct = data.isPhysicalProduct;
-  if (data.customsRegion !== undefined)
-    payload.customsRegion = data.customsRegion;
   if (data.metaTitle !== undefined) payload.metaTitle = data.metaTitle;
   if (data.metaDescription !== undefined)
     payload.metaDescription = data.metaDescription;
@@ -383,14 +381,17 @@ export const normalizeProductDto = (raw: ProductDto | null | undefined): Product
 export const productApi = {
   async getProduct(
     productId: string,
-    options?: { includeDeleted?: boolean },
+    options?: { includeDeleted?: boolean; freshInventory?: boolean },
   ): Promise<ProductDto | null> {
     try {
       const response = await apiClient.get<{
         status: string;
         data: ProductDto;
       }>(`/products/${productId}`, {
-        params: options?.includeDeleted ? { includeDeleted: true } : undefined,
+        params: {
+          ...(options?.includeDeleted ? { includeDeleted: true } : {}),
+          ...(options?.freshInventory ? { _cb: Date.now() } : {}),
+        },
       });
       return normalizeProductDto(
         response.data?.data ?? (response.data as unknown as ProductDto) ?? null,

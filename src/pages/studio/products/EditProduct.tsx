@@ -77,9 +77,9 @@ import { PriceChangePreviewModal } from "@/components/collections/PriceChangePre
 import {
   getProductPriceChangePreview,
   getStorePolicies,
-  updateStorePolicies,
   type CollectionPriceImpact,
 } from "@/api/StoreApi";
+import { isProductStockConflict } from '@/features/products/productStockConflict';
 import { emitProductStudioSync } from "@/utils/productStudioEvents";
 import { toInternalPath } from "@/utils/internalPath";
 import { createPublishTask } from "@/utils/publishTracker";
@@ -129,6 +129,7 @@ import {
   PRODUCT_PUBLISH_FIELD_LABEL,
   PRODUCT_PUBLISH_FIELD_STEP,
   fieldsForStep,
+  resolveProductInventoryStock,
   validateProductForPublish,
   type ProductPublishField,
 } from "./productPublishValidation";
@@ -222,73 +223,6 @@ const MIN_PUBLISH_VARIANT_COUNT = 5;
 
 const MAX_PRODUCT_TAGS = 20;
 
-type ShippingRegionOption = {
-  code: string;
-  label: string;
-  policyValue: string;
-};
-
-const SHIPPING_REGION_OPTIONS: ShippingRegionOption[] = [
-  { code: "NG", label: "Nigeria", policyValue: "nigeria" },
-  { code: "GH", label: "Ghana", policyValue: "ghana" },
-  { code: "KE", label: "Kenya", policyValue: "kenya" },
-  { code: "ZA", label: "South Africa", policyValue: "south-africa" },
-  { code: "RW", label: "Rwanda", policyValue: "rwanda" },
-  { code: "EG", label: "Egypt", policyValue: "egypt" },
-  { code: "GB", label: "United Kingdom", policyValue: "uk" },
-  { code: "US", label: "United States", policyValue: "us" },
-  { code: "INTL", label: "International", policyValue: "international" },
-];
-
-const normalizeShippingRegionCode = (
-  rawValue: string | null | undefined,
-): string | null => {
-  if (!rawValue) return null;
-  const value = String(rawValue).trim();
-  if (!value) return null;
-
-  const uppercase = value.toUpperCase();
-  const byCode = SHIPPING_REGION_OPTIONS.find((opt) => opt.code === uppercase);
-  if (byCode) return byCode.code;
-
-  const lowercase = value.toLowerCase();
-  const byPolicy = SHIPPING_REGION_OPTIONS.find(
-    (opt) => opt.policyValue === lowercase,
-  );
-  if (byPolicy) return byPolicy.code;
-
-  const byLabel = SHIPPING_REGION_OPTIONS.find(
-    (opt) => opt.label.toLowerCase() === lowercase,
-  );
-  return byLabel?.code ?? null;
-};
-
-const normalizeShippingRegionCodes = (regions: string[]): string[] => {
-  const seen = new Set<string>();
-  const normalized: string[] = [];
-  for (const region of regions) {
-    const code = normalizeShippingRegionCode(region);
-    if (!code || seen.has(code)) continue;
-    seen.add(code);
-    normalized.push(code);
-  }
-  return normalized;
-};
-
-const toPolicyShippingRegion = (code: string): string => {
-  const option = SHIPPING_REGION_OPTIONS.find((opt) => opt.code === code);
-  return option?.policyValue ?? code.toLowerCase();
-};
-
-const areShippingRegionSetsEqual = (a: string[], b: string[]): boolean => {
-  if (a.length !== b.length) return false;
-  const aSet = new Set(a);
-  for (const value of b) {
-    if (!aSet.has(value)) return false;
-  }
-  return true;
-};
-
 const normalizeFilterSelectionFromProduct = (raw: any): FilterSelection => {
   if (!raw || typeof raw !== "object") return {};
 
@@ -368,7 +302,6 @@ interface FormState {
   lowStockThreshold: number;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   isPhysicalProduct: boolean;
-  customsRegion: string;
   onSale: boolean;
   mediaIds: string[];
   variants: ProductVariant[];
@@ -401,7 +334,6 @@ type ProductEditorSupportData = {
 };
 
 type ProductEditorPolicyDefaults = {
-  shippingRegions: string[];
   processingTime: string;
   customOrderLeadTime: string;
 };
@@ -431,7 +363,6 @@ const defaultFormState: FormState = {
   lowStockThreshold: 5,
   status: "ACTIVE",
   isPhysicalProduct: true,
-  customsRegion: "NG",
   onSale: false,
   mediaIds: [],
   variants: [],
@@ -545,9 +476,6 @@ const EditProduct: React.FC = () => {
   const cachedProductDetail = productId
     ? queryClient.getQueryData<ProductDto | null>(productDetailQueryKey)
     : undefined;
-  const defaultShippingRegion =
-    normalizeShippingRegionCode(defaultFormState.customsRegion) ??
-    defaultFormState.customsRegion;
   const productEditorSupportQueryKey = useMemo(
     () => ['product-editor', 'support-data', user?.id ?? 'anon'] as const,
     [user?.id],
@@ -580,26 +508,21 @@ const EditProduct: React.FC = () => {
       gcTime: 60 * 60 * 1000,
     });
 
-  const { data: storePolicyDefaults, loading: shippingRegionsLoading } =
+  const { data: storePolicyDefaults, loading: storePolicyDefaultsLoading } =
     useCachedResource<ProductEditorPolicyDefaults>({
       queryKey: storePolicyDefaultsQueryKey,
       enabled: Boolean(user?.id),
       queryFn: async () => {
         try {
           const policies = await getStorePolicies();
-          const fromPolicy = normalizeShippingRegionCodes(
-            policies.shippingRegions || [],
-          );
           return {
-            shippingRegions: fromPolicy.length > 0 ? fromPolicy : [defaultShippingRegion],
             processingTime: policies.processingTime || '',
             customOrderLeadTime:
               policies.shippingRules?.customOrderSettings?.leadTime || '',
           };
         } catch (error) {
-          console.error("Failed to load store shipping regions", error);
+          console.error("Failed to load store policy defaults", error);
           return {
-            shippingRegions: [defaultShippingRegion],
             processingTime: '',
             customOrderLeadTime: '',
           };
@@ -631,12 +554,6 @@ const EditProduct: React.FC = () => {
     () => isEditMode && cachedProductDetail === undefined,
   );
   const [saving, setSaving] = useState(false);
-  const [shippingRegions, setShippingRegions] = useState<string[]>([
-    ...(storePolicyDefaults?.shippingRegions ?? [defaultShippingRegion]),
-  ]);
-  const [savedShippingRegions, setSavedShippingRegions] = useState<string[]>([
-    ...(storePolicyDefaults?.shippingRegions ?? [defaultShippingRegion]),
-  ]);
   const [storeProcessingTime, setStoreProcessingTime] = useState('');
   const [storeCustomOrderLeadTime, setStoreCustomOrderLeadTime] = useState('');
   const [saveAction, setSaveAction] = useState<"draft" | "publish" | null>(
@@ -645,6 +562,7 @@ const EditProduct: React.FC = () => {
   const [submitLocked, setSubmitLocked] = useState(false);
   const submitLockRef = useRef(false);
   const stockVersionRef = useRef<string | undefined>(undefined);
+  const [stockReloadRequest, setStockReloadRequest] = useState(0);
   const [hasChanges, setHasChanges] = useState(false);
 
   useEffect(() => {
@@ -843,6 +761,8 @@ const EditProduct: React.FC = () => {
     );
   }, [form.variants]);
 
+  const effectiveInventoryStock = resolveProductInventoryStock(form.stock, form.variants.length, variantTotalStock);
+
   const minVariantPrice = useMemo(() => {
     const prices = form.variants
       .map((v) => (typeof v.price === "number" && v.price > 0 ? v.price : null))
@@ -893,7 +813,7 @@ const EditProduct: React.FC = () => {
           missingRequiredProductMediaSlots.map(getMediaViewSlotLabel),
         styleDetailCount: selectedFilterValueIds.length,
         trackInventory: form.trackInventory,
-        stock: form.stock,
+        stock: effectiveInventoryStock,
         customOrderEnabled: form.customOrderEnabled,
       }),
     [
@@ -906,7 +826,7 @@ const EditProduct: React.FC = () => {
       form.price,
       form.variants.length,
       form.trackInventory,
-      form.stock,
+      effectiveInventoryStock,
       form.customOrderEnabled,
       minVariantPrice,
       hasDuplicateVariants,
@@ -966,19 +886,6 @@ const EditProduct: React.FC = () => {
     [markPublishFieldTouched],
   );
 
-  const normalizedShippingRegions = useMemo(
-    () => normalizeShippingRegionCodes(shippingRegions),
-    [shippingRegions],
-  );
-
-  const hasShippingRegionPolicyChanges = useMemo(
-    () =>
-      !areShippingRegionSetsEqual(
-        normalizedShippingRegions,
-        savedShippingRegions,
-      ),
-    [normalizedShippingRegions, savedShippingRegions],
-  );
   const storeProcessingTimeLabel = useMemo(
     () => getStoreProcessingTimeLabel(storeProcessingTime),
     [storeProcessingTime],
@@ -988,50 +895,6 @@ const EditProduct: React.FC = () => {
     [storeCustomOrderLeadTime, storeProcessingTime],
   );
   const storeMaxProductionLeadDays = getCustomOrderLeadTimeMaxDays(storeCustomOrderLeadTime);
-
-  const toggleShippingRegion = useCallback((regionCode: string) => {
-    setShippingRegions((prev) => {
-      const next = prev.includes(regionCode)
-        ? prev.filter((code) => code !== regionCode)
-        : [...prev, regionCode];
-      const normalized = normalizeShippingRegionCodes(next);
-      setForm((prevForm) => ({
-        ...prevForm,
-        customsRegion: normalized[0] ?? "",
-      }));
-      setHasChanges(true);
-      return normalized;
-    });
-  }, []);
-
-  const syncShippingRegions = useCallback(async (
-    options?: { persistPolicy?: boolean; requireRegions?: boolean },
-  ): Promise<string | undefined> => {
-    if (!form.isPhysicalProduct) {
-      return undefined;
-    }
-
-    if (normalizedShippingRegions.length === 0) {
-      if (options?.requireRegions === false) {
-        return undefined;
-      }
-      throw new Error("MISSING_SHIPPING_REGION");
-    }
-
-    const shouldPersistPolicy = options?.persistPolicy ?? true;
-    if (shouldPersistPolicy && hasShippingRegionPolicyChanges) {
-      await updateStorePolicies({
-        shippingRegions: normalizedShippingRegions.map(toPolicyShippingRegion),
-      });
-      setSavedShippingRegions(normalizedShippingRegions);
-    }
-
-    return normalizedShippingRegions[0] ?? undefined;
-  }, [
-    form.isPhysicalProduct,
-    hasShippingRegionPolicyChanges,
-    normalizedShippingRegions,
-  ]);
 
   const revokeBlobUrl = useCallback((url?: string) => {
     if (url && url.startsWith("blob:")) {
@@ -1070,14 +933,8 @@ const EditProduct: React.FC = () => {
 
   useEffect(() => {
     if (!storePolicyDefaults) return;
-    setShippingRegions(storePolicyDefaults.shippingRegions);
-    setSavedShippingRegions(storePolicyDefaults.shippingRegions);
     setStoreProcessingTime(storePolicyDefaults.processingTime);
     setStoreCustomOrderLeadTime(storePolicyDefaults.customOrderLeadTime);
-    setForm((prev) => ({
-      ...prev,
-      customsRegion: storePolicyDefaults.shippingRegions[0] ?? prev.customsRegion,
-    }));
   }, [storePolicyDefaults]);
 
 
@@ -1092,14 +949,11 @@ const EditProduct: React.FC = () => {
     const loadProduct = async () => {
       try {
         const cached = queryClient.getQueryData<ProductDto | null>(productDetailQueryKey);
-        setLoading(cached === undefined);
+        setLoading(cached === undefined || stockReloadRequest > 0);
         const product = await queryClient.fetchQuery({
           queryKey: productDetailQueryKey,
-          queryFn: () =>
-            productApi.getProduct(
-              productId,
-              includeDeleted ? { includeDeleted: true } : undefined,
-            ),
+          staleTime: 0,
+          queryFn: () => productApi.getProduct(productId, { includeDeleted, freshInventory: true }),
         });
         if (!product || !mounted) return;
         const resolvedStatus = (() => {
@@ -1162,7 +1016,6 @@ const EditProduct: React.FC = () => {
           lowStockThreshold: product.lowStockThreshold ?? 5,
           status: resolvedStatus,
           isPhysicalProduct: product.isPhysicalProduct ?? true,
-          customsRegion: product.customsRegion || "NG",
           onSale: Boolean(
             ((product as any).salePrice ?? product.compareAtPrice) &&
             ((product as any).salePrice ?? product.compareAtPrice) <
@@ -1247,7 +1100,7 @@ const EditProduct: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, [includeDeleted, isEditMode, productDetailQueryKey, productId, queryClient, smartBack]);
+  }, [includeDeleted, isEditMode, productDetailQueryKey, productId, queryClient, smartBack, stockReloadRequest]);
 
   const effectiveCollectionId = useMemo(
     () => (isCollectionFlow ? collectionContextId || form.categoryId : form.categoryId),
@@ -1740,6 +1593,33 @@ const EditProduct: React.FC = () => {
     });
   }, [collectionContextId, navigate, returnTo]);
 
+  const handleStockConflict = useCallback((error: unknown) => {
+    if (!isProductStockConflict(error)) return false;
+    void queryClient.invalidateQueries({ queryKey: productDetailQueryKey, exact: true, refetchType: 'none' });
+    setPublishValidationNotice({
+      title: "Stock has changed",
+      description: "Your changes have not been saved. Reload the product to see the latest stock before editing again.",
+      primaryAction: {
+        label: "Reload product",
+        onClick: () => {
+          void (async () => {
+            const reload = await confirm({
+              title: "Reload current stock?",
+              message: "Reloading replaces your unsaved edits with the latest saved product.",
+              confirmText: "Reload product",
+              cancelText: "Keep editing",
+            });
+            if (!reload) return;
+            setHasChanges(false);
+            setPublishValidationNotice(null);
+            setStockReloadRequest((previous) => previous + 1);
+          })();
+        },
+      },
+    });
+    return true;
+  }, [confirm, productDetailQueryKey, queryClient]);
+
   const handleSave = useCallback(
     async (
       asDraft = false,
@@ -1974,10 +1854,6 @@ const EditProduct: React.FC = () => {
         if (shouldValidatePublish && !isCollectionFlow) {
           await productApi.acknowledgeContentPolicy();
         }
-        const resolvedCustomsRegion = await syncShippingRegions({
-          persistPolicy: !isCollectionContext && !effectiveDraft,
-          requireRegions: !effectiveDraft,
-        });
         const ensuredSku =
           form.sku?.trim() ||
           buildBaseSku({
@@ -2034,11 +1910,10 @@ const EditProduct: React.FC = () => {
           sustainabilityClaim: form.sustainabilityClaim,
           trackInventory: form.trackInventory,
           allowBackorders: form.allowBackorders,
-          stock: form.variants.length > 0 ? variantTotalStock : form.stock,
+          stock: effectiveInventoryStock,
           lowStockThreshold: form.lowStockThreshold,
           status: finalStatus,
           isPhysicalProduct: form.isPhysicalProduct,
-          customsRegion: resolvedCustomsRegion,
           customOrderEnabled: form.customOrderEnabled,
           mediaIds: form.mediaIds.length > 0 ? form.mediaIds : undefined,
           media:
@@ -2171,7 +2046,6 @@ const EditProduct: React.FC = () => {
               })),
               pendingCustomOrderDraft,
               acknowledgeContentPolicy: false,
-              shippingRegionsToPersist: null,
               publishTaskScope: { ownerId: user?.id },
             });
             return;
@@ -2247,10 +2121,7 @@ const EditProduct: React.FC = () => {
         }
         smartBack();
       } catch (error: any) {
-        if (error?.message === "MISSING_SHIPPING_REGION") {
-          toast.error("Select at least one shipping country for this product.");
-          return;
-        }
+        if (handleStockConflict(error)) return;
 
         const message =
           error?.response?.data?.message ||
@@ -2269,6 +2140,7 @@ const EditProduct: React.FC = () => {
     },
     [
       form,
+      handleStockConflict,
       revealCustomOrderProblems,
       selectedFilterValueIds,
       hasDuplicateVariants,
@@ -2283,6 +2155,7 @@ const EditProduct: React.FC = () => {
       pendingMediaFiles,
       productId,
       variantTotalStock,
+      effectiveInventoryStock,
       originalPrice,
       showPricePreview,
       notifyProductStudioSync,
@@ -2290,7 +2163,6 @@ const EditProduct: React.FC = () => {
       createScope,
       returnContext,
       returnTo,
-      syncShippingRegions,
       user,
       buildStructuredMediaPayload,
       productDetailQueryKey,
@@ -2340,10 +2212,6 @@ const EditProduct: React.FC = () => {
 
       const payloadCategoryTypeId = form.categoryTypeId || undefined;
       const payloadCategoryId = form.taxonomyCategoryId || undefined;
-      const resolvedCustomsRegion = await syncShippingRegions({
-        persistPolicy: !isCollectionContext && !effectiveDraft,
-        requireRegions: !effectiveDraft,
-      });
       const normalizedVariants =
         form.variants.length > 0
           ? form.variants.map((v, idx) => ({
@@ -2394,11 +2262,10 @@ const EditProduct: React.FC = () => {
         sustainabilityClaim: form.sustainabilityClaim,
         trackInventory: form.trackInventory,
         allowBackorders: form.allowBackorders,
-        stock: form.variants.length > 0 ? variantTotalStock : form.stock,
+        stock: effectiveInventoryStock,
         lowStockThreshold: form.lowStockThreshold,
         status: statusToPersist,
         isPhysicalProduct: form.isPhysicalProduct,
-        customsRegion: resolvedCustomsRegion,
         customOrderEnabled: form.customOrderEnabled,
         mediaIds: form.mediaIds.length > 0 ? form.mediaIds : undefined,
         media:
@@ -2479,18 +2346,15 @@ const EditProduct: React.FC = () => {
       }
       smartBack();
     } catch (error: any) {
-      if (error?.message === "MISSING_SHIPPING_REGION") {
-        toast.error("Select at least one shipping country for this product.");
-        return;
-      }
+      if (handleStockConflict(error)) return;
       const message =
         error?.response?.data?.message ||
         error?.message ||
-        "Failed to save product. Shipping policy may not have been saved.";
+        "Failed to save product.";
       toast.error(
         mapCreatorMetadataError(
           message,
-          "Failed to save product. Shipping policy may not have been saved.",
+          "Failed to save product.",
         ),
       );
     } finally {
@@ -2500,6 +2364,7 @@ const EditProduct: React.FC = () => {
     }
   }, [
     form,
+      handleStockConflict,
     revealCustomOrderProblems,
     selectedFilterValueIds,
     user,
@@ -2507,13 +2372,12 @@ const EditProduct: React.FC = () => {
     collectionContextId,
     pendingSaveDraft,
     pendingStatusOverride,
-    variantTotalStock,
+    effectiveInventoryStock,
     productId,
     navigate,
     smartBack,
     isCollectionContext,
     returnTo,
-    syncShippingRegions,
     notifyProductStudioSync,
     rollbackCreatedProduct,
     mediaUrls,
@@ -4557,54 +4421,15 @@ const EditProduct: React.FC = () => {
                               </div>
                             </div>
                             <div className="md:col-span-2">
-                              <p className="text-xs font-semibold text-theme-secondary mb-1">
-                                Ship To Countries
+                              <p className="text-[11px] text-theme-secondary">
+                                Shipping destinations are managed in Store Settings.
                               </p>
-                              <p className="text-[11px] text-theme-secondary mb-2">
-                                Prefilled from Store Setup. Changes here update
-                                your store shipping regions.
-                              </p>
-                              <p className="mb-2 text-[11px] text-theme-secondary">
-                                Processing time defaults from Store Setup:{" "}
+                              <p className="mt-1 text-[11px] text-theme-secondary">
+                                Store processing time:{" "}
                                 <span className="font-semibold text-theme">
-                                  {shippingRegionsLoading
-                                    ? "Loading..."
-                                    : storeProcessingTimeLabel || "Not set"}
+                                  {storePolicyDefaultsLoading ? "Loading…" : storeProcessingTimeLabel || "Not set"}
                                 </span>
-                                .
                               </p>
-                              <div className="grid grid-cols-2 gap-2">
-                                {SHIPPING_REGION_OPTIONS.map((opt) => {
-                                  const isSelected =
-                                    normalizedShippingRegions.includes(opt.code);
-                                  return (
-                                    <label
-                                      key={opt.code}
-                                      className={`flex items-center gap-2 rounded-md border px-2 py-2 text-xs transition-colors ${
-                                        isSelected
-                                          ? "border-gray-300/70 dark:border-white/20 bg-purple-500/10 text-theme"
-                                          : "border-gray-300/70 dark:border-white/15 text-theme-secondary"
-                                      } ${!form.isPhysicalProduct ? "opacity-60" : ""}`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={isSelected}
-                                        onChange={() =>
-                                          toggleShippingRegion(opt.code)
-                                        }
-                                        disabled={!form.isPhysicalProduct}
-                                        className="w-3.5 h-3.5 rounded border-theme-strong bg-white dark:bg-gray-700 text-purple-600 focus:ring-purple-500"
-                                      />
-                                      <span>{opt.label}</span>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                              {shippingRegionsLoading && (
-                                <p className="mt-2 text-[10px] text-gray-500">
-                                  Loading store shipping regions...
-                                </p>
-                              )}
                             </div>
                           </div>
                         </div>
