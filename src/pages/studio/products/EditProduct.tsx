@@ -683,6 +683,14 @@ const EditProduct: React.FC = () => {
       viewSlot: MediaViewSlot;
     }>
   >([]);
+  const preparingMediaRef = useRef(false);
+  const currentMediaCandidates = useRef(new Set<string>());
+  const removedMediaCandidates = useRef(new Set<string>());
+  const [preparingMedia, setPreparingMedia] = useState(false);
+  useEffect(() => {
+    const candidates = currentMediaCandidates.current;
+    return () => { candidates.clear(); };
+  }, [productId]);
   const pendingPreviewUrlsRef = useRef<Map<string, string>>(new Map());
   const [carouselIndex, setCarouselIndex] = useState(0);
 
@@ -1016,7 +1024,9 @@ const EditProduct: React.FC = () => {
 
   useEffect(() => {
     for (const it of pendingMediaFiles) {
-      if (it.previewUrl && !pendingPreviewUrlsRef.current.has(it.tempId)) {
+      const previous = pendingPreviewUrlsRef.current.get(it.tempId);
+      if (it.previewUrl && previous !== it.previewUrl) {
+        revokeBlobUrl(previous);
         pendingPreviewUrlsRef.current.set(it.tempId, it.previewUrl);
       }
     }
@@ -1732,6 +1742,10 @@ const EditProduct: React.FC = () => {
       asDraft = false,
       options?: { forceStatus?: FormState["status"] },
     ) => {
+      if (preparingMediaRef.current) {
+        toast.info("Wait for your images to finish preparing before saving.");
+        return;
+      }
       const previousCreate = createRecoveryRef.current;
       if (isCollectionFlow && previousCreate?.scope === createScope) {
         showCollectionRecovery(previousCreate.productId);
@@ -2719,7 +2733,7 @@ const EditProduct: React.FC = () => {
       );
     }
 
-    return validFiles;
+    return prepResults.map((result) => result.ok ? result.file : null);
   }, []);
 
   const processAndUploadFiles = async (
@@ -2734,23 +2748,51 @@ const EditProduct: React.FC = () => {
       return;
     }
 
-    const files = await preprocessProductMediaFiles(selectedFiles);
-    if (!files.length) return;
+    if (preparingMediaRef.current) {
+      toast.info("Wait for the current images to finish before adding more.");
+      return;
+    }
 
     if (targetSlot) {
       pendingUploadSlotRef.current = targetSlot;
     }
 
-    if (isEditMode && productId) {
-      const uploadQueue = files.slice(
-        0,
-        Math.max(0, maxMediaCount - mediaUrls.length + (replacingSlot ? 1 : 0)),
-      );
-      const queuedPreviews = pushMediaPreviews(uploadQueue, {
-        makePrimary: !hasPrimaryMedia,
-        replacingSlot,
+    const candidates = pushMediaPreviews(selectedFiles, {
+      makePrimary: !hasPrimaryMedia,
+      replacingSlot,
+    });
+    if (!candidates.length) return;
+    candidates.forEach(({ tempId }) => currentMediaCandidates.current.add(tempId));
+    preparingMediaRef.current = true;
+    setPreparingMedia(true);
+
+    try {
+      const preparedFiles = await preprocessProductMediaFiles(candidates.map(({ file }) => file));
+      const failedIds = new Set<string>();
+      const replacements = new Map<string, { file: File; previewUrl: string }>();
+      const queuedPreviews = candidates.flatMap((candidate, index) => {
+        if (!currentMediaCandidates.current.has(candidate.tempId)) return [];
+        const file = preparedFiles[index];
+        if (!file) {
+          failedIds.add(candidate.tempId);
+          return [];
+        }
+        if (file === candidate.file) return [candidate];
+        const previewUrl = URL.createObjectURL(file);
+        replacements.set(candidate.tempId, { file, previewUrl });
+        return [{ ...candidate, file, previewUrl }];
       });
-      if (!queuedPreviews.length) return;
+      if (failedIds.size || replacements.size) {
+        setPendingMediaFiles((prev) => normalizePending(prev.filter(
+          (item) => !failedIds.has(item.tempId),
+        ).map((item) => ({ ...item, ...replacements.get(item.tempId) }))));
+        setMediaUrls((prev) => normalizePrimary(prev.filter(
+          (item) => !failedIds.has(item.id),
+        ).map((item) => replacements.has(item.id)
+          ? { ...item, url: replacements.get(item.id)!.previewUrl }
+          : item)));
+      }
+      if (!queuedPreviews.length || !isEditMode || !productId) return;
 
       const results = await Promise.all(
         queuedPreviews.map(async (pending) => {
@@ -2762,6 +2804,12 @@ const EditProduct: React.FC = () => {
               pending.viewSlot,
             );
 
+            if (!currentMediaCandidates.current.has(pending.tempId)) {
+              if (removedMediaCandidates.current.has(pending.tempId)) {
+                await productApi.deleteProductMedia(productId, uploaded.id);
+              }
+              return { ok: true as const, reason: null };
+            }
             setMediaUrls((prev) => {
               const next = prev.map((item) =>
                 item.id === pending.tempId
@@ -2843,11 +2891,14 @@ const EditProduct: React.FC = () => {
               : summary,
         );
       }
-      return;
+    } finally {
+      candidates.forEach(({ tempId }) => {
+        currentMediaCandidates.current.delete(tempId);
+        removedMediaCandidates.current.delete(tempId);
+      });
+      preparingMediaRef.current = false;
+      setPreparingMedia(false);
     }
-
-    const makePrimary = !hasPrimaryMedia;
-    pushMediaPreviews(files, { makePrimary, replacingSlot });
   };
 
   const handleMediaFilesSelected: React.ChangeEventHandler<
@@ -2948,6 +2999,9 @@ const EditProduct: React.FC = () => {
       const target = mediaUrls.find((m) => m.id === mediaId);
       if (!target) return;
 
+      if (currentMediaCandidates.current.delete(mediaId)) {
+        removedMediaCandidates.current.add(mediaId);
+      }
       const pendingTarget = pendingMediaFiles.find((p) => p.tempId === mediaId);
       if (pendingTarget) {
         revokeBlobUrl(pendingTarget.previewUrl);
@@ -2994,6 +3048,10 @@ const EditProduct: React.FC = () => {
       const images = files.filter((file) => file.type.startsWith("image/"));
       if (!images.length) return;
 
+      if (preparingMediaRef.current) {
+        toast.info("Wait for the current images to finish before adding more.");
+        return;
+      }
       const existing = mediaBySlot.get(targetSlot);
       if (!existing && !canAddMoreMedia) {
         toast.error(`You can upload up to ${maxMediaCount} images`);
@@ -3505,6 +3563,9 @@ const EditProduct: React.FC = () => {
                 </button>
               )}
 
+              {preparingMedia ? <p role="status" className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                {isEditMode ? "Preparing and uploading your images…" : "Preparing your images…"}
+              </p> : null}
               <MediaSlotGrid
                 className="mt-4"
                 mediaBySlot={slotGridMedia}
