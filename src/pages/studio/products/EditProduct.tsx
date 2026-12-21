@@ -2795,8 +2795,8 @@ const EditProduct: React.FC = () => {
     pendingUploadSlotRef.current = null;
     e.target.value = "";
     if (!selectedFiles.length) return;
-    const existing = targetSlot ? mediaBySlot.get(targetSlot) : undefined;
-    await processAndUploadFiles(selectedFiles, targetSlot, existing ? () => handleDeleteMedia(existing.id) : undefined);
+    if (targetSlot && mediaBySlot.has(targetSlot)) return;
+    await processAndUploadFiles(selectedFiles, targetSlot);
   };
 
 
@@ -2853,6 +2853,12 @@ const EditProduct: React.FC = () => {
     return bySlot;
   }, [mediaBySlot, preparingPreviews]);
   const displayMedia = preparingPreviews.length ? [...displayMediaBySlot.values()] : mediaUrls;
+  const lastDisplayMediaIndex = Math.max(0, displayMedia.length - 1);
+  const displayedCarouselIndex = Math.min(carouselIndex, lastDisplayMediaIndex);
+
+  useEffect(() => {
+    setCarouselIndex((index) => Math.min(index, lastDisplayMediaIndex));
+  }, [lastDisplayMediaIndex]);
 
   const slotGridMedia = useMemo(() => {
     const grid = new Map<MediaViewSlot, MediaSlotGridItem>();
@@ -3305,11 +3311,11 @@ const EditProduct: React.FC = () => {
                     creation does, while still never running off the screen.
                   */}
                   <div className="relative flex max-h-[85vh] min-h-[300px] w-full items-center justify-center overflow-hidden rounded-2xl border-0 shadow-[0_4px_24px_-4px_rgba(168,85,247,0.12)] dark:shadow-[0_4px_24px_-4px_rgba(147,51,234,0.25)] bg-gradient-to-br from-white via-purple-50/20 to-purple-100/30 dark:from-[#171026] dark:to-[#0e0817] sm:min-h-[440px] lg:min-h-[620px]">
-                    {displayMedia[carouselIndex] && (
+                    {displayMedia[displayedCarouselIndex] && (
                       <>
                         <MediaRenderer
                           kind="image"
-                          src={displayMedia[carouselIndex].url}
+                          src={displayMedia[displayedCarouselIndex].url}
                           alt="Product"
                           fit="contain"
                           maxHeightClassName="max-h-[85vh]"
@@ -3320,16 +3326,16 @@ const EditProduct: React.FC = () => {
 
                         {/* Slot label overlay */}
                         <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                          {displayMedia[carouselIndex].isPrimary && (
+                          {displayMedia[displayedCarouselIndex].isPrimary && (
                             <span className="px-2 py-1 bg-black/70 backdrop-blur-sm rounded text-[10px] font-semibold text-white">
                               Cover
                             </span>
                           )}
                           <span className="px-2 py-1 bg-black/60 backdrop-blur-sm rounded text-[10px] font-medium text-white/90">
-                            {carouselIndex + 1}. {getMediaViewSlotLabel(
+                            {displayedCarouselIndex + 1}. {getMediaViewSlotLabel(
                               normalizeMediaViewSlot(
-                                displayMedia[carouselIndex].viewSlot,
-                                carouselIndex,
+                                displayMedia[displayedCarouselIndex].viewSlot,
+                                displayedCarouselIndex,
                               ),
                             )}
                           </span>
@@ -3337,11 +3343,11 @@ const EditProduct: React.FC = () => {
 
                         {/* Action buttons - Set cover + Delete only */}
                         <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-2 px-3 py-3 bg-gradient-to-t from-black/80 to-transparent">
-                          {!displayMedia[carouselIndex].isPrimary && (
+                          {!displayMedia[displayedCarouselIndex].isPrimary && (
                             <button
                               type="button"
                               onClick={() =>
-                                handleSetCover(displayMedia[carouselIndex].id)
+                                handleSetCover(displayMedia[displayedCarouselIndex].id)
                               }
                               className="px-3 py-1.5 rounded-lg bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white text-sm font-medium flex items-center gap-1.5"
                               disabled={preparingMedia || saving}
@@ -3354,8 +3360,8 @@ const EditProduct: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              handleDeleteMedia(displayMedia[carouselIndex].id);
-                              setCarouselIndex(Math.max(0, carouselIndex - 1));
+                              handleDeleteMedia(displayMedia[displayedCarouselIndex].id);
+                              setCarouselIndex(Math.max(0, displayedCarouselIndex - 1));
                             }}
                             className="p-2 rounded-lg bg-red-500/80 backdrop-blur-sm hover:bg-red-600 text-white"
                             disabled={preparingMedia || saving}
@@ -3373,9 +3379,9 @@ const EditProduct: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            setCarouselIndex(Math.max(0, carouselIndex - 1))
+                            setCarouselIndex(Math.max(0, displayedCarouselIndex - 1))
                           }
-                          disabled={carouselIndex === 0}
+                          disabled={displayedCarouselIndex === 0}
                           className="absolute left-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 backdrop-blur-sm text-white hover:bg-black/70 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                           aria-label="Previous image"
                         >
@@ -3385,10 +3391,10 @@ const EditProduct: React.FC = () => {
                           type="button"
                           onClick={() =>
                             setCarouselIndex(
-                              Math.min(displayMedia.length - 1, carouselIndex + 1),
+                              Math.min(displayMedia.length - 1, displayedCarouselIndex + 1),
                             )
                           }
-                          disabled={carouselIndex === displayMedia.length - 1}
+                          disabled={displayedCarouselIndex === displayMedia.length - 1}
                           className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 backdrop-blur-sm text-white hover:bg-black/70 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                           aria-label="Next image"
                         >
@@ -3406,7 +3412,7 @@ const EditProduct: React.FC = () => {
                         type="button"
                         onClick={() => setCarouselIndex(idx)}
                         className={`w-2.5 h-2.5 rounded-full transition-all ${
-                          idx === carouselIndex
+                          idx === displayedCarouselIndex
                             ? "bg-purple-600 scale-110"
                             : "surface-control-muted hover:bg-gray-400"
                         }`}
@@ -3465,7 +3471,7 @@ const EditProduct: React.FC = () => {
                 mediaBySlot={slotGridMedia}
                 maxSlots={maxMediaCount}
                 missingRequiredSlots={missingRequiredProductMediaSlots}
-                selectedId={displayMedia[carouselIndex]?.id ?? null}
+                selectedId={displayMedia[displayedCarouselIndex]?.id ?? null}
                 disabled={saving || preparingMedia}
                 canAddMore={canAddMoreMedia}
                 onPickForSlot={(slot) => openMediaPickerForSlot(slot)}

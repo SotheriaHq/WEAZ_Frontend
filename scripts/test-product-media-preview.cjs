@@ -132,3 +132,12 @@ test('replacement of a cover carries the cover flag with the role', async () => 
   assert.equal(h.uploaded[0].slot, 'FRONT');
   assert.equal(h.uploaded[0].primary, true);
 });
+
+test('carousel clamps against visible media, and slot input cannot delete existing media', () => {
+  assert.match(source, /lastDisplayMediaIndex = Math.max\(0, displayMedia.length - 1\)/);
+  assert.match(source, /displayedCarouselIndex = Math.min\(carouselIndex, lastDisplayMediaIndex\)/);
+  assert.match(source, /src=\{displayMedia\[displayedCarouselIndex\].url\}/);
+  const inputHandler = source.slice(source.indexOf('  const handleMediaFilesSelected'), source.indexOf('  const handleSwapMediaSlots'));
+  assert.match(inputHandler, /if \(targetSlot && mediaBySlot.has\(targetSlot\)\) return/);
+  assert.doesNotMatch(inputHandler, /handleDeleteMedia/);
+});
