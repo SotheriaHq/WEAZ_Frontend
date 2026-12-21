@@ -105,6 +105,12 @@ describe('CustomOrderConfigurationEditor', () => {
     });
   };
 
+  const enterTiming = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByRole('textbox', { name: /production lead days/i }), '7');
+    await user.type(screen.getByRole('textbox', { name: /min delivery/i }), '2');
+    await user.type(screen.getByRole('textbox', { name: /max delivery/i }), '5');
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     getStoreStatus.mockResolvedValue({
@@ -210,6 +216,55 @@ describe('CustomOrderConfigurationEditor', () => {
     expect(screen.queryByRole('button', { name: 'Create configuration' })).not.toBeInTheDocument();
   });
 
+  it('starts new timings blank and requires real values before building a draft', async () => {
+    const user = userEvent.setup();
+    const editorRef = createRef<CustomOrderConfigurationEditorHandle>();
+    render(
+      <CustomOrderConfigurationEditor
+        ref={editorRef}
+        sourceType="PRODUCT"
+        sourceId="product-1"
+        measurementKeys={[]}
+        maxProductionLeadDays={7}
+        defaultProductionLeadLabel="4–7 days"
+      />,
+    );
+
+    const lead = await screen.findByRole('textbox', { name: /production lead days/i });
+    const minimum = screen.getByRole('textbox', { name: /min delivery/i });
+    const maximum = screen.getByRole('textbox', { name: /max delivery/i });
+    expect(lead).toHaveValue('');
+    expect(minimum).toHaveValue('');
+    expect(maximum).toHaveValue('');
+    expect(lead).toHaveAttribute('placeholder', 'e.g. 4');
+
+    act(() => expect(editorRef.current!.buildConfigurationDraft()).toBeNull());
+    expect(screen.getByText('Enter the production timeline in days.')).toBeVisible();
+    expect(screen.getByText('Enter the minimum delivery days.')).toBeVisible();
+    expect(screen.getByText('Enter the maximum delivery days.')).toBeVisible();
+
+    await enterTiming(user);
+    expect(screen.getByText('Estimated total from acceptance: 9–12 days.')).toBeVisible();
+  });
+
+  it('keeps timing numbers from a saved draft configuration', async () => {
+    const fixture = await createConfiguration();
+    getActiveForDesign.mockResolvedValue({ ...fixture, productionLeadDays: 4, deliveryMinDays: 3, deliveryMaxDays: 6 });
+    render(
+      <CustomOrderConfigurationEditor
+        sourceType="DESIGN"
+        sourceId="design-1"
+        measurementKeys={[]}
+        maxProductionLeadDays={7}
+      />,
+    );
+
+    expect(await screen.findByRole('textbox', { name: /production lead days/i })).toHaveValue('4');
+    expect(screen.getByRole('textbox', { name: /min delivery/i })).toHaveValue('3');
+    expect(screen.getByRole('textbox', { name: /max delivery/i })).toHaveValue('6');
+    expect(screen.getByText('Estimated total from acceptance: 7–10 days.')).toBeVisible();
+  });
+
   it('saves a new custom-order configuration for a persisted source', async () => {
     const user = userEvent.setup();
     const editorRef = createRef<CustomOrderConfigurationEditorHandle>();
@@ -235,6 +290,7 @@ describe('CustomOrderConfigurationEditor', () => {
     await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring your final measurements.');
     await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
     await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
+    await enterTiming(user);
 
     await waitFor(() => {
       expect(editorRef.current).not.toBeNull();
@@ -254,6 +310,9 @@ describe('CustomOrderConfigurationEditor', () => {
         fabricRuleBasisId: 'hidden-basis-1',
         baseProductionCharge: '120000',
         fabricCostPerYard: '10000',
+        productionLeadDays: 7,
+        deliveryMinDays: 2,
+        deliveryMaxDays: 5,
       }),
     );
     expect(createFabricRuleBasis).toHaveBeenCalledWith(
@@ -293,6 +352,7 @@ describe('CustomOrderConfigurationEditor', () => {
     await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring your final measurements.');
     await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
     await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
+    await enterTiming(user);
     await user.click(screen.getByRole('checkbox', { name: /rush ordering enabled/i }));
 
     await waitFor(() => {
@@ -334,6 +394,7 @@ describe('CustomOrderConfigurationEditor', () => {
 
     await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
     await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
+    await enterTiming(user);
 
     await waitFor(() => {
       expect(editorRef.current).not.toBeNull();
@@ -376,6 +437,7 @@ describe('CustomOrderConfigurationEditor', () => {
     await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring your final measurements.');
     await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
     await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
+    await enterTiming(user);
     await user.click(screen.getByRole('checkbox', { name: /rush ordering enabled/i }));
     await user.clear(screen.getByPlaceholderText('e.g. 5000'));
     await user.type(screen.getByPlaceholderText('e.g. 5000'), '0');
@@ -433,6 +495,7 @@ describe('CustomOrderConfigurationEditor', () => {
     await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring your final measurements.');
     await user.type(screen.getByRole('textbox', { name: /base charge/i }), '120000');
     await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
+    await enterTiming(user);
 
     await waitFor(() => {
       expect(editorRef.current).not.toBeNull();
