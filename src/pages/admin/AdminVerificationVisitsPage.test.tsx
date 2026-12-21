@@ -10,7 +10,8 @@ const fixture = vi.hoisted(() => ({
   assignedAgentId: 'synthetic-admin', assignedAgent: { id: 'synthetic-admin', displayName: 'Synthetic reviewer' },
   assignedAt: '2030-01-01T02:00:00Z', createdAt: '2030-01-01T00:00:00Z',
   selectedSlotAt: '2030-01-02T12:00:00Z', selectedSlotEndAt: '2030-01-02T13:00:00Z',
-  proposedWindows: [], brandProposedWindows: [], proofs: [], proofCount: 0,
+  proposedWindows: [], brandProposedWindows: [], proofs: [] as { id: string; fileKey: string; fileName: string; kind: string }[], proofCount: 0,
+  proofEvidence: null as { required: number; verified: number; requiresReupload: boolean; supportsReplacement: boolean } | null,
   minProofsForDecision: 3, rescheduleCount: 0, maxReschedules: 2,
 }));
 vi.mock('@/hooks/useAdminPermissions', () => ({ useAdminPermissions: () => ({ hasPermission: () => false }) }));
@@ -70,4 +71,32 @@ it('keeps the prior draft on invalid or cancelled replacement and resets a delet
   expect(screen.getByLabelText('Evidence category')).toHaveValue('');
   expect(screen.getByRole('button', { name: 'Upload evidence' })).toBeDisabled();
   expect(screen.getByText(/Saved evidence: 0 of 3/)).toBeInTheDocument();
+});
+
+it('replaces a saved slot atomically and verifies its expected previous file', async () => {
+  const original = { id: 'saved-slot', fileKey: 'old-file-key', fileName: 'saved.png', kind: 'PACKAGING' };
+  fixture.status = 'VISIT_COMPLETED';
+  fixture.proofs = [original];
+  fixture.proofEvidence = { required: 3, verified: 1, requiresReupload: false, supportsReplacement: true };
+  api.proofFileUrl.mockResolvedValue('https://example.test/signed-preview.png');
+  api.uploadProofFile.mockReset().mockResolvedValue({ s3Key: 'new-file-key' });
+  api.addProof.mockReset().mockResolvedValue({ ...fixture, proofs: [{ ...original, fileKey: 'new-file-key' }] });
+  try {
+    render(<MemoryRouter><Page /></MemoryRouter>);
+    openDraft('saved.png');
+    expect(await screen.findByRole('link', { name: 'Open original' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Replace saved file'), { target: { files: files('corrected') } });
+    expect(screen.getByRole('button', { name: 'Upload evidence' })).toBeDisabled();
+    category('WORKSPACE');
+    fireEvent.click(screen.getByRole('button', { name: 'Upload evidence' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.addProof).toHaveBeenLastCalledWith(fixture.id, expect.objectContaining({
+      replaceProofId: 'saved-slot', expectedFileKey: 'old-file-key', fileKey: 'new-file-key', kind: 'WORKSPACE',
+    }));
+    expect(api.removeProof).not.toHaveBeenCalled();
+  } finally {
+    fixture.status = 'SCHEDULE_CONFIRMED';
+    fixture.proofs = [];
+    fixture.proofEvidence = null;
+  }
 });
