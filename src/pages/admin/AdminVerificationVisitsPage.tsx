@@ -370,6 +370,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const [proofSlots, setProofSlots] = useState<Record<string, ProofSlot>>({});
   const [proofNotice, setProofNotice] = useState('');
   const [evidenceVacancy, setEvidenceVacancy] = useState(false);
+  const [deleteProofConfirmation, setDeleteProofConfirmation] = useState<string | null>(null);
   const [proofViewer, setProofViewer] = useState<{ key: string; saved: boolean } | null>(null);
   const proofSequence = useRef(0);
   const proofDialog = useRef<HTMLDialogElement>(null);
@@ -436,6 +437,52 @@ const AdminVerificationVisitsPage: React.FC = () => {
     });
     setProofViewer(null);
     setProofNotice('');
+  };
+
+  const updateProofSlot = (key: string, file: File, patch: Partial<ProofSlot>) => {
+    setProofSlots((previous) => previous[key]?.file === file ? { ...previous, [key]: { ...previous[key], ...patch } } : previous);
+  };
+
+  const saveProofSlot = async (visitId: string, key: string, slot: ProofSlot) => {
+    const kind = slot.kind;
+    if (!kind) throw new Error('Choose a category for this file.');
+    try {
+      const fileKey = slot.uploadedKey ?? (await physicalVerificationApi.uploadProofFile(visitId, slot.file)).s3Key;
+      updateProofSlot(key, slot.file, { uploadedKey: fileKey, error: undefined });
+      const updated = await physicalVerificationApi.addProof(visitId, { fileKey, kind, caption: slot.caption.trim() || undefined, replaceProofId: slot.replaces, expectedFileKey: slot.expectedFileKey });
+      if (slot.replaces && !updated.proofs.some((proof) => proof.id === slot.replaces && proof.fileKey === fileKey)) {
+        throw new Error('The saved slot did not confirm the replacement. The original was not deleted.');
+      }
+      removeDraftProof(key);
+    } catch (error) {
+      updateProofSlot(key, slot.file, { error: errorMessage(error) });
+      throw error;
+    }
+  };
+
+  const uploadNewProofs = () => {
+    if (!detail || busy) return;
+    const entries = Object.entries(proofSlots).filter(([, slot]) => !slot.replaces);
+    const unclassified = entries.find(([, slot]) => !slot.kind);
+    if (unclassified) {
+      setProofViewer({ key: unclassified[0], saved: false });
+      return;
+    }
+    if (!entries.length) return;
+    void run(async () => {
+      let failed = 0;
+      for (const [key, slot] of entries) {
+        try {
+          await saveProofSlot(detail.id, key, slot);
+        } catch {
+          failed += 1;
+        }
+      }
+      if (failed) {
+        await Promise.all([refetchDetail(), refetchQueue()]);
+        throw new Error(`${failed} ${failed === 1 ? 'file needs' : 'files need'} attention. Reopen the marked slots to retry.`);
+      }
+    }, entries.length === 1 ? 'Evidence attached.' : 'Evidence files attached.');
   };
 
   const [failureReason, setFailureReason] = useState('');
@@ -927,7 +974,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     {detail.proofs.map((proof, index) => (
                       <li key={proof.id} className="min-w-0">
                         <button type="button" className={`${PANEL} flex w-full min-w-0 items-center gap-2 px-2 py-1.5 text-left hover:bg-black/[0.04] dark:hover:bg-white/10`}
-                          onClick={() => setProofViewer({ key: proof.id, saved: true })}>
+                          onClick={() => { setDeleteProofConfirmation(null); setProofViewer({ key: proof.id, saved: true }); }}>
                           <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-violet-500/10 text-[11px] font-semibold text-violet-700 dark:text-violet-200">{index + 1}</span>
                           <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold">{proof.fileName || proof.caption || proof.fileKey}</span>
@@ -1002,20 +1049,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                               const kind = slot.kind;
                               if (!kind || (slot.replaces && (!canReplaceSaved || replacementConflict))) return;
                               const visitId = detail.id;
-                              void run(async () => {
-                                try {
-                                  const fileKey = slot.uploadedKey ?? (await physicalVerificationApi.uploadProofFile(visitId, slot.file)).s3Key;
-                                  setProofSlots((previous) => previous[key] === slot ? { ...previous, [key]: { ...slot, uploadedKey: fileKey, error: undefined } } : previous);
-                                  const updated = await physicalVerificationApi.addProof(visitId, { fileKey, kind, caption: slot.caption.trim() || undefined, replaceProofId: slot.replaces, expectedFileKey: slot.expectedFileKey });
-                                  if (slot.replaces && !updated.proofs.some((proof) => proof.id === slot.replaces && proof.fileKey === fileKey)) {
-                                    throw new Error('The saved slot did not confirm the replacement. The original was not deleted.');
-                                  }
-                                  removeDraftProof(key);
-                                } catch (error) {
-                                  setProofSlots((previous) => previous[key]?.file === slot.file ? { ...previous, [key]: { ...previous[key], error: errorMessage(error) } } : previous);
-                                  throw error;
-                                }
-                              }, slot.replaces ? 'Evidence replaced.' : 'Evidence attached.');
+                              void run(() => saveProofSlot(visitId, key, slot), slot.replaces ? 'Evidence replaced.' : 'Evidence attached.');
                             }}>{busy ? 'Uploading…' : activeDraft.error ? 'Retry upload' : 'Upload evidence'}</button>
                           </div>
                         </div>
@@ -1037,11 +1071,15 @@ const AdminVerificationVisitsPage: React.FC = () => {
                               </label>
                             ) : null}
                             {detail.status === 'VISIT_COMPLETED' ? (
-                              <button type="button" className={BTN_NO} disabled={busy} onClick={() => void run(async () => {
-                                await physicalVerificationApi.removeProof(detail.id, activeSaved.id);
-                                setEvidenceVacancy(true);
-                                setProofViewer(null);
-                              }, 'Evidence deleted.')}>Delete file</button>
+                              <button type="button" className={BTN_NO} disabled={busy} onClick={() => {
+                                if (deleteProofConfirmation !== activeSaved.id) { setDeleteProofConfirmation(activeSaved.id); return; }
+                                void run(async () => {
+                                  await physicalVerificationApi.removeProof(detail.id, activeSaved.id);
+                                  setEvidenceVacancy(true);
+                                  setDeleteProofConfirmation(null);
+                                  setProofViewer(null);
+                                }, 'Evidence deleted.');
+                              }}>{deleteProofConfirmation === activeSaved.id ? 'Confirm deletion' : 'Delete file'}</button>
                             ) : null}
                           </div>
                         </div>
@@ -1050,8 +1088,8 @@ const AdminVerificationVisitsPage: React.FC = () => {
                   ) : null}
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Saved evidence: {evidence?.count} of {evidence?.required}.{!enoughProof ? ' Complete the visit and attach the minimum before a verdict.' : ''}</p>
-                    {!proofViewer ? <button type="button" className={BTN_PRIMARY} disabled={busy || !Object.keys(proofSlots).length}
-                      onClick={() => { const key = Object.keys(proofSlots)[0]; if (key) setProofViewer({ key, saved: false }); }}>Upload evidence</button> : null}
+                    {!proofViewer ? <button type="button" className={BTN_PRIMARY} disabled={busy || !Object.values(proofSlots).some((slot) => !slot.replaces)}
+                      onClick={uploadNewProofs}>Upload evidence</button> : null}
                   </div>
                 </div>
               ) : null}
