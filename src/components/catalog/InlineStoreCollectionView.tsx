@@ -1,3 +1,4 @@
+import { isPublishedCatalogProduct } from '@/utils/isPublishedCatalogProduct';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { ArrowLeft, ShoppingCart, Grid3X3, Images, Package, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -170,6 +171,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   const products: CollectionProduct[] = useMemo(() => {
     const links = Array.isArray(detail?.products) ? detail.products : [];
     return links
+      .filter((link: any) => isPublishedCatalogProduct(link?.product ?? link))
       .map((link: any) => {
         const p = link?.product ?? link ?? {};
         return {
