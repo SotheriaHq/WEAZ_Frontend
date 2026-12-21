@@ -2640,25 +2640,17 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     return (
                       <article
                         key={collection.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => {
-                          handleOpenCollectionView(collection);
-                        }}
                         onMouseEnter={() => setHoveredCollectionId(collection.id)}
                         onMouseLeave={() => {
                           setHoveredCollectionId((prev) => (prev === collection.id ? null : prev));
                           setHoverPreviewFrame((prev) => ({ ...prev, [collection.id]: 0 }));
                         }}
-                        onKeyDown={(e) => {
-                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                            e.preventDefault();
-                            handleOpenCollectionView(collection);
-                          }
-                        }}
                         className="group overflow-hidden rounded-xl border border-gray-200 shadow-sm transition-all hover:shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-zinc-900/70"
                       >
                         <div className="relative h-64 w-full bg-gray-100 dark:bg-white/5">
+                          <button type="button" aria-label={`${status === 'DRAFT' ? 'Open draft' : 'View collection'} ${collection.name}`}
+                            onClick={() => handleOpenCollectionView(collection)}
+                            className="absolute inset-0 z-[35] rounded-t-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500" />
                           {/* Opacity-based crossfade stack — fills entire card */}
                           {previewSources.length > 0 ? (
                             <>
