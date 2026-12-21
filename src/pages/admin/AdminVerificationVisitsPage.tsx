@@ -16,6 +16,7 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
+import { MediaRenderer } from '@/components/media/MediaRenderer';
 import useConfirm from '@/components/ui/useConfirm';
 import VisitSlotFields from '@/components/verification/VisitSlotFields';
 import {
@@ -1016,7 +1017,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       </div>
                       {activeDraft ? (
                         <div className="mt-2 space-y-3">
-                          {draftPreview && activeDraft.file.type.startsWith('image/') ? <img src={draftPreview} alt={activeDraft.file.name} className="max-h-48 w-full rounded-xl object-contain" />
+                          {draftPreview && activeDraft.file.type.startsWith('image/') ? <MediaRenderer kind="image" src={draftPreview} alt={activeDraft.file.name} maxHeightClassName="max-h-48" className="rounded-xl" />
                             : draftPreview ? <a href={draftPreview} target="_blank" rel="noopener noreferrer" className={BTN_QUIET}>Open file</a> : null}
                           <UniversalSelect label="Evidence category" value={activeDraft.kind} options={[{ value: '', label: 'Choose category' }, ...PROOF_KIND_OPTIONS]} searchable={false} size="sm" disabled={busy}
                             onChange={(value) => {
@@ -1056,7 +1057,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       ) : activeSaved ? (
                         <div className="mt-2 space-y-3">
                           <p className="text-xs text-slate-500 dark:text-slate-300">{PROOF_KIND_LABEL[activeSaved.kind] ?? activeSaved.kind}</p>
-                          {savedPreview?.key === activeSaved.fileKey && savedPreview.url && /\.(jpe?g|png|webp)$/i.test(activeSaved.fileName || activeSaved.fileKey) ? <img src={savedPreview.url} alt={activeSaved.fileName || 'Evidence image'} className="max-h-48 w-full rounded-xl object-contain" /> : null}
+                          {savedPreview?.key === activeSaved.fileKey && savedPreview.url && /\.(jpe?g|png|webp)$/i.test(activeSaved.fileName || activeSaved.fileKey) ? <MediaRenderer kind="image" src={savedPreview.url} alt={activeSaved.fileName || 'Evidence image'} maxHeightClassName="max-h-48" className="rounded-xl" /> : null}
                           {proofNotice || (savedPreview?.key === activeSaved.fileKey && savedPreview.error) ? <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{proofNotice || savedPreview?.error}</p> : null}
                           <div className="flex flex-wrap gap-2">
                             {savedPreview?.key === activeSaved.fileKey && savedPreview.url ? (
