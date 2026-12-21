@@ -6,6 +6,8 @@ export interface CachedResourceOptions<T> {
   enabled?: boolean;
   initialData?: T;
   staleTime?: number;
+  refetchOnMount?: boolean | 'always';
+  refetchOnWindowFocus?: boolean | 'always';
   gcTime?: number;
   refetchInterval?: number;
   retainPreviousData?: boolean;
@@ -23,7 +25,7 @@ export interface CachedResource<T> {
 export function useCachedResource<T>(
   options: CachedResourceOptions<T>,
 ): CachedResource<T> {
-  const { queryKey, queryFn, enabled = true, initialData, staleTime, gcTime, refetchInterval, retainPreviousData = true } = options;
+  const { queryKey, queryFn, enabled = true, initialData, staleTime, refetchOnMount, refetchOnWindowFocus, gcTime, refetchInterval, retainPreviousData = true } = options;
 
   const query = useQuery<T>({
     queryKey,
@@ -32,6 +34,8 @@ export function useCachedResource<T>(
     placeholderData: retainPreviousData ? keepPreviousData : undefined,
     ...(initialData !== undefined ? { initialData } : {}),
     ...(staleTime !== undefined ? { staleTime } : {}),
+    ...(refetchOnMount !== undefined ? { refetchOnMount } : {}),
+    ...(refetchOnWindowFocus !== undefined ? { refetchOnWindowFocus } : {}),
     ...(gcTime !== undefined ? { gcTime } : {}),
     ...(refetchInterval !== undefined
       ? { refetchInterval, refetchIntervalInBackground: false }
