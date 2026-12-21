@@ -100,3 +100,20 @@ it('replaces a saved slot atomically and verifies its expected previous file', a
     fixture.proofEvidence = null;
   }
 });
+
+it('waits for all categories before uploading from the footer', async () => {
+  api.uploadProofFile.mockReset().mockResolvedValue({ s3Key: 'file-key' });
+  api.addProof.mockReset().mockResolvedValue(fixture);
+  render(<MemoryRouter><Page /></MemoryRouter>);
+  select('workstation', 'packing');
+  category('WORKSPACE');
+  close();
+  fireEvent.click(screen.getByRole('button', { name: 'Upload evidence' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('packing.png');
+  expect(api.uploadProofFile).not.toHaveBeenCalled();
+  category('PACKAGING');
+  close();
+  fireEvent.click(screen.getByRole('button', { name: 'Upload evidence' }));
+  await waitFor(() => expect(api.addProof).toHaveBeenCalledTimes(2));
+  expect(api.addProof.mock.calls.map(([, input]) => input.kind)).toEqual(['WORKSPACE', 'PACKAGING']);
+});
