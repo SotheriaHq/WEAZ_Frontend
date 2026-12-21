@@ -1,3 +1,5 @@
+import StudioCollectionBack from '@/components/studio/store/StudioCollectionBack';
+import { studioCollectionEditorUrl } from '@/utils/studioCollectionLifecycle';
 import useDebounce from '@/hooks/useDebounce';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import { getStudioProductsPage } from '@/api/StudioStoreApi';
@@ -606,6 +608,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     mode: 'archive' | 'unarchive' | 'delete';
     collection: CollectionOption;
   } | null>(null);
+  const [deletedCollectionIds, setDeletedCollectionIds] = useState<string[]>([]);
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   const [activeCollectionProducts, setActiveCollectionProducts] = useState<BackendProduct[]>([]);
   const [activeCollectionProductsPage, setActiveCollectionProductsPage] = useState(1);
@@ -699,19 +702,19 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         const status = String(draft?.status || '').toUpperCase();
         const domain = String(draft?.domain || '').toUpperCase();
         return (
-          status === 'DRAFT' &&
+          status === 'DRAFT' && !deletedCollectionIds.includes(String(draft.id)) &&
           (draft?.isAvailableInStore === true || domain === 'STORE')
         );
       },
     );
-  }, [draftCollections]);
+  }, [deletedCollectionIds, draftCollections]);
 
   const hasProductQuery = Boolean(searchQuery.trim());
   const primaryProductActionLabel = 'Create Product';
 
   const visibleCollections = useMemo(
-    () => collections.filter((collection) => !isSystemStoreCollection(collection)),
-    [collections],
+    () => collections.filter((collection) => !deletedCollectionIds.includes(collection.id) && !isSystemStoreCollection(collection)),
+    [collections, deletedCollectionIds],
   );
 
   const previewCollections = useMemo(
@@ -937,6 +940,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         const collectionsRes = await brandApi.getCollections(user!.id, {
           visibility: 'all',
           scope: 'store',
+          forceRefresh: true,
         });
         const mappedCollections: CollectionOption[] = (collectionsRes || [])
           .map((c: CollectionDto) => ({
@@ -1101,7 +1105,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     storeDraftCollections.length > 0;
 
   const activeCollectionProductsQueryEnabled =
-    outletView === 'collections' && Boolean(user?.id && activeCollectionId);
+    outletView === 'collections' && Boolean(user?.id && activeCollectionId && activeCollection?.status !== 'DRAFT');
   const {
     data: activeCollectionProductsPageData,
     loading: activeCollectionProductsLoading,
@@ -1676,9 +1680,15 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
   };
 
-  const openCollectionEditor = (collection: CollectionOption) => {
-    navigate(`/studio/store/collections/new?collectionId=${collection.id}&mode=edit`);
+  const openCollectionEditor = (collection: Pick<CollectionOption, 'id'>) => {
+    navigate(studioCollectionEditorUrl(collection.id));
   };
+
+  useEffect(() => {
+    if (outletView === 'collections' && activeCollection?.status === 'DRAFT') {
+      navigate(studioCollectionEditorUrl(activeCollection.id), { replace: true });
+    }
+  }, [activeCollection, navigate, outletView]);
 
   const openCollectionWorkspace = (collectionId?: string) => {
     if (collectionId) {
@@ -1692,11 +1702,15 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     navigate(`/studio/store?${params.toString()}`);
   };
 
-  const handleOpenCollectionView = (collectionId: string) => {
-    setActiveCollectionId(collectionId);
+  const handleOpenCollectionView = (collection: CollectionOption) => {
+    if (collection.status === 'DRAFT') {
+      openCollectionEditor(collection);
+      return;
+    }
+    setActiveCollectionId(collection.id);
     const params = new URLSearchParams(location.search);
     params.set('view', 'collections');
-    params.set('collectionId', collectionId);
+    params.set('collectionId', collection.id);
     navigate(`/studio/store?${params.toString()}`, { replace: true });
   };
 
@@ -1765,8 +1779,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         toast.error('Unable to delete collection.');
         return;
       }
+      setDeletedCollectionIds((previous) => [...previous, collection.id]);
       updateStoreCollections((prev) => prev.filter((item) => item.id !== collection.id));
+      void queryClient.invalidateQueries({ queryKey: ['brand', 'drafts'] });
       toast.success('Collection deleted. Products are unchanged.');
+      return true;
     } catch (error) {
       const message = (error as any)?.response?.data?.message ?? 'Unable to delete collection.';
       toast.error(typeof message === 'string' ? message : 'Unable to delete collection.');
@@ -1774,6 +1791,22 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       setCollectionBusyId(null);
     }
   };
+
+  const renderDraftActions = (collection: CollectionOption) => (
+    <div className="flex items-center gap-2">
+      <button type="button" aria-label={`Edit ${collection.name}`}
+        className="surface-control surface-interactive-hover rounded-lg px-2 py-1 text-xs font-semibold"
+        onClick={(event) => { event.stopPropagation(); openCollectionEditor(collection); }}>
+        Edit
+      </button>
+      <button type="button" aria-label={`Delete ${collection.name}`}
+        disabled={collectionBusyId === collection.id}
+        className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:text-rose-300 dark:hover:bg-rose-500/15"
+        onClick={(event) => { event.stopPropagation(); setCollectionConfirm({ mode: 'delete', collection }); }}>
+        Delete
+      </button>
+    </div>
+  );
 
   const handleDuplicateCollection = async (collection: CollectionOption) => {
     setCollectionBusyId(collection.id);
@@ -1832,10 +1865,8 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       } else if (mode === 'unarchive') {
         await handleUnarchiveCollection(collection);
       } else {
-        await handleDeleteCollection(collection);
-        if (activeCollectionId === collection.id) {
-          setActiveCollectionId(null);
-        }
+        const deleted = await handleDeleteCollection(collection);
+        if (deleted && activeCollectionId === collection.id) handleCloseActiveCollectionView();
       }
     } finally {
       setCollectionConfirm(null);
@@ -2353,14 +2384,14 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         <div className="h-9 w-32 rounded-lg bg-gray-100 dark:bg-white/5 animate-pulse" />
                       ) : (
                         storeDraftCollections.map((draft: any) => (
-                          <button
-                            key={draft.id}
-                            type="button"
-                            onClick={() => navigate(`/studio/store/collections/new?collectionId=${draft.id}`)}
+                          <div key={draft.id} className="flex shrink-0 items-center gap-1">
+                              <button type="button" onClick={() => openCollectionEditor(draft)}
                             className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
-                          >
-                            📝 {draft.title?.trim() || 'Untitled Draft'}
-                          </button>
+                              >
+                                📝 {draft.title?.trim() || 'Untitled Draft'}
+                              </button>
+                              {renderDraftActions({ id: String(draft.id), name: draft.title?.trim() || 'Untitled Draft', status: 'DRAFT' })}
+                            </div>
                         ))
                       )}
                       </div>
@@ -2426,7 +2457,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       {outletView === 'collections' && !inlineProduct && (
         <div className="overflow-hidden rounded-2xl">
           <div className="border-b border-gray-200/80 dark:border-white/10 p-4 sm:p-6">
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <StudioCollectionBack onClick={activeCollection ? handleCloseActiveCollectionView : () => navigate('/studio/store')}
+              label={activeCollection ? 'Back to collections' : 'Back to Store'} />
+            <div className="mb-4 mt-3 flex items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
                 <button
                   type="button"
@@ -2489,13 +2522,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     >
                       Edit collection
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleCloseActiveCollectionView}
-                      className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-200"
-                    >
-                      Back to collections
-                    </button>
+
                   </>
                 ) : (
                   <>
@@ -2616,7 +2643,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         role="button"
                         tabIndex={0}
                         onClick={() => {
-                          handleOpenCollectionView(collection.id);
+                          handleOpenCollectionView(collection);
                         }}
                         onMouseEnter={() => setHoveredCollectionId(collection.id)}
                         onMouseLeave={() => {
@@ -2624,9 +2651,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           setHoverPreviewFrame((prev) => ({ ...prev, [collection.id]: 0 }));
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                             e.preventDefault();
-                            handleOpenCollectionView(collection.id);
+                            handleOpenCollectionView(collection);
                           }
                         }}
                         className="group overflow-hidden rounded-xl border border-gray-200 shadow-sm transition-all hover:shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-zinc-900/70"
@@ -2807,6 +2834,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             </p>
                           </div>
                         </div>
+                        {status === 'DRAFT' && (
+                          <div className="border-t border-theme px-3 py-2">
+                            {renderDraftActions(collection)}
+                          </div>
+                        )}
                       </article>
                     );
                   })}
@@ -3309,14 +3341,14 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {storeDraftCollections.map((draft: any) => (
-                    <button
-                      key={draft.id}
-                      type="button"
-                      onClick={() => navigate(`/studio/store/collections/new?collectionId=${draft.id}`)}
+                    <div key={draft.id} className="flex shrink-0 items-center gap-1">
+                        <button type="button" onClick={() => openCollectionEditor(draft)}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-white/90 px-3 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-white dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-500/20"
-                    >
-                      📝 {draft.title?.trim() || 'Untitled Draft'}
-                    </button>
+                        >
+                          📝 {draft.title?.trim() || 'Untitled Draft'}
+                        </button>
+                        {renderDraftActions({ id: String(draft.id), name: draft.title?.trim() || 'Untitled Draft', status: 'DRAFT' })}
+                      </div>
                   ))}
                 </div>
               </div>
@@ -3518,7 +3550,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             ? 'This collection will be hidden from your main view but can be restored later at any time.'
             : collectionConfirm?.mode === 'unarchive'
               ? 'This collection will be moved back to Drafts and become fully editable again.'
-              : 'This action is permanent and cannot be undone. All associated data will be lost.'
+              : 'This will remove the collection from your store. Products are unchanged.'
         }
         confirmText={
           collectionConfirmBusy
