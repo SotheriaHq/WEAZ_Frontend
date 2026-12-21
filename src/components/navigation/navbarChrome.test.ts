@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import navbar from '../Navbar.tsx?raw';
 import studioScaffold from '../studio/StudioScaffold.tsx?raw';
-import css from '@/index.css?raw';
 
 import {
   IMMERSIVE_NAV_HEIGHT_PX,
@@ -10,6 +11,8 @@ import {
   RUNWAY_STAGE_CHROME_HEIGHT_PX,
   isRunwayStagePath,
 } from './navbarChrome';
+
+const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
 
 describe('isRunwayStagePath', () => {
   it.each(['/', '/runway'])('claims %s', (pathname) => {
