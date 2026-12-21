@@ -122,8 +122,8 @@ type CollectionDraftSnapshot = {
   updatedAt: number;
 };
 
-const getCollectionDraftStorageKey = (sessionId: string) =>
-  `${COLLECTION_DRAFT_STORAGE_PREFIX}${sessionId}`;
+const getCollectionDraftStorageKey = (sessionId: string, workspaceKey: string) =>
+  `${COLLECTION_DRAFT_STORAGE_PREFIX}${workspaceKey}:${sessionId}`;
 
 const getActiveCollectionDraftKey = (workspaceKey?: string | null) =>
   `${COLLECTION_DRAFT_ACTIVE_STORAGE_PREFIX}${workspaceKey ?? "anonymous"}`;
@@ -518,9 +518,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
   const clearCollectionDraftSnapshot = useCallback(
     (sessionId?: string | null) => {
-      if (!sessionId) return;
+      if (!sessionId || !workspaceKey) return;
       try {
-        localStorage.removeItem(getCollectionDraftStorageKey(sessionId));
+        localStorage.removeItem(getCollectionDraftStorageKey(sessionId, workspaceKey));
       } catch {
         // Ignore localStorage errors
       }
@@ -622,7 +622,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       if (!activeSessionId || (prefillCollectionId && prefillCollectionId !== activeSessionId)) return;
 
       const raw = localStorage.getItem(
-        getCollectionDraftStorageKey(activeSessionId),
+        getCollectionDraftStorageKey(activeSessionId, workspaceKey),
       );
       if (!raw) return;
 
@@ -1106,7 +1106,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
     try {
       localStorage.setItem(
-        getCollectionDraftStorageKey(sessionId),
+        getCollectionDraftStorageKey(sessionId, workspaceKey),
         JSON.stringify(snapshot),
       );
       localStorage.setItem(
