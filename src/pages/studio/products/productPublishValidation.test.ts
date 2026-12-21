@@ -7,6 +7,7 @@ import {
   PRODUCT_PUBLISH_FIELD_STEP,
   fieldsForStep,
   firstIncompleteStep,
+  resolveProductInventoryStock,
   validateProductForPublish,
   type ProductPublishInput,
 } from './productPublishValidation';
@@ -35,6 +36,16 @@ const publishable = (
 });
 
 describe('validateProductForPublish', () => {
+  it('validates current variant inventory before saving or reopening a draft', () => {
+    const stocks = [1, 1, 1, 1, 1];
+    const total = stocks.reduce((sum, stock) => sum + stock, 0);
+    const stock = resolveProductInventoryStock(0, stocks.length, total);
+    expect(stock).toBe(5);
+    expect(validateProductForPublish(publishable({ stock, variantCount: stocks.length })).stock).toBeUndefined();
+    expect(validateProductForPublish(publishable({ stock: resolveProductInventoryStock(5, stocks.length, 0) })).stock).toBeTruthy();
+    expect(resolveProductInventoryStock(4, 0, 0)).toBe(4);
+  });
+
   it('passes a complete product', () => {
     expect(validateProductForPublish(publishable())).toEqual({});
     expect(firstIncompleteStep(validateProductForPublish(publishable()))).toBeNull();
