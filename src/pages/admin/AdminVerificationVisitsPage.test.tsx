@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import Page from './AdminVerificationVisitsPage';
+
+const api = vi.hoisted(() => ({ uploadProofFile: vi.fn(), addProof: vi.fn(), removeProof: vi.fn(), proofFileUrl: vi.fn() }));
 
 const fixture = vi.hoisted(() => ({
   id: 'synthetic-visit', brandName: 'Synthetic studio', status: 'SCHEDULE_CONFIRMED', mode: 'IN_PERSON',
@@ -16,7 +18,7 @@ vi.mock('@/hooks/useCachedResource', () => ({ default: ({ queryKey }: { queryKey
   data: queryKey[1] === 'visits' ? [fixture] : fixture, loading: false, refetch: vi.fn(),
 }) }));
 vi.mock('@/api/PhysicalVerificationApi', () => ({
-  physicalVerificationApi: {},
+  physicalVerificationApi: api,
   getVisitEvidenceProgress: () => ({ count: 0, required: 3, canDecide: false }),
 }));
 vi.mock('@/components/forms/UniversalSelect', () => ({ default: ({ label, value, onChange, options }: {
@@ -26,25 +28,46 @@ vi.mock('@/components/forms/UniversalSelect', () => ({ default: ({ label, value,
 </select> }));
 const files = (...names: string[]) => names.map(name => new File(['synthetic'], name + '.png', { type: 'image/png' }));
 const select = (...names: string[]) => fireEvent.change(screen.getByLabelText('Add evidence files'), { target: { files: files(...names) } });
-const drop = (...names: string[]) => fireEvent.drop(screen.getByText('Drop evidence files here, or browse'), { dataTransfer: { files: files(...names) } });
+const openDraft = (name: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
+const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close evidence viewer' }));
+const category = (value: string) => fireEvent.change(screen.getByLabelText('Evidence category'), { target: { value } });
 
-it.each<[string, (...names: string[]) => void]>([['picker', select], ['drop', drop]])('stages only what fits and announces overflow from the %s', (_, add) => {
+it('sets categories independently and retries an attach using the existing upload', async () => {
+  api.uploadProofFile.mockReset().mockResolvedValue({ s3Key: 'visit-proof-key' });
+  api.addProof.mockReset().mockRejectedValueOnce(new Error('Temporary failure')).mockResolvedValueOnce(fixture);
   render(<MemoryRouter><Page /></MemoryRouter>);
-  select('existing-a', 'existing-b');
-  add('fits', 'overflow-a', 'overflow-b');
-  expect(screen.getByText('fits.png')).toBeInTheDocument();
-  expect(screen.getByText('existing-a.png')).toBeInTheDocument();
-  expect(screen.queryByText('overflow-a.png')).not.toBeInTheDocument();
-  expect(screen.getByRole('status')).toHaveTextContent('2 files were not added.');
-  expect(screen.getByLabelText('Add evidence files')).toBeDisabled();
-  drop('another');
-  expect(screen.getByRole('status')).toHaveTextContent('1 file was not added.');
-  expect(screen.queryByText('another.png')).not.toBeInTheDocument();
+  select('workstation', 'packing');
+  expect(screen.getByRole('button', { name: 'Upload evidence' })).toBeDisabled();
+  category('WORKSPACE');
+  close();
+  openDraft('packing');
+  expect(screen.getByLabelText('Evidence category')).toHaveValue('');
+  category('PACKAGING');
+  fireEvent.click(screen.getByRole('button', { name: 'Upload evidence' }));
+  expect(await screen.findByRole('button', { name: 'Retry upload' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry upload' }));
+  await waitFor(() => expect(api.addProof).toHaveBeenCalledTimes(2));
+  expect(api.uploadProofFile).toHaveBeenCalledTimes(1);
+  expect(api.addProof).toHaveBeenLastCalledWith(fixture.id, expect.objectContaining({ kind: 'PACKAGING', fileKey: 'visit-proof-key' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  openDraft('workstation');
+  expect(screen.getByLabelText('Evidence category')).toHaveValue('WORKSPACE');
+});
+
+it('keeps the prior draft on invalid or cancelled replacement and resets a deleted slot', () => {
+  render(<MemoryRouter><Page /></MemoryRouter>);
+  select('workstation');
+  category('WORKSPACE');
+  const replacement = screen.getByLabelText('Replace draft file');
+  fireEvent.change(replacement, { target: { files: [] } });
+  fireEvent.change(replacement, { target: { files: [new File(['no'], 'wrong.txt', { type: 'text/plain' })] } });
+  expect(screen.getByRole('dialog')).toHaveTextContent('workstation.png');
+  expect(screen.getByRole('alert')).toHaveTextContent('1 file was not added');
+  fireEvent.change(replacement, { target: { files: files('correct') } });
+  expect(screen.getByRole('dialog')).toHaveTextContent('correct.png');
+  fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.change(screen.getByLabelText('Add file to evidence slot 1'), { target: { files: files('new') } });
+  expect(screen.getByLabelText('Evidence category')).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Upload evidence' })).toBeDisabled();
   expect(screen.getByText(/Saved evidence: 0 of 3/)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /^Pass$/ })).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Evidence category'), { target: { value: 'PACKAGING' } });
-  expect(screen.getByRole('status')).toBeEmptyDOMElement();
-  fireEvent.change(screen.getByLabelText('Evidence category'), { target: { value: 'WORKSPACE' } });
-  expect(screen.getByRole('status')).toBeEmptyDOMElement();
-  expect(screen.getByText('fits.png')).toBeInTheDocument();
 });
