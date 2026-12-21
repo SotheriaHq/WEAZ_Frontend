@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { StableMeasurementOptions } from './StableMeasurementOptions';
 
-const options = Array.from({ length: 15 }, (_, index) => ({ key: `K${index}`, label: `Point ${index}` }));
+const options = Array.from({ length: 15 }, (_, index) => ({ key: `K${index}`, label: index === 1 ? 'Shoulder to Floor with Heels' : `Point ${index}` }));
 
 function Fixture({ limit = 12, initial = [] }: { limit?: number; initial?: string[] }) {
   const [selected, setSelected] = useState(initial);
-  return <div style={{ width: 320 }}>
+  return <div style={{ width: 490 }}>
     <StableMeasurementOptions
       options={options}
       selectedKeys={selected}
@@ -36,6 +36,29 @@ describe('measurement selection slots', () => {
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('false');
     expect(within(group).getAllByRole('button')).toEqual(before);
+  });
+
+  it('keeps long options wrapped, aligned and focusable across selection', () => {
+    render(<Fixture />);
+    const group = screen.getByRole('group', { name: 'Measurement points' });
+    const shortPoint = within(group).getByRole('button', { name: 'Point 0' });
+    const longPoint = within(group).getByRole('button', { name: 'Shoulder to Floor with Heels' });
+    const grid = shortPoint.parentElement;
+    const buttons = within(group).getAllByRole('button');
+    expect(longPoint.parentElement).toBe(grid);
+    expect(grid?.style.gridTemplateColumns).toBe('repeat(auto-fill, minmax(min(100%, 9rem), 1fr))');
+    expect(grid?.className).toContain('grid auto-rows-fr');
+    const geometry = 'grid-cols-[minmax(0,1fr)_auto]';
+    expect(shortPoint.className).toContain(geometry);
+    expect(longPoint.className).toContain(geometry);
+    expect(longPoint.firstElementChild?.className).toContain('[overflow-wrap:anywhere]');
+
+    longPoint.focus();
+    fireEvent.click(longPoint);
+    expect(document.activeElement).toBe(longPoint);
+    expect(longPoint.getAttribute('aria-pressed')).toBe('true');
+    expect(within(group).getAllByRole('button')).toEqual(buttons);
+    expect(longPoint.className).toContain(geometry);
   });
 
   it('keeps a previously selected point not currently in the registry in its slot', () => {

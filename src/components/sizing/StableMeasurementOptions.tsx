@@ -42,7 +42,10 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
         </span>
       </div>
       {shown.length ? (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className="grid auto-rows-fr gap-1.5"
+          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 9rem), 1fr))' }}
+        >
           {shown.map(({ key, label }) => {
             const pressed = selected.has(key);
             return (
@@ -53,13 +56,13 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
                 aria-pressed={pressed}
                 onClick={() => onToggle(key)}
                 disabled={disabled}
-                className={`inline-flex min-h-9 min-w-0 max-w-full items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 disabled:opacity-60 ${
+                className={`grid min-h-9 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 disabled:opacity-60 ${
                   pressed
                     ? 'bg-purple-600 text-white'
                     : 'bg-black/[0.05] text-slate-700 hover:bg-purple-500/10 dark:bg-white/[0.08] dark:text-slate-200'
                 }`}
               >
-                <span className="min-w-0 break-words">{label}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
                 <span className="inline-grid size-4 shrink-0 place-items-center text-[11px] leading-none" aria-hidden="true">{pressed ? '✓' : '+'}</span>
               </button>
             );
