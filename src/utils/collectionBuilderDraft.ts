@@ -26,3 +26,7 @@ export async function getApprovedCollectionTags(
   const approved = new Set(await lookup(candidates));
   return candidates.filter((tag) => approved.has(tag)).slice(0, collectionTagLimit);
 }
+
+export function isStaleAutoRestoredCollection(status: number, restoredId: string | null, currentId: string): boolean {
+  return (status === 404 || status === 410) && restoredId !== null && restoredId === currentId;
+}

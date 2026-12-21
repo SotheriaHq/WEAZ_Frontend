@@ -1,7 +1,7 @@
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags } from "@/utils/collectionBuilderDraft";
+import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -450,6 +450,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   );
   const [previewImageIndex, setPreviewImageIndex] = useState(0);
 
+  const freshStart = searchParams.get("fresh") === "1";
+  const autoRestoredSessionRef = useRef<string | null>(null);
   const preselectProductId = searchParams.get("productId");
   const prefillCollectionId = searchParams.get("collectionId");
   const returnMode = searchParams.get("mode");
@@ -587,6 +589,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
   useEffect(() => {
     if (
+      freshStart ||
       collectionSessionId ||
       !workspaceKey ||
       restoredDraftSnapshotRef.current
@@ -674,6 +677,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     if (!snapshot) return;
 
     restoredDraftSnapshotRef.current = true;
+    if (!prefillCollectionId) autoRestoredSessionRef.current = snapshot.sessionId;
     if (!prefillCollectionId || autoCleanupParam === "1") autoCleanupSessionRef.current = true;
 
     setCollectionSessionId(snapshot.sessionId);
@@ -702,10 +706,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     if (autoCleanupSessionRef.current) nextParams.set("autoclean", "1");
     if (nextParams.toString() !== searchParams.toString()) setSearchParams(nextParams, { replace: true });
 
-    toast.info("Restored your in-progress collection draft.");
+    if (prefillCollectionId) toast.info("Restored your in-progress collection draft.");
   }, [
     autoCleanupParam,
     collectionSessionId,
+    freshStart,
     prefillCollectionId,
     returnMode,
     searchParams,
@@ -784,6 +789,13 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       } catch (error: any) {
         if (!mounted) return;
         const statusCode = Number(error?.response?.status);
+        if (isStaleAutoRestoredCollection(statusCode, autoRestoredSessionRef.current, collectionSessionId)) {
+          clearCollectionDraftSnapshot(collectionSessionId);
+          autoRestoredSessionRef.current = null;
+          navigate("/studio/store/collections/new?fresh=1", { replace: true });
+          toast.info("That draft is no longer available. Started a new collection.");
+          return;
+        }
         setCollectionLoadError(statusCode === 404 || statusCode === 410
           ? "This collection is no longer available."
           : "Couldn’t load the collection. Try again.");
@@ -795,6 +807,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         return;
       }
       hydratedSessionRef.current = collectionSessionId;
+      if (autoRestoredSessionRef.current === collectionSessionId) {
+        autoRestoredSessionRef.current = null;
+        toast.info("Restored your in-progress collection draft.");
+      }
       setExistingCollectionStatus(
         detail.status === "DRAFT" ||
           detail.status === "PUBLISHED" ||
@@ -969,8 +985,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       mounted = false;
     };
   }, [
+    clearCollectionDraftSnapshot,
     collectionLoadAttempt,
     collectionSessionId,
+    navigate,
     preselectProductId,
     returnMode,
   ]);
@@ -3188,7 +3206,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 };
 
 export default function StoreCollectionCreateRoute() {
+  const [searchParams] = useSearchParams();
+  const freshStart = searchParams.get("fresh") === "1";
   const user = useSelector((state: RootState) => state.user.profile);
   const workspaceKey = user?.id ? JSON.stringify([user.id, user.activeBrandId ?? null]) : null;
-  return <StoreCollectionCreate key={workspaceKey ?? "anonymous"} workspaceKey={workspaceKey} />;
+  return <StoreCollectionCreate key={`${workspaceKey ?? "anonymous"}:${freshStart ? "fresh" : "resume"}`} workspaceKey={workspaceKey} />;
 }
