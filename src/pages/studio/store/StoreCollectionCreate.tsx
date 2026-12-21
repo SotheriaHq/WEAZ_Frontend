@@ -1,3 +1,5 @@
+import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
+import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -456,6 +458,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     null,
   );
   const [openingProductEditor, setOpeningProductEditor] = useState(false);
+  const [collectionLoadError, setCollectionLoadError] = useState<string | null>(null);
+  const [collectionLoadAttempt, setCollectionLoadAttempt] = useState(0);
   const [sessionDraftProductIds, setSessionDraftProductIds] = useState<
     string[]
   >([]);
@@ -552,30 +556,6 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     ],
   );
 
-  const resetInvalidCollectionSession = useCallback(
-    (invalidSessionId?: string | null) => {
-      const targetSessionId = (invalidSessionId || "").trim();
-      if (!targetSessionId) return;
-
-      setCollectionSessionId((prev) =>
-        prev === targetSessionId ? null : prev,
-      );
-      hydratedSessionRef.current = null;
-
-      const nextParams = new URLSearchParams(searchParams);
-      if (nextParams.get("collectionId") === targetSessionId) {
-        nextParams.delete("collectionId");
-      }
-      if (nextParams.get("mode") === "edit") {
-        nextParams.set("mode", "new");
-      }
-      nextParams.delete("autoclean");
-      if (nextParams.toString() !== searchParams.toString()) {
-        setSearchParams(nextParams, { replace: true });
-      }
-    },
-    [searchParams, setSearchParams],
-  );
 
   useEffect(() => {
     setCategories(cachedCategories);
@@ -793,29 +773,26 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const loadDraftDetails = async () => {
       if (!collectionSessionId) return;
       if (hydratedSessionRef.current === collectionSessionId) return;
+      setCollectionLoadError(null);
       let detail: any = null;
       try {
         detail = await brandApi.getCollectionDetail(collectionSessionId, {
           scope: "store",
+          forceRefresh: true,
         });
       } catch (error: any) {
         if (!mounted) return;
         const statusCode = Number(error?.response?.status);
-        if (statusCode === 404 || statusCode === 410) {
-          clearCollectionDraftSnapshot(collectionSessionId);
-          restoredDraftSnapshotRef.current = false;
-          resetInvalidCollectionSession(collectionSessionId);
-          toast.warning(
-            "The selected collection draft is no longer available. Started a fresh collection session.",
-          );
-          return;
-        }
-        toast.error(
-          error?.response?.data?.message ?? "Unable to load draft collection.",
-        );
+        setCollectionLoadError(statusCode === 404 || statusCode === 410
+          ? "This collection is no longer available."
+          : "Couldn’t load the collection. Try again.");
         return;
       }
-      if (!mounted || !detail) return;
+      if (!mounted) return;
+      if (!detail || !["DRAFT", "PUBLISHED", "ARCHIVED", "IN_REVIEW", "CHANGES_REQUESTED", "REJECTED"].includes(detail.status)) {
+        setCollectionLoadError("Couldn’t load the collection. Try again.");
+        return;
+      }
       hydratedSessionRef.current = collectionSessionId;
       setExistingCollectionStatus(
         detail.status === "DRAFT" ||
@@ -991,10 +968,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       mounted = false;
     };
   }, [
-    clearCollectionDraftSnapshot,
+    collectionLoadAttempt,
     collectionSessionId,
     preselectProductId,
-    resetInvalidCollectionSession,
     returnMode,
   ]);
 
@@ -1910,67 +1886,27 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
           return;
         }
 
-        const previousIds = existingLinkedProductIds;
         const nextIds = orderedSelectedProductIds;
-        const previousSet = new Set(previousIds);
-        const nextSet = new Set(nextIds);
-
-        const toRemove = previousIds.filter(
-          (productId) => !nextSet.has(productId),
-        );
-        const toAdd = nextIds.filter(
-          (productId) => !previousSet.has(productId),
-        );
-
-        if (toRemove.length > 0) {
-          await removeProductsFromCollection(sessionId, toRemove);
-        }
-        if (toAdd.length > 0) {
-          await addProductsToCollection(sessionId, toAdd);
-        }
-        if (nextIds.length > 0) {
-          await reorderCollectionProducts(
-            sessionId,
-            nextIds.map((productId, orderIndex) => ({ productId, orderIndex })),
-          );
-        }
-
+        const membership = planCollectionMembership(existingLinkedProductIds, nextIds);
+        if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
+        if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
+        if (membership.positions.length) await reorderCollectionProducts(sessionId, membership.positions);
         setExistingLinkedProductIds(nextIds);
         autoCleanupSessionRef.current = false;
         clearSessionFilterCache(sessionId);
         clearCollectionDraftSnapshot(sessionId);
         toast.success("Collection updated.");
-        navigate("/studio/store?view=collections", { replace: true });
+        await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collections"] });
+        await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collectionProducts"] });
+        navigate(STUDIO_COLLECTIONS_URL, { replace: true });
         return;
       }
 
-      if (isDraftCollectionEditMode) {
-        const previousIds = existingLinkedProductIds;
-        const nextIds = orderedSelectedProductIds;
-        const previousSet = new Set(previousIds);
-        const nextSet = new Set(nextIds);
-
-        const toRemove = previousIds.filter(
-          (productId) => !nextSet.has(productId),
-        );
-        const toAdd = nextIds.filter((productId) => !previousSet.has(productId));
-
-        if (toRemove.length > 0) {
-          await removeProductsFromCollection(sessionId, toRemove);
-        }
-        if (toAdd.length > 0) {
-          await addProductsToCollection(sessionId, toAdd);
-        }
-        if (nextIds.length > 0) {
-          await reorderCollectionProducts(
-            sessionId,
-            nextIds.map((productId, orderIndex) => ({ productId, orderIndex })),
-          );
-        }
-        setExistingLinkedProductIds(nextIds);
-      } else if (orderedSelectedProductIds.length > 0) {
-        await addProductsToCollection(sessionId, orderedSelectedProductIds);
-      }
+      const nextIds = orderedSelectedProductIds;
+      const membership = planCollectionMembership(existingLinkedProductIds, nextIds);
+      if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
+      if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
+      if (membership.positions.length) await reorderCollectionProducts(sessionId, membership.positions);
 
       await finalizeStoreCollection(sessionId, {
         action,
@@ -1993,7 +1929,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       toast.success(
         action === "publish" ? "Collection is live." : "Draft saved.",
       );
-      navigate("/studio/store?view=collections", { replace: true });
+      await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collections"] });
+      await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collectionProducts"] });
+      navigate(STUDIO_COLLECTIONS_URL, { replace: true });
     } catch (error: any) {
       const rawMessage = error?.response?.data?.message;
       if (rawMessage && typeof rawMessage === "object") {
@@ -2332,8 +2270,26 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     );
   };
 
+  if (prefillCollectionId && (collectionLoadError || !existingCollectionStatus)) {
+    return (
+      <div className="space-y-4">
+        <StudioCollectionBack onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)} />
+        <div className="surface-card rounded-xl border border-theme p-5 text-sm" role={collectionLoadError ? "alert" : "status"}>
+          {collectionLoadError ?? "Loading collection…"}
+          {collectionLoadError && (
+            <button type="button" onClick={() => setCollectionLoadAttempt((previous) => previous + 1)}
+              className="ml-3 font-semibold text-purple-600 dark:text-purple-300">
+              Retry
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
+      <StudioCollectionBack onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)} />
       <nav
         className="flex flex-wrap items-center gap-2 text-xs text-theme-secondary"
         aria-label="Breadcrumb"
@@ -2363,7 +2319,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         </button>
         <span>/</span>
         <span className="font-semibold text-theme">
-          {isExistingCollectionEditMode ? "Edit Collection" : "New Collection"}
+          {isExistingCollectionEditMode || isDraftCollectionEditMode ? "Edit Collection" : "New Collection"}
         </span>
       </nav>
 
@@ -2375,9 +2331,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
             Store Collections
           </p>
           <h1 className="text-2xl font-bold text-theme">
-            {isExistingCollectionEditMode
-              ? "Edit Collection"
-              : "Create Collection"}
+            {isDraftCollectionEditMode ? "Edit Collection Draft" : isExistingCollectionEditMode ? "Edit Collection" : "Create Collection"}
           </h1>
           <p className="text-sm text-theme-secondary">
             {isExistingCollectionEditMode
@@ -3021,19 +2975,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         <p className="pt-2 text-xs text-theme-secondary">{collectionReviewHint}</p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-        <button
-          type="button"
-          onClick={() => void (async () => {
-            if (isExistingCollectionEditMode) {
-              await navigateAway("/studio/store?view=collections");
-              return;
-            }
-            await navigateAway("/studio/store?view=collections");
-          })()}
-          className="rounded-lg border border-theme bg-white/80 dark:bg-white/5 px-4 py-2 text-sm font-semibold text-theme-secondary hover:border-gray-300 dark:hover:border-white/20"
-        >
-          {isExistingCollectionEditMode ? "Discard changes" : "Back"}
-        </button>
+        <StudioCollectionBack onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)} />
         {/*
           Only a PUBLISHED collection collapses to a single "Save changes".
           A collection answering a change request keeps the full set — park it
