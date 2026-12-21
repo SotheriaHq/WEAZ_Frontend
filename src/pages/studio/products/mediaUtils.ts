@@ -59,13 +59,15 @@ export const validateMedia = (
 };
 
 export function buildDraftMediaSlotPayload<T extends MediaItem & { fileUploadId?: string | null }>(items: T[]) {
-  const order = normalizePrimary(items).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+  const order = normalizePrimary(items)
+    .map((item, index) => ({ ...item, viewSlot: toBackendMediaViewSlot(item.viewSlot, index) }))
+    .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
   if (!order.length || order.some((item) => !item.fileUploadId || item.fileUploadId.startsWith('pending-'))) {
     throw new Error('Finish uploading or replace the unavailable image before saving the new image positions.');
   }
   return order.map((item, orderIndex) => ({
     fileUploadId: item.fileUploadId!,
-    viewSlot: toBackendMediaViewSlot(item.viewSlot, orderIndex),
+    viewSlot: item.viewSlot,
     orderIndex,
   }));
 }
