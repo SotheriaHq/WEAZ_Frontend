@@ -207,6 +207,7 @@ export default function HashtagPickerModal({
                         key={tag}
                         type="button"
                         onClick={() => onToggle(tag)}
+                        aria-label={`Remove ${normalizeHashtagLabel(tag)}`}
                         className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-purple-600 px-3 py-1 text-[11px] font-bold text-white shadow-sm shadow-purple-500/20 hover:bg-purple-500 transition-colors"
                       >
                         <span>{normalizeHashtagLabel(tag)}</span>
@@ -237,15 +238,16 @@ export default function HashtagPickerModal({
                           onClick={() => onToggle(tag)}
                           aria-pressed={isSelected}
                           disabled={atCap && !isSelected}
-                          className={`inline-flex min-h-9 min-w-0 max-w-full items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors duration-200 border-2 ${
+                          className={`inline-flex min-h-9 min-w-0 max-w-full items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors duration-200 border-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--wiez-border-focus)] ${
                             isSelected
-                              ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-600 shadow-md shadow-purple-500/25'
+                              ? 'bg-[color:var(--wiez-action-brand)] text-white shadow-md shadow-purple-500/25'
                               : atCap
-                                ? 'cursor-not-allowed opacity-40 border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/5 text-gray-400'
-                                : 'border-purple-500/20 bg-purple-500/5 text-theme-secondary hover:border-purple-500 hover:text-purple-600 dark:bg-purple-500/10 dark:hover:text-purple-300'
+                                ? 'surface-control cursor-not-allowed opacity-40'
+                                : 'bg-gray-100 text-theme shadow-sm hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700'
                           }`}
                         >
                           <span className="truncate">{normalizeHashtagLabel(tag)}</span>
+                          <span className="w-3 shrink-0 text-center" aria-hidden="true">{isSelected ? '✓' : null}</span>
                         </button>
                       );
                     })}
