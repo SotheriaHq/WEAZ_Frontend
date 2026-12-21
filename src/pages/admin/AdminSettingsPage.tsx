@@ -7,8 +7,21 @@ import type { AdminSlaConfig, FeatureFlag } from '@/types/admin';
 import { toast } from 'sonner';
 import { unwrapApiResponse } from '@/types/auth';
 import { useUploadLimits } from '@/context/UploadLimitsContext';
+import Switch from '@/components/ui/Switch';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import type { RootState } from '@/store';
+
+type SavePhase = 'saving' | 'saved' | 'failed';
+type SaveScope = 'uploads' | 'dashboard' | 'messaging' | 'reviews';
+
+function SaveFeedback({ phase, dirty }: { phase?: SavePhase; dirty?: boolean }) {
+  const message = phase === 'saving' ? 'Saving…'
+    : phase === 'failed' ? (dirty ? 'Save failed. Changes are still unsaved.' : 'Save failed.')
+    : dirty ? 'Unsaved changes'
+    : phase === 'saved' ? 'Saved'
+    : '';
+  return <p role="status" className="min-h-4 text-xs text-gray-600 dark:text-gray-300">{message}</p>;
+}
 
 type Tab = 'sla' | 'flags' | 'uploads' | 'dashboard' | 'messaging' | 'reviews' | 'email-changes';
 
@@ -96,7 +109,9 @@ const AdminSettingsPage: React.FC = () => {
   const [editedLimits, setEditedLimits] = useState<Record<string, string>>({});
   const [editedUnits, setEditedUnits] = useState<Record<string, SizeUnit>>({});
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<Partial<Record<SaveScope, SavePhase>>>({});
+  const [flagStatus, setFlagStatus] = useState<Record<string, SavePhase>>({});
+  const reportSave = (scope: SaveScope, phase: SavePhase) => setSaveStatus((prev) => ({ ...prev, [scope]: phase }));
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('sla');
   const { refresh: refreshGlobalLimits } = useUploadLimits();
@@ -122,7 +137,10 @@ const AdminSettingsPage: React.FC = () => {
       const flagsPayload = unwrapApiResponse<FeatureFlag[] | { items?: FeatureFlag[] }>(flagsRes.data as any);
       const configMap = Object.fromEntries((configEntries ?? []).map((entry) => [entry.key, entry.value]));
       setSlaConfigs(Array.isArray(slaPayload) ? slaPayload : (slaPayload?.items ?? []));
-      setFeatureFlags(Array.isArray(flagsPayload) ? flagsPayload : (flagsPayload?.items ?? []));
+      setFeatureFlags((Array.isArray(flagsPayload) ? flagsPayload : (flagsPayload?.items ?? [])).map((flag) => ({
+        ...flag,
+        enabled: (flag as FeatureFlag & { isEnabled?: boolean }).isEnabled ?? flag.enabled,
+      })));
       setUploadLimits(limitsData);
       setSystemConfig(configMap);
       setReviewConfigDraft(configMap[REVIEW_EDIT_WINDOW_KEY] ?? '24');
@@ -147,16 +165,21 @@ const AdminSettingsPage: React.FC = () => {
     fetchData();
   }, [fetchData]);
 
-  const handleToggleFlag = async (flag: FeatureFlag) => {
-    setFeatureFlags((prev) => prev.map((f) => (f.id === flag.id ? { ...f, enabled: !f.enabled } : f)));
+  const handleToggleFlag = async (flag: FeatureFlag, isEnabled: boolean) => {
+    if (flagStatus[flag.id] === 'saving') return;
+    const mark = (phase: SavePhase) => setFlagStatus((prev) => ({ ...prev, [flag.id]: phase }));
+    mark('saving');
     try {
-      await adminFeatureFlagsApi.toggle(flag.id);
-      const { label } = humanizeFlagKey(flag.key);
-      toast.success(`"${label}" ${flag.enabled ? 'disabled' : 'enabled'}`);
-      void fetchData(); // background sync to confirm server state
+      const response = await adminFeatureFlagsApi.toggle(flag.id, isEnabled);
+      const updated = unwrapApiResponse<{ id?: string; isEnabled?: boolean }>(response.data);
+      if (updated?.id !== flag.id || updated.isEnabled !== isEnabled) {
+        throw new Error('The server did not confirm the requested feature flag state.');
+      }
+      setFeatureFlags((prev) => prev.map((item) => item.id === flag.id ? { ...item, enabled: isEnabled } : item));
+      mark('saved');
     } catch (err: any) {
-      setFeatureFlags((prev) => prev.map((f) => (f.id === flag.id ? { ...f, enabled: flag.enabled } : f)));
-      toast.error(err?.response?.data?.message || 'Failed to toggle feature flag');
+      mark('failed');
+      toast.error(err?.response?.data?.message || 'Failed to save feature flag');
     }
   };
 
@@ -190,16 +213,17 @@ const AdminSettingsPage: React.FC = () => {
       return;
     }
 
-    setSaving(true);
+    reportSave('uploads', 'saving');
     try {
       await configApi.bulkUpdateConfig(entries);
       toast.success(`${entries.length} upload limit${entries.length > 1 ? 's' : ''} updated`);
-      await fetchData();
-      await refreshGlobalLimits();
+      setUploadLimits((prev) => ({ ...prev, ...Object.fromEntries(entries.map(({ key, value }) => [key, Number(value)])) }));
+      reportSave('uploads', 'saved');
+      void refreshGlobalLimits().catch(() => toast.error('Limits saved, but the upload screen could not refresh.'));
     } catch (err: any) {
+      reportSave('uploads', 'failed');
       toast.error(err?.response?.data?.message || 'Failed to save upload limits');
-    } finally {
-      setSaving(false);
+
     }
   };
 
@@ -237,16 +261,17 @@ const AdminSettingsPage: React.FC = () => {
       .filter(([k, v]) => v !== (systemConfig[k] ?? ''))
       .map(([key, value]) => ({ key, value }));
     if (entries.length === 0) return;
-    setSaving(true);
+    reportSave('messaging', 'saving');
     try {
       await configApi.bulkUpdateConfig(entries);
       toast.success('Messaging rules saved');
       setMessagingDirty({});
-      await fetchData();
+      setSystemConfig((prev) => ({ ...prev, ...Object.fromEntries(entries.map(({ key, value }) => [key, value])) }));
+      reportSave('messaging', 'saved');
     } catch (err: any) {
+      reportSave('messaging', 'failed');
       toast.error(err?.response?.data?.message || 'Failed to save messaging rules');
-    } finally {
-      setSaving(false);
+
     }
   };
 
@@ -265,7 +290,7 @@ const AdminSettingsPage: React.FC = () => {
       return;
     }
 
-    setSaving(true);
+    reportSave('reviews', 'saving');
     try {
       await configApi.bulkUpdateConfig([
         {
@@ -274,11 +299,13 @@ const AdminSettingsPage: React.FC = () => {
         },
       ]);
       setSystemConfig((prev) => ({ ...prev, [REVIEW_EDIT_WINDOW_KEY]: String(editWindow) }));
+      setReviewConfigDraft(String(editWindow));
+      reportSave('reviews', 'saved');
       toast.success('Review edit window saved');
     } catch (err: any) {
+      reportSave('reviews', 'failed');
       toast.error(err?.response?.data?.message || 'Failed to save review rules');
-    } finally {
-      setSaving(false);
+
     }
   };
 
@@ -333,7 +360,8 @@ const AdminSettingsPage: React.FC = () => {
   };
 
   const handleToggleDailySignupCount = async () => {
-    setSaving(true);
+    if (saveStatus.dashboard === 'saving') return;
+    reportSave('dashboard', 'saving');
     try {
       const next = !showDailySignupCount;
       await configApi.bulkUpdateConfig([
@@ -346,11 +374,12 @@ const AdminSettingsPage: React.FC = () => {
         ...prev,
         'admin.dashboard.showDailySignupCount': next ? 'true' : 'false',
       }));
+      reportSave('dashboard', 'saved');
       toast.success(`Daily signup card ${next ? 'enabled' : 'hidden'}.`);
     } catch (err: any) {
+      reportSave('dashboard', 'failed');
       toast.error(err?.response?.data?.message || 'Failed to update dashboard setting');
-    } finally {
-      setSaving(false);
+
     }
   };
 
@@ -432,24 +461,18 @@ const AdminSettingsPage: React.FC = () => {
                     className="flex items-center justify-between gap-4 rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]"
                   >
                     <div>
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">{info.label}</div>
+                      <div id={`setting-${flag.id}`} className="text-sm font-medium text-gray-900 dark:text-white">{info.label}</div>
                       {(info.hint || flag.description) && (
                         <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
                           {info.hint || flag.description}
                         </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleFlag(flag)}
-                      className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                        flag.enabled
-                          ? 'bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-500/20 dark:text-green-400'
-                          : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-400'
-                      }`}
-                    >
-                      {flag.enabled ? 'Enabled' : 'Disabled'}
-                    </button>
+                    <div className="text-right">
+                      <Switch checked={flag.enabled} onChange={(next) => void handleToggleFlag(flag, next)}
+                        labelledBy={`setting-${flag.id}`} disabled={flagStatus[flag.id] === 'saving'} />
+                      <SaveFeedback phase={flagStatus[flag.id]} />
+                    </div>
                   </div>
                 );
               })}
@@ -467,23 +490,16 @@ const AdminSettingsPage: React.FC = () => {
           <div className="rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-medium text-gray-900 dark:text-white">Daily signup count</div>
+                <div id="daily-signup-setting" className="text-sm font-medium text-gray-900 dark:text-white">Daily signup count</div>
                 <div className="text-xs text-gray-500 dark:text-gray-400">
                   {showDailySignupCount ? 'Visible on admin dashboard' : 'Hidden from admin dashboard'}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => void handleToggleDailySignupCount()}
-                disabled={saving}
-                className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                  showDailySignupCount
-                    ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/10 dark:text-gray-300'
-                } disabled:opacity-60`}
-              >
-                {saving ? 'Saving...' : showDailySignupCount ? 'Visible' : 'Hidden'}
-              </button>
+              <div className="text-right">
+                <Switch checked={showDailySignupCount} onChange={() => void handleToggleDailySignupCount()}
+                  labelledBy="daily-signup-setting" disabled={saveStatus.dashboard === 'saving'} />
+                <SaveFeedback phase={saveStatus.dashboard} />
+              </div>
             </div>
           </div>
         </div>
@@ -494,18 +510,19 @@ const AdminSettingsPage: React.FC = () => {
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Auto-Hide Message Rules</h2>
               <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                 Configure global rules that automatically hide messages matching certain criteria. These rules are
-                evaluated by the backend when messages are sent.
+                evaluated by the backend after you save the rules.
               </p>
             </div>
             <button
               type="button"
               onClick={handleSaveMessagingRules}
-              disabled={!hasMessagingChanges || saving}
+              disabled={!hasMessagingChanges || saveStatus.messaging === 'saving'}
               className="shrink-0 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {saving ? 'Saving...' : 'Save Changes'}
+              {saveStatus.messaging === 'saving' ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
+          <SaveFeedback phase={saveStatus.messaging} dirty={hasMessagingChanges} />
 
           <div className="space-y-3">
             {MESSAGING_RULES.map((rule) => {
@@ -516,20 +533,12 @@ const AdminSettingsPage: React.FC = () => {
                   <div key={rule.key} className="rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
                     <div className="flex items-center justify-between gap-4">
                       <div>
-                        <div className="text-sm font-medium text-gray-900 dark:text-white">{rule.label}</div>
-                        <div className="text-[11px] text-gray-500 dark:text-gray-400">{rule.hint}</div>
+                        <div id={`rule-${rule.key}`} className="text-sm font-medium text-gray-900 dark:text-white">{rule.label}</div>
+                        <div id={`rule-hint-${rule.key}`} className="text-[11px] text-gray-500 dark:text-gray-400">{rule.hint}</div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setMessagingVal(rule.key, isEnabled ? 'false' : 'true')}
-                        className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                          isEnabled
-                            ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-500/15 dark:text-amber-300'
-                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/10 dark:text-gray-300'
-                        }`}
-                      >
-                        {isEnabled ? 'Enabled' : 'Disabled'}
-                      </button>
+                      <Switch checked={isEnabled} onChange={(next) => setMessagingVal(rule.key, String(next))}
+                        labelledBy={`rule-${rule.key}`} describedBy={`rule-hint-${rule.key}`}
+                        disabled={saveStatus.messaging === 'saving'} />
                     </div>
                   </div>
                 );
@@ -538,13 +547,14 @@ const AdminSettingsPage: React.FC = () => {
                 <div key={rule.key} className="rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">{rule.label}</div>
-                      <div className="text-[11px] text-gray-500 dark:text-gray-400">{rule.hint}</div>
+                      <div id={`rule-${rule.key}`} className="text-sm font-medium text-gray-900 dark:text-white">{rule.label}</div>
+                      <div id={`rule-hint-${rule.key}`} className="text-[11px] text-gray-500 dark:text-gray-400">{rule.hint}</div>
                     </div>
                     <input
                       type="number"
                       min={0}
                       step={1}
+                      disabled={saveStatus.messaging === 'saving'}
                       value={val || '24'}
                       onChange={(e) => setMessagingVal(rule.key, e.target.value)}
                       className="w-20 shrink-0 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none focus:ring-1 focus:ring-purple-400/50 dark:border-white/10 dark:bg-white/5"
@@ -568,12 +578,13 @@ const AdminSettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={handleSaveReviewRules}
-              disabled={!hasReviewEditWindowChange || saving}
+              disabled={!hasReviewEditWindowChange || saveStatus.reviews === 'saving'}
               className="shrink-0 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {saving ? 'Saving...' : 'Save Rules'}
+              {saveStatus.reviews === 'saving' ? 'Saving...' : 'Save Rules'}
             </button>
           </div>
+          <SaveFeedback phase={saveStatus.reviews} dirty={hasReviewEditWindowChange} />
 
           <div className="rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex items-center justify-between gap-4">
@@ -581,7 +592,7 @@ const AdminSettingsPage: React.FC = () => {
                 <div className="text-sm font-medium text-gray-900 dark:text-white">Edit window</div>
                 <div className="text-[11px] text-gray-500 dark:text-gray-400">
                   Buyers can edit reviews only inside this many hours from original creation. Editing does not reset the
-                  timer.
+                  timer. Use Save Rules to apply the edit window; switches save individually.
                 </div>
               </div>
               <input
@@ -589,6 +600,7 @@ const AdminSettingsPage: React.FC = () => {
                 min={1}
                 max={168}
                 step={1}
+                disabled={saveStatus.reviews === 'saving'}
                 value={reviewConfigDraft}
                 onChange={(e) => setReviewConfigDraft(e.target.value)}
                 className="w-24 shrink-0 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none focus:ring-1 focus:ring-purple-400/50 dark:border-white/10 dark:bg-white/5 dark:text-white"
@@ -614,7 +626,7 @@ const AdminSettingsPage: React.FC = () => {
                     className="flex items-center justify-between gap-4 rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]"
                   >
                     <div>
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">{info.label}</div>
+                      <div id={`setting-${flag.id}`} className="text-sm font-medium text-gray-900 dark:text-white">{info.label}</div>
                       <div className="text-[11px] text-gray-500 dark:text-gray-400">{info.hint}</div>
                       {isCollectionOrDesign && (
                         <div className="mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-300">
@@ -622,17 +634,11 @@ const AdminSettingsPage: React.FC = () => {
                         </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleFlag(flag)}
-                      className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                        flag.enabled
-                          ? 'bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-500/20 dark:text-green-400'
-                          : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-400'
-                      }`}
-                    >
-                      {flag.enabled ? 'Enabled' : 'Disabled'}
-                    </button>
+                    <div className="text-right">
+                      <Switch checked={flag.enabled} onChange={(next) => void handleToggleFlag(flag, next)}
+                        labelledBy={`setting-${flag.id}`} disabled={flagStatus[flag.id] === 'saving'} />
+                      <SaveFeedback phase={flagStatus[flag.id]} />
+                    </div>
                   </div>
                 );
               })
@@ -646,18 +652,19 @@ const AdminSettingsPage: React.FC = () => {
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Upload Size Limits</h2>
               <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                 Configure maximum file sizes for each upload type. Use the unit selector (KB / MB / GB) per entry.
-                Changes apply immediately across all upload screens.
+                Changes apply across upload screens after you save.
               </p>
             </div>
             <button
               type="button"
               onClick={handleSaveUploadLimits}
-              disabled={!hasUploadChanges || saving}
+              disabled={!hasUploadChanges || saveStatus.uploads === 'saving'}
               className="shrink-0 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {saving ? 'Saving...' : 'Save Changes'}
+              {saveStatus.uploads === 'saving' ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
+          <SaveFeedback phase={saveStatus.uploads} dirty={hasUploadChanges} />
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Object.keys(UPLOAD_KEY_LABELS).map((key) => {
