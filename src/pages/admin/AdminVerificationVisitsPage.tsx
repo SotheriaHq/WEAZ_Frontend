@@ -369,6 +369,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
   type ProofSlot = { file: File; kind: PhysicalVerificationProofKind | ''; caption: string; error?: string; uploadedKey?: string; replaces?: string; expectedFileKey?: string };
   const [proofSlots, setProofSlots] = useState<Record<string, ProofSlot>>({});
   const [proofNotice, setProofNotice] = useState('');
+  const [evidenceVacancy, setEvidenceVacancy] = useState(false);
   const [proofViewer, setProofViewer] = useState<{ key: string; saved: boolean } | null>(null);
   const proofSequence = useRef(0);
   const proofDialog = useRef<HTMLDialogElement>(null);
@@ -416,6 +417,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
     const rejected = files.length - accepted.length;
     setProofNotice(rejected ? `${rejected} ${rejected === 1 ? 'file was' : 'files were'} not added. Use JPG, PNG, WebP or PDF up to 10 MB and check available slots.` : '');
     if (!accepted.length) return;
+    if (!target && !replacement) setEvidenceVacancy(false);
     const additions = accepted.map((file) => ({ key: target ?? String(++proofSequence.current), file }));
     setProofSlots((previous) => ({
       ...previous,
@@ -441,6 +443,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
 
   useEffect(() => {
     setProofSlots({});
+    setEvidenceVacancy(false);
     setProofNotice('');
     setProofViewer(null);
     setFailureReason('');
@@ -934,7 +937,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                         </button>
                       </li>
                     ))}
-                    {Array.from({ length: Math.max(0, (evidence?.required ?? 3) - detail.proofs.length - Object.keys(proofSlots).length) }, (_, index) => (
+                    {Array.from({ length: Math.max(evidenceVacancy ? 1 : 0, (evidence?.required ?? 3) - detail.proofs.length - Object.keys(proofSlots).length) }, (_, index) => (
                       <li key={index} className="flex min-h-12 min-w-0 items-center justify-center rounded-xl bg-black/[0.035] text-slate-500 dark:bg-white/[0.06] dark:text-slate-300">
                         <label className="relative flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 text-xs focus-within:outline focus-within:outline-2">
                           <span aria-hidden="true">+</span> Add file
@@ -945,7 +948,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     ))}
                   </ul>
                   {proofViewer && (activeDraft || activeSaved) ? (
-                    <dialog ref={proofDialog} aria-labelledby="visit-proof-title" className="w-[min(92vw,440px)] rounded-2xl bg-white p-4 text-slate-900 shadow-xl backdrop:bg-black/45 dark:bg-slate-900 dark:text-white"
+                    <dialog ref={proofDialog} aria-labelledby="visit-proof-title" className="m-auto max-h-[85dvh] w-[min(92vw,440px)] overflow-y-auto rounded-2xl bg-white p-4 text-slate-900 shadow-xl backdrop:bg-black/45 dark:bg-slate-900 dark:text-white"
                       onCancel={(event) => { event.preventDefault(); if (!busy) { setProofViewer(null); setProofNotice(''); } }}>
                       <div className="flex items-start justify-between gap-3">
                         <h4 id="visit-proof-title" className="min-w-0 break-words text-sm font-semibold">{activeDraft?.file.name ?? (activeSaved?.fileName || activeSaved?.caption || 'Saved evidence')}</h4>
@@ -979,7 +982,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                               <input type="file" aria-label="Replace draft file" className="sr-only" accept={PROOF_FILE_ACCEPT} disabled={busy}
                                 onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? []), proofViewer.key); event.currentTarget.value = ''; }} />
                             </label>
-                            <button type="button" className={BTN_NO} disabled={busy} onClick={() => removeDraftProof(proofViewer.key)}>Delete draft</button>
+                            <button type="button" className={BTN_NO} disabled={busy} onClick={() => { removeDraftProof(proofViewer.key); setEvidenceVacancy(true); }}>Delete draft</button>
                             <button type="button" className={BTN_PRIMARY} disabled={busy || !activeDraft.kind || Boolean(activeDraft.replaces && !canReplaceSaved) || Boolean(replacementConflict)} onClick={() => {
                               const key = proofViewer.key;
                               const slot = activeDraft;
@@ -1023,6 +1026,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                             {detail.status === 'VISIT_COMPLETED' ? (
                               <button type="button" className={BTN_NO} disabled={busy} onClick={() => void run(async () => {
                                 await physicalVerificationApi.removeProof(detail.id, activeSaved.id);
+                                setEvidenceVacancy(true);
                                 setProofViewer(null);
                               }, 'Evidence deleted.')}>Delete file</button>
                             ) : null}
