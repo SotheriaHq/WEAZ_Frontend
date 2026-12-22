@@ -34,6 +34,12 @@ describe('hybrid collection builder', () => {
     expect(source.match(/completedSaveSessionRef.current = sessionId/g)).toHaveLength(2);
   });
 
+  it('does not request derived classification writes during explicit builder membership changes', () => {
+    expect(source).toContain('addProductsToCollection(collectionSessionId, [preselectProductId], true)');
+    expect(source.match(/removeProductsFromCollection\(sessionId, membership.remove, true\)/g)).toHaveLength(2);
+    expect(source.match(/addProductsToCollection\(sessionId, membership.add, true\)/g)).toHaveLength(2);
+  });
+
   it('recovers only matching auto-resumed missing drafts, not an edit, handoff, or temporary failure', () => {
     expect(isStaleAutoRestoredCollection(404, 'stale', 'stale')).toBe(true);
     expect(isStaleAutoRestoredCollection(410, 'stale', 'stale')).toBe(true);
