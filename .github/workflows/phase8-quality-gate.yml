@@ -133,7 +133,8 @@ jobs:
         run: npx vitest run src/components/studio/store/StudioCollectionMedia.test.tsx
 
       - name: Store collection publication status
-        run: npx vitest run src/utils/storeCollectionPublication.test.ts
+        run: npx vitest run src/utils/storeCollectionPublication.test.ts src/utils/isPublishedCatalogProduct.test.ts
 
       - name: Store collection product provenance
         run: npx vitest run src/utils/collectionProductProvenance.test.ts
+
