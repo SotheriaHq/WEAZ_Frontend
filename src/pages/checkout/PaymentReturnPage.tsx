@@ -1,3 +1,4 @@
+import CapturedPaymentRecovery from './CapturedPaymentRecovery';
 import PaymentStatusRecovery from './PaymentStatusRecovery';
 import { paymentHistoryReturnPath } from './paymentHistoryPresentation';
 import { QueuePaymentOutcome } from '@/components/custom-orders/QueueCheckoutDisclosure';
@@ -411,12 +412,14 @@ const PaymentReturnContent: React.FC = () => {
   const isCustomOrderAttempt =
     attempt?.subjectType === 'CUSTOM_ORDER' ||
     referenceLooksCustom;
+  const showCapturedRecovery = resolvedStatus === 'EXPIRED' && Boolean(attempt) && !isCustomOrderAttempt
+    && !attempt?.customOrderId && !attempt?.customOrderIds?.length;
   const isFailureStatus =
     resolvedStatus === 'FAILED' ||
     resolvedStatus === 'CANCELLED' ||
     resolvedStatus === 'EXPIRED';
   const resolvedFailureReason = isFailureStatus
-    ? verifyResult?.failureMessage || verifyResult?.gatewayResponse || 'Payment was not completed successfully.'
+    ? verifyResult?.failureMessage || verifyResult?.gatewayResponse || (resolvedStatus === 'EXPIRED' ? 'The checkout expired. A payment may still need to be reconciled.' : 'Payment was not completed successfully.')
     : null;
 
   return (
@@ -528,6 +531,9 @@ const PaymentReturnContent: React.FC = () => {
           </div>
         </section>
       ) : null}
+
+      {showCapturedRecovery && <CapturedPaymentRecovery key={reference} reference={reference}
+        onFulfilled={() => navigate(`/bag/confirmation?reference=${encodeURIComponent(reference)}`, { replace: true })} />}
 
       <div className="flex flex-col justify-center gap-3 sm:flex-row">
         {resolvedStatus === 'PAID' ? (

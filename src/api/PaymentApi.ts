@@ -292,6 +292,26 @@ export interface BuyerPaymentHistoryPage {
   nextCursor: string | null;
 }
 
+export type CapturedPaymentDecision = 'FULFILL' | 'REFUND_REVIEW';
+export interface CapturedPaymentQuote {
+  available: true;
+  quoteId: string;
+  expiresAt: string;
+  currency: string;
+  grossMinor: number;
+  netMinor: number;
+  feeMinor: number;
+  shippingMinor: number;
+  items: Array<{ name: string; quantity: number; size?: string | null; color?: string | null; unitMinor: number }>;
+  deliveryTerms?: string | null;
+  canFulfill: boolean;
+  fulfillmentUnavailableReason?: string | null;
+}
+export type CapturedPaymentRecoveryResult = { reference: string; status: 'PAID' | 'REFUND_REVIEW_REQUESTED' };
+type CapturedPaymentRecoveryQuoteResult = CapturedPaymentQuote | { status: 'REFUND_REVIEW_REQUESTED' };
+
+const recoveryMinorIsValid = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+
 export const paymentApi = {
   async getBuyerPaymentStatus(reference: string, signal?: AbortSignal): Promise<BuyerPaymentHistoryItem> {
     return extract<BuyerPaymentHistoryItem>(await apiClient.get(`/payment/attempts/${encodeURIComponent(reference)}/status`, { signal }));
@@ -362,6 +382,35 @@ export const paymentApi = {
       `/payment/attempts/${encodeURIComponent(reference)}`,
     );
     return extract<PaymentAttemptSummary>(res);
+  },
+
+  async getCapturedPaymentRecoveryQuote(reference: string, signal: AbortSignal): Promise<CapturedPaymentRecoveryQuoteResult | null> {
+    try {
+      const result = extract<CapturedPaymentQuote & { recoveryState?: string; status?: string }>(await apiClient.get(
+        `/payment/attempts/${encodeURIComponent(reference)}/recovery-quote`, { signal },
+      ));
+      if (result?.recoveryState === 'REFUND_REVIEW_REQUESTED' || result?.status === 'REFUND_REVIEW_REQUESTED') return { status: 'REFUND_REVIEW_REQUESTED' };
+      if (result?.available !== true) return null;
+      if (!result.quoteId || !Number.isFinite(Date.parse(result.expiresAt)) || !/^[A-Z]{3}$/.test(result.currency)
+        || !recoveryMinorIsValid(result.grossMinor) || !recoveryMinorIsValid(result.netMinor) || !recoveryMinorIsValid(result.feeMinor)
+        || !recoveryMinorIsValid(result.shippingMinor) || !Array.isArray(result.items)
+        || result.items.some((item) => !item || typeof item.name !== 'string' || !recoveryMinorIsValid(item.quantity) || item.quantity < 1 || !recoveryMinorIsValid(item.unitMinor))
+        || (result.canFulfill === true && !result.items.length)) throw new Error('Invalid recovery quote');
+      return result;
+    } catch (error) {
+      if ([404, 409].includes((error as { response?: { status?: number } })?.response?.status ?? 0)) return null;
+      throw error;
+    }
+  },
+
+  async submitCapturedPaymentRecovery(reference: string, decision: CapturedPaymentDecision, quoteId: string, signal: AbortSignal): Promise<CapturedPaymentRecoveryResult> {
+    const result = extract<CapturedPaymentRecoveryResult>(await apiClient.post(
+      `/payment/attempts/${encodeURIComponent(reference)}/recovery-decision`, { decision, quoteId }, { signal },
+    ));
+    if (result?.reference !== reference || result.status !== (decision === 'FULFILL' ? 'PAID' : 'REFUND_REVIEW_REQUESTED')) {
+      throw new Error('Unconfirmed recovery decision');
+    }
+    return result;
   },
 
   async getAttemptByOrder(orderId: string): Promise<PaymentAttemptSummary> {
