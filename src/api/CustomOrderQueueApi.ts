@@ -40,6 +40,7 @@ export interface QueueBrandSummary {
 export interface QueueRefundQuote {
   settlement?: { status: 'RECORDED' | 'REQUIRES_RECONCILIATION'; amount?: number; currency?: string; rate?: string };
   settlementIsEstimate?: boolean;
+  checkoutProcessingFee?: {scope:'CHECKOUT';currency:string;feeMinor:number;quoteIncludesFee:false};
   orderRevision: number;
   currency: string;
   capturedAmount?: number;

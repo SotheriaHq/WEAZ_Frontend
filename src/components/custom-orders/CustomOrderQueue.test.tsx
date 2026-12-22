@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueueFacts, QueueOrderActions } from './CustomOrderQueue';
+import { QueueFacts, QueueOrderActions, QueueRefundBreakdown } from './CustomOrderQueue';
 import { adminOrderQueueApi, customOrderQueueApi, type QueuePresenter } from '@/api/CustomOrderQueueApi';
 import { registerQueuePayload } from '@/features/orders/queueClock';
 
@@ -17,6 +17,13 @@ const makeQueue = (overrides: Partial<QueuePresenter> = {}): QueuePresenter => {
 };
 beforeEach(() => vi.resetAllMocks());
 describe('waiting-order actions', () => {
+  it('discloses a whole-checkout fee separately from an individual order refund', () => {
+    render(<QueueRefundBreakdown quote={{currency:'NGN',orderRevision:1,capturedAmount:50000,refundAmount:45000,checkoutProcessingFee:{scope:'CHECKOUT',currency:'NGN',feeMinor:158630,quoteIncludesFee:false}}} />);
+    expect(screen.getByText('Payment processing fee (whole checkout)')).toBeVisible();
+    expect(screen.getByText(/not deducted again or allocated to this order/)).toBeVisible();
+    expect(screen.getByText(/45,000/)).toBeVisible();
+    expect(screen.getByText(/1,586\.30/)).toBeVisible();
+  });
   it('shows a persistent admin hold and deadline to the shopper', () => {
     render(<QueueFacts queue={makeQueue({ adminPromotionHeld: true })} />);
     expect(screen.getByText(/Admin promotion hold/)).toBeVisible();

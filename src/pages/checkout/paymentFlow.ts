@@ -225,7 +225,7 @@ export function createInitialPaymentState(email: string, phone: string): Payment
       consentAccepted: false,
       legalAcceptances: [],
       useSavedCard: false,
-      saveNewCard: true,
+      saveNewCard: false,
       newCardDraft: { ...EMPTY_CARD_DRAFT },
       savedCardId: null,
       savedCardDisplay: null,
@@ -432,7 +432,7 @@ export function buildContactInfo(
         consentAccepted: false,
         legalAcceptances: [],
         useSavedCard: false,
-        saveNewCard: true,
+        saveNewCard: false,
         newCardDraft: { ...EMPTY_CARD_DRAFT },
         savedCardId: null,
         savedCardDisplay: null,
@@ -473,7 +473,7 @@ export function buildPaymentSubmissionData(
         consentAccepted: false,
         legalAcceptances: [],
         useSavedCard: false,
-        saveNewCard: true,
+        saveNewCard: false,
         newCardDraft: { ...EMPTY_CARD_DRAFT },
         savedCardId: null,
         savedCardDisplay: null,
@@ -509,8 +509,9 @@ export function buildPaymentSubmissionData(
         : false,
     saveNewCard:
       paystackData.channel === 'CARD' && !paystackData.useSavedCard
-        ? Boolean(paystackData.saveNewCard ?? true)
+        ? paystackData.saveNewCard === true
         : false,
+    saveNewCardConsent: paystackData.channel === 'CARD' && !paystackData.useSavedCard && paystackData.saveNewCard === true,
     newCardDraft:
       paystackData.channel === 'CARD' &&
       !paystackData.useSavedCard &&

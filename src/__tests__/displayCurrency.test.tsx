@@ -80,7 +80,7 @@ describe('display currency', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('states the Naira charge at checkout next to the estimate', async () => {
+  it('states the Naira order total before payment provider fees', async () => {
     api.get.mockResolvedValue(rates('GBP'));
     const { ChargeCurrencyNotice, PriceEstimate } = await import('@/currency/PriceEstimate');
     render(
@@ -89,7 +89,7 @@ describe('display currency', () => {
         <ChargeCurrencyNotice total={50000} currency="NGN" />
       </MemoryRouter>,
     );
-    expect(await screen.findByText(/You.ll pay .*50,000 in Naira/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your order total is .*50,000 in Naira, before any payment provider fee/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Change currency' })).toHaveAttribute('href', '/settings?tab=currency');
     expect(screen.getAllByText(/27\.5/).length).toBeGreaterThan(0);
   });

@@ -101,6 +101,9 @@ const OrderConfirmation: React.FC = () => {
   const providerAccessCode =
     locationState?.providerAccessCode ?? attempt?.providerAccessCode;
   const summary = locationState?.summary ?? attempt?.summary;
+  const customerFee = attempt?.status === 'PAID' ? attempt.providerFeeBreakdown : undefined;
+  const confirmedFee = customerFee && attempt?.currency === 'NGN' && customerFee.orderNetMinor === Math.round(Number(summary?.grandTotal) * 100) && customerFee.grossMinor === customerFee.orderNetMinor + customerFee.feeMinor ? customerFee : undefined;
+  const formatFeeMinor = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(amount / 100);
   const status = attempt?.status ?? (nextAction?.type ? 'PENDING' : 'PAID');
   const statusCopy = getCheckoutStatusCopy('confirmation', status, nextAction);
   const canResumePayment = Boolean(String(providerAccessCode ?? '').trim());
@@ -266,9 +269,14 @@ const OrderConfirmation: React.FC = () => {
               </div>
             )}
             <div className="flex justify-between border-t border-gray-200 pt-2 text-base font-bold dark:border-zinc-700">
-              <span>Total</span>
+              <span>Order total</span>
               <span>{formatPrice(summary.grandTotal)}</span>
             </div>
+            {confirmedFee && <>
+              <div className="flex justify-between text-gray-500 dark:text-zinc-400"><span>Payment processing fee</span><span>{formatFeeMinor(confirmedFee.feeMinor)}</span></div>
+              <div className="flex justify-between text-base font-bold"><span>Amount paid</span><span>{formatFeeMinor(confirmedFee.grossMinor)}</span></div>
+              <p className="text-xs text-gray-500 dark:text-zinc-400">The processing fee is separate from the order total. Refund eligibility and any deductions are shown in the applicable order refund process.</p>
+            </>}
           </div>
           {summary.shippingName && (
             <p className="pt-1 text-xs text-gray-400 dark:text-zinc-500">
