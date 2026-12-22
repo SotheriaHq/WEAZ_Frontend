@@ -1,3 +1,4 @@
+import { shopperReturnPolicyCopy } from '@/utils/storeReturnTerms';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useOptionalReturnTo } from '@/hooks/useReturnTo';
@@ -1158,7 +1159,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                 </div>
                 <div className="flex items-center gap-2">
                   <ShieldCheck size={16} />
-                  <span>Returns follow brand policy at checkout.</span>
+                  <div className="space-y-1">{shopperReturnPolicyCopy(product.returnPolicy, product.returnsEligible).map((line) => <p key={line}>{line}</p>)}</div>
                 </div>
               </div>
             </details>

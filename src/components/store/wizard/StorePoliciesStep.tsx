@@ -467,6 +467,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                           placeholder="Select refund method"
                           {...SELECT_WRAP_PROPS}
                         />
+                        <p className="text-xs text-[color:var(--text-secondary)]">Approved payment refunds currently use the original payment method. Store credit and exchanges are not automated.</p>
                       </div>
                     </>
                   ) : (
@@ -509,6 +510,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                       placeholder="Select cancellation window"
                       {...SELECT_WRAP_PROPS}
                     />
+                    <p className="text-xs text-[color:var(--text-secondary)]">Buyer self-cancellation is not currently available for ready-to-wear orders. Contact support for cancellation assistance.</p>
                   </div>
 
                   <label className="flex items-start gap-3 p-3 rounded-lg bg-[color:var(--surface-secondary)] dark:bg-black/20 border border-[color:var(--border-default)] dark:border-white/5 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
