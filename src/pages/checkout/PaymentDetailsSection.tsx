@@ -35,6 +35,7 @@ interface PaymentDetailsSectionProps {
   cardValidationLoading?: boolean;
   onStartNewCardCheckout?: () => Promise<void> | void;
   startingNewCardCheckout?: boolean;
+  providerFeeAcknowledgement?: React.ReactNode;
   paymentLegalAcceptances?: LegalAcceptancePayload[];
   compact?: boolean;
 }
@@ -70,6 +71,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
   cardValidationLoading = false,
   onStartNewCardCheckout,
   startingNewCardCheckout = false,
+  providerFeeAcknowledgement,
   paymentLegalAcceptances = [],
   compact = false,
 }) => {
@@ -417,17 +419,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                   expiry, CVV, PIN, or OTP only inside the secure payment window that opens next.
                 </div>
 
-                <Button
-                  type="button"
-                  onClick={() => {
-                    void onStartNewCardCheckout?.();
-                  }}
-                  loading={startingNewCardCheckout}
-                  disabled={!onStartNewCardCheckout || startingNewCardCheckout}
-                  className="w-full rounded-2xl px-5 shadow-[0_16px_36px_rgba(217,70,239,0.24)]"
-                >
-                  {startingNewCardCheckout ? 'Preparing payment...' : 'Add new card securely'}
-                </Button>
+
               </div>
             ) : null}
 
@@ -479,6 +471,20 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
           ) : null}
         </span>
       </label>
+      {providerFeeAcknowledgement}
+      {paymentData.channel === 'CARD' && !paymentData.useSavedCard && !customCardEntryEnabled ? (
+        <Button
+                  type="button"
+                  onClick={() => {
+                    void onStartNewCardCheckout?.();
+                  }}
+                  loading={startingNewCardCheckout}
+                  disabled={!onStartNewCardCheckout || startingNewCardCheckout}
+                  className="w-full rounded-2xl px-5 shadow-[0_16px_36px_rgba(217,70,239,0.24)]"
+                >
+                  {startingNewCardCheckout ? 'Preparing payment...' : 'Add new card securely'}
+                </Button>
+      ) : null}
     </div>
   );
 };
