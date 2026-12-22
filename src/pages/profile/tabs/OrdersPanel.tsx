@@ -1,3 +1,4 @@
+import { buyerCustomLifecycle } from '@/components/custom-orders/buyerCustomLifecycle';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -1163,6 +1164,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const effectiveStage = getBuyerFacingProgressStage(
     order?.currentProgressStage ?? previewOrder?.currentProgressStage,
   );
+  const lifecycle = buyerCustomLifecycle(order?.status ?? previewOrder?.status, order?.paymentStatus ?? previewOrder?.paymentStatus, order?.queue?.lane ?? previewOrder?.queue?.lane);
   const timelineStageIndex = Math.max(
     BUYER_STAGE_FLOW.findIndex((step) => step.value === effectiveStage),
     0,
@@ -1217,12 +1219,12 @@ export const BuyerCustomOrderDetailView: React.FC<{
     : paymentStatusValue === 'FAILED'
       ? 'Payment failed'
       : 'Awaiting payment';
-  const headline = order?.queue?.canResubmit ? 'Order cancelled' : order?.queue?.lane === 'PENDING' ? 'Waiting in the brand queue' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next for production' : paymentPending ? paymentStatusLabel : getBuyerCustomHeadline(effectiveStage);
-  const description = order?.queue?.canResubmit ? 'This order was cancelled. Follow its refund status below; resubmitting requires a separate payment and current quote.' : order?.queue?.lane === 'PENDING' || order?.queue?.lane === 'UP_NEXT' ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
+  const headline = lifecycle?.label ?? (order?.queue?.canResubmit ? 'Order cancelled' : order?.queue?.lane === 'PENDING' ? 'Waiting in the brand queue' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next for production' : paymentPending ? paymentStatusLabel : getBuyerCustomHeadline(effectiveStage));
+  const description = lifecycle?.description ?? (order?.queue?.canResubmit ? 'This order was cancelled. Follow its refund status below; resubmitting requires a separate payment and current quote.' : order?.queue?.lane === 'PENDING' || order?.queue?.lane === 'UP_NEXT' ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
     ? paymentStatusValue === 'FAILED'
       ? 'Your payment did not complete. Please retry to place this custom order.'
       : 'Complete payment to place this custom order and notify the brand.'
-    : getBuyerCustomDescription(effectiveStage);
+    : getBuyerCustomDescription(effectiveStage));
 
   if (loading && previewOrder) {
     return (
@@ -1250,8 +1252,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
                 stage={previewOrder.currentProgressStage}
                 brandName={previewOrder.brand?.name}
                 compact
-                statusLabel={order?.queue?.canResubmit ? 'Cancelled' : order?.queue?.lane === 'PENDING' ? 'Pending' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next' : paymentPending ? paymentStatusLabel : null}
-                progressIndex={paymentPending ? -1 : null}
+                statusLabel={lifecycle?.label ?? (order?.queue?.canResubmit ? 'Cancelled' : order?.queue?.lane === 'PENDING' ? 'Pending' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next' : paymentPending ? paymentStatusLabel : null)}
+                progressIndex={lifecycle ? lifecycle.productionComplete ? BUYER_STAGE_FLOW.length - 1 : -1 : paymentPending ? -1 : null}
               />
               <div>
                 <div className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
@@ -1397,8 +1399,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
             <BuyerCustomStageFiller
               stage={effectiveStage}
               brandName={brandName}
-              statusLabel={order?.queue?.canResubmit ? 'Cancelled' : order?.queue?.lane === 'PENDING' ? 'Pending' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next' : paymentPending ? paymentStatusLabel : null}
-              progressIndex={paymentPending ? -1 : null}
+              statusLabel={lifecycle?.label ?? (order?.queue?.canResubmit ? 'Cancelled' : order?.queue?.lane === 'PENDING' ? 'Pending' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next' : paymentPending ? paymentStatusLabel : null)}
+              progressIndex={lifecycle ? lifecycle.productionComplete ? BUYER_STAGE_FLOW.length - 1 : -1 : paymentPending ? -1 : null}
             />
             {/* The code, the title and the total share a row on a phone
                 instead of taking three. The total is the one number a buyer
@@ -1666,16 +1668,16 @@ export const BuyerCustomOrderDetailView: React.FC<{
       </div>
 
       <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white">Timeline</h3>
+        <h3 className="text-lg font-bold text-gray-900 dark:text-white">Production timeline</h3>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Filled tabs show completed work, while the highlighted tab is the current phase.
+          Filled tabs show completed production work. Delivery and order completion are shown above.
         </p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
           {BUYER_STAGE_FLOW.map((step, index) => {
             const tone = BUYER_TIMELINE_TAB_TONES[index % BUYER_TIMELINE_TAB_TONES.length];
-            const isComplete = index < timelineStageIndex;
-            const isCurrent = index === timelineStageIndex;
-            const stateLabel = isCurrent ? 'Current' : isComplete ? 'Completed' : 'Upcoming';
+            const isComplete = lifecycle?.productionComplete || index < timelineStageIndex;
+            const isCurrent = !lifecycle && index === timelineStageIndex;
+            const stateLabel = isCurrent ? 'Current' : isComplete ? 'Completed' : lifecycle ? 'Not active' : 'Upcoming';
             const badgeEmoji = isCurrent ? '🟡' : isComplete ? '✅' : '⚪';
 
             return (
@@ -2350,10 +2352,14 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                         {shouldShowBuyerStatusBadge(order.status) ? (
                           <CustomOrderBadge value={order.status} />
                         ) : null}
-                        <CustomOrderBadge
-                          value={getBuyerFacingProgressStage(order.currentProgressStage)}
-                          type="stage"
-                        />
+                        {(() => {
+                          const current = buyerCustomLifecycle(order.status, order.paymentStatus, order.queue?.lane);
+                          return current ? (
+                            <span className="text-[11px] font-semibold text-[color:var(--wiez-text-primary)]">{current.label}</span>
+                          ) : (
+                            <CustomOrderBadge value={getBuyerFacingProgressStage(order.currentProgressStage)} type="stage" />
+                          );
+                        })()}
                         {summary?.hasUnread ? (
                           <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
                             {unreadCount > 0 ? `${unreadCount} unread` : 'New messages'}
