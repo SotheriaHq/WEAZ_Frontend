@@ -1,3 +1,4 @@
+import { BAG_IT_LABEL } from '@/constants/bagging';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
@@ -264,7 +265,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                       onClick={() => void handleSubmit()}
                       className="flex-1"
                     >
-                      Add to bag →
+                      {BAG_IT_LABEL} →
                     </Button>
                   </div>
                 </div>

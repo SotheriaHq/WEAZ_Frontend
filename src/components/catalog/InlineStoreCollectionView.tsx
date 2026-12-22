@@ -1,3 +1,4 @@
+import { BAG_ALL_LABEL } from '@/constants/bagging';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { ArrowLeft, ShoppingCart, Grid3X3, Images, Package, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -452,7 +453,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold transition-colors shadow-sm disabled:opacity-60"
               >
                 <ShoppingCart className="w-4 h-4" />
-                {addingAll ? 'Loading…' : 'Add All to Bag'}
+                {addingAll ? 'Loading…' : BAG_ALL_LABEL}
               </button>
             )}
           </div>
@@ -582,3 +583,4 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
 };
 
 export default InlineStoreCollectionView;
+

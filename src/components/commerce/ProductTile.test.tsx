@@ -1,6 +1,11 @@
+import selectorSource from '@/components/bagging/ProductBagSelectorModal.tsx?raw';
+import customOrderSource from '@/pages/custom-orders/CustomOrderComposerPage.tsx?raw';
+import collectionSource from '@/components/catalog/InlineStoreCollectionView.tsx?raw';
+import designCollectionSource from '@/components/collections/InlineCollectionViewer.tsx?raw';
+import previewSource from '@/components/collections/CollectionCartPreviewModal.tsx?raw';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
+import { BAG_ALL_LABEL, BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
 import { BagItButton, ProductTile, PRODUCT_TILE_MEDIA_ASPECT, PRODUCT_TILE_MEDIA_RATIO } from './ProductTile';
 import { resolveMarketSectionFormat, getMarketSectionEmoji, MARKET_RHYTHM } from '@/constants/marketSections';
 
@@ -94,5 +99,17 @@ describe('market section formats', () => {
 
   it('separates sections by at least three times the title-to-cards space', () => {
     expect(MARKET_RHYTHM.betweenSections).toBeGreaterThanOrEqual(MARKET_RHYTHM.headerToContent * 3);
+  });
+});
+
+describe('shared bag actions', () => {
+  it('keeps single, full collection and selected subset actions distinct', () => {
+    expect(BAG_IT_LABEL).toBe('Bag It');
+    expect(BAG_ALL_LABEL).toBe('Bag All');
+    expect(selectorSource).toContain('{BAG_IT_LABEL} →');
+    expect(customOrderSource).toContain('preview?.checkoutIntentId ? BAG_IT_LABEL');
+    expect(collectionSource).toContain("'Loading…' : BAG_ALL_LABEL");
+    expect(designCollectionSource).toContain("'Adding…' : BAG_ALL_LABEL");
+    expect(previewSource).toContain('selectedIds.size === 1 ? BAG_IT_LABEL : allSelected ? BAG_ALL_LABEL');
   });
 });

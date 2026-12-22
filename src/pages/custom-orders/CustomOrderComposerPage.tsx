@@ -1,3 +1,4 @@
+import { BAG_IT_LABEL } from '@/constants/bagging';
 import { useQuery } from '@tanstack/react-query';
 import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
 import { QueueBrandCounts } from '@/components/custom-orders/CustomOrderQueue';
@@ -1314,7 +1315,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
             <div className="mt-5 space-y-3">
               <button type="button" onClick={handlePreview} disabled={submitting} className="w-full rounded-full border border-black/10 px-4 py-3 text-sm font-semibold text-slate-800 disabled:opacity-60 dark:border-white/10 dark:text-white">{submitting ? 'Calculating preview...' : 'Lock price preview'}</button>
               <button type="button" onClick={handleCreateOrder} disabled={submitting || !preview || preview.quoteStatus === 'MANUAL_QUOTE_REQUIRED'} className="w-full rounded-full bg-emerald-500 px-4 py-3 text-sm font-semibold text-black disabled:opacity-60">
-                {submitting ? 'Adding to bag...' : preview?.checkoutIntentId ? 'Add custom order to bag' : 'Create custom order'}
+                {submitting ? 'Adding to bag...' : preview?.checkoutIntentId ? BAG_IT_LABEL : 'Create custom order'}
               </button>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {preview?.checkoutIntentId
