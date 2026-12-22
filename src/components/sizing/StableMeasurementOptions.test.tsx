@@ -5,7 +5,7 @@ import { StableMeasurementOptions } from './StableMeasurementOptions';
 
 const options = Array.from({ length: 15 }, (_, index) => ({ key: `K${index}`, label: index === 1 ? 'Shoulder to Floor with Heels' : `Point ${index}` }));
 
-function Fixture({ limit = 12, initial = [] }: { limit?: number; initial?: string[] }) {
+function Fixture({ initial = [] }: { initial?: string[] }) {
   const [selected, setSelected] = useState(initial);
   return <div style={{ width: 490 }}>
     <StableMeasurementOptions
@@ -14,14 +14,13 @@ function Fixture({ limit = 12, initial = [] }: { limit?: number; initial?: strin
       onToggle={(key) => setSelected((current) => current.includes(key)
         ? current.filter((value) => value !== key)
         : [...current, key])}
-      initialLimit={limit}
       emptyLabel="No points"
     />
   </div>;
 }
 
 describe('measurement selection slots', () => {
-  it('keeps chip identity, relative order, fixed mark, and expansion cutoff on selection and deselection', () => {
+  it('keeps chip identity, relative order, fixed mark, and inline scroll geometry on selection and deselection', () => {
     render(<Fixture />);
     const group = screen.getByRole('group', { name: 'Measurement points' });
     const before = within(group).getAllByRole('button');
@@ -32,7 +31,11 @@ describe('measurement selection slots', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('true');
     expect(chip.querySelector('[aria-hidden="true"]')).toBe(mark);
     expect(within(group).getAllByRole('button')).toEqual(before);
-    expect(within(group).getByRole('button', { name: 'Show all 15 points' })).toBe(before[12]);
+    expect(before).toHaveLength(15);
+    const region = within(group).getByRole('region', { name: 'Available measurements' });
+    expect(region.className).toContain('h-48');
+    expect(region.className).toContain('overflow-y-auto');
+    expect(region.className).toContain('overscroll-contain');
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('false');
     expect(within(group).getAllByRole('button')).toEqual(before);
@@ -46,7 +49,7 @@ describe('measurement selection slots', () => {
     const grid = shortPoint.parentElement;
     const buttons = within(group).getAllByRole('button');
     expect(longPoint.parentElement).toBe(grid);
-    expect(grid?.style.gridTemplateColumns).toBe('repeat(auto-fill, minmax(min(100%, 9rem), 1fr))');
+    expect(grid?.style.gridTemplateColumns).toBe('repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr))');
     expect(grid?.className).toContain('grid auto-rows-fr');
     const geometry = 'grid-cols-[minmax(0,1fr)_auto]';
     expect(shortPoint.className).toContain(geometry);
@@ -62,10 +65,39 @@ describe('measurement selection slots', () => {
   });
 
   it('keeps a previously selected point not currently in the registry in its slot', () => {
-    render(<Fixture initial={['OLD_POINT']} limit={20} />);
+    render(<Fixture initial={['OLD_POINT']} />);
     const old = screen.getByRole('button', { name: 'OLD POINT' });
     fireEvent.click(old);
     expect(old.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'OLD POINT' })).toBe(old);
   });
+  it('groups every point by body region and keeps selections through search and clear', () => {
+    const groupedOptions = [
+      { key: 'SHOULDER_WIDTH', label: 'Shoulder Width', category: 'UPPER_BODY' as const },
+      { key: 'OUTSEAM', label: 'Outseam (trouser Length)', category: 'LENGTH' as const },
+      ...Array.from({ length: 36 }, (_, index) => ({ key: `ARM_${index}`, label: `Arm point ${index}`, category: 'ARMS' as const })),
+    ];
+    function GroupedFixture() {
+      const [selected, setSelected] = useState<string[]>(['SHOULDER_WIDTH']);
+      return <StableMeasurementOptions options={groupedOptions} selectedKeys={selected} emptyLabel="No points"
+        onToggle={(key) => setSelected((current) => current.includes(key) ? current.filter((value) => value !== key) : [...current, key])} />;
+    }
+    render(<GroupedFixture />);
+    const region = screen.getByRole('region', { name: 'Available measurements' });
+    expect(within(region).getAllByRole('button')).toHaveLength(38);
+    expect(within(screen.getByRole('group', { name: 'Upper body' })).getByRole('button', { name: 'Shoulder Width' }).getAttribute('aria-pressed')).toBe('true');
+    const search = screen.getByRole('searchbox', { name: 'Search measurement points' });
+    fireEvent.change(search, { target: { value: 'trouser' } });
+    expect(within(region).getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Outseam (trouser Length)' }));
+    expect(screen.getByText('2 in use')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'not found' } });
+    expect(screen.getByText('No matching measurements.')).toBeTruthy();
+    expect(region.className).toContain('h-48');
+    fireEvent.change(search, { target: { value: '' } });
+    expect(within(region).getAllByRole('button')).toHaveLength(38);
+    expect(screen.getByRole('button', { name: 'Shoulder Width' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Outseam (trouser Length)' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
 });
