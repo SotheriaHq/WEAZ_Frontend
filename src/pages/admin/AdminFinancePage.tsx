@@ -367,11 +367,8 @@ const AdminFinancePage: React.FC = () => {
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid finance overview');
       markLoaded('overview');
       setOverview(data);
-    } catch (error: any) {
-      if (isLatest('overview', requestId)) {
-        markFailed('overview');
-        toast.error(error?.response?.data?.message || 'Unable to load finance overview');
-      }
+    } catch {
+      if (isLatest('overview', requestId)) markFailed('overview');
     } finally {
       if (isLatest('overview', requestId)) setOverviewLoading(false);
     }
@@ -393,11 +390,8 @@ const AdminFinancePage: React.FC = () => {
       if (!Array.isArray(data?.items)) throw new Error('Invalid payment attempts');
       markLoaded('payments');
       setPayments(Array.isArray(data.items) ? data.items : []);
-    } catch (error: any) {
-      if (isLatest('payments', requestId)) {
-        markFailed('payments');
-        toast.error(error?.response?.data?.message || 'Unable to load payment attempts');
-      }
+    } catch {
+      if (isLatest('payments', requestId)) markFailed('payments');
     } finally {
       if (isLatest('payments', requestId)) setPaymentsLoading(false);
     }
@@ -425,11 +419,8 @@ const AdminFinancePage: React.FC = () => {
       if (!Array.isArray(data?.items)) throw new Error('Invalid escrow holds');
       markLoaded('escrow');
       setEscrowHolds(Array.isArray(data.items) ? data.items : []);
-    } catch (error: any) {
-      if (isLatest('escrow', requestId)) {
-        markFailed('escrow');
-        toast.error(error?.response?.data?.message || 'Unable to load escrow holds');
-      }
+    } catch {
+      if (isLatest('escrow', requestId)) markFailed('escrow');
     } finally {
       if (isLatest('escrow', requestId)) setEscrowLoading(false);
     }
@@ -451,11 +442,8 @@ const AdminFinancePage: React.FC = () => {
       if (!Array.isArray(data?.items)) throw new Error('Invalid ledger transactions');
       markLoaded('transactions');
       setTransactions(Array.isArray(data.items) ? data.items : []);
-    } catch (error: any) {
-      if (isLatest('transactions', requestId)) {
-        markFailed('transactions');
-        toast.error(error?.response?.data?.message || 'Unable to load ledger transactions');
-      }
+    } catch {
+      if (isLatest('transactions', requestId)) markFailed('transactions');
     } finally {
       if (isLatest('transactions', requestId)) setTransactionsLoading(false);
     }
@@ -480,11 +468,8 @@ const AdminFinancePage: React.FC = () => {
       if (!Array.isArray(data)) throw new Error('Invalid commission rules');
       markLoaded('commission');
       setCommissionRules(Array.isArray(data) ? data : []);
-    } catch (error: any) {
-      if (isLatest('commission', requestId)) {
-        markFailed('commission');
-        toast.error(error?.response?.data?.message || 'Unable to load commission rules');
-      }
+    } catch {
+      if (isLatest('commission', requestId)) markFailed('commission');
     } finally {
       if (isLatest('commission', requestId)) setCommissionLoading(false);
     }
@@ -509,11 +494,8 @@ const AdminFinancePage: React.FC = () => {
       setReconciliationRuns(Array.isArray(runs) ? runs : []);
       setReconciliationItems(Array.isArray(itemsPage?.items) ? itemsPage.items : []);
       setReconciliationItemsCursor(itemsPage?.nextCursor ?? null);
-    } catch (error: any) {
-      if (isLatest('reconciliation', requestId)) {
-        markFailed('reconciliation');
-        toast.error(error?.response?.data?.message || 'Unable to load reconciliation queue');
-      }
+    } catch {
+      if (isLatest('reconciliation', requestId)) markFailed('reconciliation');
     } finally {
       if (isLatest('reconciliation', requestId)) setReconciliationLoading(false);
     }
@@ -532,11 +514,8 @@ const AdminFinancePage: React.FC = () => {
       if (!Array.isArray(data)) throw new Error('Invalid financial documents');
       markLoaded('documents');
       setDocuments(Array.isArray(data) ? data : []);
-    } catch (error: any) {
-      if (isLatest('documents', requestId)) {
-        markFailed('documents');
-        toast.error(error?.response?.data?.message || 'Unable to load financial documents');
-      }
+    } catch {
+      if (isLatest('documents', requestId)) markFailed('documents');
     } finally {
       if (isLatest('documents', requestId)) setDocumentsLoading(false);
     }
@@ -2162,8 +2141,7 @@ const FinanceLoadNotice: React.FC<{
   label: string;
 }> = ({ availability, loading, retry, label }) => {
   const lastLoaded = availability?.lastLoadedAt;
-  if (loading && lastLoaded == null) return null;
-  if (!loading && !availability?.failed) return null;
+  if (!availability?.failed) return null;
   return (
     <div role={availability?.failed && !loading ? 'alert' : 'status'} className="my-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700 dark:border-white/10 dark:text-slate-200">
       {loading ? 'Refreshing data…' : `Unable to load ${label}. `}
