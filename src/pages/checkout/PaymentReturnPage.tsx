@@ -394,10 +394,9 @@ const PaymentReturnPage: React.FC = () => {
     resolvedStatus === 'FAILED' ||
     resolvedStatus === 'CANCELLED' ||
     resolvedStatus === 'EXPIRED';
-  const resolvedFailureReason =
-    verifyResult?.failureMessage ||
-    verifyResult?.gatewayResponse ||
-    (isFailureStatus ? 'Payment was not completed successfully.' : null);
+  const resolvedFailureReason = isFailureStatus
+    ? verifyResult?.failureMessage || verifyResult?.gatewayResponse || 'Payment was not completed successfully.'
+    : null;
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-16 text-center">
@@ -439,7 +438,7 @@ const PaymentReturnPage: React.FC = () => {
             Failure reason: {resolvedFailureReason}
           </p>
         )}
-        {verifyResult?.gatewayResponse && verifyResult.gatewayResponse !== resolvedFailureReason && (
+        {isFailureStatus && verifyResult?.gatewayResponse && verifyResult.gatewayResponse !== resolvedFailureReason && (
           <p className="text-xs text-rose-500 dark:text-rose-300/90">
             Gateway response: {verifyResult.gatewayResponse}
           </p>
