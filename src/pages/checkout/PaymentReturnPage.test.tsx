@@ -365,6 +365,36 @@ describe('captured payment recovery', () => {
     mockFns.verifyWithStatus.mockResolvedValue({ reference, status: 'EXPIRED' });
   });
 
+  it('checks recovery from the genuine status-only Payment History entry without reverifying or acting on the payment', async () => {
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce({
+      reference, gateway: 'PAYSTACK', subjectType: 'UNIFIED_CHECKOUT',
+      state: 'REVIEW', status: 'PROCESSING', amount: 97500, currency: 'NGN', orderCount: 0, updatedAt: '2026-12-22',
+    });
+    mockFns.getCapturedPaymentRecoveryQuote.mockResolvedValueOnce(quote);
+    renderPage(route + '&statusOnly=1');
+    expect(await screen.findByRole('heading', { name: 'Payment under review' })).toBeInTheDocument();
+    expect(mockFns.getCapturedPaymentRecoveryQuote).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Check recovery options' }));
+    expect(await screen.findByText('Dispatch in five days')).toBeInTheDocument();
+    expect(mockFns.getCapturedPaymentRecoveryQuote).toHaveBeenCalledWith(reference, expect.any(AbortSignal));
+    expect(mockFns.getAttempt).not.toHaveBeenCalled();
+    expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
+    expect(mockFns.submitCapturedPaymentRecovery).not.toHaveBeenCalled();
+  });
+
+  it('does not offer recovery from a custom order or a payment with an existing order', async () => {
+    const review = { reference, gateway: 'PAYSTACK', state: 'REVIEW', status: 'PROCESSING', amount: 97500, currency: 'NGN', updatedAt: '2026-12-22' };
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce({ ...review, subjectType: 'CUSTOM_ORDER', orderCount: 0 });
+    const view = renderPage(route + '&statusOnly=1');
+    expect(await screen.findByRole('heading', { name: 'Payment under review' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check recovery options' })).not.toBeInTheDocument();
+    view.unmount();
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce({ ...review, subjectType: 'UNIFIED_CHECKOUT', orderCount: 1 });
+    renderPage(route + '&statusOnly=1');
+    expect(await screen.findByRole('heading', { name: 'Payment under review' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check recovery options' })).not.toBeInTheDocument();
+  });
+
   it('shows the quote and uses the original payment only after explicit confirmation', async () => {
     mockFns.getCapturedPaymentRecoveryQuote.mockResolvedValueOnce(quote);
     mockFns.submitCapturedPaymentRecovery.mockResolvedValueOnce({ reference, status: 'PAID' });
