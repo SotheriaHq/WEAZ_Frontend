@@ -831,8 +831,10 @@ export const BuyerCustomOrderDetailView: React.FC<{
     label: string;
     tone: 'primary' | 'danger' | 'muted' | 'success';
   } => {
-    const schedule = order?.schedule;
-    if (!schedule) return { label: 'Not scheduled', tone: 'muted' };
+    const phase = order?.schedule;
+    const schedule = phase?.deliveryCountdown ??
+      (phase?.state === 'DELIVERED' || phase?.state === 'CLOSED' ? phase : null);
+    if (!schedule) return { label: order?.promisedDeliveryAt ? 'Countdown unavailable' : 'Not scheduled', tone: 'muted' };
 
     switch (schedule.state) {
       case 'OVERDUE': {
@@ -859,7 +861,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       default:
         return { label: 'Not scheduled', tone: 'muted' };
     }
-  }, [order?.schedule]);
+  }, [order?.promisedDeliveryAt, order?.schedule]);
 
   const openDelayDispute = useMemo(
     () =>
