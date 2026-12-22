@@ -1250,6 +1250,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         );
         return;
       }
+      if (paymentMethod === 'PAYSTACK' && serverQuote.paystackCustomerFeePolicyActive && (usesSavedCard || hasCollectedPaystackCardDraft(paymentSubmissionData as PaystackPaymentData))) {
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Choose secure hosted checkout to confirm the final processing fee before payment.');
+        toast.error('Choose secure hosted checkout to confirm the final processing fee before payment.');
+        return;
+      }
       if (paymentMethod === 'PAYSTACK' && !acceptedProviderFee) {
         setCheckoutProgressStage('FAILED');
         setCheckoutProgressMessage('Confirm the payment processing fee before continuing.');
@@ -1724,6 +1730,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               ) : null}
 
               {paymentMethod === 'PAYSTACK' && <>
+                {serverQuote?.paystackCustomerFeePolicyActive && activePaymentData?.useSavedCard && <p className="text-sm text-amber-700 dark:text-amber-300">Choose a new card or hosted bank transfer to review the final fee before payment.</p>}
                 <div className="lg:hidden"><PaystackFeeDisclosure quote={serverQuote} /></div>
                 <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
                   <input type="checkbox" checked={acceptedProviderFee} disabled={!feeQuoteKey} onChange={(event) => setAcceptedFeeQuoteKey(event.target.checked ? feeQuoteKey : null)} />
