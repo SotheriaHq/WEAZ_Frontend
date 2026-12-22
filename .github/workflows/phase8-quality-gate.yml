@@ -135,6 +135,9 @@ jobs:
       - name: Studio collection editorial media
         run: npx vitest run src/components/studio/store/StudioCollectionMedia.test.tsx
 
+      - name: Public brand contact rules
+        run: npx vitest run src/utils/publicBrandContact.test.ts
+
       - name: Store collection publication status
         run: npx vitest run src/utils/storeCollectionPublication.test.ts src/utils/isPublishedCatalogProduct.test.ts
 
