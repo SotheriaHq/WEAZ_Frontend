@@ -30,8 +30,12 @@ const detail = {
   ],
 };
 
-function show(isClaimOwner: boolean, canRefund: boolean) {
-  fixture.read.mockResolvedValue({ ...detail, viewerCapabilities: { isClaimOwner, canRefund } });
+function show(isClaimOwner: boolean, canRefund: boolean, pendingHandover = false) {
+  fixture.read.mockResolvedValue({
+    ...detail,
+    viewerCapabilities: { isClaimOwner, canRefund },
+    ...(pendingHandover ? { handover: { pending: true, reason: 'Named transfer for financial review' } } : {}),
+  });
   return render(<DisputeQueueDetailDrawer disputeId="fixture-dispute" onClose={vi.fn()} onChanged={vi.fn()} />);
 }
 
@@ -64,4 +68,15 @@ describe('Dispute drawer refund authority', () => {
     expect(screen.getByRole('button', { name: 'Apply outcome' })).toBeEnabled();
     expect(fixture.propose).not.toHaveBeenCalled();
   });
+  it('does not offer a current claimant approval of their own handover', async () => {
+    show(true, false, true);
+    expect(await screen.findByText('A different SuperAdmin must decide your handover request.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Approve handover' })).not.toBeInTheDocument();
+  });
+
+  it('preserves the decision controls for a different authorized SuperAdmin', async () => {
+    show(false, false, true);
+    expect(await screen.findByRole('button', { name: 'Approve handover' })).toBeEnabled();
+  });
+
 });

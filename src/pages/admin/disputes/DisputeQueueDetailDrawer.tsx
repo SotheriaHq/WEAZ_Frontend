@@ -140,7 +140,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   const selectedOutcomeAllowed = Boolean(selectedOption && !selectedOption.blockedReason && (!selectedOption.movesMoney || canRefund));
   const canClaim = hasPermission('DISPUTES_CLAIM') && !detail?.claimedByAdminId;
   const canResolve = hasPermission('DISPUTES_RESOLVE') && isMine;
-  const canApproveHandover = hasPermission('DISPUTES_HANDOVER_APPROVE');
+  const canApproveHandover = detail?.viewerCapabilities?.isClaimOwner === false && hasPermission('DISPUTES_HANDOVER_APPROVE');
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
@@ -273,6 +273,9 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                     <p className="mt-1 text-amber-900/90 dark:text-amber-200/90">
                       “{detail.handover.reason}”
                     </p>
+                  ) : null}
+                  {isMine ? (
+                    <p className="mt-2">A different SuperAdmin must decide your handover request.</p>
                   ) : null}
                   {canApproveHandover ? (
                     <div className="mt-3 flex flex-wrap gap-2">
