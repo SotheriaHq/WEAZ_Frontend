@@ -1,4 +1,3 @@
-import React from 'react';
 import { normalizeNotification } from '@/utils/notificationAdapter';
 import { determineNotificationRoute, hasNavigableTarget, resolveNotificationClickRoute } from '@/utils/notificationRouting';
 import { NotificationRegistry } from '@/types/notificationTypes';
