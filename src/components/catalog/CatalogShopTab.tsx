@@ -27,6 +27,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSavedBatchStatusQuery } from '@/query/queries';
 import { queryKeys } from '@/query/queryKeys';
 import useCachedResource from '@/hooks/useCachedResource';
+import { isPublishedCatalogProduct, isPublishedCatalogCollection } from '@/utils/isPublishedCatalogProduct';
 
 interface ProductsResponse {
   items: StoreProduct[];
@@ -149,6 +150,7 @@ export default function CatalogShopTab({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const catalogAudience = isOwner ? 'owner' : 'public';
   const initialProductsPage = useMemo(() => {
     const cachedPages = queryClient.getQueriesData<CatalogProductsPage>({
       queryKey: ['catalog-shop', 'products', brandId],
@@ -160,7 +162,8 @@ export default function CatalogShopTab({
         params?.page === 1 &&
         params?.limit === 20 &&
         params?.sortBy === 'newest' &&
-        params?.status === 'PUBLISHED' &&
+        params?.publicationStatus === 'PUBLISHED' &&
+        params?.audience === catalogAudience &&
         !params?.cursor &&
         !params?.q &&
         !params?.minPrice &&
@@ -169,9 +172,9 @@ export default function CatalogShopTab({
         !params?.category
       );
     })?.[1];
-  }, [brandId, queryClient]);
+  }, [brandId, catalogAudience, queryClient]);
   const [products, setProducts] = useState<StoreProduct[]>(
-    () => initialProductsPage?.items ?? [],
+    () => (initialProductsPage?.items ?? []).filter((product) => isPublishedCatalogProduct(product)),
   );
   const [total, setTotal] = useState(() => initialProductsPage?.total ?? 0);
   const [page, setPage] = useState(1);
@@ -220,7 +223,7 @@ export default function CatalogShopTab({
   const [, startTransition] = useTransition();
   const { data: collections = [], loading: collectionsLoading } =
     useCachedResource<CollectionDto[]>({
-      queryKey: ['catalog-shop', 'collections', brandId, 'public', 'store'],
+      queryKey: ['catalog-shop', 'collections', brandId, 'public', 'store', catalogAudience],
       enabled: Boolean(brandId),
       queryFn: async () => {
         try {
@@ -266,7 +269,7 @@ export default function CatalogShopTab({
 
   useEffect(() => {
     if (!requestedProductId || selectedProduct || loading) return;
-    const match = products.find((product) => product.id === requestedProductId);
+    const match = products.find((product) => product.id === requestedProductId && isPublishedCatalogProduct(product));
     if (!match) {
       navigate(`/products/${encodeURIComponent(requestedProductId)}`, { replace: true });
       return;
@@ -331,7 +334,8 @@ export default function CatalogShopTab({
   const applyProductsPage = useCallback(
     (payload: CatalogProductsPage, opts: { resetPage: boolean; currentPage: number }) => {
       setProducts((prev) =>
-        opts.resetPage || opts.currentPage === 1 ? payload.items : [...prev, ...payload.items],
+        (opts.resetPage || opts.currentPage === 1 ? payload.items : [...prev, ...payload.items])
+          .filter((product) => isPublishedCatalogProduct(product)),
       );
       setTotal(payload.total);
       setHasMore(payload.hasNextPage);
@@ -355,7 +359,8 @@ export default function CatalogShopTab({
         page: currentPage,
         limit: 20,
         sortBy,
-        status: 'PUBLISHED',
+        publicationStatus: 'PUBLISHED',
+        audience: catalogAudience,
         cursor: cursor ?? null,
         q: debouncedSearch || null,
         minPrice: normalizedMinPrice ?? null,
@@ -390,7 +395,7 @@ export default function CatalogShopTab({
               page: currentPage,
               limit: 20,
               sortBy,
-              status: 'PUBLISHED',
+              publicationStatus: 'PUBLISHED',
             };
             if (cursor) params.cursor = cursor;
             if (debouncedSearch) params.q = debouncedSearch;
@@ -404,7 +409,7 @@ export default function CatalogShopTab({
               { params, signal },
             );
             const payload = unwrapApiResponse<Partial<ProductsResponse>>(response.data);
-            const items = Array.isArray(payload?.items) ? payload.items : [];
+            const items = Array.isArray(payload?.items) ? payload.items.filter((product) => isPublishedCatalogProduct(product)) : [];
             const responseNextCursor = payload?.nextCursor;
             return {
               items,
@@ -438,6 +443,7 @@ export default function CatalogShopTab({
     [
       applyProductsPage,
       brandId,
+      catalogAudience,
       debouncedSearch,
       isStoreOpen,
       nextCursor,
@@ -506,7 +512,7 @@ export default function CatalogShopTab({
   }, [products]);
 
   const filteredProducts = useMemo(() => {
-    let result = products;
+    let result = products.filter((product) => isPublishedCatalogProduct(product));
     if (selectedColors.length > 0) {
       result = result.filter((p) =>
         Array.isArray(p.colors) && p.colors.some((c) => selectedColors.includes(c))
@@ -536,10 +542,7 @@ export default function CatalogShopTab({
   const visibleCollections = useMemo(() => {
     return collections.filter((c) => {
       if (isSystemStoreCollection(c)) return false;
-      if (c.deletedAt) return false;
-      if (c.isAvailableInStore !== true) return false;
-      const status = String(c.status || '').toUpperCase();
-      if (status.length > 0 && status !== 'PUBLISHED') return false;
+      if (!isPublishedCatalogCollection(c)) return false;
       const itemCount = Number(c.itemCount ?? c.postsCount ?? 0);
       return Number.isFinite(itemCount) && itemCount > 0;
     });
