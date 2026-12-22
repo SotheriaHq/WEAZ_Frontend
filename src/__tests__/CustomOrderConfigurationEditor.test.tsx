@@ -1,3 +1,4 @@
+import designSource from '@/pages/catalog/CreateDesign.tsx?raw';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
@@ -279,6 +280,57 @@ describe('CustomOrderConfigurationEditor', () => {
     expect(screen.queryByText(issue)).not.toBeInTheDocument();
     expect(screen.getByText('Estimated total from acceptance: 5 days.')).toBeVisible();
     expect(onCompletenessChange.mock.lastCall?.[0]).not.toContain(issue);
+  });
+
+  it('uses the completeness callback to gate the Design publishing UI and confirm action', () => {
+    expect(designSource).toMatch(/const isValid = isDesignMetadataValid &&\s*!priceRangeError.summary &&\s*customOrderIssues !== null &&\s*customOrderIssues.length === 0;/);
+    expect(designSource).toContain('onCompletenessChange={handleCustomOrderCompletenessChange}');
+    expect(designSource).toContain('disabled={!isValid || isSubmitting}');
+    expect(designSource).toContain('if (isSubmitting || !isValid) return;');
+    expect(designSource).not.toContain('defaultBaseCharge={minPrice}');
+    expect(designSource).not.toContain('ready for immediate publishing');
+  });
+
+  it('reports Design readiness from the full submission validator without product-price autofill', async () => {
+    const user = userEvent.setup();
+    const onCompletenessChange = vi.fn();
+    const editorRef = createRef<CustomOrderConfigurationEditorHandle>();
+    render(
+      <CustomOrderConfigurationEditor
+        ref={editorRef}
+        sourceType="DESIGN"
+        sourceId="design-1"
+        measurementKeys={[]}
+        defaultBaseCharge={135000}
+        maxProductionLeadDays={7}
+        onCompletenessChange={onCompletenessChange}
+      />,
+    );
+    const base = await screen.findByRole('textbox', { name: /base charge/i });
+    expect(base).toHaveValue('');
+    expect(onCompletenessChange.mock.lastCall?.[0]).not.toHaveLength(0);
+    await user.type(base, '95000');
+    await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '8800');
+    await enterTiming(user);
+    expect(onCompletenessChange.mock.lastCall?.[0]).not.toHaveLength(0);
+    await addMeasurementKey(user, 'BUST', 1);
+    await waitFor(() => expect(onCompletenessChange).toHaveBeenLastCalledWith([]));
+    expect(screen.queryByText(/differs from the product price/i)).not.toBeInTheDocument();
+    const maximum = screen.getByRole('textbox', { name: /max delivery/i });
+    await user.clear(maximum);
+    await user.type(maximum, '1');
+    expect(onCompletenessChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      'Minimum delivery days cannot exceed maximum delivery days.',
+    ]));
+    await user.clear(maximum);
+    await user.type(maximum, '5');
+    await waitFor(() => expect(onCompletenessChange).toHaveBeenLastCalledWith([]));
+    act(() => expect(editorRef.current!.buildConfigurationDraft()).toMatchObject({
+      baseProductionCharge: '95000',
+      deliveryMinDays: 2,
+      deliveryMaxDays: 5,
+    }));
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('keeps timing numbers from a saved draft configuration', async () => {
