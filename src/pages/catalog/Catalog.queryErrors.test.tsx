@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Catalog from './Catalog';
 
 const mock = vi.hoisted(() => ({
@@ -63,12 +63,22 @@ vi.mock('@/pages/placeholders/ComingSoon', () => ({
 
 describe('signed-in Catalog initial list failures', () => {
   beforeEach(() => {
+    vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+      matches: false,
+      media,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
     mock.user.type = 'BRAND';
     mock.drafts.error = null;
     mock.drafts.data = undefined;
     mock.deleted.error = null;
     mock.deleted.data = undefined;
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it.each([['Drafts', 'drafts'], ['Deleted', 'deleted']] as const)(
     'keeps the %s view mounted on initial error and recovers after successful data',
