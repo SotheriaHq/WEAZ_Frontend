@@ -26,7 +26,7 @@ interface SubscriptionCapture {
   nextAttemptAt: string | null;
 }
 
-export default function SubscriptionCompensations() {
+export default function SubscriptionCompensations({ compact = false }: { compact?: boolean } = {}) {
   const [cursor, setCursor] = useState<string | undefined>();
   const [providerIds, setProviderIds] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -52,8 +52,8 @@ export default function SubscriptionCompensations() {
   }
   if (!canRead) return null;
   return <section className="queue-section text-slate-900 dark:text-white">
-    {ConfirmDialog}<h2 className="font-bold">🧾 Subscription capture compensation</h2>
-    <p className="text-sm">Captured payments that could not grant the purchased subscription remain tracked refund obligations. An unknown provider result requires reconciliation before another financial action. A processing status does not confirm bank receipt.</p>
+    {ConfirmDialog}<h2 className="font-bold">{compact ? 'Subscription refunds' : '🧾 Subscription capture compensation'}{compact && query.isSuccess && query.data.captures.length > 0 ? <span className="ml-2 text-xs font-medium text-slate-600 dark:text-slate-300">{query.data.captures.length} shown</span> : null}</h2>
+    {compact ? <details className="text-sm"><summary className="cursor-pointer font-semibold">Reconciliation guidance</summary><p className="mt-2">Processing does not confirm bank receipt. Verify unknown provider results before taking another financial action.</p></details> : <p className="text-sm">Captured payments that could not grant the purchased subscription remain tracked refund obligations. An unknown provider result requires reconciliation before another financial action. A processing status does not confirm bank receipt.</p>}
     {query.isPending ? <p role="status">Loading subscription refund obligations…</p> : query.isError ? <p role="alert">Unable to load subscription compensation. <button className="queue-button" onClick={() => void query.refetch()}>Retry</button></p> : query.data.captures.length === 0 ? <p className="text-sm">No subscription captures require compensation.</p> : query.data.captures.map((capture) => <article key={capture.id} className="space-y-3 border-b border-slate-200 py-4 last:border-0 dark:border-slate-800">
       <h3 className="break-words font-semibold">{capture.brandName} · {capture.status}</h3><p className="font-semibold tabular-nums">{new Intl.NumberFormat('en-NG', { style: 'currency', currency: capture.currency || 'NGN' }).format(capture.amountNgn)}</p>
       <dl className="space-y-1 break-words text-xs"><div>Capture: {capture.reference}</div><div>Invoice: {capture.invoiceReference}</div><div>Reason: {capture.reason || 'Subscription could not be fulfilled'}</div>{capture.lastError ? <div>Attention: {capture.lastError}</div> : null}{capture.refundedAt ? <div>Provider refund confirmed: {new Date(capture.refundedAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' })} WAT</div> : null}</dl>
