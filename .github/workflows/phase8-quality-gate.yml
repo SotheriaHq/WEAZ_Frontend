@@ -95,7 +95,7 @@ jobs:
         run: npx vitest run src/features/market-v2/marketV2.test.ts src/features/market-v2/marketPhase1.test.tsx src/__tests__/marketComposedPageLayout.test.tsx src/__tests__/marketSectionComposedPage.test.tsx src/__tests__/searchSuggestions.test.ts src/components/search/SearchProductRefine.test.tsx src/components/navigation/islandBottomNav.test.ts src/components/ui/__tests__/liquidGlassOptics.test.ts
 
       - name: Stable measurement selection slots
-        run: npx vitest run src/components/sizing/StableMeasurementOptions.test.tsx src/__tests__/CustomOrderConfigurationEditor.test.tsx
+        run: npx vitest run src/components/sizing/StableMeasurementOptions.test.tsx src/__tests__/CustomOrderConfigurationEditor.test.tsx src/utils/storeCustomOrderCapabilities.test.ts
 
       - name: Contextual placement privacy and access controls
         run: npx vitest run src/components/market/composed/SponsoredCategoryPlacement.test.tsx src/api/SponsoredPlacementApi.test.ts src/pages/admin/AdminSponsoredPlacementsPage.test.tsx

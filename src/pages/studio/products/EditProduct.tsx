@@ -1,3 +1,4 @@
+import { readStoreCustomOrderCapabilities, storeCapabilityUnavailable, storeCustomOrdersOff } from '@/utils/storeCustomOrderCapabilities';
 import React, {
   useState,
   useEffect,
@@ -337,6 +338,8 @@ type ProductEditorSupportData = {
 type ProductEditorPolicyDefaults = {
   processingTime: string;
   customOrderLeadTime: string;
+  customOrdersAllowed: boolean | null;
+  rushAllowed: boolean | null;
 };
 
 const defaultFormState: FormState = {
@@ -482,7 +485,7 @@ const EditProduct: React.FC = () => {
     [user?.id],
   );
   const storePolicyDefaultsQueryKey = useMemo(
-    () => ['product-editor', 'store-policy-defaults', user?.id ?? 'anon'] as const,
+    () => ['product-editor', 'store-policy-capabilities', user?.id ?? 'anon'] as const,
     [user?.id],
   );
 
@@ -520,18 +523,23 @@ const EditProduct: React.FC = () => {
             processingTime: policies.processingTime || '',
             customOrderLeadTime:
               policies.shippingRules?.customOrderSettings?.leadTime || '',
+            ...readStoreCustomOrderCapabilities(policies.shippingRules),
           };
         } catch (error) {
           console.error("Failed to load store policy defaults", error);
           return {
             processingTime: '',
             customOrderLeadTime: '',
+            customOrdersAllowed: null, rushAllowed: null,
           };
         }
       },
-      staleTime: 5 * 60 * 1000,
+      staleTime: 0,
       gcTime: 30 * 60 * 1000,
     });
+  const storeCustomOrdersAllowed = storePolicyDefaults?.customOrdersAllowed ?? null;
+  const storeRushAllowed = storePolicyDefaults?.rushAllowed ?? null;
+  const customCapabilityMessage = storeCustomOrdersAllowed === false ? storeCustomOrdersOff : storeCapabilityUnavailable;
 
   const [form, setForm] = useState<FormState>(defaultFormState);
   const [includedFabricYards, setIncludedFabricYards] = useState("");
@@ -1820,8 +1828,13 @@ const EditProduct: React.FC = () => {
       const payloadCategoryId = form.taxonomyCategoryId || undefined;
       const finalStatus =
         normalizedForcedStatus ?? (effectiveDraft ? "DRAFT" : form.status);
+      if (form.customOrderEnabled && shouldValidatePublish && storeCustomOrdersAllowed !== true) {
+        toast.error(customCapabilityMessage);
+        goToStep(2);
+        return;
+      }
       const pendingCustomOrderDraft =
-        form.customOrderEnabled
+        form.customOrderEnabled && storeCustomOrdersAllowed === true
           ? customOrderEditorRef.current?.buildConfigurationDraft() ?? null
           : null;
       const draftMediaSlotEdit = effectiveDraft && productId === draftMediaSlotEditRef.current?.productId
@@ -1954,7 +1967,7 @@ const EditProduct: React.FC = () => {
         let createdProductId: string | null = null;
 
         if (isEditMode && productId) {
-          if (form.customOrderEnabled) {
+          if (form.customOrderEnabled && storeCustomOrdersAllowed === true) {
             let saved = false;
             try {
               saved =
@@ -2161,6 +2174,8 @@ const EditProduct: React.FC = () => {
     },
     [
       form,
+      storeCustomOrdersAllowed,
+      customCapabilityMessage,
       handleStockConflict,
       revealCustomOrderProblems,
       selectedFilterValueIds,
@@ -2196,12 +2211,17 @@ const EditProduct: React.FC = () => {
       toast.info("Wait for your images to finish preparing before saving.");
       return;
     }
+    if (form.customOrderEnabled && storeCustomOrdersAllowed !== true && !pendingSaveDraft) {
+      toast.error(customCapabilityMessage);
+      setShowPricePreview(false);
+      return;
+    }
     const pendingCustomOrderDraft =
-      form.customOrderEnabled
+      form.customOrderEnabled && storeCustomOrdersAllowed === true
         ? customOrderEditorRef.current?.buildConfigurationDraft() ?? null
         : null;
 
-    if (form.customOrderEnabled && !pendingCustomOrderDraft) {
+    if (form.customOrderEnabled && storeCustomOrdersAllowed === true && !pendingCustomOrderDraft) {
       setShowPricePreview(false);
       revealCustomOrderProblems();
       toast.dismiss();
@@ -2313,7 +2333,7 @@ const EditProduct: React.FC = () => {
         if (statusToPersist === "ACTIVE" && !isCollectionFlow) {
           await productApi.acknowledgeContentPolicy();
         }
-        if (form.customOrderEnabled) {
+        if (form.customOrderEnabled && storeCustomOrdersAllowed === true) {
           let saved = false;
           try {
             saved =
@@ -2389,6 +2409,8 @@ const EditProduct: React.FC = () => {
     }
   }, [
     form,
+      storeCustomOrdersAllowed,
+      customCapabilityMessage,
       handleStockConflict,
     revealCustomOrderProblems,
     selectedFilterValueIds,
@@ -3087,7 +3109,7 @@ const EditProduct: React.FC = () => {
       : wizardStep === 1
         ? step1Missing
         : step2Missing;
-  const hasCustomOrderIssues = !isDraftOnlySubmit && form.customOrderEnabled && customOrderIssues.length > 0;
+  const hasCustomOrderIssues = !isDraftOnlySubmit && form.customOrderEnabled && (storeCustomOrdersAllowed !== true || customOrderIssues.length > 0);
   const canAdvanceFromCurrentStep = currentStepMissing.length === 0 && !(wizardStep === 2 && hasCustomOrderIssues);
 
   const handleContinue = () => {
@@ -4306,8 +4328,10 @@ const EditProduct: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={form.customOrderEnabled}
+                      disabled={!form.customOrderEnabled && storeCustomOrdersAllowed !== true}
                       onChange={(e) => {
                         const nextValue = e.target.checked;
+                        if (nextValue && storeCustomOrdersAllowed !== true) return;
                         updateForm("customOrderEnabled", nextValue);
                         setShowCustomOrderForm(nextValue);
                       }}
@@ -4320,6 +4344,7 @@ const EditProduct: React.FC = () => {
                       <p className="mt-0.5 text-xs text-theme-secondary leading-relaxed">
                         Allow buyers to request this product with their own measurements. Custom order does not replace the required stocked size variants.
                       </p>
+                      {storeCustomOrdersAllowed !== true ? <p role="status" className="mt-1 text-xs text-theme-secondary">{customCapabilityMessage}{form.customOrderEnabled ? " Existing setup is retained until you turn it off." : ""}</p> : null}
                     </div>
                   </label>
 
@@ -4342,7 +4367,9 @@ const EditProduct: React.FC = () => {
                         defaultBaseCharge={form.price > 0 ? form.price : null}
                         defaultProductionLeadLabel={storeCustomOrderLeadTimeLabel}
                         maxProductionLeadDays={storeMaxProductionLeadDays}
-                        disabled={saving}
+                        storeCustomOrdersAllowed={storeCustomOrdersAllowed}
+                        storeRushAllowed={storeRushAllowed}
+                        disabled={saving || storeCustomOrdersAllowed !== true}
                         onCompletenessChange={setCustomOrderIssues}
                       />
                     </div>

@@ -596,4 +596,19 @@ describe('CustomOrderConfigurationEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit in Sizing' }));
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
+  it('disables new rush while preserving an existing saved rush choice and permitting opt-down', async () => {
+    const fixture = await createConfiguration();
+    getActiveForProduct.mockResolvedValue({ ...fixture, rushEnabled: true, rushFee: '500', rushProductionLeadDays: 1 });
+    const user = userEvent.setup();
+    render(<CustomOrderConfigurationEditor sourceType="PRODUCT" sourceId="product-1" measurementKeys={['bust', 'waist']} storeRushAllowed={false} />);
+    const rush = await screen.findByRole('checkbox', { name: 'Rush ordering enabled' }) as HTMLInputElement;
+    await waitFor(() => expect(rush.checked).toBe(true));
+    expect(rush.disabled).toBe(false);
+    expect(screen.getByText(/saved rush setup is retained/i)).toBeTruthy();
+    await user.click(rush);
+    expect(rush.checked).toBe(false);
+    expect(rush.disabled).toBe(true);
+    expect(updateConfiguration).not.toHaveBeenCalled();
+  });
+
 });
