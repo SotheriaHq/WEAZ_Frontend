@@ -35,6 +35,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   const [canReshare, setCanReshare] = useState(false);
   const [activeTab, setActiveTab] = useState<'share' | 'incoming' | 'granted'>('share');
 
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [revokeId, setRevokeId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<SearchItem[]>([]);
   const [suggestLoading, setSuggestLoading] = useState(false);
@@ -228,11 +229,20 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                           <p className="text-xs text-[color:var(--neu-text-muted)]">{entry.canReshare === true ? 'Can re-share' : 'View only'}</p>
                           {revokeId === id ? <div className="mt-2 space-y-1">
                             <p role="status" className="text-sm">Remove {recipient}’s grant?</p>
+                            {revokeError ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{revokeError}</p> : null}
                             <div className="flex flex-wrap gap-2">
-                              <button type="button" disabled={saving} className="min-h-9 font-semibold text-rose-700 dark:text-rose-300" onClick={async () => { await onRespond(id, 'REVOKE'); setRevokeId(null); }}>Confirm revoke</button>
+                              <button type="button" disabled={saving} className="min-h-9 font-semibold text-rose-700 dark:text-rose-300" onClick={async () => {
+                                setRevokeError(null);
+                                try {
+                                  await onRespond(id, 'REVOKE');
+                                  setRevokeId(null);
+                                } catch {
+                                  setRevokeError('We couldn’t confirm access was revoked. Please try again.');
+                                }
+                              }}>Confirm revoke</button>
                               <button type="button" disabled={saving} className="min-h-9" onClick={() => setRevokeId(null)}>Cancel</button>
                             </div>
-                          </div> : <button type="button" disabled={saving} className="min-h-9 text-sm font-semibold text-rose-700 dark:text-rose-300" aria-label={`Revoke access for ${recipient}`} onClick={() => setRevokeId(id)}>Revoke access</button>}
+                          </div> : <button type="button" disabled={saving} className="min-h-9 text-sm font-semibold text-rose-700 dark:text-rose-300" aria-label={`Revoke access for ${recipient}`} onClick={() => { setRevokeError(null); setRevokeId(id); }}>Revoke access</button>}
                         </li>;
                       })}
                     </ul>

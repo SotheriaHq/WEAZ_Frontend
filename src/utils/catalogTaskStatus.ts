@@ -56,3 +56,44 @@ export function filterCatalogServerItems<T extends { id: string }>(
     return !local || resolveCatalogTaskBucket(local) === bucket;
   });
 }
+
+type CatalogLocalIdentity = {
+  taskId?: string | null;
+  designId?: string | null;
+  legacyCollectionId?: string | null;
+  collectionId?: string | null;
+};
+
+type CatalogTrackedIdentity = CatalogLocalIdentity & { id: string };
+
+export function catalogTaskAliases(key: string, local: CatalogLocalIdentity, tracked?: CatalogTrackedIdentity): string[] {
+  return Array.from(new Set([
+    key, local.taskId, local.designId, local.legacyCollectionId, local.collectionId,
+    tracked?.id, tracked?.taskId, tracked?.designId, tracked?.legacyCollectionId, tracked?.collectionId,
+  ].filter((value): value is string => typeof value === 'string' && value.length > 0)));
+}
+
+export function filterCatalogTaskPlaceholders<T extends CatalogLocalIdentity & { startedAt: number }>(
+  entries: ReadonlyArray<[string, T]>,
+  serverIds: ReadonlySet<string>,
+  trackedTasks: ReadonlyMap<string, CatalogTrackedIdentity>,
+): Array<[string, T]> {
+  const groups: Array<{ aliases: Set<string>; representative: [string, T] }> = [];
+  for (const [key, state] of [...entries].sort((a,b) => b[1].startedAt - a[1].startedAt)) {
+    const aliases = new Set(catalogTaskAliases(key, state, trackedTasks.get(state.taskId ?? key) ?? trackedTasks.get(key)));
+    const matches = groups.filter(group => [...aliases].some(alias => group.aliases.has(alias)));
+    if (!matches.length) {
+      groups.push({ aliases, representative: [key, state] });
+      continue;
+    }
+    const first = matches[0];
+    aliases.forEach(alias => first.aliases.add(alias));
+    for (const group of matches.slice(1)) {
+      group.aliases.forEach(alias => first.aliases.add(alias));
+      groups.splice(groups.indexOf(group), 1);
+    }
+  }
+  return groups
+    .filter(group => ![...group.aliases].some(alias => serverIds.has(alias)))
+    .map(group => group.representative);
+}

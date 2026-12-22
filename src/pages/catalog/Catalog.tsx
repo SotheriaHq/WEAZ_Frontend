@@ -1,4 +1,4 @@
-import { collectionListChanged, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
+import { catalogTaskAliases, collectionListChanged, filterCatalogTaskPlaceholders, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { useProfileRouteId, useProfileRouteDefaultTab } from '@/context/ProfileRouteContext';
@@ -236,7 +236,7 @@ const ProfilePage: React.FC = () => {
   const [drafts, setDrafts] = useState<CollectionDto[]>([]);
   const [draftsInitialized, setDraftsInitialized] = useState(false);
   const [isBrandQrOpen, setIsBrandQrOpen] = useState(false);
-  const [publishingStates, setPublishingStates] = useState<Record<string, { status: 'publishing' | 'failed' | 'settling'; startedAt: number; attempts: number; progress?: number; message?: string; previewUrl?: string; taskId?: string; designId?: string; title?: string; visibility?: 'PUBLIC' | 'PRIVATE'; kind?: PublishTaskKind; reviewStatus?: string | null }>>({});
+  const [publishingStates, setPublishingStates] = useState<Record<string, { status: 'publishing' | 'failed' | 'settling'; startedAt: number; attempts: number; progress?: number; message?: string; previewUrl?: string; taskId?: string; designId?: string; legacyCollectionId?: string; title?: string; visibility?: 'PUBLIC' | 'PRIVATE'; kind?: PublishTaskKind; reviewStatus?: string | null }>>({});
   const [publishTasks, setPublishTasks] = useState<PublishTask[]>([]);
   const [failedPublishDesignIds, setFailedPublishDesignIds] = useState<Set<string>>(new Set());
   const [highlightDesignId, setHighlightDesignId] = useState<string | null>(null);
@@ -445,6 +445,7 @@ const ProfilePage: React.FC = () => {
             undefined,
           taskId,
           designId: task ? getPublishTaskDesignId(task) : prev[lookupId]?.designId,
+          legacyCollectionId: task ? getPublishTaskLegacyCollectionId(task) : prev[lookupId]?.legacyCollectionId,
           kind,
           title: task?.title || (typeof navState.publishingTitle === 'string' ? navState.publishingTitle : undefined),
           reviewStatus:
@@ -895,17 +896,20 @@ const ProfilePage: React.FC = () => {
       publishTasks.forEach((task) => {
         const key = task.id;
         const nextDesignId = getPublishTaskDesignId(task);
+        const nextLegacyId = getPublishTaskLegacyCollectionId(task);
         if (nextDesignId && next[nextDesignId] && nextDesignId !== key) {
           delete next[nextDesignId];
           changed = true;
         }
         if (task.status === 'published' || task.status === 'saved') {
-          const serverRowReady = !nextDesignId || serverKnownIds.has(nextDesignId);
+          const serverRowReady = (!nextDesignId && !nextLegacyId) ||
+            Boolean(nextDesignId && serverKnownIds.has(nextDesignId)) ||
+            Boolean(nextLegacyId && serverKnownIds.has(nextLegacyId));
           if (next[key] && serverRowReady) {
             delete next[key];
             changed = true;
-          } else if (next[key] && next[key].status !== 'settling') {
-            next[key] = { ...next[key], status: 'settling', progress: 100, message: '' };
+          } else if (next[key] && (next[key].status !== 'settling' || next[key].designId !== nextDesignId || next[key].legacyCollectionId !== nextLegacyId)) {
+            next[key] = { ...next[key], status: 'settling', progress: 100, message: '', designId: nextDesignId, legacyCollectionId: nextLegacyId };
             changed = true;
           }
           return;
@@ -940,6 +944,7 @@ const ProfilePage: React.FC = () => {
           current.previewUrl !== nextPreviewUrl ||
           current.taskId !== task.id ||
           current.designId !== nextDesignId ||
+          current.legacyCollectionId !== nextLegacyId ||
           current.title !== task.title ||
           current.kind !== task.kind ||
           current.reviewStatus !== nextReviewStatus
@@ -952,6 +957,7 @@ const ProfilePage: React.FC = () => {
             previewUrl: nextPreviewUrl,
             taskId: task.id,
             designId: nextDesignId,
+            legacyCollectionId: nextLegacyId,
             title: task.title,
             visibility: task.visibility,
             kind: task.kind,
@@ -1156,13 +1162,21 @@ const ProfilePage: React.FC = () => {
     }, { replace: true });
   }, [setSearchParams]);
 
+  const publishTaskById = useMemo(() => new Map(publishTasks.map(task => [task.id, task])), [publishTasks]);
   const publishingByDesignId = useMemo(() => {
     const byDesign = new Map<string, (typeof publishingStates)[string]>();
-    for (const state of Object.values(publishingStates)) {
-      if (state.designId) byDesign.set(state.designId, state);
+    for (const [key, state] of Object.entries(publishingStates)) {
+      const task = publishTaskById.get(state.taskId ?? key) ?? publishTaskById.get(key);
+      const effective = task?.status === 'saved' || task?.status === 'published'
+        ? { ...state, status: 'settling' as const, progress: 100 }
+        : state;
+      for (const alias of catalogTaskAliases(key, state, task)) {
+        const existing = byDesign.get(alias);
+        if (!existing || existing.startedAt <= state.startedAt) byDesign.set(alias, effective);
+      }
     }
     return byDesign;
-  }, [publishingStates]);
+  }, [publishingStates, publishTaskById]);
 
   const handleDismissFailedCard = useCallback((id: string) => {
     if (!id) return;
@@ -1317,8 +1331,9 @@ const ProfilePage: React.FC = () => {
   );
 
   const decoratedCollections = useMemo(() => {
+    if (!isOwner) return searchAndVisibilityFiltered;
     const decorated = searchAndVisibilityFiltered.map((c) => {
-      const pub = publishingStates[c.id] ?? publishingByDesignId.get(c.id);
+      const pub = publishingByDesignId.get(c.id);
       if (!pub) {
         const status = String(c.publicationStatus ?? c.status ?? '').toUpperCase();
         const isIncompleteUpload = c.draftReason === INCOMPLETE_UPLOAD_REASON;
@@ -1370,9 +1385,8 @@ const ProfilePage: React.FC = () => {
       const targetReviewStatus = REVIEW_VISIBILITY_STATUS[visibilityFilter];
       if (!targetReviewStatus) return decorated;
       const decoratedIds = new Set(decorated.map((entry) => entry.id));
-      const reviewPlaceholders: CollectionDto[] = Object.entries(publishingStates)
-        .filter(([key, state]) => {
-          if (decoratedIds.has(key)) return false;
+      const reviewPlaceholders: CollectionDto[] = filterCatalogTaskPlaceholders(
+        Object.entries(publishingStates).filter(([, state]) => {
           const bucket = resolveCatalogTaskBucket({ status: state.status, action: state.kind ?? 'publish' });
           if (bucket === 'FAILED') return targetReviewStatus === 'FAILED';
           if (state.kind === 'draft') return false;
@@ -1386,9 +1400,12 @@ const ProfilePage: React.FC = () => {
           const reviewStatus = String(
             state.reviewStatus ?? (state.kind === 'publish' ? 'IN_REVIEW' : ''),
           ).toUpperCase();
-          return reviewStatus === targetReviewStatus;
-        })
-        .map(([key, state]) => {
+          const query = searchQuery.trim().toLowerCase();
+          return reviewStatus === targetReviewStatus && (!query || `${state.title ?? ''} ${state.message ?? ''}`.toLowerCase().includes(query));
+        }),
+        decoratedIds,
+        publishTaskById,
+      ).map(([key, state]) => {
           const nowIso = new Date(state.startedAt || Date.now()).toISOString();
           const isSettling = state.status === 'settling';
           const compactMessage = isSettling
@@ -1435,10 +1452,8 @@ const ProfilePage: React.FC = () => {
     const decoratedIds = new Set(decorated.map((entry) => entry.id));
     const isDraftView = visibilityFilter === 'Drafts';
     const targetVisibility = visibilityFilter === 'Private' || isDraftView ? 'PRIVATE' : 'PUBLIC';
-    const placeholders: CollectionDto[] = Object.entries(publishingStates)
-      .filter(([key, state]) => {
-        if (decoratedIds.has(key)) return false;
-        if (state.designId && decoratedIds.has(state.designId)) return false;
+    const placeholders: CollectionDto[] = filterCatalogTaskPlaceholders(
+      Object.entries(publishingStates).filter(([, state]) => {
         if (
           state.status !== 'publishing' &&
           state.status !== 'failed' &&
@@ -1465,8 +1480,10 @@ const ProfilePage: React.FC = () => {
         const query = searchQuery.trim().toLowerCase();
         if (!query) return true;
         return `${state.title ?? ''} ${state.message ?? ''}`.toLowerCase().includes(query);
-      })
-      .map(([key, state]) => {
+      }),
+      decoratedIds,
+      publishTaskById,
+    ).map(([key, state]) => {
         const nowIso = new Date(state.startedAt || Date.now()).toISOString();
         const isFailed = state.status === 'failed';
         const isSettling = state.status === 'settling';
@@ -1514,7 +1531,7 @@ const ProfilePage: React.FC = () => {
       });
 
     return [...placeholders, ...decorated];
-  }, [publishingStates, publishingByDesignId, searchAndVisibilityFiltered, searchQuery, user?.id, visibilityFilter, failedPublishDesignIds]);
+  }, [isOwner, publishingStates, publishingByDesignId, publishTaskById, searchAndVisibilityFiltered, searchQuery, user?.id, visibilityFilter, failedPublishDesignIds]);
 
   const hasPendingDraftTask = useMemo(
     () => Object.values(publishingStates).some((state) => state.kind === 'draft' && (state.status === 'publishing' || state.status === 'failed')),
