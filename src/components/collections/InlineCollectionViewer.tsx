@@ -1,3 +1,4 @@
+import { BAG_ALL_LABEL } from '@/constants/bagging';
 import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { brandApi } from '@/api/BrandApi';
 import AccessApi, { type AccessState } from '@/api/AccessApi';
@@ -670,7 +671,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                   disabled={addingAll}
                   className="text-xs px-3 py-1.5"
                 >
-                  {addingAll ? 'Adding…' : 'Add all to Bag'}
+                  {addingAll ? 'Adding…' : BAG_ALL_LABEL}
                 </FrostedButton>
               ) : null}
             </div>
