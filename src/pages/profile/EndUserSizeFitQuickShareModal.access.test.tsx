@@ -2,9 +2,13 @@ import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import EndUserSizeFitQuickShareModal from './EndUserSizeFitQuickShareModal';
+import { SizeFitApi } from '@/api/SizeFitApi';
 import type { SizeFitSharesPayload } from '@/types/sizeFit';
 
 vi.mock('@/components/ui/OverlayPortal', () => ({ OverlayPortal: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+
+const transport = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), invalidate: vi.fn() }));
+vi.mock('@/api/httpClient', () => ({ apiClient: { get: transport.get, patch: transport.patch }, invalidateGetDedupe: transport.invalidate }));
 
 const given = { id: 'grant-brand-1', viewerId: 'brand-1', viewer: { username: '02liners' }, status: 'APPROVED', canReshare: false };
 const pending = { id: 'pending-other', viewerId: 'other', viewer: { username: 'other' }, status: 'PENDING' };
@@ -50,4 +54,29 @@ describe('fitting granted-recipient controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(reload).toHaveBeenCalledOnce();
   });
+});
+
+it('retains a failed confirmation and reconciles a retry whose response was lost', async () => {
+  const original = { incoming: [], outgoing: [], sharesGiven: [given], sharesReceived: [] };
+  transport.patch.mockReset().mockRejectedValueOnce(new Error('network unavailable')).mockRejectedValueOnce(new Error('response lost'));
+  transport.get.mockReset().mockResolvedValueOnce({ data: { data: original } }).mockResolvedValueOnce({ data: { data: { ...original, sharesGiven: [] } } });
+  function Fixture() {
+    const [shares, setShares] = useState<SizeFitSharesPayload>(original);
+    return <EndUserSizeFitQuickShareModal open saving={false} sharePolicy="REQUIRE_PERMISSION" shares={shares}
+      visibility="PRIVATE" onClose={vi.fn()} onShare={async () => {}} onRespond={async (id) => {
+        setShares(await SizeFitApi.revokeAndRefreshShares(id));
+      }} />;
+  }
+  render(<Fixture />);
+  fireEvent.click(screen.getByRole('button', { name: 'Granted access' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Revoke access for @02liners' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm revoke' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t confirm');
+  expect(screen.getByText('@02liners')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm revoke' }));
+  expect(await screen.findByText('No active grants.')).toBeInTheDocument();
+  expect(transport.patch).toHaveBeenCalledTimes(2);
+  expect(transport.patch).toHaveBeenLastCalledWith('/users/me/size-fit/share-requests/grant-brand-1', { decision: 'REVOKE', note: undefined });
+  expect(transport.invalidate).toHaveBeenLastCalledWith('/users/me/size-fit/shares');
+  expect(transport.get).toHaveBeenLastCalledWith('/users/me/size-fit/shares', { signal: expect.any(AbortSignal) });
 });
