@@ -227,6 +227,8 @@ function MarketComposedHome({
                   startIndex={section === hero ? 1 : 0}
                   onOpen={openSection}
                   onViewAll={beforeNavigate}
+                  filters={filters}
+                  sort={sort}
                   onTrackSignal={trackMarketSignal}
                 />
               ),
