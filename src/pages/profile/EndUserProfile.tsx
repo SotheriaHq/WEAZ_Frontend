@@ -728,7 +728,11 @@ export const EndUserProfile: React.FC = () => {
     async (shareId: string, decision: 'APPROVE' | 'REJECT' | 'REVOKE') => {
       setSizeFitSaving(true);
       try {
-        await SizeFitApi.respondToShareRequest(shareId, decision);
+        const updated = await SizeFitApi.respondToShareRequest(shareId, decision);
+        if (decision === 'REVOKE') {
+          if (updated.id !== shareId || updated.status !== 'REVOKED') throw new Error('Revocation was not confirmed');
+          setSizeFitShares((current) => current ? { ...current, sharesGiven: current.sharesGiven.filter((entry) => entry.id !== shareId) } : current);
+        }
         toast.success(
           decision === 'APPROVE'
             ? 'Share request approved.'
@@ -1694,6 +1698,8 @@ export const EndUserProfile: React.FC = () => {
         saving={sizeFitSaving}
         sharePolicy={sizeFitProfile?.sharePolicy ?? 'REQUIRE_PERMISSION'}
         shares={sizeFitShares}
+        visibility={sizeFitProfile?.visibility}
+        onReloadShares={() => { void loadSizeFit(true); }}
         onClose={() => setIsQuickShareOpen(false)}
         onShare={handleShareSizeFit}
         onRespond={handleRespondShareRequest}
