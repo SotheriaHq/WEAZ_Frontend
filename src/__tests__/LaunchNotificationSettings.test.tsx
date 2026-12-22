@@ -1,4 +1,7 @@
 import React from 'react';
+import { normalizeNotification } from '@/utils/notificationAdapter';
+import { determineNotificationRoute, hasNavigableTarget, resolveNotificationClickRoute } from '@/utils/notificationRouting';
+import { NotificationRegistry } from '@/types/notificationTypes';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -64,5 +67,31 @@ describe('launch notification preferences', () => {
     open();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(setup.get).toHaveBeenCalledTimes(calls);
+  });
+});
+
+describe('followed brand launch notifications', () => {
+  const entityId = '00000000-0000-4000-8000-000000000001';
+  const makeLaunch = (kind: 'PRODUCT' | 'DESIGN', targetUrl: string) => normalizeNotification({
+    id: 'notification-1', type: 'FOLLOWED_BRAND_LAUNCH', message: 'Brand launched a new item',
+    payload: { kind, entityId, targetUrl },
+  });
+  const context = { isBrand: false, isAdminConsoleUser: false };
+
+  it.each([['PRODUCT', 'products'], ['DESIGN', 'designs']] as const)('routes %s to its public detail from inbox and toast', (kind, segment) => {
+    const href = '/' + segment + '/' + entityId;
+    const event = makeLaunch(kind, href);
+    expect(determineNotificationRoute(event)).toBe(href);
+    expect(resolveNotificationClickRoute(event, context)).toBe(href);
+    expect(hasNavigableTarget(event)).toBe(true);
+    expect(NotificationRegistry.FOLLOWED_BRAND_LAUNCH.defaultAriaAction).toBe('View launch');
+  });
+
+  it('does not use mismatched or external launch destinations', () => {
+    for (const href of ['/designs/' + entityId, 'https://example.com/products/' + entityId, '/products/' + entityId + '?preview=1']) {
+      const event = makeLaunch('PRODUCT', href);
+      expect(hasNavigableTarget(event)).toBe(false);
+      expect(resolveNotificationClickRoute(event, context)).toBe('/notifications');
+    }
   });
 });
