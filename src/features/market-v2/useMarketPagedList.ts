@@ -66,10 +66,8 @@ export function useMarketPagedList<P>({
 }: MarketPagedListOptions<P>): MarketPagedList<P> {
   const queryClient = useQueryClient();
   const toListPageRef = useRef(toListPage);
-  const fetchPageRef = useRef(fetchPage);
   useEffect(() => {
     toListPageRef.current = toListPage;
-    fetchPageRef.current = fetchPage;
   });
   const keyString = JSON.stringify(queryKey);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyString is the identity of queryKey
@@ -77,7 +75,7 @@ export function useMarketPagedList<P>({
 
   const query = useInfiniteQuery<P, Error, Pages<P>, QueryKey, string | null>({
     queryKey: stableKey,
-    queryFn: ({ pageParam, signal }) => fetchPageRef.current(pageParam, signal),
+    queryFn: ({ pageParam, signal }) => fetchPage(pageParam, signal),
     initialPageParam: null,
     getNextPageParam: (last) => {
       const page = toListPageRef.current(last);
@@ -171,8 +169,8 @@ export function useMarketPagedList<P>({
     items: merged.items,
     facets: first?.facets ?? null,
     availableSorts: first?.availableSorts ?? [],
-    sortEffective: first?.sortEffective ?? null,
-    fallbackReason: first?.fallbackReason ?? null,
+    sortEffective: showingPlaceholder ? null : first?.sortEffective ?? null,
+    fallbackReason: showingPlaceholder ? null : first?.fallbackReason ?? null,
     total: first?.total ?? null,
     hasNextPage: Boolean(last?.hasNextPage && hasNextPage),
     isLoading: query.isPending && query.fetchStatus === 'fetching',
