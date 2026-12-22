@@ -34,6 +34,22 @@ describe('read-only Admin provider fee evidence', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No payment action was performed');
     expect(screen.queryByText('₦99,086.30')).not.toBeInTheDocument();
   });
+  it('explains a released commitment without adding a payment action', async () => {
+    get.mockResolvedValue({ data: {
+      ...evidence, providerFeeProven: true,
+      recoveryAssessment: {
+        disposition: 'REFUND_OR_NEW_COMMITMENT_REVIEW',
+        reasons: ['ORIGINAL_HOLD_RELEASED', 'EXACT_ORIGINAL_RESERVATION_MISSING'],
+        actionPerformed: false,
+      },
+    } });
+    render(<ProviderFeeEvidencePreview reference={ref} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Read provider fee evidence' }));
+    expect(await screen.findByRole('heading', { name: 'Review a refund or a new commitment with the shopper' })).toBeVisible();
+    expect(screen.getByText('Verified for this capture')).toBeVisible();
+    expect(screen.getByText('The original inventory hold was released.')).toBeVisible();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
   it('keeps the detail mount restricted by both permission and server authority',()=>{
     expect(source).toMatch(/canProcess && paymentDetail\.providerFeeEvidencePreviewAvailable === true/);
     expect(source).toContain('key={paymentDetail.reference}');
