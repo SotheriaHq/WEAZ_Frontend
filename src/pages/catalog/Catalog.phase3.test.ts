@@ -18,6 +18,16 @@ describe('Phase 3 catalog stability contracts', () => {
     expect(deleteBlock).not.toContain('fetchCollections(user.id, { forceRefresh: true })');
   });
 
+  it.each([
+    ['draftsError', 'myDraftsQuery', 'draftsInitialized', 'Unable to connect to server. Please check your connection.'],
+    ['deletedDesignsError', 'deletedDesignsQuery', 'deletedDesignsInitialized', 'Unable to load deleted designs.'],
+  ])('derives %s without render-phase writes on initial query failure', (name, query, initialized, message) => {
+    const source = readSource('src/pages/catalog/Catalog.tsx');
+    expect(source).not.toContain(`set${name[0].toUpperCase()}${name.slice(1)}`);
+    expect(source).toContain(`const ${name} = isOwner && ${query}.error && !${query}.data && !${initialized}`);
+    expect(source).toContain(message);
+  });
+
   it('uses fixed cover thumbnails and preserves card object identity', () => {
     const cardSource = readSource('src/components/profile/CollectionCard.tsx');
     const entitySource = readSource('src/components/profile/CatalogEntityCard.tsx');
