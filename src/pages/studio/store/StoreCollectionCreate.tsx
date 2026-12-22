@@ -2172,9 +2172,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     return (
       <article
         key={product.id}
-        className={`min-w-0 overflow-hidden rounded-xl border surface-card transition-colors motion-reduce:transition-none ${
-          selected ? "border-purple-600 ring-1 ring-inset ring-purple-600 dark:border-purple-400" : "border-theme"
-        }`}
+        className="min-w-0 overflow-hidden rounded-xl bg-[var(--surface-card)] shadow-[0_2px_7px_rgba(15,23,42,0.06)] transition-shadow hover:shadow-[0_3px_10px_rgba(15,23,42,0.10)] dark:shadow-[0_2px_7px_rgba(0,0,0,0.20)] dark:hover:shadow-[0_3px_10px_rgba(0,0,0,0.30)] motion-reduce:transition-none"
       >
         <div className="relative aspect-[7/4] w-full overflow-hidden bg-theme-muted">
           {selected && (
@@ -2236,15 +2234,15 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
               aria-label={`Set ${product.name} as primary`}
               aria-pressed={isPrimary}
               disabled={!selected || !readySelectedProductIds.includes(product.id)}
-              className={`${actionButtonBase} border border-theme ${
-                isPrimary ? "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-200" : "surface-interactive-hover text-theme"
+              className={`${actionButtonBase} ${
+                isPrimary ? "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-200" : "surface-control surface-interactive-hover text-theme"
               } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <Star size={12} aria-hidden="true" />
               {isPrimary ? "Primary" : "Set Primary"}
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-1 border-t border-theme pt-1">
+          <div className="grid grid-cols-2 gap-1 pt-1">
             <button
               type="button"
               onClick={() => {

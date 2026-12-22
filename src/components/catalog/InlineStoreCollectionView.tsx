@@ -14,6 +14,8 @@ import { useNavigate } from 'react-router-dom';
 import { normalizeSizingMode, type SizingMode } from '@/types/sizing';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import { useCollectionDetailQuery } from '@/query/queries';
+import { isPublishedCatalogProduct, isPublishedCatalogCollection } from '@/utils/isPublishedCatalogProduct';
+import { areBrandOrdersOff, BRAND_ORDERS_OFF_MESSAGE, isBrandAccountBlockedFromBagging, BRAND_BAG_BLOCKED_MESSAGE } from '@/lib/baggingAccess';
 
 interface CollectionProduct {
   id: string;
@@ -111,6 +113,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
+  const viewer = useSelector((s: RootState) => s.user.profile);
   const detailQuery = useCollectionDetailQuery(collectionId, 'store', {
     enabled: Boolean(collectionId),
   });
@@ -120,6 +123,9 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   );
   const [detail, setDetail] = useState<any>(() => detailQuery.data ?? null);
   const [notFound, setNotFound] = useState(false);
+  const bagDisabledReason = areBrandOrdersOff(detail?.owner)
+    ? BRAND_ORDERS_OFF_MESSAGE
+    : isBrandAccountBlockedFromBagging(viewer) ? BRAND_BAG_BLOCKED_MESSAGE : undefined;
 
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
@@ -170,6 +176,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   const products: CollectionProduct[] = useMemo(() => {
     const links = Array.isArray(detail?.products) ? detail.products : [];
     return links
+      .filter((link: any) => isPublishedCatalogProduct(link?.product ?? link))
       .map((link: any) => {
         const p = link?.product ?? link ?? {};
         return {
@@ -216,6 +223,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
       return {
         id: p.id,
         collectionId: collectionId,
+        publicationStatus: 'PUBLISHED',
         brandId: brandId ?? detail?.ownerId ?? '',
         name: p.name,
         price: p.price,
@@ -265,6 +273,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   }, [products]);
 
   const handleAddAllToCart = useCallback(async () => {
+    if (bagDisabledReason) return;
     if (!isAuth) {
       const returnTo = `${window.location.pathname}${window.location.search}`;
       navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
@@ -280,10 +289,11 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     } finally {
       setAddingAll(false);
     }
-  }, [isAuth, collectionId, navigate]);
+  }, [bagDisabledReason, isAuth, collectionId, navigate]);
 
   const handleCartPreviewConfirm = useCallback(
     async (selections: Array<{ productId: string; quantity: number; variantSize?: string; variantColor?: string }>) => {
+      if (bagDisabledReason) return;
       setAddingAll(true);
       try {
         const result = await BagApi.bagCollectionSelected(collectionId, {
@@ -320,7 +330,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
         setAddingAll(false);
       }
     },
-    [collectionId, dispatch],
+    [bagDisabledReason, collectionId, dispatch],
   );
 
   const priceRange = useMemo(() => {
@@ -355,7 +365,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     );
   }
 
-  if (notFound || !detail) {
+  if (notFound || !isPublishedCatalogCollection(detail)) {
     return (
       <div className="text-center py-16">
         <Package className="mx-auto h-12 w-12 text-gray-300 dark:text-gray-600 mb-4" />
@@ -437,7 +447,8 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
               <button
                 type="button"
                 onClick={handleAddAllToCart}
-                disabled={addingAll}
+                disabled={addingAll || Boolean(bagDisabledReason)}
+                title={bagDisabledReason}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold transition-colors shadow-sm disabled:opacity-60"
               >
                 <ShoppingCart className="w-4 h-4" />

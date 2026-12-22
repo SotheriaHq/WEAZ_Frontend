@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SponsoredCategoryPlacement } from './SponsoredCategoryPlacement';
@@ -23,6 +23,7 @@ const id = '00000000-0000-4000-8000-000000000003';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 beforeEach(() => {
@@ -48,6 +49,7 @@ describe('contextual Market placement', () => {
   });
 
   it('labels the placement and records exposure only after visibility or a click', async () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     let onVisibility: IntersectionObserverCallback | undefined;
     const observer = { observe: vi.fn(), disconnect: vi.fn() };
     vi.stubGlobal('IntersectionObserver', class {
@@ -61,7 +63,9 @@ describe('contextual Market placement', () => {
     expect(screen.getByText('Sponsored')).toBeTruthy();
     expect(link.getAttribute('href')).toBe(`/products/${productId}`);
     expect(recordSponsoredExposure).not.toHaveBeenCalled();
-    const dispatch = (ratio: number) => act(() => onVisibility?.(
+    await waitFor(() => expect(observer.observe).toHaveBeenCalledTimes(1));
+    expect(onVisibility).toBeDefined();
+    const dispatch = (ratio: number) => act(() => onVisibility!(
       [{ isIntersecting: true, intersectionRatio: ratio }] as IntersectionObserverEntry[],
       observer as unknown as IntersectionObserver,
     ));
