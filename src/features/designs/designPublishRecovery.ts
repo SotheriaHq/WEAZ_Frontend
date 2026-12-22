@@ -1,3 +1,4 @@
+import type { DesignEditMediaPlan } from './designEditMediaPlan';
 import type { DesignMetadata } from '@/api/DesignApi';
 import type { PublishTaskKind } from '@/utils/publishTracker';
 
@@ -16,6 +17,7 @@ export type PersistedDesignPublishJob = {
   coverIndex: number;
   designMetadata: DesignMetadata;
   existingDesignId?: string;
+  mediaPlan?: DesignEditMediaPlan;
   pendingCustomOrderDraft?: Record<string, unknown> | null;
   measurementGender?: 'MEN' | 'WOMEN' | 'UNISEX' | string;
   kind?: PublishTaskKind;
