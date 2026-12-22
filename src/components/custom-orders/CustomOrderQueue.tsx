@@ -19,6 +19,7 @@ import {
   adminOrderQueueApi,
   customOrderQueueApi,
   type QueuePresenter,
+  type QueueBrandSummary,
   type QueueRefundQuote,
 } from '@/api/CustomOrderQueueApi';
 import Modal from '@/components/ui/Modal';
@@ -567,7 +568,22 @@ export function QueueBrandCounts({ brandId }: { brandId: string }) {
         </button>
       </div>
     );
-  const summary = query.data;
+  return <QueueBrandCountsPresentation summary={query.data} />;
+}
+
+export function queueIntakeLabel(summary: QueueBrandSummary, storefrontOpen?: boolean, accountRestricted = false) {
+  if (accountRestricted) return 'Unavailable: account restricted';
+  if (summary.intakeAllowed) return storefrontOpen === false ? 'Storefront closed · custom intake enabled' : 'Accepting new orders';
+  if (summary.intakeUnavailableReason === 'OWNER_RESTRICTED') return 'Unavailable: account restricted';
+  if (summary.intakeUnavailableReason === 'VERIFICATION_REQUIRED') return 'Unavailable: verification required';
+  return summary.intakeBlocked ? 'Manually paused' : 'New intake unavailable';
+}
+
+export function QueueBrandCountsPresentation({ summary, storefrontOpen, accountRestricted }: {
+  summary: QueueBrandSummary;
+  storefrontOpen?: boolean;
+  accountRestricted?: boolean;
+}) {
   return (
     <section className="overflow-hidden rounded-2xl border border-black/5 bg-slate-50/90 p-4 shadow-sm dark:border-white/10 dark:bg-[#120a1f] sm:p-5 text-slate-900 dark:text-white">
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
@@ -587,13 +603,13 @@ export function QueueBrandCounts({ brandId }: { brandId: string }) {
         </div>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-            summary.intakeAllowed
+            summary.intakeAllowed && storefrontOpen !== false && !accountRestricted
               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
               : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
           }`}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-current" />
-          {!summary.intakeAllowed ? 'New intake paused' : 'Accepting new orders'}
+          {queueIntakeLabel(summary, storefrontOpen, accountRestricted)}
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">

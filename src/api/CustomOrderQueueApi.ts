@@ -29,6 +29,7 @@ export interface QueueBrandSummary {
   queueJumpEnabled: boolean;
   intakeBlocked: boolean;
   intakeAllowed: boolean;
+  intakeUnavailableReason?: 'MANUAL_PAUSE' | 'OWNER_RESTRICTED' | 'VERIFICATION_REQUIRED' | null;
   jumpAvailable: boolean;
   massCancelAttentionAt?: string | null;
   activeOrderCapOverride?: number | null;

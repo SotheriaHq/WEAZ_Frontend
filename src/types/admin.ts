@@ -196,6 +196,7 @@ export interface AdminBrandOverview {
     items: AdminBrandTransaction[];
   };
   reminders: AdminBrandReminder[];
+  disputeCounts?: { open: number; total: number };
   disputes: AdminBrandDispute[];
 }
 
@@ -225,6 +226,7 @@ export interface AdminBrandReminder {
 }
 
 export interface AdminBrandDispute {
+  source?: 'ADMIN' | 'CUSTOM_ORDER';
   id: string;
   type: string;
   status: string;
