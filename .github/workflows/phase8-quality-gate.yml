@@ -155,3 +155,6 @@ jobs:
 
       - name: Explicit checkout card saving consent
         run: npx vitest run src/pages/checkout/PaymentDetailsSection.test.tsx src/pages/checkout/paymentFlow.test.ts
+
+      - name: Paystack fee disclosure and payment total authority
+        run: npx vitest run src/pages/checkout/PaystackFeeDisclosure.test.tsx src/pages/checkout/checkoutPromoGate.test.ts src/__tests__/displayCurrency.test.tsx

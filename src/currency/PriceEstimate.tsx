@@ -36,7 +36,7 @@ export function ChargeCurrencyNotice({ total, currency }: { total: number; curre
   if (!display || !estimate) return null;
   return (
     <p className="text-xs leading-5 text-[var(--text-secondary)]">
-      You&apos;ll pay {formatMoneyAmount(total, BASE_CURRENCY)} in Naira. About {estimate} at
+      Your order total is {formatMoneyAmount(total, BASE_CURRENCY)} in Naira, before any payment provider fee. About {estimate} at
       today&apos;s rate; your bank sets the final amount.{' '}
       <Link to="/settings?tab=currency" className="font-semibold underline underline-offset-2">
         Change currency

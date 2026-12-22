@@ -22,6 +22,8 @@ describe('checkout promo gate', () => {
   it('keeps checkout totals backend-owned by not applying client promo math', () => {
     expect(checkoutSource).toContain('const discountAmount = serverQuote?.discountAmount ?? 0');
     expect(checkoutSource).not.toContain('Math.round(cart.subtotal * 0.1)');
+    expect(checkoutSource).toContain('PaystackFeeDisclosure quote={serverQuote}');
+    expect(checkoutSource).toContain('expectedTotalMinor');
     expect(cartDrawerSource).not.toContain('calculateDiscount');
     expect(cartDrawerSource).not.toContain('discountPercent');
   });

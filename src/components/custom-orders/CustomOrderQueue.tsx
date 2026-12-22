@@ -177,7 +177,7 @@ export function QueueRefundBreakdown({ quote }: { quote: QueueRefundQuote }) {
   return (
     <dl className="space-y-2 border-y border-slate-200 py-3 text-sm dark:border-slate-800">
       {[
-        ['Captured', quote.capturedAmount],
+        [quote.checkoutProcessingFee ? 'Order amount captured' : 'Captured', quote.capturedAmount],
         ['Garment subtotal', quote.garmentSubtotal],
         ['VAT withheld', quote.vatWithheld],
         ['10% garment cancellation fee', quote.garmentFeeWithheld],
@@ -198,6 +198,13 @@ export function QueueRefundBreakdown({ quote }: { quote: QueueRefundQuote }) {
             </dd>
           </div>
         ))}
+      {quote.checkoutProcessingFee?.scope === 'CHECKOUT' && (
+        <div className="border-t border-slate-200 pt-3 text-slate-600 dark:border-slate-800 dark:text-slate-300">
+          <dt>Payment processing fee (whole checkout)</dt>
+          <dd className="font-semibold tabular-nums">{money(quote.checkoutProcessingFee.feeMinor / 100, quote.checkoutProcessingFee.currency)}</dd>
+          <dd>This fee is separate from this order refund quote; it is not deducted again or allocated to this order here. Finance reviews any applicable fee refund separately under the accepted policy and mandatory remedies.</dd>
+        </div>
+      )}
       {quote.settlement?.status === 'RECORDED' &&
       quote.settlement.currency !== quote.currency ? (
         <div className="space-y-1 border-t border-slate-200 pt-3 dark:border-slate-800">

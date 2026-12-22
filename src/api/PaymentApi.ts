@@ -27,6 +27,7 @@ export interface InitializeUnifiedCheckoutRequest {
   validationSessionId?: string;
   expectedTotalMinor?: number;
   expectedCurrency?: string;
+  acceptPaystackProviderFee?: boolean;
 }
 
 export interface UnifiedCheckoutQuoteLine {
@@ -57,6 +58,8 @@ export interface UnifiedCheckoutQuote {
   discountAmount: number;
   grandTotal: number;
   grandTotalMinor: number;
+  paystackCustomerFeePolicyActive?: boolean;
+  paystackLocalFeeEstimate?: { orderNetMinor: number; feeMinor: number; grossMinor: number };
   exceedsCheckoutLimit: boolean;
   blockedLines: Array<{
     type: 'CUSTOM_ORDER';
@@ -176,6 +179,7 @@ export interface PaymentVerifyResult {
   reference: string;
   amount: number;
   currency: string;
+  providerFeeBreakdown?: { orderNetMinor: number; feeMinor: number; grossMinor: number };
   settlementCurrency: string;
   settlementAmount: number;
   exchangeRateSnapshotId?: string;
@@ -215,6 +219,7 @@ export interface PaymentAttemptSummary {
   paymentMethod: PaymentMethodType;
   status: PaymentAttemptStatus;
   currency: string;
+  providerFeeBreakdown?: { orderNetMinor: number; feeMinor: number; grossMinor: number };
   settlementCurrency: string;
   settlementAmount: number;
   exchangeRateSnapshotId?: string;

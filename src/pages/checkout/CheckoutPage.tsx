@@ -37,6 +37,7 @@ import { useNavigate } from 'react-router-dom';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import { ChargeCurrencyNotice } from '@/currency/PriceEstimate';
+import PaystackFeeDisclosure from './PaystackFeeDisclosure';
 import BackLink from '@/components/ui/BackLink';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -342,6 +343,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [openAddressMenuId, setOpenAddressMenuId] = useState<string | null>(null);
 
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentSelection>('PENDING_SELECTION');
+  const [acceptedFeeQuoteKey, setAcceptedFeeQuoteKey] = useState<string | null>(null);
   const [paymentState, setPaymentState] = useState(() =>
     createInitialPaymentState(user?.email ?? '', user?.phoneNumber ?? ''),
   );
@@ -700,6 +702,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     serverQuote?.shippingBrandCount ?? new Set(cart.items.map((item) => item.brand.id)).size;
   const brandGroups = useMemo(() => groupByBrand(cart.items), [cart.items]);
   const activePaymentData = paymentMethod === 'PENDING_SELECTION' ? null : paymentState[paymentMethod];
+  const feeQuoteKey = paymentMethod === 'PAYSTACK' && serverQuote ? `${serverQuote.currency}:${serverQuote.grandTotalMinor}:${activePaymentData?.channel ?? ''}:${activePaymentData?.useSavedCard ?? false}` : null;
+  const acceptedProviderFee = feeQuoteKey !== null && acceptedFeeQuoteKey === feeQuoteKey;
   const isHostedNewCardSelection =
     paymentMethod === 'PAYSTACK' &&
     activePaymentData?.channel === 'CARD' &&
@@ -1246,6 +1250,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         );
         return;
       }
+      if (paymentMethod === 'PAYSTACK' && serverQuote.paystackCustomerFeePolicyActive && (usesSavedCard || hasCollectedPaystackCardDraft(paymentSubmissionData as PaystackPaymentData))) {
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Choose secure hosted checkout to confirm the final processing fee before payment.');
+        toast.error('Choose secure hosted checkout to confirm the final processing fee before payment.');
+        return;
+      }
+      if (paymentMethod === 'PAYSTACK' && !acceptedProviderFee) {
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Confirm the payment processing fee before continuing.');
+        toast.error('Confirm the payment processing fee before continuing.');
+        return;
+      }
       let cardValidationSessionId: string | undefined;
 
       if (paymentMethod === 'PAYSTACK') {
@@ -1305,6 +1321,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         validationSessionId: cardValidationSessionId,
         expectedTotalMinor: serverQuote.grandTotalMinor ?? toMinorUnits(serverQuote.grandTotal),
         expectedCurrency: serverQuote.currency,
+        acceptPaystackProviderFee: paymentMethod === 'PAYSTACK' ? acceptedProviderFee : undefined,
       });
 
       if (blockedCustomBagMessage) {
@@ -1343,6 +1360,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       setSubmitting(false);
     }
   }, [
+    acceptedProviderFee,
     activePaymentData,
     address,
     blockedCustomBagMessage,
@@ -1711,6 +1729,14 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </>
               ) : null}
 
+              {paymentMethod === 'PAYSTACK' && <>
+                {serverQuote?.paystackCustomerFeePolicyActive && activePaymentData?.useSavedCard && <p className="text-sm text-amber-700 dark:text-amber-300">Choose a new card or hosted bank transfer to review the final fee before payment.</p>}
+                <div className="lg:hidden"><PaystackFeeDisclosure quote={serverQuote} /></div>
+                <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+                  <input type="checkbox" checked={acceptedProviderFee} disabled={!feeQuoteKey} onChange={(event) => setAcceptedFeeQuoteKey(event.target.checked ? feeQuoteKey : null)} />
+                  <span>I understand the payment processing fee is added to my order total and can vary by payment method.</span>
+                </label>
+              </>}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to bag" onClick={handleBackToBag} />
                 <Button onClick={() => { void goNext(); }} size="lg" className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
@@ -1989,7 +2015,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
                 <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
-                  {submitting ? 'Processing...' : `${getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)} · ${formatPrice(grandTotal)}`}
+                  {submitting ? 'Processing...' : getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)}
                 </Button>
               </div>
             </div>
@@ -2115,7 +2141,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
               <div className="flex items-end justify-between border-t border-slate-200/80 pt-5 dark:border-white/[0.08]">
                 <div>
-                  <p className="text-sm uppercase tracking-[0.2em] text-slate-500 dark:text-slate-500">Total</p>
+                  <p className="text-sm uppercase tracking-[0.2em] text-slate-500 dark:text-slate-500">Order total</p>
                   <p className="mt-1 text-3xl font-black tracking-tight tabular-nums">{formatPrice(grandTotal)}</p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
                     {quoteStatus === 'loading'
@@ -2130,6 +2156,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </div>
               </div>
               <ChargeCurrencyNotice total={grandTotal} currency="NGN" />
+              {paymentMethod === 'PAYSTACK' && <PaystackFeeDisclosure quote={serverQuote} /> }
 
               <div className="wiez-chrome-surface rounded-[22px] px-4 py-4 text-sm text-slate-700 dark:text-slate-300">
                 <div className="flex gap-3">
