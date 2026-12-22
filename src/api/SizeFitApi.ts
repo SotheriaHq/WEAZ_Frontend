@@ -17,9 +17,9 @@ export const SizeFitApi = {
     return unwrap<SizeFitProfile>(res.data);
   },
 
-  async getPublicProfile(userId: string): Promise<SizeFitProfile> {
-    const res = await apiClient.get(`/users/${userId}/size-fit/public`);
-    return unwrap<SizeFitProfile>(res.data);
+  async getPublicProfile(userId: string, signal?: AbortSignal): Promise<SizeFitProfile & { access?: { byShare?: boolean } }> {
+    const res = await apiClient.get(`/users/${encodeURIComponent(userId)}/size-fit/public`, { signal });
+    return unwrap<SizeFitProfile & { access?: { byShare?: boolean } }>(res.data);
   },
 
   async getComputedProfile(params?: { region?: SizingRegion }): Promise<ComputedSizeFitProfile> {
@@ -67,8 +67,8 @@ export const SizeFitApi = {
     return unwrap<{ id: string; status: string; respondedAt: string | null; note: string }>(res.data);
   },
 
-  async getShares(): Promise<SizeFitSharesPayload> {
-    const res = await apiClient.get('/users/me/size-fit/shares');
+  async getShares(signal?: AbortSignal): Promise<SizeFitSharesPayload> {
+    const res = await apiClient.get('/users/me/size-fit/shares', { signal });
     return unwrap<SizeFitSharesPayload>(res.data);
   },
 };

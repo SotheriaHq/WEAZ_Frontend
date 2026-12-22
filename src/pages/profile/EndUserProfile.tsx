@@ -1,10 +1,12 @@
+import SharedFittingsReader from './SharedFittingsReader';
+import { isBrandAccount } from '@/lib/brandAccess';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   readProfileSizeCategory,
   resolveDisplayCategory,
 } from '@/lib/profileSizePreference';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
@@ -225,6 +227,7 @@ export const EndUserProfile: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
+  const profileEntryKey = useLocation().key;
   const currentUser = useSelector((state: RootState) => state.user.profile);
   const queryClient = useQueryClient();
   const isOwner = !id || currentUser?.id === id;
@@ -1568,6 +1571,10 @@ export const EndUserProfile: React.FC = () => {
           */}
 
         </motion.section>
+
+        {!isOwner && profileId && currentUser?.id && isBrandAccount(currentUser) ? (
+          <SharedFittingsReader key={profileEntryKey + ':' + currentUser.id + ':' + profileId} ownerId={profileId} viewerId={currentUser.id} />
+        ) : null}
 
         {/* ── TAB BAR ── */}
         <div className="sticky top-16 z-10 -mx-3 mb-4 border-b border-gray-200/70 bg-white/80 px-3 backdrop-blur-md dark:border-white/10 dark:bg-[#0a0812]/80 sm:-mx-5 sm:px-5">
