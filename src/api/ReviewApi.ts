@@ -429,6 +429,13 @@ export const reviewApi = {
     }
   },
 
+  async getProductReviewSummary(productId: string): Promise<{ avgRating?: number | null; totalReviews?: number | null } | null> {
+    const response = await apiClient.get(`/reviews/product/${encodeURIComponent(productId)}`, { params: { limit: 1 } });
+    const raw = extractData<{ summary?: { averageRating?: number | null; reviewCount?: number | null } }>(response)?.summary;
+    if (!raw) return null;
+    return { avgRating: raw.averageRating, totalReviews: raw.reviewCount };
+  },
+
   async getProductReviews(productId: string, params?: ReviewQueryParams, viewerId?: string | null): Promise<ReviewListDto> {
     try {
       const response = await apiClient.get(`/reviews/product/${productId}`, { params });
