@@ -214,7 +214,8 @@ describe('paymentFlow', () => {
 
     expect(newCardPayload).toMatchObject({
       useSavedCard: false,
-      saveNewCard: true,
+      saveNewCard: false,
+      saveNewCardConsent: false,
       newCardDraft: null,
       savedCardId: null,
     });
