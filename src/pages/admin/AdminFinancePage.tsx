@@ -1019,72 +1019,81 @@ const AdminFinancePage: React.FC = () => {
         </button>
       </div>
 
-      <section className="neu-recessed-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">📒 Finance Console</h1>
-            <p className="mt-1 max-w-3xl text-sm text-slate-500 dark:text-slate-400">
-              Admin source of truth for captured payments, escrow, ledger activity, commission rules, reconciliation, and generated finance documents.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={refreshCurrentTab}
-              className="neu-pressed-button px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200"
-            >
-              🔄 Refresh
-            </button>
-            {canProcess && (
-              <button
-                type="button"
-                onClick={() => void handleRunReconciliation('LEDGER_INTEGRITY')}
-                disabled={busyKey === 'run:LEDGER_INTEGRITY'}
-                className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-slate-950"
-              >
-                {busyKey === 'run:LEDGER_INTEGRITY' ? 'Running...' : '🧾 Run ledger check'}
-              </button>
-            )}
-            {canProcess && (
-              <button
-                type="button"
-                onClick={() => void handleRepairCustomSettlements()}
-                disabled={busyKey === 'repair:custom-settlements'}
-                className="neu-pressed-button px-4 py-2 text-sm font-semibold text-violet-900 dark:text-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {busyKey === 'repair:custom-settlements'
-                  ? 'Repairing...'
-                  : '🛠️ Repair custom settlements'}
-              </button>
-            )}
-          </div>
+      <section aria-labelledby="finance-overview-title" className="neu-recessed-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 id="finance-overview-title" className="text-xl font-bold text-slate-900 dark:text-white">Finance Console</h1>
+          <button
+            type="button"
+            onClick={refreshCurrentTab}
+            className="neu-pressed-button min-h-11 rounded-xl px-4 py-2 text-sm font-semibold text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 dark:text-white dark:focus-visible:outline-violet-300"
+          >
+            Refresh
+          </button>
         </div>
 
         <FinanceLoadNotice availability={availability.overview} loading={overviewLoading} retry={loadOverview} label="finance overview" />
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {/* Skeletons only before the first figures arrive. On the 20s
-              refresh the cards keep their values and simply change when the
-              new ones land. */}
-          {overviewLoading && !overview ? (
-            [1, 2, 3, 4].map((item) => <div key={item} className="h-28 animate-pulse rounded-3xl bg-slate-100 dark:bg-white/[0.04]" />)
-          ) : (
-            <>
-              <MetricCard label="Gross volume" value={amountOf(overview?.gmv, overview?.currency)} note="Captured buyer payments" />
-              <MetricCard label="Commissions" value={amountOf(overview?.totalCommissions, overview?.currency)} note="Platform revenue" />
-              <MetricCard label="Payouts" value={amountOf(overview?.totalPayouts, overview?.currency)} note="Paid out to brands" />
-              <MetricCard label="Refunds" value={amountOf(overview?.totalRefunds, overview?.currency)} note="Money returned out" />
-            </>
-          )}
-        </div>
 
-        {overview ? (
-          <div className="mt-4 grid gap-3 md:grid-cols-4">
-            <PillStat label="Pending payouts" value={String(overview.pendingPayouts ?? '—')} />
-            <PillStat label="Open escrow" value={String(overview.activeEscrowHolds ?? '—')} />
-            <PillStat label="Unresolved reconciliation" value={String(overview.unresolvedReconciliationItems ?? '—')} />
-            <PillStat label="Unresolved payments" value="Not available" />
-          </div>
-        ) : null}
+        <dl aria-label="Finance totals" aria-busy={overviewLoading && !overview} className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          {([
+            ['Gross volume', overview?.gmv],
+            ['Commissions', overview?.totalCommissions],
+            ['Payouts', overview?.totalPayouts],
+            ['Refunds', overview?.totalRefunds],
+          ] as const).map(([label, total]) => (
+            <div key={label} className="min-w-0 rounded-xl bg-slate-100 px-3 py-3 dark:bg-white/[0.07]">
+              <dt className="text-xs font-medium text-slate-600 dark:text-slate-300">{label}</dt>
+              <dd className="mt-1 break-words text-base font-bold tabular-nums text-slate-900 sm:text-lg dark:text-white">
+                {amountOf(total, overview?.currency)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        <dl aria-label="Operational counts" aria-busy={overviewLoading && !overview} className="mt-3 grid gap-2 rounded-xl border border-black/10 px-3 py-3 sm:grid-cols-3 sm:gap-3 dark:border-white/10">
+          {([
+            ['Pending payouts', overview?.pendingPayouts],
+            ['Open escrow', overview?.activeEscrowHolds],
+            ['Unresolved reconciliation', overview?.unresolvedReconciliationItems],
+          ] as const).map(([label, count]) => (
+            <div key={label} className="flex min-h-8 items-center justify-between gap-3 sm:flex-col sm:items-start sm:gap-1">
+              <dt className="text-sm font-medium text-slate-600 dark:text-slate-300">{label}</dt>
+              <dd className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">{count ?? '—'}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start">
+          {canProcess && (
+            <details className="min-w-0 flex-1 rounded-xl border border-black/10 px-3 dark:border-white/10">
+              <summary className="min-h-11 cursor-pointer rounded-lg py-3 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 dark:text-slate-100 dark:focus-visible:outline-violet-300">Maintenance actions</summary>
+              <div className="flex flex-wrap gap-2 pb-3">
+                <button
+                  type="button"
+                  onClick={() => void handleRunReconciliation('LEDGER_INTEGRITY')}
+                  disabled={busyKey === 'run:LEDGER_INTEGRITY'}
+                  className="neu-pressed-button min-h-11 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-60 dark:text-white dark:focus-visible:outline-violet-300"
+                >
+                  {busyKey === 'run:LEDGER_INTEGRITY' ? 'Running…' : 'Run ledger check'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleRepairCustomSettlements()}
+                  disabled={busyKey === 'repair:custom-settlements'}
+                  className="neu-pressed-button min-h-11 rounded-xl px-3 py-2 text-sm font-semibold text-violet-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-60 dark:text-violet-200 dark:focus-visible:outline-violet-300"
+                >
+                  {busyKey === 'repair:custom-settlements' ? 'Repairing…' : 'Repair custom settlements'}
+                </button>
+              </div>
+            </details>
+          )}
+          <details className="rounded-xl border border-black/10 px-3 dark:border-white/10">
+            <summary className="min-h-11 cursor-pointer rounded-lg py-3 text-sm font-semibold text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 dark:text-slate-100 dark:focus-visible:outline-violet-300">Data coverage</summary>
+            <dl className="flex flex-wrap gap-x-3 gap-y-1 pb-3 text-sm text-slate-600 dark:text-slate-300">
+              <dt>Unresolved payments</dt>
+              <dd className="font-semibold">Not available</dd>
+            </dl>
+          </details>
+        </div>
       </section>
 
       <section className="overflow-hidden neu-recessed-card">
@@ -1110,7 +1119,7 @@ const AdminFinancePage: React.FC = () => {
         <div className="max-h-[76vh] overflow-y-auto px-4 py-4">
           {activeTab === 'overview' && (
             <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
-              <Panel title="Recent Reconciliation Runs" description="Latest finance integrity jobs">
+              <Panel title="Recent Reconciliation Runs">
                 <TableWrap availability={availability.overview} retry={loadOverview} label="finance overview" loading={overviewLoading} empty={!overview?.recentRuns?.length} emptyMessage="No reconciliation runs yet.">
                   <table className="w-full text-left text-sm">
                     <thead>
@@ -1135,7 +1144,7 @@ const AdminFinancePage: React.FC = () => {
                 </TableWrap>
               </Panel>
 
-              <Panel title="Recent Finance Documents" description="Newest receipts and statements">
+              <Panel title="Recent Finance Documents">
                 <TableWrap availability={availability.overview} retry={loadOverview} label="finance overview" loading={overviewLoading} empty={!overview?.recentDocuments?.length} emptyMessage="No finance documents yet.">
                   <div className="space-y-2">
                     {(overview?.recentDocuments ?? []).map((document) => (
@@ -1159,7 +1168,7 @@ const AdminFinancePage: React.FC = () => {
               </Panel>
 
               {overview?.settlementState ? (
-                <Panel title="Settlement State" description="Held, released, pending, eligible, refunded, and wallet-visible settlement totals.">
+                <Panel title="Settlement State">
                   <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <MetricCard label="Total held funds" value={amountOf(overview.settlementState.totalHeldFunds, overview.settlementState.currency || overview.currency)} note="Held across standard and custom orders" />
                     <MetricCard label="Upfront released" value={amountOf(overview.settlementState.upfrontReleasedFunds, overview.settlementState.currency || overview.currency)} note="Released upfront portions" />
@@ -1177,7 +1186,7 @@ const AdminFinancePage: React.FC = () => {
           )}
 
           {activeTab === 'payments' && (
-            <Panel title="Payment Attempts" description="Every captured or attempted payment across standard and custom orders">
+            <Panel title="Payment Attempts">
               <div className="grid gap-3 pb-4 md:grid-cols-2 xl:grid-cols-4">
                 <UniversalSelect value={paymentStatusFilter} onChange={setPaymentStatusFilter} options={SELECTS.paymentStatus} placeholder="Status" />
                 <UniversalSelect value={paymentGatewayFilter} onChange={setPaymentGatewayFilter} options={SELECTS.paymentGateway} placeholder="Gateway" />
@@ -1346,7 +1355,7 @@ const AdminFinancePage: React.FC = () => {
           )}
 
           {activeTab === 'transactions' && (
-            <Panel title="Ledger Transactions" description="Filterable payment, release, payout, refund, and reversal activity">
+            <Panel title="Ledger Transactions">
               <div className="grid gap-3 pb-4 md:grid-cols-2 xl:grid-cols-4">
                 <UniversalSelect value={transactionTypeFilter} onChange={setTransactionTypeFilter} options={SELECTS.transactionType} placeholder="Transaction type" />
                 <UniversalSelect value={transactionReferenceFilter} onChange={setTransactionReferenceFilter} options={SELECTS.transactionReference} placeholder="Reference type" />
@@ -1435,7 +1444,7 @@ const AdminFinancePage: React.FC = () => {
           )}
 
           {activeTab === 'commission' && (
-            <Panel title="Commission Rules" description="Platform and brand-specific commission configuration">
+            <Panel title="Commission Rules">
               <div className="mb-4 flex justify-end">
                 {canProcess && (
                   <button type="button" onClick={openCreateRule} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 dark:bg-white dark:text-slate-950">
@@ -1499,7 +1508,7 @@ const AdminFinancePage: React.FC = () => {
 
           {activeTab === 'reconciliation' && (
             <div className="space-y-4">
-              <Panel title="Reconciliation Runs" description="Trigger and inspect integrity jobs">
+              <Panel title="Reconciliation Runs">
                 <div className="mb-4 flex flex-wrap gap-2">
                   {canProcess && (
                     <>
@@ -1554,7 +1563,7 @@ const AdminFinancePage: React.FC = () => {
                 </TableWrap>
               </Panel>
 
-              <Panel title="Reconciliation Queue" description="Claim, release, or resolve live finance exceptions">
+              <Panel title="Reconciliation Queue">
                 <div className="grid gap-3 pb-4 md:max-w-sm">
                   <UniversalSelect value={reconciliationStatusFilter} onChange={setReconciliationStatusFilter} options={SELECTS.reconciliationStatus} placeholder="Exception status" />
                 </div>
@@ -1609,7 +1618,7 @@ const AdminFinancePage: React.FC = () => {
           )}
 
           {activeTab === 'documents' && (
-            <Panel title="Financial Documents" description="Receipts, settlement statements, commission invoices, and credit notes">
+            <Panel title="Financial Documents">
               <div className="grid gap-3 pb-4 md:max-w-sm">
                 <UniversalSelect value={documentTypeFilter} onChange={setDocumentTypeFilter} options={SELECTS.documentType} placeholder="Document type" />
               </div>
@@ -1712,7 +1721,7 @@ const AdminFinancePage: React.FC = () => {
                 />
               </Panel>
 
-              <Panel title="Finance breakdown" description="Compact receipt-style order math for finance review.">
+              <Panel title="Finance breakdown">
                 <DetailList
                   items={[
                     {
@@ -1777,7 +1786,7 @@ const AdminFinancePage: React.FC = () => {
               </Panel>
             </div>
 
-            <Panel title="Line items" description="Saved checkout line items for quick order verification.">
+            <Panel title="Line items">
               {!standardOrderDetail.orderItems?.length ? (
                 <div className="rounded-2xl border border-dashed border-black/10 px-4 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
                   No line items were returned for this order.
@@ -1891,7 +1900,7 @@ const AdminFinancePage: React.FC = () => {
                 />
               </Panel>
 
-              <Panel title="Finance breakdown" description="Receipt-style custom-order price summary without leaving the finance console.">
+              <Panel title="Finance breakdown">
                 <DetailList
                   items={[
                     {
@@ -2013,7 +2022,7 @@ const AdminFinancePage: React.FC = () => {
               <Snapshot title="Next action" value={paymentDetail.nextAction} />
               <Snapshot title="Bank account" value={paymentDetail.bankAccount} />
             </Panel>
-            <Panel title="Event Trail" description="Recorded payment lifecycle events">
+            <Panel title="Event Trail">
               <div className="space-y-2">
                 {paymentDetail.events.map((event) => (
                   <div key={event.id} className="rounded-2xl border border-black/10 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
@@ -2213,12 +2222,6 @@ const MetricCard: React.FC<{ label: string; value: string; note: string }> = ({ 
   </div>
 );
 
-const PillStat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="chip-inset px-4 py-3">
-    <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</div>
-    <div className="mt-1 text-xl font-bold text-slate-900 dark:text-white">{value}</div>
-  </div>
-);
 
 const Badge: React.FC<{ tone: string; label: string }> = ({ tone, label }) => (
   <span className={`chip-sm font-semibold ${tone}`}>{label}</span>
