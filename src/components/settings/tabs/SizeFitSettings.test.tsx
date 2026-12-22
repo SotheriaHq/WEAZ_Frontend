@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type React from 'react';
 import SizeFitSettings from './SizeFitSettings';
 
 const mocks = vi.hoisted(() => ({
@@ -8,6 +9,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/api/SizeFitApi', () => ({
   SizeFitApi: { getMyProfile: mocks.get, updateSettings: mocks.update },
+}));
+vi.mock('@/components/ui/Select', () => ({
+  Select: (props: React.ComponentProps<'select'>) => <select {...props} />,
 }));
 vi.mock('@/api/httpClient', () => ({ apiClient: {} }));
 vi.mock('react-redux', () => ({ useDispatch: () => vi.fn(), useSelector: () => null }));
