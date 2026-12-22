@@ -48,3 +48,59 @@ export function canPersistCollectionSnapshot(
 ): boolean {
   return !submitting && (hydratedSessionId === sessionId || restoredSnapshot);
 }
+
+type CollectionFilterSelection = Record<string, string[]>;
+
+export const normalizeFilterSelectionFromDetail = (detail: any): CollectionFilterSelection => {
+  if (!detail || typeof detail !== "object") return {};
+
+  const mapSelection = (input: unknown): CollectionFilterSelection => {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return {};
+    }
+    const next: CollectionFilterSelection = {};
+    Object.entries(input as Record<string, unknown>).forEach(
+      ([dimensionId, value]) => {
+        if (!dimensionId) return;
+        const values = Array.isArray(value)
+          ? value.filter((item): item is string => typeof item === "string")
+          : [];
+        if (values.length > 0) {
+          next[dimensionId] = Array.from(new Set(values));
+        }
+      },
+    );
+    return next;
+  };
+
+  const directSelection = mapSelection((detail as any).filterSelection);
+  if (Object.keys(directSelection).length > 0) return directSelection;
+
+  const rows = Array.isArray((detail as any).filters)
+    ? ((detail as any).filters as any[])
+    : [];
+  if (rows.length === 0) return {};
+
+  const next: CollectionFilterSelection = {};
+  rows.forEach((row) => {
+    const dimensionId =
+      (typeof row?.dimensionId === "string" && row.dimensionId) ||
+      (typeof row?.dimension?.id === "string" && row.dimension.id) ||
+      (typeof row?.filterValue?.dimensionId === "string" &&
+        row.filterValue.dimensionId) ||
+      "";
+    const valueId =
+      (typeof row?.valueId === "string" && row.valueId) ||
+      (typeof row?.filterValueId === "string" && row.filterValueId) ||
+      (typeof row?.filterValue?.id === "string" && row.filterValue.id) ||
+      "";
+    if (!dimensionId || !valueId) return;
+    const current = next[dimensionId] ?? [];
+    if (!current.includes(valueId)) {
+      next[dimensionId] = [...current, valueId];
+    }
+  });
+
+  return next;
+};
+
