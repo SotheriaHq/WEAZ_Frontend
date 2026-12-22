@@ -387,7 +387,6 @@ const REQUIRED_MARK_BASE =
 const REQUIRED_MARK_RESTING = 'text-purple-500 dark:text-purple-400';
 const REQUIRED_MARK_ERROR = 'text-rose-500 dark:text-rose-400';
 
-const KEY_CHIP_PREVIEW_LIMIT = 14;
 
 const mapConfigurationToForm = (configuration: CustomOrderConfiguration): ConfigurationFormState => ({
   buyerInstructionText: configuration.buyerInstructionText ?? '',
@@ -1752,7 +1751,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         <>
         <div className="mt-3">
           <StableMeasurementOptions
-            options={availableMeasurementKeys.map((key) => ({ key, label: getMeasurementLabel(key) }))}
+            options={availableMeasurementKeys.map((key) => ({ key, label: getMeasurementLabel(key), category: measurementPointByKey.get(key)?.category }))}
             selectedKeys={form.requiredMeasurementKeys}
             onToggle={(key) => updateForm(
               'requiredMeasurementKeys',
@@ -1761,7 +1760,6 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
                 : [...form.requiredMeasurementKeys, key],
             )}
             disabled={disabled}
-            initialLimit={KEY_CHIP_PREVIEW_LIMIT}
             emptyLabel={isMeasurementPointsLoading
               ? 'Loading measurement points…'
               : measurementPointsError
@@ -1774,7 +1772,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             value={manualMeasurementKeyInput}
             onChange={(event) => setManualMeasurementKeyInput(event.target.value)}
             disabled={disabled || isSubmittingManualKey}
-            className={`${fieldClassName} flex-1`}
+            className={`${fieldClassName} min-w-0 flex-1`}
             placeholder="Add missing measurement key"
           />
           <button
