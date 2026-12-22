@@ -10,9 +10,9 @@ vi.mock('./CustomOrderUi', () => ({ formatDateTime: (date: string) => date }));
 
 function mount(orderId: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const element = (id: string) => <QueryClientProvider client={client}><CustomOrderPaymentHistory orderId={id} /></QueryClientProvider>;
+  const element = (id: string, ownerId = 'buyer') => <QueryClientProvider client={client}><CustomOrderPaymentHistory orderId={id} ownerId={ownerId} /></QueryClientProvider>;
   const view = render(element(orderId));
-  return { ...view, changeOrder: (id: string) => view.rerender(element(id)) };
+  return { ...view, changeOrder: (id: string, ownerId?: string) => view.rerender(element(id, ownerId)) };
 }
 
 describe('custom order payment attempts', () => {
@@ -28,6 +28,15 @@ describe('custom order payment attempts', () => {
     expect(screen.getByText(/99,086.30/)).toBeInTheDocument();
     expect(screen.getByText(/entire checkout/)).toBeInTheDocument();
     expect(screen.queryByText('No payment attempts yet.')).not.toBeInTheDocument();
+  });
+
+  it('does not retain previous buyer data for the same order id when identity changes', async () => {
+    listPaymentAttempts.mockResolvedValueOnce([{ id:'old', reference:'prior-buyer-reference', status:'PAID', amount:10, currency:'NGN', createdAt:'2026-12-22' }]).mockRejectedValueOnce(new Error('not found'));
+    const view = mount('old');
+    expect(await screen.findByText('prior-buyer-reference')).toBeInTheDocument();
+    view.changeOrder('old', 'another-buyer');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('prior-buyer-reference')).not.toBeInTheDocument();
   });
 
   it('does not show false empty or old order attempts on error, then retries', async () => {

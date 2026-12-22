@@ -18,11 +18,11 @@ function paymentLabel(attempt: CustomOrderPaymentAttempt) {
   }
 }
 
-export function CustomOrderPaymentHistory({ orderId }: { orderId: string }) {
+export function CustomOrderPaymentHistory({ orderId, ownerId }: { orderId: string; ownerId: string }) {
   const { data: attempts, loading, fetching, error, refetch } = useCachedResource<CustomOrderPaymentAttempt[]>({
-    queryKey: ['orders', 'customPaymentAttempts', orderId],
+    queryKey: ['orders', 'customPaymentAttempts', orderId, ownerId],
     queryFn: ({ signal }) => customOrdersBuyerApi.listPaymentAttempts(orderId, signal),
-    enabled: Boolean(orderId),
+    enabled: Boolean(orderId && ownerId),
     retainPreviousData: false,
     refetchOnMount: 'always',
   });

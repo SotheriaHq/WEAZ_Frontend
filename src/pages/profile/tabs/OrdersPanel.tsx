@@ -1506,7 +1506,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
         </section>
       ) : null}
 
-      <CustomOrderPaymentHistory orderId={orderId} />
+      {profile?.id && <CustomOrderPaymentHistory orderId={orderId} ownerId={profile.id} />}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
