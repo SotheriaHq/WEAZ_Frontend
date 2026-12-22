@@ -243,7 +243,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                 <button type="button" className="text-sm font-semibold text-primary" disabled={photosBusy}
                   onClick={() => void revealEvidence()}>{photosBusy ? 'Loading…' : 'Load or refresh private photos'}</button>
                 {photosError ? <p role="alert" className="text-xs">{photosError}</p> : null}
-                {privatePhotos?.disputeId === disputeId && privatePhotos.scope === getApiSessionScope() ? (
+                {privatePhotos && privatePhotos.disputeId === disputeId && privatePhotos.scope === getApiSessionScope() ? (
                   privatePhotos.urls.length ? <div className="grid grid-cols-2 gap-2">
                     {privatePhotos.urls.map((photo, index) => <img key={photo.id} src={photo.url}
                       referrerPolicy="no-referrer" alt={`Protected case photo ${index + 1}`} className="w-full rounded-lg object-contain" />)}

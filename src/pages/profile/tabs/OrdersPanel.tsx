@@ -857,6 +857,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const canConfirmDelivery =
     order?.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION';
   const canReportIssue = canOpenCustomOrderIssue(order);
+  const reportOrderRef = useRef(order?.id);
+  reportOrderRef.current = order?.id;
   useEffect(() => {
     setIssuePhotos([]);
     setIssueDescription('');
@@ -1030,6 +1032,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const handleReportIssue = async () => {
     if (!canReportIssue || issueDescription.trim().length < 10 || issuePhotos.length === 0 || !order) return;
     const scope = getApiSessionScope();
+    const canContinue = () => scope === getApiSessionScope() && mountedRef.current && reportOrderRef.current === order.id;
     const config = { _authScope: scope } as SessionRequestConfig;
     const approved = await confirm({
       title: 'Report an issue with this order?',
@@ -1038,27 +1041,26 @@ export const BuyerCustomOrderDetailView: React.FC<{
       cancelText: 'Go back',
       isDestructive: true,
     });
-    if (!approved || scope !== getApiSessionScope() || !mountedRef.current) return;
+    if (!approved || !canContinue()) return;
     await wrapMutation(async () => {
       const photoFileIds: string[] = [];
       for (const entry of issuePhotos) {
-        if (scope !== getApiSessionScope() || !mountedRef.current) throw new Error('Open this order again to report the issue.');
+        if (!canContinue()) throw new Error('Open this order again to report the issue.');
         if (entry.uploadedId) { photoFileIds.push(entry.uploadedId); continue; }
         const data = new FormData();
         data.append('file', entry.file);
         const response = await apiClient.post('/uploads/message-image', data, { ...config, headers: { 'Content-Type': 'multipart/form-data' } });
         const uploaded = (response.data?.data ?? response.data)?.id;
         if (typeof uploaded !== 'string') throw new Error('Photo upload could not be confirmed. Try again.');
-        if (scope !== getApiSessionScope() || !mountedRef.current) throw new Error('Open this order again to report the issue.');
+        if (!canContinue()) throw new Error('Open this order again to report the issue.');
         photoFileIds.push(uploaded);
         setIssuePhotos(previous => previous.map(photo => photo.file === entry.file ? { ...photo, uploadedId: uploaded } : photo));
       }
-      if (scope !== getApiSessionScope() || !mountedRef.current) throw new Error('Open this order again to report the issue.');
+      if (!canContinue()) throw new Error('Open this order again to report the issue.');
       const result = await customOrdersBuyerApi.reportIssue(order.id, {
         issueType, description: issueDescription.trim(), evidenceJson: { photoFileIds },
       }, config);
-      setIssuePhotos([]);
-      setIssueDescription('');
+      if (canContinue()) { setIssuePhotos([]); setIssueDescription(''); }
       return result;
     }, 'Issue reported');
   };
