@@ -51,6 +51,9 @@ jobs:
       - name: Fitting share access management
         run: npx vitest run src/pages/profile/EndUserSizeFitQuickShareModal.access.test.tsx
 
+      - name: Shared fitting reader privacy
+        run: npx vitest run src/pages/profile/SharedFittingsReader.test.tsx
+
       - name: Launch notification settings
         run: npx vitest run src/__tests__/LaunchNotificationSettings.test.tsx
 
