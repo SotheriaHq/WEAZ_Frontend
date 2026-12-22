@@ -3,7 +3,7 @@ import SubscriptionCompensations from '@/components/custom-orders/SubscriptionCo
 import { QueueFacts } from '@/components/custom-orders/CustomOrderQueue';
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -28,6 +28,7 @@ import type {
   AdminStandardOrderDetail,
 } from '@/types/admin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
+import FinanceConsoleNav from './FinanceConsoleNav';
 import { describeReconciliationCoverage } from './reconciliationCoverage';
 
 type FinanceTab =
@@ -275,7 +276,9 @@ const orderStatusTone = (value?: string | null) => {
 
 const AdminFinancePage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { reference: routePaymentReference } = useParams<{ reference?: string }>();
+  const management = !routePaymentReference && searchParams.get('section') === 'management';
   const { hasPermission } = useAdminPermissions();
   const canProcess = hasPermission('PAYOUTS_PROCESS');
   const mountedRef = useRef(true);
@@ -526,22 +529,14 @@ const AdminFinancePage: React.FC = () => {
   }, [loadOverview]);
 
   useEffect(() => {
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void loadOverview();
-      }
-    }, 20_000);
-    return () => window.clearInterval(interval);
-  }, [loadOverview]);
-
-  useEffect(() => {
+    if (management) return;
     if (activeTab === 'payments') void loadPayments();
     if (activeTab === 'escrow') void loadEscrow();
     if (activeTab === 'transactions') void loadTransactions();
     if (activeTab === 'commission') void loadCommissionRules();
     if (activeTab === 'reconciliation') void loadReconciliation();
     if (activeTab === 'documents') void loadDocuments();
-  }, [activeTab, loadCommissionRules, loadDocuments, loadEscrow, loadPayments, loadReconciliation, loadTransactions]);
+  }, [management, activeTab, loadCommissionRules, loadDocuments, loadEscrow, loadPayments, loadReconciliation, loadTransactions]);
 
   const closeOrderDetail = useCallback(() => {
     orderDetailRequestRef.current += 1;
@@ -973,31 +968,27 @@ const AdminFinancePage: React.FC = () => {
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Finance' }]} />
-      <QueueRefundAttention />
-      <SubscriptionCompensations />
-      <section className="space-y-3 rounded-2xl border border-violet-200 p-4 dark:border-violet-900">
-        <h2 className="font-bold">Custom-order capture liabilities</h2>
-        <div className="grid grid-cols-2 gap-3"><div><p className="text-xs">Waiting-order holds</p><p className="font-bold tabular-nums">{overview?.queuedCustomHeldAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.queuedCustomHeldAmount, overview.currency)}</p></div><div><p className="text-xs">Refund obligations processing</p><p className="font-bold tabular-nums">{overview?.pendingRefundAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.pendingRefundAmount, overview.currency)}</p></div></div>
-        <p className="text-xs text-slate-600 dark:text-slate-300">Pending and Up Next captures remain liabilities, separate from earned commission and payout eligibility. Refunds may be pending, settled or need attention. Payment totals include each capture once; partial refunds affect only their recorded custom-order share.</p>
-      </section>
-
-      <div className="flex border-b border-black/10 dark:border-white/10 gap-6">
-        <button
-          type="button"
-          onClick={() => navigate('/admin/finance')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
-        >
-          Finance Control
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/finance/settlement-policies')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-        >
-          Settlement Policies
-        </button>
-      </div>
-
+      <FinanceConsoleNav active={management ? 'management' : 'control'} />
+      {management ? (
+        <section aria-labelledby="finance-management-title" className="space-y-4">
+          <h1 id="finance-management-title" className="text-xl font-bold text-slate-900 dark:text-white">Finance Management</h1>
+          <QueueRefundAttention compact />
+          <SubscriptionCompensations compact />
+          <section className="neu-recessed-card space-y-3 p-4">
+            <h2 className="font-semibold">Custom-order liabilities</h2>
+            <FinanceLoadNotice availability={availability.overview} loading={overviewLoading} retry={loadOverview} label="custom-order liabilities" />
+            <dl aria-busy={overviewLoading && !overview} className="grid gap-3 sm:grid-cols-2">
+              <div><dt className="text-sm">Waiting-order holds</dt><dd className="font-bold tabular-nums">{amountOf(overview?.queuedCustomHeldAmount, overview?.currency)}</dd></div>
+              <div><dt className="text-sm">Refunds processing</dt><dd className="font-bold tabular-nums">{amountOf(overview?.pendingRefundAmount, overview?.currency)}</dd></div>
+            </dl>
+            <details className="text-sm text-slate-600 dark:text-slate-300">
+              <summary className="cursor-pointer font-semibold">How these amounts are calculated</summary>
+              <p className="mt-2">Waiting-order captures are liabilities, not earned commission or payable funds. Each capture is counted once; partial refunds count only toward their recorded order share.</p>
+            </details>
+          </section>
+        </section>
+      ) : (
+      <>
       <section aria-labelledby="finance-overview-title" className="neu-recessed-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 id="finance-overview-title" className="text-xl font-bold text-slate-900 dark:text-white">Finance Console</h1>
@@ -2120,6 +2111,8 @@ const AdminFinancePage: React.FC = () => {
           </div>
         </div>
       </Modal>
+      </>
+      )}
     </div>
   );
 };
