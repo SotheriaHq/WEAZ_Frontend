@@ -147,3 +147,6 @@ jobs:
 
       - name: Bag Options storefront selections
         run: npx vitest run src/components/bagging/ProductBagSelectorModal.test.tsx
+
+      - name: Explicit custom measurement confirmation
+        run: npx vitest run src/__tests__/CustomOrderComposerPage.test.tsx

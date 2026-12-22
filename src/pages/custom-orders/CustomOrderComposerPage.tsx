@@ -165,7 +165,13 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
   const [configuration, setConfiguration] = useState<CustomOrderConfiguration | null>(null);
   const [preview, setPreview] = useState<PricePreviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'preview' | 'order' | null>(null);
+  const submitting = pendingAction !== null;
+  const measurementRevision = useRef(0);
+  const invalidateMeasurementPreview = () => {
+    measurementRevision.current += 1;
+    setPreview(null);
+  };
   const [measurementValues, setMeasurementValues] = useState<Record<string, string>>({});
   const [lengthUnit, setLengthUnit] = useState<'CM' | 'IN'>('CM');
   const [customerName, setCustomerName] = useState('');
@@ -377,12 +383,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
             );
 
             setMeasurementValues(nextValues);
-            setMeasurementConfirmed(
-              !buyerRequiredKeys.some((key) => {
-                const value = Number(nextValues[key]);
-                return !(Number.isFinite(value) && value > 0);
-              }),
-            );
+            setMeasurementConfirmed(false);
 
             const lastUpdatedAt = sizeFit.lastUpdatedAt
               ? new Date(sizeFit.lastUpdatedAt).getTime()
@@ -591,6 +592,8 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
 
   const handleLengthUnitChange = (nextUnit: 'CM' | 'IN') => {
     if (nextUnit === lengthUnit) return;
+    invalidateMeasurementPreview();
+    setMeasurementConfirmed(false);
     setMeasurementValues((current) => {
       const converted: Record<string, string> = { ...current };
       for (const key of requiredMeasurementKeys) {
@@ -608,7 +611,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
   };
 
   const handlePreview = async () => {
-    if (!configuration) return;
+    if (!configuration || submitting) return;
     if (missingMeasurements.length > 0) {
       toast.error(`Add all ${missingMeasurements.length} required measurements before previewing.`);
       return;
@@ -626,7 +629,8 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
       return;
     }
 
-    setSubmitting(true);
+    setPendingAction('preview');
+    const revision = measurementRevision.current;
     try {
       await persistMeasurementProfile();
       const data = await customOrdersBuyerApi.previewPrice({
@@ -640,6 +644,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         displayChartFamily,
         resolverPolicy: 'MAX_OF_BOTH',
       });
+      if (measurementRevision.current !== revision) return;
       setPreview(data);
       if (data.quoteStatus === 'MANUAL_QUOTE_REQUIRED') {
         toast.error('This measurement profile requires manual quote review before payment.');
@@ -654,7 +659,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Unable to calculate custom-order preview');
     } finally {
-      setSubmitting(false);
+      setPendingAction(null);
     }
   };
 
@@ -744,6 +749,10 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
   const handleCreateOrder = async () => {
     if (submitting) return;
     if (!configuration) return;
+    if (!measurementConfirmed) {
+      toast.error('Confirm the measurement snapshot before continuing.');
+      return;
+    }
     if (!preview) {
       toast.error('Create a price preview before placing the custom order.');
       return;
@@ -779,7 +788,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
       return;
     }
 
-    setSubmitting(true);
+    setPendingAction('order');
     let createdOrderId: string | null = null;
     let checkoutIntentId: string | null = null;
     try {
@@ -856,7 +865,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         onOrderCreated?.(createdOrderId);
       }
     } finally {
-      setSubmitting(false);
+      setPendingAction(null);
     }
   };
 
@@ -1060,6 +1069,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                   <input
                     value={measurementValues[key] ?? ''}
                     onChange={(event) => {
+                      invalidateMeasurementPreview();
                       setMeasurementConfirmed(false);
                       if (needsMeasurementReviewPrompt) setMeasurementRecencyConfirmed(false);
                       setMeasurementValues((current) => ({ ...current, [key]: event.target.value }));
@@ -1073,7 +1083,10 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
               ))}
             </div>
             <label className="mt-5 flex items-start gap-3 rounded-2xl bg-black/[0.03] px-4 py-3 text-sm dark:bg-white/[0.04]">
-              <input type="checkbox" checked={measurementConfirmed} onChange={(event) => setMeasurementConfirmed(event.target.checked)} />
+              <input type="checkbox" checked={measurementConfirmed} onChange={(event) => {
+                if (!event.target.checked) invalidateMeasurementPreview();
+                setMeasurementConfirmed(event.target.checked);
+              }} />
               <span className="text-slate-700 dark:text-slate-200">I confirm these measurement values are the exact snapshot I want used for pricing, checkout, and brand production review.</span>
             </label>
             {needsMeasurementReviewPrompt ? (
@@ -1312,9 +1325,9 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
               ) : <div className="rounded-2xl bg-black/[0.04] px-4 py-3 text-xs dark:bg-white/[0.04]">Generate a preview to lock the buyer-facing price before placing the order.</div>}
             </div>
             <div className="mt-5 space-y-3">
-              <button type="button" onClick={handlePreview} disabled={submitting} className="w-full rounded-full border border-black/10 px-4 py-3 text-sm font-semibold text-slate-800 disabled:opacity-60 dark:border-white/10 dark:text-white">{submitting ? 'Calculating preview...' : 'Lock price preview'}</button>
-              <button type="button" onClick={handleCreateOrder} disabled={submitting || !preview || preview.quoteStatus === 'MANUAL_QUOTE_REQUIRED'} className="w-full rounded-full bg-emerald-500 px-4 py-3 text-sm font-semibold text-black disabled:opacity-60">
-                {submitting ? 'Adding to bag...' : preview?.checkoutIntentId ? 'Add custom order to bag' : 'Create custom order'}
+              <button type="button" onClick={handlePreview} disabled={submitting} className="w-full rounded-full border border-black/10 px-4 py-3 text-sm font-semibold text-slate-800 disabled:opacity-60 dark:border-white/10 dark:text-white">{pendingAction === 'preview' ? 'Calculating preview...' : 'Lock price preview'}</button>
+              <button type="button" onClick={handleCreateOrder} disabled={submitting || !measurementConfirmed || !preview || preview.quoteStatus === 'MANUAL_QUOTE_REQUIRED'} className="w-full rounded-full bg-emerald-500 px-4 py-3 text-sm font-semibold text-black disabled:opacity-60">
+                {pendingAction === 'order' ? 'Adding to bag...' : preview?.checkoutIntentId ? 'Add custom order to bag' : 'Create custom order'}
               </button>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {preview?.checkoutIntentId
