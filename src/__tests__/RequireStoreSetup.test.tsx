@@ -41,7 +41,7 @@ describe('RequireStoreSetup', () => {
     });
   });
 
-  it('redirects brands to profile setup before allowing store setup access', async () => {
+  it.each([['/studio/store/setup', false], ['/studio/verification/apply', false], ['/studio/verification', true], ['/studio/verification/submitted', true]] as const)('preserves verification receipt access without relaxing setup/apply gates (%s)', async (path, accessible) => {
     const store = configureStore({
       reducer: {
         user: userReducer,
@@ -105,10 +105,10 @@ describe('RequireStoreSetup', () => {
 
     render(
       <Provider store={store}>
-        <MemoryRouter initialEntries={['/studio/store/setup']}>
+        <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route
-              path="/studio/store/setup"
+              path={path}
               element={
                 <RequireStoreSetup>
                   <div>Store setup content</div>
@@ -122,10 +122,10 @@ describe('RequireStoreSetup', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Profile setup')).toBeInTheDocument();
+      expect(screen.getByText(accessible ? 'Store setup content' : 'Profile setup')).toBeInTheDocument();
     });
 
-    expect(screen.queryByText('Store setup content')).not.toBeInTheDocument();
+    expect(screen.queryByText(accessible ? 'Profile setup' : 'Store setup content')).not.toBeInTheDocument();
   });
 
   it('sends unverified store setup attempts back to profile without a studio next path', async () => {

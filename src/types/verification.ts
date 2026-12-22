@@ -84,6 +84,7 @@ export interface VerificationInfoItem {
 }
 
 export interface VerificationDraftData {
+  currentStep?: number | null;
   ownerLegalFirstName?: string;
   ownerLegalLastName?: string;
   ownerDateOfBirth?: string;
@@ -138,7 +139,7 @@ export interface VerificationStatusResponse {
   storeReadiness?: VerificationStoreReadiness;
   nudgeOptOut?: boolean;
   attemptHistory?: VerificationAttemptHistoryItem[];
-  latestAttempt?: Record<string, unknown> | null;
+  latestAttempt?: { attemptNumber?: number; submittedAt?: string | null; submittedEvidence?: string[] } | null;
 }
 
 export interface VerificationDraftResponse {

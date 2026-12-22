@@ -72,8 +72,9 @@ const RequireStoreSetup: React.FC<{ children: React.ReactNode }> = ({ children }
   const hasBrandAccess = hasActiveBrandMembership(user);
   const requiresEmailVerification =
     hasBrandAccess && effectiveEmailVerified === false;
+  const isVerificationStatusRoute = location.pathname === '/studio/verification' || location.pathname === '/studio/verification/submitted';
   const requiresProfileCompletion =
-    hasBrandAccess && effectiveProfileComplete === false;
+    hasBrandAccess && effectiveProfileComplete === false && !isVerificationStatusRoute;
   const missingProfileFieldsLabel = describeMissingProfileFields(
     status?.profileMissingFields,
   );
@@ -137,7 +138,7 @@ const RequireStoreSetup: React.FC<{ children: React.ReactNode }> = ({ children }
     return <Navigate to={brandProfileSetupDestination} replace />;
   }
 
-  if (isSetupRoute) {
+  if (isSetupRoute || isVerificationStatusRoute) {
     return <>{children}</>;
   }
 

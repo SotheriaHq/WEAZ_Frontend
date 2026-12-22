@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { useCachedResource } from '@/hooks/useCachedResource';
 import Button from '@/components/ui/Button';
 import type { RootState } from '@/store';
-import { setUser } from '@/features/userSlice';
+import { patchUser } from '@/features/userSlice';
 import { brandApi } from '@/api/BrandApi';
 import VerificationHistoryPanel from '@/components/studio/verification/VerificationHistoryPanel';
 import { getVerificationCallToAction, verificationStatusLabel } from '@/components/studio/verification/verificationShared';
@@ -24,8 +24,13 @@ import { formatWindow } from '@/components/verification/visitPresentation';
 import { getActiveBrandId } from '@/lib/brandAccess';
 import { useRealtime } from '@/realtime';
 import { getVisitAppointmentState, getBrandBadgeDisplay } from './verificationWorkspacePresentation';
+import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 import { showNotice } from '@/components/ui/NoticeModal';
 
+const EVIDENCE_LABELS: Record<string, string> = {
+  OWNER_PHOTO: 'Owner photo', ID_FRONT: 'Government ID (front)', ID_BACK: 'Government ID (back)',
+  CAC_CERTIFICATE: 'Business registration', AUTHORITY_PROOF: 'Authority proof', SIGNED_LETTER: 'Signed declaration',
+};
 const VERIFICATION_JOURNEY = [
   { step: 1, label: 'Profile', heading: 'Store profile' },
   { step: 2, label: 'Apply', heading: 'Identity & evidence submission' },
@@ -38,8 +43,8 @@ const TOTAL_VERIFICATION_STEPS = VERIFICATION_JOURNEY.length;
 const VERIFICATION_CHECKLIST = [
   {
     step: 1,
-    doneFrom: 1,
-    activeAt: 0,
+    doneFrom: 2,
+    activeAt: 1,
     title: 'Set up store profile',
     body: 'Storefront name, brand username and logo configured.',
   },
@@ -87,7 +92,8 @@ export default function StoreVerificationPage() {
   const dispatch = useDispatch();
   const user = useSelector((state: RootState) => state.user.profile);
   const brandId = user?.id;
-  const activeBrandId = getActiveBrandId(user) ?? brandId;
+  const workspaceId = getActiveBrandId(user);
+  const activeBrandId = workspaceId ?? brandId;
   const { onNotification } = useRealtime();
 
   const queryClient = useQueryClient();
@@ -98,7 +104,11 @@ export default function StoreVerificationPage() {
   const statusQuery = useQuery<VerificationStatusResponse | null>({
     queryKey: verificationKey,
     enabled: Boolean(brandId),
-    queryFn: ({ signal }) => brandApi.getVerificationStatus(brandId!, { force: true, signal }),
+    queryFn: async ({ signal }) => {
+      const result = await brandApi.getVerificationStatus(brandId!, { force: true, signal });
+      if (workspaceId && result.brandId !== workspaceId) throw new Error('Verification status belongs to a different workspace.');
+      return result;
+    },
     staleTime: 0,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
@@ -108,13 +118,16 @@ export default function StoreVerificationPage() {
   useEffect(() => {
     if (brandId) void statusQuery.refetch();
   }, [brandId, location.key, statusQuery.refetch]);
-  const draftResource = useCachedResource<boolean>({
-    queryKey: ['store', 'verification', 'hasDraft', brandId ?? 'anon'],
-    retainPreviousData: false,
-    enabled: Boolean(brandId),
-    queryFn: async () => draftHasValues(await brandApi.getVerificationDraft(brandId!)),
-  });
   const status = statusResource.data ?? null;
+  const draftResource = useCachedResource<boolean>({
+    queryKey: ['store', 'verification', 'hasDraft', brandId ?? 'anon', activeBrandId ?? 'none'],
+    retainPreviousData: false,
+    enabled: Boolean(brandId) && status?.verificationStatus === 'NOT_SUBMITTED',
+    queryFn: async ({ signal }) => draftHasValues(await brandApi.getVerificationDraft(brandId!, { signal })),
+  });
+  useEffect(() => {
+    if (status && (!workspaceId || status.brandId === workspaceId)) postStudioNativeEvent({ type: 'STORE_VERIFICATION_STATUS', status: status.verificationStatus });
+  }, [status, workspaceId]);
   const hasDraft = draftResource.data ?? false;
   const loading = statusResource.loading || draftResource.loading;
   const setStatus = useCallback(
@@ -152,8 +165,8 @@ export default function StoreVerificationPage() {
       user.verifiedExplanationUrl !== status.badgeState.verifiedExplanationUrl
     ) {
       dispatch(
-        setUser({
-          ...user,
+        patchUser({
+          id: user.id,
           verificationStatus: status.verificationStatus,
           isVerifiedBrand: status.badgeState.isVerifiedBrand,
           verificationBadgeVisible: status.badgeState.verificationBadgeVisible,
@@ -378,9 +391,7 @@ export default function StoreVerificationPage() {
     }
 
     if (
-      callToAction.primaryTo === '/studio/verification' &&
-      (status?.verificationStatus === 'PENDING' ||
-        status?.verificationStatus === 'IN_REVIEW')
+      callToAction.primaryTo === '/studio/verification'
     ) {
       const target = document.getElementById('verification-current-state');
       if (target) {
@@ -417,8 +428,8 @@ export default function StoreVerificationPage() {
       status?.verificationStatus === 'IN_REVIEW'
     )
       return 3;
-    return 2;
-  }, [badge.approved, status]);
+    return storePending.length ? 1 : 2;
+  }, [badge.approved, status, storePending.length]);
   const currentJourney =
     VERIFICATION_JOURNEY.find((entry) => entry.step === currentStep) ?? VERIFICATION_JOURNEY[1];
   const nextActionBody =
@@ -436,6 +447,8 @@ export default function StoreVerificationPage() {
   if (loading) {
     return <StudioPageSkeleton variant="detail" />;
   }
+
+  if (!status) return <section role="alert" className="p-5 space-y-3"><p>Verification status could not be loaded. Your submission and evidence remain saved.</p><Button onClick={() => void statusQuery.refetch()}>Retry status</Button></section>;
 
   return (
     <div className="space-y-4 bg-surface min-h-screen">
@@ -679,9 +692,7 @@ export default function StoreVerificationPage() {
                   {badge.label}
                 </h3>
                 <p className="mt-0.5 text-[11px] leading-snug text-on-surface-variant">
-                  {badge.visible
-                    ? 'Your trust badge is displayed across storefronts, catalog items, and brand cards.'
-                    : 'Complete verification to earn your official ARU verification badge.'}
+                  {badge.body}
                 </p>
               </div>
             </div>
@@ -828,6 +839,17 @@ export default function StoreVerificationPage() {
       </section>
 
       {/* History Log Section */}
+      {(status.latestAttempt?.submittedAt || status.verificationSubmittedAt) && (
+        <section aria-label="Submission receipt" className="rounded-2xl bg-surface-container-lowest p-5 space-y-3">
+          <h2 className="font-bold text-on-surface">Latest submission receipt</h2>
+          <p className="text-sm text-on-surface-variant">Attempt {status.latestAttempt?.attemptNumber ?? status.verificationAttemptNumber} · Submitted {new Date(status.latestAttempt?.submittedAt ?? status.verificationSubmittedAt!).toLocaleString()}</p>
+          <p className="text-sm">Current status: {verificationStatusLabel(status.verificationStatus)}</p>
+          {status.latestAttempt?.submittedEvidence ? (
+            <ul className="space-y-1 text-sm">{status.latestAttempt.submittedEvidence.map((item) => <li key={item}>{EVIDENCE_LABELS[item] ?? 'Submitted evidence'}</li>)}</ul>
+          ) : <p className="text-sm text-on-surface-variant">Evidence summary is unavailable.</p>}
+          <p className="text-xs text-on-surface-variant">This receipt records submission, not approval. Store availability and order eligibility are separate.</p>
+        </section>
+      )}
       <VerificationHistoryPanel attempts={status?.attemptHistory ?? []} />
 
       {physicalPending && visit ? (
