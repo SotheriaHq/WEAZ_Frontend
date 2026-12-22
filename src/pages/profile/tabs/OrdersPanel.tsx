@@ -1,3 +1,4 @@
+import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -684,6 +685,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
             strong
           />
         </div>
+        {order.paymentStatus === 'PAID' && <OrderCheckoutReceipt reference={order.financeBreakdown?.paymentReference || order.paymentReference} />}
       </section>
     </div>
   );

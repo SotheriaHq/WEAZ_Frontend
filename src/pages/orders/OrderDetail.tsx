@@ -1,3 +1,4 @@
+import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { confirmMyOrderDelivery, getMyOrder, resolveOrderAccess, type Order } from '@/api/StoreApi';
@@ -601,7 +602,7 @@ const OrderDetail: React.FC = () => {
                   value={formatDateTime(buyerReceipt.issuedAt) || 'Recorded'}
                 />
                 <ReceiptRow
-                  label="Amount paid"
+                  label="Recorded receipt settlement amount"
                   value={
                     buyerReceipt.settlementAmount != null
                       ? formatCurrency(
@@ -614,6 +615,8 @@ const OrderDetail: React.FC = () => {
               </div>
             </div>
           ) : null}
+
+          {order.paymentStatus === 'PAID' && <OrderCheckoutReceipt reference={financeBreakdown?.paymentReference || order.paymentReference} />}
 
           {/* Settlement release timeline hidden from buyer — brand-only financial data */}
         </div>
