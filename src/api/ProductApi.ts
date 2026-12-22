@@ -1,3 +1,4 @@
+import type { StoreReturnTerms } from '@/utils/storeReturnTerms';
 import { apiClient } from "./httpClient";
 import { createIdempotencyKey } from "./idempotency";
 import { unwrapApiResponse } from "../types/auth";
@@ -253,6 +254,7 @@ export interface ProductDto {
   materials?: string;
   careInstructions?: string;
   returnsEligible?: boolean;
+  returnPolicy?: StoreReturnTerms;
   sustainabilityClaim?: boolean;
   trackInventory?: boolean;
   allowBackorders?: boolean;

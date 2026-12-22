@@ -1,3 +1,4 @@
+import { editorReturnPolicyCopy, readEditorReturnPolicy } from '@/utils/storeReturnTerms';
 import React, {
   useState,
   useEffect,
@@ -337,6 +338,8 @@ type ProductEditorSupportData = {
 type ProductEditorPolicyDefaults = {
   processingTime: string;
   customOrderLeadTime: string;
+  storeReturnsAccepted: boolean | null;
+  returnWindowDays: number | null;
 };
 
 const defaultFormState: FormState = {
@@ -520,19 +523,23 @@ const EditProduct: React.FC = () => {
             processingTime: policies.processingTime || '',
             customOrderLeadTime:
               policies.shippingRules?.customOrderSettings?.leadTime || '',
+            ...readEditorReturnPolicy(policies),
           };
         } catch (error) {
           console.error("Failed to load store policy defaults", error);
           return {
             processingTime: '',
             customOrderLeadTime: '',
+            ...readEditorReturnPolicy(null),
           };
         }
       },
-      staleTime: 5 * 60 * 1000,
+      staleTime: 0,
       gcTime: 30 * 60 * 1000,
     });
 
+  const storeReturnsAccepted = storePolicyDefaults?.storeReturnsAccepted ?? null;
+  const storeReturnWindowDays = storePolicyDefaults?.returnWindowDays ?? null;
   const [form, setForm] = useState<FormState>(defaultFormState);
   const [includedFabricYards, setIncludedFabricYards] = useState("");
   const [fabricSellingRate, setFabricSellingRate] = useState("");
@@ -1925,7 +1932,7 @@ const EditProduct: React.FC = () => {
           weightUnit: form.weightUnit,
           materials: form.materials || undefined,
           careInstructions: form.careInstructions || undefined,
-          returnsEligible: form.returnsEligible,
+          returnsEligible: isEditMode ? form.returnsEligible : (storeReturnsAccepted === true && form.returnsEligible),
           sustainabilityClaim: form.sustainabilityClaim,
           trackInventory: form.trackInventory,
           allowBackorders: form.allowBackorders,
@@ -2161,6 +2168,7 @@ const EditProduct: React.FC = () => {
     },
     [
       form,
+      storeReturnsAccepted,
       handleStockConflict,
       revealCustomOrderProblems,
       selectedFilterValueIds,
@@ -2283,7 +2291,7 @@ const EditProduct: React.FC = () => {
         weightUnit: form.weightUnit,
         materials: form.materials || undefined,
         careInstructions: form.careInstructions || undefined,
-        returnsEligible: form.returnsEligible,
+        returnsEligible: isEditMode ? form.returnsEligible : (storeReturnsAccepted === true && form.returnsEligible),
         sustainabilityClaim: form.sustainabilityClaim,
         trackInventory: form.trackInventory,
         allowBackorders: form.allowBackorders,
@@ -2389,6 +2397,8 @@ const EditProduct: React.FC = () => {
     }
   }, [
     form,
+      isEditMode,
+      storeReturnsAccepted,
       handleStockConflict,
     revealCustomOrderProblems,
     selectedFilterValueIds,
@@ -4561,16 +4571,17 @@ const EditProduct: React.FC = () => {
                               Returns Eligible
                             </p>
                             <p className="text-xs text-gray-500">
-                              Allow customers to return this item within 30 days
+                              {editorReturnPolicyCopy(storeReturnsAccepted, storeReturnWindowDays, isEditMode && form.returnsEligible)}
                             </p>
                           </div>
                           <label className="relative inline-flex items-center cursor-pointer">
                             <input
                               type="checkbox"
-                              checked={form.returnsEligible}
-                              onChange={(e) =>
-                                updateForm("returnsEligible", e.target.checked)
-                              }
+                              checked={form.returnsEligible && (isEditMode || storeReturnsAccepted === true)}
+                              disabled={storeReturnsAccepted !== true && !(isEditMode && form.returnsEligible)}
+                              onChange={(e) => {
+                                if (!e.target.checked || storeReturnsAccepted === true) updateForm("returnsEligible", e.target.checked);
+                              }}
                               className="sr-only peer"
                             />
                             <div className="w-9 h-5 surface-control peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-purple-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600" />

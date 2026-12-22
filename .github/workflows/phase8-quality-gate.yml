@@ -80,7 +80,7 @@ jobs:
         run: npm run test:session-socket
 
       - name: Product fabric pricing suggestion
-        run: npx vitest run src/features/products/fabricPricingSuggestion.test.ts
+        run: npx vitest run src/features/products/fabricPricingSuggestion.test.ts src/utils/storeReturnTerms.test.ts
 
       - name: Immediate product media preview regression
         run: node --test scripts/test-product-media-preview.cjs

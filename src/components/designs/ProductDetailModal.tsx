@@ -1,3 +1,4 @@
+import { shopperReturnPolicyCopy, type StoreReturnTerms } from '@/utils/storeReturnTerms';
 import React, { useState, useEffect, useRef } from 'react';
 import Button from '@/components/ui/Button';
 import {
@@ -49,6 +50,8 @@ export interface ProductDetailData {
     id: string;
     name: string;
   };
+  returnsEligible?: boolean;
+  returnPolicy?: StoreReturnTerms;
   rating?: number;
   reviewsCount?: number;
   tags?: string[];
@@ -808,10 +811,8 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               className="overflow-hidden"
                             >
                               <div className="pb-4 text-sm text-[color:var(--wiez-text-secondary)] space-y-2">
-                                <p>• Standard delivery: 5-8 business days</p>
-                                <p>• Express delivery available at checkout</p>
-                                <p>• 30-day return policy for unworn items</p>
-                                <p>• Free returns on all orders</p>
+                                <p>Shipping timelines vary by destination and carrier.</p>
+                                {shopperReturnPolicyCopy(product.returnPolicy, product.returnsEligible).map((line) => <p key={line}>{line}</p>)}
                               </div>
                             </motion.div>
                           )}
