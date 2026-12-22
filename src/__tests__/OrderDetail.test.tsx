@@ -1,17 +1,39 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrderDetail from '@/pages/orders/OrderDetail';
+import { OrdersPanel } from '@/pages/profile/tabs/OrdersPanel';
 
 const resolveOrderAccess = vi.fn();
 const getMyOrder = vi.fn();
 const confirmMyOrderDelivery = vi.fn();
+const getBuyerPaymentStatus = vi.fn();
+vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:'buyer'}}}),useDispatch:()=>vi.fn()}));
+vi.mock('@/api/PaymentApi',()=>({paymentApi:{getBuyerPaymentStatus:(...args:unknown[])=>getBuyerPaymentStatus(...args)}}));
+const getMyOrders = vi.fn(async () => ({ items: [] as Array<Record<string, unknown>> }));
+const subscribe = () => () => undefined;
 
 vi.mock('@/api/StoreApi', () => ({
   resolveOrderAccess: (...args: unknown[]) => resolveOrderAccess(...args),
   getMyOrder: (...args: unknown[]) => getMyOrder(...args),
+  getMyOrders: () => getMyOrders(),
+  getMyOrdersVersion: vi.fn(async () => ({ version: 'test' })),
   confirmMyOrderDelivery: (...args: unknown[]) => confirmMyOrderDelivery(...args),
+}));
+
+vi.mock('@/realtime/RealtimeProvider', () => ({
+  useRealtime: () => ({ socketConnected: true, onNotification: subscribe, onMessageEvent: subscribe }),
+}));
+
+vi.mock('@/api/CustomOrderApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/CustomOrderApi')>(),
+  customOrdersBuyerApi: { list: vi.fn(async () => ({ items: [] })) },
+}));
+
+vi.mock('@/api/MessagingApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/MessagingApi')>(),
+  messagingApi: { getBulkOrderSummaries: vi.fn(async () => ({ items: [] })) },
 }));
 
 vi.mock('@/hooks/useReviewRuntimeFlags', () => ({
@@ -51,9 +73,24 @@ vi.mock('sonner', () => ({
   },
 }));
 
+function OrderHistoryDestination() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return <>
+    <output>{location.pathname}{location.search}</output>
+    <button type="button" onClick={() => navigate(-1)}>History back</button>
+  </>;
+}
+
 function showOrder() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={['/orders/order-1']}><Routes><Route path="/orders/:orderId" element={<OrderDetail />} /></Routes></MemoryRouter>
+    <MemoryRouter initialEntries={['/earlier', '/orders/order-1']}>
+      <Routes>
+        <Route path="/orders/:orderId" element={<OrderDetail />} />
+        <Route path="/profile" element={<OrderHistoryDestination />} />
+        <Route path="/earlier" element={<h1>Earlier screen</h1>} />
+      </Routes>
+    </MemoryRouter>
   </QueryClientProvider>);
 }
 
@@ -116,6 +153,15 @@ describe('OrderDetail', () => {
     expect(screen.queryByText('Order conversation')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Type a message for this order')).not.toBeInTheDocument();
   });
+  it('shows the whole checkout confirmed fee without replacing the individual standard order total',async()=>{
+    getMyOrder.mockResolvedValue({id:'order-1',status:'PAID',paymentStatus:'PAID',totalAmount:25000,currency:'NGN',paymentReference:'TH-UC-test',items:[],orderItems:[],createdAt:'2026-10-28T10:00:00Z'});
+    getBuyerPaymentStatus.mockResolvedValue({reference:'TH-UC-test',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,processingFee:1586.30,totalCharged:99086.30,currency:'NGN',orderCount:2});
+    showOrder();
+    expect(await screen.findByText(/99,086.30/)).toBeInTheDocument();
+    expect(screen.getAllByText(/25,000/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/whole checkout, not just this order/)).toBeInTheDocument();
+    expect(getBuyerPaymentStatus).toHaveBeenCalledWith('TH-UC-test',expect.any(AbortSignal));
+  });
   it.each([
     ['PROCESSING', 'Refund processing', 'Bank credit is not yet confirmed'],
     ['SETTLED', 'Refund processed by the payment provider', 'additional time'],
@@ -125,6 +171,73 @@ describe('OrderDetail', () => {
     showOrder();
     expect(await screen.findByRole('heading', { name: title })).toBeVisible();
     expect(screen.getByText(new RegExp(message))).toBeVisible();
+  });
+
+  const shippedOrder = {
+    id: 'order-1',
+    status: 'SHIPPED',
+    paymentStatus: 'PAID',
+    currency: 'NGN',
+    totalAmount: 1000,
+    createdAt: '2026-12-22T12:00:00.000Z',
+    items: [],
+    orderItems: [],
+  };
+
+  it('replaces the detail with completed standard orders only after confirmed delivery', async () => {
+    getMyOrder.mockResolvedValue(shippedOrder);
+    confirmMyOrderDelivery.mockResolvedValue({
+      ...shippedOrder,
+      status: 'DELIVERED',
+      buyerConfirmedDeliveryAt: '2026-12-22T12:30:00.000Z',
+    });
+    showOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delivered & Confirmed' }));
+    expect(await screen.findByText('/profile?tab=orders&kind=standard&status=completed')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'History back' }));
+    expect(screen.getByRole('heading', { name: 'Earlier screen' })).toBeVisible();
+  });
+
+  it.each(['failure', 'unconfirmed'])('keeps detail open after a %s response', async (result) => {
+    getMyOrder.mockResolvedValue(shippedOrder);
+    if (result === 'failure') confirmMyOrderDelivery.mockRejectedValue(new Error('Request failed'));
+    else confirmMyOrderDelivery.mockResolvedValue({ ...shippedOrder, status: 'DELIVERED' });
+    showOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delivered & Confirmed' }));
+    await waitFor(() => expect(confirmMyOrderDelivery).toHaveBeenCalledWith('order-1'));
+    expect(await screen.findByRole('button', { name: 'Delivered & Confirmed' })).toBeEnabled();
+    expect(screen.queryByText('/profile?tab=orders&kind=standard&status=completed')).not.toBeInTheDocument();
+  });
+
+  it('closes the embedded confirmation and filters standard history to completed orders', async () => {
+    const confirmed = {
+      ...shippedOrder,
+      status: 'DELIVERED',
+      buyerConfirmedDeliveryAt: '2026-12-22T12:30:00.000Z',
+      items: [{ name: 'Confirmed parcel' }],
+    };
+    getMyOrder.mockResolvedValue(shippedOrder);
+    confirmMyOrderDelivery.mockResolvedValue(confirmed);
+    getMyOrders.mockResolvedValue({ items: [
+      confirmed,
+      { ...shippedOrder, id: 'another-order', items: [{ name: 'Still in transit' }] },
+    ] });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/earlier', '/profile?tab=orders&kind=standard&orderId=order-1']}>
+          <Routes>
+            <Route path="/profile" element={<><OrderHistoryDestination /><OrdersPanel mode="full" /></>} />
+            <Route path="/earlier" element={<h1>Earlier screen</h1>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Delivered and confirmed' }));
+    expect(await screen.findByText('/profile?tab=orders&kind=standard&status=completed')).toBeVisible();
+    expect(await screen.findByText('Confirmed parcel')).toBeVisible();
+    expect(screen.queryByText('Still in transit')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'History back' }));
+    expect(screen.getByRole('heading', { name: 'Earlier screen' })).toBeVisible();
   });
 
 });

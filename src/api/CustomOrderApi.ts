@@ -851,8 +851,10 @@ export interface CustomOrderPaymentAttempt {
   channel?: string | null;
   amount: number;
   currency: string;
-  failureCode?: string | null;
-  failureMessage?: string | null;
+  scope?: 'CHECKOUT' | 'ORDER';
+  underReview?: boolean;
+  processingFee?: number;
+  totalCharged?: number;
   createdAt: string;
   confirmedAt?: string | null;
   finalizedAt?: string | null;
@@ -1278,8 +1280,8 @@ export const customOrdersBuyerApi = {
     return registerQueuePayload(unwrapApiResponse<CustomOrderDetail>(response.data));
   },
 
-  async listPaymentAttempts(orderId: string) {
-    const response = await apiClient.get(`/custom-orders/${orderId}/payment-attempts`);
+  async listPaymentAttempts(orderId: string, signal?: AbortSignal) {
+    const response = await apiClient.get(`/custom-orders/${orderId}/payment-attempts`, { signal });
     return unwrapApiResponse<CustomOrderPaymentAttempt[]>(response.data);
   },
 

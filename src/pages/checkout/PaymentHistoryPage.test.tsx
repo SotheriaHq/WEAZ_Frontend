@@ -17,6 +17,14 @@ describe('payment history recovery', () => {
     expect(await screen.findByText(/We’re confirming your payment/)).toBeTruthy();
     expect(screen.queryByText(/discrepancy/i)).toBeNull();
   });
+  it('shows confirmed checkout-wide fee and exact gross only when returned by the owner read model', async () => {
+    mock.list.mockResolvedValue({items:[{reference:'TH-UC-paid',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,processingFee:1586.30,totalCharged:99086.30,currency:'NGN',createdAt:'2026-01-01',orderCount:1}],nextCursor:null});
+    render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);
+    expect(await screen.findByText('Total charged')).toBeTruthy();
+    expect(screen.getByText(/97,500.00/)).toBeTruthy();
+    expect(screen.getByText(/1,586.30/)).toBeTruthy();
+    expect(screen.getByText(/99,086.30/)).toBeTruthy();
+  });
   it('renders processing checkout even when it has no orders and preserves reference exactly', async () => {
     mock.list.mockResolvedValue({ items: [{ reference: 'TH-UC-fixture-exact', gateway: 'PAYSTACK', state: 'CHECKING', amount: 12, currency: 'NGN', createdAt: '2026-01-01', orderCount: 0 }], nextCursor: null });
     render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);
