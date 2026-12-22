@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import SearchBarWithSuggestions from '@/components/search/SearchBarWithSuggestions';
+import { useCommittedSearch } from '@/features/search/useCommittedSearch';
 import useSearch from '@/hooks/useSearch';
 import type { SearchEntityType, SearchHighlightOffset, SearchItem, SearchResponse } from '@/types/search';
 import SearchProductRefine from '@/components/search/SearchProductRefine';
@@ -10,10 +11,12 @@ import {
   writeSearchProductState,
 } from '@/features/search/searchProductState';
 import type { MarketFilters, MarketSort } from '@/features/market-v2/marketFilterState';
-import { resolveSearchIntent, resolveSearchResultRoute } from '@/lib/searchRouting';
+import { resolveSearchResultRoute } from '@/lib/searchRouting';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import Button from '@/components/ui/Button';
+import { ProductTile } from '@/components/commerce/ProductTile';
+import { formatMoney } from '@/utils/moneyFormatting';
 
 const TABS: Array<{ key: SearchEntityType | 'all'; label: string }> = [
   { key: 'all', label: 'All' },
@@ -57,59 +60,65 @@ function renderHighlightedText(
   return nodes;
 }
 
-const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }> = ({ item, onOpen }) => (
-  <button
-    type="button"
-    onClick={onOpen}
-    className="flex w-full items-start gap-4 rounded-3xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/5"
-  >
-    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gray-100 text-2xl dark:bg-white/10">
-      {item.imageUrl ? (
-        <ImageWithFallback
-          src={item.imageUrl}
-          alt={item.title}
-          fallbackName={item.title}
-          fit="cover"
-          className="h-full w-full object-cover"
-          containerClassName="h-full w-full"
-          rounded="xl"
+export const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }> = ({ item, onOpen }) => {
+  const currency = item.currency || 'NGN';
+  const hasSale = typeof item.salePrice === 'number' && typeof item.price === 'number' && item.salePrice < item.price;
+  const currentPrice = hasSale ? item.salePrice : item.price;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-start gap-4 rounded-3xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/5"
+    >
+      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gray-100 text-2xl dark:bg-white/10">
+        {item.imageUrl ? (
+          <ImageWithFallback
+            src={item.imageUrl}
+            alt={item.title}
+            fallbackName={item.title}
+            fit="cover"
+            className="h-full w-full object-cover"
+            containerClassName="h-full w-full"
+            rounded="xl"
+          />
+        ) : item.type === 'profile' ? '@' : item.type === 'product' ? '🧵' : item.type === 'brand' ? '🏷️' : item.type === 'design' ? '🎨' : item.type === 'collection' ? '🗂️' : '🔖'}
+      </div>
+
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex rounded-full bg-gray-100 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600 dark:bg-white/10 dark:text-gray-300">
+            {item.type}
+          </span>
+          {item.subtitle ? <span className="text-xs text-gray-500 dark:text-gray-400">{item.subtitle}</span> : null}
+        </div>
+
+        <div className="text-lg font-semibold text-gray-900 dark:text-white break-words">
+          {renderHighlightedText(item.title, item.highlights?.title)}
+        </div>
+
+        {item.description ? (
+          <p className="line-clamp-2 text-sm text-gray-600 dark:text-gray-300 break-words">
+            {renderHighlightedText(item.description, item.highlights?.description)}
+          </p>
+        ) : null}
+      </div>
+
+      {typeof currentPrice === 'number' && Number.isFinite(currentPrice) ? (
+        <ProductTile.Price
+          className="max-w-[40%] shrink-0 justify-end text-right"
+          price={formatMoney(currentPrice, currency)}
+          compareAt={hasSale && typeof item.price === 'number' ? formatMoney(item.price, currency) : undefined}
         />
-      ) : item.type === 'profile' ? '@' : item.type === 'product' ? '🧵' : item.type === 'brand' ? '🏷️' : item.type === 'design' ? '🎨' : item.type === 'collection' ? '🗂️' : '🔖'}
-    </div>
-
-    <div className="min-w-0 flex-1 space-y-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex rounded-full bg-gray-100 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600 dark:bg-white/10 dark:text-gray-300">
-          {item.type}
-        </span>
-        {item.subtitle ? <span className="text-xs text-gray-500 dark:text-gray-400">{item.subtitle}</span> : null}
-      </div>
-
-      <div className="text-lg font-semibold text-gray-900 dark:text-white break-words">
-        {renderHighlightedText(item.title, item.highlights?.title)}
-      </div>
-
-      {item.description ? (
-        <p className="line-clamp-2 text-sm text-gray-600 dark:text-gray-300 break-words">
-          {renderHighlightedText(item.description, item.highlights?.description)}
-        </p>
       ) : null}
-    </div>
-
-    {item.price != null ? (
-      <div className="shrink-0 text-sm font-semibold text-gray-900 dark:text-white">
-        {item.currency || 'NGN'} {item.salePrice ?? item.price}
-      </div>
-    ) : null}
-  </button>
-);
+    </button>
+  );
+};
 
 const SearchResultsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const query = searchParams.get('q') || '';
+  const { query, submitQuery, clearQuery } = useCommittedSearch();
   const activeType = (searchParams.get('type') as SearchEntityType | 'all' | null) || 'all';
-  const [draftQuery, setDraftQuery] = React.useState(query);
   const refineProducts = activeType === 'product';
   const productState = React.useMemo(() => readSearchProductState(searchParams), [searchParams]);
   const { results, isLoading, isLoadingMore, error, loadMore } = useSearch({
@@ -126,10 +135,6 @@ const SearchResultsPage: React.FC = () => {
     if (results?.availableSorts) setRefineSource(results);
   }, [results]);
   const refineResults = refineProducts && refineSource?.query === query ? refineSource : null;
-
-  React.useEffect(() => {
-    setDraftQuery(query);
-  }, [query]);
 
   const updateRefinements = React.useCallback(
     (next: { filters: MarketFilters; sort: MarketSort | null }) => {
@@ -148,28 +153,6 @@ const SearchResultsPage: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const submitQuery = (nextQuery: string) => {
-    const intent = resolveSearchIntent(nextQuery);
-    const trimmed = intent.query;
-    const next = clearSearchProductState(searchParams);
-    if (!trimmed) {
-      next.delete('q');
-    } else {
-      next.set('q', trimmed);
-    }
-    if (!trimmed) {
-      if (activeType === 'all') next.delete('type');
-      else next.set('type', activeType);
-    } else if (intent.type && intent.type !== 'all') {
-      next.set('type', intent.type);
-    } else if (activeType !== 'all') {
-      next.set('type', activeType);
-    } else {
-      next.delete('type');
-    }
-    setSearchParams(next);
-  };
-
   const displayCount =
     activeType === 'all'
       ? Object.values(results?.counts || {}).reduce((sum, value) => sum + value, 0)
@@ -186,9 +169,9 @@ const SearchResultsPage: React.FC = () => {
             </div>
 
             <SearchBarWithSuggestions
-              initialValue={draftQuery}
-              onValueChange={setDraftQuery}
+              initialValue={query}
               onSubmitQuery={submitQuery}
+              onClearQuery={clearQuery}
               enableGlobalShortcut={false}
               collapsible={false}
               placeholder="Search profiles, products, brands, designs, collections, or use @handle and /tag"

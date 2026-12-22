@@ -74,7 +74,7 @@ const AdminContentManagementPage: React.FC = () => {
     [visibleTabs],
   );
 
-  const [tab, setTab] = useState<ContentTab>(() => resolveAllowedTab(searchParams.get('tab')));
+  const tab = resolveAllowedTab(searchParams.get('tab'));
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search.trim(), 350);
   const [loading, setLoading] = useState(false);
@@ -106,13 +106,6 @@ const AdminContentManagementPage: React.FC = () => {
   const canModerateProducts = hasPermission('PRODUCTS_MODERATE');
   const canModerateCollections = hasPermission('COLLECTIONS_MODERATE');
 
-  useEffect(() => {
-    if (visibleTabs.length === 0) return;
-    if (!visibleTabs.some((entry) => entry.key === tab)) {
-      setTab(visibleTabs[0].key);
-    }
-  }, [tab, visibleTabs]);
-
   const resetCurrentTabItems = useCallback(() => {
     if (tab === 'products') setProducts([]);
     if (tab === 'designs') setDesigns([]);
@@ -122,11 +115,12 @@ const AdminContentManagementPage: React.FC = () => {
 
   const updateUrlTab = useCallback(
     (nextTab: ContentTab) => {
+      if (nextTab === tab) return;
       const next = new URLSearchParams(searchParams);
       next.set('tab', nextTab);
-      setSearchParams(next, { replace: true });
+      setSearchParams(next);
     },
-    [searchParams, setSearchParams],
+    [searchParams, setSearchParams, tab],
   );
 
   const parsePage = <T,>(payload: unknown): { items: T[]; nextCursor?: string } => {
@@ -209,9 +203,8 @@ const AdminContentManagementPage: React.FC = () => {
 
   useEffect(() => {
     if (visibleTabs.length === 0) return;
-    updateUrlTab(tab);
     void loadPage(false);
-  }, [loadPage, tab, updateUrlTab, visibleTabs.length]);
+  }, [loadPage, visibleTabs.length]);
 
   const currentItemsCount = useMemo(() => {
     if (tab === 'products') return products.length;
@@ -335,7 +328,8 @@ const AdminContentManagementPage: React.FC = () => {
               <button
                 key={entry.key}
                 type="button"
-                onClick={() => setTab(entry.key)}
+                aria-pressed={tab === entry.key}
+                onClick={() => updateUrlTab(entry.key)}
                 className={`rounded-lg px-3 py-1.5 transition-all duration-150 ${tab === entry.key ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}
               >
                 {entry.emoji} {entry.label}

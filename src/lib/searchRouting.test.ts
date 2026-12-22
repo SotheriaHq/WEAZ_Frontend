@@ -45,7 +45,7 @@ describe('searchRouting', () => {
       expect(route.state).toMatchObject({ anchorDesignId: 'design_9' });
     });
 
-    it('routes a product-only result to the owning brand store', () => {
+    it('routes a product to its exact public detail even when brand metadata is present', () => {
       const route = resolveSearchResultRoute(
         makeItem({
           id: 'prod_1',
@@ -55,17 +55,17 @@ describe('searchRouting', () => {
         }),
         'gown',
       );
-      expect(route.kind).toBe('brandStore');
-      expect(route.to).toBe('/profile/owner_7');
-      expect(route.state).toMatchObject({ returnTo: '/runway' });
+      expect(route.kind).toBe('productDetail');
+      expect(route.to).toBe('/products/prod_1');
+      expect(route.state).toMatchObject({ fromSearch: true });
     });
 
-    it('falls back to the product href when no brand owner is known', () => {
+    it('uses the same exact product route when no brand metadata exists', () => {
       const route = resolveSearchResultRoute(
         makeItem({ id: 'prod_2', type: 'product', href: '/p/slug-2', metadata: {} }),
         'gown',
       );
-      expect(route.to).toBe('/p/slug-2');
+      expect(route.to).toBe('/products/prod_2');
     });
 
     it('keeps profile and brand identity results on their existing href', () => {

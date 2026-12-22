@@ -20,6 +20,7 @@ import {
 } from '../features/wishlistSlice';
 import type { RootState, AppDispatch } from '../store';
 import '../styles/scrollbar-hide.css';
+import { useCommittedSearch } from '@/features/search/useCommittedSearch';
 import SearchBarWithSuggestions from '@/components/search/SearchBarWithSuggestions';
 import getProfileOrHomeUrl from '../lib/navigation';
 import { useEffect, useState } from 'react';
@@ -100,6 +101,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const navigate = useNavigate();
   const location = useLocation();
   const isSearchRoute = location.pathname === '/search';
+  const committedSearch = useCommittedSearch();
   const isMobileViewport = useSelector(selectIsMobile);
 
   const goToNotifications = React.useCallback(() => {
@@ -476,6 +478,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               <SearchBarWithSuggestions
                 placeholder={translate('searchPlaceholder') || 'Search products, brands, styles...'}
                 className="!flex-1"
+                initialValue={isSearchRoute ? committedSearch.query : undefined}
+                onSubmitQuery={isSearchRoute ? committedSearch.submitQuery : undefined}
+                onClearQuery={isSearchRoute ? committedSearch.clearQuery : undefined}
               />
             </div>
           </div>
