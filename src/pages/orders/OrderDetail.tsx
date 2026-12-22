@@ -1,4 +1,5 @@
 import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
+import { COMPLETED_STANDARD_ORDERS_ROUTE, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { confirmMyOrderDelivery, getMyOrder, resolveOrderAccess, type Order } from '@/api/StoreApi';
@@ -233,12 +234,18 @@ const OrderDetail: React.FC = () => {
   }, [order]);
 
   const handleConfirmDelivery = async () => {
-    if (!orderId || !canConfirmDelivery) return;
+    if (!orderId || !canConfirmDelivery || confirmingDelivery) return;
     setConfirmingDelivery(true);
     try {
       const updated = await confirmMyOrderDelivery(orderId);
+      if (!isMatchingStandardDeliveryConfirmation(orderId, updated)) {
+        toast.error('Delivery was not confirmed. Check the order status before trying again.');
+        return;
+      }
       queryClient.setQueryData(orderQueryKey, updated);
+      void queryClient.invalidateQueries({ queryKey: ['profile', 'orders', 'me'] });
       toast.success('Delivery confirmed');
+      navigate(COMPLETED_STANDARD_ORDERS_ROUTE, { replace: true });
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Failed to confirm delivery');
     } finally {
@@ -363,7 +370,7 @@ const OrderDetail: React.FC = () => {
               <div className="rounded-2xl border border-emerald-300/70 bg-emerald-50/80 px-4 py-4 text-sm text-emerald-900 dark:border-emerald-800/40 dark:bg-emerald-500/10 dark:text-emerald-100">
                 <p className="font-semibold">Have you received your package?</p>
                 <p className="mt-1">
-                  Once you confirm delivery, the order is marked as complete. This releases payment to the brand and finalizes the transaction.
+                  Once you confirm delivery, the order is marked as complete. Payment settlement is handled separately.
                 </p>
                 <div className="mt-3">
                   <button

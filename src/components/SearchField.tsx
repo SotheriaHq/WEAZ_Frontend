@@ -152,8 +152,8 @@ const SearchField: React.FC<SearchFieldProps> = ({
         {inputValue ? (
           <button
             type="button"
-            onMouseDown={(event) => {
-              event.preventDefault();
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
               setInternalValue('');
               onSearch?.('');
               onChange?.('');
