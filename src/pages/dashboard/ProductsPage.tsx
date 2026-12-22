@@ -1,3 +1,4 @@
+import { MoneyField } from '@/components/ui/MoneyInput';
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -136,13 +137,12 @@ const ProductsPage: React.FC = () => {
             />
           </div>
           
-          <Input
+          <MoneyField
             label="Price (NGN)"
-            type="number"
             min={0}
             placeholder="0.00"
             value={form.price}
-            onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
+            numeric onValueChange={(raw) => setForm({ ...form, price: Number(raw) })}
             required
             className="bg-white/50 dark:bg-black/20"
           />

@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import React, { useMemo, useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
 import { brandApi } from '@/api/BrandApi';
@@ -87,10 +88,9 @@ const UpdatePriceTagsModal: React.FC<Props> = ({ open, onClose, collectionId, cu
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1 block">Min Price</label>
-            <input
-              type="number"
+            <MoneyInput
               value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value === '' ? '' : Number(e.target.value))}
+              numeric onValueChange={(raw) => setMinPrice(raw === '' ? '' : Number(raw))}
               className={`w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border focus:ring-2 focus:border-transparent transition-all ${
                 priceRangeError.min
                   ? 'border-red-500 focus:ring-red-500'
@@ -108,10 +108,9 @@ const UpdatePriceTagsModal: React.FC<Props> = ({ open, onClose, collectionId, cu
           </div>
           <div>
             <label className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1 block">Max Price</label>
-            <input
-              type="number"
+            <MoneyInput
               value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value === '' ? '' : Number(e.target.value))}
+              numeric onValueChange={(raw) => setMaxPrice(raw === '' ? '' : Number(raw))}
               className={`w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border focus:ring-2 focus:border-transparent transition-all ${
                 priceRangeError.max
                   ? 'border-red-500 focus:ring-red-500'

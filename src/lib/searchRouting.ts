@@ -2,7 +2,7 @@ import type { SearchEntityType, SearchItem } from '@/types/search';
 
 export interface SearchResultRoute {
   to: string;
-  kind: 'runwayPinned' | 'brandStore' | 'identity' | 'default';
+  kind: 'runwayPinned' | 'productDetail' | 'identity' | 'default';
   state?: Record<string, unknown>;
 }
 
@@ -31,17 +31,11 @@ export function resolveSearchResultRoute(
   }
 
   if (item.type === 'product') {
-    const ownerId =
-      (item.metadata?.brandOwnerId as string | undefined) ||
-      (item.metadata?.ownerId as string | undefined);
-    if (ownerId) {
-      return {
-        to: `/profile/${ownerId}`,
-        kind: 'brandStore',
-        state: { fromSearch: true, returnTo: '/runway' },
-      };
-    }
-    return { to: item.href, kind: 'default', state: { fromSearch: true } };
+    return {
+      to: `/products/${encodeURIComponent(item.id)}`,
+      kind: 'productDetail',
+      state: { fromSearch: true },
+    };
   }
 
   return {

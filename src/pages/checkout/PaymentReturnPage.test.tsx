@@ -216,10 +216,32 @@ describe('PaymentReturnPage', () => {
   it('opens durable review status without polling the provider or loading sensitive attempt summary', async () => {
     mockFns.getBuyerPaymentStatus.mockResolvedValue({ reference: 'TH-UC-review', gateway:'PAYSTACK', subjectType:'UNIFIED_CHECKOUT', state:'REVIEW', status:'PROCESSING', amount:125, currency:'NGN', orderCount:0, updatedAt:'2026-01-01' });
     renderPage('/bag/payment-return?reference=TH-UC-review&gateway=PAYSTACK');
-    expect(await screen.findByText(/Payment under review – do not pay again/)).toBeInTheDocument();
+    expect(await screen.findByText(/We’re confirming your payment/)).toBeInTheDocument();
     expect(screen.getByText(/No order has been created yet/)).toBeInTheDocument();
     expect(mockFns.getAttempt).not.toHaveBeenCalled();
     expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
+  });
+  it('shows no-action guidance and separates a successful read-only refresh from changed status', async () => {
+    const review = {reference:'TH-UC-review',gateway:'PAYSTACK',subjectType:'UNIFIED_CHECKOUT',state:'REVIEW',status:'PROCESSING',amount:125,currency:'NGN',orderCount:0,updatedAt:'2026-01-01'};
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(review).mockResolvedValueOnce(review).mockResolvedValueOnce({...review,state:'ORDER_READY',status:'PAID',orderCount:1,updatedAt:'2026-01-02'});
+    renderPage('/bag/payment-return?reference=TH-UC-review&gateway=PAYSTACK&statusOnly=1');
+    expect(await screen.findByText(/You don’t need to do anything right now/)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated:/)).toHaveTextContent(new Date(review.updatedAt).toLocaleString());
+    expect(screen.getByText(/Last checked:/)).toBeInTheDocument();
+    expect(screen.getByRole('link',{name:'Back to payment history'})).toHaveAttribute('href','/bag/payment-history');
+    expect(screen.queryByRole('link',{name:'Open my orders'})).not.toBeInTheDocument();
+    expect(screen.queryByText('Verify again')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Refresh status'}));
+    expect(await screen.findByText(/Still under review/)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated:/)).toHaveTextContent(new Date(review.updatedAt).toLocaleString());
+    expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(2);
+    expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
+    expect(mockFns.verifyCustomOrderPayment).not.toHaveBeenCalled();
+    expect(screen.queryByText(/discrepancy/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Refresh status'}));
+    expect(await screen.findByText('Payment confirmed; order ready')).toBeInTheDocument();
+    expect(screen.getByRole('link',{name:'Open my orders'})).toHaveAttribute('href','/profile?tab=orders');
+    expect(screen.queryByText(/Still under review/)).not.toBeInTheDocument();
   });
   it('does not show confirmation for captured unified payment without a committed order', async () => {
     const pending = { reference: paidUnifiedAttempt.reference, gateway:'PAYSTACK', subjectType:'UNIFIED_CHECKOUT', state:'CAPTURED_AWAITING_ORDER', status:'PAID', orderCount:0, amount:14500,currency:'NGN',updatedAt:'2026-01-01' };

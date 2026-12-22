@@ -892,9 +892,9 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
 
                 <div className="space-y-1">
                   <div className="flex items-end gap-3">
-                    <span className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">{formatPrice(currentPrice)}</span>
+                    <span className="text-3xl font-bold aru-price-current">{formatPrice(currentPrice)}</span>
                     {compareAt ? (
-                      <span className="text-slate-400 line-through">{formatPrice(compareAt)}</span>
+                      <span className="aru-price-former">{formatPrice(compareAt)}</span>
                     ) : null}
                   </div>
                 </div>

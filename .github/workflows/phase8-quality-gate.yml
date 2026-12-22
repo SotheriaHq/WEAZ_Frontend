@@ -45,6 +45,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Compact notification preview
+        run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx
+
+      - name: Fitting share access management
+        run: npx vitest run src/pages/profile/EndUserSizeFitQuickShareModal.access.test.tsx
+
       - name: Launch notification settings
         run: npx vitest run src/__tests__/LaunchNotificationSettings.test.tsx
 
@@ -56,6 +62,9 @@ jobs:
 
       - name: Canonical brand action contract
         run: node --test scripts/test-promoted-brand-actions.cjs
+
+      - name: Semantic listing prices
+        run: npx vitest run src/components/commerce/ProductTile.test.tsx
 
       - name: Focused media and query tests
         run: npm run test:release-boot
@@ -98,7 +107,7 @@ jobs:
         run: npx vitest run --maxWorkers=3 src/auth/sessionCleanup.test.ts src/api/DesignApi.cache.test.ts src/__tests__/dashboard/OrderManagement.test.tsx
 
       - name: Composed Market URL state, page merging, Island navigation & Liquid Glass optics
-        run: npx vitest run src/features/market-v2/marketV2.test.ts src/features/market-v2/marketPhase1.test.tsx src/__tests__/marketComposedPageLayout.test.tsx src/__tests__/marketSectionComposedPage.test.tsx src/__tests__/searchSuggestions.test.ts src/components/search/SearchProductRefine.test.tsx src/components/navigation/islandBottomNav.test.ts src/components/ui/__tests__/liquidGlassOptics.test.ts
+        run: npx vitest run src/features/market-v2/marketV2.test.ts src/features/market-v2/marketPhase1.test.tsx src/__tests__/marketComposedPageLayout.test.tsx src/__tests__/marketSectionComposedPage.test.tsx src/__tests__/searchSuggestions.test.ts src/features/search/useCommittedSearch.test.tsx src/lib/searchRouting.test.ts src/components/search/SearchProductRefine.test.tsx src/components/navigation/islandBottomNav.test.ts src/components/ui/__tests__/liquidGlassOptics.test.ts
 
       - name: Stable measurement selection slots
         run: npx vitest run src/components/sizing/StableMeasurementOptions.test.tsx src/__tests__/CustomOrderConfigurationEditor.test.tsx
@@ -160,4 +169,4 @@ jobs:
         run: npx vitest run src/pages/checkout/PaymentDetailsSection.test.tsx src/pages/checkout/paymentFlow.test.ts
 
       - name: Paystack fee disclosure and payment total authority
-        run: npx vitest run src/pages/checkout/PaystackFeeDisclosure.test.tsx src/pages/checkout/checkoutPromoGate.test.ts src/__tests__/displayCurrency.test.tsx
+        run: npx vitest run src/pages/checkout/PaystackFeeDisclosure.test.tsx src/pages/checkout/checkoutPromoGate.test.ts src/pages/checkout/CheckoutFeeAcknowledgement.test.tsx src/__tests__/displayCurrency.test.tsx

@@ -1,17 +1,12 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useEffect, useMemo, useRef } from 'react';
 
 import ImageWithFallback from '@/components/ImageWithFallback';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 
 
-const currency = new Intl.NumberFormat('en-NG', {
-  style: 'currency',
-  currency: 'NGN',
-  maximumFractionDigits: 0,
-});
-
 const priceOf = (product: StoreProduct): string =>
-  currency.format(
+  formatMoney(
     (product as { effectivePrice?: number; price?: number }).effectivePrice ||
       (product as { price?: number }).price ||
       0,
@@ -141,7 +136,7 @@ export const MarketTrendingTodayModal: React.FC<MarketTrendingTodayModalProps> =
                         {product.name}
                       </span>
                     </span>
-                    <span className="shrink-0 pr-1 text-sm font-semibold text-[color:var(--text-primary)]">
+                    <span className="shrink-0 pr-1 text-sm font-bold aru-price-current">
                       {priceOf(product)}
                     </span>
                   </button>

@@ -6,6 +6,7 @@ import { getMarketSectionEmoji, resolveMarketSectionFormat } from '@/constants/m
 import { RAIL_ITEM_WIDTH, SCROLLER_BASE, SCROLLER_LAYOUT } from '@/components/market/marketRailLayout';
 import { useMarketImpressions, type MarketSignalContext } from '@/features/market-v2/marketTelemetry';
 import { MarketCardCell, type MarketCardOpen } from './MarketCardCell';
+import { serializeMarketUrlState, type MarketFilters, type MarketSort } from '@/features/market-v2/marketFilterState';
 import { prefersReducedMotion } from './marketMotion';
 
 export interface MarketComposedRailProps {
@@ -15,6 +16,8 @@ export interface MarketComposedRailProps {
   onViewAll: (section: MarketV2Section) => void;
   onTrackSignal: (event: MarketSignalEvent) => void;
   startIndex?: number;
+  filters: MarketFilters;
+  sort: MarketSort | null;
 }
 
 function MarketComposedRailImpl({
@@ -24,6 +27,8 @@ function MarketComposedRailImpl({
   onViewAll,
   onTrackSignal,
   startIndex = 0,
+  filters,
+  sort,
 }: MarketComposedRailProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -105,7 +110,9 @@ function MarketComposedRailImpl({
     format === 'product-grid' || format === 'category-grid'
       ? 'snap-start'
       : `shrink-0 snap-start ${RAIL_ITEM_WIDTH[format] ?? ''}`;
-  const viewAllHref = `/market/sections/${encodeURIComponent(section.key)}`;
+  const sectionSort = sort && section.viewAll.availableSorts.includes(sort) ? sort : null;
+  const sectionSearch = serializeMarketUrlState({ filters, sort: sectionSort }).toString();
+  const viewAllHref = `/market/sections/${encodeURIComponent(section.key)}${sectionSearch ? `?${sectionSearch}` : ''}`;
 
   return (
     <section className="w-full space-y-4" aria-labelledby={headingId}>

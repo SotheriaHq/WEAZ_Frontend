@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/api/httpClient';
@@ -42,7 +43,7 @@ function OwnerPreference({ accountId, brandId }: { accountId: string; brandId: s
   return <section data-settings-section aria-labelledby={id} className="mb-6 space-y-2">
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0">
-        <h2 id={id} className="font-medium">Notify patched shoppers about launches</h2>
+        <SettingsSectionHeading id={id}>Notify patched shoppers about launches</SettingsSectionHeading>
         <p id={id + '-description'} className="mt-1 text-sm text-gray-500 dark:text-gray-400">Send launch alerts only to patched shoppers who opted in.</p>
       </div>
       <button type="button" role="switch" aria-checked={preference.data === true && !preference.isError} aria-labelledby={id}

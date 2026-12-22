@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MarketFacets, MarketSectionPageResult } from '@/api/MarketV2Api';
+import type { MarketFacets, MarketSectionPageResult, MarketV2Section } from '@/api/MarketV2Api';
 import type { MarketPagedListSectionProps } from '@/components/market/composed/MarketPagedListSection';
 
 
@@ -34,6 +34,11 @@ vi.mock('@/components/market/composed/MarketPagedListSection', () => ({
     return <p data-testid="list">{`${props.list.items.length} pieces; facets ${props.facets ? 'on' : 'off'}`}</p>;
   },
 }));
+
+vi.mock('@/components/market/composed/MarketCardCell', () => ({ MarketCardCell: () => <div>Piece</div> }));
+vi.mock('@/features/market-v2/marketTelemetry', () => ({ useMarketImpressions: () => vi.fn() }));
+const { MarketComposedRail } = await import('@/components/market/composed/MarketComposedRail');
+import { EMPTY_MARKET_FILTERS } from '@/features/market-v2/marketFilterState';
 
 const { default: MarketSectionComposedPage } = await import('@/pages/MarketSectionComposedPage');
 
@@ -86,6 +91,36 @@ beforeEach(() => {
 });
 
 describe('Market See All (composed)', () => {
+  it('preserves category, fulfilment and supported sort through both View All links and the destination request', async () => {
+    getSectionPage.mockResolvedValue(v2Page());
+    getSectionFacets.mockResolvedValue(FACETS);
+    const category = '00000000-0000-4000-8000-000000000001';
+    const filters = { ...EMPTY_MARKET_FILTERS, category: [category], fulfilment: 'MADE_TO_ORDER' as const };
+    const section = { key: 'explore-market', title: 'Explore the Market', layout: 'HORIZONTAL_RAIL',
+      items: [{ entityType: 'PRODUCT', id: 'p1' }], viewAll: { enabled: true, label: 'View All', availableSorts: ['price_asc'] },
+    } as unknown as MarketV2Section;
+    const track = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/market']}>
+          <Routes>
+            <Route path="/market" element={<MarketComposedRail section={section} epoch={null} filters={filters} sort="price_asc" onOpen={() => vi.fn()} onTrackSignal={track} onViewAll={vi.fn()} />} />
+            <Route path="/market/sections/:sectionKey" element={<MarketSectionComposedPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const href = `/market/sections/explore-market?category=${category}&fulfilment=MADE_TO_ORDER&sort=price_asc`;
+    const links = screen.getAllByRole('link', { name: /View All/i });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute('href', href);
+    fireEvent.click(links[0]);
+    await waitFor(() => expect(getSectionPage).toHaveBeenCalled());
+    expect(getSectionPage.mock.calls[0]).toEqual(['explore-market', expect.objectContaining({ filters, sort: 'price_asc' }), expect.anything()]);
+    expect(track).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'explore-market', signalType: 'VIEW_ALL_CLICK' }));
+    expect(screen.getByRole('link', { name: /Market/ })).toHaveAttribute('href', `/market?category=${category}&fulfilment=MADE_TO_ORDER&sort=price_asc`);
+  });
+
   it('shows the section title and its own list, with section-scoped facets', async () => {
     getSectionPage.mockResolvedValue(v2Page());
     getSectionFacets.mockResolvedValue(FACETS);
@@ -94,7 +129,7 @@ describe('Market See All (composed)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'New in' })).toBeInTheDocument();
     expect(screen.getByText('Fresh this week')).toBeInTheDocument();
     expect(await screen.findByText('2 pieces; facets on')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Market/ })).toHaveAttribute('href', '/market');
+    expect(screen.getByRole('link', { name: /Market/ })).toHaveAttribute('href', '/market?sort=price_asc');
 
     const [key, request] = getSectionPage.mock.calls[0];
     expect(key).toBe('new-in');

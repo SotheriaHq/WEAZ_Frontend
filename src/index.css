@@ -200,6 +200,9 @@ html {
     --wiez-brand-mark: #6015e2;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #4e11b8;
+    --aru-price-current: var(--wiez-brand-mark-strong);
+    --aru-price-former: #3f3f46;
+    --aru-price-on-media: #e9d5ff;
     --wiez-brand-accent: #9333ea;
     --wiez-brand-accent-hover: #7e22ce;
     --wiez-brand-accent-pressed: #6b21a8;
@@ -412,6 +415,7 @@ html {
     --wiez-brand-mark: #af87f4;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #c084fc;
+    --aru-price-former: var(--wiez-text-secondary);
     --wiez-brand-accent: #9333ea;
     --wiez-brand-accent-hover: #c084fc;
     --wiez-brand-accent-pressed: #7e22ce;
@@ -3872,4 +3876,24 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 
 @media (prefers-reduced-motion: no-preference) {
   .aru-search-entry { animation: aru-search-enter 180ms ease-out both; }
+}
+
+.aru-price-current {
+  color: var(--aru-price-current);
+}
+
+.aru-price-former {
+  color: var(--aru-price-former);
+  text-decoration-line: line-through;
+}
+
+.aru-price-on-media {
+  color: var(--aru-price-on-media);
+  background-color: rgb(10 10 10 / 75%);
+  border-radius: 0.25em;
+  padding-inline: 0.25em;
+}
+
+.aru-price-on-media.aru-price-former {
+  color: #e4e4e7;
 }

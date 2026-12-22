@@ -346,7 +346,7 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
                           <h4 className="text-sm font-medium text-gray-900 dark:text-white truncate">
                             {product.name}
                           </h4>
-                          <span className="text-sm font-semibold text-gray-900 dark:text-white">
+                          <span className="text-sm font-bold aru-price-current">
                             ₦{product.price.toLocaleString()}
                           </span>
                         </div>

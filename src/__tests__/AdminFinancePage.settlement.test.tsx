@@ -180,4 +180,31 @@ describe('AdminFinancePage settlement additions', () => {
       expect(screen.getByText('Commission rule id')).toBeInTheDocument();
     });
   });
+
+  it('renders mixed committed links, exact gross fee and labeled safe evidence without raw JSON', async () => {
+    mockGetPayment.mockResolvedValueOnce({ data: {
+      id:'attempt', reference:'TH-UC-test', gateway:'PAYSTACK', providerMode:'live', status:'PAID', paymentMethod:'CARD',
+      amount:97500, processingFee:1586.30, totalCharged:99086.30, currency:'NGN', settlementCurrency:'NGN',
+      subjectType:'UNIFIED_CHECKOUT', createdAt:'2026-12-22T12:00:00Z',
+      orders:[{id:'std',totalAmount:'25000',currency:'NGN',brand:{id:'b',name:'Brand A'}}],
+      customOrders:[{id:'co1',sourceTitleSnapshot:'First custom set',brand:{id:'b',name:'Brand A'}},{id:'co2',sourceTitleSnapshot:'Second custom set',brand:{id:'c',name:'Brand B'}}],
+      settlementDetails:[{orderType:'CUSTOM_ORDER',customOrderId:'co1',settlementAvailable:false,releaseStatus:'NO_ALLOCATION',brand:{name:'Brand A'}}],
+      requestSnapshot:{ customerFeePolicy:'PAYSTACK_NG_LOCAL_AUTO_PASS_V1', cardNumber:'unsafe-card' },
+      responseSnapshot:{providerVerificationStatus:'PAID',providerCustomerFeeBreakdown:{outcome:'PROVEN',orderNetMinor:9750000,grossMinor:9908630,feeMinor:158630},providerAccessCode:'unsafe-access'},
+      nextAction:{type:'REDIRECT',url:'https://unsafe.example'},
+      bankAccount:{bankName:'Test bank', accountNumber:'unsafe-account'},
+      events:[{id:'event',type:'VERIFIED',source:'provider',createdAt:'2026-12-22T12:00:00Z',payload:{status:'success',amountMinor:9908630,authorization:{token:'unsafe-token'}}}],
+    }});
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry:false } } });
+    const view = render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/admin/finance/payments/TH-UC-test']}><Routes><Route path="/admin/finance/payments/:reference" element={<AdminFinancePage />} /></Routes></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('First custom set')).toBeInTheDocument();
+    expect(screen.getByText('Second custom set')).toBeInTheDocument();
+    expect(screen.getByText(/Standard order #STD/)).toBeInTheDocument();
+    expect(screen.getAllByText(/99,086.30/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1,586.30/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Verification status')).toBeInTheDocument();
+    expect(screen.getByText('Settlement details are not available for this order yet.')).toBeInTheDocument();
+    expect(view.container.querySelector('pre')).toBeNull();
+    expect(view.container.textContent).not.toMatch(/unsafe-card|unsafe-access|unsafe.example|unsafe-account|unsafe-token/);
+  });
 });

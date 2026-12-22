@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import { isStorageProviderUrl } from '@/utils/mediaUrlPolicy';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -251,12 +252,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   const isProductWishlisted = wishlistedIds.has(product.id);
 
   const formatPrice = useCallback((price: number, currency: string = 'NGN') => {
-    return new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
+    return formatMoney(price, currency);
   }, []);
 
   const handleWishlistToggle = async (e: React.MouseEvent) => {

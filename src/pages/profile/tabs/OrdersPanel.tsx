@@ -1,3 +1,6 @@
+import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
+import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
+import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -27,7 +30,6 @@ import {
   type CustomOrderDetail,
   type CustomOrderIssueType,
   type CustomOrderListItem,
-  type CustomOrderPaymentAttempt,
   type CustomOrderPaymentVerificationResult,
   type CustomOrderProgressStage,
 } from '@/api/CustomOrderApi';
@@ -66,7 +68,7 @@ import { useCachedResource } from '@/hooks/useCachedResource';
 import { queryClient } from '@/query/queryClient';
 import { useRealtime } from '@/realtime/RealtimeProvider';
 
-const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED'] as const;
+const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'COMPLETED'] as const;
 const CUSTOM_STATUS_OPTIONS = ['ALL', 'PENDING', 'UP_NEXT', 'ACTIVE', 'IN_DELIVERY', 'HELD', 'CANCELLED', 'COMPLETED', 'ISSUES'] as const;
 
 type StandardStatusFilter = (typeof STANDARD_STATUS_OPTIONS)[number];
@@ -94,25 +96,6 @@ const hasCollectedPaystackCardDraft = (
     paymentData.newCardDraft?.expiry,
     paymentData.newCardDraft?.cvv,
   ].some((value) => String(value ?? '').trim().length > 0);
-
-const paymentAttemptEmoji = (status: string) => {
-  switch (status) {
-    case 'PAID':
-      return '✅';
-    case 'FAILED':
-      return '❌';
-    case 'CANCELLED':
-      return '🚫';
-    case 'EXPIRED':
-      return '⌛';
-    case 'REQUIRES_ACTION':
-      return '🧭';
-    case 'PROCESSING':
-      return '⏳';
-    default:
-      return '⏳';
-  }
-};
 
 const CUSTOM_STAGE_FLOW: Array<{ value: CustomOrderProgressStage; label: string }> = [
   { value: 'ORDER_PLACED', label: 'Order placed' },
@@ -452,6 +435,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
   orderId,
   onBack,
 }) => {
+  const navigate = useNavigate();
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
 
   const orderQueryKey = useMemo(() => ['orders', 'detail', orderId] as const, [orderId]);
@@ -462,12 +446,18 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
   });
 
   const handleConfirmDelivery = async () => {
-    if (!order) return;
+    if (!order || confirmingDelivery) return;
     setConfirmingDelivery(true);
     try {
       const updated = await confirmMyOrderDelivery(order.id);
-      queryClient.setQueryData(orderQueryKey, updated as Order);
+      if (!isMatchingStandardDeliveryConfirmation(order.id, updated)) {
+        toast.error('Delivery was not confirmed. Check the order status before trying again.');
+        return;
+      }
+      queryClient.setQueryData(orderQueryKey, updated);
+      void queryClient.invalidateQueries({ queryKey: ['profile', 'orders', 'me'] });
       toast.success('Delivery confirmed.');
+      navigate(COMPLETED_STANDARD_ORDERS_ROUTE, { replace: true });
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Failed to confirm delivery.');
     } finally {
@@ -684,6 +674,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
             strong
           />
         </div>
+        {order.paymentStatus === 'PAID' && (order.financeBreakdown?.paymentReference || order.paymentReference) && <OrderCheckoutReceipt reference={order.financeBreakdown?.paymentReference || order.paymentReference} />}
       </section>
     </div>
   );
@@ -709,8 +700,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const [paymentErrors, setPaymentErrors] = useState<PaymentFormErrors>({});
   const [paymentGateway, setPaymentGateway] = useState<string>('PAYSTACK');
   const [paymentActionMessage, setPaymentActionMessage] = useState<string | null>(null);
-  const [paymentAttempts, setPaymentAttempts] = useState<CustomOrderPaymentAttempt[]>([]);
-  const [paymentAttemptsLoading, setPaymentAttemptsLoading] = useState(false);
   const [issueType, setIssueType] = useState<CustomOrderIssueType>('OTHER');
   const [issueDescription, setIssueDescription] = useState('');
   const [deliveryNote, setDeliveryNote] = useState('');
@@ -721,26 +710,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
   );
   const { confirm, ConfirmDialog } = useConfirm();
   const mountedRef = useRef(true);
-  const refreshPaymentAttempts = useCallback(async () => {
-    if (!orderId) return;
-    setPaymentAttemptsLoading(true);
-    try {
-      const attempts = await customOrdersBuyerApi.listPaymentAttempts(orderId);
-      if (mountedRef.current) {
-        setPaymentAttempts(attempts);
-      }
-    } catch {
-      if (mountedRef.current) {
-        setPaymentAttempts([]);
-      }
-    } finally {
-      if (mountedRef.current) {
-        setPaymentAttemptsLoading(false);
-      }
-    }
-  }, [orderId]);
-
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
     };
@@ -1039,7 +1010,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       }
       const refreshed = await customOrdersBuyerApi.getById(orderId);
       setOrder(refreshed);
-      await refreshPaymentAttempts();
+      await queryClient.invalidateQueries({ queryKey: ['orders', 'customPaymentAttempts', orderId] });
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Unable to verify payment');
     } finally {
@@ -1545,57 +1516,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
         </section>
       ) : null}
 
-      <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Payment attempts</h3>
-          <div className="text-xs text-gray-500 dark:text-gray-400">
-            {paymentAttemptsLoading ? 'Loading attempts...' : `${paymentAttempts.length} attempt(s)`}
-          </div>
-        </div>
-        <div className="mt-4 max-h-72 overflow-y-auto rounded-2xl border border-gray-200/70 bg-white/70 dark:border-white/10 dark:bg-white/[0.02]">
-          {paymentAttemptsLoading ? (
-            <div className="p-4 text-sm text-gray-500 dark:text-gray-400">Loading payment attempts...</div>
-          ) : paymentAttempts.length === 0 ? (
-            <div className="p-4 text-sm text-gray-500 dark:text-gray-400">No payment attempts yet.</div>
-          ) : (
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-white/90 text-[10px] uppercase tracking-[0.18em] text-gray-500 dark:bg-slate-900/90 dark:text-gray-400">
-                <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Status</th>
-                  <th className="px-3 py-2 text-left font-semibold">Reference</th>
-                  <th className="px-3 py-2 text-left font-semibold">Gateway</th>
-                  <th className="px-3 py-2 text-left font-semibold">Created</th>
-                  <th className="px-3 py-2 text-left font-semibold">Confirmed</th>
-                  <th className="px-3 py-2 text-left font-semibold">Reason</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                {paymentAttempts.map((attempt) => (
-                  <tr key={attempt.id} className="text-gray-700 dark:text-gray-300">
-                    <td className="px-3 py-2">
-                      <span className="mr-1">{paymentAttemptEmoji(attempt.status)}</span>
-                      {attempt.status}
-                    </td>
-                    <td className="px-3 py-2 font-mono">
-                      <span className="block max-w-[140px] break-words" title={attempt.reference}>
-                        {attempt.reference}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">{attempt.provider}</td>
-                    <td className="px-3 py-2">{formatDateTime(attempt.createdAt)}</td>
-                    <td className="px-3 py-2">
-                      {attempt.confirmedAt ? formatDateTime(attempt.confirmedAt) : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-rose-600 dark:text-rose-300">
-                      {attempt.failureMessage || attempt.failureCode || '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </section>
+      {profile?.id && <CustomOrderPaymentHistory orderId={orderId} ownerId={profile.id} />}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
@@ -1851,6 +1772,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     void queryClient.invalidateQueries({ queryKey: ['profile', 'orders', 'me'] });
     void queryClient.invalidateQueries({ queryKey: ['orders', 'detail'] });
     void queryClient.invalidateQueries({ queryKey: ['orders', 'customDetail'] });
+    void queryClient.invalidateQueries({ queryKey: ['orders', 'customPaymentAttempts'] });
   }, []);
 
   useEffect(() => {
@@ -1958,6 +1880,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
 
   const urlOrderId = mode === 'full' ? searchParams.get('orderId') : null;
   const rawUrlKind = mode === 'full' ? searchParams.get('kind') : null;
+  const standardCompletedFromUrl = rawUrlKind === 'standard' && searchParams.get('status')?.toLowerCase() === 'completed';
   const urlKind: OrdersView | null =
     rawUrlKind === 'standard' || rawUrlKind === 'custom' ? rawUrlKind : null;
   const urlSelection: OrdersPanelSelection | null =
@@ -1988,11 +1911,18 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     setActiveView(urlKind);
   }, [mode, urlKind]);
 
+  useEffect(() => {
+    if (!standardCompletedFromUrl) return;
+    setStandardStatus('COMPLETED');
+    setQuery('');
+  }, [standardCompletedFromUrl]);
+
   const standardFilteredOrders = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return standardOrders.filter((order) => {
       const normalized = normalizeStatus(order.status);
-      const statusMatch = standardStatus === 'ALL' || normalized === standardStatus;
+      const statusMatch = standardStatus === 'ALL'
+        || (standardStatus === 'COMPLETED' ? isConfirmedStandardDelivery(order) : normalized === standardStatus);
       if (!statusMatch) return false;
       if (!needle) return true;
       return standardOrderSummarySearchText(order).includes(needle);
@@ -2159,6 +2089,13 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                 onClick={() => {
                   if (activeView === 'standard') {
                     setStandardStatus(opt as StandardStatusFilter);
+                    if (mode === 'full' && standardCompletedFromUrl && opt !== 'COMPLETED') {
+                      setSearchParams((previous) => {
+                        const next = new URLSearchParams(previous);
+                        next.delete('status');
+                        return next;
+                      }, { replace: true });
+                    }
                     return;
                   }
                   setCustomStatus(opt as CustomStatusFilter);

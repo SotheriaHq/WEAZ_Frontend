@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
@@ -110,12 +111,7 @@ const CartDrawer: React.FC = () => {
   }, [isAuthenticated, isOpen, refreshCustomBag]);
 
   const formatPrice = (price: number, preferredCurrency?: string) => {
-    return new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency: preferredCurrency || currency || 'NGN',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
+    return formatMoney(price, preferredCurrency || currency || 'NGN');
   };
 
   const customSubtotal = customBagItems.reduce(
@@ -499,15 +495,15 @@ const CartDrawer: React.FC = () => {
                             <div className="flex flex-col items-end">
                               {item.product.isOnSale && item.product.salePrice ? (
                                 <>
-                                  <span className="text-[10px] text-gray-400 line-through leading-none">
+                                  <span className="text-[10px] aru-price-former leading-none">
                                     {formatPrice(item.product.price * item.quantity)}
                                   </span>
-                                  <span className="text-sm font-bold text-gray-900 dark:text-white leading-tight">
+                                  <span className="text-sm font-bold aru-price-current leading-tight">
                                     {formatPrice(item.product.effectivePrice * item.quantity)}
                                   </span>
                                 </>
                               ) : (
-                                <span className="text-sm font-bold text-gray-900 dark:text-white">
+                                <span className="text-sm font-bold aru-price-current">
                                   {formatPrice(item.product.effectivePrice * item.quantity)}
                                 </span>
                               )}

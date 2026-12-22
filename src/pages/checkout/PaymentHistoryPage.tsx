@@ -1,10 +1,11 @@
+import { BuyerPaymentFigures } from './BuyerPaymentFigures';
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import type { RootState } from '@/store';
 import { paymentApi, type BuyerPaymentHistoryItem } from '@/api/PaymentApi';
 import Button from '@/components/ui/Button';
-import { PAYMENT_HISTORY_LABELS, paymentHistoryReturnPath } from './paymentHistoryPresentation';
+import { PAYMENT_HISTORY_LABELS, PAYMENT_REVIEW_GUIDANCE, paymentHistoryReturnPath } from './paymentHistoryPresentation';
 
 function SignedInPaymentHistory() {
   const [items, setItems] = useState<BuyerPaymentHistoryItem[]>([]);
@@ -48,10 +49,12 @@ function SignedInPaymentHistory() {
       {items.map(item => <li key={item.reference} className="rounded-2xl bg-surface-container-low p-4 space-y-2">
         <div className="flex flex-wrap justify-between gap-2">
           <p className="font-semibold">{PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable'}</p>
-          <p className="money font-bold">{new Intl.NumberFormat(undefined, { style:'currency', currency:item.currency }).format(item.amount)}</p>
+ 
         </div>
+        <BuyerPaymentFigures item={item} />
         <p className="text-xs break-all text-on-surface-variant">Reference: {item.reference}</p>
         <p className="text-xs text-on-surface-variant">{new Date(item.createdAt).toLocaleString()}</p>
+        {item.state === 'REVIEW' && <p className="text-sm text-on-surface-variant">{PAYMENT_REVIEW_GUIDANCE}</p>}
         {item.orderCount > 0 && <p className="text-xs">{item.orderCount} committed order(s)</p>}
         <Link className="inline-block text-sm font-bold text-primary hover:underline" to={paymentHistoryReturnPath(item.reference, item.gateway)}>View payment status</Link>
       </li>)}

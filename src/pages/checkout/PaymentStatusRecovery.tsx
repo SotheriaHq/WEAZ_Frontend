@@ -1,3 +1,4 @@
+import { BuyerPaymentFigures } from './BuyerPaymentFigures';
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -5,23 +6,29 @@ import type { RootState } from '@/store';
 import Button from '@/components/ui/Button';
 import { paymentApi, type BuyerPaymentHistoryItem } from '@/api/PaymentApi';
 import { customOrdersBuyerApi } from '@/api/CustomOrderApi';
-import { PAYMENT_HISTORY_LABELS } from './paymentHistoryPresentation';
+import { PAYMENT_HISTORY_LABELS, PAYMENT_REVIEW_GUIDANCE } from './paymentHistoryPresentation';
 
 function RecoveryContent({ reference }: { reference: string }) {
   const [item, setItem] = useState<BuyerPaymentHistoryItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
+  const [refreshFeedback, setRefreshFeedback] = useState<string | null>(null);
   const active = useRef(true);
   const readRequest = useRef<AbortController | null>(null);
   const busy = useRef(false);
-  async function read() {
+  async function read(manual = false) {
     readRequest.current?.abort();
     const ctrl = new AbortController();
     readRequest.current = ctrl;
-    setLoading(true); setError(false);
+    setLoading(true); setError(false); setRefreshFeedback(null);
     try {
       const result = await paymentApi.getBuyerPaymentStatus(reference, ctrl.signal);
-      if (!ctrl.signal.aborted && active.current) setItem(result);
+      if (!ctrl.signal.aborted && active.current) {
+        setItem(result);
+        setLastCheckedAt(Date.now());
+        if (manual) setRefreshFeedback(result.state === 'REVIEW' ? 'Still under review. We’ll notify you when the status changes.' : 'Latest payment status checked.');
+      }
     } catch {
       if (!ctrl.signal.aborted && active.current) setError(true);
     } finally {
@@ -43,23 +50,26 @@ function RecoveryContent({ reference }: { reference: string }) {
     finally { busy.current = false; if (active.current) await read(); }
   }
   return <main className="mx-auto max-w-xl space-y-4 p-6">
-    <Link className="text-primary font-semibold" to="/bag/payment-history">Back to payment history</Link>
     <h1 className="text-2xl font-bold">{item ? PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable' : 'Payment status'}</h1>
     {loading && <p role="status">Checking latest payment status…</p>}
     {error && <p role="alert">Payment status could not be loaded. Sign in with the account that paid or try again.</p>}
     {item && <>
       <p className="break-all text-sm">Reference: {item.reference}</p>
-      {item.state === 'REVIEW' && <p role="status" className="rounded-xl bg-surface-container-low p-4 font-semibold">Payment under review – do not pay again. ARU is checking the discrepancy. {item.orderCount === 0 ? 'No order has been created yet.' : 'Your order is separate from this payment review.'}</p>}
+      <BuyerPaymentFigures item={item} />
+      {item.state === 'REVIEW' && <p role="status" className="rounded-xl bg-surface-container-low p-4 font-semibold">{PAYMENT_REVIEW_GUIDANCE} {item.orderCount === 0 ? 'No order has been created yet.' : 'Your order is separate from this payment review.'}</p>}
       {item.state === 'CAPTURED_AWAITING_ORDER' && <p>Payment is confirmed but the order has not been finalized. Do not pay again.</p>}
       {item.state === 'CHECKING' && <p>No order has been created yet. Do not pay again while confirmation is pending.</p>}
-      {item.state === 'REFUNDED' && <p>The payment provider has processed the refund. Bank credit may take additional time.</p>}
+      {item.state === 'REFUNDED' && <p>Your refund has been processed. Bank credit may take additional time.</p>}
       {item.orderCount > 0 && <p>{item.orderCount} committed order(s)</p>}
       <p className="text-xs text-on-surface-variant">Last updated: {new Date(item.updatedAt).toLocaleString()}</p>
+      {lastCheckedAt !== null && <p className="text-xs text-on-surface-variant">Last checked: {new Date(lastCheckedAt).toLocaleString()}</p>}
     </>}
+    {refreshFeedback && !loading && <p role="status" className="text-sm font-semibold text-on-surface-variant">{refreshFeedback}</p>}
     <div className="flex flex-wrap gap-2">
-      <Button disabled={loading} variant="secondary" onClick={() => void read()}>Refresh status</Button>
+      <Link className="inline-flex items-center rounded-xl bg-primary px-4 py-2 font-semibold text-on-primary" to="/bag/payment-history">Back to payment history</Link>
+      <Button disabled={loading} variant="secondary" onClick={() => void read(true)}>Refresh status</Button>
       {item && !['REVIEW','REFUNDED','ORDER_READY'].includes(item.state) && <Button disabled={loading} onClick={() => void verify()}>Verify again</Button>}
-      <Link className="py-2 px-3 font-semibold text-primary" to="/profile?tab=orders">Open my orders</Link>
+      {item && item.orderCount > 0 && <Link className="py-2 px-3 font-semibold text-primary" to="/profile?tab=orders">Open my orders</Link>}
     </div>
   </main>;
 }
