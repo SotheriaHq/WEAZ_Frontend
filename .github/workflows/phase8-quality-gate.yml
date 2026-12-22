@@ -127,7 +127,7 @@ jobs:
         run: npx vitest run src/pages/store/StoreEssentials.test.tsx src/components/store/wizard/StoreSocialStep.test.tsx src/hooks/useSetupStepScrollReset.test.tsx src/__tests__/storeSetup.test.ts src/__tests__/storePaymentDestination.test.tsx
 
       - name: Admin content review modes
-        run: npx vitest run src/pages/admin/AdminContentReviewPage.test.tsx
+        run: npx vitest run src/pages/admin/AdminContentReviewPage.test.tsx src/pages/admin/disputes/DisputeQueueDetailDrawer.permissions.test.tsx
 
       - name: Studio cache reuse, draft safety and private-data persistence
         run: npm run test:studio-cache

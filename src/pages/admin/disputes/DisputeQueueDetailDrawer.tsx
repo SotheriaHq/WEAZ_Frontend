@@ -113,12 +113,15 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
     setBusy(true);
     setError(null);
     try {
-      setDetail(await action());
+      await action();
+      await load();
       onChanged();
     } catch (actionError: any) {
       const payload = actionError?.response?.data;
       setError(
-        payload?.message ||
+        payload?.message === 'MISSING_PERMISSION_DISPUTES_REFUND'
+          ? 'No refund was made. This outcome requires an administrator with the dispute refund permission.'
+          : payload?.message ||
           (typeof payload === 'string' ? payload : null) ||
           'That could not be completed.',
       );
@@ -132,10 +135,12 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   const selectedOption = detail?.resolutionOptions.find(
     (option) => option.resolution === resolution,
   );
-  const isMine = Boolean(detail?.claimedByAdminId);
+  const isMine = detail?.viewerCapabilities?.isClaimOwner === true;
+  const canRefund = detail?.viewerCapabilities?.canRefund === true;
+  const selectedOutcomeAllowed = Boolean(selectedOption && !selectedOption.blockedReason && (!selectedOption.movesMoney || canRefund));
   const canClaim = hasPermission('DISPUTES_CLAIM') && !detail?.claimedByAdminId;
   const canResolve = hasPermission('DISPUTES_RESOLVE') && isMine;
-  const canApproveHandover = hasPermission('DISPUTES_HANDOVER_APPROVE');
+  const canApproveHandover = detail?.viewerCapabilities?.isClaimOwner === false && hasPermission('DISPUTES_HANDOVER_APPROVE');
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
@@ -268,6 +273,9 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                     <p className="mt-1 text-amber-900/90 dark:text-amber-200/90">
                       “{detail.handover.reason}”
                     </p>
+                  ) : null}
+                  {isMine ? (
+                    <p className="mt-2">A different SuperAdmin must decide your handover request.</p>
                   ) : null}
                   {canApproveHandover ? (
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -433,13 +441,20 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                     onChange={setResolution}
                     options={detail.resolutionOptions.map((option) => ({
                       value: String(option.resolution),
-                      label: option.blockedReason
-                        ? `${option.label} (unavailable)`
-                        : option.label,
+                      label: option.movesMoney && !canRefund
+                        ? `${option.label} (refund permission required)`
+                        : option.blockedReason ? `${option.label} (unavailable)` : option.label,
+                      disabled: Boolean(option.blockedReason || (option.movesMoney && !canRefund)),
                     }))}
                     placeholder="Choose an outcome"
                   />
                 </div>
+
+                {!canRefund && detail.resolutionOptions.some((option) => option.movesMoney) ? (
+                  <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                    Refund outcomes require an administrator with the dispute refund permission.
+                  </p>
+                ) : null}
 
                 {selectedOption?.blockedReason ? (
                   <p className="mt-2 rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-gray-900 dark:text-gray-300">
@@ -447,7 +462,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                   </p>
                 ) : null}
 
-                {selectedOption && !selectedOption.blockedReason ? (
+                {selectedOption && selectedOutcomeAllowed ? (
                   <>
                     {selectedOption.consentFrom ? (
                       <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
@@ -497,15 +512,6 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                       </div>
                     ) : null}
 
-                    {selectedOption.movesMoney &&
-                    !hasPermission('DISPUTES_REFUND') ? (
-                      <p className="mt-3 rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-gray-900 dark:text-gray-300">
-                        🔒 This outcome moves money, which needs the dispute refund
-                        permission. Ask a SuperAdmin, or pick an outcome that does
-                        not.
-                      </p>
-                    ) : null}
-
                     <div className="mt-3">
                       <label
                         htmlFor="dispute-note"
@@ -523,11 +529,9 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                     </div>
 
                     <button
-                      disabled={
-                        busy ||
-                        (selectedOption.movesMoney && !hasPermission('DISPUTES_REFUND'))
-                      }
-                      onClick={() =>
+                      disabled={busy || !selectedOutcomeAllowed}
+                      onClick={() => {
+                        if (busy || !selectedOutcomeAllowed) return;
                         void run(() =>
                           customOrdersAdminApi.proposeDisputeResolution(detail.id, {
                             resolution: String(selectedOption.resolution),
@@ -537,8 +541,8 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                               ? { refundAmount: Number(refundAmount) }
                               : {}),
                           }),
-                        )
-                      }
+                        );
+                      }}
                       className="mt-4 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition hover:bg-primary/90 disabled:opacity-60"
                     >
                       {selectedOption.consentFrom ? 'Put this to them' : 'Apply outcome'}
