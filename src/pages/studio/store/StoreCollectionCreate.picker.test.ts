@@ -30,7 +30,7 @@ describe('collection product picker layout contracts', () => {
     expect(article).toContain('dark:shadow-');
     expect(article).toContain('motion-reduce:transition-none');
     expect(article).not.toMatch(/selected|border|ring-|surface-card\s|scale-|translate-/);
-    expect(card).not.toMatch(/(?:^|\s)border-t(?:\s|\")|border-purple|ring-inset/);
+    expect(card).not.toMatch(/(?:^|\s)border-t(?:\s|")|border-purple|ring-inset/);
     expect(card).toContain('bg-purple-700 text-white');
     expect(card).toContain('focus-visible:ring-2');
     expect(card).toContain('h-8 w-full');
