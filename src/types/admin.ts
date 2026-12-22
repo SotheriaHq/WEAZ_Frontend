@@ -1511,6 +1511,7 @@ export interface AdminFinancePaymentDetail {
   reference: string;
   gateway: string;
   providerMode: string;
+  providerFeeEvidencePreviewAvailable?: boolean;
   paymentMethod: string;
   channel?: string | null;
   status: string;
