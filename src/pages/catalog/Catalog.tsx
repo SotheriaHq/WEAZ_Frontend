@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import ProfileHeader from '../../components/catalog/ProfileHeader';
 import OwnerCatalogMediaHeader from '../../components/catalog/OwnerCatalogMediaHeader';
 import Tabs from '../../components/Tabs';
+import { StoreAvailabilityTabLabel } from '@/components/brand/StoreStatusBadge';
 import CollectionsGrid from '../../components/profile/CollectionsGrid';
 import CollectionsSkeleton from '../../components/profile/CollectionsSkeleton';
 import EmptyState from '../../components/EmptyState';
@@ -2295,8 +2296,6 @@ const ProfilePage: React.FC = () => {
       {isOwner ? (
         <OwnerCatalogMediaHeader
           profile={ownerHeaderProfile}
-          isStoreOpen={storeStatus ? viewIsStoreOpen : undefined}
-          storeStatus={brandProfile?.storeStatus ?? null}
           onEditProfile={handleOpenHeaderQuickEdit}
           onShareProfile={handleShareProfile}
           onShowQrCode={() => setIsBrandQrOpen(true)}
@@ -2308,8 +2307,6 @@ const ProfilePage: React.FC = () => {
       ) : (
         <ProfileHeader
           profile={visitorHeaderProfile}
-          isStoreOpen={visitorProfile ? viewIsStoreOpen : undefined}
-          storeStatus={visitorProfile?.storeStatus ?? null}
           onViewAvatar={handleViewVisitorAvatar}
           onShareProfile={handleShareProfile}
           onShowQrCode={() => setIsBrandQrOpen(true)}
@@ -2326,6 +2323,8 @@ const ProfilePage: React.FC = () => {
             tabs={['Content', 'Store', 'Reviews', 'Us']}
             labels={{
               Content: isOwner ? 'My Content' : 'Content',
+              Store: <StoreAvailabilityTabLabel storeStatus={isOwner ? brandProfile?.storeStatus : visitorProfile?.storeStatus}
+                isStoreOpen={isOwner ? storeStatus?.isStoreOpen : visitorProfile?.isStoreOpen} />,
             }}
             activeTab={activeTab}
             compact={isMobile}

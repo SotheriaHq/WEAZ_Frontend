@@ -139,3 +139,17 @@ export const StoreStatusBadge: React.FC<StoreStatusBadgeProps> = ({
 };
 
 export default StoreStatusBadge;
+
+export function StoreAvailabilityTabLabel({ storeStatus, isStoreOpen }: Pick<StoreStatusBadgeProps, 'storeStatus' | 'isStoreOpen'>) {
+  const state = resolveStoreAvailabilityState({ storeStatus, isStoreOpen });
+  if (state === 'UNKNOWN') return <>Store</>;
+  const label = STORE_STATUS_DESCRIPTORS[state].fullLabel;
+  const color = state === 'OPEN' ? 'bg-emerald-600 dark:bg-emerald-400' : state === 'LIMITED' ? 'bg-amber-600 dark:bg-amber-400' : 'bg-gray-500 dark:bg-gray-400';
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      Store
+      <span aria-hidden="true" data-store-availability={state} title={label} className={`size-2 shrink-0 rounded-full ${color}`} />
+      <span className="sr-only"> ({label})</span>
+    </span>
+  );
+}
