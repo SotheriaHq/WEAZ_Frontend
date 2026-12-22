@@ -1,7 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StoreEssentials from './StoreEssentials';
+import { getStoreWizardPrefill } from '@/api/StoreApi';
+import { BRAND_SPECIALIZATION_OPTIONS, normalizeBrandSpecializations, restoreBrandSpecializations } from '@/data/brandTags';
+import { saveStoreProgressLocally } from '@/utils/storeSetup';
+import wizardSource from './StoreCreationWizard.tsx?raw';
 
 vi.mock('react-redux', () => ({ useSelector: () => undefined }));
 vi.mock('@/api/StoreApi', () => ({
@@ -9,6 +13,63 @@ vi.mock('@/api/StoreApi', () => ({
   getStoreWizardPrefill: vi.fn().mockResolvedValue({ brand: { description: 'Fixture brand.' } }),
   updateStoreProfile: vi.fn(),
 }));
+
+beforeEach(() => localStorage.clear());
+
+describe('Store Essentials niche restoration', () => {
+  it('normalizes every option and legacy labels including compact ReadyToWear', () => {
+    for (const option of BRAND_SPECIALIZATION_OPTIONS) {
+      expect(normalizeBrandSpecializations([option.value])).toEqual([option.value]);
+      expect(normalizeBrandSpecializations([option.label, '#' + option.label.toUpperCase()])).toEqual([option.value]);
+      expect(normalizeBrandSpecializations([option.value.replaceAll('-', '')])).toEqual([option.value]);
+    }
+    expect(normalizeBrandSpecializations(['ReadyToWear', 'Traditional/Cultural wear', 'unrecognized'])).toEqual(['ready-to-wear', 'traditional-cultural-wear']);
+    expect(normalizeBrandSpecializations(BRAND_SPECIALIZATION_OPTIONS.map(x => x.value))).toHaveLength(5);
+  });
+
+  it('recovers the fifth from an old four-category snapshot only when the saved tags extend it', () => {
+    const five = ['bespoke-made-to-measure', 'couture', 'ready-to-wear', 'bridal', 'traditional-cultural-wear'];
+    expect(restoreBrandSpecializations(five.slice(0, 4), five)).toEqual(five);
+    expect(restoreBrandSpecializations([], five)).toEqual([]);
+    expect(restoreBrandSpecializations(five.slice(1), five)).toEqual(five.slice(1));
+    expect(restoreBrandSpecializations(undefined, undefined)).toEqual([]);
+    expect(wizardSource).toContain('normalizeBrandSpecializations(data.categories)');
+    expect(wizardSource).not.toContain('MAX_STORE_CATEGORIES = 4');
+  });
+
+  it('does not preselect fresh account profile tags without completed Store Essentials', async () => {
+    vi.mocked(getStoreWizardPrefill).mockResolvedValueOnce({
+      brand: { description: 'Fixture brand.', tags: ['ReadyToWear'] },
+      flags: { essentialsComplete: false },
+    } as Awaited<ReturnType<typeof getStoreWizardPrefill>>);
+    render(<MemoryRouter><StoreEssentials /></MemoryRouter>);
+    const niche = await screen.findByRole('button', { name: 'Ready-to-wear' });
+    expect(niche).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryAllByRole('button', { pressed: true })).toHaveLength(0);
+  });
+
+  it('hydrates five persisted niches on a cold completed account', async () => {
+    const five = ['Bespoke / Made-to-measure', 'Couture', 'ReadyToWear', 'Bridal', 'Traditional/Cultural wear'];
+    vi.mocked(getStoreWizardPrefill).mockResolvedValueOnce({
+      brand: { description: 'Fixture brand.', tags: five },
+      flags: { essentialsComplete: true },
+    } as Awaited<ReturnType<typeof getStoreWizardPrefill>>);
+    render(<MemoryRouter><StoreEssentials /></MemoryRouter>);
+    const niche = await screen.findByRole('button', { name: 'Traditional / Cultural wear' });
+    expect(niche).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(5);
+  });
+
+  it('reopens all five from the wizard draft without inventing a selection', async () => {
+    const five = ['bespoke-made-to-measure', 'couture', 'ready-to-wear', 'bridal', 'traditional-cultural-wear'];
+    saveStoreProgressLocally({ categories: five.slice(0, 4), tags: five, description: 'Saved setup description' });
+    render(<MemoryRouter><StoreEssentials /></MemoryRouter>);
+    const niche = await screen.findByRole('button', { name: 'Traditional / Cultural wear' });
+    expect(niche).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(5);
+    expect(screen.getByRole('region', { name: 'Selected tag preview' })).toHaveTextContent('Traditional / Cultural wear');
+  });
+});
 
 describe('Store Essentials tag layout', () => {
   it('changes a long tag’s paint only, keeping the preview in one scrollable row', async () => {

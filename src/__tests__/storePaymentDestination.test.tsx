@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import userReducer from '@/features/userSlice';
 import StorePaymentAccountPanel from '@/components/store/StorePaymentAccountPanel';
+import BrandSettlementNoteFlag from '@/components/store/BrandSettlementNoteFlag';
+import reviewStepSource from '@/components/store/wizard/StoreReviewStep.tsx?raw';
 
 const api = vi.hoisted(() => ({
   getStorePaymentAccount: vi.fn(),
@@ -109,6 +111,25 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('Studio payout destination lookup', () => {
+  it('does not claim live-bank limits merely because Test Bank is available', async () => {
+    api.listStorePaymentBanks.mockResolvedValue([
+      { id: 1, code: '058', name: 'Fixture Settlement Bank', currency: 'NGN' },
+      { id: 2, code: '001', name: 'Test Bank', currency: 'NGN' },
+    ]);
+    api.verifyStorePaymentAccount.mockResolvedValue(lookup(FULL_NUMBER, 'FIXTURE HOLDER'));
+    mount();
+    const input = await ready();
+    expect(screen.queryByText(/Test-mode limit is active/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sandbox option for development verification/)).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: FULL_NUMBER } });
+    expect(await screen.findByText('Account name found')).toBeInTheDocument();
+    expect(screen.queryByText(/Test-mode limit is active/)).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Settlement bank'), { target: { value: '001' } });
+    expect(screen.getByText(/sandbox option for development verification/)).toBeInTheDocument();
+  });
+
+
   it('treats a legacy lookup as a found name, not a verified owner, and never auto-saves', async () => {
     api.verifyStorePaymentAccount.mockResolvedValue(lookup(FULL_NUMBER, 'ADA OBI'));
     mount();
@@ -301,13 +322,163 @@ describe('Studio payout destination lookup', () => {
     expect(screen.queryByText('Ready for payouts')).toBeNull();
   });
 
+  it('labels a synthetic lookup and confirmation as test-only despite a placeholder name', async () => {
+    api.listStorePaymentBanks.mockResolvedValue([{ id: 1, code: '001', name: 'Test Bank', currency: 'NGN' }]);
+    api.verifyStorePaymentAccount.mockResolvedValue(lookup(FULL_NUMBER, 'FIXTURE BRAND', {
+      bankCode: '001', bankName: 'Test Bank',
+      resolution: { status: 'SYNTHETIC', authoritative: false },
+      confirmationToken: 'synthetic-test-token',
+    }));
+    mount();
+    const bank = await screen.findByLabelText('Settlement bank');
+    await screen.findByRole('option', { name: 'Test Bank' });
+    fireEvent.change(bank, { target: { value: '001' } });
+    fireEvent.change(screen.getByPlaceholderText('0001234567'), { target: { value: FULL_NUMBER } });
+    expect(await screen.findByText('Test account found')).toBeInTheDocument();
+    expect(screen.getByText('Test account placeholder name')).toBeInTheDocument();
+    expect(screen.getByText('FIXTURE BRAND')).toBeInTheDocument();
+    expect(screen.queryByText('Account name found')).not.toBeInTheDocument();
+    expect(screen.queryByText('Name on the bank account')).not.toBeInTheDocument();
+    expect(screen.getByText(/not a verified bank name or ownership check/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
+    expect(toastMock.error).toHaveBeenCalledWith('Confirm this test payout destination before saving');
+    expect(api.updateStorePaymentAccount).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this test payout destination/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
+    await waitFor(() => expect(api.updateStorePaymentAccount).toHaveBeenCalledTimes(1));
+    expect(api.updateStorePaymentAccount.mock.calls[0][0]).toMatchObject({ bankCode: '001', confirmationToken: 'synthetic-test-token' });
+  });
+
+  it('distinguishes synthetic sync and setup readiness from actual payout eligibility', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({
+      status: 'ACTIVE', isReady: true, bankCode: '001', bankName: 'Test Bank', maskedAccountNumber: '******6789',
+      accountName: 'FIXTURE CONTACT', resolution: { status: 'SYNTHETIC' },
+      ownership: { status: 'UNVERIFIED', reasonCode: 'SYNTHETIC_RESOLUTION_NOT_AUTHORITATIVE', nextAction: 'CONTACT_SUPPORT', updatedAt: null },
+      payoutEligibility: { status: 'NOT_ENFORCED', reasonCode: null },
+    }));
+    mount();
+    expect(await screen.findByText('Test account synced')).toBeInTheDocument();
+    expect(screen.getByText('Ownership not verified (test account)')).toBeInTheDocument();
+    expect(screen.getByText('Test account placeholder name: FIXTURE CONTACT')).toBeInTheDocument();
+    expect(screen.queryByText(/Ready for payouts|Eligible for payouts|Ownership confirmed|Name on account:/i)).not.toBeInTheDocument();
+    expect(reviewStepSource).toContain('Payout account ready for store setup');
+    expect(reviewStepSource).toContain('paymentAccount?.isReady === true');
+  });
+
+  it('still identifies a saved Test Bank when synthetic ownership evaluation has not finished', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({
+      status: 'ACTIVE', isReady: true, bankCode: '001', bankName: 'Test Bank', maskedAccountNumber: '******6789',
+      accountName: 'FIXTURE CONTACT', resolution: { status: 'RESOLVED' },
+      payoutEligibility: { status: 'NOT_ENFORCED', reasonCode: null },
+    }));
+    mount();
+    expect(await screen.findByText('Test account synced')).toBeInTheDocument();
+    expect(screen.getByText('Ownership not verified (test account)')).toBeInTheDocument();
+    expect(screen.queryByText('Eligible for payouts')).not.toBeInTheDocument();
+  });
+
+  it('shows actual payout eligibility only for explicitly eligible, verified real destinations', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({
+      status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Fixture Bank', maskedAccountNumber: '******6789',
+      resolution: { status: 'RESOLVED' },
+      ownership: { status: 'VERIFIED', reasonCode: null, nextAction: 'NONE', updatedAt: null },
+      payoutEligibility: { status: 'ELIGIBLE', reasonCode: null },
+    }));
+    mount();
+    expect(await screen.findByText('Eligible for payouts')).toBeInTheDocument();
+    expect(screen.getByText('Ownership confirmed')).toBeInTheDocument();
+  });
+
+  it('uses one contextual primary action and keeps the recovery link discoverable', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({
+      status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Fixture Bank', maskedAccountNumber: '******6789',
+      primaryContactName: 'Owner Name', primaryContactEmail: 'owner@example.test',
+      resolution: { status: 'RESOLVED' },
+      ownership: { status: 'VERIFIED', reasonCode: null, nextAction: 'NONE', updatedAt: null },
+      payoutEligibility: { status: 'ELIGIBLE', reasonCode: null },
+    }));
+    mount();
+    expect(await screen.findByRole('button', { name: 'Resync account' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Save changes and sync' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh status' })).not.toBeInTheDocument();
+    const recovery = screen.getByRole('link', { name: /need help recovering verification access/i });
+    expect(recovery).toHaveAttribute('href', '/settings/mfa-recovery');
+    expect(recovery.className).toContain('--brand-primary');
+    expect(recovery.className).toContain('underline');
+    expect(recovery.className).toContain('focus-visible:ring-2');
+    fireEvent.change(screen.getByDisplayValue('Owner Name'), { target: { value: 'Updated Contact' } });
+    expect(screen.queryByRole('button', { name: 'Resync account' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes and sync' }));
+    await waitFor(() => expect(api.updateStorePaymentAccount).toHaveBeenCalledTimes(1));
+    expect(api.updateStorePaymentAccount.mock.calls[0][0]).toMatchObject({ bankCode: '058', primaryContactName: 'Updated Contact', accountNumber: undefined });
+  });
+
+  it('refreshes pending sync without making a payout mutation and offers one retry for explicit sync error', async () => {
+    const base = { isReady: false, bankCode: '058', bankName: 'Fixture Bank', maskedAccountNumber: '******6789' };
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({ ...base, status: 'PENDING_SYNC' }));
+    mount();
+    const refresh = await screen.findByRole('button', { name: 'Refresh status' });
+    expect(screen.queryByRole('button', { name: 'Resync account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save changes and sync' })).not.toBeInTheDocument();
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({ ...base, status: 'SYNC_ERROR' }));
+    fireEvent.click(refresh);
+    const retry = await screen.findByRole('button', { name: 'Retry sync' });
+    expect(api.updateStorePaymentAccount).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() => expect(api.updateStorePaymentAccount).toHaveBeenCalledTimes(1));
+    expect(api.updateStorePaymentAccount.mock.calls[0][0]).toMatchObject({ bankCode: '058', accountNumber: undefined });
+  });
+
+  it('keeps lookup confirmation and the payout-change dialogue when a saved bank changes', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({
+      status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Fixture Bank', maskedAccountNumber: '******6789',
+    }));
+    api.listStorePaymentBanks.mockResolvedValue([
+      { id: 1, code: '058', name: 'Fixture Bank', currency: 'NGN' },
+      { id: 2, code: '057', name: 'Another Fixture Bank', currency: 'NGN' },
+    ]);
+    api.verifyStorePaymentAccount.mockResolvedValue(lookup(OTHER_NUMBER, 'FIXTURE HOLDER', {
+      bankCode: '057', bankName: 'Another Fixture Bank', confirmationToken: 'change-fixture-token',
+    }));
+    mount();
+    await screen.findByRole('button', { name: 'Resync account' });
+    fireEvent.change(screen.getByLabelText('Settlement bank'), { target: { value: '057' } });
+    fireEvent.change(screen.getByPlaceholderText('Leave blank to reuse the saved account'), { target: { value: OTHER_NUMBER } });
+    await screen.findByText('FIXTURE HOLDER');
+    fireEvent.click(screen.getByRole('checkbox', { name: /this is my business payout account/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes and sync' }));
+    expect(await screen.findByText('Confirm payout account change')).toBeInTheDocument();
+    expect(api.updateStorePaymentAccount).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and sync' }));
+    await waitFor(() => expect(api.updateStorePaymentAccount).toHaveBeenCalledTimes(1));
+    expect(api.updateStorePaymentAccount.mock.calls[0][0]).toMatchObject({ bankCode: '057', accountNumber: OTHER_NUMBER, confirmationToken: 'change-fixture-token' });
+  });
+
   it('makes no ownership claim when the server sends no ownership state', async () => {
     api.getStorePaymentAccount.mockResolvedValue(
       accountResponse({ status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Guaranty Trust Bank', maskedAccountNumber: '******6789' }),
     );
     mount();
 
-    expect(await screen.findByText('Ready for payouts')).toBeInTheDocument();
+    expect(await screen.findByText('Payout account synced')).toBeInTheDocument();
+    expect(screen.queryByText('Eligible for payouts')).not.toBeInTheDocument();
     expect(screen.queryByText(/ownership/i)).toBeNull();
+  });
+});
+
+describe('Store Review settlement disclosure', () => {
+  it('keeps material terms visible, expands full details, and preserves mandatory acknowledgement', () => {
+    render(<BrandSettlementNoteFlag />);
+    expect(screen.getByText(/Gross payments less commission/)).toBeVisible();
+    expect(screen.getByText(/payouts pause until recovered/)).toBeVisible();
+    const summary = screen.getByText('Read full settlement and refund details');
+    const details = summary.closest('details')!;
+    expect(details.open).toBe(false);
+    fireEvent.click(summary);
+    expect(details.open).toBe(true);
+    expect(screen.getByText('Seller Terms §8.2')).toHaveAttribute('href', '/seller-terms');
+    expect(reviewStepSource).toContain('checked={data.termsAccepted}');
+    expect(reviewStepSource).toContain('disabled={!allRequirementsMet || !data.termsAccepted || isSaving}');
+    expect(reviewStepSource).toContain('/seller-terms#store-guidelines');
   });
 });
