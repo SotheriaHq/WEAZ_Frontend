@@ -679,7 +679,7 @@ const SignUpPage = () => {
                     <input
                       id="signup-password"
                       aria-invalid={Boolean(errors.password)}
-                      aria-describedby="signup-password-feedback signup-password-policy"
+                      aria-describedby="signup-password-feedback"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="new-password"
                       {...register('password')}
@@ -697,13 +697,10 @@ const SignUpPage = () => {
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                  <PasswordPolicyFeedback
-                    id="signup-password-policy"
-                    password={watchPassword}
-                   
-                  />
                   <div id="signup-password-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
-                    {errors.password ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.password.message}</p> : null}
+                    {errors.password ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.password.message}</p> : (
+                      <PasswordPolicyFeedback id="signup-password-policy" password={watchPassword} compact />
+                    )}
                   </div>
                 </div>
 
