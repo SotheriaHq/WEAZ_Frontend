@@ -1,10 +1,10 @@
 import { QueuePaymentOutcome } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { fetchCart, fetchCustomBagCount } from '@/features/cartSlice';
-import type { AppDispatch } from '@/store';
+import type { AppDispatch, RootState } from '@/store';
 import Button from '@/components/ui/Button';
 import { openPaystackInline } from '@/lib/paystackInline';
 import {
@@ -14,6 +14,7 @@ import {
 import {
   paymentApi,
   type PaymentAttemptSummary,
+  type BuyerPaymentHistoryItem,
   type PaymentNextAction,
 } from '@/api/PaymentApi';
 import type { CheckoutPaymentMethod, PaymentData } from '@/api/StoreApi';
@@ -52,14 +53,16 @@ interface ConfirmationState {
   };
 }
 
-const OrderConfirmation: React.FC = () => {
+const OrderConfirmationContent: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const dispatch = useDispatch<AppDispatch>();
   const locationState = (location.state as ConfirmationState | null) ?? null;
   const [attempt, setAttempt] = useState<PaymentAttemptSummary | null>(null);
-  const [loading, setLoading] = useState(Boolean(searchParams.get('reference')) && !locationState?.summary);
+  const [history, setHistory] = useState<BuyerPaymentHistoryItem | null>(null);
+  const [loading, setLoading] = useState(Boolean(searchParams.get('reference') || locationState?.reference));
+  const [loadError, setLoadError] = useState(false);
   const [resumingPayment, setResumingPayment] = useState(false);
   const [paymentActionMessage, setPaymentActionMessage] = useState<string | null>(null);
 
@@ -71,12 +74,17 @@ const OrderConfirmation: React.FC = () => {
     const loadAttempt = async () => {
       if (!reference) return;
       setLoading(true);
+      setLoadError(false);
+      setAttempt(null);
+      setHistory(null);
       try {
-        const result = await paymentApi.getAttempt(reference);
+        const [result, state] = await Promise.all([paymentApi.getAttempt(reference), paymentApi.getBuyerPaymentStatus(reference)]);
         if (!active) return;
         setAttempt(result);
+        setHistory(state);
       } catch (error: any) {
         if (!active) return;
+        setLoadError(true);
         toast.error(error?.response?.data?.message || 'Unable to load payment confirmation');
       } finally {
         if (active) {
@@ -93,20 +101,40 @@ const OrderConfirmation: React.FC = () => {
     };
   }, [reference]);
 
-  const orderIds = locationState?.orderIds ?? attempt?.orderIds ?? [];
-  const paymentMethod = locationState?.paymentMethod ?? attempt?.paymentMethod;
-  const paymentData = (locationState?.paymentData ?? attempt?.paymentData ?? null) as PaymentData | null;
-  const nextAction = locationState?.nextAction ?? attempt?.nextAction;
-  const bankAccount = locationState?.bankAccount ?? attempt?.bankAccount;
-  const providerAccessCode =
-    locationState?.providerAccessCode ?? attempt?.providerAccessCode;
-  const summary = locationState?.summary ?? attempt?.summary;
-  const customerFee = attempt?.status === 'PAID' ? attempt.providerFeeBreakdown : undefined;
-  const confirmedFee = customerFee && attempt?.currency === 'NGN' && customerFee.orderNetMinor === Math.round(Number(summary?.grandTotal) * 100) && customerFee.grossMinor === customerFee.orderNetMinor + customerFee.feeMinor ? customerFee : undefined;
+  const currentAttempt = attempt?.reference === reference ? attempt : null;
+  const currentHistory = history?.reference === reference ? history : null;
+  const orderIds = Array.from(new Set(currentAttempt?.subjectType === 'CUSTOM_ORDER' ? [] : currentAttempt?.orderIds ?? []));
+  const customOrderIds = Array.from(new Set([...(currentAttempt?.customOrderIds ?? []), ...(currentAttempt?.customOrderId ? [currentAttempt.customOrderId] : [])]));
+  const committedIds = orderIds.length + customOrderIds.length;
+  const paymentMethod = currentAttempt?.paymentMethod;
+  const paymentData = (currentAttempt?.paymentData ?? null) as PaymentData | null;
+  const providerAccessCode = currentAttempt?.providerAccessCode;
+  const summary = currentAttempt?.summary ?? locationState?.summary;
+  const status = currentAttempt?.status ?? 'PROCESSING';
+  const orderConfirmed = status === 'PAID' && currentHistory?.state === 'ORDER_READY' && currentHistory.orderCount > 0 && committedIds > 0;
+  const actionable = Boolean(currentAttempt && currentHistory && ['CHECKING','ACTION_REQUIRED'].includes(currentHistory.state) && ['PENDING', 'REQUIRES_ACTION'].includes(status));
+  const rawBank = currentAttempt?.bankAccount;
+  const expiresAt = rawBank?.expiresAt ? Date.parse(rawBank.expiresAt) : NaN;
+  const validBank = actionable &&
+    (paymentMethod === 'BANK_TRANSFER' || currentAttempt?.nextAction?.type === 'BANK_TRANSFER_INSTRUCTIONS') &&
+    Boolean(rawBank?.bankName?.trim() && rawBank?.accountName?.trim() && rawBank?.accountNumber?.trim()) &&
+    Number.isFinite(expiresAt) && expiresAt > Date.now() ? rawBank : undefined;
+  const bankAccount = validBank;
+  const rawAction = currentAttempt?.nextAction;
+  const nextAction = actionable && rawAction?.type && (rawAction.type !== 'BANK_TRANSFER_INSTRUCTIONS' || Boolean(bankAccount)) ? rawAction : undefined;
+  const customerFee = status === 'PAID' && currentHistory?.state !== 'REFUNDED' ? currentAttempt?.providerFeeBreakdown : undefined;
+  const confirmedFee = customerFee && currentAttempt?.currency === 'NGN' && customerFee.orderNetMinor === Math.round(Number(summary?.grandTotal) * 100) && customerFee.grossMinor === customerFee.orderNetMinor + customerFee.feeMinor ? customerFee : undefined;
   const formatFeeMinor = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(amount / 100);
-  const status = attempt?.status ?? (nextAction?.type ? 'PENDING' : 'PAID');
-  const statusCopy = getCheckoutStatusCopy('confirmation', status, nextAction);
-  const canResumePayment = Boolean(String(providerAccessCode ?? '').trim());
+  const statusCopy = loadError || !currentAttempt || !currentHistory
+    ? { headline: 'Payment status unavailable', description: 'Check payment history for the latest confirmation. Do not pay again while payment is being confirmed.', emoji: '🧾' }
+    : currentHistory.state === 'REVIEW'
+      ? { headline: 'Payment under review', description: 'We’re confirming your payment. You don’t need to do anything right now. We’ll notify you when the status changes. Please don’t pay again.', emoji: '🧾' }
+    : currentHistory.state === 'REFUNDED'
+      ? { headline: 'Refund processed', description: 'Your refund has been processed. Bank credit may take additional time.', emoji: '🧾' }
+    : status === 'PAID' && !orderConfirmed
+      ? { headline: 'Payment confirmed; order processing', description: 'Your payment is confirmed but your order is still being finalized. Please do not pay again.', emoji: '✅' }
+      : getCheckoutStatusCopy('confirmation', status, nextAction);
+  const canResumePayment = actionable && paymentMethod !== 'BANK_TRANSFER' && rawAction?.type !== 'BANK_TRANSFER_INSTRUCTIONS' && Boolean(String(providerAccessCode ?? '').trim());
 
   const paidBagRefreshDoneRef = React.useRef(false);
   useEffect(() => {
@@ -122,20 +150,20 @@ const OrderConfirmation: React.FC = () => {
   }, [paymentData, paymentMethod]);
 
   const handleContinuePayment = async () => {
-    if (!reference) return;
+    if (!reference || !canResumePayment) return;
 
     setResumingPayment(true);
     setPaymentActionMessage('Opening secure checkout inside ARU...');
     try {
       const resolvedGateway = resolvePaymentGateway({
-        gateway: locationState?.gateway ?? attempt?.gateway,
+        gateway: currentAttempt?.gateway,
       });
       const returnPath =
         `/bag/payment-return?reference=${encodeURIComponent(reference)}&gateway=${encodeURIComponent(resolvedGateway)}`;
       const plan = resolvePaymentLaunchPlan({
-        providerAccessCode: providerAccessCode ?? attempt?.providerAccessCode,
-        authorizationUrl: attempt?.authorizationUrl,
-        status: attempt?.status,
+        providerAccessCode,
+        authorizationUrl: currentAttempt?.authorizationUrl,
+        status: currentAttempt?.status,
       });
 
       if (plan.kind === 'FAILED') {
@@ -182,11 +210,10 @@ const OrderConfirmation: React.FC = () => {
     return <Navigate to="/" replace />;
   }
 
-  if (loading && !summary) {
+  if (loading || (reference && attempt && !currentAttempt && !loadError)) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-      <QueuePaymentOutcome customOrderIds={attempt?.customOrderIds ?? []} />
-        <div className="mb-6 text-6xl">🧾</div>
+      <div className="mb-6 text-6xl">🧾</div>
         <h1 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">Loading payment confirmation</h1>
         <p className="text-gray-500 dark:text-zinc-400">ARU is loading the latest payment and order state.</p>
       </div>
@@ -223,20 +250,18 @@ const OrderConfirmation: React.FC = () => {
         {statusCopy.description}
       </p>
 
-      <div className="mb-6 space-y-4 rounded-xl border border-gray-200/70 bg-gray-50 p-4 text-left dark:border-zinc-700/60 dark:bg-zinc-800/50">
-        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
-          {attempt?.subjectType === 'CUSTOM_ORDER' ? 'Custom order' : `Order ${orderIds.length > 1 ? 'IDs' : 'ID'}`}
-        </p>
-        {(attempt?.subjectType === 'CUSTOM_ORDER' && attempt.customOrderId
-          ? [attempt.customOrderId]
-          : orderIds
-        ).map((id) => (
-          <div key={id} className="space-y-3 border-t border-gray-200/70 pt-4 first:border-t-0 first:pt-0 dark:border-zinc-700/60">
-            <p className="font-mono text-sm text-gray-900 dark:text-white">{id}</p>
-            {/* Order QR code disabled — only brand profile QR codes active for now */}
-          </div>
-        ))}
-      </div>
+      {orderConfirmed && <div className="mb-6 space-y-3 rounded-xl border border-gray-200/70 bg-gray-50 p-4 text-left dark:border-zinc-700/60 dark:bg-zinc-800/50">
+        {orderIds.map(id => <div key={id}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">Standard order ID</p>
+          <p className="font-mono text-sm break-all">{id}</p>
+        </div>)}
+        {customOrderIds.map(id => <div key={id}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">Custom order ID</p>
+          <p className="font-mono text-sm break-all">{id}</p>
+        </div>)}
+        {reference && <p className="text-xs text-gray-500 dark:text-zinc-400 break-all">Payment reference: {reference}</p>}
+      </div>}
+      {orderConfirmed && customOrderIds.length > 0 && <QueuePaymentOutcome customOrderIds={customOrderIds} />}
 
       {summary && (
         <div className="mb-6 space-y-3 rounded-xl border border-gray-200/70 bg-gray-50 p-5 text-left dark:border-zinc-700/60 dark:bg-zinc-800/50">
@@ -286,7 +311,7 @@ const OrderConfirmation: React.FC = () => {
         </div>
       )}
 
-      {paymentSummaryLines.length > 0 && (
+      {actionable && paymentSummaryLines.length > 0 && (
         <div className="mb-6 space-y-2 rounded-xl border border-gray-200/70 bg-gray-50 p-5 text-left dark:border-zinc-700/60 dark:bg-zinc-800/50">
           <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
             Payment Profile
@@ -304,7 +329,7 @@ const OrderConfirmation: React.FC = () => {
           </p>
           <p className="text-sm text-gray-700 dark:text-zinc-300">{nextAction.description}</p>
           <div className="space-y-2 text-sm text-gray-700 dark:text-zinc-300">
-            {nextAction.instructions.map((instruction) => (
+            {(nextAction.instructions ?? []).map((instruction) => (
               <p key={instruction}>• {instruction}</p>
             ))}
           </div>
@@ -341,34 +366,38 @@ const OrderConfirmation: React.FC = () => {
         </div>
       )}
 
-      {paymentActionMessage ? (
+      {actionable && paymentActionMessage ? (
         <div className="mb-6 rounded-xl border border-sky-200/80 bg-sky-50/80 px-4 py-3 text-left text-sm text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100">
           {paymentActionMessage}
         </div>
       ) : null}
 
       <div className="flex flex-col justify-center gap-3 sm:flex-row">
-        {canResumePayment && status !== 'PAID' && (
+        {canResumePayment && (
           <Button onClick={() => void handleContinuePayment()} size="lg" loading={resumingPayment}>
             💳 {nextAction?.ctaLabel || 'Continue Payment'}
           </Button>
         )}
-        <Button
-          onClick={() =>
-            attempt?.subjectType === 'CUSTOM_ORDER' && attempt.customOrderId
-              ? navigate(`/profile?tab=orders&kind=custom&orderId=${encodeURIComponent(attempt.customOrderId)}`)
-              : navigate('/profile?tab=orders')
-          }
+        {orderConfirmed ? <Button
+          onClick={() => customOrderIds.length === 1 && orderIds.length === 0
+              ? navigate(`/profile?tab=orders&kind=custom&orderId=${encodeURIComponent(customOrderIds[0])}`)
+              : navigate('/profile?tab=orders')}
           size="lg"
         >
-          📦 {attempt?.subjectType === 'CUSTOM_ORDER' ? 'Open Custom Order' : 'View My Orders'}
-        </Button>
+          📦 {customOrderIds.length === 1 && orderIds.length === 0 ? 'Open Custom Order' : 'View My Orders'}
+        </Button> : <Button onClick={() => navigate(reference ? `/bag/payment-return?reference=${encodeURIComponent(reference)}&gateway=${encodeURIComponent(currentAttempt?.gateway ?? 'PAYSTACK')}&statusOnly=1` : '/bag/payment-history')} size="lg">View payment status</Button>}
         <Button variant="secondary" onClick={() => navigate('/runway')} size="lg">
           ← 👗 Back to Runway
         </Button>
       </div>
     </div>
   );
+};
+
+const OrderConfirmation: React.FC = () => {
+  const buyerId = useSelector((state: RootState) => state.user.profile?.id);
+  if (!buyerId) return <div className="p-6 text-center">Sign in with the account that paid to see your receipt.</div>;
+  return <OrderConfirmationContent key={buyerId} />;
 };
 
 export default OrderConfirmation;

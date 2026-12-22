@@ -30,7 +30,7 @@ const RETURN_DESCRIPTIONS: Record<string, string> = {
 };
 
 const CONFIRMATION_DESCRIPTIONS: Record<string, string> = {
-  PAID: 'Your order is placed successfully, Thank you for shopping.',
+  PAID: 'Your payment is confirmed and your order has been placed. Thank you for shopping.',
   FAILED: 'This payment attempt ended in a failed state. You can retry later from your order.',
   CANCELLED: 'This payment attempt was cancelled before completion.',
   EXPIRED: 'This payment window expired before the order was paid.',
@@ -71,15 +71,16 @@ export function getCheckoutStatusCopy(
   nextAction?: PaymentNextAction,
 ): CheckoutStatusCopy {
   const normalizedStatus = String(status || 'PENDING').toUpperCase();
-  const headline = nextAction?.title || HEADLINES[normalizedStatus] || HEADLINES.PENDING;
+  const activeAction = ['PENDING', 'REQUIRES_ACTION'].includes(normalizedStatus) ? nextAction : undefined;
+  const headline = activeAction?.title || HEADLINES[normalizedStatus] || HEADLINES.PENDING;
   const descriptionSource =
     surface === 'return' ? RETURN_DESCRIPTIONS : CONFIRMATION_DESCRIPTIONS;
   const description =
-    nextAction?.description ||
+    activeAction?.description ||
     descriptionSource[normalizedStatus] ||
     descriptionSource.PENDING;
-  const emoji = nextAction?.type
-    ? nextActionEmojiByType[nextAction.type] || getBaseEmoji(normalizedStatus)
+  const emoji = activeAction?.type
+    ? nextActionEmojiByType[activeAction.type] || getBaseEmoji(normalizedStatus)
     : getBaseEmoji(normalizedStatus);
 
   return {
