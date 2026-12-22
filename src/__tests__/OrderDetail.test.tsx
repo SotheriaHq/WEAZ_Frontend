@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrderDetail from '@/pages/orders/OrderDetail';
 
@@ -51,9 +51,24 @@ vi.mock('sonner', () => ({
   },
 }));
 
+function OrderHistoryDestination() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return <>
+    <output>{location.pathname}{location.search}</output>
+    <button type="button" onClick={() => navigate(-1)}>History back</button>
+  </>;
+}
+
 function showOrder() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={['/orders/order-1']}><Routes><Route path="/orders/:orderId" element={<OrderDetail />} /></Routes></MemoryRouter>
+    <MemoryRouter initialEntries={['/earlier', '/orders/order-1']}>
+      <Routes>
+        <Route path="/orders/:orderId" element={<OrderDetail />} />
+        <Route path="/profile" element={<OrderHistoryDestination />} />
+        <Route path="/earlier" element={<h1>Earlier screen</h1>} />
+      </Routes>
+    </MemoryRouter>
   </QueryClientProvider>);
 }
 
@@ -125,6 +140,42 @@ describe('OrderDetail', () => {
     showOrder();
     expect(await screen.findByRole('heading', { name: title })).toBeVisible();
     expect(screen.getByText(new RegExp(message))).toBeVisible();
+  });
+
+  const shippedOrder = {
+    id: 'order-1',
+    status: 'SHIPPED',
+    paymentStatus: 'PAID',
+    currency: 'NGN',
+    totalAmount: 1000,
+    createdAt: '2026-12-22T12:00:00.000Z',
+    items: [],
+    orderItems: [],
+  };
+
+  it('replaces the detail with completed standard orders only after confirmed delivery', async () => {
+    getMyOrder.mockResolvedValue(shippedOrder);
+    confirmMyOrderDelivery.mockResolvedValue({
+      ...shippedOrder,
+      status: 'DELIVERED',
+      buyerConfirmedDeliveryAt: '2026-12-22T12:30:00.000Z',
+    });
+    showOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delivered & Confirmed' }));
+    expect(await screen.findByText('/profile?tab=orders&kind=standard&status=completed')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'History back' }));
+    expect(screen.getByRole('heading', { name: 'Earlier screen' })).toBeVisible();
+  });
+
+  it.each(['failure', 'unconfirmed'])('keeps detail open after a %s response', async (result) => {
+    getMyOrder.mockResolvedValue(shippedOrder);
+    if (result === 'failure') confirmMyOrderDelivery.mockRejectedValue(new Error('Request failed'));
+    else confirmMyOrderDelivery.mockResolvedValue({ ...shippedOrder, status: 'DELIVERED' });
+    showOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delivered & Confirmed' }));
+    await waitFor(() => expect(confirmMyOrderDelivery).toHaveBeenCalledWith('order-1'));
+    expect(await screen.findByRole('button', { name: 'Delivered & Confirmed' })).toBeEnabled();
+    expect(screen.queryByText('/profile?tab=orders&kind=standard&status=completed')).not.toBeInTheDocument();
   });
 
 });

@@ -1,3 +1,4 @@
+import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -66,7 +67,7 @@ import { useCachedResource } from '@/hooks/useCachedResource';
 import { queryClient } from '@/query/queryClient';
 import { useRealtime } from '@/realtime/RealtimeProvider';
 
-const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED'] as const;
+const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'COMPLETED'] as const;
 const CUSTOM_STATUS_OPTIONS = ['ALL', 'PENDING', 'UP_NEXT', 'ACTIVE', 'IN_DELIVERY', 'HELD', 'CANCELLED', 'COMPLETED', 'ISSUES'] as const;
 
 type StandardStatusFilter = (typeof STANDARD_STATUS_OPTIONS)[number];
@@ -452,6 +453,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
   orderId,
   onBack,
 }) => {
+  const navigate = useNavigate();
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
 
   const orderQueryKey = useMemo(() => ['orders', 'detail', orderId] as const, [orderId]);
@@ -462,12 +464,18 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
   });
 
   const handleConfirmDelivery = async () => {
-    if (!order) return;
+    if (!order || confirmingDelivery) return;
     setConfirmingDelivery(true);
     try {
       const updated = await confirmMyOrderDelivery(order.id);
-      queryClient.setQueryData(orderQueryKey, updated as Order);
+      if (!isMatchingStandardDeliveryConfirmation(order.id, updated)) {
+        toast.error('Delivery was not confirmed. Check the order status before trying again.');
+        return;
+      }
+      queryClient.setQueryData(orderQueryKey, updated);
+      void queryClient.invalidateQueries({ queryKey: ['profile', 'orders', 'me'] });
       toast.success('Delivery confirmed.');
+      navigate(COMPLETED_STANDARD_ORDERS_ROUTE, { replace: true });
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Failed to confirm delivery.');
     } finally {
@@ -1958,6 +1966,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
 
   const urlOrderId = mode === 'full' ? searchParams.get('orderId') : null;
   const rawUrlKind = mode === 'full' ? searchParams.get('kind') : null;
+  const standardCompletedFromUrl = rawUrlKind === 'standard' && searchParams.get('status')?.toLowerCase() === 'completed';
   const urlKind: OrdersView | null =
     rawUrlKind === 'standard' || rawUrlKind === 'custom' ? rawUrlKind : null;
   const urlSelection: OrdersPanelSelection | null =
@@ -1988,11 +1997,18 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     setActiveView(urlKind);
   }, [mode, urlKind]);
 
+  useEffect(() => {
+    if (!standardCompletedFromUrl) return;
+    setStandardStatus('COMPLETED');
+    setQuery('');
+  }, [standardCompletedFromUrl]);
+
   const standardFilteredOrders = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return standardOrders.filter((order) => {
       const normalized = normalizeStatus(order.status);
-      const statusMatch = standardStatus === 'ALL' || normalized === standardStatus;
+      const statusMatch = standardStatus === 'ALL'
+        || (standardStatus === 'COMPLETED' ? isConfirmedStandardDelivery(order) : normalized === standardStatus);
       if (!statusMatch) return false;
       if (!needle) return true;
       return standardOrderSummarySearchText(order).includes(needle);
@@ -2159,6 +2175,13 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                 onClick={() => {
                   if (activeView === 'standard') {
                     setStandardStatus(opt as StandardStatusFilter);
+                    if (mode === 'full' && standardCompletedFromUrl && opt !== 'COMPLETED') {
+                      setSearchParams((previous) => {
+                        const next = new URLSearchParams(previous);
+                        next.delete('status');
+                        return next;
+                      }, { replace: true });
+                    }
                     return;
                   }
                   setCustomStatus(opt as CustomStatusFilter);
