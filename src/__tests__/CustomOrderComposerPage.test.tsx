@@ -232,6 +232,7 @@ describe('CustomOrderComposerPage', () => {
   });
 
   it('flags each incomplete delivery field by name instead of only toasting', async () => {
+    getMyProfile.mockResolvedValue({ measurements: { WOMEN_WAIST: 70 }, preferredLengthUnit: 'CM' });
     getById.mockResolvedValue({
       id: 'configuration-1',
       brandId: 'brand-1',
@@ -271,7 +272,10 @@ describe('CustomOrderComposerPage', () => {
       expect(screen.getByText('Bespoke blazer')).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getAllByPlaceholderText('0')[0], { target: { value: '70' } });
+    expect(screen.getAllByPlaceholderText('0')[0]).toHaveValue('70');
+    expect(screen.getByText(/I confirm these measurement values/i).closest('label')!.querySelector('input')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Lock price preview/i }));
+    expect(previewPrice).not.toHaveBeenCalled();
     fireEvent.click(
       screen
         .getByText(/I confirm these measurement values/i)
