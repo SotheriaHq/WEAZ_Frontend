@@ -25,7 +25,7 @@ it('only leaves the detail after confirmation of the same completed order', asyn
   expect(go).not.toHaveBeenCalled();
   accept({ id: 'order-1', status: 'COMPLETED' });
   await result;
-  expect(go).toHaveBeenCalledOnce();
+  expect(go).toHaveBeenCalledWith('/profile?tab=orders&kind=custom&status=completed', { replace: true });
   await expect(confirmCustomDeliveryAndContinue('order-1', async () => ({ id: 'order-1', status: 'IN_TRANSIT' }), go)).rejects.toThrow('not verified');
   await expect(confirmCustomDeliveryAndContinue('order-1', async () => ({ id: 'other', status: 'COMPLETED' }), go)).rejects.toThrow('not verified');
   await expect(confirmCustomDeliveryAndContinue('order-1', async () => { throw new Error('Offline'); }, go)).rejects.toThrow('Offline');

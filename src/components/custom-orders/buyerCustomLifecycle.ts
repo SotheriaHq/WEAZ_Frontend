@@ -21,10 +21,10 @@ export function buyerCustomLifecycle(
   }
 }
 
-export async function confirmCustomDeliveryAndContinue(orderId: string, request: () => Promise<{ id: string; status: string }>, onCompleted: () => void) {
+export async function confirmCustomDeliveryAndContinue(orderId: string, request: () => Promise<{ id: string; status: string }>, onCompleted: (path: string, options: { replace: true }) => void) {
   const confirmed = await request();
   if (confirmed?.id !== orderId || confirmed.status !== 'COMPLETED') {
     throw new Error('Delivery confirmation was not verified.');
   }
-  onCompleted();
+  onCompleted('/profile?tab=orders&kind=custom&status=completed', { replace: true });
 }

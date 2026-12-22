@@ -1062,11 +1062,11 @@ export const BuyerCustomOrderDetailView: React.FC<{
     try {
       await confirmCustomDeliveryAndContinue(order.id,
         () => customOrdersBuyerApi.confirmDelivery(order.id, deliveryNote.trim() || undefined),
-        () => {
+        (path, options) => {
           void queryClient.invalidateQueries({ queryKey: ['profile', 'orders', 'me'] });
           void queryClient.invalidateQueries({ queryKey: ['orders', 'customDetail'] });
           toast.success('Delivery confirmed. Your order is complete.');
-          navigate('/profile?tab=orders&kind=custom&status=completed', { replace: true });
+          navigate(path, options);
         },
       );
     } catch {
