@@ -12,6 +12,7 @@ import SettingsSidebar, {
 } from '@/components/settings/SettingsSidebar';
 import PatchesSettings from '@/components/settings/tabs/PatchesSettings';
 import AccountSecuritySettings from '@/components/settings/tabs/AccountSecuritySettings';
+import StoreLaunchNotificationSettings from '@/components/settings/tabs/StoreLaunchNotificationSettings';
 import NotificationSettings from '@/components/settings/tabs/NotificationSettings';
 import EmailPreferencesSettings from '@/components/settings/tabs/EmailPreferencesSettings';
 import StoreGeneralSettings from '@/components/settings/tabs/StoreGeneralSettings';
@@ -218,7 +219,7 @@ const sections: Record<string, React.ReactNode> = {
   'store-policies': <StorePoliciesSettings />,
   'store-payments': <StorePaymentsSettings />,
   'store-team': <Navigate to="/studio/staff" replace />,
-  'store-notifications': <NotificationSettings />,
+  'store-notifications': <><StoreLaunchNotificationSettings /><NotificationSettings /></>,
   'store-danger': <StoreDangerZone />,
 };
 

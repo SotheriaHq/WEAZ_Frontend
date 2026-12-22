@@ -204,8 +204,19 @@ function buildMessageRoute(payload: Record<string, unknown> | undefined): string
     return threadId ? `${base}?threadId=${encodeURIComponent(threadId)}` : base;
 }
 
+function followedBrandLaunchRoute(notification: NormalizedNotification): string | null {
+    const { kind, entityId, targetUrl } = notification.payload ?? {};
+    if ((kind !== 'PRODUCT' && kind !== 'DESIGN') || typeof entityId !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId)) return null;
+    const expected = `/${kind === 'PRODUCT' ? 'products' : 'designs'}/${entityId}`;
+    return (notification.targetUrl ?? targetUrl) === expected && (targetUrl == null || targetUrl === expected)
+        ? expected : null;
+}
+
 export function determineNotificationRoute(notification: NormalizedNotification): string {
     const { type, target, subTargetId, targetUrl, actor, payload } = notification;
+
+    if (type === NotificationTypes.FOLLOWED_BRAND_LAUNCH) return followedBrandLaunchRoute(notification) ?? '/notifications';
 
     if (String(type) === 'PAYMENT_STATUS_UPDATED') {
         let reference = typeof payload?.reference === 'string' ? payload.reference : '';
@@ -423,6 +434,7 @@ export function determineNotificationRoute(notification: NormalizedNotification)
 }
 
 export function hasNavigableTarget(notification: NormalizedNotification): boolean {
+    if (notification.type === NotificationTypes.FOLLOWED_BRAND_LAUNCH) return followedBrandLaunchRoute(notification) !== null;
     const route = determineNotificationRoute(notification);
     return route !== '/settings?tab=notifications';
 }
@@ -461,6 +473,7 @@ export function resolveNotificationClickRoute(
     notification: NormalizedNotification,
     context: { isBrand: boolean; isAdminConsoleUser: boolean },
 ): string {
+    if (notification.type === NotificationTypes.FOLLOWED_BRAND_LAUNCH) return determineNotificationRoute(notification);
     const payload = (notification.payload as Record<string, unknown> | undefined) ?? {};
     if (context.isAdminConsoleUser && isAdminVerificationVisitNotification(notification)) {
         const visitId = typeof payload.physicalVerificationId === 'string' ? payload.physicalVerificationId.trim() : '';

@@ -2,7 +2,7 @@
 import React, { useCallback } from 'react';
 import { NotificationAvatar } from './NotificationAvatar';
 import { NotificationIcon } from './NotificationIcon';
-import { getActionText, getAriaAction } from '@/types/notificationTypes';
+import { getActionText, getAriaAction, NotificationTypes } from '@/types/notificationTypes';
 import { hasValidActor, getActorDisplayName } from '@/utils/notificationAdapter';
 import type { NormalizedNotification } from '@/utils/notificationAdapter';
 import { resolveBagNotificationLinks, isAdminVerificationVisitNotification } from '@/utils/notificationRouting';
@@ -52,7 +52,7 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       /^you have a (new )?notification$/i.test(trimmedMessage);
     const serverSentence =
       trimmedMessage && !isPlaceholderMessage ? trimmedMessage : '';
-    const useServerSentence = !hasActor && Boolean(serverSentence);
+    const useServerSentence = (!hasActor || type === NotificationTypes.FOLLOWED_BRAND_LAUNCH) && Boolean(serverSentence);
 
     const handleMarkRead = useCallback(() => {
       if (!isRead) {
