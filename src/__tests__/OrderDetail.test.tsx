@@ -7,6 +7,9 @@ import OrderDetail from '@/pages/orders/OrderDetail';
 const resolveOrderAccess = vi.fn();
 const getMyOrder = vi.fn();
 const confirmMyOrderDelivery = vi.fn();
+const getBuyerPaymentStatus = vi.fn();
+vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:'buyer'}}})}));
+vi.mock('@/api/PaymentApi',()=>({paymentApi:{getBuyerPaymentStatus:(...args:unknown[])=>getBuyerPaymentStatus(...args)}}));
 
 vi.mock('@/api/StoreApi', () => ({
   resolveOrderAccess: (...args: unknown[]) => resolveOrderAccess(...args),
@@ -115,6 +118,15 @@ describe('OrderDetail', () => {
     expect(screen.getByText('Review status')).toBeInTheDocument();
     expect(screen.queryByText('Order conversation')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Type a message for this order')).not.toBeInTheDocument();
+  });
+  it('shows the whole checkout confirmed fee without replacing the individual standard order total',async()=>{
+    getMyOrder.mockResolvedValue({id:'order-1',status:'PAID',paymentStatus:'PAID',totalAmount:25000,currency:'NGN',paymentReference:'TH-UC-test',items:[],orderItems:[],createdAt:'2026-10-28T10:00:00Z'});
+    getBuyerPaymentStatus.mockResolvedValue({reference:'TH-UC-test',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,processingFee:1586.30,totalCharged:99086.30,currency:'NGN',orderCount:2});
+    showOrder();
+    expect(await screen.findByText(/99,086.30/)).toBeInTheDocument();
+    expect(screen.getAllByText(/25,000/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/whole checkout, not just this order/)).toBeInTheDocument();
+    expect(getBuyerPaymentStatus).toHaveBeenCalledWith('TH-UC-test',expect.any(AbortSignal));
   });
   it.each([
     ['PROCESSING', 'Refund processing', 'Bank credit is not yet confirmed'],
