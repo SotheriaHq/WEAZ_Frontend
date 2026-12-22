@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, isExplicitCollectionServerOpen, canPersistCollectionSnapshot } from './collectionBuilderDraft';
+import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, isExplicitCollectionServerOpen, canPersistCollectionSnapshot, normalizeFilterSelectionFromDetail } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
   it('protects hydrated collection filter IDs from later product-derived suggestions', () => {
@@ -14,6 +14,10 @@ describe('hybrid collection builder', () => {
     expect(isExplicitCollectionServerOpen('festival', 'edit', true, null)).toBe(false);
     expect(isExplicitCollectionServerOpen('festival', 'edit', false, 'new-product')).toBe(false);
     expect(isExplicitCollectionServerOpen(null, 'edit', false, null)).toBe(false);
+    const serverOnlyDetail = { filterSelection: { color: ['earth-tones'], style: ['statement'] }, filters: [{ dimensionId: 'color', valueId: 'earth-tones' }] };
+    expect(normalizeFilterSelectionFromDetail(serverOnlyDetail)).toEqual({ color: ['earth-tones'], style: ['statement'] });
+    expect(normalizeFilterSelectionFromDetail({ filters: serverOnlyDetail.filters })).toEqual({ color: ['earth-tones'] });
+    expect(normalizeFilterSelectionFromDetail({ filterSelection: {}, filters: [] })).toEqual({});
     expect(source).toMatch(/freshStart \|\|\s*explicitServerOpen \|\|/);
     expect(source).toContain('else if (explicitServerOpen) {');
     expect(source).toMatch(/else if \(explicitServerOpen\) \{\s*setHasManualFilterEdits\(true\);\s*setFilterSelection\(\{\}\);/);
