@@ -1,3 +1,5 @@
+import { formatMoney } from '@/utils/moneyFormatting';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { useQuery } from '@tanstack/react-query';
 import { DesignTaxonomyProposalField, type SelectedTaxonomyProposal } from '@/components/categories/DesignTaxonomyProposalField';
 import { useCategorySuggestions } from '@/hooks/useCategorySuggestions';
@@ -1912,7 +1914,7 @@ const CreateDesignInner: React.FC = () => {
                   <div className="flex items-center justify-between pt-0.5">
                     <span className="text-xs font-extrabold text-[var(--text-primary)]">
                       {minPrice || maxPrice
-                        ? `₦${Number(minPrice || 0).toLocaleString()} – ₦${Number(maxPrice || 0).toLocaleString()}`
+                        ? `${formatMoney(Number(minPrice || 0))} – ${formatMoney(Number(maxPrice || 0))}`
                         : 'Price on request'}
                     </span>
                     <span className="text-[10px] text-purple-600 dark:text-purple-400 font-semibold">
@@ -2269,10 +2271,9 @@ const CreateDesignInner: React.FC = () => {
                           <span className="text-purple-600 dark:text-purple-400 font-bold text-sm select-none leading-none">
                             ₦
                           </span>
-                          <input
-                            type="number"
+                          <MoneyInput
                             value={minPrice}
-                            onChange={(e) => setMinPrice(e.target.value)}
+                            onValueChange={(raw) => setMinPrice(raw)}
                             placeholder="e.g. 15,000"
                             disabled={disabled}
                             className="bg-transparent outline-none w-full text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] leading-none"
@@ -2288,10 +2289,9 @@ const CreateDesignInner: React.FC = () => {
                           <span className="text-purple-600 dark:text-purple-400 font-bold text-sm select-none leading-none">
                             ₦
                           </span>
-                          <input
-                            type="number"
+                          <MoneyInput
                             value={maxPrice}
-                            onChange={(e) => setMaxPrice(e.target.value)}
+                            onValueChange={(raw) => setMaxPrice(raw)}
                             placeholder="e.g. 45,000"
                             disabled={disabled}
                             className="bg-transparent outline-none w-full text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] leading-none"

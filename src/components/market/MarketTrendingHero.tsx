@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LazyMotion, domAnimation } from 'framer-motion';
 import * as motion from 'framer-motion/m';
@@ -14,14 +15,8 @@ import type { StoreProduct } from '@/components/designs/StoreProductCard';
 const FRAME_MS = 3400;
 const MAX_AUTO_FRAMES = 6;
 
-const currency = new Intl.NumberFormat('en-NG', {
-  style: 'currency',
-  currency: 'NGN',
-  maximumFractionDigits: 0,
-});
-
 const priceOf = (product: StoreProduct): string =>
-  currency.format(
+  formatMoney(
     (product as { effectivePrice?: number; price?: number }).effectivePrice ||
       (product as { price?: number }).price ||
       0,

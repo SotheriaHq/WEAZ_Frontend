@@ -1,17 +1,12 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useEffect, useMemo, useRef } from 'react';
 
 import ImageWithFallback from '@/components/ImageWithFallback';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 
 
-const currency = new Intl.NumberFormat('en-NG', {
-  style: 'currency',
-  currency: 'NGN',
-  maximumFractionDigits: 0,
-});
-
 const priceOf = (product: StoreProduct): string =>
-  currency.format(
+  formatMoney(
     (product as { effectivePrice?: number; price?: number }).effectivePrice ||
       (product as { price?: number }).price ||
       0,

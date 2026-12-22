@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React from 'react';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { buildSearchHref } from '@/lib/searchRouting';
@@ -206,7 +207,7 @@ const SearchSuggestionDropdown: React.FC<SearchSuggestionDropdownProps> = ({
 
                 {entry.item?.price != null ? (
                   <div className="text-xs font-semibold text-[color:var(--text-secondary)]">
-                    {entry.item.currency || 'NGN'} {entry.item.salePrice ?? entry.item.price}
+                    {formatMoney(Number(entry.item.salePrice ?? entry.item.price), entry.item.currency || 'NGN')}
                   </div>
                 ) : null}
               </button>

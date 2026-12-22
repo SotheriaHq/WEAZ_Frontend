@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { ArrowLeft, ShoppingCart, Grid3X3, Images, Package, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -45,13 +46,9 @@ interface InlineStoreCollectionViewProps {
 const formatPrice = (value?: number | null) => {
   if (typeof value !== 'number' || Number.isNaN(value)) return null;
   try {
-    return new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency: 'NGN',
-      maximumFractionDigits: 0,
-    }).format(value);
+    return formatMoney(value, 'NGN');
   } catch {
-    return `₦${Math.round(value).toLocaleString()}`;
+    return `₦${value.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
   }
 };
 

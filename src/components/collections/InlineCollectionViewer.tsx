@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { brandApi } from '@/api/BrandApi';
 import AccessApi, { type AccessState } from '@/api/AccessApi';
@@ -319,9 +320,9 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
   const formatPrice = (value?: number | null) => {
     if (typeof value !== 'number' || Number.isNaN(value)) return null;
     try {
-      return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value);
+      return formatMoney(value, 'NGN');
     } catch {
-      return `₦${Math.round(value).toLocaleString()}`;
+      return `₦${value.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
     }
   };
 

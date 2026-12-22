@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React from 'react';
 import { Link2, Trash2 } from 'lucide-react';
 import TagChip from '@/components/ui/Tag';
@@ -19,7 +20,7 @@ interface MetaPanelProps {
 
 const formatCurrency = (n?: number) => {
   if (typeof n !== 'number' || isNaN(n)) return undefined;
-  try { return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n); }
+  try { return formatMoney(n, 'NGN'); }
   catch { return `₦${Math.round(n).toLocaleString()}`; }
 };
 
