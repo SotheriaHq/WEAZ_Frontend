@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 import { closeSidebar, selectIsMobile, setSidebarMode } from '@/features/uiSlice';
 import type { AppDispatch, RootState } from '@/store';
 import {
+  matchPath,
   useLocation,
   Navigate,
   Outlet,
@@ -104,6 +105,9 @@ export const ProfileLayout: React.FC = () => {
   const routeBrandId = useProfileRouteId();
 
   const isVisitorRoute = Boolean(routeBrandId);
+  const isVisitorProfileIndex = isVisitorRoute && Boolean(
+    matchPath('/profile/:id', location.pathname) || matchPath('/brand/:slug', location.pathname),
+  );
   const [isResendingVerification, setIsResendingVerification] = useState(false);
   const [isCheckingVerification, setIsCheckingVerification] = useState(false);
   const visitorProfileQuery = usePublicUserProfileQuery(routeBrandId, {
@@ -472,7 +476,7 @@ export const ProfileLayout: React.FC = () => {
               ) : (
                 <EndUserProfile />
               )
-            ) : isVisitorRoute && routeBrandId && location.pathname === `/profile/${routeBrandId}` ? (
+            ) : isVisitorProfileIndex ? (
               visitorType === 'BRAND' ? (
                 <Suspense fallback={<ProfileContentLoadingFallback />}>
                   <Profile />
