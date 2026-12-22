@@ -2636,7 +2636,7 @@ const EditProduct: React.FC = () => {
   const processAndUploadFiles = async (
     selectedFiles: File[],
     targetSlot?: MediaViewSlot,
-    replaceExisting?: () => Promise<boolean>,
+    replaceExisting?: ProductMediaPreview,
   ) => {
     if (preparingMediaRef.current || submitLockRef.current || saving) return;
     const replacingSlot = Boolean(replaceExisting);
@@ -2668,7 +2668,36 @@ const EditProduct: React.FC = () => {
 
       const files = await preprocessProductMediaFiles(candidates);
       if (preparingMediaRef.current !== batch || !files.length) return;
-      if (replaceExisting && !(await replaceExisting())) return;
+      if (replaceExisting && isEditMode && productId && !replaceExisting.id.startsWith("pending-")) {
+        const persistedId = replaceExisting.fileUploadId;
+        if (!persistedId) {
+          toast.error('Reopen the product to resolve the existing image before replacing it.');
+          return;
+        }
+        if (preparingMediaRef.current !== batch) return;
+        try {
+          const uploaded = await productApi.uploadProductMedia(
+            productId, files[0], Boolean(replaceExisting.isPrimary), targetSlot, persistedId,
+          );
+          if (!uploaded?.id || !uploaded?.url) throw new Error('Replacement response was incomplete. Reopen the product to verify.');
+          if (preparingMediaRef.current !== batch) return;
+          setMediaUrls(prev => {
+            const next = normalizePrimary(prev.map(item => item.id === replaceExisting.id ? {
+              ...item, id: uploaded.id, fileUploadId: uploaded.id, url: uploaded.url,
+              viewSlot: normalizeMediaViewSlot(uploaded.viewSlot ?? targetSlot),
+            } : item));
+            syncPersistedMediaIds(next);
+            return next;
+          });
+          notifyProductStudioSync("product-media-replaced", productId);
+          toast.success("Image replaced");
+        } catch (error: any) {
+          const reason = error?.response?.data?.message;
+          toast.error(typeof reason === 'string' ? reason : 'Could not confirm image replacement. Reopen to check; the existing media was not deleted before upload.');
+        }
+        return;
+      }
+      if (replaceExisting && !(await handleDeleteMedia(replaceExisting.id))) return;
       if (preparingMediaRef.current !== batch) return;
       const queuedPreviews = pushMediaPreviews(files, {
         makePrimary: !hasPrimaryMedia || Boolean(targetSlot && mediaBySlot.get(targetSlot)?.isPrimary),
@@ -2948,7 +2977,7 @@ const EditProduct: React.FC = () => {
     const images = files.filter((file) => file.type.startsWith("image/"));
     if (!images.length) return;
     const existing = mediaBySlot.get(targetSlot);
-    await processAndUploadFiles(images, targetSlot, existing ? () => handleDeleteMedia(existing.id) : undefined);
+    await processAndUploadFiles(images, targetSlot, existing);
   };
 
   const handleReorderMedia = useCallback(
