@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminFinancePage from '@/pages/admin/AdminFinancePage';
 
@@ -184,11 +184,17 @@ describe('AdminFinancePage settlement additions', () => {
     });
   });
 
-  function renderFinance() {
+  function Back() {
+    const navigate = useNavigate();
+    return <button type="button" onClick={() => navigate(-1)}>Back</button>;
+  }
+
+  function renderFinance(entry = '/admin/finance') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/admin/finance']}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Back />
           <Routes><Route path="/admin/finance" element={<AdminFinancePage />} /></Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -260,4 +266,30 @@ describe('AdminFinancePage settlement additions', () => {
     expect(await screen.findByText('No payment attempts matched the current filters.')).toBeInTheDocument();
     expect(screen.queryByText('proof-payment-reference')).not.toBeInTheDocument();
   });
+  it('moves management panels behind a history-aware labeled navigation', async () => {
+    renderFinance();
+    const nav = screen.getByRole('navigation', { name: 'Finance sections' });
+    expect(within(nav).getByRole('link', { name: 'Finance Control' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByText('Custom-order liabilities')).not.toBeInTheDocument();
+    const management = within(nav).getByRole('link', { name: 'Management' });
+    expect(management).toHaveClass('focus-visible:outline');
+    fireEvent.click(management);
+    expect(await screen.findByRole('heading', { name: 'Finance Management' })).toBeInTheDocument();
+    expect(management).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByText('Run ledger check')).not.toBeInTheDocument();
+    expect(mockListPayments).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Finance Console' })).toBeInTheDocument();
+  });
+
+  it('retries unavailable management liabilities without inventing zero amounts', async () => {
+    mockGetOverview.mockRejectedValueOnce(new Error('Unavailable'));
+    renderFinance('/admin/finance?section=management');
+    const retry = await screen.findByRole('button', { name: 'Retry custom-order liabilities' });
+    expect(within(screen.getByText('Waiting-order holds').parentElement!).getByText('—')).toBeInTheDocument();
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry custom-order liabilities' })).not.toBeInTheDocument());
+    expect(within(screen.getByText('Waiting-order holds').parentElement!).getByText('—')).toBeInTheDocument();
+  });
+
 });
