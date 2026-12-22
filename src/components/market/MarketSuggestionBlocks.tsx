@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MARKET_SECTION_TITLE_CLASS } from '@/components/market/marketSectionType';
@@ -73,13 +74,9 @@ const formatPrice = (item: MarketSectionItem) => {
     return null;
   }
   try {
-    return new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(value);
+    return formatMoney(value, currency);
   } catch {
-    return `${currency} ${Math.round(value).toLocaleString()}`;
+    return `${currency} ${value.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
   }
 };
 
@@ -157,7 +154,7 @@ const SuggestionCard = ({
               </p>
             ) : null}
           </div>
-          <span className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+          <span className={price ? "truncate text-xs font-bold aru-price-current" : "truncate text-xs font-semibold text-slate-800 dark:text-slate-100"}>
             {price ?? item.category?.name ?? item.brand?.name ?? 'Market pick'}
           </span>
         </div>

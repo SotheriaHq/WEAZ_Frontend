@@ -17,7 +17,7 @@ import { MarketNotice } from '@/components/market/composed/MarketNotice';
 import { MarketPagedListSection } from '@/components/market/composed/MarketPagedListSection';
 import { MARKET_SECTION_ORDER_LABEL } from '@/components/market/composed/marketCopy';
 import { queryKeys } from '@/query/queryKeys';
-import { EMPTY_MARKET_FILTERS, hasActiveMarketFilters, marketFiltersKey } from '@/features/market-v2/marketFilterState';
+import { EMPTY_MARKET_FILTERS, hasActiveMarketFilters, marketFiltersKey, serializeMarketUrlState } from '@/features/market-v2/marketFilterState';
 import { withStableMarketCategoryFacets } from '@/features/market-v2/stabilizeMarketCategories';
 import { useMarketUrlState } from '@/features/market-v2/useMarketUrlState';
 import { useMarketViewerScope } from '@/features/market-v2/useMarketHome';
@@ -37,6 +37,8 @@ export default function MarketSectionComposedPage() {
   const { viewer, ready } = useMarketViewerScope();
   const anonymous = viewer === 'guest' ? (anonymousSessionId ?? null) : null;
   const filtersKey = marketFiltersKey(filters);
+  const marketSearch = serializeMarketUrlState({ filters, sort }).toString();
+  const marketHref = `/market${marketSearch ? `?${marketSearch}` : ''}`;
   const scrollKey = `MARKET_SECTION_COMPOSED:${sectionKey}`;
   const { saveScrollPosition } = useScrollRestore(scrollKey);
   const online = useIsOnline();
@@ -120,7 +122,7 @@ export default function MarketSectionComposedPage() {
           Market has changed since this link was made. Everything in it is still in Market.
         </p>
         <Link
-          to="/market"
+          to={marketHref}
           className="mt-5 inline-flex min-h-[40px] items-center rounded-xl px-4 text-sm font-bold text-purple-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
         >
           Back to Market
@@ -133,7 +135,7 @@ export default function MarketSectionComposedPage() {
     <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-5 sm:px-6 sm:pt-7 lg:px-8">
       <header className="mb-6 space-y-3">
         <Link
-          to="/market"
+          to={marketHref}
           className="inline-flex min-h-[32px] items-center gap-1 rounded-lg text-sm font-bold text-[color:var(--wiez-text-secondary)] hover:text-[color:var(--wiez-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
         >
           <span aria-hidden="true">‹</span> Market

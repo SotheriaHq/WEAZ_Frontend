@@ -1,7 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { PropsWithChildren } from 'react';
+import { useMarketPagedList } from './useMarketPagedList';
+import { MarketListToolbar } from '@/components/market/composed/MarketListToolbar';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { MarketFacets } from '@/api/MarketV2Api';
+import type { MarketFacets, MarketV2ListPage } from '@/api/MarketV2Api';
 import { EMPTY_MARKET_FILTERS, type MarketFilters } from './marketFilterState';
 import { mergeStableMarketCategories, withStableMarketCategoryFacets } from './stabilizeMarketCategories';
 import { MarketFilterSheet } from '@/components/market/composed/MarketFilterSheet';
@@ -142,5 +146,69 @@ describe('SearchField icon clearance', () => {
     render(<SearchField collapsible={false} placeholder="Search pieces" />);
     const input = screen.getByRole('combobox');
     expect(input.className).toContain('pl-11');
+  });
+});
+
+const page = (sortEffective: string, fallbackReason: string | null): MarketV2ListPage => ({
+  items: [],
+  hasNextPage: false,
+  nextCursor: null,
+  availableSorts: ['newest', 'price_asc', 'price_desc'],
+  sortRequested: sortEffective === 'newest' ? 'popular' : sortEffective,
+  sortEffective,
+  fallbackReason,
+  reanchored: false,
+  notice: null,
+  total: 3,
+  facets: null,
+});
+
+describe('Market list sort transitions', () => {
+  it('uses the new request immediately and never reports placeholder activity evidence for a price sort', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    let resolvePrice!: (value: MarketV2ListPage) => void;
+    const fetch = vi.fn((sort: string) =>
+      sort === 'popular'
+        ? Promise.resolve(page('newest', 'INSUFFICIENT_EVIDENCE'))
+        : new Promise<MarketV2ListPage>((resolve) => { resolvePrice = resolve; })
+    );
+    const filters: MarketFilters = { ...EMPTY_MARKET_FILTERS, audience: ['MEN'], priceMin: 100000, priceMax: 150000 };
+    const { result, rerender } = renderHook(
+      ({ sort }) => useMarketPagedList({
+        queryKey: ['market-catalog', filters, sort],
+        enabled: true,
+        fetchPage: () => fetch(sort),
+        toListPage: (data) => data,
+      }),
+      { wrapper, initialProps: { sort: 'popular' } },
+    );
+    await waitFor(() => expect(result.current.fallbackReason).toBe('INSUFFICIENT_EVIDENCE'));
+    rerender({ sort: 'price_asc' });
+    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith('price_asc'));
+    expect(result.current.isUpdating).toBe(true);
+    expect(result.current.fallbackReason).toBeNull();
+    expect(result.current.sortEffective).toBeNull();
+    expect(result.current.availableSorts).toContain('price_asc');
+    act(() => resolvePrice(page('price_asc', null)));
+    await waitFor(() => expect(result.current.sortEffective).toBe('price_asc'));
+    expect(result.current.fallbackReason).toBeNull();
+    queryClient.clear();
+  });
+});
+
+describe('Market toolbar recovery', () => {
+  it('keeps a reset available when no results can provide sort options', () => {
+    const onClearAll = vi.fn();
+    const onFilters = vi.fn();
+    render(<MarketListToolbar filters={{ ...EMPTY_MARKET_FILTERS, audience: ['MEN'], priceMin: 100000, priceMax: 150000 }}
+      facets={null} availableSorts={['price_asc']} sort="price_asc" sortEffective={null} defaultOrderLabel="Default order"
+      total={null} updating={false} onFilters={onFilters} onClearAll={onClearAll} onSort={vi.fn()} />);
+    expect(screen.getByText('Price: low to high')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(onClearAll).toHaveBeenCalledOnce();
+    expect(onFilters).not.toHaveBeenCalled();
   });
 });

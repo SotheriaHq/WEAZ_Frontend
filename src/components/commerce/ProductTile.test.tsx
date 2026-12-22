@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import ContentTile from '@/components/catalog/ContentTile';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
@@ -94,5 +96,53 @@ describe('market section formats', () => {
 
   it('separates sections by at least three times the title-to-cards space', () => {
     expect(MARKET_RHYTHM.betweenSections).toBeGreaterThanOrEqual(MARKET_RHYTHM.headerToContent * 3);
+  });
+});
+
+const luminance = (color: string) => {
+  const channels = color.match(/[\da-f]{2}/g)!.map((part) => parseInt(part, 16) / 255);
+  const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+};
+const contrast = (a: string, b: string) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+
+describe('listing price roles', () => {
+  it('distinguishes the current and former price without restyling children', () => {
+    render(<ProductTile.Price price="₦8,000" compareAt="₦10,000"><span>Save 20%</span></ProductTile.Price>);
+    expect(screen.getByText('₦8,000')).toHaveClass('aru-price-current', 'font-black');
+    expect(screen.getByText('₦10,000')).toHaveClass('aru-price-former');
+    expect(screen.getByText('Save 20%')).not.toHaveClass('aru-price-current', 'aru-price-former');
+  });
+
+  it('styles shopper Clips prices on the media instead of the neutral title', () => {
+    render(<ContentTile title="Ada Eze" priceLabel="₦50,000" />);
+    expect(screen.getByText('₦50,000')).toHaveClass('aru-price-on-media', 'font-bold');
+    expect(screen.getByText('Ada Eze')).not.toHaveClass('aru-price-on-media');
+    expect(readFileSync('src/pages/profile/tabs/SavedTab.tsx', 'utf8')).toContain('priceLabel={typeof item.price');
+  });
+
+  it('covers remaining design and Market hero/suggestion surfaces', () => {
+    for (const path of ['src/components/designs/DesignViewModalContent.tsx',
+      'src/components/market/MarketSuggestionBlocks.tsx',
+      'src/components/market/composed/MarketCuratedHero.tsx',
+      'src/components/market/MarketTrendingHero.tsx',
+      'src/components/market/MarketTrendingTodayModal.tsx']) {
+      expect(readFileSync(path, 'utf8')).toContain('aru-price-current');
+    }
+  });
+
+  it('provides readable text colors for light, dark and media surfaces', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    const [light, dark] = [...css.matchAll(/--wiez-brand-mark-strong:\s*(#[\da-f]{6})/g)].map((match) => match[1]);
+    const former = css.match(/--aru-price-former:\s*(#[\da-f]{6})/)![1];
+    const overlay = css.match(/--aru-price-on-media:\s*(#[\da-f]{6})/)![1];
+    expect(contrast(light, '#f1f5f9')).toBeGreaterThan(4.5);
+    expect(contrast(dark, '#27272a')).toBeGreaterThan(4.5);
+    expect(contrast(former, '#f1f5f9')).toBeGreaterThan(4.5);
+    expect(contrast(overlay, '#474747')).toBeGreaterThan(4.5);
+    expect(css).toMatch(/\.aru-price-former\s*\{[^}]*text-decoration-line:\s*line-through/);
   });
 });

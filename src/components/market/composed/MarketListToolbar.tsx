@@ -22,6 +22,7 @@ export interface MarketListToolbarProps {
   total: number | null;
   updating: boolean;
   onFilters: (next: MarketFilters) => void;
+  onClearAll?: () => void;
   onSort: (next: MarketSort | null) => void;
   onOpenFilters?: () => void;
 }
@@ -36,6 +37,7 @@ export function MarketListToolbar({
   total,
   updating,
   onFilters,
+  onClearAll,
   onSort,
   onOpenFilters,
 }: MarketListToolbarProps) {
@@ -92,7 +94,7 @@ export function MarketListToolbar({
         </div>
       </div>
 
-      {applied.length > 0 ? (
+      {applied.length > 0 || (onClearAll && sort) ? (
         <div className="flex flex-wrap items-center gap-2" aria-label="Applied filters" role="group">
           {applied.map((entry) => (
             <button
@@ -113,7 +115,8 @@ export function MarketListToolbar({
           <button
             type="button"
             onClick={() => {
-              onFilters(EMPTY_MARKET_FILTERS);
+              if (onClearAll) onClearAll();
+              else onFilters(EMPTY_MARKET_FILTERS);
               refocus();
             }}
             className="rounded-full px-2 py-1 text-xs font-bold text-purple-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
