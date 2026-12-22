@@ -1,6 +1,7 @@
 import { collectionListChanged, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useParams, useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
+import { useProfileRouteId, useProfileRouteDefaultTab } from '@/context/ProfileRouteContext';
 import { useOptionalReturnTo } from '@/hooks/useReturnTo';
 import { useBrandProfile } from '../../hooks/UseBrandHook';
 import { useDispatch, useSelector } from 'react-redux';
@@ -205,7 +206,8 @@ const CatalogTabNotice: React.FC<CatalogTabNoticeProps> = ({ title, description 
 
 const ProfilePage: React.FC = () => {
   const catalogReturnTarget = useOptionalReturnTo();
-  const { id: routeBrandId } = useParams<{ id: string }>();
+  const routeBrandId = useProfileRouteId();
+  const defaultTab = useProfileRouteDefaultTab();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     user,
@@ -262,7 +264,7 @@ const ProfilePage: React.FC = () => {
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
 
   const resolveTabFromQuery = useCallback((params: URLSearchParams): TabType => {
-    const tab = String(params.get('tab') ?? '').trim().toLowerCase();
+    const tab = String(params.get('tab') ?? defaultTab ?? '').trim().toLowerCase();
     const tabAlias: Record<string, TabType> = {
       collections: 'Content',
       content: 'Content',
@@ -272,7 +274,7 @@ const ProfilePage: React.FC = () => {
       us: 'Us',
     };
     return tabAlias[tab] ?? 'Content';
-  }, []);
+  }, [defaultTab]);
 
   const [activeTab, setActiveTab] = useState<TabType>(() => resolveTabFromQuery(searchParams));
   const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>(() => {
