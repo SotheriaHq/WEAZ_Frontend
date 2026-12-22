@@ -1,12 +1,43 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection } from './collectionBuilderDraft';
+import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, isExplicitCollectionServerOpen, canPersistCollectionSnapshot, normalizeFilterSelectionFromDetail } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
   it('protects hydrated collection filter IDs from later product-derived suggestions', () => {
     expect(source).toMatch(/const detailFilterSelection = normalizeFilterSelectionFromDetail\(detail\);\s*if \(Object.keys\(detailFilterSelection\).length > 0\) \{\s*setHasManualFilterEdits\(true\);\s*setFilterSelection\(detailFilterSelection\);/);
     expect(source).toMatch(/if \(!hasManualFilterEdits\) \{\s*const inferredSelection: FilterSelection/);
     expect(source).toContain('filterValueIds: selectedFilterValueIds');
+  });
+
+  it('loads saved classifications from the server on direct Edit even when stale browser metadata exists', () => {
+    expect(isExplicitCollectionServerOpen('festival', 'edit', false, null)).toBe(true);
+    expect(isExplicitCollectionServerOpen('festival', 'edit', true, null)).toBe(false);
+    expect(isExplicitCollectionServerOpen('festival', 'edit', false, 'new-product')).toBe(false);
+    expect(isExplicitCollectionServerOpen(null, 'edit', false, null)).toBe(false);
+    const serverOnlyDetail = { filterSelection: { color: ['earth-tones'], style: ['statement'] }, filters: [{ dimensionId: 'color', valueId: 'earth-tones' }] };
+    expect(normalizeFilterSelectionFromDetail(serverOnlyDetail)).toEqual({ color: ['earth-tones'], style: ['statement'] });
+    expect(normalizeFilterSelectionFromDetail({ filters: serverOnlyDetail.filters })).toEqual({ color: ['earth-tones'] });
+    expect(normalizeFilterSelectionFromDetail({ filterSelection: {}, filters: [] })).toEqual({});
+    expect(source).toMatch(/freshStart \|\|\s*explicitServerOpen \|\|/);
+    expect(source).toContain('else if (explicitServerOpen) {');
+    expect(source).toMatch(/else if \(explicitServerOpen\) \{\s*setHasManualFilterEdits\(true\);\s*setFilterSelection\(\{\}\);/);
+    expect(source).toContain('&resumeDraft=1');
+  });
+
+  it('does not overwrite persisted snapshots before cold hydration or after successful save starts', () => {
+    expect(canPersistCollectionSnapshot('festival', null, false, false)).toBe(false);
+    expect(canPersistCollectionSnapshot('festival', 'other', false, false)).toBe(false);
+    expect(canPersistCollectionSnapshot('festival', 'festival', false, false)).toBe(true);
+    expect(canPersistCollectionSnapshot('festival', null, true, false)).toBe(true);
+    expect(canPersistCollectionSnapshot('festival', 'festival', true, true)).toBe(false);
+    expect(source.match(/canPersistCollectionSnapshot\(collectionSessionId, hydratedSessionRef.current, restoredDraftSnapshotRef.current, submitLockRef.current \|\| completedSaveSessionRef.current === collectionSessionId\)/g)).toHaveLength(2);
+    expect(source.match(/completedSaveSessionRef.current = sessionId/g)).toHaveLength(2);
+  });
+
+  it('does not request derived classification writes during explicit builder membership changes', () => {
+    expect(source).toContain('addProductsToCollection(collectionSessionId, [preselectProductId], true)');
+    expect(source.match(/removeProductsFromCollection\(sessionId, membership.remove, true\)/g)).toHaveLength(2);
+    expect(source.match(/addProductsToCollection\(sessionId, membership.add, true\)/g)).toHaveLength(2);
   });
 
   it('recovers only matching auto-resumed missing drafts, not an edit, handoff, or temporary failure', () => {
