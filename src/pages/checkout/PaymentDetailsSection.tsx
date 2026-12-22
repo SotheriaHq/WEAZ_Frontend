@@ -86,6 +86,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
   ) => {
     onChange((current) => ({
       ...current,
+      ...(field === 'cardNumber' || field === 'expiry' ? {saveNewCard: false} : {}),
       newCardDraft: {
         cardHolderName: current.newCardDraft?.cardHolderName ?? '',
         cardNumber: current.newCardDraft?.cardNumber ?? '',
@@ -103,6 +104,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
     onChange((current) => ({
       ...current,
       channel: nextChannel,
+      ...(nextChannel !== current.channel ? {saveNewCard: false} : {}),
       ...(nextChannel === 'CARD'
         ? {}
         : {
@@ -118,6 +120,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
       ...current,
       channel: 'CARD',
       useSavedCard: true,
+      saveNewCard: false,
       savedCardId: card.id,
       savedCardDisplay: {
         id: card.id,
@@ -132,14 +135,14 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
     }));
   };
 
-  const selectNewCard = () => {
+  const selectNewCard = (save = false) => {
     onChange((current) => ({
       ...current,
       channel: 'CARD',
       useSavedCard: false,
       savedCardId: null,
       savedCardDisplay: null,
-      saveNewCard: current.saveNewCard ?? true,
+      saveNewCard: save,
     }));
   };
 
@@ -288,14 +291,14 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
 
             <div className="py-3 text-sm">
               <p>New cards are saved only after a successful reusable-card payment. There is no standalone verification charge.</p>
-              <button type="button" className="min-h-11 font-semibold text-purple-700 hover:underline dark:text-purple-300" onClick={() => { selectNewCard(); updateField('saveNewCard', true); }}>
+              <button type="button" className="min-h-11 font-semibold text-purple-700 hover:underline dark:text-purple-300" onClick={() => selectNewCard(true)}>
                 Use and save a new card during this payment
               </button>
             </div>
 
             <button
               type="button"
-              onClick={selectNewCard}
+              onClick={() => selectNewCard(false)}
               className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
                 paymentData.useSavedCard
                   ? 'border-slate-200/80 bg-white/70 hover:border-fuchsia-300 dark:border-white/10 dark:bg-white/[0.03]'
@@ -378,7 +381,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                 <label className="flex items-start gap-3 rounded-[20px] border border-slate-200/80 bg-white/70 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
                   <input
                     type="checkbox"
-                    checked={Boolean(paymentData.saveNewCard ?? true)}
+                    checked={paymentData.saveNewCard === true}
                     onChange={(event) => updateField('saveNewCard', event.target.checked)}
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
                   />
@@ -400,7 +403,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                 <label className="flex items-start gap-3 rounded-[20px] border border-slate-200/80 bg-white/70 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
                   <input
                     type="checkbox"
-                    checked={Boolean(paymentData.saveNewCard ?? true)}
+                    checked={paymentData.saveNewCard === true}
                     onChange={(event) => updateField('saveNewCard', event.target.checked)}
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
                   />
