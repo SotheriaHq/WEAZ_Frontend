@@ -112,6 +112,7 @@ export interface ReviewEligibilityDto {
   orderId?: string;
   customOrderId?: string;
   targets: ReviewEligibilityTargetDto[];
+  captureEnabled?: boolean;
 }
 
 export interface ReviewListDto {

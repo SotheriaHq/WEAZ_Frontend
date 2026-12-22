@@ -1,3 +1,4 @@
+import OrderReviewActions from '@/components/reviews/OrderReviewActions';
 import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
@@ -503,6 +504,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
 
   return (
     <div className="space-y-6">
+      {order.status === 'DELIVERED' && order.paymentStatus === 'PAID' ? <OrderReviewActions key={order.id} scope={{ orderId: order.id }} /> : null}
       {/* One row. See the custom-order header for why the pill went. */}
       <div className="flex items-center gap-2">
         <BackLink label="Orders" onClick={onBack} className="shrink-0" />
@@ -1270,6 +1272,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
   return (
     <div className="space-y-4 sm:space-y-6">
       {ConfirmDialog}
+      {order.status === 'COMPLETED' && order.paymentStatus === 'PAID' ? <OrderReviewActions key={order.id} scope={{ customOrderId: order.id }} /> : null}
       <QueueFacts queue={order.queue} />
       <QueueOrderActions orderId={order.id} queue={order.queue} audience="buyer" onChanged={async () => { setOrder(await customOrdersBuyerApi.getById(orderId)); }} />
       {/*
