@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import SearchBarWithSuggestions from '@/components/search/SearchBarWithSuggestions';
+import { useCommittedSearch } from '@/features/search/useCommittedSearch';
 import useSearch from '@/hooks/useSearch';
 import type { SearchEntityType, SearchHighlightOffset, SearchItem, SearchResponse } from '@/types/search';
 import SearchProductRefine from '@/components/search/SearchProductRefine';
@@ -10,7 +11,7 @@ import {
   writeSearchProductState,
 } from '@/features/search/searchProductState';
 import type { MarketFilters, MarketSort } from '@/features/market-v2/marketFilterState';
-import { resolveSearchIntent, resolveSearchResultRoute } from '@/lib/searchRouting';
+import { resolveSearchResultRoute } from '@/lib/searchRouting';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import Button from '@/components/ui/Button';
@@ -107,9 +108,8 @@ const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }> = ({ 
 const SearchResultsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const query = searchParams.get('q') || '';
+  const { query, submitQuery, clearQuery } = useCommittedSearch();
   const activeType = (searchParams.get('type') as SearchEntityType | 'all' | null) || 'all';
-  const [draftQuery, setDraftQuery] = React.useState(query);
   const refineProducts = activeType === 'product';
   const productState = React.useMemo(() => readSearchProductState(searchParams), [searchParams]);
   const { results, isLoading, isLoadingMore, error, loadMore } = useSearch({
@@ -126,10 +126,6 @@ const SearchResultsPage: React.FC = () => {
     if (results?.availableSorts) setRefineSource(results);
   }, [results]);
   const refineResults = refineProducts && refineSource?.query === query ? refineSource : null;
-
-  React.useEffect(() => {
-    setDraftQuery(query);
-  }, [query]);
 
   const updateRefinements = React.useCallback(
     (next: { filters: MarketFilters; sort: MarketSort | null }) => {
@@ -148,28 +144,6 @@ const SearchResultsPage: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const submitQuery = (nextQuery: string) => {
-    const intent = resolveSearchIntent(nextQuery);
-    const trimmed = intent.query;
-    const next = clearSearchProductState(searchParams);
-    if (!trimmed) {
-      next.delete('q');
-    } else {
-      next.set('q', trimmed);
-    }
-    if (!trimmed) {
-      if (activeType === 'all') next.delete('type');
-      else next.set('type', activeType);
-    } else if (intent.type && intent.type !== 'all') {
-      next.set('type', intent.type);
-    } else if (activeType !== 'all') {
-      next.set('type', activeType);
-    } else {
-      next.delete('type');
-    }
-    setSearchParams(next);
-  };
-
   const displayCount =
     activeType === 'all'
       ? Object.values(results?.counts || {}).reduce((sum, value) => sum + value, 0)
@@ -186,9 +160,9 @@ const SearchResultsPage: React.FC = () => {
             </div>
 
             <SearchBarWithSuggestions
-              initialValue={draftQuery}
-              onValueChange={setDraftQuery}
+              initialValue={query}
               onSubmitQuery={submitQuery}
+              onClearQuery={clearQuery}
               enableGlobalShortcut={false}
               collapsible={false}
               placeholder="Search profiles, products, brands, designs, collections, or use @handle and /tag"

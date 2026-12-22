@@ -54,6 +54,7 @@ interface SearchBarWithSuggestionsProps {
   collapsible?: boolean;
   onValueChange?: (value: string) => void;
   onSubmitQuery?: (query: string) => void;
+  onClearQuery?: () => void;
   onNavigate?: (href: string) => void;
 }
 
@@ -66,6 +67,7 @@ const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
   collapsible = true,
   onValueChange,
   onSubmitQuery,
+  onClearQuery,
   onNavigate,
 }) => {
   const navigate = useNavigate();
@@ -188,8 +190,10 @@ const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
         onSubmit={() => runSearch(value)}
         onClear={() => {
           setValue('');
-          setOpen(true);
           inputRef.current?.focus();
+          setOpen(!onClearQuery);
+          setActiveIndex(-1);
+          onClearQuery?.();
         }}
         isLoading={isLoading}
         placeholder={placeholder}
