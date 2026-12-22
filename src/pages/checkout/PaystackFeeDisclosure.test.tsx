@@ -9,7 +9,9 @@ describe('Paystack fee disclosure', () => {
     render(<PaystackFeeDisclosure quote={quote} />);
     expect(screen.getByText(/1,586\.30/)).toBeInTheDocument();
     expect(screen.getByText(/99,086\.30/)).toBeInTheDocument();
-    expect(screen.getByText(/actual charge can vary/)).toBeInTheDocument();
+    expect(screen.getByText(/Fees vary by payment method/)).toBeInTheDocument();
+    expect(screen.getByText('Estimated total')).toBeInTheDocument();
+    expect(screen.getByText(/1,586\.30/)).toHaveClass('font-bold','text-primary');
   });
   it('does not invent an estimate from missing or inconsistent backend data', () => {
     const { rerender } = render(<PaystackFeeDisclosure quote={null} />);
