@@ -343,6 +343,7 @@ export interface DisputeResolutionOption {
 }
 
 export interface DisputeQueueDetail extends DisputeQueueRow {
+  viewerCapabilities?: { isClaimOwner: boolean; canRefund: boolean };
   adminNotes: string | null;
   resolutionOptions: DisputeResolutionOption[];
   policy: { claimWithinHours: number; consentWithinHours: number };
