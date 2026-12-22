@@ -21,6 +21,21 @@ describe('collection product picker layout contracts', () => {
     expect(card).not.toMatch(/scrollIntoView|\.focus\(/);
   });
 
+  it('uses neutral card depth without selection-dependent outlines, separators or scale', () => {
+    const card = source.slice(source.indexOf('const renderProductSelectionCard'), source.indexOf('className="space-y-8"'));
+    const article = card.slice(card.indexOf('<article'), card.indexOf('>\n        <div'));
+    expect(article).toContain('bg-[var(--surface-card)]');
+    expect(article).toContain('transition-shadow');
+    expect(article).toContain('hover:shadow-');
+    expect(article).toContain('dark:shadow-');
+    expect(article).toContain('motion-reduce:transition-none');
+    expect(article).not.toMatch(/selected|border|ring-|surface-card\s|scale-|translate-/);
+    expect(card).not.toMatch(/(?:^|\s)border-t(?:\s|")|border-purple|ring-inset/);
+    expect(card).toContain('bg-purple-700 text-white');
+    expect(card).toContain('focus-visible:ring-2');
+    expect(card).toContain('h-8 w-full');
+  });
+
   it('keeps the primary and pending guidance together above independently scrolling cards', () => {
     expect(source.match(/col-start-1 row-start-1/g)).toHaveLength(2);
     expect(source).toContain('aria-hidden={!hasPendingSelectedProducts && (readySelectedProductIds.length === 0 || hasPrimarySelection)}');

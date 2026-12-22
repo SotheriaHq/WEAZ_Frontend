@@ -832,7 +832,7 @@ const router = createBrowserRouter([
       },
       {
         path: '/brand/:slug',
-        element: <Layout>{withRouteFallback(<BrandCanonicalPage />)}</Layout>,
+        element: withRouteFallback(<BrandCanonicalPage />),
       },
       {
         path: '/verify-email',
