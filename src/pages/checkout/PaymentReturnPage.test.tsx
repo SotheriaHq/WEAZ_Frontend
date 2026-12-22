@@ -255,6 +255,26 @@ describe('PaymentReturnPage', () => {
     });
   });
 
+  it('does not label a processing attempt as failed even when the gateway returns ambiguous failure text', async () => {
+    const processingAttempt = { ...paidUnifiedAttempt, status: 'PROCESSING' as const };
+    mockFns.getAttempt.mockResolvedValue(processingAttempt);
+    mockFns.verifyWithStatus.mockResolvedValue({
+      success: false,
+      status: 'PROCESSING',
+      reference: processingAttempt.reference,
+      amount: 14500,
+      currency: 'NGN',
+      gatewayResponse: 'Payment remains unresolved or failed',
+      failureMessage: 'Payment remains unresolved or failed',
+    });
+
+    renderPage('/bag/payment-return?reference=TH-UC-1&gateway=PAYSTACK');
+    expect(await screen.findByText('Payment still processing')).toBeInTheDocument();
+    expect(screen.queryByText(/Failure reason:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Gateway response:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/checking automatically/)).toBeInTheDocument();
+  });
+
   it('keeps a closed window pending instead of calling it cancelled', async () => {
     const pendingAttempt = { ...paidUnifiedAttempt, status: 'PENDING' as const };
     mockFns.getAttempt.mockResolvedValue(pendingAttempt);

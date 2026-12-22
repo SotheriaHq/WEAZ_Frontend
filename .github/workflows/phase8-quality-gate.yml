@@ -141,3 +141,6 @@ jobs:
       - name: Store collection product provenance
         run: npx vitest run src/utils/collectionProductProvenance.test.ts
 
+
+      - name: Payment return pending status regression
+        run: npx vitest run src/pages/checkout/PaymentReturnPage.test.tsx
