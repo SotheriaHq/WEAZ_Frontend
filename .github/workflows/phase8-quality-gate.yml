@@ -48,6 +48,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Read-only SIT provider fee evidence
+        run: npx vitest run src/pages/admin/ProviderFeeEvidencePreview.test.tsx
+
       - name: Canonical brand action contract
         run: node --test scripts/test-promoted-brand-actions.cjs
 
