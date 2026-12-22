@@ -48,6 +48,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Read-only SIT provider fee evidence
+        run: npx vitest run src/pages/admin/ProviderFeeEvidencePreview.test.tsx
+
       - name: Canonical brand action contract
         run: node --test scripts/test-promoted-brand-actions.cjs
 
@@ -106,6 +109,8 @@ jobs:
       - name: Brand verification appointment and badge presentation
         run: npx vitest run src/pages/studio/store/verificationWorkspacePresentation.test.ts src/api/PhysicalVerificationApi.test.ts src/components/studio/verification/VisitStepTrigger.test.tsx src/utils/notificationRouting.verification.test.ts src/components/verification/visitPresentation.test.ts src/pages/admin/AdminVerificationVisitsPage.test.tsx
 
+      - name: Owner payment history recovery
+        run: npx vitest run src/pages/checkout/PaymentHistoryPage.test.tsx src/pages/checkout/PaymentReturnPage.test.tsx
       - name: Studio access and Settings destination state matrix
         run: npm run test:studio-access
 

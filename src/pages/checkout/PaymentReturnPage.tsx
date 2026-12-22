@@ -1,3 +1,5 @@
+import PaymentStatusRecovery from './PaymentStatusRecovery';
+import { paymentHistoryReturnPath } from './paymentHistoryPresentation';
 import { QueuePaymentOutcome } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
@@ -69,7 +71,7 @@ const normalizeAttemptSummary = (
   };
 };
 
-const PaymentReturnPage: React.FC = () => {
+const PaymentReturnContent: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
   const [searchParams] = useSearchParams();
@@ -159,13 +161,28 @@ const PaymentReturnPage: React.FC = () => {
     };
   }, [reference, referenceLooksCustom, statusHint]);
 
+  const redirectIfReview = useCallback(async () => {
+    try {
+      const safe = await paymentApi.getBuyerPaymentStatus(reference);
+      if (safe && ['REVIEW', 'REFUNDED', 'CAPTURED_AWAITING_ORDER'].includes(safe.state)) {
+        navigate(paymentHistoryReturnPath(reference, safe.gateway), { replace: true });
+        return true;
+      }
+    } catch { /* The status endpoint may be temporarily unavailable; existing verification remains authoritative. */ }
+    return false;
+  }, [navigate, reference]);
+
   const resolveTerminalStatus = useCallback(async (
     status: PaymentAttemptStatus,
     summary: PaymentAttemptSummary,
     failureReason?: string,
-    options?: { replace?: boolean },
+    options?: { replace?: boolean; confirmedOrderCount?: number },
   ) => {
     if (status === 'PAID') {
+      if (summary.subjectType === 'UNIFIED_CHECKOUT' && !(options?.confirmedOrderCount || summary.orderIds?.length || summary.customOrderIds?.length)) {
+        navigate(paymentHistoryReturnPath(reference, summary.gateway), { replace: true });
+        return;
+      }
       await dispatch(fetchCart({ force: true }));
       await dispatch(fetchCustomBagCount({ force: true }));
       void queryClient.invalidateQueries({
@@ -200,6 +217,7 @@ const PaymentReturnPage: React.FC = () => {
       setAutoVerifying(false);
       setViewState('verifying');
       try {
+        if (await redirectIfReview()) return;
         const summary = normalizeAttemptSummary(await paymentApi.getAttempt(reference), reference);
         if (!active) return;
         setAttempt(summary);
@@ -208,6 +226,7 @@ const PaymentReturnPage: React.FC = () => {
         const result = await verifyAttempt(summary, resolvedGateway, true);
 
         if (!active) return;
+        if (await redirectIfReview()) return;
         setVerifyResult(result);
         const refreshedSummary = normalizeAttemptSummary(await paymentApi.getAttempt(reference), reference);
         if (!active) return;
@@ -224,7 +243,7 @@ const PaymentReturnPage: React.FC = () => {
             result.status,
             refreshedSummary,
             result.failureMessage || result.gatewayResponse,
-            { replace: true },
+            { replace: true, confirmedOrderCount: (result.orderIds?.length ?? 0) + (result.customOrderIds?.length ?? 0) },
           );
         }
       } catch (error: any) {
@@ -250,7 +269,7 @@ const PaymentReturnPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [gateway, reference, resolveTerminalStatus, verifyAttempt]);
+  }, [gateway, reference, resolveTerminalStatus, verifyAttempt, redirectIfReview]);
 
   const handleVerifyAgain = useCallback(async (options?: { auto?: boolean }) => {
     const resolvedGateway = gateway || attempt?.gateway;
@@ -263,6 +282,7 @@ const PaymentReturnPage: React.FC = () => {
     }
 
     try {
+      if (await redirectIfReview()) return;
       const currentAttempt = normalizeAttemptSummary(
         attempt ?? await paymentApi.getAttempt(reference),
         reference,
@@ -272,6 +292,7 @@ const PaymentReturnPage: React.FC = () => {
       }
 
       const result = await verifyAttempt(currentAttempt, resolvedGateway, false);
+      if (await redirectIfReview()) return;
       setVerifyResult(result);
       const summary = normalizeAttemptSummary(await paymentApi.getAttempt(reference), reference);
       setAttempt(summary);
@@ -282,7 +303,7 @@ const PaymentReturnPage: React.FC = () => {
         result.status === 'CANCELLED' ||
         result.status === 'EXPIRED'
       ) {
-        await resolveTerminalStatus(result.status, summary, result.failureMessage || result.gatewayResponse);
+        await resolveTerminalStatus(result.status, summary, result.failureMessage || result.gatewayResponse, { confirmedOrderCount: (result.orderIds?.length ?? 0) + (result.customOrderIds?.length ?? 0) });
         return;
       }
     } catch (error: any) {
@@ -297,7 +318,7 @@ const PaymentReturnPage: React.FC = () => {
         setSubmitting(false);
       }
     }
-  }, [attempt, gateway, reference, resolveTerminalStatus, verifyAttempt]);
+  }, [attempt, gateway, reference, resolveTerminalStatus, verifyAttempt, redirectIfReview]);
 
   const handleRetryCustomOrderPayment = useCallback(async () => {
     if (!attempt?.customOrderId) {
@@ -545,4 +566,7 @@ const PaymentReturnPage: React.FC = () => {
   );
 };
 
-export default PaymentReturnPage;
+export default function PaymentReturnPage() {
+  const [params] = useSearchParams();
+  return params.get('statusOnly') === '1' ? <PaymentStatusRecovery /> : <PaymentReturnContent />;
+}
