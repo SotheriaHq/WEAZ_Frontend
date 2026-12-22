@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSecurityIdentity, getApiSessionScope, type SessionRequestConfig } from '@/api/httpClient';
 import { getActiveBrandMembership } from '@/lib/brandAccess';
 import type { RootState } from '@/store';
 import { unwrapApiResponse } from '@/types/auth';
@@ -19,23 +19,29 @@ function OwnerPreference({ accountId, brandId }: { accountId: string; brandId: s
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const endpoint = '/brands/' + encodeURIComponent(brandId) + '/launch-notifications';
-  const queryKey = ['brand-launch-notifications', accountId, brandId] as const;
+  const scope = getApiSessionScope();
+  const identity = getApiSecurityIdentity();
+  const belongsToActiveSession = () => getApiSessionScope() === scope && getApiSecurityIdentity() === identity;
+  const config: SessionRequestConfig = { _authScope: scope, ...(identity ? { _securityIdentity: identity } : {}) };
+  const queryKey = ['brand-launch-notifications', accountId, brandId, scope] as const;
   const preference = useQuery({
     queryKey,
-    queryFn: async ({ signal }) => readEnabled((await apiClient.get(endpoint, { signal })).data),
+    queryFn: async ({ signal }) => readEnabled((await apiClient.get(endpoint, { ...config, signal })).data),
     retry: false,
     refetchOnWindowFocus: false,
   });
   const toggle = async () => {
-    if (saving || preference.isFetching || preference.isError || preference.data === undefined) return;
+    if (!belongsToActiveSession() || saving || preference.isFetching || preference.isError || preference.data === undefined) return;
     setSaving(true);
     setSaveError(false);
     try {
-      const response = await apiClient.patch(endpoint, { enabled: !preference.data });
-      client.setQueryData(queryKey, readEnabled(response.data));
+      const response = await apiClient.patch(endpoint, { enabled: !preference.data }, config);
+      if (belongsToActiveSession()) client.setQueryData(queryKey, readEnabled(response.data));
     } catch {
-      setSaveError(true);
-      await preference.refetch();
+      if (belongsToActiveSession()) {
+        setSaveError(true);
+        await preference.refetch();
+      }
     } finally {
       setSaving(false);
     }
