@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import FinanceConsoleNav from './FinanceConsoleNav';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
@@ -106,7 +106,6 @@ const toDateTimeLocalValue = (value?: string | null) => {
 };
 
 const AdminSettlementPoliciesPage: React.FC = () => {
-  const navigate = useNavigate();
   const { hasPermission } = useAdminPermissions();
   const canRead = hasPermission('PAYOUTS_READ');
   const canProcess = hasPermission('PAYOUTS_PROCESS');
@@ -414,22 +413,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
         ]}
       />
 
-      <div className="flex border-b border-black/10 dark:border-white/10 gap-6">
-        <button
-          type="button"
-          onClick={() => navigate('/admin/finance')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-        >
-          Finance Control
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/finance/settlement-policies')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
-        >
-          Settlement Policies
-        </button>
-      </div>
+      <FinanceConsoleNav active="policies" />
 
       <section className="rounded-3xl border border-black/10 bg-white/85 p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
