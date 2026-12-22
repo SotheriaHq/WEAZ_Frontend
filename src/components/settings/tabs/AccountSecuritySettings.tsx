@@ -370,6 +370,18 @@ const AdminEmailSection: React.FC<AdminEmailSectionProps> = ({ currentEmail }) =
 };
 
 
+const DISPLAY_CHART_LABELS: Record<CustomOrderChartFamily, string> = {
+  UK: 'UK',
+  US: 'US',
+  NIGERIA: 'Nigeria',
+  ASIA: 'Asia',
+  HYBRID_UK_NIGERIA: 'UK + Nigeria',
+  HYBRID_US_NIGERIA: 'US + Nigeria',
+};
+
+const DISPLAY_CHART_OPTIONS = Object.entries(DISPLAY_CHART_LABELS)
+  .map(([value, label]) => ({ value, label }));
+
 const AccountSecuritySettings: React.FC = () => {
   const { profile } = useSelector((state: RootState) => state.user);
   const { logout } = useAuth();
@@ -854,12 +866,7 @@ const AccountSecuritySettings: React.FC = () => {
               label="Preferred chart"
               value={displayChartFamily}
               onChange={handleDisplayChartChange}
-              options={[
-                { value: 'UK', label: 'UK' },
-                { value: 'US', label: 'US' },
-                { value: 'NIGERIA', label: 'Nigeria' },
-                { value: 'ASIA', label: 'Asia' },
-              ]}
+              options={DISPLAY_CHART_OPTIONS}
               className="max-w-sm"
             />
           </section>
