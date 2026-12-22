@@ -1361,6 +1361,13 @@ const CreateDesignInner: React.FC = () => {
       };
 
       if (isEditMode && designIdSnapshot) {
+        try {
+          await DesignApi.acknowledgeContentPolicy();
+        } catch (ackError) {
+          addClientDiagnostic('warn', 'create-design', 'Content policy ack failed', {
+            error: ackError instanceof Error ? ackError.message : String(ackError),
+          });
+        }
         const payload = await persistExistingDesignEdit({
           existingDesignId: designIdSnapshot,
           mediaPlan,
