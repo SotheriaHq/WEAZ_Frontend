@@ -2115,6 +2115,9 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
           )}
         </div>
 
+        <button type="button" onClick={() => navigate('/bag/payment-history')} className="mb-4 text-sm font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-primary">
+          Payment history and status
+        </button>
         <div className="mb-4 flex flex-row items-center gap-2.5">
           <div className="inline-flex shrink-0 rounded-2xl border border-gray-200/80 bg-white/80 p-0.5 dark:border-white/10 dark:bg-white/5">
             {(['standard', 'custom'] as const).map((view) => {

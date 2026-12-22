@@ -64,6 +64,7 @@ const AccountReactivationRequestPage = lazy(() => import('./pages/AccountReactiv
 const ProfileLayout = lazy(() => import('./components/catalog/ProfileLayout').then(module => ({ default: module.ProfileLayout })));
 const OrderConfirmation = lazy(() => import('./pages/checkout/OrderConfirmation'));
 const PaymentReturnPage = lazy(() => import('./pages/checkout/PaymentReturnPage'));
+const PaymentHistoryPage = lazy(() => import('./pages/checkout/PaymentHistoryPage'));
 const ShopSetupWizardPage = lazy(() => import('./pages/studio/shop/ShopSetupWizardPage'));
 const ShopSetupEssentialsPage = lazy(() => import('./pages/studio/shop/ShopSetupEssentialsPage'));
 const VerifiedBadgeMeaningPage = lazy(() => import('./pages/ui/VerifiedBadgeMeaningPage'));
@@ -874,6 +875,7 @@ const router = createBrowserRouter([
           { path: '/bag', element: <Navigate to="/" replace /> },
           { path: '/checkout', element: <Layout>{withRouteFallback(<CheckoutPage />)}</Layout> },
           { path: '/bag/payment-return', element: <Layout><PaymentReturnPage /></Layout> },
+          { path: '/bag/payment-history', element: <Layout><PaymentHistoryPage /></Layout> },
           { path: '/bag/confirmation', element: <Layout><OrderConfirmation /></Layout> },
           { path: '/orders', element: <Layout><MyOrders /></Layout> },
           { path: '/notifications', element: <Layout>{withRouteFallback(<NotificationsPage />)}</Layout> },

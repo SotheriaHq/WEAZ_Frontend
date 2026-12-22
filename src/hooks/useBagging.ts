@@ -25,6 +25,8 @@ import {
 type BagProductInput = {
   id: string;
   name?: string;
+  selectedSize?: string | null;
+  selectedColor?: string | null;
 };
 
 type BagInteractionCallbacks = {
@@ -366,10 +368,11 @@ export function useBagging() {
       }
 
       if (status.ui.defaultAction === 'OPEN_SELECTOR') {
+        const selection = { ...product, selectedSize: options.size ?? product.selectedSize, selectedColor: options.color ?? product.selectedColor };
         if (bagFlow) {
-          bagFlow.openSelector(product, status);
+          bagFlow.openSelector(selection, status);
         } else {
-          options.onOpenSelector?.(status, product);
+          options.onOpenSelector?.(status, selection);
         }
         return { action: 'OPEN_SELECTOR', status };
       }
