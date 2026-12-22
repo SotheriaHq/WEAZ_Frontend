@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { ArrowRight, Sparkles, Store, CheckCircle2, Circle } from 'lucide-react';
 import type { RootState } from '@/store';
 import { getActiveBrandId } from '@/lib/brandAccess';
-import { BRAND_SPECIALIZATION_LIMIT } from '@/data/brandTags';
+import { BRAND_SPECIALIZATION_LIMIT, BRAND_SPECIALIZATION_OPTIONS, normalizeBrandSpecializations, restoreBrandSpecializations } from '@/data/brandTags';
+import { useSetupStepScrollReset } from '@/hooks/useSetupStepScrollReset';
 import { queryClient } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
 import { getStoreWizardPrefill, getStoreStatus, updateStoreProfile } from '@/api/StoreApi';
@@ -15,23 +16,6 @@ import StoreSetupProgress from '@/components/store/StoreSetupProgress';
 
 const MAX_SPECIALIZATIONS = BRAND_SPECIALIZATION_LIMIT;
 const MAX_DESCRIPTION = 500;
-const BRAND_SPECIALIZATION_OPTIONS = [
-  { value: 'womenswear', label: 'Womenswear' },
-  { value: 'menswear', label: 'Menswear' },
-  { value: 'unisex', label: 'Unisex' },
-  { value: 'kidswear', label: 'Kidswear' },
-  { value: 'bespoke-made-to-measure', label: 'Bespoke / Made-to-measure' },
-  { value: 'couture', label: 'Couture' },
-  { value: 'ready-to-wear', label: 'Ready-to-wear' },
-  { value: 'bridal', label: 'Bridal' },
-  { value: 'traditional-cultural-wear', label: 'Traditional / Cultural wear' },
-  { value: 'streetwear', label: 'Streetwear' },
-  { value: 'corporate-formalwear', label: 'Corporate / Formalwear' },
-  { value: 'modest-fashion', label: 'Modest fashion' },
-];
-
-const normalizeToken = (value: string): string => value.trim().replace(/^#/, '').toLowerCase();
-
 const MAX_TAGLINE = 60;
 
 const firstSentence = (text: string): string => {
@@ -63,36 +47,9 @@ const resolveSuggestedTagline = (options: {
   return fromTags.slice(0, MAX_TAGLINE);
 };
 
-const normalizeSpecializationSelection = (
-  values: string[],
-  options: Array<{ value: string; label: string }>
-): string[] => {
-  if (!values.length) return [];
-
-  const byKey = new Map<string, string>();
-
-  options.forEach((option) => {
-    const normalizedValue = normalizeToken(option.value);
-    const normalizedLabel = normalizeToken(option.label);
-    byKey.set(normalizedValue, option.value);
-    byKey.set(normalizedLabel, option.value);
-  });
-
-  const result: string[] = [];
-  for (const entry of values) {
-    const normalizedEntry = normalizeToken(entry);
-    const matched = byKey.get(normalizedEntry);
-    if (!matched) continue;
-    if (result.includes(matched)) continue;
-    result.push(matched);
-    if (result.length >= MAX_SPECIALIZATIONS) break;
-  }
-
-  return result;
-};
-
 type StoreEssentialsProgress = {
   categories?: unknown;
+  tags?: unknown;
   tagline?: unknown;
   description?: unknown;
   essentialsComplete?: unknown;
@@ -101,6 +58,8 @@ type StoreEssentialsProgress = {
 
 const StoreEssentials: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { wizardRootRef } = useSetupStepScrollReset('essentials', Boolean(location.state?.fromWizard));
   const user = useSelector((state: RootState) => state.user.profile);
   const activeBrandId = getActiveBrandId(user);
 
@@ -141,18 +100,15 @@ const StoreEssentials: React.FC = () => {
         const localProgress = readStoreProgressLocally<StoreEssentialsProgress>(
           user?.id,
         );
-        const localCategories = Array.isArray(localProgress?.categories)
-          ? normalizeSpecializationSelection(
-              localProgress.categories.filter(
-                (entry): entry is string => typeof entry === 'string',
-              ),
-              BRAND_SPECIALIZATION_OPTIONS,
-            )
+        const serverCategories = prefill.flags?.essentialsComplete
+          ? normalizeBrandSpecializations(prefill.brand?.tags)
           : [];
-
-        if (localCategories.length > 0) {
-          setSelected(localCategories);
-        }
+        const localCategories = restoreBrandSpecializations(
+          localProgress?.categories,
+          localProgress?.tags,
+          serverCategories,
+        );
+        setSelected(localCategories);
 
         const resolvedDescription =
           typeof localProgress?.description === 'string' && localProgress.description.trim()
@@ -231,7 +187,7 @@ const StoreEssentials: React.FC = () => {
     if (!specializationOptions.length) return;
 
     setSelected((prev) => {
-      const normalized = normalizeSpecializationSelection(prev, specializationOptions);
+      const normalized = normalizeBrandSpecializations(prev);
       const unchanged = normalized.length === prev.length && normalized.every((value, index) => value === prev[index]);
       return unchanged ? prev : normalized;
     });
@@ -264,6 +220,7 @@ const StoreEssentials: React.FC = () => {
       };
       const localProgress = {
         categories: skipSpecializations ? [] : selected,
+        tags: skipSpecializations ? [] : selected,
         tagline: tagline.trim(),
         description: description.trim(),
         step: 1,
@@ -285,7 +242,7 @@ const StoreEssentials: React.FC = () => {
           // Don’t block onboarding on transient failures.
         }
 
-        navigate('/studio/store/setup', { replace: true });
+        navigate('/studio/store/setup', { replace: true, state: { fromEssentials: true } });
       } finally {
         setIsSubmitting(false);
       }
@@ -299,7 +256,7 @@ const StoreEssentials: React.FC = () => {
   }, [specializationOptions, selected]);
 
   return (
-    <div className="min-h-screen bg-transparent text-[var(--text-primary)]">
+    <div ref={wizardRootRef} className="min-h-screen bg-transparent text-[var(--text-primary)]">
       <main className="min-h-screen flex items-center justify-center p-4 py-8">
         <div className="w-full max-w-2xl">
           {/* Header */}

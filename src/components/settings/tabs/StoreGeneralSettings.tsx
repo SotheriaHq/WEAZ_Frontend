@@ -5,7 +5,7 @@ import React, { useCallback, useMemo, useState, useLayoutEffect, useRef } from '
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { getActiveBrandId } from '@/lib/brandAccess';
-import { BRAND_SPECIALIZATION_LIMIT } from '@/data/brandTags';
+import { BRAND_SPECIALIZATION_LIMIT, BRAND_SPECIALIZATION_OPTIONS, normalizeBrandSpecializations } from '@/data/brandTags';
 import { Select } from '@/components/ui/Select';
 import {
   Store,
@@ -39,33 +39,6 @@ type ResponseTimeOption = (typeof RESPONSE_TIME_OPTIONS)[number];
 
 const resolveResponseTime = (value: string | undefined | null): ResponseTimeOption =>
   sanitizeResponseTimeSla(value, '24h');
-
-const BRAND_SPECIALIZATION_OPTIONS = [
-  { value: 'womenswear', label: 'Womenswear' },
-  { value: 'menswear', label: 'Menswear' },
-  { value: 'unisex', label: 'Unisex' },
-  { value: 'kidswear', label: 'Kidswear' },
-  { value: 'bespoke-made-to-measure', label: 'Bespoke / Made-to-measure' },
-  { value: 'couture', label: 'Couture' },
-  { value: 'ready-to-wear', label: 'Ready-to-wear' },
-  { value: 'bridal', label: 'Bridal' },
-  { value: 'traditional-cultural-wear', label: 'Traditional / Cultural wear' },
-  { value: 'streetwear', label: 'Streetwear' },
-  { value: 'corporate-formalwear', label: 'Corporate / Formalwear' },
-  { value: 'modest-fashion', label: 'Modest fashion' },
-];
-const BRAND_SPECIALIZATION_VALUE_SET = new Set(BRAND_SPECIALIZATION_OPTIONS.map((option) => option.value));
-
-const normalizeSpecializationSelection = (values: string[]): string[] => {
-  const result: string[] = [];
-  values.forEach((value) => {
-    const normalized = value.trim().replace(/^#/, '').toLowerCase();
-    if (!BRAND_SPECIALIZATION_VALUE_SET.has(normalized)) return;
-    if (result.includes(normalized)) return;
-    result.push(normalized);
-  });
-  return result.slice(0, MAX_SPECIALIZATIONS);
-};
 
 const StoreGeneralSettingsContent: React.FC = () => {
   const actor = useSelector((state: RootState) => state.user.profile);
@@ -119,7 +92,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
     setDescription(settings.description || '');
     setContactEmail(settings.contactEmail || '');
     setContactEmailPublic(Boolean(settings.contactEmailPublic));
-    setSelectedCategories(normalizeSpecializationSelection(settings.tags || []));
+    setSelectedCategories(normalizeBrandSpecializations(settings.tags || []));
     setResponseTime(resolveResponseTime(settings.responseTimeSla));
     setIsLive(Boolean(settings.isStoreOpen));
     setInitialSettings(settings);
@@ -133,7 +106,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
 
   const storeNameChanged = initialSettings ? storeName.trim() !== initialSettings.storeName : false;
   const normalizedTagSnapshot = selectedCategories.slice().sort().join('|');
-  const normalizedInitialTags = normalizeSpecializationSelection(initialSettings?.tags || []).slice().sort().join('|');
+  const normalizedInitialTags = normalizeBrandSpecializations(initialSettings?.tags || []).slice().sort().join('|');
 
   const isDirty = Boolean(
     initialSettings && (
@@ -605,7 +578,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
             setDescription(initialSettings.description || '');
             setContactEmail(initialSettings.contactEmail || '');
             setContactEmailPublic(Boolean(initialSettings.contactEmailPublic));
-            setSelectedCategories(normalizeSpecializationSelection(initialSettings.tags || []));
+            setSelectedCategories(normalizeBrandSpecializations(initialSettings.tags || []));
             setResponseTime(resolveResponseTime(initialSettings.responseTimeSla));
           }}
           className="px-6 py-2.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white font-medium text-sm transition-colors"
