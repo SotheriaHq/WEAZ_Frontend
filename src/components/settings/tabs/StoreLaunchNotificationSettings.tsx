@@ -46,18 +46,22 @@ function OwnerPreference({ accountId, brandId }: { accountId: string; brandId: s
       setSaving(false);
     }
   };
+  const enabled = preference.data === true && !preference.isError;
   return <section data-settings-section aria-labelledby={id} className="mb-6 space-y-2">
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0">
         <SettingsSectionHeading id={id}>Notify patched shoppers about launches</SettingsSectionHeading>
         <p id={id + '-description'} className="mt-1 text-sm text-gray-500 dark:text-gray-400">Send launch alerts only to patched shoppers who opted in.</p>
       </div>
-      <button type="button" role="switch" aria-checked={preference.data === true && !preference.isError} aria-labelledby={id}
+      <button type="button" role="switch" aria-checked={enabled} aria-labelledby={id}
         aria-describedby={id + '-description'} aria-busy={saving || preference.isFetching}
         disabled={saving || preference.isFetching || preference.isError || preference.data === undefined}
         onClick={() => void toggle()}
-        className="min-h-11 min-w-16 shrink-0 rounded-lg border-2 border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 dark:border-gray-600">
-        {saving ? 'Saving…' : preference.isError ? 'Unavailable' : preference.data === undefined ? 'Loading…' : preference.data ? 'On' : 'Off'}
+        className="flex min-h-11 shrink-0 items-center gap-2 rounded-full text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60">
+        <span aria-hidden="true" data-state={enabled ? 'on' : 'off'} className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors motion-reduce:transition-none ${enabled ? 'bg-primary' : 'bg-gray-500 dark:bg-gray-600'}`}>
+          <span className={`size-5 rounded-full bg-white transition-transform motion-reduce:transition-none ${enabled ? 'translate-x-5' : 'translate-x-0'}`} />
+        </span>
+        <span aria-hidden="true" className="min-w-[2ch] text-left">{saving ? '…' : preference.isError || preference.data === undefined ? '–' : enabled ? 'On' : 'Off'}</span>
       </button>
     </div>
     {saveError && <p role="alert" className="text-sm">The save wasn’t confirmed. Check the current setting before trying again.</p>}
