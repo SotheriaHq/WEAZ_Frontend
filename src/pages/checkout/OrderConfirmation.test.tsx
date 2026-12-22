@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrderConfirmation from './OrderConfirmation';
 
-const mocks = vi.hoisted(() => ({ getAttempt:vi.fn(),getBuyerPaymentStatus:vi.fn(),dispatch:vi.fn(),launch:vi.fn() }));
-vi.mock('react-redux', () => ({useDispatch:()=>mocks.dispatch}));
+const mocks = vi.hoisted(() => ({ actor:'buyer',getAttempt:vi.fn(),getBuyerPaymentStatus:vi.fn(),dispatch:vi.fn(),launch:vi.fn() }));
+vi.mock('react-redux', () => ({useDispatch:()=>mocks.dispatch,useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:mocks.actor?{id:mocks.actor}:null}})}));
 vi.mock('@/api/PaymentApi', () => ({paymentApi:{getAttempt:mocks.getAttempt,getBuyerPaymentStatus:mocks.getBuyerPaymentStatus}}));
 vi.mock('@/features/cartSlice',()=>({fetchCart:()=>({type:'cart'}),fetchCustomBagCount:()=>({type:'customBag'})}));
 vi.mock('@/lib/paystackInline',()=>({openPaystackInline:mocks.launch}));
@@ -26,7 +26,7 @@ function mount(attempt: typeof base | Record<string, unknown>) {
 }
 
 describe('order confirmation authority',()=>{
-  beforeEach(()=>vi.clearAllMocks());
+  beforeEach(()=>{vi.clearAllMocks();mocks.actor='buyer';});
 
   it('gives committed card success precedence over stale provider instructions and invalid bank data',async()=>{
     mount(base);
@@ -39,6 +39,14 @@ describe('order confirmation authority',()=>{
     expect(screen.queryByText(/Invalid Date|Pay again to continue/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button',{name:/Continue Payment/i})).not.toBeInTheDocument();
     expect(mocks.launch).not.toHaveBeenCalled();
+  });
+  it('hides the prior receipt when the buyer identity changes',async()=>{
+    const view=mount(base);
+    expect(await screen.findByText('std-order')).toBeInTheDocument();
+    mocks.actor='';
+    view.rerender(<MemoryRouter initialEntries={['/bag/confirmation?reference='+reference]}><OrderConfirmation /></MemoryRouter>);
+    expect(screen.getByText(/Sign in with the account that paid/)).toBeInTheDocument();
+    expect(screen.queryByText('std-order')).not.toBeInTheDocument();
   });
   it('renders committed mixed and custom IDs without replaying payment',async()=>{
     mount({...base,orderIds:['std-order'],customOrderIds:['co-1','co-2']});

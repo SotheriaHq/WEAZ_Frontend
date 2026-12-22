@@ -1,10 +1,10 @@
 import { QueuePaymentOutcome } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { fetchCart, fetchCustomBagCount } from '@/features/cartSlice';
-import type { AppDispatch } from '@/store';
+import type { AppDispatch, RootState } from '@/store';
 import Button from '@/components/ui/Button';
 import { openPaystackInline } from '@/lib/paystackInline';
 import {
@@ -53,7 +53,7 @@ interface ConfirmationState {
   };
 }
 
-const OrderConfirmation: React.FC = () => {
+const OrderConfirmationContent: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -392,6 +392,12 @@ const OrderConfirmation: React.FC = () => {
       </div>
     </div>
   );
+};
+
+const OrderConfirmation: React.FC = () => {
+  const buyerId = useSelector((state: RootState) => state.user.profile?.id);
+  if (!buyerId) return <div className="p-6 text-center">Sign in with the account that paid to see your receipt.</div>;
+  return <OrderConfirmationContent key={buyerId} />;
 };
 
 export default OrderConfirmation;
