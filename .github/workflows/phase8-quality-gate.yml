@@ -141,3 +141,6 @@ jobs:
       - name: Store collection product provenance
         run: npx vitest run src/utils/collectionProductProvenance.test.ts
 
+
+      - name: Finance data availability and stale refresh
+        run: npx vitest run src/__tests__/AdminFinancePage.settlement.test.tsx

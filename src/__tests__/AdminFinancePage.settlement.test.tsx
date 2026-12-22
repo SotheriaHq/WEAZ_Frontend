@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,12 +7,13 @@ import AdminFinancePage from '@/pages/admin/AdminFinancePage';
 
 const mockGetOverview = vi.fn();
 const mockGetPayment = vi.fn();
+const mockListPayments = vi.fn();
 
 vi.mock('@/api/AdminApi', () => ({
   adminFinanceApi: {
     getOverview: (...args: unknown[]) => mockGetOverview(...args),
     getPayment: (...args: unknown[]) => mockGetPayment(...args),
-    listPayments: vi.fn(),
+    listPayments: (...args: unknown[]) => mockListPayments(...args),
     listEscrowHolds: vi.fn(),
     listTransactions: vi.fn(),
     listCommissionRules: vi.fn(),
@@ -179,5 +180,54 @@ describe('AdminFinancePage settlement additions', () => {
       expect(screen.getByText('Settlement policy id')).toBeInTheDocument();
       expect(screen.getByText('Commission rule id')).toBeInTheDocument();
     });
+  });
+
+  function renderFinance() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin/finance']}>
+          <Routes><Route path="/admin/finance" element={<AdminFinancePage />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('distinguishes a failed overview from a real zero and retries successfully', async () => {
+    mockGetOverview.mockRejectedValueOnce(new Error('Unavailable'));
+    renderFinance();
+    const retry = await screen.findAllByRole('button', { name: 'Retry finance overview' });
+    expect(screen.queryByText('No reconciliation runs yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText('No finance documents yet.')).not.toBeInTheDocument();
+    expect(within(screen.getByText('Gross volume').parentElement!).getByText('—')).toBeInTheDocument();
+    fireEvent.click(retry[0]);
+    expect(await screen.findByText('Settlement State')).toBeInTheDocument();
+    expect(screen.getByText('No reconciliation runs yet.')).toBeInTheDocument();
+    expect(screen.getByText('Not available')).toBeInTheDocument();
+  });
+
+  it('keeps last successful payment rows on failed refresh and distinguishes a verified empty result', async () => {
+    mockListPayments.mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce({ data: { items: [{
+        id: 'payment-row', reference: 'proof-payment-reference',
+        subjectType: 'STANDARD_ORDER', brands: [], orders: [],
+        currency: 'NGN', amount: 97500, gateway: 'PAYSTACK',
+        providerMode: 'test', status: 'PROCESSING',
+      }] } })
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce({ data: { items: [] } });
+    renderFinance();
+    fireEvent.click(screen.getByRole('button', { name: /Payments$/ }));
+    expect(await screen.findByRole('button', { name: 'Retry payment attempts' })).toBeInTheDocument();
+    expect(screen.queryByText('No payment attempts matched the current filters.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry payment attempts' }));
+    expect(await screen.findByText('proof-payment-reference')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Refresh$/ }));
+    const retry = await screen.findByRole('button', { name: 'Retry payment attempts' });
+    expect(within(retry.parentElement!).getByText(/Showing last successful data/)).toBeInTheDocument();
+    expect(screen.getByText('proof-payment-reference')).toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(await screen.findByText('No payment attempts matched the current filters.')).toBeInTheDocument();
+    expect(screen.queryByText('proof-payment-reference')).not.toBeInTheDocument();
   });
 });
