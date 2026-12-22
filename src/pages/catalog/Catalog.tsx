@@ -277,10 +277,14 @@ const ProfilePage: React.FC = () => {
   }, [defaultTab]);
 
   const [activeTab, setActiveTab] = useState<TabType>(() => resolveTabFromQuery(searchParams));
-  const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>(() => {
+  const allowedVisibilityFilters = isOwner ? OWNER_VISIBILITY_FILTERS : VISIBILITY_FILTERS;
+  const [requestedVisibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>(() => {
     const fromQuery = resolveVisibilityFilterFromQuery(searchParams);
-    return fromQuery && OWNER_VISIBILITY_FILTERS.includes(fromQuery) ? fromQuery : 'Public';
+    return fromQuery && allowedVisibilityFilters.includes(fromQuery) ? fromQuery : 'Public';
   });
+  const visibilityFilter = allowedVisibilityFilters.includes(requestedVisibilityFilter)
+    ? requestedVisibilityFilter
+    : 'Public';
 
   const handleVisibilityFilterChange = useCallback(
     (next: VisibilityFilter) => {
@@ -317,10 +321,12 @@ const ProfilePage: React.FC = () => {
     const nextTab = resolveTabFromQuery(searchParams);
     setActiveTab((current) => (current === nextTab ? current : nextTab));
     const visibility = resolveVisibilityFilterFromQuery(searchParams);
-    if (visibility && OWNER_VISIBILITY_FILTERS.includes(visibility)) {
+    if (visibility && allowedVisibilityFilters.includes(visibility)) {
       setVisibilityFilter((current) => (current === visibility ? current : visibility));
+    } else if (visibility) {
+      setVisibilityFilter('Public');
     }
-  }, [resolveTabFromQuery, searchParams]);
+  }, [allowedVisibilityFilters, resolveTabFromQuery, searchParams]);
 
   const [pendingAccessConfirm, setPendingAccessConfirm] = useState<string | null>(null);
   const [collectionToDelete, setCollectionToDelete] = useState<string | null>(null);
