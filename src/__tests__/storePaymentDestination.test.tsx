@@ -109,6 +109,25 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('Studio payout destination lookup', () => {
+  it('does not claim live-bank limits merely because Test Bank is available', async () => {
+    api.listStorePaymentBanks.mockResolvedValue([
+      { id: 1, code: '058', name: 'Fixture Settlement Bank', currency: 'NGN' },
+      { id: 2, code: '001', name: 'Test Bank', currency: 'NGN' },
+    ]);
+    api.verifyStorePaymentAccount.mockResolvedValue(lookup(FULL_NUMBER, 'FIXTURE HOLDER'));
+    mount();
+    const input = await ready();
+    expect(screen.queryByText(/Test-mode limit is active/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sandbox option for development verification/)).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: FULL_NUMBER } });
+    expect(await screen.findByText('Account name found')).toBeInTheDocument();
+    expect(screen.queryByText(/Test-mode limit is active/)).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Settlement bank'), { target: { value: '001' } });
+    expect(screen.getByText(/sandbox option for development verification/)).toBeInTheDocument();
+  });
+
+
   it('treats a legacy lookup as a found name, not a verified owner, and never auto-saves', async () => {
     api.verifyStorePaymentAccount.mockResolvedValue(lookup(FULL_NUMBER, 'ADA OBI'));
     mount();

@@ -1026,9 +1026,9 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
             disabled={loading || saving}
           />
         </div>
-        {!hasExistingAccount && hasTemporaryTestBankOption && bankCode !== '001' ? (
-          <div className="md:col-span-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-            Test-mode limit is active for live bank resolves. Select <span className="font-semibold">Test Bank (001)</span> to continue development verification.
+        {hasTemporaryTestBankOption && bankCode === '001' ? (
+          <div className="md:col-span-2 rounded-lg bg-[color:var(--surface-muted)] px-3 py-2 text-xs text-[color:var(--text-secondary)]">
+            Test Bank (001) is a sandbox option for development verification.
           </div>
         ) : null}
 

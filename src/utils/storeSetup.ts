@@ -1,3 +1,5 @@
+import { parseBrandOutboundLink } from '@/utils/brandOutboundLink';
+
 const LEGACY_LOCAL_PROGRESS_KEY = 'store-progress';
 const LOCAL_PROGRESS_KEY_PREFIX = 'store-progress:';
 const LEGACY_STORE_OPEN_PENDING_KEY = 'store-open-pending-at';
@@ -8,6 +10,25 @@ const ANONYMOUS_SCOPE_KEY = 'anonymous';
 
 const SOCIAL_LINK_FIELDS = ['instagram', 'tiktok', 'twitter'] as const;
 export type StoreSocialLinkField = (typeof SOCIAL_LINK_FIELDS)[number];
+
+export const STORE_WEBSITE_MAX_LENGTH = 200;
+
+export function normalizeStoreWebsite(value: string): string | null {
+  if (!value.trim()) return '';
+  const parsed = parseBrandOutboundLink('website', value);
+  return parsed && parsed.href.length <= STORE_WEBSITE_MAX_LENGTH ? parsed.href : null;
+}
+
+export function validateStoreSocialHandle(platform: string, value: string): boolean {
+  if (!value) return true;
+  const handle = value.startsWith('@') ? value.slice(1) : value;
+  const patterns: Record<string, RegExp> = {
+    instagram: /^[a-zA-Z0-9._]{1,30}$/,
+    tiktok: /^[a-zA-Z0-9._]{1,24}$/,
+    twitter: /^[a-zA-Z0-9_]{1,15}$/,
+  };
+  return patterns[platform]?.test(handle) ?? false;
+}
 
 export const sanitizeSingleSocialLink = <
   T extends Record<StoreSocialLinkField, string | undefined | null>,
