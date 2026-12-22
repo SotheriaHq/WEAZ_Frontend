@@ -81,6 +81,7 @@ jobs:
           CF_PURGE_HOSTS: ${{ secrets.CF_PURGE_HOSTS }}
           CF_PURGE_EVERYTHING: ${{ inputs.purge_everything == true && 'true' || secrets.CF_PURGE_EVERYTHING }}
           CF_WAIT_COMMIT_SHA: ${{ inputs.commit_sha || github.sha }}
+          CF_WAIT_BRANCH: ${{ github.ref_name }}
           CF_WAIT_TIMEOUT_SEC: '900'
           CF_WAIT_POLL_SEC: '15'
         run: node scripts/purge-cloudflare-cache.cjs
