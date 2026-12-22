@@ -584,7 +584,7 @@ export function useDesignUpload() {
         designId,
         uploadCount: uploads.length,
       });
-      if (resolvedFiles.length > 0 && uploads.length === 0) {
+      if (uploads.length !== resolvedFiles.length || new Set(uploads.map(entry => entry.fileId)).size !== uploads.length) {
         throw new Error('Server did not return upload instructions');
       }
 
