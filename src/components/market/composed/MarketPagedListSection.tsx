@@ -91,9 +91,13 @@ export function MarketPagedListSection({
     }
   }, [restartCount, titleRef]);
 
+  const clearAll = () => applySheetSelection(EMPTY_MARKET_FILTERS, null);
+  const sortRecovery = Boolean(list.errorKind && sort && list.availableSorts.length === 0);
+  const availableSorts = sortRecovery && sort ? [sort] : list.availableSorts;
+  const orderLabel = sortRecovery ? defaultOrderLabel ?? 'Default order' : defaultOrderLabel;
   const filtered = hasActiveMarketFilters(filters);
   const errorCopy = marketErrorCopy(list.errorKind);
-  const insufficientEvidence = Boolean(sort && list.fallbackReason === 'INSUFFICIENT_EVIDENCE' && list.sortEffective);
+  const insufficientEvidence = Boolean(!list.isUpdating && sort && sort !== 'price_asc' && sort !== 'price_desc' && sort !== 'newest' && list.fallbackReason === 'INSUFFICIENT_EVIDENCE' && list.sortEffective);
   const headingId = `${id}-heading`;
 
   return (
@@ -130,13 +134,14 @@ export function MarketPagedListSection({
       <MarketListToolbar
         filters={filters}
         facets={facets}
-        availableSorts={list.availableSorts}
-        defaultOrderLabel={defaultOrderLabel}
+        availableSorts={availableSorts}
+        defaultOrderLabel={orderLabel}
         sort={sort}
         sortEffective={list.sortEffective}
         total={list.total}
         updating={list.isUpdating}
         onFilters={commitFilters}
+        onClearAll={clearAll}
         onSort={commitSort}
         onOpenFilters={() => setSheetOpen(true)}
       />
@@ -214,9 +219,9 @@ export function MarketPagedListSection({
         filters={filters}
         facets={facets}
         sort={sort}
-        availableSorts={list.availableSorts}
+        availableSorts={availableSorts}
         sortEffective={list.sortEffective}
-        defaultOrderLabel={defaultOrderLabel}
+        defaultOrderLabel={orderLabel}
         onApply={applySheetSelection}
         onClose={() => setSheetOpen(false)}
       />
