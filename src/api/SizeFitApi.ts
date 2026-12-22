@@ -1,4 +1,4 @@
-import { apiClient } from './httpClient';
+import { apiClient, invalidateGetDedupe } from './httpClient';
 import type {
   ComputedSizeFitProfile,
   SizeFitProfile,
@@ -65,6 +65,16 @@ export const SizeFitApi = {
       note,
     });
     return unwrap<{ id: string; status: string; respondedAt: string | null; note: string }>(res.data);
+  },
+
+  async revokeAndRefreshShares(shareId: string): Promise<SizeFitSharesPayload> {
+    await SizeFitApi.respondToShareRequest(shareId, 'REVOKE').catch(() => undefined);
+    invalidateGetDedupe('/users/me/size-fit/shares');
+    const shares = await SizeFitApi.getShares(new AbortController().signal);
+    if (!Array.isArray(shares?.sharesGiven) || shares.sharesGiven.some((entry) => entry.id === shareId && entry.status === 'APPROVED')) {
+      throw new Error('Revocation was not confirmed');
+    }
+    return shares;
   },
 
   async getShares(signal?: AbortSignal): Promise<SizeFitSharesPayload> {
