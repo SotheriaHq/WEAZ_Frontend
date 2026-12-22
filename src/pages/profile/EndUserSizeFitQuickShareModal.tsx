@@ -12,6 +12,8 @@ interface EndUserSizeFitQuickShareModalProps {
   saving: boolean;
   sharePolicy: SizeFitSharePolicy;
   shares: SizeFitSharesPayload | null;
+  visibility?: 'PRIVATE' | 'PUBLIC';
+  onReloadShares?: () => void;
   onClose: () => void;
   onShare: (payload: SizeFitShareDto) => Promise<void>;
   onRespond: (shareId: string, decision: 'APPROVE' | 'REJECT' | 'REVOKE') => Promise<void>;
@@ -22,6 +24,8 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   saving,
   sharePolicy,
   shares,
+  visibility,
+  onReloadShares,
   onClose,
   onShare,
   onRespond,
@@ -29,13 +33,16 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   const [shareTarget, setShareTarget] = useState('');
   const [shareNote, setShareNote] = useState('');
   const [canReshare, setCanReshare] = useState(false);
-  const [activeTab, setActiveTab] = useState<'share' | 'incoming'>('share');
+  const [activeTab, setActiveTab] = useState<'share' | 'incoming' | 'granted'>('share');
 
+  const [revokeId, setRevokeId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<SearchItem[]>([]);
   const [suggestLoading, setSuggestLoading] = useState(false);
   const [showSuggestionsDropdown, setShowSuggestionsDropdown] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const granted = (shares?.sharesGiven ?? []).filter((item) => item.status === 'APPROVED' && typeof item.id === 'string');
 
   const incomingPending = useMemo(
     () => (Array.isArray(shares?.incoming) ? shares.incoming : []),
@@ -151,7 +158,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
           </div>
 
           {/* Premium tabs system with active bottom borders using Framer Motion (no shaking) */}
-          <div className="mx-5 mb-4 flex border-b border-gray-100 dark:border-white/10 relative shrink-0">
+          <div className="mx-5 mb-4 flex flex-wrap border-b border-gray-100 dark:border-white/10 relative shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('share')}
@@ -193,10 +200,45 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                 />
               ) : null}
             </button>
+            <button type="button" aria-pressed={activeTab === 'granted'}
+              onClick={() => { setRevokeId(null); setActiveTab('granted'); }}
+              className={`relative min-h-9 px-3 pb-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 ${activeTab === 'granted' ? 'border-b-2 border-fuchsia-500 text-fuchsia-600 dark:text-fuchsia-400' : 'text-gray-500 dark:text-gray-400'}`}>
+              Granted access
+            </button>
           </div>
 
           <div className="px-5 pb-5 space-y-4 flex-1 overflow-y-auto scrollbar-hide">
-            {activeTab === 'share' ? (
+            {activeTab === 'granted' ? (
+                <section aria-labelledby="fitting-granted-access-title" className="rounded-2xl neu-modal-inset p-4 text-[color:var(--neu-text)]">
+                  <h3 id="fitting-granted-access-title" className="text-sm font-semibold">Granted access</h3>
+                  <p className="mt-2 text-xs text-[color:var(--neu-text-muted)]">{visibility === 'PUBLIC' ? 'Your profile is public. Removing a grant does not make it private.' : 'Grants stay active until revoked.'}</p>
+                  {shares == null ? (
+                    <div role="status" className="mt-3 text-sm">
+                      Access list unavailable.
+                      {onReloadShares && <button type="button" className="ml-2 min-h-9 font-semibold underline" onClick={onReloadShares}>Retry</button>}
+                    </div>
+                  ) : granted.length === 0 ? <p className="mt-3 text-sm">No active grants.</p> : (
+                    <ul className="mt-3 space-y-2">
+                      {granted.map((entry) => {
+                        const id = String(entry.id);
+                        const viewer = entry.viewer as { username?: string; firstName?: string; lastName?: string } | undefined;
+                        const recipient = viewer?.username ? '@' + viewer.username : [viewer?.firstName, viewer?.lastName].filter(Boolean).join(' ') || String(entry.viewerId ?? 'Unknown recipient');
+                        return <li key={id} className="rounded-lg border border-black/10 p-3 dark:border-white/10">
+                          <p className="break-words text-sm font-semibold">{recipient}</p>
+                          <p className="text-xs text-[color:var(--neu-text-muted)]">{entry.canReshare === true ? 'Can re-share' : 'View only'}</p>
+                          {revokeId === id ? <div className="mt-2 space-y-1">
+                            <p role="status" className="text-sm">Remove {recipient}’s grant?</p>
+                            <div className="flex flex-wrap gap-2">
+                              <button type="button" disabled={saving} className="min-h-9 font-semibold text-rose-700 dark:text-rose-300" onClick={async () => { await onRespond(id, 'REVOKE'); setRevokeId(null); }}>Confirm revoke</button>
+                              <button type="button" disabled={saving} className="min-h-9" onClick={() => setRevokeId(null)}>Cancel</button>
+                            </div>
+                          </div> : <button type="button" disabled={saving} className="min-h-9 text-sm font-semibold text-rose-700 dark:text-rose-300" aria-label={`Revoke access for ${recipient}`} onClick={() => setRevokeId(id)}>Revoke access</button>}
+                        </li>;
+                      })}
+                    </ul>
+                  )}
+                </section>
+            ) : activeTab === 'share' ? (
               <div className="rounded-2xl neu-modal-inset p-4">
                 <p className="text-xs uppercase tracking-wide font-semibold text-[color:var(--neu-text-muted)]">
                   Share Rule
