@@ -52,7 +52,7 @@ function RecoveryContent({ reference }: { reference: string }) {
     finally { busy.current = false; if (active.current) await read(); }
   }
   const canCheckCapturedPayment = !error && item?.reference === reference && item.gateway === 'PAYSTACK'
-    && (item.subjectType === 'STANDARD_ORDER' || item.subjectType === 'UNIFIED_CHECKOUT') && item.orderCount === 0
+    && item.subjectType === 'UNIFIED_CHECKOUT' && item.orderCount === 0
     && (item.state === 'REVIEW' || item.state === 'CAPTURED_AWAITING_ORDER');
   return <main className="mx-auto max-w-xl space-y-4 p-6">
     <h1 className="text-2xl font-bold">{item ? PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable' : 'Payment status'}</h1>
