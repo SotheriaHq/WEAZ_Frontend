@@ -30,3 +30,21 @@ export async function getApprovedCollectionTags(
 export function isStaleAutoRestoredCollection(status: number, restoredId: string | null, currentId: string): boolean {
   return (status === 404 || status === 410) && restoredId !== null && restoredId === currentId;
 }
+
+export function isExplicitCollectionServerOpen(
+  routeSessionId: string | null,
+  routeMode: string | null,
+  resumeDraft: boolean,
+  preselectProductId: string | null,
+): boolean {
+  return Boolean(routeSessionId && routeMode === 'edit' && !resumeDraft && !preselectProductId);
+}
+
+export function canPersistCollectionSnapshot(
+  sessionId: string,
+  hydratedSessionId: string | null,
+  restoredSnapshot: boolean,
+  submitting: boolean,
+): boolean {
+  return !submitting && (hydratedSessionId === sessionId || restoredSnapshot);
+}
