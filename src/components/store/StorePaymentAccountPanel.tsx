@@ -34,7 +34,7 @@ interface StorePaymentAccountPanelProps {
 const STATUS_COPY: Record<string, { emoji: string; label: string; tone: string }> = {
   ACTIVE: {
     emoji: '✅',
-    label: 'Ready for payouts',
+    label: 'Payout account synced',
     tone: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200',
   },
   PENDING_SYNC: {
@@ -539,10 +539,20 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const bankDetailsDirty =
     hasExistingAccount && (bankChanged || accountNumberProvided);
   const canResyncCurrentAccount = Boolean(hasExistingAccount && (bankCode || account?.bankCode));
+  const savedContactName = account?.primaryContactName ?? accountResponse?.suggestedDefaults.primaryContactName ?? '';
+  const savedContactEmail = account?.primaryContactEmail ?? accountResponse?.suggestedDefaults.primaryContactEmail ?? '';
+  const savedContactPhone = account?.primaryContactPhone ?? accountResponse?.suggestedDefaults.primaryContactPhone ?? '';
+  const normalizedPhone = (value: string) => normalizePhoneToE164(value.trim()) ?? value.trim();
+  const contactDetailsDirty = hasExistingAccount && (
+    primaryContactName.trim() !== savedContactName.trim() ||
+    primaryContactEmail.trim() !== savedContactEmail.trim() ||
+    normalizedPhone(primaryContactPhone) !== normalizedPhone(savedContactPhone)
+  );
+  const accountDetailsDirty = bankDetailsDirty || contactDetailsDirty;
   const primarySyncConfig = {
     useExistingAccountNumber:
       hasExistingAccount && !bankChanged && !accountNumberProvided,
-    successMessage: bankDetailsDirty
+    successMessage: accountDetailsDirty
       ? 'Payout account updated'
       : 'Payout account synced',
   };
@@ -567,21 +577,52 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const destinationChanging = accountNumberProvided;
   const lookedUpAccountName = currentLookup?.accountName ?? null;
   const ownership = account?.ownership ?? null;
-  const ownershipLabel = ownership
-    ? OWNERSHIP_LABELS[String(ownership.status).toUpperCase()] ?? null
-    : null;
-  const nextActionCopy = ownership
-    ? NEXT_ACTION_COPY[String(ownership.nextAction).toUpperCase()] ?? null
-    : null;
+  const syntheticAccount = account?.resolution?.status === 'SYNTHETIC' ||
+    ownership?.reasonCode === 'SYNTHETIC_RESOLUTION_NOT_AUTHORITATIVE' ||
+    (account?.bankCode === '001' && /test bank/i.test(account.bankName ?? ''));
+  const ownershipLabel = syntheticAccount
+    ? 'Ownership not verified (test account)'
+    : ownership
+      ? OWNERSHIP_LABELS[String(ownership.status).toUpperCase()] ?? null
+      : null;
+  const nextActionCopy = syntheticAccount
+    ? 'Test Bank cannot verify a real account holder. Use a real bank account for ownership confirmation.'
+    : ownership
+      ? NEXT_ACTION_COPY[String(ownership.nextAction).toUpperCase()] ?? null
+      : null;
   const payoutsBlocked =
     String(account?.payoutEligibility?.status ?? '').toUpperCase() === 'BLOCKED';
+  const explicitlyEligible = account?.isReady === true && !syntheticAccount &&
+    String(account?.payoutEligibility?.status ?? '').toUpperCase() === 'ELIGIBLE' &&
+    String(ownership?.status ?? '').toUpperCase() === 'VERIFIED';
   const chipMeta = payoutsBlocked
     ? {
         emoji: '⏸️',
         label: 'Payouts paused',
         tone: STATUS_COPY.SYNC_ERROR.tone,
       }
-    : statusMeta;
+    : account?.status === 'ACTIVE' && syntheticAccount
+      ? { ...statusMeta, label: 'Test account synced' }
+      : explicitlyEligible
+        ? { ...statusMeta, label: 'Eligible for payouts' }
+        : statusMeta;
+  const primaryAction = account?.status === 'PENDING_SYNC' && !accountDetailsDirty && !accountNumberProvided
+    ? 'refresh'
+    : !hasExistingAccount || accountDetailsDirty
+      ? 'save'
+      : 'resync';
+  const primaryLabel = primaryAction === 'save'
+    ? (hasExistingAccount ? 'Save changes and sync' : 'Save and sync account')
+    : primaryAction === 'refresh'
+      ? 'Refresh status'
+      : account?.status === 'SYNC_ERROR'
+        ? 'Retry sync'
+        : 'Resync account';
+  const ownershipNeedsRefresh = !syntheticAccount && ['UNVERIFIED', 'PENDING', 'REVIEW_REQUIRED', 'UNKNOWN'].includes(String(ownership?.status ?? '').toUpperCase());
+  const showSecondaryRefresh = primaryAction !== 'refresh' && (
+    (!accountResponse && !loading) ||
+    (hasExistingAccount && (account?.status !== 'ACTIVE' || Boolean(account?.lastSyncError) || ownershipNeedsRefresh || payoutsBlocked))
+  );
   const [useModalBankMenu, setUseModalBankMenu] = useState(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia('(max-width: 640px)').matches;
@@ -656,7 +697,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         return;
       }
       if (!destinationConfirmed) {
-        toast.error('Confirm this is your business payout account before saving');
+        toast.error(lookupState.synthetic ? 'Confirm this test payout destination before saving' : 'Confirm this is your business payout account before saving');
         return;
       }
       confirmationToken = lookupState.confirmationToken ?? undefined;
@@ -725,7 +766,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     }
 
     if (destinationChanging && !destinationConfirmed) {
-      toast.error('Confirm this is your business payout account before saving');
+      toast.error(currentLookup?.synthetic ? 'Confirm this test payout destination before saving' : 'Confirm this is your business payout account before saving');
       return;
     }
 
@@ -789,7 +830,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
 
         const synthetic =
           result.resolution?.status === 'SYNTHETIC' ||
-          (!result.resolution && lookupBankCode === '001');
+          (lookupBankCode === '001' && (!result.resolution || /test bank/i.test(result.bankName ?? '')));
         setLookupState({
           status: 'found',
           key: lookupKey,
@@ -958,7 +999,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
             </div>
             {account?.accountName ? (
               <div className="mt-1 break-words text-xs text-gray-500 dark:text-gray-400">
-                Name on account: {account.accountName}
+                {syntheticAccount ? 'Test account placeholder name' : 'Name on account'}: {account.accountName}
               </div>
             ) : null}
           </div>
@@ -998,7 +1039,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       <p className="text-sm text-gray-600 dark:text-gray-300">
         Saving payout details requires an extra identity check. If this is your first time,
         ARU will guide you through setting up a passkey or authenticator app.{' '}
-        <Link to="/settings/mfa-recovery" className="font-medium underline">
+        <Link to="/settings/mfa-recovery" className="rounded-sm font-semibold text-[color:var(--brand-primary-strong)] underline underline-offset-2 hover:text-[color:var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)] dark:text-[color:var(--brand-primary)]">
           Need help recovering verification access?
         </Link>
       </p>
@@ -1026,9 +1067,9 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
             disabled={loading || saving}
           />
         </div>
-        {!hasExistingAccount && hasTemporaryTestBankOption && bankCode !== '001' ? (
-          <div className="md:col-span-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-            Test-mode limit is active for live bank resolves. Select <span className="font-semibold">Test Bank (001)</span> to continue development verification.
+        {hasTemporaryTestBankOption && bankCode === '001' ? (
+          <div className="md:col-span-2 rounded-lg bg-[color:var(--surface-muted)] px-3 py-2 text-xs text-[color:var(--text-secondary)]">
+            Test Bank (001) is a sandbox option for development verification.
           </div>
         ) : null}
 
@@ -1063,7 +1104,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
             ) : null}
             {currentLookup ? (
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-100">
-                <div className="font-semibold">Account name found</div>
+                <div className="font-semibold">{currentLookup.synthetic ? 'Test account found' : 'Account name found'}</div>
                 <div className="mt-1 break-words">{currentLookup.message}</div>
               </div>
             ) : null}
@@ -1072,7 +1113,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
                 <div className="font-semibold">Lookup expired</div>
                 <div className="break-words">
                   {lookupState.accountName
-                    ? `${lookupState.accountName} • ${lookupState.maskedAccountNumber ?? ''}. ${lookupState.message}`
+                    ? `${lookupState.synthetic ? 'Test placeholder: ' : ''}${lookupState.accountName} • ${lookupState.maskedAccountNumber ?? ''}. ${lookupState.message}`
                     : lookupState.message}
                 </div>
                 <button
@@ -1109,7 +1150,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           <div className="space-y-3 md:col-span-2">
             <div className={metaCardClassName}>
               <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                Name on the bank account
+                {currentLookup.synthetic ? 'Test account placeholder name' : 'Name on the bank account'}
               </div>
               <div className="mt-1 break-words text-sm font-semibold text-gray-900 dark:text-white">
                 {lookedUpAccountName}
@@ -1127,9 +1168,11 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
                 className="mt-0.5 h-5 w-5 shrink-0 accent-brand-primary"
               />
               <span className="break-words">
-                This is my business payout account
+                {currentLookup.synthetic ? 'Confirm this test payout destination' : 'This is my business payout account'}
                 <span className="mt-0.5 block text-xs font-normal text-gray-600 dark:text-gray-400">
-                  Finding the name doesn't confirm who owns the account. We check ownership separately before payouts.
+                  {currentLookup.synthetic
+                    ? 'This is a synthetic test result, not a verified bank name or ownership check.'
+                    : "Finding the name doesn't confirm who owns the account. We check ownership separately before payouts."}
                 </span>
               </span>
             </label>
@@ -1182,41 +1225,31 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => void handlePrimarySave()}
-          disabled={loading || saving}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {syncAction === 'primary' ? <InlineSpinner /> : null}
-          {syncAction === 'primary'
-            ? 'Syncing account...'
-            : hasExistingAccount
-              ? 'Save changes and sync'
-              : 'Save and sync account'}
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            executeSync({
+          onClick={() => {
+            if (primaryAction === 'save') void handlePrimarySave();
+            else if (primaryAction === 'refresh') void loadPanel();
+            else void executeSync({
               useExistingAccountNumber: true,
               successMessage: 'Current payout account resynced',
               action: 'resync',
-            })
-          }
-          disabled={loading || saving || !canResyncCurrentAccount}
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-white dark:hover:bg-white/5"
+            });
+          }}
+          disabled={loading || saving || (primaryAction === 'resync' && !canResyncCurrentAccount)}
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {syncAction === 'resync' ? <InlineSpinner /> : null}
-          {syncAction === 'resync' ? 'Resyncing...' : 'Resync current account'}
+          {saving || loading ? <InlineSpinner /> : null}
+          {syncAction === 'primary' ? 'Syncing account...' : syncAction === 'resync' ? 'Resyncing...' : loading ? 'Refreshing...' : primaryLabel}
         </button>
-        <button
-          type="button"
-          onClick={() => void loadPanel()}
-          disabled={loading || saving}
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-white dark:hover:bg-white/5"
-        >
-          {loading ? <InlineSpinner /> : null}
-          {loading ? 'Refreshing...' : 'Refresh status'}
-        </button>
+        {showSecondaryRefresh && (
+          <button
+            type="button"
+            onClick={() => void loadPanel(false, accountDetailsDirty)}
+            disabled={loading || saving}
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[color:var(--brand-primary-strong)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)] disabled:opacity-60 dark:text-[color:var(--brand-primary)]"
+          >
+            Refresh status
+          </button>
+        )}
       </div>
 
       <ConfirmDialog
