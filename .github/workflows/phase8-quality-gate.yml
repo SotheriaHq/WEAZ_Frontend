@@ -147,3 +147,6 @@ jobs:
 
       - name: Bag Options storefront selections
         run: npx vitest run src/components/bagging/ProductBagSelectorModal.test.tsx
+
+      - name: Saved delivery address identity
+        run: npx vitest run src/lib/customOrderAddressBook.identity.test.ts

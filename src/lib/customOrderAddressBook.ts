@@ -165,6 +165,12 @@ export const saveDeliveryAddressBook = (
   saveRecords(userId, addresses);
 };
 
+const deliveryIdentity = (entry: SavedDeliveryAddress) =>
+  JSON.stringify([
+    entry.customerName, entry.contactEmail, entry.phone, entry.street, entry.apartment,
+    entry.city, entry.state, entry.postalCode, entry.country,
+  ].map((value) => value.trim().replace(/\s+/g, ' ').toLowerCase()));
+
 export const upsertDeliveryAddress = (
   userId: string | null | undefined,
   address: Partial<SavedDeliveryAddress> & { contactPhone?: string | null },
@@ -174,8 +180,11 @@ export const upsertDeliveryAddress = (
     return loadDeliveryAddressBook(userId);
   }
 
-  const existing = loadDeliveryAddressBook(userId).filter((entry) => entry.id !== normalized.id);
-  const next = [normalized, ...existing].sort((left, right) =>
+  const stored = loadDeliveryAddressBook(userId);
+  const matching = !address.id ? stored.find((entry) => deliveryIdentity(entry) === deliveryIdentity(normalized)) : undefined;
+  const resolved = matching ? { ...normalized, id: matching.id } : normalized;
+  const existing = stored.filter((entry) => entry.id !== resolved.id);
+  const next = [resolved, ...existing].sort((left, right) =>
     right.updatedAt.localeCompare(left.updatedAt),
   );
   saveRecords(userId, next);
@@ -275,8 +284,11 @@ export const loadCustomOrderAddressBook = (userId?: string | null) =>
 export const upsertCustomOrderAddress = (
   userId: string | null | undefined,
   address: Partial<CustomOrderSavedAddress>,
-) =>
-  upsertDeliveryAddress(userId, {
+) => {
+  const previous = address.id ? loadDeliveryAddressBook(userId).find((entry) => entry.id === address.id) : undefined;
+  return upsertDeliveryAddress(userId, {
+    apartment: previous?.apartment,
+    postalCode: previous?.postalCode,
     id: address.id,
     customerName: address.customerName,
     contactEmail: address.contactEmail,
@@ -297,6 +309,7 @@ export const upsertCustomOrderAddress = (
     country: entry.country,
     updatedAt: entry.updatedAt,
   }));
+};
 
 export const removeCustomOrderAddress = (
   userId: string | null | undefined,
