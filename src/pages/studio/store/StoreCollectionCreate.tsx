@@ -3,7 +3,7 @@ import { readCollectionProductHandoff, resolveCollectionHandoff, restoreCollecti
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, isExplicitCollectionServerOpen, canPersistCollectionSnapshot } from "@/utils/collectionBuilderDraft";
+import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, isExplicitCollectionServerOpen, canPersistCollectionSnapshot, normalizeFilterSelectionFromDetail } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -154,59 +154,6 @@ const areFilterSelectionsEqual = (
   }
 
   return true;
-};
-
-const normalizeFilterSelectionFromDetail = (detail: any): FilterSelection => {
-  if (!detail || typeof detail !== "object") return {};
-
-  const mapSelection = (input: unknown): FilterSelection => {
-    if (!input || typeof input !== "object" || Array.isArray(input)) {
-      return {};
-    }
-    const next: FilterSelection = {};
-    Object.entries(input as Record<string, unknown>).forEach(
-      ([dimensionId, value]) => {
-        if (!dimensionId) return;
-        const values = Array.isArray(value)
-          ? value.filter((item): item is string => typeof item === "string")
-          : [];
-        if (values.length > 0) {
-          next[dimensionId] = Array.from(new Set(values));
-        }
-      },
-    );
-    return next;
-  };
-
-  const directSelection = mapSelection((detail as any).filterSelection);
-  if (Object.keys(directSelection).length > 0) return directSelection;
-
-  const rows = Array.isArray((detail as any).filters)
-    ? ((detail as any).filters as any[])
-    : [];
-  if (rows.length === 0) return {};
-
-  const next: FilterSelection = {};
-  rows.forEach((row) => {
-    const dimensionId =
-      (typeof row?.dimensionId === "string" && row.dimensionId) ||
-      (typeof row?.dimension?.id === "string" && row.dimension.id) ||
-      (typeof row?.filterValue?.dimensionId === "string" &&
-        row.filterValue.dimensionId) ||
-      "";
-    const valueId =
-      (typeof row?.valueId === "string" && row.valueId) ||
-      (typeof row?.filterValueId === "string" && row.filterValueId) ||
-      (typeof row?.filterValue?.id === "string" && row.filterValue.id) ||
-      "";
-    if (!dimensionId || !valueId) return;
-    const current = next[dimensionId] ?? [];
-    if (!current.includes(valueId)) {
-      next[dimensionId] = [...current, valueId];
-    }
-  });
-
-  return next;
 };
 
 const normalizeFilterSelectionFromProduct = (raw: any): FilterSelection => {
