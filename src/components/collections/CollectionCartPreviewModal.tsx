@@ -302,12 +302,12 @@ const ProductCard: React.FC<{
 
           <div className="mt-0.5 flex items-baseline gap-2">
             <span
-              className={`text-sm font-bold ${isOnSale ? 'text-rose-600 dark:text-rose-300' : 'text-[color:var(--text-primary)]'}`}
+              className="text-sm font-bold aru-price-current"
             >
               {formatCurrency(displayPrice, product.currency)}
             </span>
             {isOnSale && (
-              <span className="text-xs text-[color:var(--text-secondary)] line-through">
+              <span className="text-xs aru-price-former">
                 {formatCurrency(product.price, product.currency)}
               </span>
             )}

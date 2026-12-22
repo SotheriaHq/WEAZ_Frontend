@@ -45,6 +45,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Compact notification preview
+        run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx
+
       - name: Lint
         run: npm run lint
 
@@ -53,6 +56,9 @@ jobs:
 
       - name: Canonical brand action contract
         run: node --test scripts/test-promoted-brand-actions.cjs
+
+      - name: Semantic listing prices
+        run: npx vitest run src/components/commerce/ProductTile.test.tsx
 
       - name: Focused media and query tests
         run: npm run test:release-boot

@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { ProductFabricPricingSuggestion } from '@/features/products/fabricPricingSuggestion';
@@ -1576,11 +1577,11 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             Base charge {renderRequiredMark('baseProductionCharge')}
             <span className={infoBadgeClassName} title="Labor and production-only cost, excluding fabric yard cost.">i</span>
           </span>
-          <input
+          <MoneyInput
             value={form.baseProductionCharge}
-            onChange={(event) => {
+            onValueChange={(raw) => {
               setHasEditedBaseCharge(true);
-              updateForm('baseProductionCharge', event.target.value);
+              updateForm('baseProductionCharge', raw);
             }}
             disabled={disabled}
             aria-invalid={Boolean(fieldErrors.baseProductionCharge)}
@@ -1607,9 +1608,9 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             Material cost per yard {renderRequiredMark('fabricCostPerYard')}
             <span className={infoBadgeClassName} title="Estimated material cost used when pricing custom orders.">i</span>
           </span>
-          <input
+          <MoneyInput
             value={form.fabricCostPerYard}
-            onChange={(event) => updateForm('fabricCostPerYard', sanitizeDecimalInput(event.target.value))}
+            onValueChange={(raw) => updateForm('fabricCostPerYard', sanitizeDecimalInput(raw))}
             disabled={disabled}
             aria-invalid={Boolean(fieldErrors.fabricCostPerYard)}
             aria-describedby={fieldErrors.fabricCostPerYard ? getFieldErrorId('fabricCostPerYard') : undefined}
@@ -2004,15 +2005,14 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
                   Rush fee {renderRequiredMark('rushFee')}
                   <span className={infoBadgeClassName} title="Extra amount charged when the buyer selects rush production.">i</span>
                 </span>
-                <input
+                <MoneyInput
                   value={form.rushFee}
-                  onChange={(event) => updateForm('rushFee', sanitizeDecimalInput(event.target.value))}
+                  onValueChange={(raw) => updateForm('rushFee', sanitizeDecimalInput(raw))}
                   disabled={disabled}
                   aria-invalid={Boolean(fieldErrors.rushFee)}
                   aria-describedby={fieldErrors.rushFee ? getFieldErrorId('rushFee') : undefined}
                   className={getFieldInputClassName('rushFee')}
                   placeholder="e.g. 5000"
-                  inputMode="decimal"
                 />
                 {renderFieldError('rushFee')}
               </label>

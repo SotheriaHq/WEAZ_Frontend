@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import React, { useId, useState } from 'react';
 import type { MarketFacetOption, MarketFacets } from '@/api/MarketV2Api';
 import {
@@ -172,10 +173,9 @@ export function MarketPriceGroup({
       <form className="flex flex-wrap items-end gap-2" onSubmit={apply} noValidate>
         <label className="flex flex-col gap-1 text-[11px] font-bold text-[color:var(--wiez-text-secondary)]">
           Min ₦
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={min}
-            onChange={(event) => handleInputChange(event.target.value, max)}
+            onValueChange={(raw) => handleInputChange(raw, max)}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? errorId : undefined}
             className="wiez-field-input w-28 rounded-xl px-3 py-2 text-sm font-semibold"
@@ -183,10 +183,9 @@ export function MarketPriceGroup({
         </label>
         <label className="flex flex-col gap-1 text-[11px] font-bold text-[color:var(--wiez-text-secondary)]">
           Max ₦
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={max}
-            onChange={(event) => handleInputChange(min, event.target.value)}
+            onValueChange={(raw) => handleInputChange(min, raw)}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? errorId : undefined}
             className="wiez-field-input w-28 rounded-xl px-3 py-2 text-sm font-semibold"

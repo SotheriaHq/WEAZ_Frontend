@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Filter, RotateCcw, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -174,10 +175,9 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                     <div className="flex items-center gap-4">
                       <div className="flex-1">
                         <label className="text-[10px] uppercase text-gray-500 font-medium mb-1.5 block">Min Price</label>
-                        <input
-                          type="number"
+                        <MoneyInput
                           value={localFilters.minPrice ?? ''}
-                          onChange={(e) => setLocalFilters(prev => ({ ...prev, minPrice: e.target.value ? Number(e.target.value) : undefined }))}
+                          numeric onValueChange={(raw) => setLocalFilters(prev => ({ ...prev, minPrice: raw ? Number(raw) : undefined }))}
                           placeholder="0"
                           aria-invalid={priceRangeError.min ? true : undefined}
                           className={`wiez-search-input px-3 py-2.5 text-sm ${
@@ -188,10 +188,9 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                       <div className="text-gray-400 mt-5">-</div>
                       <div className="flex-1">
                         <label className="text-[10px] uppercase text-gray-500 font-medium mb-1.5 block">Max Price</label>
-                        <input
-                          type="number"
+                        <MoneyInput
                           value={localFilters.maxPrice ?? ''}
-                          onChange={(e) => setLocalFilters(prev => ({ ...prev, maxPrice: e.target.value ? Number(e.target.value) : undefined }))}
+                          numeric onValueChange={(raw) => setLocalFilters(prev => ({ ...prev, maxPrice: raw ? Number(raw) : undefined }))}
                           placeholder="Any"
                           aria-invalid={priceRangeError.max ? true : undefined}
                           className={`wiez-search-input px-3 py-2.5 text-sm ${

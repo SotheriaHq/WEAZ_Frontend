@@ -852,11 +852,11 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       </h1>
 
                       <div className="mt-1.5 flex items-center gap-2">
-                        <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                        <span className="text-sm font-bold aru-price-current">
                           {saleBand || baseBand || 'Price on request'}
                         </span>
                         {saleBand && baseBand ? (
-                          <span className="text-[10px] text-slate-400 line-through">{baseBand}</span>
+                          <span className="text-[10px] aru-price-former">{baseBand}</span>
                         ) : null}
                       </div>
 
@@ -1252,11 +1252,11 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/45">
                       {saleBand && baseBand ? 'Sale price' : 'Price range'}
                     </span>
-                    <span className="truncate text-[15px] font-bold leading-tight text-emerald-600 dark:text-emerald-400">
+                    <span className="truncate text-[15px] font-bold leading-tight aru-price-current">
                       {saleBand || baseBand || 'Price on request'}
                     </span>
                     {saleBand && baseBand ? (
-                      <span className="text-[10px] leading-tight text-slate-400 line-through">{baseBand}</span>
+                      <span className="text-[10px] leading-tight aru-price-former">{baseBand}</span>
                     ) : null}
                   </div>
                   {item.customAvailable ? (

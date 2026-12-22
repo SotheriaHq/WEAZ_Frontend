@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import React, { useMemo, useState } from 'react';
 import { X, RotateCcw } from 'lucide-react';
 import FrostedButton from '../ui/FrostedButton';
@@ -89,13 +90,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ isOpen, onClose, onApply, ini
               <div className="flex-1">
                 <label className="text-xs text-gray-500 mb-1.5 block">Min Price</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
-                  <input
-                    type="number"
-                    min="0"
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">₦</span>
+                  <MoneyInput
                     placeholder="0"
                     value={filters.minPrice ?? ''}
-                    onChange={(e) => setFilters(prev => ({ ...prev, minPrice: e.target.value ? Number(e.target.value) : undefined }))}
+                    numeric onValueChange={(raw) => setFilters(prev => ({ ...prev, minPrice: raw ? Number(raw) : undefined }))}
                     aria-invalid={priceRangeError.min ? true : undefined}
                     className={`w-full pl-7 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 rounded-xl focus:bg-white dark:focus:bg-black focus:ring-0 transition-all text-sm ${
                       priceRangeError.min ? 'border border-red-500' : 'border-transparent focus:border-primary'
@@ -106,13 +105,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ isOpen, onClose, onApply, ini
               <div className="flex-1">
                 <label className="text-xs text-gray-500 mb-1.5 block">Max Price</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
-                  <input
-                    type="number"
-                    min="0"
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">₦</span>
+                  <MoneyInput
                     placeholder="Any"
                     value={filters.maxPrice ?? ''}
-                    onChange={(e) => setFilters(prev => ({ ...prev, maxPrice: e.target.value ? Number(e.target.value) : undefined }))}
+                    numeric onValueChange={(raw) => setFilters(prev => ({ ...prev, maxPrice: raw ? Number(raw) : undefined }))}
                     aria-invalid={priceRangeError.max ? true : undefined}
                     className={`w-full pl-7 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 rounded-xl focus:bg-white dark:focus:bg-black focus:ring-0 transition-all text-sm ${
                       priceRangeError.max ? 'border border-red-500' : 'border-transparent focus:border-primary'

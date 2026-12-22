@@ -69,7 +69,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
 
       const padding = 8;
       const viewportW = window.innerWidth;
-      const desiredWidth = Math.min(384, Math.max(280, viewportW - padding * 2));
+      const desiredWidth = Math.max(0, Math.min(384, viewportW - padding * 2));
 
       if (!anchorEl) {
         setPanelPos({ top: 68, left: padding, width: desiredWidth });
@@ -392,7 +392,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
         aria-label="Notifications"
         tabIndex={-1}
       >
-      <div className="px-3 pt-3 pb-2">
+      <div className="px-3 py-2">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex min-w-0 items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-[color:var(--brand-primary)]/15 flex items-center justify-center border border-theme text-sm" aria-hidden="true">🔔</div>
@@ -426,7 +426,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
       </div>
 
       {/* List */}
-      <div className="flex-1 overflow-y-auto sleek-scrollbar px-3 pb-3" aria-live="polite">
+      <div className="flex-1 overflow-y-auto sleek-scrollbar px-2.5 pb-2" aria-live="polite">
         {/* Loading State */}
         {showLoading && (
           <div className="space-y-2">
@@ -474,7 +474,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
 
         {/* Items */}
         {!showLoading && !showError && normalizedItems.length > 0 && (
-          <ul className="space-y-2" role="list">
+          <ul className="space-y-1" role="list">
             {normalizedItems.map((n) => {
               const isUnread = !n.isRead;
               const entityLinks = resolveBagNotificationLinks(n);
@@ -507,7 +507,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                 <li key={n.id} role="listitem">
                   <div
                     className={
-                      'group rounded-xl border backdrop-blur p-2 cursor-pointer transition ' +
+                      'group rounded-lg border backdrop-blur px-2 py-1.5 cursor-pointer transition ' +
                       (isUnread
                         ? 'border-purple-400/70 border-l-4 border-l-purple-500 bg-purple-100/80 shadow-sm dark:border-purple-400/40 dark:border-l-purple-400 dark:bg-purple-500/15'
                         : 'border-theme surface-card surface-interactive-hover opacity-75 hover:opacity-100')
@@ -527,15 +527,15 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                     tabIndex={0}
                     aria-label={`${isUnread ? 'Unread' : 'Read'} notification: ${actionText}. ${timeAgo(n.createdAt)}`}
                   >
-                    <div className="flex gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-[color:var(--brand-primary)]/15 flex items-center justify-center shrink-0 border border-theme">
-                        <NotificationIcon type={n.type} size="md" className="text-[color:var(--brand-primary)]" />
+                    <div className="flex items-start gap-2">
+                      <div className="h-6 w-6 rounded-md bg-[color:var(--brand-primary)]/15 flex items-center justify-center shrink-0 border border-theme">
+                        <NotificationIcon type={n.type} size="sm" className="text-[color:var(--brand-primary)]" />
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-2 leading-5">
+                        <div className="flex items-start justify-between gap-1.5">
+                          <div className="min-w-0 flex-1">
+                            <p data-testid="notification-preview-message" className="line-clamp-2 break-words text-xs font-medium leading-4 text-[color:var(--text-primary)]">
                               {hasActorLabel ? (
                                 hasActorLink ? (
                                   <button
@@ -559,20 +559,19 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                                 {renderStyledActionText(actionTextWithoutTitle)}
                               </span>
                               {contentTitle ? (
-                                <span className="ml-1 inline-flex max-w-[200px] items-center break-words rounded-md border border-purple-300/50 bg-purple-100/70 px-1.5 py-0.5 font-bold italic text-[color:var(--brand-primary)] dark:border-purple-400/30 dark:bg-purple-500/15 dark:text-purple-300">
+                                <span className="ml-1 font-semibold text-[color:var(--brand-primary)] dark:text-purple-300">
                                   "{contentTitle}"
                                 </span>
                               ) : null}
                             </p>
-                            {/CUSTOM_ORDER|QUEUE|RETAIN/.test(String(n.type)) ? <p className="mt-1 text-xs text-theme-secondary">Open the order for its current deadline, refund status and available actions. Notification delivery does not extend cancellation.</p> : null}
                             {/* The nouns in the sentence are destinations too:
                                 the bagged item, and the brand that made it. */}
                             {entityLinks.content || entityLinks.brand ? (
-                              <p className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <p className="mt-0.5 flex min-w-0 items-center gap-1.5">
                                 {entityLinks.content ? (
                                   <button
                                     type="button"
-                                    className="text-[11px] font-bold italic text-[color:var(--brand-primary)] hover:underline underline-offset-2 dark:text-purple-400"
+                                    className="min-w-0 truncate text-[11px] font-semibold text-[color:var(--brand-primary)] hover:underline underline-offset-2 dark:text-purple-400"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleOpenEntity(n.id, entityLinks.content!.to);
@@ -588,7 +587,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                                 {entityLinks.brand ? (
                                   <button
                                     type="button"
-                                    className="text-[11px] font-bold italic text-[color:var(--brand-primary)] hover:underline underline-offset-2 dark:text-purple-400"
+                                    className="min-w-0 truncate text-[11px] font-semibold text-[color:var(--brand-primary)] hover:underline underline-offset-2 dark:text-purple-400"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleOpenEntity(n.id, entityLinks.brand!.to);
@@ -600,10 +599,10 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                                 ) : null}
                               </p>
                             ) : null}
-                            <p className="mt-1 text-[11px] font-medium text-theme-secondary">{timeAgo(n.createdAt)}</p>
+                            <time dateTime={n.createdAt} className="block truncate text-[10px] leading-4 text-theme-secondary">{timeAgo(n.createdAt)}</time>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex shrink-0 items-center gap-1">
                             <button
                               type="button"
                               className="surface-interactive-hover opacity-70 hover:opacity-100 transition-opacity p-1 rounded-lg"
@@ -618,7 +617,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                             </button>
                             {isUnread && (
                               <div
-                                className="mt-1 h-2 w-2 rounded-full bg-purple-500 ring-2 ring-purple-500/25"
+                                className="h-1.5 w-1.5 rounded-full bg-purple-500"
                                 aria-hidden="true"
                               />
                             )}

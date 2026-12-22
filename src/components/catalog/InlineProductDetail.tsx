@@ -724,11 +724,11 @@ export default function InlineProductDetail({
 
           {/* Price */}
           <div className="flex items-baseline gap-3">
-            <span className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+            <span className="text-3xl font-bold aru-price-current">
               {formatCurrency(product.price)}
             </span>
             {compareAtPrice && compareAtPrice > (product.price || 0) && (
-              <span className="text-lg text-gray-400 line-through">{formatCurrency(compareAtPrice)}</span>
+              <span className="text-lg aru-price-former">{formatCurrency(compareAtPrice)}</span>
             )}
           </div>
 
