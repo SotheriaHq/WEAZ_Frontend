@@ -54,6 +54,9 @@ const SizeFitSettings: React.FC = () => {
         notifyOnShare: profile.notifyOnShare,
         requireUpdateEveryDays: reminderDays,
       });
+      if (updated?.requireUpdateEveryDays !== reminderDays) {
+        throw new Error('Could not confirm the saved reminder frequency.');
+      }
       setProfile((prev) => (prev ? { ...prev, ...updated } : prev));
       toast.success('Size fitting settings updated');
     } catch (error) {

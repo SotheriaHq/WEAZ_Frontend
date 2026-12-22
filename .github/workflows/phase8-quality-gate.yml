@@ -61,7 +61,7 @@ jobs:
         run: npx vitest run src/__tests__/ResetPasswordPage.test.tsx
 
       - name: Form surfaces and accessible labels
-        run: npx vitest run src/components/ui/__tests__/formSurface.test.tsx src/components/settings/tabs/measurementReminder.test.ts
+        run: npx vitest run src/components/ui/__tests__/formSurface.test.tsx src/components/settings/tabs/measurementReminder.test.ts src/components/settings/tabs/SizeFitSettings.test.tsx
 
       - name: Email verification interruption and retry
         run: npx vitest run src/pages/EmailVerify.test.tsx
