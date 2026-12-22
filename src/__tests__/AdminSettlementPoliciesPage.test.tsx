@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import AdminSettlementPoliciesPage from '@/pages/admin/AdminSettlementPoliciesPage';
@@ -241,7 +241,7 @@ describe('AdminSettlementPoliciesPage', () => {
     expect(upfrontInput).toBeDisabled();
     expect(upfrontInput.value).toBe('0');
 
-    fireEvent.click(screen.getByRole('button', { name: /Hold until delivery/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Release mode/i }));
     fireEvent.click(screen.getByText('Split release'));
 
     expect(screen.getByRole('button', { name: /Upfront release enabled/i })).not.toBeDisabled();
@@ -269,6 +269,64 @@ describe('AdminSettlementPoliciesPage', () => {
       expect(screen.getByText('Total commission')).toBeInTheDocument();
       expect(screen.getByText('Commission rule ID')).toBeInTheDocument();
     });
+  });
+
+  it('preserves the row activation instant, including milliseconds and original timezone offset', async () => {
+    const effectiveFrom = '2026-11-11T21:17:00.456+01:00';
+    mockListSettlementPolicies.mockResolvedValue({ data: [{ ...basePolicy, effectiveFrom }] });
+    renderPage();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Preview' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: /Select a brand/i }));
+    fireEvent.click(screen.getByText('Aso Luxe'));
+    fireEvent.change(screen.getByText('Amount').parentElement?.querySelector('input') as HTMLInputElement, { target: { value: '100000' } });
+    fireEvent.click(screen.getByText('Run preview'));
+    await waitFor(() => expect(mockPreviewSettlementPolicy).toHaveBeenCalledWith(expect.objectContaining({ effectiveAt: '2026-11-11T20:17:00.456Z' })));
+    expect(await screen.findByText('2026-11-11T20:17:00.456Z')).toBeInTheDocument();
+    const effectiveInput = screen.getByText('Effective at').parentElement?.querySelector('input') as HTMLInputElement;
+    fireEvent.change(effectiveInput, { target: { value: '2026-12-22T11:00' } });
+    expect(screen.queryByText('Settlement breakdown')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Run preview'));
+    await waitFor(() => expect(mockPreviewSettlementPolicy).toHaveBeenLastCalledWith(expect.objectContaining({ effectiveAt: new Date('2026-12-22T11:00').toISOString() })));
+  });
+
+  it('clears a completed preview when an input changes and ignores a late stale response', async () => {
+    const result = await mockPreviewSettlementPolicy.getMockImplementation()?.();
+    let complete!: (value: unknown) => void;
+    mockPreviewSettlementPolicy.mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('Preview settlement')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('Preview settlement'));
+    fireEvent.click(screen.getByRole('button', { name: /Select a brand/i }));
+    fireEvent.click(screen.getByText('Aso Luxe'));
+    const amount = screen.getByText('Amount').parentElement?.querySelector('input') as HTMLInputElement;
+    fireEvent.change(amount, { target: { value: '100000' } });
+    fireEvent.click(screen.getByText('Run preview'));
+    await waitFor(() => expect(mockPreviewSettlementPolicy).toHaveBeenCalledTimes(1));
+    fireEvent.change(amount, { target: { value: '200000' } });
+    await act(async () => { complete(result); });
+    expect(screen.queryByText('Settlement breakdown')).not.toBeInTheDocument();
+    expect(screen.getByText('Run preview')).toBeEnabled();
+    fireEvent.click(screen.getByText('Run preview'));
+    expect(await screen.findByText('Settlement breakdown')).toBeInTheDocument();
+    fireEvent.change(amount, { target: { value: '300000' } });
+    expect(screen.queryByText('Settlement breakdown')).not.toBeInTheDocument();
+  });
+
+  it('labels a fallback policy as fallback, rather than implying the selected row was resolved', async () => {
+    const mockResult = await mockPreviewSettlementPolicy.getMockImplementation()?.();
+    mockPreviewSettlementPolicy.mockResolvedValueOnce({
+      ...mockResult,
+      data: { ...mockResult.data, resolvedSettlementPolicy: { ...mockResult.data.resolvedSettlementPolicy, id: null } },
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('Preview settlement')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('Preview settlement'));
+    fireEvent.click(screen.getByRole('button', { name: /Select a brand/i }));
+    fireEvent.click(screen.getByText('Aso Luxe'));
+    fireEvent.change(screen.getByText('Amount').parentElement?.querySelector('input') as HTMLInputElement, { target: { value: '100000' } });
+    fireEvent.click(screen.getByText('Run preview'));
+    expect(await screen.findByText('No matching stored policy; fallback applied')).toBeInTheDocument();
   });
 
   it('shows activate or deactivate confirmation before mutating', async () => {
