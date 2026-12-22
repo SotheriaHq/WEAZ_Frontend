@@ -111,6 +111,7 @@ export default function MyReviewsPage() {
           <p className="mt-2 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
             Manage reviews tied to completed orders. Edit controls disappear when the original 24-hour window closes; delete remains available anytime.
           </p>
+          <a href="/profile?tab=orders" className="mt-2 inline-block text-sm font-semibold text-primary underline">Find a completed order to review</a>
         </div>
         <div className="w-full md:w-64">
           <UniversalSelect

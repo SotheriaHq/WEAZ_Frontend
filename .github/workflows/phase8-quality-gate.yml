@@ -48,6 +48,9 @@ jobs:
       - name: Compact notification preview
         run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx
 
+      - name: Scoped completed-order review entry
+        run: npx vitest run src/components/reviews/OrderReviewActions.test.tsx
+
       - name: Lint
         run: npm run lint
 
