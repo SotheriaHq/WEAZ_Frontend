@@ -38,8 +38,9 @@ async function cfFetch(path, init = {}) {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body.success === false) {
-    const detail = JSON.stringify(body.errors || body || {}, null, 2);
-    throw new Error(`Cloudflare API ${response.status} ${path}: ${detail}`);
+    const codes = Array.isArray(body.errors) ? body.errors.map(error => error?.code).filter(Number.isInteger) : [];
+    const operation = path.includes('/deployments') ? 'Pages deployment list' : path.endsWith('/purge_cache') ? 'cache purge' : 'token verification';
+    throw new Error(`Cloudflare API ${response.status} ${operation}${codes.length ? ` (codes: ${codes.join(', ')})` : ''}`);
   }
   return body;
 }

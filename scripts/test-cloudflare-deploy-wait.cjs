@@ -28,6 +28,7 @@ function fixture(stages, env = {}) {
         pagesRequested.push(page);
         if (page === 1) polls += 1;
         const current = stages[Math.min(polls - 1, stages.length - 1)];
+        if (current.error) return { ok: false, status: 500, json: async () => ({ success: false, errors: [{code: 1234, message: 'private fixture text'}], env_vars: { SECRET:'private fixture text'} }) };
         if (current.pages) {
           events.push('page:' + page);
           return { ok: true, json: async () => ({ result: current.pages[page - 1] || [], result_info: { total_pages: current.pages.length } }) };
@@ -96,5 +97,11 @@ for (const missing of [{CF_WAIT_COMMIT_SHA:sha.slice(0,8)}, {CF_WAIT_BRANCH:''},
   const f=fixture([deployment('deploy','success')],missing);
   await assert.rejects(f.main(), /exit:1/);
   assert.equal(f.polls(),0);
+  assert(!f.events.includes('purge'));
+});
+
+test('provider errors never dump response payload or secret-like fields and cannot purge', async()=>{
+  const f=fixture([{error:true}]);
+  await assert.rejects(f.main(), error => error.message.includes('Cloudflare API 500 Pages deployment list') && error.message.includes('1234') && !error.message.includes('private fixture text'));
   assert(!f.events.includes('purge'));
 });
