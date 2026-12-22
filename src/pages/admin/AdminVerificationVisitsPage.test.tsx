@@ -24,16 +24,17 @@ vi.mock('@/api/PhysicalVerificationApi', () => ({
   physicalVerificationApi: api,
   getVisitEvidenceProgress: () => ({ count: 0, required: 3, canDecide: false }),
 }));
-vi.mock('@/components/forms/UniversalSelect', () => ({ default: ({ label, value, onChange, options }: {
-  label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[];
-}) => <select aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
-  {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-</select> }));
 const files = (...names: string[]) => names.map(name => new File(['synthetic'], name + '.png', { type: 'image/png' }));
 const select = (...names: string[]) => fireEvent.change(screen.getByLabelText('Add evidence files'), { target: { files: files(...names) } });
 const openDraft = (name: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }));
 const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close evidence viewer' }));
-const category = (value: string) => fireEvent.change(screen.getByLabelText('Evidence category'), { target: { value } });
+const category = (value: string) => {
+  fireEvent.click(screen.getByRole('button', { name: 'Evidence category' }));
+  const listbox = screen.getByRole('listbox', { name: 'Evidence category' });
+  expect(screen.getByRole('dialog')).toContainElement(listbox);
+  const label = value[0] + value.slice(1).toLowerCase();
+  fireEvent.click(screen.getByRole('option', { name: label }));
+};
 
 it('sets categories independently and retries an attach using the existing upload', async () => {
   api.uploadProofFile.mockReset().mockResolvedValue({ s3Key: 'visit-proof-key' });
@@ -44,7 +45,7 @@ it('sets categories independently and retries an attach using the existing uploa
   category('WORKSPACE');
   close();
   openDraft('packing');
-  expect(screen.getByLabelText('Evidence category')).toHaveValue('');
+  expect(screen.getByLabelText('Evidence category')).toHaveTextContent('Choose category');
   category('PACKAGING');
   fireEvent.click(screen.getByRole('button', { name: 'Upload evidence' }));
   expect(await screen.findByRole('button', { name: 'Retry upload' })).toBeEnabled();
@@ -54,7 +55,7 @@ it('sets categories independently and retries an attach using the existing uploa
   expect(api.addProof).toHaveBeenLastCalledWith(fixture.id, expect.objectContaining({ kind: 'PACKAGING', fileKey: 'visit-proof-key' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   openDraft('workstation');
-  expect(screen.getByLabelText('Evidence category')).toHaveValue('WORKSPACE');
+  expect(screen.getByLabelText('Evidence category')).toHaveTextContent('Workspace');
 });
 
 it('keeps the prior draft on invalid or cancelled replacement and resets a deleted slot', () => {
@@ -70,7 +71,7 @@ it('keeps the prior draft on invalid or cancelled replacement and resets a delet
   expect(screen.getByRole('dialog')).toHaveTextContent('correct.png');
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
   fireEvent.change(screen.getByLabelText('Add file to evidence slot 1'), { target: { files: files('new') } });
-  expect(screen.getByLabelText('Evidence category')).toHaveValue('');
+  expect(screen.getByLabelText('Evidence category')).toHaveTextContent('Choose category');
   expect(screen.getByRole('button', { name: 'Upload evidence' })).toBeDisabled();
   expect(screen.getByText(/Saved evidence: 0 of 3/)).toBeInTheDocument();
 });
@@ -120,6 +121,20 @@ it('waits for all categories before uploading from the footer', async () => {
   expect(api.addProof.mock.calls.map(([, input]) => input.kind)).toEqual(['WORKSPACE', 'PACKAGING']);
 });
 
+it('supports all six evidence categories through the actual select without escaping the viewer', () => {
+  render(<MemoryRouter><Page /></MemoryRouter>);
+  select('slot');
+  for (const kind of ['WORKSPACE', 'PACKAGING', 'BRANDING', 'SIGNAGE', 'EQUIPMENT', 'OTHER']) {
+    category(kind);
+    expect(screen.getByRole('button', { name: 'Evidence category' })).toHaveTextContent(kind[0] + kind.slice(1).toLowerCase());
+    expect(screen.getByRole('button', { name: 'Upload evidence' })).toBeEnabled();
+  }
+  close();
+  fireEvent.click(screen.getByRole('button', { name: 'Reset drafts' }));
+  select('fresh');
+  expect(screen.getByRole('button', { name: 'Evidence category' })).toHaveTextContent('Choose category');
+  expect(screen.getByRole('button', { name: 'Upload evidence' })).toBeDisabled();
+});
 
 it('opens the requested authorized appointment even when the queue is empty', () => {
   reads.queue = { data: [] };

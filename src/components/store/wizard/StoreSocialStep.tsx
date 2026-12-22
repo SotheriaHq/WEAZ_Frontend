@@ -11,7 +11,7 @@ import {
 import { toast } from 'sonner';
 import type { StoreWizardData } from '@/types/storeWizard';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
-import { sanitizeSingleSocialLink } from '@/utils/storeSetup';
+import { normalizeStoreWebsite, sanitizeSingleSocialLink, STORE_WEBSITE_MAX_LENGTH, validateStoreSocialHandle } from '@/utils/storeSetup';
 
 const SOCIAL_FIELD_IDS = ['instagram', 'tiktok', 'twitter'] as const;
 
@@ -63,27 +63,6 @@ const SOCIAL_PLATFORMS = [
   },
 ];
 
-const validateUsername = (platform: string, value: string): boolean => {
-  if (!value) return true;
-  const cleanValue = value.startsWith('@') ? value.slice(1) : value;
-  const patterns: Record<string, RegExp> = {
-    instagram: /^[a-zA-Z0-9._]{1,30}$/,
-    tiktok: /^[a-zA-Z0-9._]{1,24}$/,
-    twitter: /^[a-zA-Z0-9_]{1,15}$/,
-  };
-  return patterns[platform]?.test(cleanValue) ?? true;
-};
-
-const validateWebsite = (url: string): boolean => {
-  if (!url) return true;
-  try {
-    new URL(url);
-    return url.startsWith('http://') || url.startsWith('https://');
-  } catch {
-    return false;
-  }
-};
-
 const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
   data,
   onChange,
@@ -102,7 +81,11 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
     () => SOCIAL_PLATFORMS.find((platform) => Boolean(data[platform.id as keyof StoreWizardData])),
     [data],
   );
-  const hasSocialConnected = Boolean(connectedSocialPlatform || data.website);
+  const normalizedWebsite = normalizeStoreWebsite(data.website);
+  const websiteIsValid = normalizedWebsite !== null;
+  const websiteAdded = Boolean(normalizedWebsite);
+  const handlesValid = SOCIAL_FIELD_IDS.every((field) => validateStoreSocialHandle(field, data[field]));
+  const hasSocialConnected = Boolean(websiteAdded || (connectedSocialPlatform && handlesValid));
   const hasVerifiedHandle = Object.values(verificationStatus).some((state) => state.status === 'valid');
 
   useEffect(() => {
@@ -164,7 +147,7 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
         return;
       }
 
-      if (!validateUsername(platform, cleanValue)) {
+      if (!validateStoreSocialHandle(platform, cleanValue)) {
         setVerificationStatus((prev) => ({
           ...prev,
           [platform]: { status: 'error', message: 'Handle format looks off.' },
@@ -218,30 +201,25 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
     [data, onChange]
   );
 
-  const websiteIsValid = validateWebsite(data.website);
   const isCheckingAny = Object.values(verificationStatus).some((state) => state.status === 'checking');
-  const canContinue = !isSaving && !isCheckingAny;
+  const canContinue = !isSaving && !isCheckingAny && websiteIsValid && handlesValid;
 
   const handleContinue = useCallback(() => {
-    const updates: Partial<StoreWizardData> = {};
-
-    for (const platform of SOCIAL_PLATFORMS) {
-      const value = data[platform.id as keyof StoreWizardData] as string;
-      if (value && !validateUsername(platform.id, value)) {
-        updates[platform.id as keyof StoreWizardData] = '' as never;
-      }
-    }
-
-    if (data.website && !websiteIsValid) {
-      updates.website = '';
-    }
-
-    if (Object.keys(updates).length > 0) {
-      onChange(updates);
-    }
-
+    if (!canContinue || normalizedWebsite === null) return;
+    if (normalizedWebsite !== data.website) onChange({ website: normalizedWebsite });
     onContinue();
-  }, [data, onChange, onContinue, websiteIsValid]);
+  }, [canContinue, normalizedWebsite, data.website, onChange, onContinue]);
+
+  const handleSkip = useCallback(() => {
+    if (isSaving || isCheckingAny) return;
+    const updates: Partial<StoreWizardData> = {};
+    if (normalizedWebsite !== data.website) updates.website = normalizedWebsite ?? '';
+    for (const field of SOCIAL_FIELD_IDS) {
+      if (!validateStoreSocialHandle(field, data[field])) updates[field] = '';
+    }
+    if (Object.keys(updates).length) onChange(updates);
+    onSkip();
+  }, [data, normalizedWebsite, isSaving, isCheckingAny, onChange, onSkip]);
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)]">
@@ -263,7 +241,7 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                   const value = data[platform.id as keyof StoreWizardData] as string;
                   const status = verificationStatus[platform.id] || { status: 'idle' };
                   const isConnected = Boolean(value);
-                  const isValid = validateUsername(platform.id, value);
+                  const isValid = validateStoreSocialHandle(platform.id, value);
                   const isChecking = status.status === 'checking';
                   const isVerified = status.status === 'valid';
                   const isBlocked =
@@ -287,7 +265,7 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                           <div className="flex flex-col">
                             <span className="text-[color:var(--text-primary)] dark:text-white font-medium flex items-center gap-2">
                               {platform.name}
-                              {isConnected && (
+                              {isConnected && isValid && (
                                 <span
                                   className={`text-[10px] px-1.5 py-0.5 rounded border ${
                                     isVerified
@@ -318,6 +296,8 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                               type="text"
                               value={value || ''}
                               disabled={isBlocked}
+                              aria-label={`${platform.name} handle`}
+                              aria-invalid={!isValid}
                               onChange={(e) =>
                                 handleSocialChange(platform.id, e.target.value)
                               }
@@ -331,7 +311,7 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                           </div>
                           {isConnected ? (
                             <div className="flex items-center gap-2">
-                              <div
+                              {isValid && <div
                                 className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${
                                   isVerified
                                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
@@ -339,7 +319,7 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                                 }`}
                               >
                                 <Check className="w-4 h-4" />
-                              </div>
+                              </div>}
                               <button
                                 onClick={() => handleSocialChange(platform.id, '')}
                                 className="text-xs text-[color:var(--text-secondary)] hover:text-red-500 transition-colors underline"
@@ -384,7 +364,7 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                       <div className="flex flex-col">
                         <span className="text-[color:var(--text-primary)] dark:text-white font-medium flex items-center gap-2">
                           Website
-                          {data.website && (
+                          {websiteAdded && (
                             <span className="text-[10px] bg-green-500/20 text-green-600 dark:text-green-400 px-1.5 py-0.5 rounded border border-green-500/20">
                               Added
                             </span>
@@ -400,17 +380,23 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                     <div className="flex-1 flex gap-2">
                       <input
                         type="url"
+                        aria-label="Website"
+                        aria-invalid={!websiteIsValid}
+                        aria-describedby={!websiteIsValid ? "store-website-error" : undefined}
+                        maxLength={STORE_WEBSITE_MAX_LENGTH}
                         value={data.website || ''}
                         onChange={(e) => onChange({ website: e.target.value })}
                         placeholder="https://yourstore.com"
                         className={`w-full bg-[color:var(--surface-secondary)] dark:bg-black/30 border ${
-                          data.website && !websiteIsValid
+                          !websiteIsValid
                             ? 'border-red-500'
                             : 'border-[color:var(--field-border)] dark:border-white/10'
                         } rounded-lg py-2 px-4 text-sm text-[color:var(--text-primary)] dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus:outline-none focus:border-purple-500 transition-all`}
                       />
                       {data.website ? (
                         <button
+                          type="button"
+                          aria-label="Remove website"
                           onClick={() => onChange({ website: '' })}
                           className="p-2 rounded-lg text-[color:var(--text-secondary)] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
                         >
@@ -423,8 +409,8 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                       )}
                     </div>
                   </div>
-                  {data.website && !websiteIsValid && (
-                    <p className="text-xs text-red-500 mt-2">Enter a valid URL that starts with http:// or https://</p>
+                  {!websiteIsValid && (
+                    <p id="store-website-error" role="alert" className="text-xs text-red-500 mt-2">Enter a valid HTTPS website, such as https://yourstore.com, remove it, or Skip.</p>
                   )}
                 </div>
               </div>
@@ -501,14 +487,14 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
 
                   <div
                     className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl text-center gap-1.5 sm:gap-2 transition-all ${
-                      data.website
+                      websiteAdded
                         ? 'bg-blue-500/5 border border-blue-500/20'
                         : 'bg-[color:var(--surface-muted)]/50 dark:bg-white/[0.02] border border-[color:var(--border-default)]/50 dark:border-white/5 opacity-60'
                     }`}
                   >
                     <div
                       className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 ${
-                        data.website
+                        websiteAdded
                           ? 'bg-blue-500/20 text-blue-600 dark:text-blue-400'
                           : 'bg-gray-200 dark:bg-gray-800 text-[color:var(--text-muted)] dark:text-gray-500'
                       }`}
@@ -516,7 +502,7 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
                       <Globe className="w-4 h-4" />
                     </div>
                     <span className="text-[11px] leading-tight sm:text-xs font-medium text-[color:var(--text-secondary)] dark:text-gray-400">
-                      Website Added
+                      {websiteAdded ? 'Website Added' : 'Website not added'}
                     </span>
                   </div>
                 </div>
@@ -526,8 +512,8 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({
             <div className="flex flex-row items-center justify-between gap-2 border-t border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-black/20 sm:gap-4 sm:p-6">
               <button
                 type="button"
-                onClick={onSkip}
-                disabled={isSaving}
+                onClick={handleSkip}
+                disabled={isSaving || isCheckingAny}
                 className="shrink-0 px-2 py-2 text-xs font-medium text-[color:var(--text-secondary)] transition-colors hover:text-gray-900 disabled:opacity-50 dark:hover:text-white sm:px-4 sm:text-sm"
               >
                 Skip

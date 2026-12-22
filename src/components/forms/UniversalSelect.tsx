@@ -79,6 +79,8 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const [insideModal, setInsideModal] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -107,7 +109,12 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
     const trigger = containerRef.current;
     if (!trigger) return;
 
-    const rect = trigger.getBoundingClientRect();
+    const nativeDialog = trigger.closest<HTMLDialogElement>("dialog[open]");
+    const modal = Boolean(nativeDialog || trigger.closest('[role="dialog"][aria-modal="true"]'));
+    setPortalTarget(nativeDialog ?? document.body);
+    setInsideModal(modal);
+
+    const rect = (triggerRef.current ?? trigger).getBoundingClientRect();
     const triggerWidth = rect.width || trigger.offsetWidth || 220;
     const triggerHeight = rect.height || trigger.offsetHeight || 44;
     const triggerBottom = rect.bottom || rect.top + triggerHeight;
@@ -169,7 +176,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
       minWidth: triggerWidth,
       maxHeight,
       zIndex:
-        menuLayer === 'modal'
+        (menuLayer === 'modal' || modal)
           ? 'calc(var(--z-modal) + 1)'
           : 'var(--z-dropdown)',
     });
@@ -227,8 +234,10 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
     if (!isOpen) return undefined;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
         setIsOpen(false);
+        triggerRef.current?.focus();
       }
     };
 
@@ -240,6 +249,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
     if (disabled || optionDisabled) return;
     onChange(optionValue);
     setIsOpen(false);
+    triggerRef.current?.focus();
   };
 
   useEffect(() => {
@@ -255,7 +265,19 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
   }, [isOpen, menuStyle]);
 
   const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled || isOpen) return;
+    if (disabled) return;
+    if (isOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOpen(false);
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const nodes = enabledOptionNodes(menuRef.current);
+        (event.key === 'ArrowDown' ? nodes[0] : nodes[nodes.length - 1])?.focus();
+      }
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') keyboardOpenRef.current = true;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -285,20 +307,25 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
       const optionValue = nodes[current].dataset.value;
       if (optionValue !== undefined) handleSelect(optionValue);
       triggerRef.current?.focus();
-    } else if (event.key === 'Escape' || event.key === 'Tab') {
-      if (event.key === 'Escape') event.preventDefault();
-      setIsOpen(false);
-      triggerRef.current?.focus();
     }
   };
 
   const dropdown =
-    isOpen && menuStyle && typeof document !== 'undefined'
+    isOpen && menuStyle && portalTarget
       ? createPortal(
           <div
             ref={menuRef}
             style={menuStyle}
-            className={`${menuLayer === 'modal' ? 'z-layer-modal' : 'z-layer-dropdown'} overflow-hidden rounded-2xl border border-[color:var(--border-default)] glass-menu p-1.5 shadow-2xl animate-slideDown focus-within:border-[color:var(--border-strong)] focus:outline-none`}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' && event.key !== 'Tab') return;
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+              setIsOpen(false);
+              triggerRef.current?.focus();
+            }}
+            className={`${menuLayer === 'modal' || insideModal ? 'z-layer-modal' : 'z-layer-dropdown'} overflow-hidden rounded-2xl border border-[color:var(--border-default)] glass-menu p-1.5 shadow-2xl animate-slideDown focus-within:border-[color:var(--border-strong)] focus:outline-none`}
           >
             {isSearchable && (
               <div className="sticky top-0 z-10 rounded-xl bg-[color:var(--surface-primary)] px-2 py-2 backdrop-blur-xl">
@@ -410,7 +437,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
               )}
             </div>
           </div>,
-          document.body,
+          portalTarget,
         )
       : null;
 

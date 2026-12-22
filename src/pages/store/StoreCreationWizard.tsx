@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { showNotice } from '@/components/ui/NoticeModal';
 import { useSelector } from 'react-redux';
@@ -27,11 +27,14 @@ import {
 } from '@/api/LegalApi';
 
 import type { StoreWizardData } from '@/types/storeWizard';
+import { normalizeBrandSpecializations, restoreBrandSpecializations } from '@/data/brandTags';
 import {
   clearStoreProgressLocally,
   markStoreOpenPending,
   readStoreProgressLocally,
   sanitizeSingleSocialLink,
+  normalizeStoreWebsite,
+  validateStoreSocialHandle,
   saveStoreProgressLocally,
 } from '@/utils/storeSetup';
 import { primeStoreSetupStatusCache } from '@/hooks/useStoreSetupStatus';
@@ -119,8 +122,6 @@ const MAX_STORE_DESCRIPTION_LEN = 500;
 const MAX_STORE_TAGLINE_LEN = 100;
 const MAX_STORE_CONTACT_EMAIL_LEN = 254;
 const MAX_STORE_SOCIAL_HANDLE_LEN = 60;
-const MAX_STORE_WEBSITE_LEN = 200;
-const MAX_STORE_CATEGORIES = 4;
 const STORE_SETUP_WIZARD_VERSION = 2;
 
 const sanitizeWizardData = (data: StoreWizardData): StoreWizardData => {
@@ -129,13 +130,7 @@ const sanitizeWizardData = (data: StoreWizardData): StoreWizardData => {
     return value.slice(0, maxLen);
   };
 
-  const safeStringArray = (value: unknown): string[] => {
-    if (!Array.isArray(value)) return [];
-    return value.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
-  };
-
-  const safeCategories = safeStringArray(data.categories).slice(0, MAX_STORE_CATEGORIES);
-  const safeTags = safeStringArray(data.tags);
+  const safeCategories = normalizeBrandSpecializations(data.categories);
 
   return {
     ...data,
@@ -145,9 +140,9 @@ const sanitizeWizardData = (data: StoreWizardData): StoreWizardData => {
     instagram: safeString(data.instagram, MAX_STORE_SOCIAL_HANDLE_LEN),
     twitter: safeString(data.twitter, MAX_STORE_SOCIAL_HANDLE_LEN),
     tiktok: safeString(data.tiktok, MAX_STORE_SOCIAL_HANDLE_LEN),
-    website: safeString(data.website, MAX_STORE_WEBSITE_LEN),
+    website: typeof data.website === 'string' ? data.website : '',
     categories: safeCategories,
-    tags: safeTags.length ? safeTags : safeCategories,
+    tags: safeCategories,
   };
 };
 
@@ -174,6 +169,7 @@ const restoreWizardStep = (localDraft: Record<string, unknown> | null): WizardSt
 
 const StoreCreationWizard: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useSelector((state: RootState) => state.user.profile);
   const activeBrandId = getActiveBrandId(user);
   
@@ -211,14 +207,15 @@ const StoreCreationWizard: React.FC = () => {
   }, [wizardData, currentStep, isLoadingDraft, saveToLocalStorage]);
 
   const buildSavePayload = useCallback(() => {
-    const resolvedTags = wizardData.categories?.length ? wizardData.categories : wizardData.tags;
+    const resolvedTags = normalizeBrandSpecializations(wizardData.categories);
+    const website = normalizeStoreWebsite(wizardData.website);
     const payload: StoreProfileUpdateData = {
       tagline: wizardData.tagline,
       description: wizardData.description,
-      socialInstagram: wizardData.instagram,
-      socialTiktok: wizardData.tiktok,
-      socialTwitter: wizardData.twitter,
-      socialWebsite: wizardData.website,
+      ...(validateStoreSocialHandle('instagram', wizardData.instagram) ? { socialInstagram: wizardData.instagram } : {}),
+      ...(validateStoreSocialHandle('tiktok', wizardData.tiktok) ? { socialTiktok: wizardData.tiktok } : {}),
+      ...(validateStoreSocialHandle('twitter', wizardData.twitter) ? { socialTwitter: wizardData.twitter } : {}),
+      ...(website !== null ? { socialWebsite: website } : {}),
       contactEmail: wizardData.contactEmail,
       tags: resolvedTags,
     };
@@ -317,6 +314,7 @@ const StoreCreationWizard: React.FC = () => {
         delete localDraftForMerge.tags;
       }
 
+      let serverEssentialsComplete = false;
       let nextData: StoreWizardData = localDraftForMerge
         ? { ...initialData, ...(localDraftForMerge as Partial<StoreWizardData>) }
         : initialData;
@@ -328,6 +326,7 @@ const StoreCreationWizard: React.FC = () => {
         }
 
         if (response?.profile) {
+          serverEssentialsComplete = Boolean(response.profile.description && response.profile.tags?.length);
           nextData = {
             ...nextData, // Keep local draft data for policies, products, collections
             name: response.profile.name || nextData.name,
@@ -338,7 +337,9 @@ const StoreCreationWizard: React.FC = () => {
             instagram: response.profile.socialInstagram || nextData.instagram,
             twitter: response.profile.socialTwitter || nextData.twitter,
             tiktok: response.profile.socialTiktok || nextData.tiktok,
-            website: response.profile.socialWebsite || nextData.website,
+            website: typeof localDraftForMerge?.website === 'string'
+              ? localDraftForMerge.website
+              : (response.profile.socialWebsite || nextData.website),
             responseTimeSla: response.profile.responseTimeSla || nextData.responseTimeSla,
           };
         }
@@ -350,6 +351,7 @@ const StoreCreationWizard: React.FC = () => {
       try {
         const prefill = await getStoreWizardPrefill();
         if (!isCancelled && prefill) {
+          serverEssentialsComplete = Boolean(prefill.flags?.essentialsComplete);
           nextData = {
             ...nextData,
             name: prefill.brand.storeName || nextData.name,
@@ -358,9 +360,11 @@ const StoreCreationWizard: React.FC = () => {
             description: nextData.description || prefill.brand.description || '',
             instagram: nextData.instagram || prefill.brand.instagram || '',
             twitter: nextData.twitter || prefill.brand.twitter || '',
-            website: nextData.website || prefill.brand.website || '',
+            website: typeof localDraftForMerge?.website === 'string'
+              ? localDraftForMerge.website
+              : (nextData.website || prefill.brand.website || ''),
             tagline: nextData.tagline || prefill.brand.tagline || '',
-            tags: nextData.tags?.length ? nextData.tags : [],
+            tags: nextData.tags?.length ? nextData.tags : (prefill.brand.tags ?? []),
             responseTimeSla: nextData.responseTimeSla || prefill.brand.responseTimeSla || '24h',
           };
         }
@@ -438,8 +442,14 @@ const StoreCreationWizard: React.FC = () => {
       }
 
       if (!isCancelled) {
+        const restoredCategories = restoreBrandSpecializations(
+          localDraftForMerge?.categories,
+          localDraftForMerge?.tags ?? (serverEssentialsComplete ? nextData.tags : undefined),
+          serverEssentialsComplete ? nextData.tags : [],
+        );
         const sanitized = sanitizeWizardData({
           ...nextData,
+          categories: restoredCategories,
           ...sanitizeSingleSocialLink(nextData),
           shippingRegions: sanitizeShippingRegions(nextData.shippingRegions),
           returnWindow: sanitizeReturnWindow(nextData.returnWindow),
@@ -501,7 +511,7 @@ const StoreCreationWizard: React.FC = () => {
     setWizardData(prev => ({ ...prev, ...updates }));
   }, []);
 
-  const { wizardRootRef, queueStepScrollReset } = useSetupStepScrollReset(currentStep);
+  const { wizardRootRef, queueStepScrollReset } = useSetupStepScrollReset(currentStep, Boolean(location.state?.fromEssentials));
 
   const goToStep = useCallback((step: WizardStep) => {
     if (step === currentStep) return;
