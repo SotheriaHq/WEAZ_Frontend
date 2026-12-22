@@ -206,7 +206,11 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
     </section>
   );
 }
-export function AdminBrandQueueControls({ brandId }: { brandId: string }) {
+export function AdminBrandQueueControls({ brandId, storefrontOpen, accountRestricted }: {
+  brandId: string;
+  storefrontOpen?: boolean;
+  accountRestricted?: boolean;
+}) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ['admin-custom-order-queue-brand', brandId],
@@ -312,7 +316,7 @@ export function AdminBrandQueueControls({ brandId }: { brandId: string }) {
   return (
     <section className="queue-section">
       {ConfirmDialog}
-      {summary ? <QueueBrandCountsPresentation summary={summary} /> : query.isFetching || query.isPending ? (
+      {summary ? <QueueBrandCountsPresentation summary={summary} storefrontOpen={storefrontOpen} accountRestricted={accountRestricted} /> : query.isFetching || query.isPending ? (
         <p role="status" className="text-sm">Loading current queue capacity…</p>
       ) : null}
       {summary && !summary.intakeAllowed && !summary.intakeBlocked ? (

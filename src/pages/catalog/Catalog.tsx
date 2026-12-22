@@ -234,7 +234,6 @@ const ProfilePage: React.FC = () => {
   } = useBrandProfile();
   
   const [drafts, setDrafts] = useState<CollectionDto[]>([]);
-  const [draftsError, setDraftsError] = useState<string | null>(null);
   const [draftsInitialized, setDraftsInitialized] = useState(false);
   const [isBrandQrOpen, setIsBrandQrOpen] = useState(false);
   const [publishingStates, setPublishingStates] = useState<Record<string, { status: 'publishing' | 'failed' | 'settling'; startedAt: number; attempts: number; progress?: number; message?: string; previewUrl?: string; taskId?: string; designId?: string; title?: string; visibility?: 'PUBLIC' | 'PRIVATE'; kind?: PublishTaskKind; reviewStatus?: string | null }>>({});
@@ -335,7 +334,6 @@ const ProfilePage: React.FC = () => {
   const [recentlyDeletedDesign, setRecentlyDeletedDesign] = useState<{ isDraft: boolean } | null>(null);
   const [locallyRemovedCollectionIds, setLocallyRemovedCollectionIds] = useState<Set<string>>(new Set());
   const [deletedDesigns, setDeletedDesigns] = useState<CollectionDto[]>([]);
-  const [deletedDesignsError, setDeletedDesignsError] = useState<string | null>(null);
   const [deletedDesignsInitialized, setDeletedDesignsInitialized] = useState(false);
 
   if (isOwner && myDraftsQuery.data) {
@@ -351,9 +349,6 @@ const ProfilePage: React.FC = () => {
     if (!draftsInitialized) {
       setDraftsInitialized(true);
     }
-    if (draftsError) {
-      setDraftsError(null);
-    }
   }
 
   if (isOwner && deletedDesignsQuery.data) {
@@ -366,18 +361,14 @@ const ProfilePage: React.FC = () => {
     if (!deletedDesignsInitialized) {
       setDeletedDesignsInitialized(true);
     }
-    if (deletedDesignsError) {
-      setDeletedDesignsError(null);
-    }
   }
 
-  if (isOwner && myDraftsQuery.error && !draftsInitialized) {
-    setDraftsError('Unable to connect to server. Please check your connection.');
-  }
-
-  if (isOwner && deletedDesignsQuery.error && !deletedDesignsInitialized) {
-    setDeletedDesignsError('Unable to load deleted designs.');
-  }
+  const draftsError = isOwner && myDraftsQuery.error && !myDraftsQuery.data && !draftsInitialized
+    ? 'Unable to connect to server. Please check your connection.'
+    : null;
+  const deletedDesignsError = isOwner && deletedDesignsQuery.error && !deletedDesignsQuery.data && !deletedDesignsInitialized
+    ? 'Unable to load deleted designs.'
+    : null;
 
   const [storeStatus, setStoreStatus] = useState<StoreStatusResponse | null>(null);
   const [storeStatusLoading, setStoreStatusLoading] = useState(false);

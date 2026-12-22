@@ -372,8 +372,8 @@ const AccountManageModal: React.FC<Props> = ({
   const isBrandAccount = detail?.type === 'BRAND' || Boolean(seedBrand);
   const brandId = seedBrandId ?? detail?.brand?.id ?? null;
   const brandName = seedBrand?.name ?? detail?.brand?.name ?? null;
-  const isStoreOpen =
-    overview?.brand.isStoreOpen ?? seedBrand?.isStoreOpen ?? detail?.brand?.isStoreOpen ?? false;
+  const overviewStoreOpen = overview?.brand.isStoreOpen ?? seedBrand?.isStoreOpen ?? detail?.brand?.isStoreOpen;
+  const isStoreOpen = overviewStoreOpen ?? false;
 
   const isSeededUser = email ? SEEDED_USER_EMAILS.has(email.toLowerCase()) : false;
   const isDeleted = status === 'DEACTIVATED';
@@ -791,7 +791,7 @@ const AccountManageModal: React.FC<Props> = ({
             </div>
           </div>
 
-          {isBrandAccount && brandId ? <AdminBrandQueueControls brandId={brandId} /> : null}
+          {isBrandAccount && brandId ? <AdminBrandQueueControls brandId={brandId} storefrontOpen={overviewStoreOpen} accountRestricted={['SUSPENDED', 'BANNED', 'DEACTIVATED'].includes(status)} /> : null}
           {/* Brand storefront controls. Rendered for every brand account —
               "View store" opens a public page and needs no extra grant; the
               override/suspend/verify buttons keep their own permission gates. */}
@@ -1009,13 +1009,15 @@ const AccountManageModal: React.FC<Props> = ({
                 emoji="⚖️"
                 title="Disputes"
                 badge={
-                  overview
-                    ? `${overview.disputes.filter((d) => d.isOpen).length} open / ${overview.disputes.length}`
-                    : undefined
+                  overview?.disputeCounts
+                    ? `${overview.disputeCounts.open} open / ${overview.disputeCounts.total}`
+                    : overview?.disputes.length
+                      ? `${overview.disputes.filter((d) => d.isOpen).length} open in recent cases`
+                      : undefined
                 }
                 loading={overviewLoading && !overview}
                 isEmpty={!overview?.disputes.length}
-                empty="No disputes raised against this brand's orders."
+                empty={overview?.disputeCounts ? "No disputes raised against this brand's orders." : 'Complete dispute totals are unavailable.'}
                 maxHeightClass="max-h-40"
               >
                 <ul className="space-y-2">
@@ -1029,7 +1031,7 @@ const AccountManageModal: React.FC<Props> = ({
                         ? `/admin/orders/${dispute.targetId}`
                         : null;
                     return (
-                      <li key={dispute.id} className="flex items-baseline justify-between gap-3 text-xs">
+                      <li key={`${dispute.source ?? dispute.targetType}:${dispute.id}`} className="flex items-baseline justify-between gap-3 text-xs">
                         <div className="min-w-0">
                           <p className="break-words font-semibold text-gray-800 dark:text-gray-100">
                             <span className={dispute.isOpen ? 'text-rose-600 dark:text-rose-300' : 'text-emerald-600 dark:text-emerald-300'}>

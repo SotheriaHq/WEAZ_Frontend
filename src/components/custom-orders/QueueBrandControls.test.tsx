@@ -18,12 +18,12 @@ const active = {
   brandId: 'brand-1', intakeAllowed: true, intakeBlocked: false,
   capacity: { tierKey: 'THREAD', active: 1 }, counts: { ACTIVE: 1 },
 };
-function open() {
+function open(storefrontOpen?: boolean, accountRestricted?: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['custom-order-queue-brand', 'brand-1'], { ...active, intakeAllowed: false });
   client.setQueryData(['admin-custom-order-queue-brand', 'brand-1'], { ...active, intakeAllowed: false });
   mock.tiers.mockResolvedValue([]);
-  return render(<QueryClientProvider client={client}><MemoryRouter><AdminBrandQueueControls brandId="brand-1" /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MemoryRouter><AdminBrandQueueControls brandId="brand-1" storefrontOpen={storefrontOpen} accountRestricted={accountRestricted} /></MemoryRouter></QueryClientProvider>);
 }
 
 it('does not paint stale suspended data after reopening the same brand', async () => {
@@ -41,4 +41,19 @@ it('separates a real manual pause from an account restriction', async () => {
   open();
   await screen.findByText('Manually paused');
   expect(screen.getByRole('button', { name: 'Resume custom-order intake' })).toBeInTheDocument();
+});
+
+it('does not say accepting new orders when a newer account status restricts a stale queue snapshot', async () => {
+  mock.brand.mockResolvedValue(active);
+  open(false, true);
+  await screen.findByText('Unavailable: account restricted');
+  expect(screen.queryByText('Accepting new orders')).not.toBeInTheDocument();
+});
+
+it('distinguishes a closed storefront from the separately enabled custom queue', async () => {
+  mock.brand.mockResolvedValue(active);
+  open(false, false);
+  await screen.findByText('Storefront closed · custom intake enabled');
+  expect(screen.queryByText('Accepting new orders')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pause custom-order intake' })).toBeInTheDocument();
 });
