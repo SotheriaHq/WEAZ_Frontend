@@ -655,11 +655,11 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
               {showStacked ? (
                 <>
                   {baseBand && (
-                    <div className="text-[10px] text-white/70 line-through" aria-label="Original price">{baseBand}</div>
+                    <div className="w-fit text-[10px] aru-price-on-media aru-price-former" aria-label="Original price">{baseBand}</div>
                   )}
                   <div className="flex items-center justify-between">
                     {saleBand && (
-                      <div className="text-xs font-bold text-emerald-300" aria-label="Sale price">{saleBand}</div>
+                      <div className="w-fit text-xs font-bold aru-price-on-media" aria-label="Sale price">{saleBand}</div>
                     )}
                     {saleBand && (
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-600/40 border border-emerald-400/60 text-white" aria-label="Sale badge">Sale</span>
@@ -668,7 +668,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
                 </>
               ) : (
                 <div
-                  className={`text-xs font-semibold ${saleBand ? 'text-emerald-300' : 'text-white'}`}
+                  className="w-fit text-xs font-bold aru-price-on-media"
                   aria-label="Price band"
                 >
                   {singleBand}

@@ -1,3 +1,4 @@
+import { MoneyField } from '@/components/ui/MoneyInput';
 import React, {
   useState,
   useEffect,
@@ -382,7 +383,7 @@ const formatCurrency = (amount: number, currency = "NGN", fractionDigits = 0): s
       style: "currency",
       currency,
       minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
+      maximumFractionDigits: Math.max(2, fractionDigits),
     }).format(amount);
   } catch {
     return `${currency} ${amount.toLocaleString()}`;
@@ -3862,14 +3863,13 @@ const EditProduct: React.FC = () => {
 
                   {!collapsedSections.pricing && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 items-start">
-                      <Input
+                      <MoneyField
                         label="Price"
                         required
                         error={fieldError("price")}
-                        type="number"
                         value={form.price || ""}
-                        onChange={(e) =>
-                          updateForm("price", Number(e.target.value))
+                        numeric onValueChange={(raw) =>
+                          updateForm("price", Number(raw))
                         }
                         onBlur={() => markPublishFieldTouched("price")}
                         placeholder="0"
@@ -3882,12 +3882,11 @@ const EditProduct: React.FC = () => {
                         inputSize="sm"
                         className="[&_label]:text-xs [&_label]:mb-1"
                       />
-                      <Input
+                      <MoneyField
                         label="Sale Price"
-                        type="number"
                         value={form.compareAtPrice || ""}
-                        onChange={(e) =>
-                          updateForm("compareAtPrice", Number(e.target.value))
+                        numeric onValueChange={(raw) =>
+                          updateForm("compareAtPrice", Number(raw))
                         }
                         placeholder="0"
                         disabled={!form.onSale}
@@ -3900,12 +3899,11 @@ const EditProduct: React.FC = () => {
                         className="[&_label]:text-xs [&_label]:mb-1"
                       />
                       <div>
-                        <Input
+                        <MoneyField
                           label="Cost per Item"
-                          type="number"
                           value={form.costPerItem || ""}
-                          onChange={(e) =>
-                            updateForm("costPerItem", Number(e.target.value))
+                          numeric onValueChange={(raw) =>
+                            updateForm("costPerItem", Number(raw))
                           }
                           placeholder="0"
                           startIcon={
@@ -3936,11 +3934,10 @@ const EditProduct: React.FC = () => {
                               inputSize="sm"
                               className="[&_label]:mb-1 [&_label]:text-xs"
                             />
-                            <Input
+                            <MoneyField
                               label="Fabric selling price per yard"
-                              inputMode="decimal"
                               value={fabricSellingRate}
-                              onChange={(event) => setFabricSellingRate(event.target.value)}
+                              onValueChange={(raw) => setFabricSellingRate(raw)}
                               placeholder="e.g. 4000"
                               disabled={saving}
                               startIcon={<span className="text-theme-secondary text-xs" aria-hidden="true">{currencyPrefix}</span>}
@@ -4165,19 +4162,18 @@ const EditProduct: React.FC = () => {
                                         inputSize="sm"
                                         className="w-full min-w-0"
                                       />
-                                      <Input
-                                        type="number"
+                                      <MoneyField
                                         value={
                                           typeof variant.price === "number"
                                             ? variant.price
                                             : ""
                                         }
-                                        onChange={(e) =>
+                                        numeric onValueChange={(raw) =>
                                           updateVariant(originalIndex, {
                                             price:
-                                              e.target.value === ""
+                                              raw === ""
                                                 ? undefined
-                                                : Number(e.target.value),
+                                                : Number(raw),
                                           })
                                         }
                                         placeholder={form.price ? `e.g. ${form.price}` : "e.g. 25,000"}
@@ -4739,14 +4735,14 @@ const EditProduct: React.FC = () => {
               <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
                 <div>
                   <dt className="text-xs text-theme-secondary">Price</dt>
-                  <dd className="text-sm text-theme">
+                  <dd className={`text-sm ${form.onSale && form.compareAtPrice > 0 && form.compareAtPrice < (form.price || minVariantPrice) ? 'aru-price-former' : 'font-bold aru-price-current'}`}>
                     {formatCurrency(form.price || minVariantPrice, form.currency)}
                   </dd>
                 </div>
                 {form.onSale && form.compareAtPrice > 0 && (
                   <div>
                     <dt className="text-xs text-theme-secondary">Sale price</dt>
-                    <dd className="text-sm text-theme">
+                    <dd className="text-sm font-bold aru-price-current">
                       {formatCurrency(form.compareAtPrice, form.currency)}
                     </dd>
                   </div>

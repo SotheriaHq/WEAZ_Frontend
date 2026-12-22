@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LazyMotion, domAnimation } from 'framer-motion';
 import * as motion from 'framer-motion/m';
@@ -14,14 +15,8 @@ import type { StoreProduct } from '@/components/designs/StoreProductCard';
 const FRAME_MS = 3400;
 const MAX_AUTO_FRAMES = 6;
 
-const currency = new Intl.NumberFormat('en-NG', {
-  style: 'currency',
-  currency: 'NGN',
-  maximumFractionDigits: 0,
-});
-
 const priceOf = (product: StoreProduct): string =>
-  currency.format(
+  formatMoney(
     (product as { effectivePrice?: number; price?: number }).effectivePrice ||
       (product as { price?: number }).price ||
       0,
@@ -282,7 +277,7 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
                   INVESTMENT VALUE
                 </p>
-                <p className="mt-0.5 font-serif text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                <p className="mt-0.5 w-fit max-w-full font-serif text-2xl font-bold tracking-tight aru-price-on-media sm:text-3xl">
                   {priceOf(active)}
                 </p>
               </div>
@@ -395,7 +390,7 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
                         {product.name}
                       </h4>
                       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <span className="text-xs font-bold text-gray-900 dark:text-white">
+                        <span className="text-xs font-bold aru-price-current">
                           {priceOf(product)}
                         </span>
                         <span

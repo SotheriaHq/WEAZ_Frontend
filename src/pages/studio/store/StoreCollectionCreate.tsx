@@ -2207,7 +2207,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
               {product.name}
             </p>
             <div className="mt-1 flex min-w-0 items-center justify-between gap-1 text-[10px] tabular-nums">
-              <p className="truncate font-semibold text-theme" title={formatCurrency(product.price)}>
+              <p className="truncate font-bold aru-price-current" title={formatCurrency(product.price)}>
                 {formatCurrency(product.price)}
               </p>
               <p className="shrink-0 text-theme-secondary">
@@ -3134,7 +3134,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                     <div className="text-2xl font-bold bg-gradient-to-r from-gray-900 via-purple-800 to-gray-900 dark:from-white dark:via-purple-200 dark:to-white bg-clip-text text-transparent">
                       {previewProduct.name}
                     </div>
-                    <div className="text-lg font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mt-1">
+                    <div className="text-lg font-bold aru-price-current mt-1">
                       {formatCurrency(previewProduct.price)}
                     </div>
                   </div>

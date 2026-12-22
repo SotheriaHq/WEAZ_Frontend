@@ -114,7 +114,7 @@ const CollectionViewModal: React.FC<Props> = ({ open, collection, media, onClose
                   {/* Stats */}
                   <div className="flex items-center gap-4 mt-3">
                     {priceRange && (
-                      <span className="text-sm font-semibold text-purple-600 dark:text-purple-400">
+                      <span className="text-sm font-bold aru-price-current">
                         {priceRange}
                       </span>
                     )}

@@ -89,11 +89,11 @@ export interface ProductTilePriceProps {
 function ProductTilePrice({ price, compareAt, className = '', children }: ProductTilePriceProps) {
   return (
     <div className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 ${className}`}>
-      <span className="text-sm font-black tracking-tight text-[color:var(--wiez-text-primary)] dark:text-white sm:text-base">
+      <span className="text-sm font-black tracking-tight aru-price-current sm:text-base">
         {price}
       </span>
       {compareAt ? (
-        <span className="text-[11px] font-semibold text-rose-500 line-through sm:text-xs">
+        <span className="text-[11px] font-medium aru-price-former sm:text-xs">
           {compareAt}
         </span>
       ) : null}

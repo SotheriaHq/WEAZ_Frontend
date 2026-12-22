@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import type { MarketFacetOption, MarketFacets } from '@/api/MarketV2Api';
 import {
   EMPTY_MARKET_FILTERS,
@@ -26,8 +27,7 @@ const KEY_NOUNS: Record<MarketListFilterKey, string> = {
   size: 'Size',
 };
 
-const naira = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 });
-export const formatNaira = (amount: number) => naira.format(amount);
+export const formatNaira = (amount: number) => formatMoney(amount);
 
 export function formatPriceRange(min: number | null, max: number | null): string {
   if (min !== null && max !== null) return `${formatNaira(min)} – ${formatNaira(max)}`;
