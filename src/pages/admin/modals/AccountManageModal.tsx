@@ -394,7 +394,8 @@ const AccountManageModal: React.FC<Props> = ({
   const canChangeRoles =
     isSuperAdmin && hasPermission('USERS_ROLE_ASSIGN_ADMIN') && hasPermission('USERS_ROLE_ASSIGN_USER');
   const canUpdateSensitiveUserAccess = isSuperAdmin && hasPermission('USERS_UPDATE');
-  const canReissuePassword = canUpdateSensitiveUserAccess && isAdminTarget && !isDeleted;
+  const canReissuePassword = canUpdateSensitiveUserAccess && isAdminTarget && !isDeleted &&
+    !detailLoading && detail?.id === targetUserId;
   const readyReissueIds = canReissuePassword && isInternalAdminUserId(currentAdminId) &&
     isInternalAdminUserId(targetUserId) && currentAdminId !== targetUserId;
   const canManagePermissions = isSuperAdmin && hasPermission('PERMISSIONS_MANAGE');

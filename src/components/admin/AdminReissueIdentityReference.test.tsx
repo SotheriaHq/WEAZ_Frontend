@@ -9,8 +9,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('exposes and copies only the two exact scoped internal IDs', async () => {
   const copy = vi.fn().mockResolvedValue(undefined);
-  const old = navigator;
-  vi.stubGlobal('navigator', Object.assign(Object.create(old), { clipboard: { writeText: copy } }));
+  const clipboardNavigator = Object.create(navigator);
+  Object.defineProperty(clipboardNavigator, 'clipboard', { value: { writeText: copy }, configurable: true });
+  vi.stubGlobal('navigator', clipboardNavigator);
   render(<AdminReissueIdentityReference authorized actorId={actor} targetId={target} />);
   expect(screen.getByText(actor)).toBeVisible();
   expect(screen.getByText(target)).toBeVisible();
