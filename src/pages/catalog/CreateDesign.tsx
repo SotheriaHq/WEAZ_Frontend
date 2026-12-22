@@ -1925,7 +1925,7 @@ const CreateDesignInner: React.FC = () => {
           </div>
 
           {/* RIGHT COLUMN: Space-Locked Inspector Studio (Col 7/12) */}
-          <div className="lg:col-span-7 flex flex-col space-y-6 px-1 sm:px-3">
+          <div className="flex min-w-0 flex-col space-y-6 px-1 sm:px-3 lg:col-span-7">
             {/* Section Inspector Pills (Consolidated 2 Balanced Tabs, Zero Parent BG/Border/Shadow) */}
             <div className="sticky top-0 z-20 backdrop-blur-xl bg-white/80 dark:bg-[#120a1f]/80 py-2.5 px-2 -mx-2 rounded-2xl flex items-center justify-between transition-colors shadow-[0_2px_12px_-2px_rgba(168,85,247,0.06)] dark:shadow-[0_2px_12px_-2px_rgba(147,51,234,0.15)] mb-2">
               <div className="flex items-center gap-2 flex-wrap">

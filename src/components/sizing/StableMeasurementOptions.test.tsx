@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { StableMeasurementOptions } from './StableMeasurementOptions';
 
 const options = Array.from({ length: 15 }, (_, index) => ({ key: `K${index}`, label: index === 1 ? 'Shoulder to Floor with Heels' : `Point ${index}` }));
@@ -68,4 +68,20 @@ describe('measurement selection slots', () => {
     expect(old.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'OLD POINT' })).toBe(old);
   });
+});
+
+it('keeps the Design measurement frame stable when all 38 options are expanded', () => {
+  const onToggle = vi.fn();
+  const options = Array.from({ length: 38 }, (_, index) => ({ key: String(index), label: `Point ${index + 1}` }));
+  render(<StableMeasurementOptions options={options} selectedKeys={['1']} onToggle={onToggle} initialLimit={14} contained emptyLabel="None" />);
+  const frame = screen.getByRole('region', { name: 'Available measurements' });
+  expect(frame.className).toContain('h-44');
+  expect(frame.className).toContain('overscroll-contain');
+  expect(within(frame).getAllByRole('button')).toHaveLength(14);
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 38 points' }));
+  expect(screen.getByRole('region', { name: 'Available measurements' })).toBe(frame);
+  expect(within(frame).getAllByRole('button')).toHaveLength(38);
+  expect(within(frame).getByRole('button', { name: 'Point 2' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(within(frame).getByRole('button', { name: 'Point 38' }));
+  expect(onToggle).toHaveBeenCalledWith('37');
 });

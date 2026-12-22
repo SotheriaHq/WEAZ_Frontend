@@ -1763,6 +1763,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             )}
             disabled={disabled}
             initialLimit={KEY_CHIP_PREVIEW_LIMIT}
+            contained={sourceType === 'DESIGN'}
             emptyLabel={isMeasurementPointsLoading
               ? 'Loading measurement points…'
               : measurementPointsError
@@ -1954,7 +1955,9 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
           <span className="text-xs font-normal text-slate-400">click to expand</span>
         </summary>
 
-        <div className="space-y-5 p-4">
+        <div role={sourceType === 'DESIGN' ? 'region' : undefined} aria-label={sourceType === 'DESIGN' ? 'Policies, Rush and Notes' : undefined}
+          tabIndex={sourceType === 'DESIGN' ? 0 : undefined}
+          className={`space-y-5 p-4 ${sourceType === 'DESIGN' ? 'max-h-[min(22rem,55dvh)] overflow-y-auto overscroll-contain focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary' : ''}`}>
 
           {/* ── Row 1: Rush toggle + Fabric sourcing ── */}
           <div className="grid gap-3 sm:grid-cols-2">

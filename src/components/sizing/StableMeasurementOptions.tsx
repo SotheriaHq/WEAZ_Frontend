@@ -9,9 +9,10 @@ type Props = {
   disabled?: boolean;
   initialLimit: number;
   emptyLabel: string;
+  contained?: boolean;
 };
 
-export function StableMeasurementOptions({ options, selectedKeys, onToggle, disabled, initialLimit, emptyLabel }: Props) {
+export function StableMeasurementOptions({ options, selectedKeys, onToggle, disabled, initialLimit, emptyLabel, contained = false }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [savedKeys, setSavedKeys] = useState<readonly string[]>(selectedKeys);
   useEffect(() => {
@@ -41,6 +42,8 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
           {selected.size} in use
         </span>
       </div>
+      <div role={contained ? 'region' : undefined} aria-label={contained ? 'Available measurements' : undefined}
+        tabIndex={contained ? 0 : undefined} className={contained ? 'h-44 overflow-y-auto overscroll-contain px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary' : undefined}>
       {shown.length ? (
         <div
           className="grid auto-rows-fr gap-1.5"
@@ -69,6 +72,7 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
           })}
         </div>
       ) : <p className="text-xs text-slate-500 dark:text-slate-400">{emptyLabel}</p>}
+      </div>
       {visibleOptions.length > initialLimit ? (
         <button
           type="button"
