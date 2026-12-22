@@ -9,6 +9,7 @@ const mockFns = vi.hoisted(() => ({
   dispatchMock: vi.fn(),
   getPolicy: vi.fn(),
   getAttempt: vi.fn(),
+  getBuyerPaymentStatus: vi.fn(),
   verifyWithStatus: vi.fn(),
   verifyCustomOrderPayment: vi.fn(),
   prepareForUnifiedCheckout: vi.fn(),
@@ -19,12 +20,14 @@ const mockFns = vi.hoisted(() => ({
 
 vi.mock('react-redux', () => ({
   useDispatch: () => mockFns.dispatchMock,
+  useSelector: (fn: (state: unknown) => unknown) => fn({ user: { profile: { id: 'buyer-fixture' } } }),
 }));
 
 vi.mock('@/api/PaymentApi', () => ({
   paymentApi: {
     getPolicy: mockFns.getPolicy,
     getAttempt: mockFns.getAttempt,
+    getBuyerPaymentStatus: mockFns.getBuyerPaymentStatus,
     verifyWithStatus: mockFns.verifyWithStatus,
   },
 }));
@@ -161,6 +164,7 @@ describe('PaymentReturnPage', () => {
     vi.clearAllMocks();
     mockFns.dispatchMock.mockImplementation((action: unknown) => action);
     mockFns.getPolicy.mockResolvedValue(paymentPolicy);
+    mockFns.getBuyerPaymentStatus.mockResolvedValue(null);
   });
 
   it('routes a failed custom-order retry back through bag checkout', async () => {
@@ -207,6 +211,25 @@ describe('PaymentReturnPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Bag route')).toBeInTheDocument();
     });
+  });
+
+  it('opens durable review status without polling the provider or loading sensitive attempt summary', async () => {
+    mockFns.getBuyerPaymentStatus.mockResolvedValue({ reference: 'TH-UC-review', gateway:'PAYSTACK', subjectType:'UNIFIED_CHECKOUT', state:'REVIEW', status:'PROCESSING', amount:125, currency:'NGN', orderCount:0, updatedAt:'2026-01-01' });
+    renderPage('/bag/payment-return?reference=TH-UC-review&gateway=PAYSTACK');
+    expect(await screen.findByText(/Payment under review – do not pay again/)).toBeInTheDocument();
+    expect(screen.getByText(/No order has been created yet/)).toBeInTheDocument();
+    expect(mockFns.getAttempt).not.toHaveBeenCalled();
+    expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
+  });
+  it('does not show confirmation for captured unified payment without a committed order', async () => {
+    const pending = { reference: paidUnifiedAttempt.reference, gateway:'PAYSTACK', subjectType:'UNIFIED_CHECKOUT', state:'CAPTURED_AWAITING_ORDER', status:'PAID', orderCount:0, amount:14500,currency:'NGN',updatedAt:'2026-01-01' };
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(null).mockResolvedValue(pending);
+    mockFns.getAttempt.mockResolvedValue(paidUnifiedAttempt);
+    mockFns.verifyWithStatus.mockResolvedValue({ success:true,status:'PAID',orderIds:[],customOrderIds:[] });
+    renderPage('/bag/payment-return?reference=TH-UC-paid-1&gateway=PAYSTACK');
+    expect(await screen.findByText('Payment is confirmed but the order has not been finalized. Do not pay again.')).toBeInTheDocument();
+    expect(screen.queryByText('Confirmation route')).toBeNull();
+    expect(mockFns.fetchCart).not.toHaveBeenCalled();
   });
 
   it('routes a paid unified checkout attempt to confirmation', async () => {
