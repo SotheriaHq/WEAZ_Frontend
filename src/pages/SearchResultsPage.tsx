@@ -163,10 +163,7 @@ const SearchResultsPage: React.FC = () => {
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="rounded-[2rem] border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/80 p-5 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-white/5 sm:p-6">
           <div className="space-y-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500 dark:text-gray-400">Unified Search</p>
-              <h1 className="text-3xl font-semibold text-gray-900 dark:text-white">Find profiles, products, brands, designs, and collections</h1>
-            </div>
+            <h1 className="sr-only">Search</h1>
 
             <SearchBarWithSuggestions
               initialValue={query}
@@ -174,7 +171,7 @@ const SearchResultsPage: React.FC = () => {
               onClearQuery={clearQuery}
               enableGlobalShortcut={false}
               collapsible={false}
-              placeholder="Search profiles, products, brands, designs, collections, or use @handle and /tag"
+              placeholder="Search"
               className="!max-w-none"
             />
 
@@ -197,12 +194,6 @@ const SearchResultsPage: React.FC = () => {
             </div>
           </div>
         </div>
-
-        {!query.trim() ? (
-          <div className="rounded-[2rem] bg-white/70 p-10 text-center text-gray-600 dark:bg-white/5 dark:text-gray-300">
-            Enter a search query to explore the catalog.
-          </div>
-        ) : null}
 
         {refineResults ? (
           <SearchProductRefine
