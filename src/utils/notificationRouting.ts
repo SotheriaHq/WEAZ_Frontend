@@ -207,6 +207,19 @@ function buildMessageRoute(payload: Record<string, unknown> | undefined): string
 export function determineNotificationRoute(notification: NormalizedNotification): string {
     const { type, target, subTargetId, targetUrl, actor, payload } = notification;
 
+    if (String(type) === 'PAYMENT_STATUS_UPDATED') {
+        let reference = typeof payload?.reference === 'string' ? payload.reference : '';
+        let gateway = typeof payload?.gateway === 'string' ? payload.gateway : '';
+        if ((!reference || !gateway) && typeof targetUrl === 'string' && targetUrl.startsWith('/bag/payment-return?')) {
+            const params = new URLSearchParams(targetUrl.slice('/bag/payment-return?'.length));
+            reference = params.get('reference') ?? '';
+            gateway = params.get('gateway') ?? '';
+        }
+        if (!/^[A-Za-z0-9._:-]{1,128}$/.test(reference) || !['PAYSTACK', 'FLUTTERWAVE', 'BANK_TRANSFER'].includes(gateway))
+            return '/bag/payment-history';
+        return '/bag/payment-return?' + new URLSearchParams({ reference, gateway, statusOnly: '1' }).toString();
+    }
+
     const fallbackUrl =
         targetUrl || relativePreviewRoute(target?.preview) || '/settings?tab=notifications';
 

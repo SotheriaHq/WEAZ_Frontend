@@ -268,7 +268,30 @@ function extract<T>(res: any): T {
   return res?.data?.data ?? res?.data ?? res;
 }
 
+export interface BuyerPaymentHistoryItem {
+  reference: string;
+  gateway: string;
+  subjectType: 'STANDARD_ORDER' | 'CUSTOM_ORDER' | 'UNIFIED_CHECKOUT';
+  status: string;
+  state: 'CHECKING' | 'ACTION_REQUIRED' | 'CAPTURED_AWAITING_ORDER' | 'ORDER_READY' | 'FAILED' | 'CANCELLED' | 'EXPIRED' | 'REVIEW' | 'REFUNDED';
+  amount: number;
+  currency: string;
+  createdAt: string;
+  updatedAt: string;
+  orderCount: number;
+}
+export interface BuyerPaymentHistoryPage {
+  items: BuyerPaymentHistoryItem[];
+  nextCursor: string | null;
+}
+
 export const paymentApi = {
+  async getBuyerPaymentStatus(reference: string, signal?: AbortSignal): Promise<BuyerPaymentHistoryItem> {
+    return extract<BuyerPaymentHistoryItem>(await apiClient.get(`/payment/attempts/${encodeURIComponent(reference)}/status`, { signal }));
+  },
+  async listBuyerPaymentHistory(cursor?: string, signal?: AbortSignal): Promise<BuyerPaymentHistoryPage> {
+    return extract<BuyerPaymentHistoryPage>(await apiClient.get('/payment/attempts', { params: { cursor, limit: 20 }, signal }));
+  },
   async renameSavedCard(savedCardId: string, nickname: string) {
     return extract<{ success: boolean }>(
       await apiClient.patch(
