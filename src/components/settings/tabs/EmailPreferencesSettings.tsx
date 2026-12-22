@@ -1,3 +1,4 @@
+import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -304,32 +305,7 @@ function getGroupRank(group: string) {
   return index === -1 ? GROUP_ORDER.length : index;
 }
 
-const PreferenceSwitch: React.FC<{
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (nextValue: boolean) => void;
-  labelId: string;
-}> = ({ checked, disabled = false, onChange, labelId }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-labelledby={labelId}
-    disabled={disabled}
-    onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition ${
-      checked
-        ? 'border-indigo-600 bg-indigo-600'
-        : 'border-gray-300 bg-gray-200 dark:border-white/15 dark:bg-white/10'
-    } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-  >
-    <span
-      className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
-        checked ? 'translate-x-6' : 'translate-x-1'
-      }`}
-    />
-  </button>
-);
+
 
 const EmailPreferencesSettings: React.FC = () => {
   const [settings, setSettings] = useState<EmailSettings | null>(null);
@@ -530,7 +506,7 @@ const EmailPreferencesSettings: React.FC = () => {
               Master switch for routine product, community, and operational emails.
             </p>
           </div>
-          <PreferenceSwitch checked={settings.globalEnabled} onChange={(next) => void onToggleGlobal(next)} labelId="email-global-label" />
+          <Switch showState checked={settings.globalEnabled} onChange={(next) => void onToggleGlobal(next)} labelledBy="email-global-label" />
         </div>
 
         <div className="flex items-start justify-between gap-4 border-t border-gray-200 pt-4 dark:border-white/10">
@@ -542,7 +518,7 @@ const EmailPreferencesSettings: React.FC = () => {
               Keeps critical sign-in and account-protection emails available even when you trim other email categories.
             </p>
           </div>
-          <PreferenceSwitch checked={settings.securityCriticalEnabled} onChange={(next) => void onToggleSecurityCritical(next)} labelId="email-security-label" />
+          <Switch showState checked={settings.securityCriticalEnabled} onChange={(next) => void onToggleSecurityCritical(next)} labelledBy="email-security-label" />
         </div>
 
         <div className="border-t border-gray-200 pt-4 dark:border-white/10">
@@ -586,11 +562,11 @@ const EmailPreferencesSettings: React.FC = () => {
                       <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{meta.description}</p>
                     </div>
 
-                    <PreferenceSwitch
+                    <Switch showState
                       checked={checked}
                       disabled={pendingKey === key}
                       onChange={(next) => void onToggleScenario(key, next)}
-                      labelId={labelId}
+                      labelledBy={labelId}
                     />
                   </div>
                 );

@@ -1,3 +1,4 @@
+import Switch from '@/components/ui/Switch';
 import { useId, useState } from 'react';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import { useSelector } from 'react-redux';
@@ -53,16 +54,9 @@ function OwnerPreference({ accountId, brandId }: { accountId: string; brandId: s
         <SettingsSectionHeading id={id}>Notify patched shoppers about launches</SettingsSectionHeading>
         <p id={id + '-description'} className="mt-1 text-sm text-gray-500 dark:text-gray-400">Send launch alerts only to patched shoppers who opted in.</p>
       </div>
-      <button type="button" role="switch" aria-checked={enabled} aria-labelledby={id}
-        aria-describedby={id + '-description'} aria-busy={saving || preference.isFetching}
-        disabled={saving || preference.isFetching || preference.isError || preference.data === undefined}
-        onClick={() => void toggle()}
-        className="flex min-h-11 shrink-0 items-center gap-2 rounded-full text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60">
-        <span aria-hidden="true" data-state={enabled ? 'on' : 'off'} className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors motion-reduce:transition-none ${enabled ? 'bg-primary' : 'bg-gray-500 dark:bg-gray-600'}`}>
-          <span className={`size-5 rounded-full bg-white transition-transform motion-reduce:transition-none ${enabled ? 'translate-x-5' : 'translate-x-0'}`} />
-        </span>
-        <span aria-hidden="true" className="min-w-[2ch] text-left">{saving ? '…' : preference.isError || preference.data === undefined ? '–' : enabled ? 'On' : 'Off'}</span>
-      </button>
+      <Switch checked={enabled} labelledBy={id} describedBy={id + '-description'} showState
+        busy={saving || preference.isFetching} unavailable={preference.isError || preference.data === undefined}
+        onChange={() => void toggle()} />
     </div>
     {saveError && <p role="alert" className="text-sm">The save wasn’t confirmed. Check the current setting before trying again.</p>}
     {preference.isError && <div role="alert" className="text-sm">Unable to load the launch setting. <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => { setSaveError(false); void preference.refetch(); }}>Retry</button></div>}
