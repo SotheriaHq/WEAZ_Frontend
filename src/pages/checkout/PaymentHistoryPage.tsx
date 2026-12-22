@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { RootState } from '@/store';
 import { paymentApi, type BuyerPaymentHistoryItem } from '@/api/PaymentApi';
 import Button from '@/components/ui/Button';
-import { PAYMENT_HISTORY_LABELS, paymentHistoryReturnPath } from './paymentHistoryPresentation';
+import { PAYMENT_HISTORY_LABELS, PAYMENT_REVIEW_GUIDANCE, paymentHistoryReturnPath } from './paymentHistoryPresentation';
 
 function SignedInPaymentHistory() {
   const [items, setItems] = useState<BuyerPaymentHistoryItem[]>([]);
@@ -52,6 +52,7 @@ function SignedInPaymentHistory() {
         </div>
         <p className="text-xs break-all text-on-surface-variant">Reference: {item.reference}</p>
         <p className="text-xs text-on-surface-variant">{new Date(item.createdAt).toLocaleString()}</p>
+        {item.state === 'REVIEW' && <p className="text-sm text-on-surface-variant">{PAYMENT_REVIEW_GUIDANCE}</p>}
         {item.orderCount > 0 && <p className="text-xs">{item.orderCount} committed order(s)</p>}
         <Link className="inline-block text-sm font-bold text-primary hover:underline" to={paymentHistoryReturnPath(item.reference, item.gateway)}>View payment status</Link>
       </li>)}
