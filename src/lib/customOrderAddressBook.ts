@@ -39,7 +39,7 @@ const getStorageKey = (prefix: string, userId?: string | null) =>
 const safeWindow = () =>
   typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 
-const createAddressId = () => {
+export const createDeliveryAddressId = () => {
   if (typeof globalThis !== 'undefined' && globalThis.crypto?.randomUUID) {
     return globalThis.crypto.randomUUID();
   }
@@ -69,8 +69,11 @@ const normalizeDeliveryAddress = (
 ): SavedDeliveryAddress | null => {
   const explicitCustomerName = String(raw.customerName ?? '').trim();
   const nameParts = splitName(explicitCustomerName);
-  const firstName = String(raw.firstName ?? nameParts.firstName).trim();
-  const lastName = String(raw.lastName ?? nameParts.lastName).trim();
+  const rawFirstName = String(raw.firstName ?? '').trim();
+  const rawLastName = String(raw.lastName ?? '').trim();
+  const hasSplitName = Boolean(rawFirstName || rawLastName);
+  const firstName = hasSplitName ? rawFirstName : nameParts.firstName;
+  const lastName = hasSplitName ? rawLastName : nameParts.lastName;
   const customerName = explicitCustomerName || [firstName, lastName].filter(Boolean).join(' ').trim();
   const contactEmail = String(raw.contactEmail ?? '').trim();
   const rawPhone = String(raw.phone ?? raw.contactPhone ?? '').trim();
@@ -87,7 +90,7 @@ const normalizeDeliveryAddress = (
   }
 
   return {
-    id: String(raw.id ?? createAddressId()),
+    id: String(raw.id ?? '').trim() || createDeliveryAddressId(),
     firstName,
     lastName,
     customerName,
@@ -99,8 +102,56 @@ const normalizeDeliveryAddress = (
     state,
     postalCode,
     country,
-    updatedAt: String(raw.updatedAt ?? new Date().toISOString()),
+    updatedAt: new Date(Number.isFinite(Date.parse(String(raw.updatedAt ?? ''))) ? Date.parse(String(raw.updatedAt)) : 0).toISOString(),
   };
+};
+
+export const deliveryAddressIdentity = (
+  address: Pick<SavedDeliveryAddress, 'firstName' | 'lastName' | 'customerName' | 'contactEmail' | 'phone' | 'street' | 'apartment' | 'city' | 'state' | 'postalCode' | 'country'>,
+): string => {
+  const normalize = (value: string) => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  return JSON.stringify([
+    address.firstName, address.lastName, address.customerName, address.contactEmail,
+    normalizePhoneToE164(address.phone) ?? address.phone, address.street, address.apartment,
+    address.city, address.state, address.postalCode, address.country,
+  ].map(normalize));
+};
+
+export const findSavedDeliveryAddress = (
+  addresses: SavedDeliveryAddress[],
+  draft: SavedDeliveryAddress,
+): SavedDeliveryAddress | undefined =>
+  addresses.find(entry => entry.id === draft.id && deliveryAddressIdentity(entry) === deliveryAddressIdentity(draft))
+  ?? addresses.find(entry => deliveryAddressIdentity(entry) === deliveryAddressIdentity(draft));
+
+const canonicalAddressList = (
+  local: SavedDeliveryAddress[],
+  server: SavedDeliveryAddress[] = [],
+): SavedDeliveryAddress[] => {
+  const byId = new Map<string, SavedDeliveryAddress>();
+  for (const entry of [...local, ...server]) {
+    const previous = byId.get(entry.id);
+    if (!previous || entry.updatedAt >= previous.updatedAt) byId.set(entry.id, entry);
+  }
+  const remoteIds = new Map<string, string>();
+  for (const entry of [...server].sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))) {
+    const identity = deliveryAddressIdentity(entry);
+    const effective = byId.get(entry.id);
+    if (effective && deliveryAddressIdentity(effective) === identity && !remoteIds.has(identity)) remoteIds.set(identity, entry.id);
+  }
+  const identities = new Set<string>();
+  const ids = new Set<string>();
+  const result: SavedDeliveryAddress[] = [];
+  for (const entry of [...byId.values()].sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))) {
+    const identity = deliveryAddressIdentity(entry);
+    const id = remoteIds.get(identity) ?? entry.id;
+    if (identities.has(identity) || ids.has(id)) continue;
+    identities.add(identity);
+    ids.add(id);
+    result.push({ ...entry, id });
+    if (result.length >= 10) break;
+  }
+  return result;
 };
 
 const readStorage = (storageKey: string) => {
@@ -113,14 +164,18 @@ const readStorage = (storageKey: string) => {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
 
-    return parsed
+    const normalized = canonicalAddressList(parsed
       .map((entry) =>
         normalizeDeliveryAddress(
-          entry as Partial<SavedDeliveryAddress> & { contactPhone?: string | null },
+          (entry && typeof entry === 'object' ? entry : {}) as Partial<SavedDeliveryAddress> & { contactPhone?: string | null },
         ),
       )
-      .filter((entry): entry is SavedDeliveryAddress => Boolean(entry))
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+      .filter((entry): entry is SavedDeliveryAddress => Boolean(entry)));
+    // Persist repaired legacy IDs once instead of generating a fresh ID at each read.
+    if (JSON.stringify(parsed) !== JSON.stringify(normalized)) {
+      try { window.localStorage.setItem(storageKey, JSON.stringify(normalized)); } catch { /* read remains usable */ }
+    }
+    return normalized;
   } catch {
     return [];
   }
@@ -141,6 +196,8 @@ const ensureMigrated = (userId?: string | null) => {
   return legacyEntries;
 };
 
+const normalizeAddressList = (addresses: SavedDeliveryAddress[]) => canonicalAddressList(addresses.map(normalizeDeliveryAddress).filter((entry): entry is SavedDeliveryAddress => Boolean(entry)));
+
 const saveRecords = (
   userId: string | null | undefined,
   addresses: SavedDeliveryAddress[],
@@ -148,7 +205,7 @@ const saveRecords = (
   if (!safeWindow()) return;
   window.localStorage.setItem(
     getStorageKey(DELIVERY_ADDRESS_BOOK_PREFIX, userId),
-    JSON.stringify(addresses),
+    JSON.stringify(normalizeAddressList(addresses)),
   );
 };
 
@@ -169,15 +226,19 @@ export const upsertDeliveryAddress = (
   userId: string | null | undefined,
   address: Partial<SavedDeliveryAddress> & { contactPhone?: string | null },
 ) => {
-  const normalized = normalizeDeliveryAddress(address);
+  const normalized = normalizeDeliveryAddress({ ...address, updatedAt: address.updatedAt ?? new Date().toISOString() });
   if (!normalized) {
     return loadDeliveryAddressBook(userId);
   }
 
-  const existing = loadDeliveryAddressBook(userId).filter((entry) => entry.id !== normalized.id);
-  const next = [normalized, ...existing].sort((left, right) =>
-    right.updatedAt.localeCompare(left.updatedAt),
-  );
+  const existing = loadDeliveryAddressBook(userId);
+  const exact = existing.find(entry => deliveryAddressIdentity(entry) === deliveryAddressIdentity(normalized));
+  const editing = existing.find(entry => entry.id === normalized.id);
+  const id = editing?.id ?? exact?.id ?? normalized.id;
+  const updatedAt = exact && exact.updatedAt > normalized.updatedAt ? exact.updatedAt : normalized.updatedAt;
+  const next = canonicalAddressList([{ ...normalized, id, updatedAt }, ...existing.filter(entry =>
+    entry.id !== id && deliveryAddressIdentity(entry) !== deliveryAddressIdentity(normalized),
+  )]);
   saveRecords(userId, next);
   return next;
 };
@@ -189,20 +250,6 @@ export const removeDeliveryAddress = (
   const next = loadDeliveryAddressBook(userId).filter((entry) => entry.id !== addressId);
   saveRecords(userId, next);
   return next;
-};
-
-const mergeAddressLists = (
-  left: SavedDeliveryAddress[],
-  right: SavedDeliveryAddress[],
-): SavedDeliveryAddress[] => {
-  const byId = new Map<string, SavedDeliveryAddress>();
-  for (const entry of [...left, ...right]) {
-    const existing = byId.get(entry.id);
-    if (!existing || entry.updatedAt.localeCompare(existing.updatedAt) > 0) {
-      byId.set(entry.id, entry);
-    }
-  }
-  return Array.from(byId.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 };
 
 export const syncDeliveryAddressBook = async (
@@ -220,16 +267,30 @@ export const syncDeliveryAddressBook = async (
       )
       .filter((entry): entry is SavedDeliveryAddress => Boolean(entry));
 
-    const merged = mergeAddressLists(local, serverItems);
+    const merged = canonicalAddressList(loadDeliveryAddressBook(userId), serverItems);
     saveRecords(userId, merged);
 
     const serverById = new Map(serverItems.map((entry) => [entry.id, entry]));
     const serverMissesLocal = merged.some((entry) => {
       const remote = serverById.get(entry.id);
-      return !remote || entry.updatedAt.localeCompare(remote.updatedAt) > 0;
+      return !remote || deliveryAddressIdentity(remote) !== deliveryAddressIdentity(entry) || entry.updatedAt > remote.updatedAt;
     });
     if (serverMissesLocal) {
-      void apiClient.put('/users/me/delivery-addresses', { items: merged }).catch(() => undefined);
+      try {
+        const saved = await apiClient.put('/users/me/delivery-addresses', { items: merged });
+        const items = saved.data?.data?.items;
+        if (Array.isArray(items)) {
+          const canonical = canonicalAddressList(items
+            .map(entry => normalizeDeliveryAddress((entry && typeof entry === 'object' ? entry : {}) as Partial<SavedDeliveryAddress>))
+            .filter((entry): entry is SavedDeliveryAddress => Boolean(entry)));
+          const current = loadDeliveryAddressBook(userId);
+          if (JSON.stringify(current) !== JSON.stringify(merged)) return current;
+          saveRecords(userId, canonical);
+          return canonical;
+        }
+      } catch {
+        return merged;
+      }
     }
     return merged;
   } catch {
@@ -242,7 +303,7 @@ export const pushDeliveryAddressBook = (
   addresses: SavedDeliveryAddress[],
 ) => {
   if (!userId) return;
-  void apiClient.put('/users/me/delivery-addresses', { items: addresses }).catch(() => undefined);
+  void apiClient.put('/users/me/delivery-addresses', { items: normalizeAddressList(addresses) }).catch(() => undefined);
 };
 
 export const toShippingAddress = (address: SavedDeliveryAddress): ShippingAddress => ({
@@ -275,15 +336,23 @@ export const loadCustomOrderAddressBook = (userId?: string | null) =>
 export const upsertCustomOrderAddress = (
   userId: string | null | undefined,
   address: Partial<CustomOrderSavedAddress>,
-) =>
-  upsertDeliveryAddress(userId, {
+) => {
+  const selected = loadDeliveryAddressBook(userId).find(entry => entry.id === address.id);
+  const sameDestination = selected && [selected.street, selected.city, selected.state, selected.country]
+    .every((value, index) => value.trim().toLowerCase() === String([address.street, address.city, address.state, address.country][index] ?? '').trim().toLowerCase());
+  const sameName = selected?.customerName.trim().toLowerCase() === address.customerName?.trim().toLowerCase();
+  return upsertDeliveryAddress(userId, {
     id: address.id,
     customerName: address.customerName,
+    firstName: sameName ? selected?.firstName : undefined,
+    lastName: sameName ? selected?.lastName : undefined,
     contactEmail: address.contactEmail,
     phone: address.contactPhone,
     street: address.street,
+    apartment: sameDestination ? selected?.apartment : undefined,
     city: address.city,
     state: address.state,
+    postalCode: sameDestination ? selected?.postalCode : undefined,
     country: address.country,
     updatedAt: address.updatedAt,
   }).map<CustomOrderSavedAddress>((entry) => ({
@@ -297,6 +366,7 @@ export const upsertCustomOrderAddress = (
     country: entry.country,
     updatedAt: entry.updatedAt,
   }));
+};
 
 export const removeCustomOrderAddress = (
   userId: string | null | undefined,

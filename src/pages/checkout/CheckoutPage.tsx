@@ -58,6 +58,8 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import PaymentDetailsSection from '@/pages/checkout/PaymentDetailsSection';
 import {
+  createDeliveryAddressId,
+  findSavedDeliveryAddress,
   loadDeliveryAddressBook,
   pushDeliveryAddressBook,
   removeDeliveryAddress,
@@ -339,6 +341,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [savedAddresses, setSavedAddresses] = useState<SavedDeliveryAddress[]>([]);
   const [savedAddressesLoading, setSavedAddressesLoading] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [newAddressId, setNewAddressId] = useState(createDeliveryAddressId);
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [openAddressMenuId, setOpenAddressMenuId] = useState<string | null>(null);
 
@@ -773,11 +776,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const currentAddressDraft = useMemo<SavedDeliveryAddress>(
     () => ({
-      id: editingAddressId ?? '',
+      id: editingAddressId ?? newAddressId,
       firstName: address.firstName.trim(),
       lastName: address.lastName.trim(),
       customerName: `${address.firstName} ${address.lastName}`.trim(),
       contactEmail:
+        savedAddresses.find(entry => entry.id === editingAddressId)?.contactEmail ||
         user?.email?.trim() ||
         paymentState.PAYSTACK.email ||
         '',
@@ -791,7 +795,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       country: address.country.trim() || 'Nigeria',
       updatedAt: new Date().toISOString(),
     }),
-    [address, editingAddressId, paymentState, user?.email],
+    [address, editingAddressId, newAddressId, paymentState, savedAddresses, user?.email],
   );
 
   const isCurrentAddressComplete = useMemo(
@@ -1005,9 +1009,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
     const nextAddresses = upsertDeliveryAddress(user?.id, currentAddressDraft);
     setSavedAddresses(nextAddresses);
-    if (nextAddresses[0]) {
-      setEditingAddressId(nextAddresses[0].id);
-    }
+    const selected = findSavedDeliveryAddress(nextAddresses, currentAddressDraft);
+    if (selected) setEditingAddressId(selected.id);
     setOpenAddressMenuId(null);
     setAddressFormOpen(false);
     toast.success(editingAddressId ? 'Shipping address updated.' : 'Shipping address saved.');
@@ -1015,6 +1018,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const handleStartNewAddress = useCallback(() => {
     setEditingAddressId(null);
+    setNewAddressId(createDeliveryAddressId());
     setOpenAddressMenuId(null);
     setAddress({
       firstName: user?.firstName ?? address.firstName,
@@ -1328,15 +1332,15 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
 
       const contactInfo = buildContactInfo(paymentSubmissionData, address);
-      const nextAddresses = upsertDeliveryAddress(user?.id, {
+      const savedDraft = {
         ...currentAddressDraft,
         contactEmail: currentAddressDraft.contactEmail || paymentSubmissionData.email || '',
-      });
+      };
+      const nextAddresses = upsertDeliveryAddress(user?.id, savedDraft);
       setSavedAddresses(nextAddresses);
       pushDeliveryAddressBook(user?.id, nextAddresses);
-      if (nextAddresses[0]) {
-        setEditingAddressId(nextAddresses[0].id);
-      }
+      const selected = findSavedDeliveryAddress(nextAddresses, savedDraft);
+      if (selected) setEditingAddressId(selected.id);
 
       setCheckoutProgressStage('PREPARING_PAYMENT');
       setCheckoutProgressMessage('Preparing your secure payment session...');
@@ -1594,6 +1598,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <button
                               type="button"
                               onClick={() => applySavedAddress(savedAddress)}
+                              aria-pressed={isSelected}
                               className="flex-1 text-left"
                             >
                           <p className="text-sm font-semibold text-slate-900 dark:text-white">
