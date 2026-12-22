@@ -539,10 +539,20 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const bankDetailsDirty =
     hasExistingAccount && (bankChanged || accountNumberProvided);
   const canResyncCurrentAccount = Boolean(hasExistingAccount && (bankCode || account?.bankCode));
+  const savedContactName = account?.primaryContactName ?? accountResponse?.suggestedDefaults.primaryContactName ?? '';
+  const savedContactEmail = account?.primaryContactEmail ?? accountResponse?.suggestedDefaults.primaryContactEmail ?? '';
+  const savedContactPhone = account?.primaryContactPhone ?? accountResponse?.suggestedDefaults.primaryContactPhone ?? '';
+  const normalizedPhone = (value: string) => normalizePhoneToE164(value.trim()) ?? value.trim();
+  const contactDetailsDirty = hasExistingAccount && (
+    primaryContactName.trim() !== savedContactName.trim() ||
+    primaryContactEmail.trim() !== savedContactEmail.trim() ||
+    normalizedPhone(primaryContactPhone) !== normalizedPhone(savedContactPhone)
+  );
+  const accountDetailsDirty = bankDetailsDirty || contactDetailsDirty;
   const primarySyncConfig = {
     useExistingAccountNumber:
       hasExistingAccount && !bankChanged && !accountNumberProvided,
-    successMessage: bankDetailsDirty
+    successMessage: accountDetailsDirty
       ? 'Payout account updated'
       : 'Payout account synced',
   };
@@ -596,6 +606,23 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       : explicitlyEligible
         ? { ...statusMeta, label: 'Eligible for payouts' }
         : statusMeta;
+  const primaryAction = account?.status === 'PENDING_SYNC' && !accountDetailsDirty && !accountNumberProvided
+    ? 'refresh'
+    : !hasExistingAccount || accountDetailsDirty
+      ? 'save'
+      : 'resync';
+  const primaryLabel = primaryAction === 'save'
+    ? (hasExistingAccount ? 'Save changes and sync' : 'Save and sync account')
+    : primaryAction === 'refresh'
+      ? 'Refresh status'
+      : account?.status === 'SYNC_ERROR'
+        ? 'Retry sync'
+        : 'Resync account';
+  const ownershipNeedsRefresh = !syntheticAccount && ['UNVERIFIED', 'PENDING', 'REVIEW_REQUIRED', 'UNKNOWN'].includes(String(ownership?.status ?? '').toUpperCase());
+  const showSecondaryRefresh = primaryAction !== 'refresh' && (
+    (!accountResponse && !loading) ||
+    (hasExistingAccount && (account?.status !== 'ACTIVE' || Boolean(account?.lastSyncError) || ownershipNeedsRefresh || payoutsBlocked))
+  );
   const [useModalBankMenu, setUseModalBankMenu] = useState(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia('(max-width: 640px)').matches;
@@ -1012,7 +1039,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       <p className="text-sm text-gray-600 dark:text-gray-300">
         Saving payout details requires an extra identity check. If this is your first time,
         ARU will guide you through setting up a passkey or authenticator app.{' '}
-        <Link to="/settings/mfa-recovery" className="font-medium underline">
+        <Link to="/settings/mfa-recovery" className="rounded-sm font-semibold text-[color:var(--brand-primary-strong)] underline underline-offset-2 hover:text-[color:var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)] dark:text-[color:var(--brand-primary)]">
           Need help recovering verification access?
         </Link>
       </p>
@@ -1198,41 +1225,31 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => void handlePrimarySave()}
-          disabled={loading || saving}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {syncAction === 'primary' ? <InlineSpinner /> : null}
-          {syncAction === 'primary'
-            ? 'Syncing account...'
-            : hasExistingAccount
-              ? 'Save changes and sync'
-              : 'Save and sync account'}
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            executeSync({
+          onClick={() => {
+            if (primaryAction === 'save') void handlePrimarySave();
+            else if (primaryAction === 'refresh') void loadPanel();
+            else void executeSync({
               useExistingAccountNumber: true,
               successMessage: 'Current payout account resynced',
               action: 'resync',
-            })
-          }
-          disabled={loading || saving || !canResyncCurrentAccount}
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-white dark:hover:bg-white/5"
+            });
+          }}
+          disabled={loading || saving || (primaryAction === 'resync' && !canResyncCurrentAccount)}
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {syncAction === 'resync' ? <InlineSpinner /> : null}
-          {syncAction === 'resync' ? 'Resyncing...' : 'Resync current account'}
+          {saving || loading ? <InlineSpinner /> : null}
+          {syncAction === 'primary' ? 'Syncing account...' : syncAction === 'resync' ? 'Resyncing...' : loading ? 'Refreshing...' : primaryLabel}
         </button>
-        <button
-          type="button"
-          onClick={() => void loadPanel()}
-          disabled={loading || saving}
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-white dark:hover:bg-white/5"
-        >
-          {loading ? <InlineSpinner /> : null}
-          {loading ? 'Refreshing...' : 'Refresh status'}
-        </button>
+        {showSecondaryRefresh && (
+          <button
+            type="button"
+            onClick={() => void loadPanel(false, accountDetailsDirty)}
+            disabled={loading || saving}
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[color:var(--brand-primary-strong)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)] disabled:opacity-60 dark:text-[color:var(--brand-primary)]"
+          >
+            Refresh status
+          </button>
+        )}
       </div>
 
       <ConfirmDialog
