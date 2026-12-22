@@ -13,6 +13,7 @@ import {
   type ProfileGender,
 } from '@/lib/profileGender';
 import type { RootState } from '@/store';
+import { measurementReminderDays, MEASUREMENT_REMINDER_GUIDANCE } from './measurementReminder';
 import type { SizeFitProfile } from '@/types/sizeFit';
 
 const SizeFitSettings: React.FC = () => {
@@ -23,6 +24,8 @@ const SizeFitSettings: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [savingGender, setSavingGender] = useState(false);
   const [profile, setProfile] = useState<SizeFitProfile | null>(null);
+  const [reminderDraft, setReminderDraft] = useState('');
+  const reminderDays = measurementReminderDays(reminderDraft);
 
   useEffect(() => {
     const load = async () => {
@@ -30,6 +33,7 @@ const SizeFitSettings: React.FC = () => {
         setLoading(true);
         const data = await SizeFitApi.getMyProfile();
         setProfile(data);
+        setReminderDraft(String(data?.requireUpdateEveryDays ?? ''));
       } catch (error) {
         console.error('Failed to load size fit settings', error);
         toast.error('Failed to load size fitting settings');
@@ -41,14 +45,14 @@ const SizeFitSettings: React.FC = () => {
   }, []);
 
   const save = async () => {
-    if (!profile) return;
+    if (!profile || saving || reminderDays === null) return;
     try {
       setSaving(true);
       const updated = await SizeFitApi.updateSettings({
         visibility: profile.visibility,
         sharePolicy: profile.sharePolicy,
         notifyOnShare: profile.notifyOnShare,
-        requireUpdateEveryDays: profile.requireUpdateEveryDays,
+        requireUpdateEveryDays: reminderDays,
       });
       setProfile((prev) => (prev ? { ...prev, ...updated } : prev));
       toast.success('Size fitting settings updated');
@@ -169,19 +173,22 @@ const SizeFitSettings: React.FC = () => {
         <label className="block text-sm text-gray-700 dark:text-gray-300">
           <span className="block mb-1 font-medium">Reminder Every (days)</span>
           <input
-            type="number"
-            min={7}
-            max={60}
-            value={profile.requireUpdateEveryDays}
-            onChange={(e) =>
-              setProfile((prev) =>
-                prev
-                  ? { ...prev, requireUpdateEveryDays: Number(e.target.value || 14) }
-                  : prev,
-              )
-            }
-            className="w-full rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-black/30 px-3 py-2"
+            type="text"
+            inputMode="numeric"
+            value={reminderDraft}
+            onChange={(e) => setReminderDraft(e.target.value)}
+            aria-invalid={reminderDays === null}
+            aria-describedby="size-fit-reminder-guidance"
+            disabled={saving}
+            className="w-full rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-black/30 px-3 py-2 aria-[invalid=true]:border-red-500"
           />
+          <span
+            id="size-fit-reminder-guidance"
+            aria-live="polite"
+            className={`mt-1 block text-xs ${reminderDays === null ? 'text-red-600 dark:text-red-400' : 'text-gray-500'}`}
+          >
+            {MEASUREMENT_REMINDER_GUIDANCE}
+          </span>
         </label>
 
         <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -200,7 +207,7 @@ const SizeFitSettings: React.FC = () => {
           <button
             type="button"
             onClick={save}
-            disabled={saving}
+            disabled={saving || reminderDays === null}
             className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm px-4 py-2 disabled:opacity-60"
           >
             Save
