@@ -1,3 +1,4 @@
+import { storeCapabilityUnavailable, storeCustomOrdersOff, storeRushOrdersOff } from '@/utils/storeCustomOrderCapabilities';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { ProductFabricPricingSuggestion } from '@/features/products/fabricPricingSuggestion';
@@ -32,6 +33,8 @@ interface CustomOrderConfigurationEditorProps {
   defaultBaseCharge?: string | number | null;
   defaultProductionLeadLabel?: string | null;
   maxProductionLeadDays?: number | null;
+  storeCustomOrdersAllowed?: boolean | null;
+  storeRushAllowed?: boolean | null;
   disabled?: boolean;
   onRequiredMeasurementKeysChange?: (keys: string[]) => void;
   onCompletenessChange?: (missingFieldLabels: string[]) => void;
@@ -429,6 +432,8 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   defaultBaseCharge,
   defaultProductionLeadLabel,
   maxProductionLeadDays = null,
+  storeCustomOrdersAllowed = true,
+  storeRushAllowed = true,
   disabled = false,
   onRequiredMeasurementKeysChange,
   onCompletenessChange,
@@ -1092,6 +1097,8 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   };
 
   const configurationIssueLabels = useMemo(() => {
+    if (storeCustomOrdersAllowed !== true) return [storeCustomOrdersAllowed === false ? storeCustomOrdersOff : storeCapabilityUnavailable];
+    if (form.rushEnabled && storeRushAllowed !== true && !configuration?.rushEnabled) return [storeRushAllowed === false ? storeRushOrdersOff : storeCapabilityUnavailable];
     const missing = new Set<keyof FieldErrors>();
     if (!form.baseProductionCharge.trim()) missing.add('baseProductionCharge');
     if (!form.fabricCostPerYard.trim()) missing.add('fabricCostPerYard');
@@ -1110,7 +1117,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     return FIELD_ERROR_FOCUS_ORDER.filter((key) => missing.has(key)).map(
       (key) => CONFIGURATION_FIELD_LABELS[key],
     ).concat(Object.values(timingErrors).filter((message): message is string => Boolean(message)));
-  }, [form, showFabricRules, timingErrors]);
+  }, [form, showFabricRules, timingErrors, storeCustomOrdersAllowed, storeRushAllowed, configuration?.rushEnabled]);
 
   useEffect(() => {
     onCompletenessChange?.(configurationIssueLabels);
@@ -1135,6 +1142,12 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       return null;
     };
 
+    if (storeCustomOrdersAllowed !== true) {
+      return failDraftValidation(storeCustomOrdersAllowed === false ? storeCustomOrdersOff : storeCapabilityUnavailable);
+    }
+    if (form.rushEnabled && storeRushAllowed !== true && !configuration?.rushEnabled) {
+      return failDraftValidation(storeRushAllowed === false ? storeRushOrdersOff : storeCapabilityUnavailable);
+    }
     if (sourceId && !brandId) {
       return failDraftValidation('Brand context is unavailable for this store session.');
     }
@@ -1327,6 +1340,9 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   }, [
     averageBaseYards,
     brandId,
+    storeCustomOrdersAllowed,
+    storeRushAllowed,
+    configuration?.rushEnabled,
     focusFirstFieldError,
     measurementPointByKey,
     form,
@@ -1961,7 +1977,8 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
             <label className={`flex cursor-pointer items-center justify-between gap-4 rounded-xl px-4 py-3 transition-colors ${form.rushEnabled ? 'bg-emerald-50/80 border-0 shadow-[0_2px_12px_rgba(16,185,129,0.14)] dark:bg-emerald-950/30' : 'bg-slate-50 border-0 shadow-[] dark:bg-white/5'}`}>
               <div>
                 <p className="text-sm font-semibold text-slate-800 dark:text-white">⚡ Rush ordering</p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Allow buyers to request rush production</p>
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{storeRushAllowed === true ? "Allow buyers to request rush production" : storeRushAllowed === false ? storeRushOrdersOff : "Store rush policy could not be confirmed."}</p>
+                {storeRushAllowed !== true && form.rushEnabled ? <p className="mt-1 text-[11px] text-slate-500">Your saved rush setup is retained but unavailable for new rush orders.</p> : null}
               </div>
               <div className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors duration-200 ${form.rushEnabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-white/20'}`}>
                 <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${form.rushEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -1970,8 +1987,8 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
                   className="sr-only"
                   aria-label="Rush ordering enabled"
                   checked={form.rushEnabled}
-                  onChange={(event) => updateForm('rushEnabled', event.target.checked)}
-                  disabled={disabled}
+                  onChange={(event) => { if (!event.target.checked || storeRushAllowed === true) updateForm('rushEnabled', event.target.checked); }}
+                  disabled={disabled || (storeRushAllowed !== true && !form.rushEnabled)}
                 />
               </div>
             </label>

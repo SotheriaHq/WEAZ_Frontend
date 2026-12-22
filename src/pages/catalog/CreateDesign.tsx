@@ -1,3 +1,4 @@
+import { readStoreCustomOrderCapabilities, storeCapabilityUnavailable, storeCustomOrdersOff } from '@/utils/storeCustomOrderCapabilities';
 import { useQuery } from '@tanstack/react-query';
 import { DesignTaxonomyProposalField, type SelectedTaxonomyProposal } from '@/components/categories/DesignTaxonomyProposalField';
 import { useCategorySuggestions } from '@/hooks/useCategorySuggestions';
@@ -380,19 +381,25 @@ const CreateDesignInner: React.FC = () => {
   const { data: storePolicyDefaults } = useCachedResource<{
     processingTime: string;
     customOrderLeadTime: string;
+    customOrdersAllowed: boolean;
+    rushAllowed: boolean;
   }>({
-    queryKey: ['design-create', 'store-policy-defaults', user?.id ?? 'anon'],
+    queryKey: ['design-create', 'store-policy-capabilities', user?.id ?? 'anon'],
     enabled: Boolean(user?.id),
     queryFn: async () => {
       const policies = await getStorePolicies();
       return {
         processingTime: policies.processingTime || '',
         customOrderLeadTime: policies.shippingRules?.customOrderSettings?.leadTime || '',
+        ...readStoreCustomOrderCapabilities(policies.shippingRules),
       };
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
     gcTime: 30 * 60 * 1000,
   });
+  const storeCustomOrdersAllowed = storePolicyDefaults?.customOrdersAllowed ?? null;
+  const storeRushAllowed = storePolicyDefaults?.rushAllowed ?? null;
+  const customCapabilityMessage = storeCustomOrdersAllowed === false ? storeCustomOrdersOff : storeCapabilityUnavailable;
 
   useEffect(() => {
     if (!cachedTagSuggestions) return;
@@ -590,6 +597,7 @@ const CreateDesignInner: React.FC = () => {
     [files],
   );
   const isValid =
+    storeCustomOrdersAllowed === true &&
     title.trim().length > 0 &&
     missingRequiredMediaSlots.length === 0 &&
     files.length <= DESIGN_MAX_MEDIA_COUNT &&
@@ -964,7 +972,7 @@ const CreateDesignInner: React.FC = () => {
     setSubmitIntent("draft");
     setIsSubmitting(true);
     try {
-      if (isEditMode && id) {
+      if (isEditMode && id && storeCustomOrdersAllowed === true) {
         await customOrderEditorRef.current?.saveConfiguration({
           silentSuccess: true,
           silent: true,
@@ -1004,8 +1012,8 @@ const CreateDesignInner: React.FC = () => {
         return;
       }
 
-      const pendingCustomOrderDraft =
-        customOrderEditorRef.current?.buildConfigurationDraft({ silent: true }) ?? null;
+      const pendingCustomOrderDraft = storeCustomOrdersAllowed === true
+        ? customOrderEditorRef.current?.buildConfigurationDraft({ silent: true }) ?? null : null;
       const filesSnapshot = [...files];
       const coverIndexSnapshot = coverIndex;
       const draftTask = createPublishTask({
@@ -1212,6 +1220,10 @@ const CreateDesignInner: React.FC = () => {
   };
 
   const handlePublishClick = () => {
+    if (storeCustomOrdersAllowed !== true) {
+      toast.error(customCapabilityMessage);
+      return;
+    }
     if (!isValid) {
       const reasons: string[] = [];
       if (title.trim().length === 0) {
@@ -2322,6 +2334,7 @@ const CreateDesignInner: React.FC = () => {
                       Every design is made to order. Complete this setup to submit your design and take orders.
                     </p>
                     <div className="w-full">
+                      {storeCustomOrdersAllowed !== true ? <p role="status" className="text-xs text-[var(--text-secondary)]">{customCapabilityMessage} You can still save the design as a draft.</p> : null}
                       <CustomOrderConfigurationEditor
                         ref={customOrderEditorRef}
                         sourceType="DESIGN"
@@ -2332,7 +2345,9 @@ const CreateDesignInner: React.FC = () => {
                         defaultBaseCharge={minPrice}
                         defaultProductionLeadLabel={storeCustomOrderLeadTimeLabel}
                         maxProductionLeadDays={storeMaxProductionLeadDays}
-                        disabled={disabled}
+                        storeCustomOrdersAllowed={storeCustomOrdersAllowed}
+                        storeRushAllowed={storeRushAllowed}
+                        disabled={disabled || storeCustomOrdersAllowed !== true}
                         onRequiredMeasurementKeysChange={handleCustomOrderMeasurementKeysChange}
                       />
                     </div>
@@ -2413,7 +2428,7 @@ const CreateDesignInner: React.FC = () => {
                     <p className="text-xs text-[var(--text-muted)] mb-2">
                       {isValid
                         ? 'All required fields are complete. Your design is ready for immediate publishing.'
-                        : 'Complete all required fields across both tabs before publishing:'}
+                        : storeCustomOrdersAllowed !== true ? customCapabilityMessage : 'Complete all required fields across both tabs before publishing:'}
                     </p>
                     {!isValid && (
                       <div className="flex flex-wrap gap-1.5">
