@@ -166,7 +166,7 @@ const SuggestionCard = ({
         <button
           type="button"
           onClick={() => onHide(item, block)}
-          className="rounded-full border border-black/10 px-2 py-1 text-[11px] font-medium text-slate-500 transition hover:bg-black/5 hover:text-slate-800 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+          className="rounded-full px-[9px] py-[5px] text-[11px] font-bold text-[color:color-mix(in_srgb,var(--brand-primary-strong)_80%,var(--text-secondary))] transition-colors hover:bg-[var(--menu-hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)] dark:text-[color:color-mix(in_srgb,var(--brand-primary)_75%,var(--text-primary))]"
         >
           Not interested
         </button>

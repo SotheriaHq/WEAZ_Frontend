@@ -6,6 +6,9 @@ import { EMPTY_MARKET_FILTERS, type MarketFilters } from './marketFilterState';
 import { mergeStableMarketCategories, withStableMarketCategoryFacets } from './stabilizeMarketCategories';
 import { MarketFilterSheet } from '@/components/market/composed/MarketFilterSheet';
 import SearchField from '@/components/SearchField';
+import { formatProductReviewSummary } from '@/utils/productReviewSummary';
+import suggestionSource from '@/components/market/MarketSuggestionBlocks.tsx?raw';
+import productDetailSource from '@/components/catalog/InlineProductDetail.tsx?raw';
 
 vi.mock('react-redux', () => ({
   useSelector: (select: (state: { ui: { isMobile: boolean } }) => unknown) => select({ ui: { isMobile: false } }),
@@ -142,5 +145,26 @@ describe('SearchField icon clearance', () => {
     render(<SearchField collapsible={false} placeholder="Search pieces" />);
     const input = screen.getByRole('combobox');
     expect(input.className).toContain('pl-11');
+  });
+});
+
+describe('market suggestion dismissal and real product reviews', () => {
+  it('keeps dismissal borderless, bold, themed and keyboard focusable', () => {
+    const buttonClass = suggestionSource.match(/onClick=\{\(\) => onHide\(item, block\)\}\s*className="([^"]+)"/)?.[1] ?? '';
+    expect(buttonClass).not.toMatch(/\bborder(?:-|\b)/);
+    expect(buttonClass).toContain('font-bold');
+    expect(buttonClass).toContain('--brand-primary');
+    expect(buttonClass).toContain('focus-visible:ring-2');
+    expect(buttonClass).toContain('px-[9px] py-[5px]');
+  });
+  it('does not invent reviews while the product details load or when data is missing', () => {
+    expect(formatProductReviewSummary({})).toBeNull();
+    expect(formatProductReviewSummary({ avgRating: 0, totalReviews: 0 })).toBe('No reviews yet');
+    expect(formatProductReviewSummary({ avgRating: 4, totalReviews: 1 })).toBe('⭐ 4.0 out of 5 (1 review)');
+    expect(formatProductReviewSummary({ avgRating: 4.8, totalReviews: 12 })).toBe('⭐ 4.8 out of 5 (12 reviews)');
+    expect(formatProductReviewSummary({ avgRating: 6, totalReviews: 2 })).toBeNull();
+    expect(formatProductReviewSummary({ avgRating: 4, totalReviews: -1 })).toBeNull();
+    expect(productDetailSource).not.toContain('(12 reviews)');
+    expect(productDetailSource).toContain('productDetailQuery.data?.id === product.id');
   });
 });

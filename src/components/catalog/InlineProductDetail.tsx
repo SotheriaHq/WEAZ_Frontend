@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { useImagePreload } from '@/hooks/useImagePreload';
 import { productApi } from '@/api/ProductApi';
+import { reviewApi } from '@/api/ReviewApi';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { toToastMessage } from '@/utils/errorMessage';
@@ -33,6 +34,7 @@ import {
   isStrictlyOutOfStockProduct,
 } from '@/lib/productAvailability';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
+import { formatProductReviewSummary } from '@/utils/productReviewSummary';
 
 interface InlineProductDetailProps {
   product: StoreProduct;
@@ -201,6 +203,16 @@ export default function InlineProductDetail({
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });
+  const reviewSummaryQuery = useQuery({
+    queryKey: ['product-review-summary', product.id, currentUser?.id ?? 'guest'],
+    queryFn: () => reviewApi.getProductReviewSummary(product.id),
+    enabled: productDetailQuery.isSuccess && productDetailQuery.data?.id === product.id,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+  const ratingLabel = reviewSummaryQuery.isSuccess && reviewSummaryQuery.data
+    ? formatProductReviewSummary(reviewSummaryQuery.data)
+    : null;
   const galleryProduct = useMemo(() => {
     const detail = productDetailQuery.data;
     if (!detail) return product;
@@ -715,11 +727,9 @@ export default function InlineProductDetail({
               </div>
             )}
             
-            {/* Rating placeholder */}
-            <div className="flex items-center gap-2 mt-2">
-              <div className="flex items-center gap-0.5 text-sm" aria-label="4 out of 5 stars">⭐⭐⭐⭐☆</div>
-              <span className="text-sm text-gray-500">(12 reviews)</span>
-            </div>
+            {ratingLabel && (
+              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{ratingLabel}</p>
+            )}
           </div>
 
           {/* Price */}

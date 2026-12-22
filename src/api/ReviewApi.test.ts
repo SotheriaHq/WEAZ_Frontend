@@ -56,6 +56,16 @@ describe('reviewApi lifecycle client', () => {
     del.mockReset();
   });
 
+  it('reads only the approved aggregate from the public product review endpoint', async () => {
+    get.mockResolvedValueOnce({ data: { data: { items: [reviewPayload], summary: { averageRating: 4.5, reviewCount: 2 } } } });
+    await expect(reviewApi.getProductReviewSummary('product-1')).resolves.toEqual({ avgRating: 4.5, totalReviews: 2 });
+    expect(get).toHaveBeenCalledWith('/reviews/product/product-1', { params: { limit: 1 } });
+    get.mockResolvedValueOnce({ data: { data: { items: [], summary: { averageRating: 0, reviewCount: 0 } } } });
+    await expect(reviewApi.getProductReviewSummary('product-2')).resolves.toEqual({ avgRating: 0, totalReviews: 0 });
+    get.mockResolvedValueOnce({ data: { data: { items: [] } } });
+    await expect(reviewApi.getProductReviewSummary('product-3')).resolves.toBeNull();
+  });
+
   it('loads prompts from the lifecycle endpoint', async () => {
     get.mockResolvedValueOnce({
       data: {
