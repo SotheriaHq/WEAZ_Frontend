@@ -1,3 +1,4 @@
+import { BuyerPaymentFigures } from './BuyerPaymentFigures';
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -54,6 +55,7 @@ function RecoveryContent({ reference }: { reference: string }) {
     {error && <p role="alert">Payment status could not be loaded. Sign in with the account that paid or try again.</p>}
     {item && <>
       <p className="break-all text-sm">Reference: {item.reference}</p>
+      <BuyerPaymentFigures item={item} />
       {item.state === 'REVIEW' && <p role="status" className="rounded-xl bg-surface-container-low p-4 font-semibold">{PAYMENT_REVIEW_GUIDANCE} {item.orderCount === 0 ? 'No order has been created yet.' : 'Your order is separate from this payment review.'}</p>}
       {item.state === 'CAPTURED_AWAITING_ORDER' && <p>Payment is confirmed but the order has not been finalized. Do not pay again.</p>}
       {item.state === 'CHECKING' && <p>No order has been created yet. Do not pay again while confirmation is pending.</p>}
