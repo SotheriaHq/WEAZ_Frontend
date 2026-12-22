@@ -406,7 +406,7 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
                 <ReadinessItem label="Basic info complete" checked={basicComplete} />
                 <ReadinessItem label="Policies set" checked={policiesComplete} />
                 <ReadinessItem label="Social links (optional)" checked={socialComplete} />
-                <ReadinessItem label="Payout account ready" checked={paymentAccountComplete} />
+                <ReadinessItem label="Payout account ready for store setup" checked={paymentAccountComplete} />
                 {hoursRequired ? (
                   <ReadinessItem label="Working hours set" checked={hoursComplete} />
                 ) : null}

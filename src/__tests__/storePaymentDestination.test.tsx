@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import userReducer from '@/features/userSlice';
 import StorePaymentAccountPanel from '@/components/store/StorePaymentAccountPanel';
+import reviewStepSource from '@/components/store/wizard/StoreReviewStep.tsx?raw';
 
 const api = vi.hoisted(() => ({
   getStorePaymentAccount: vi.fn(),
@@ -320,13 +321,81 @@ describe('Studio payout destination lookup', () => {
     expect(screen.queryByText('Ready for payouts')).toBeNull();
   });
 
+  it('labels a synthetic lookup and confirmation as test-only despite a placeholder name', async () => {
+    api.listStorePaymentBanks.mockResolvedValue([{ id: 1, code: '001', name: 'Test Bank', currency: 'NGN' }]);
+    api.verifyStorePaymentAccount.mockResolvedValue(lookup(FULL_NUMBER, 'FIXTURE BRAND', {
+      bankCode: '001', bankName: 'Test Bank',
+      resolution: { status: 'SYNTHETIC', authoritative: false },
+      confirmationToken: 'synthetic-test-token',
+    }));
+    mount();
+    const bank = await screen.findByLabelText('Settlement bank');
+    await screen.findByRole('option', { name: 'Test Bank' });
+    fireEvent.change(bank, { target: { value: '001' } });
+    fireEvent.change(screen.getByPlaceholderText('0001234567'), { target: { value: FULL_NUMBER } });
+    expect(await screen.findByText('Test account found')).toBeInTheDocument();
+    expect(screen.getByText('Test account placeholder name')).toBeInTheDocument();
+    expect(screen.getByText('FIXTURE BRAND')).toBeInTheDocument();
+    expect(screen.queryByText('Account name found')).not.toBeInTheDocument();
+    expect(screen.queryByText('Name on the bank account')).not.toBeInTheDocument();
+    expect(screen.getByText(/not a verified bank name or ownership check/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
+    expect(toastMock.error).toHaveBeenCalledWith('Confirm this test payout destination before saving');
+    expect(api.updateStorePaymentAccount).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this test payout destination/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
+    await waitFor(() => expect(api.updateStorePaymentAccount).toHaveBeenCalledTimes(1));
+    expect(api.updateStorePaymentAccount.mock.calls[0][0]).toMatchObject({ bankCode: '001', confirmationToken: 'synthetic-test-token' });
+  });
+
+  it('distinguishes synthetic sync and setup readiness from actual payout eligibility', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({
+      status: 'ACTIVE', isReady: true, bankCode: '001', bankName: 'Test Bank', maskedAccountNumber: '******6789',
+      accountName: 'FIXTURE CONTACT', resolution: { status: 'SYNTHETIC' },
+      ownership: { status: 'UNVERIFIED', reasonCode: 'SYNTHETIC_RESOLUTION_NOT_AUTHORITATIVE', nextAction: 'CONTACT_SUPPORT', updatedAt: null },
+      payoutEligibility: { status: 'NOT_ENFORCED', reasonCode: null },
+    }));
+    mount();
+    expect(await screen.findByText('Test account synced')).toBeInTheDocument();
+    expect(screen.getByText('Ownership not verified (test account)')).toBeInTheDocument();
+    expect(screen.getByText('Test account placeholder name: FIXTURE CONTACT')).toBeInTheDocument();
+    expect(screen.queryByText(/Ready for payouts|Eligible for payouts|Ownership confirmed|Name on account:/i)).not.toBeInTheDocument();
+    expect(reviewStepSource).toContain('Payout account ready for store setup');
+    expect(reviewStepSource).toContain('paymentAccount?.isReady === true');
+  });
+
+  it('still identifies a saved Test Bank when synthetic ownership evaluation has not finished', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({
+      status: 'ACTIVE', isReady: true, bankCode: '001', bankName: 'Test Bank', maskedAccountNumber: '******6789',
+      accountName: 'FIXTURE CONTACT', resolution: { status: 'RESOLVED' },
+      payoutEligibility: { status: 'NOT_ENFORCED', reasonCode: null },
+    }));
+    mount();
+    expect(await screen.findByText('Test account synced')).toBeInTheDocument();
+    expect(screen.getByText('Ownership not verified (test account)')).toBeInTheDocument();
+    expect(screen.queryByText('Eligible for payouts')).not.toBeInTheDocument();
+  });
+
+  it('shows actual payout eligibility only for explicitly eligible, verified real destinations', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(accountResponse({
+      status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Fixture Bank', maskedAccountNumber: '******6789',
+      resolution: { status: 'RESOLVED' },
+      ownership: { status: 'VERIFIED', reasonCode: null, nextAction: 'NONE', updatedAt: null },
+      payoutEligibility: { status: 'ELIGIBLE', reasonCode: null },
+    }));
+    mount();
+    expect(await screen.findByText('Eligible for payouts')).toBeInTheDocument();
+    expect(screen.getByText('Ownership confirmed')).toBeInTheDocument();
+  });
+
   it('makes no ownership claim when the server sends no ownership state', async () => {
     api.getStorePaymentAccount.mockResolvedValue(
       accountResponse({ status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Guaranty Trust Bank', maskedAccountNumber: '******6789' }),
     );
     mount();
 
-    expect(await screen.findByText('Ready for payouts')).toBeInTheDocument();
+    expect(await screen.findByText('Payout account synced')).toBeInTheDocument();
+    expect(screen.queryByText('Eligible for payouts')).not.toBeInTheDocument();
     expect(screen.queryByText(/ownership/i)).toBeNull();
   });
 });

@@ -34,7 +34,7 @@ interface StorePaymentAccountPanelProps {
 const STATUS_COPY: Record<string, { emoji: string; label: string; tone: string }> = {
   ACTIVE: {
     emoji: '✅',
-    label: 'Ready for payouts',
+    label: 'Payout account synced',
     tone: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200',
   },
   PENDING_SYNC: {
@@ -567,21 +567,35 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const destinationChanging = accountNumberProvided;
   const lookedUpAccountName = currentLookup?.accountName ?? null;
   const ownership = account?.ownership ?? null;
-  const ownershipLabel = ownership
-    ? OWNERSHIP_LABELS[String(ownership.status).toUpperCase()] ?? null
-    : null;
-  const nextActionCopy = ownership
-    ? NEXT_ACTION_COPY[String(ownership.nextAction).toUpperCase()] ?? null
-    : null;
+  const syntheticAccount = account?.resolution?.status === 'SYNTHETIC' ||
+    ownership?.reasonCode === 'SYNTHETIC_RESOLUTION_NOT_AUTHORITATIVE' ||
+    (account?.bankCode === '001' && /test bank/i.test(account.bankName ?? ''));
+  const ownershipLabel = syntheticAccount
+    ? 'Ownership not verified (test account)'
+    : ownership
+      ? OWNERSHIP_LABELS[String(ownership.status).toUpperCase()] ?? null
+      : null;
+  const nextActionCopy = syntheticAccount
+    ? 'Test Bank cannot verify a real account holder. Use a real bank account for ownership confirmation.'
+    : ownership
+      ? NEXT_ACTION_COPY[String(ownership.nextAction).toUpperCase()] ?? null
+      : null;
   const payoutsBlocked =
     String(account?.payoutEligibility?.status ?? '').toUpperCase() === 'BLOCKED';
+  const explicitlyEligible = account?.isReady === true && !syntheticAccount &&
+    String(account?.payoutEligibility?.status ?? '').toUpperCase() === 'ELIGIBLE' &&
+    String(ownership?.status ?? '').toUpperCase() === 'VERIFIED';
   const chipMeta = payoutsBlocked
     ? {
         emoji: '⏸️',
         label: 'Payouts paused',
         tone: STATUS_COPY.SYNC_ERROR.tone,
       }
-    : statusMeta;
+    : account?.status === 'ACTIVE' && syntheticAccount
+      ? { ...statusMeta, label: 'Test account synced' }
+      : explicitlyEligible
+        ? { ...statusMeta, label: 'Eligible for payouts' }
+        : statusMeta;
   const [useModalBankMenu, setUseModalBankMenu] = useState(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia('(max-width: 640px)').matches;
@@ -656,7 +670,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         return;
       }
       if (!destinationConfirmed) {
-        toast.error('Confirm this is your business payout account before saving');
+        toast.error(lookupState.synthetic ? 'Confirm this test payout destination before saving' : 'Confirm this is your business payout account before saving');
         return;
       }
       confirmationToken = lookupState.confirmationToken ?? undefined;
@@ -725,7 +739,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     }
 
     if (destinationChanging && !destinationConfirmed) {
-      toast.error('Confirm this is your business payout account before saving');
+      toast.error(currentLookup?.synthetic ? 'Confirm this test payout destination before saving' : 'Confirm this is your business payout account before saving');
       return;
     }
 
@@ -789,7 +803,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
 
         const synthetic =
           result.resolution?.status === 'SYNTHETIC' ||
-          (!result.resolution && lookupBankCode === '001');
+          (lookupBankCode === '001' && (!result.resolution || /test bank/i.test(result.bankName ?? '')));
         setLookupState({
           status: 'found',
           key: lookupKey,
@@ -958,7 +972,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
             </div>
             {account?.accountName ? (
               <div className="mt-1 break-words text-xs text-gray-500 dark:text-gray-400">
-                Name on account: {account.accountName}
+                {syntheticAccount ? 'Test account placeholder name' : 'Name on account'}: {account.accountName}
               </div>
             ) : null}
           </div>
@@ -1063,7 +1077,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
             ) : null}
             {currentLookup ? (
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-100">
-                <div className="font-semibold">Account name found</div>
+                <div className="font-semibold">{currentLookup.synthetic ? 'Test account found' : 'Account name found'}</div>
                 <div className="mt-1 break-words">{currentLookup.message}</div>
               </div>
             ) : null}
@@ -1072,7 +1086,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
                 <div className="font-semibold">Lookup expired</div>
                 <div className="break-words">
                   {lookupState.accountName
-                    ? `${lookupState.accountName} • ${lookupState.maskedAccountNumber ?? ''}. ${lookupState.message}`
+                    ? `${lookupState.synthetic ? 'Test placeholder: ' : ''}${lookupState.accountName} • ${lookupState.maskedAccountNumber ?? ''}. ${lookupState.message}`
                     : lookupState.message}
                 </div>
                 <button
@@ -1109,7 +1123,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           <div className="space-y-3 md:col-span-2">
             <div className={metaCardClassName}>
               <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                Name on the bank account
+                {currentLookup.synthetic ? 'Test account placeholder name' : 'Name on the bank account'}
               </div>
               <div className="mt-1 break-words text-sm font-semibold text-gray-900 dark:text-white">
                 {lookedUpAccountName}
@@ -1127,9 +1141,11 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
                 className="mt-0.5 h-5 w-5 shrink-0 accent-brand-primary"
               />
               <span className="break-words">
-                This is my business payout account
+                {currentLookup.synthetic ? 'Confirm this test payout destination' : 'This is my business payout account'}
                 <span className="mt-0.5 block text-xs font-normal text-gray-600 dark:text-gray-400">
-                  Finding the name doesn't confirm who owns the account. We check ownership separately before payouts.
+                  {currentLookup.synthetic
+                    ? 'This is a synthetic test result, not a verified bank name or ownership check.'
+                    : "Finding the name doesn't confirm who owns the account. We check ownership separately before payouts."}
                 </span>
               </span>
             </label>
