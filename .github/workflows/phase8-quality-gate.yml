@@ -48,6 +48,9 @@ jobs:
       - name: Compact notification preview
         run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx
 
+      - name: Fitting share access management
+        run: npx vitest run src/pages/profile/EndUserSizeFitQuickShareModal.access.test.tsx
+
       - name: Lint
         run: npm run lint
 
