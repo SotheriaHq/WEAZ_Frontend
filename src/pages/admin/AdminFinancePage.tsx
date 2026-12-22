@@ -29,6 +29,7 @@ import type {
 } from '@/types/admin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { describeReconciliationCoverage } from './reconciliationCoverage';
+import ProviderFeeEvidencePreview from './ProviderFeeEvidencePreview';
 
 type FinanceTab =
   | 'overview'
@@ -1946,6 +1947,9 @@ const AdminFinancePage: React.FC = () => {
               <MetricCard label="Status" value={prettify(paymentDetail.status)} note={paymentDetail.providerMode} />
               <MetricCard label="Amount" value={amountOf(paymentDetail.amount, paymentDetail.currency)} note={formatDate(paymentDetail.confirmedAt || paymentDetail.createdAt)} />
             </div>
+            {canProcess && paymentDetail.providerFeeEvidencePreviewAvailable === true ? (
+              <ProviderFeeEvidencePreview key={paymentDetail.reference} reference={paymentDetail.reference} />
+            ) : null}
             <Panel title="Linked Objects" description="Orders or custom orders tied to this payment">
               <div className="space-y-2">
                 {paymentDetail.customOrder ? (
