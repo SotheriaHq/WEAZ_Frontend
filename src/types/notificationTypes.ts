@@ -24,6 +24,7 @@ export const NotificationTypes = {
   BAG_ITEM_ADDED: 'BAG_ITEM_ADDED',
   BAG_CHECKOUT_REMINDER: 'BAG_CHECKOUT_REMINDER',
   COLLECTION_UPLOAD: 'COLLECTION_UPLOAD',
+  FOLLOWED_BRAND_LAUNCH: 'FOLLOWED_BRAND_LAUNCH',
   PRODUCT_UPLOAD: 'PRODUCT_UPLOAD',
   COLLECTION_DELETED: 'COLLECTION_DELETED',
   SIZE_FIT_UPDATE_REMINDER: 'SIZE_FIT_UPDATE_REMINDER',
@@ -320,6 +321,14 @@ export const NotificationRegistry: Record<
     routePattern: (t) =>
       t?.type === 'COLLECTION' ? `/market?openDesign=${t.id}` : null,
     defaultAriaAction: 'View collection',
+    trackingCategory: 'content',
+  },
+  [NotificationTypes.FOLLOWED_BRAND_LAUNCH]: {
+    actionText: 'launched something new',
+    actionKey: 'notification.action.followed_brand_launch',
+    iconKey: 'upload',
+    routePattern: () => null,
+    defaultAriaAction: 'View launch',
     trackingCategory: 'content',
   },
   [NotificationTypes.PRODUCT_UPLOAD]: {
