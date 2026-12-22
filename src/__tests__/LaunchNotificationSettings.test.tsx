@@ -1,0 +1,68 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { describe, expect, it, vi } from 'vitest';
+import StoreLaunchNotificationSettings from '@/components/settings/tabs/StoreLaunchNotificationSettings';
+import { readToggle, getNotificationSection } from '@/notifications/notificationSections';
+import { applyNotificationSettingsPatch, buildNotificationSettingsPatch, type NotificationSettings } from '@/notifications/notificationSettings';
+
+const setup = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), role: 'OWNER' }));
+vi.mock('react-redux', () => ({ useSelector: () => ({ id: 'shopper-brand' }) }));
+vi.mock('@/lib/brandAccess', () => ({ getActiveBrandMembership: () => ({ status: 'ACTIVE', brandId: 'brand-1', role: setup.role }) }));
+vi.mock('@/api/httpClient', () => ({ apiClient: { get: setup.get, patch: setup.patch } }));
+
+const open = () => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <StoreLaunchNotificationSettings />
+  </QueryClientProvider>,
+);
+
+describe('launch notification preferences', () => {
+  it('keeps launch opt-in off unless true and preserves unrelated settings', () => {
+    const toggle = getNotificationSection('commerce')!.items.find(item => item.key === 'followedBrandLaunches')!;
+    const settings = { collections: { lifecycle: true, access: false } } as NotificationSettings;
+    expect(readToggle(settings, toggle)).toBe(false);
+    const update = { section: 'collections', key: toggle.key, value: true } as const;
+    expect(buildNotificationSettingsPatch(update.section, update.key, update.value)).toEqual({ collections: { followedBrandLaunches: true } });
+    const patched = applyNotificationSettingsPatch(settings, update);
+    expect(readToggle(patched, toggle)).toBe(true);
+    expect(patched.collections).toEqual({ lifecycle: true, access: false, followedBrandLaunches: true });
+  });
+
+  it('shows server state, saves only the requested preference and reloads durably', async () => {
+    setup.role = 'OWNER';
+    setup.get.mockResolvedValueOnce({ data: { enabled: false } });
+    setup.patch.mockResolvedValueOnce({ data: { enabled: true } });
+    const mounted = open();
+    const toggle = screen.getByRole('switch');
+    expect(toggle).toBeDisabled();
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    expect(setup.patch).toHaveBeenLastCalledWith('/brands/brand-1/launch-notifications', { enabled: true });
+    mounted.unmount();
+    setup.get.mockResolvedValueOnce({ data: { enabled: true } });
+    open();
+    await waitFor(() => expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true'));
+  });
+
+  it('refetches ambiguously failed saves and hides the control from non-owners', async () => {
+    setup.role = 'OWNER';
+    setup.get.mockResolvedValueOnce({ data: { enabled: false } }).mockResolvedValueOnce({ data: { enabled: false } });
+    setup.patch.mockRejectedValueOnce(new Error('Network failure'));
+    const mounted = open();
+    const toggle = screen.getByRole('switch');
+    await waitFor(() => expect(toggle).toBeEnabled());
+    fireEvent.click(toggle);
+    expect(await screen.findByRole('alert')).toHaveTextContent('wasn’t confirmed');
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    mounted.unmount();
+    setup.role = 'MANAGER';
+    const calls = setup.get.mock.calls.length;
+    open();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(setup.get).toHaveBeenCalledTimes(calls);
+  });
+});
