@@ -46,7 +46,7 @@ import type {
   VerificationLetterResponse,
   VerificationStatusResponse,
 } from '@/types/verification';
-import { setUser } from '@/features/userSlice';
+import { patchUser } from '@/features/userSlice';
 import Modal from '@/components/ui/Modal';
 import VerificationStepRail from '@/components/studio/verification/VerificationStepRail';
 import {
@@ -121,6 +121,8 @@ function VerificationWizardContent() {
   const [savingDraft, setSavingDraft] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [signConsent, setSignConsent] = useState(false);
+  const signLockRef = useRef(false);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
   const [dragActiveField, setDragActiveField] = useState<string | null>(null);
   const [showSubmitPreview, setShowSubmitPreview] = useState(false);
@@ -132,6 +134,8 @@ function VerificationWizardContent() {
   const [localObjectUrls, setLocalObjectUrls] = useState<Partial<Record<UploadFieldKey, string>>>({});
   const [lastSignedAt, setLastSignedAt] = useState<string | null>(null);
   const saveDraftLockRef = useRef(false);
+  const lastSavedRevision = useRef(0);
+  const lastAutosaveAttempt = useRef(0);
   const submitLockRef = useRef(false);
   const ownerPhoneNumberEditedRef = useRef(false);
 
@@ -162,6 +166,9 @@ function VerificationWizardContent() {
     () => buildSignatureText(form, letter),
     [form, letter],
   );
+
+  useEffect(() => setSignConsent(false), [signatureText, letter?.version]);
+  const statusDestination = { pathname: '/studio/verification', search: location.search };
 
   const getPreviewUrl = (fieldKey: UploadFieldKey): string | undefined => {
     const signed = uploadPreviewUrls[fieldKey];
@@ -244,8 +251,8 @@ function VerificationWizardContent() {
       }
     }
     const currentUser = userRef.current;
-    if (currentUser) dispatch(setUser({
-      ...currentUser,
+    if (currentUser) dispatch(patchUser({
+      id: currentUser.id,
       verificationStatus: statusData.verificationStatus,
       isVerifiedBrand: statusData.badgeState.isVerifiedBrand,
       verificationBadgeVisible: statusData.badgeState.verificationBadgeVisible,
@@ -359,22 +366,23 @@ function VerificationWizardContent() {
     nextStep = stepIndex + 1,
     options?: { exitToStatus?: boolean; silent?: boolean },
   ) => {
-    if (!brandId || saveDraftLockRef.current) return;
+    if (!brandId || saveDraftLockRef.current || submitLockRef.current) return false;
     const savedRevision = draftEditRevision.current;
     try {
       saveDraftLockRef.current = true;
       setSavingDraft(true);
-      await brandApi.saveVerificationDraft(brandId, form, nextStep);
-      if (draftEditRevision.current === savedRevision) draftEdited.current = false;
-      await client.invalidateQueries({ queryKey: verificationWizardKey(brandId, workspaceId) });
-      if (!active.current) return;
+      const snapshot = formRef.current;
+      const saved = await brandApi.saveVerificationDraft(brandId, snapshot, nextStep);
+      if (!active.current) return false;
+      draftEdited.current = true;
+      lastSavedRevision.current = savedRevision;
+      client.setQueryData<NonNullable<typeof resource.data>>(verificationWizardKey(brandId, workspaceId), (current) => current ? { ...current, draft: { source: 'DRAFT', draftData: { ...snapshot, currentStep: nextStep }, lastSavedAt: saved.lastSavedAt } } : current);
       const resolvedPhoneNumber =
-        normalizePhoneToE164(form.ownerPhoneNumber) ??
-        String(form.ownerPhoneNumber ?? '').trim();
-      if (user && resolvedPhoneNumber && (user.phoneNumber ?? '').trim() !== resolvedPhoneNumber) {
+        normalizePhoneToE164(snapshot.ownerPhoneNumber);
+      if (userRef.current && userRef.current.id === brandId && resolvedPhoneNumber && (userRef.current.phoneNumber ?? '').trim() !== resolvedPhoneNumber) {
         dispatch(
-          setUser({
-            ...user,
+          patchUser({
+            id: brandId,
             phoneNumber: resolvedPhoneNumber,
           }),
         );
@@ -384,18 +392,31 @@ function VerificationWizardContent() {
       }
       if (options?.exitToStatus) {
         await refreshStatusWorkspace();
-        if (!active.current) return;
-        navigate('/studio/verification', { replace: true, state: { from: originPath } });
+        if (!active.current) return false;
+        navigate(statusDestination, { replace: true, state: { from: originPath } });
       }
+      return true;
     } catch (error: any) {
       toast.error(
         error?.response?.data?.message || 'Unable to save verification draft',
       );
+      return false;
     } finally {
       setSavingDraft(false);
       saveDraftLockRef.current = false;
     }
   };
+
+  useEffect(() => {
+    if (!formHydrated || wizardLockMessage || savingDraft || submitting || !draftEdited.current ||
+      draftEditRevision.current === lastSavedRevision.current ||
+      draftEditRevision.current === lastAutosaveAttempt.current) return;
+    const timer = window.setTimeout(() => {
+      lastAutosaveAttempt.current = draftEditRevision.current;
+      void saveDraft(stepIndex + 1, { silent: true });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [form, stepIndex, formHydrated, wizardLockMessage, savingDraft, submitting]);
 
   const handleUpload = async (
     field: keyof VerificationDraftData,
@@ -444,24 +465,32 @@ function VerificationWizardContent() {
   };
 
   const handleSignLetter = async () => {
-    if (!brandId || !letter) return;
+    if (!brandId || !letter || !signConsent || signLockRef.current) return;
     if (!signatureText) {
       toast.error('Enter the legal first and last name before signing the letter');
       return;
     }
+    const signingRevision = draftEditRevision.current;
     try {
+      signLockRef.current = true;
       setSigning(true);
       const response = await brandApi.signVerificationLetter(brandId, {
         signatureMethod: 'TYPED',
         typedSignatureText: signatureText,
         signatureImage:
           typeof window !== 'undefined'
-            ? window.btoa(signatureText)
+            ? window.btoa(String.fromCharCode(...new TextEncoder().encode(signatureText)))
             : signatureText,
         letterVersion: letter.version,
       });
+      if (!active.current) return;
+      if (draftEditRevision.current !== signingRevision) {
+        toast.error('Details changed while signing. Confirm the declaration again.');
+        return;
+      }
       setField('letterKey', response.letterKey);
-      setLastSignedAt(new Date().toISOString());
+      setLastSignedAt(response.signedAt);
+      setSignConsent(false);
       toast.success('Verification letter signed');
     } catch (error: any) {
       toast.error(
@@ -470,6 +499,7 @@ function VerificationWizardContent() {
       );
     } finally {
       setSigning(false);
+      signLockRef.current = false;
     }
   };
 
@@ -551,16 +581,16 @@ function VerificationWizardContent() {
 
   const goToStep = async (nextIndex: number) => {
     try {
-      validateStep(Math.min(stepIndex, nextIndex));
-      selectStep(nextIndex);
-      await saveDraft(nextIndex + 1);
+      if (nextIndex > stepIndex) for (let index = stepIndex; index < nextIndex; index += 1) validateStep(index);
+      const saved = await saveDraft(nextIndex + 1);
+      if (saved) setStepIndex(nextIndex);
     } catch (error: any) {
       toast.error(error.message || 'Complete the current step before moving on');
     }
   };
 
   const handleSubmit = async () => {
-    if (!brandId || !status || submitLockRef.current) return;
+    if (!brandId || !status || submitLockRef.current || saveDraftLockRef.current) return;
 
     try {
       submitLockRef.current = true;
@@ -599,19 +629,19 @@ function VerificationWizardContent() {
         toast.success('Verification submitted');
       }
       if (!active.current) return;
-      const refreshed = await brandApi.getVerificationStatus(brandId, {
-        force: true,
-      });
+      const refreshed = await brandApi.getVerificationStatus(brandId, { force: true }).catch(() => null);
       if (!active.current) return;
-      setStatus(refreshed);
-      client.setQueryData(['store', 'management', 'verification', brandId], refreshed);
+      if (refreshed && (!workspaceId || refreshed.brandId === workspaceId)) {
+        setStatus(refreshed);
+        client.setQueryData(['store', 'management', 'verification', brandId, workspaceId ?? brandId], refreshed);
+      }
       void refreshStatusWorkspace();
       void client.invalidateQueries({ queryKey: verificationWizardKey(brandId, workspaceId) });
-      if (user) {
+      if (userRef.current?.id === brandId && refreshed && (!workspaceId || refreshed.brandId === workspaceId)) {
         dispatch(
-          setUser({
-            ...user,
-            phoneNumber: resolvedPhoneNumber || user.phoneNumber,
+          patchUser({
+            id: brandId,
+            phoneNumber: resolvedPhoneNumber || userRef.current.phoneNumber,
             verificationStatus: refreshed.verificationStatus,
             isVerifiedBrand: refreshed.badgeState.isVerifiedBrand,
             verificationBadgeVisible:
@@ -623,7 +653,7 @@ function VerificationWizardContent() {
       }
       setShowSubmitPreview(false);
       startTransition(() => {
-        navigate('/studio/verification/submitted', { replace: true, state: { from: originPath } });
+        navigate(statusDestination, { replace: true, state: { from: originPath } });
       });
     } catch (error: any) {
       toast.error(
@@ -686,10 +716,10 @@ function VerificationWizardContent() {
   if (wizardLockMessage) {
     const lockedStatus = status?.verificationStatus;
     if (lockedStatus === 'PENDING' || lockedStatus === 'IN_REVIEW') {
-      return <Navigate to="/studio/verification/submitted" replace state={{ from: originPath }} />;
+      return <Navigate to={statusDestination} replace state={{ from: originPath }} />;
     }
     if (lockedStatus === 'APPROVED' || lockedStatus === 'PHYSICAL_PENDING') {
-      return <Navigate to="/studio/verification" replace />;
+      return <Navigate to={statusDestination} replace />;
     }
     return (
       <section className="mx-auto max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
@@ -902,7 +932,7 @@ function VerificationWizardContent() {
                             ? 'text-primary/80 font-medium'
                             : 'text-on-surface-variant/70'
                         }`}>
-                          {isComplete ? 'Verified' : isActive ? 'In Progress' : item.summary}
+                          {isComplete ? 'Completed' : isActive ? 'In Progress' : item.summary}
                         </p>
                       </div>
                     </button>
@@ -1378,9 +1408,14 @@ function VerificationWizardContent() {
                           </div>
                         )}
 
+                        <label className="mt-4 flex items-start gap-2 text-xs text-on-surface">
+                          <input type="checkbox" checked={signConsent} onChange={(event) => setSignConsent(event.target.checked)} />
+                          I have read this declaration and authorize signing it as {signatureText || 'the legal owner'}.
+                        </label>
                         <div className="mt-4 flex flex-wrap gap-3">
                           <Button
                             onClick={() => void handleSignLetter()}
+                            disabled={!signConsent || signing}
                             loading={signing}
                             size="sm"
                             className="shadow-sm"
@@ -1432,7 +1467,7 @@ function VerificationWizardContent() {
                   ) : null}
 
                   {stepIndex < VERIFICATION_STEPS.length - 1 ? (
-                    <Button onClick={() => void goToStep(stepIndex + 1)} size="sm">
+                    <Button disabled={savingDraft} onClick={() => void goToStep(stepIndex + 1)} size="sm">
                       Continue
                     </Button>
                   ) : (
@@ -1558,7 +1593,7 @@ function VerificationWizardContent() {
                 void handleSubmit();
               }}
               loading={submitting}
-              disabled={!form.letterKey}
+              disabled={!form.letterKey || savingDraft || signing}
               className="shadow-md"
             >
               {status?.verificationStatus === 'ADDITIONAL_INFO_REQUESTED'

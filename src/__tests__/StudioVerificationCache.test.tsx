@@ -14,9 +14,9 @@ const state = vi.hoisted(() => ({ actorId: 'actor-a', brandId: 'brand-a', phoneN
 const dispatch = vi.hoisted(() => vi.fn());
 const onVerificationNotification = vi.hoisted(() => vi.fn(() => () => undefined));
 vi.mock('@/realtime', () => ({ useRealtime: () => ({ onNotification: onVerificationNotification }) }));
-const api = vi.hoisted(() => ({ status: vi.fn(), draft: vi.fn(), letter: vi.fn(), signed: vi.fn(), save: vi.fn() }));
+const api = vi.hoisted(() => ({ status: vi.fn(), draft: vi.fn(), letter: vi.fn(), signed: vi.fn(), save: vi.fn(), submit: vi.fn(), resubmit: vi.fn() }));
 vi.mock('react-redux', () => ({ useSelector: (select: (s: unknown) => unknown) => select({ user: { profile: { id: state.actorId, activeBrandId: state.brandId, brandCountry: 'Nigeria', phoneNumber: state.phoneNumber } } }), useDispatch: () => dispatch }));
-vi.mock('@/api/BrandApi', () => ({ brandApi: { getVerificationStatus: api.status, getVerificationDraft: api.draft, getVerificationLetter: api.letter, getSignedS3KeyUrl: api.signed, saveVerificationDraft: api.save } }));
+vi.mock('@/api/BrandApi', () => ({ brandApi: { getVerificationStatus: api.status, getVerificationDraft: api.draft, getVerificationLetter: api.letter, getSignedS3KeyUrl: api.signed, saveVerificationDraft: api.save, submitVerification: api.submit, resubmitVerificationInfo: api.resubmit } }));
 vi.mock('@/components/studio/verification/PersonalIdentityCheck', () => ({ default: () => null }));
 vi.mock('@/components/studio/verification/VisitScheduleModal', () => ({
   default: () => null,
@@ -166,7 +166,7 @@ describe('Studio verification cache', () => {
       </QueryClientProvider>,
     );
     await screen.findByText('Current verification workspace');
-    expect(api.status).toHaveBeenCalledWith('actor-a', { force: true });
+    expect(api.status).not.toHaveBeenCalled();
   });
 
   it('keeps unsaved wizard input when background reads finish', async () => {
@@ -214,6 +214,15 @@ describe('Studio verification cache', () => {
 });
 
 describe('Studio verification routing', () => {
+  it.each(['PENDING', 'IN_REVIEW', 'ADDITIONAL_INFO_REQUESTED', 'REJECTED', 'APPROVED'])('legacy receipt always routes to the canonical workspace (%s)', async (verificationStatus) => {
+    api.status.mockResolvedValue({ ...status(), verificationStatus });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/studio/verification/submitted?surface=mobile-app']}>
+      <Routes><Route path="/studio/verification/submitted" element={<VerificationSubmittedPage />} />
+      <Route path="/studio/verification" element={<p>Canonical verification workspace</p>} /></Routes></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('Canonical verification workspace')).toBeTruthy();
+    expect(api.status).not.toHaveBeenCalled();
+  });
+
   const RoutedWrapper = () => (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/studio/verification/apply']}>
@@ -226,11 +235,30 @@ describe('Studio verification routing', () => {
     </QueryClientProvider>
   );
 
-  it('sends a submitted attempt to the submitted page instead of a locked empty wizard', async () => {
+  it('sends a submitted attempt to the canonical status workspace instead of a locked empty wizard', async () => {
     api.status.mockImplementation(async () => ({ ...status(), verificationStatus: 'PENDING', canSubmit: false }));
     render(<RoutedWrapper />);
-    expect(await screen.findByText('submitted page')).toBeTruthy();
+    expect(await screen.findByText('status workspace')).toBeTruthy();
     expect(screen.queryByText('Submission locked')).toBeNull();
+  });
+
+  it.each(['NOT_SUBMITTED', 'ADDITIONAL_INFO_REQUESTED'])('returns successful %s submission to the canonical workspace even when refresh fails', async (verificationStatus) => {
+    api.status.mockImplementation(async () => ({ ...status(), verificationStatus }));
+    api.draft.mockResolvedValue({ source: 'LAST_ATTEMPT', draftData: {
+      currentStep: 5, ownerLegalFirstName: 'Ada', ownerLegalLastName: 'Example',
+      ownerDateOfBirth: '1990-01-01', ownerPhoneNumber: '+2348031234567', ownerNin: '12345678901',
+      cacNumber: 'TEST', idDocumentNumber: 'TEST', ownerPhotoKey: 'photo', idDocumentFrontKey: 'front',
+      idDocumentBackKey: 'back', cacCertificateKey: 'cac', letterKey: 'signed',
+      businessAddress: { street: 'Street', city: 'Lagos', state: 'Lagos', country: 'Nigeria' },
+    } });
+    const send = verificationStatus === 'NOT_SUBMITTED' ? api.submit : api.resubmit;
+    send.mockImplementation(async () => { api.status.mockRejectedValue(new Error('refresh unavailable')); return { ok: true }; });
+    render(<RoutedWrapper />);
+    fireEvent.click(await screen.findByRole('button', { name: verificationStatus === 'NOT_SUBMITTED' ? 'Preview submission package' : 'Preview requested updates' }));
+    fireEvent.click(await screen.findByRole('button', { name: verificationStatus === 'NOT_SUBMITTED' ? 'Submit verification' : 'Submit requested updates' }));
+    expect(await screen.findByText('status workspace')).toBeTruthy();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('submitted page')).toBeNull();
   });
 
   it('returns Save draft to the status workspace and refreshes its cached status', async () => {
