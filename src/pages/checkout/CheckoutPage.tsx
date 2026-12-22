@@ -344,6 +344,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentSelection>('PENDING_SELECTION');
   const [acceptedFeeQuoteKey, setAcceptedFeeQuoteKey] = useState<string | null>(null);
+  const [feeConsentError, setFeeConsentError] = useState<string | null>(null);
   const [paymentState, setPaymentState] = useState(() =>
     createInitialPaymentState(user?.email ?? '', user?.phoneNumber ?? ''),
   );
@@ -702,8 +703,43 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     serverQuote?.shippingBrandCount ?? new Set(cart.items.map((item) => item.brand.id)).size;
   const brandGroups = useMemo(() => groupByBrand(cart.items), [cart.items]);
   const activePaymentData = paymentMethod === 'PENDING_SELECTION' ? null : paymentState[paymentMethod];
-  const feeQuoteKey = paymentMethod === 'PAYSTACK' && serverQuote ? `${serverQuote.currency}:${serverQuote.grandTotalMinor}:${activePaymentData?.channel ?? ''}:${activePaymentData?.useSavedCard ?? false}` : null;
+  const feeQuoteKey = paymentMethod === 'PAYSTACK' && quoteStatus === 'ready' && serverQuote?.payable
+    ? JSON.stringify([
+        bagSignature, address.state, serverQuote.currency, serverQuote.grandTotalMinor,
+        serverQuote.quotedAt, serverQuote.expiresAt, serverQuote.paystackCustomerFeePolicyActive,
+        serverQuote.paystackLocalFeeEstimate?.feeMinor, serverQuote.paystackLocalFeeEstimate?.grossMinor,
+        activePaymentData?.channel, activePaymentData?.useSavedCard, activePaymentData?.savedCardId,
+        activePaymentData ? hasCollectedPaystackCardDraft(activePaymentData) : false,
+      ])
+    : null;
   const acceptedProviderFee = feeQuoteKey !== null && acceptedFeeQuoteKey === feeQuoteKey;
+  useEffect(() => {
+    setAcceptedFeeQuoteKey((current) => current === feeQuoteKey ? current : null);
+    setFeeConsentError(null);
+  }, [feeQuoteKey]);
+  const feeAcknowledgement = paymentMethod === 'PAYSTACK' ? (
+    <div className="space-y-3">
+      {serverQuote?.paystackCustomerFeePolicyActive && activePaymentData?.useSavedCard && <p className="text-sm text-amber-700 dark:text-amber-300">Choose a new card or hosted bank transfer to review the final fee before payment.</p>}
+      <div className="lg:hidden"><PaystackFeeDisclosure quote={serverQuote} /></div>
+      <label className="flex items-start gap-3 rounded-[22px] border border-slate-200/80 bg-white/70 px-4 py-3 text-sm text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+        <input
+          type="checkbox"
+          checked={acceptedProviderFee}
+          disabled={!feeQuoteKey || submitting}
+          aria-invalid={Boolean(feeConsentError)}
+          aria-describedby={feeConsentError ? 'checkout-fee-consent-error' : undefined}
+          onChange={(event) => {
+            setAcceptedFeeQuoteKey(event.target.checked ? feeQuoteKey : null);
+            setFeeConsentError(null);
+          }}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
+        />
+        <span>I understand the payment processing fee is added to my order total and can vary by payment method.</span>
+      </label>
+      {!feeQuoteKey && <p className="text-xs text-slate-500 dark:text-slate-400">Confirming your total before you can accept the processing fee.</p>}
+      {feeConsentError && <p id="checkout-fee-consent-error" role="alert" className="text-sm text-red-600 dark:text-red-400">{feeConsentError}</p>}
+    </div>
+  ) : null;
   const isHostedNewCardSelection =
     paymentMethod === 'PAYSTACK' &&
     activePaymentData?.channel === 'CARD' &&
@@ -885,6 +921,11 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         return;
       }
 
+      if (paymentMethod === 'PAYSTACK' && !acceptedProviderFee) {
+        setFeeConsentError('Confirm the payment processing fee before continuing.');
+        return;
+      }
+
       try {
         const paymentSubmissionData = buildPaymentSubmissionData(
           paymentState[paymentMethod],
@@ -912,6 +953,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     }
   }, [
     step,
+    acceptedProviderFee,
     validateShipping,
     paymentMethod,
     paymentState,
@@ -1257,6 +1299,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         return;
       }
       if (paymentMethod === 'PAYSTACK' && !acceptedProviderFee) {
+        setFeeConsentError('Confirm the payment processing fee before continuing.');
         setCheckoutProgressStage('FAILED');
         setCheckoutProgressMessage('Confirm the payment processing fee before continuing.');
         toast.error('Confirm the payment processing fee before continuing.');
@@ -1341,6 +1384,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         setCardValidationSession(null);
       }
       if (error?.response?.data?.code === CHECKOUT_TOTAL_CHANGED) {
+        setAcceptedFeeQuoteKey(null);
+        setFeeConsentError(null);
         refreshQuote();
         const changedTotal = Number(error.response.data.grandTotal);
         setCheckoutProgressStage('FAILED');
@@ -1729,14 +1774,6 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </>
               ) : null}
 
-              {paymentMethod === 'PAYSTACK' && <>
-                {serverQuote?.paystackCustomerFeePolicyActive && activePaymentData?.useSavedCard && <p className="text-sm text-amber-700 dark:text-amber-300">Choose a new card or hosted bank transfer to review the final fee before payment.</p>}
-                <div className="lg:hidden"><PaystackFeeDisclosure quote={serverQuote} /></div>
-                <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
-                  <input type="checkbox" checked={acceptedProviderFee} disabled={!feeQuoteKey} onChange={(event) => setAcceptedFeeQuoteKey(event.target.checked ? feeQuoteKey : null)} />
-                  <span>I understand the payment processing fee is added to my order total and can vary by payment method.</span>
-                </label>
-              </>}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to bag" onClick={handleBackToBag} />
                 <Button onClick={() => { void goNext(); }} size="lg" className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
@@ -1817,6 +1854,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             onStartNewCardCheckout={handlePlaceOrder}
                             startingNewCardCheckout={submitting}
                             paymentLegalAcceptances={paymentLegalAcceptances}
+                            providerFeeAcknowledgement={feeAcknowledgement}
                             compact
                           />
                         </div>
@@ -1942,13 +1980,13 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <div className="min-w-0">
                               <p className="font-medium break-words">{item.product.name}</p>
                               <p className="text-gray-400 text-xs">
-                                Qty: {item.quantity}
+                                Qty: <strong className="font-bold text-primary">{item.quantity}</strong>
                                 {item.selectedSize && <> · Size {item.selectedSize}</>}
                                 {item.selectedColor && <> · {item.selectedColor}</>}
                               </p>
                             </div>
                           </div>
-                          <span className="font-medium flex-shrink-0">
+                          <span className="font-bold text-primary tabular-nums flex-shrink-0">
                             {notice ? (
                               <>
                                 <span className="line-through text-gray-400 mr-1 text-xs">{formatPrice(notice.oldPrice * item.quantity)}</span>
@@ -1996,7 +2034,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               </p>
                             </div>
                           </div>
-                          <span className="font-medium flex-shrink-0">
+                          <span className="font-bold text-primary tabular-nums flex-shrink-0">
                             {formatPrice(line.buyerPriceSummary.grandTotal)}
                           </span>
                         </div>
@@ -2012,6 +2050,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 )}
               </div>
 
+              {feeAcknowledgement}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
                 <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
@@ -2058,12 +2097,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{item.product.name}</p>
                           <p className="text-xs text-slate-500 dark:text-slate-400">{item.brand.name}</p>
                         </div>
-                        <span className="text-sm font-semibold text-slate-950 dark:text-white">{formatPrice(item.itemTotal)}</span>
+                        <span className="text-sm font-bold text-primary tabular-nums">{formatPrice(item.itemTotal)}</span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {item.selectedSize ? `Size: ${item.selectedSize}` : 'Size selected'}
                         {' · '}
-                        Qty: {item.quantity}
+                        Qty: <strong className="font-bold text-primary">{item.quantity}</strong>
                         {item.selectedColor ? ` · ${item.selectedColor}` : ''}
                       </p>
                     </div>
@@ -2094,12 +2133,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <QueuePriceDisclosure summary={line.buyerPriceSummary} />
                             <p className="text-xs text-slate-500 dark:text-slate-400">{line.sourceBrandName || 'Custom order'}</p>
                           </div>
-                          <span className="text-sm font-semibold text-slate-950 dark:text-white">
+                          <span className="text-sm font-bold text-primary tabular-nums">
                             {formatPrice(line.buyerPriceSummary.grandTotal)}
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Qty: 1 · {line.measurementCount} measurements{line.rushSelected ? ' · Rush' : ''}
+                          Qty: <strong className="font-bold text-primary">1</strong> · <strong className="font-bold text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}
                         </p>
                       </div>
                     </div>
@@ -2116,12 +2155,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="space-y-3 border-t border-slate-200/80 pt-4 text-sm dark:border-white/[0.08]">
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>Store items</span>
-                  <span className="text-slate-950 dark:text-white">{formatPrice(storeSubtotal)}</span>
+                  <span className="font-bold text-primary tabular-nums">{formatPrice(storeSubtotal)}</span>
                 </div>
                 {payableCustomBagItems.length > 0 && (
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
                     <span>Custom requests</span>
-                    <span className="text-slate-950 dark:text-white">{formatPrice(customSubtotal)}</span>
+                    <span className="font-bold text-primary tabular-nums">{formatPrice(customSubtotal)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
@@ -2129,12 +2168,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     Store shipping
                     {shippingBrandCount > 1 ? ` · ${shippingBrandCount} brands` : ''}
                   </span>
-                  <span className="text-slate-950 dark:text-white tabular-nums">{address.state ? formatPrice(shippingCost) : '—'}</span>
+                  <span className="font-bold text-primary tabular-nums">{address.state ? formatPrice(shippingCost) : '—'}</span>
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-emerald-600 dark:text-emerald-300">
                     <span>Discount</span>
-                    <span>−{formatPrice(discountAmount)}</span>
+                    <span className="font-bold tabular-nums">−{formatPrice(discountAmount)}</span>
                   </div>
                 )}
               </div>
@@ -2142,7 +2181,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="flex items-end justify-between border-t border-slate-200/80 pt-5 dark:border-white/[0.08]">
                 <div>
                   <p className="text-sm uppercase tracking-[0.2em] text-slate-500 dark:text-slate-500">Order total</p>
-                  <p className="mt-1 text-3xl font-black tracking-tight tabular-nums">{formatPrice(grandTotal)}</p>
+                  <p className="mt-1 text-3xl font-black tracking-tight text-primary tabular-nums">{formatPrice(grandTotal)}</p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
                     {quoteStatus === 'loading'
                       ? 'Confirming total…'
