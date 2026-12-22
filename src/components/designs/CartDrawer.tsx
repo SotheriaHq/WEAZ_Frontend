@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
@@ -110,12 +111,7 @@ const CartDrawer: React.FC = () => {
   }, [isAuthenticated, isOpen, refreshCustomBag]);
 
   const formatPrice = (price: number, preferredCurrency?: string) => {
-    return new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency: preferredCurrency || currency || 'NGN',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
+    return formatMoney(price, preferredCurrency || currency || 'NGN');
   };
 
   const customSubtotal = customBagItems.reduce(

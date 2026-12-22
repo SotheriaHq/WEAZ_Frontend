@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useState, useEffect, useRef } from 'react';
 import Button from '@/components/ui/Button';
 import {
@@ -192,12 +193,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const isOutOfStock = selectedSizeStock === 0;
 
   const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency: 'NGN',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
+    return formatMoney(price, 'NGN');
   };
 
   const handleToggleWishlist = async () => {

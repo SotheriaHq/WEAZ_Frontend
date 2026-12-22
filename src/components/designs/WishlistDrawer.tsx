@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { X, Heart, Trash2, Sparkles, AlertTriangle, AlertCircle } from 'lucide-react';
@@ -60,12 +61,7 @@ const WishlistDrawer: React.FC = () => {
   }, [dispatch, isAuthenticated, isOpen]);
 
   const formatPrice = (price: number, currency: string = 'NGN') =>
-    new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
+    formatMoney(price, currency);
 
   const handleRemoveItem = async (productId: string) => {
     try {

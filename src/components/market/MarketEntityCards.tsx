@@ -1,22 +1,10 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import type { MarketSectionItem } from '@/api/MarketApi';
 import { ProductTile, PRODUCT_TILE_IMAGE_CLASS } from '@/components/commerce/ProductTile';
 
 
-const currencyFormatters = new Map<string, Intl.NumberFormat>();
-
-const formatAmount = (amount: number, currency: string) => {
-  let formatter = currencyFormatters.get(currency);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    });
-    currencyFormatters.set(currency, formatter);
-  }
-  return formatter.format(amount);
-};
+const formatAmount = (amount: number, currency: string) => formatMoney(amount, currency);
 
 export function formatMarketItemPrice(item: MarketSectionItem): string | null {
   const currency = item.price?.currency || item.priceRange?.currency || 'NGN';
