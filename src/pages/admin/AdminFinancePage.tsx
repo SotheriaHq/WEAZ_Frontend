@@ -39,6 +39,8 @@ type FinanceTab =
   | 'reconciliation'
   | 'documents';
 
+type FinanceAvailability = { lastLoadedAt?: number; failed?: boolean };
+
 type CommissionDraft = {
   name: string;
   scope: 'PLATFORM' | 'BRAND';
@@ -230,7 +232,9 @@ const compactId = (value?: string | null) => (value ? `#${String(value).slice(0,
 const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleString() : '—');
 const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
 const amountOf = (value: number | string | null | undefined, currency = 'NGN') =>
-  new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
+  value == null || value === '' || !Number.isFinite(Number(value))
+    ? '—'
+    : new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value));
 
 const parseOptionalNumber = (value: string) => {
   const trimmed = value.trim();
@@ -298,6 +302,14 @@ const AdminFinancePage: React.FC = () => {
   const [commissionDraft, setCommissionDraft] = useState<CommissionDraft>(emptyCommissionDraft);
   const [commissionModalOpen, setCommissionModalOpen] = useState(false);
 
+  const [availability, setAvailability] = useState<Partial<Record<FinanceTab, FinanceAvailability>>>({});
+  const markLoaded = useCallback((key: FinanceTab) => {
+    setAvailability((current) => ({ ...current, [key]: { lastLoadedAt: Date.now() } }));
+  }, []);
+  const markFailed = useCallback((key: FinanceTab) => {
+    setAvailability((current) => ({ ...current, [key]: { ...current[key], failed: true } }));
+  }, []);
+
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [escrowLoading, setEscrowLoading] = useState(false);
@@ -352,15 +364,18 @@ const AdminFinancePage: React.FC = () => {
       const response = await adminFinanceApi.getOverview();
       const data = unwrapApiResponse<AdminFinanceOverview>(response.data as any);
       if (!isLatest('overview', requestId)) return;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid finance overview');
+      markLoaded('overview');
       setOverview(data);
     } catch (error: any) {
       if (isLatest('overview', requestId)) {
+        markFailed('overview');
         toast.error(error?.response?.data?.message || 'Unable to load finance overview');
       }
     } finally {
       if (isLatest('overview', requestId)) setOverviewLoading(false);
     }
-  }, [isLatest, nextRequest]);
+  }, [isLatest, markFailed, markLoaded, nextRequest]);
 
   const loadPayments = useCallback(async () => {
     const requestId = nextRequest('payments');
@@ -375,9 +390,12 @@ const AdminFinancePage: React.FC = () => {
       });
       const data = unwrapApiResponse<{ items: AdminFinancePaymentAttempt[] }>(response.data as any);
       if (!isLatest('payments', requestId)) return;
+      if (!Array.isArray(data?.items)) throw new Error('Invalid payment attempts');
+      markLoaded('payments');
       setPayments(Array.isArray(data.items) ? data.items : []);
     } catch (error: any) {
       if (isLatest('payments', requestId)) {
+        markFailed('payments');
         toast.error(error?.response?.data?.message || 'Unable to load payment attempts');
       }
     } finally {
@@ -385,6 +403,8 @@ const AdminFinancePage: React.FC = () => {
     }
   }, [
     isLatest,
+    markFailed,
+    markLoaded,
     nextRequest,
     paymentGatewayFilter,
     deferredPaymentQuery,
@@ -402,15 +422,18 @@ const AdminFinancePage: React.FC = () => {
       });
       const data = unwrapApiResponse<{ items: AdminEscrowHold[] }>(response.data as any);
       if (!isLatest('escrow', requestId)) return;
+      if (!Array.isArray(data?.items)) throw new Error('Invalid escrow holds');
+      markLoaded('escrow');
       setEscrowHolds(Array.isArray(data.items) ? data.items : []);
     } catch (error: any) {
       if (isLatest('escrow', requestId)) {
+        markFailed('escrow');
         toast.error(error?.response?.data?.message || 'Unable to load escrow holds');
       }
     } finally {
       if (isLatest('escrow', requestId)) setEscrowLoading(false);
     }
-  }, [escrowStatusFilter, isLatest, nextRequest]);
+  }, [escrowStatusFilter, isLatest, markFailed, markLoaded, nextRequest]);
 
   const loadTransactions = useCallback(async () => {
     const requestId = nextRequest('transactions');
@@ -425,9 +448,12 @@ const AdminFinancePage: React.FC = () => {
       });
       const data = unwrapApiResponse<{ items: AdminFinanceTransaction[] }>(response.data as any);
       if (!isLatest('transactions', requestId)) return;
+      if (!Array.isArray(data?.items)) throw new Error('Invalid ledger transactions');
+      markLoaded('transactions');
       setTransactions(Array.isArray(data.items) ? data.items : []);
     } catch (error: any) {
       if (isLatest('transactions', requestId)) {
+        markFailed('transactions');
         toast.error(error?.response?.data?.message || 'Unable to load ledger transactions');
       }
     } finally {
@@ -435,6 +461,8 @@ const AdminFinancePage: React.FC = () => {
     }
   }, [
     isLatest,
+    markFailed,
+    markLoaded,
     nextRequest,
     transactionDateFrom,
     transactionDateTo,
@@ -449,15 +477,18 @@ const AdminFinancePage: React.FC = () => {
       const response = await adminFinanceApi.listCommissionRules();
       const data = unwrapApiResponse<AdminCommissionRule[]>(response.data as any);
       if (!isLatest('commission', requestId)) return;
+      if (!Array.isArray(data)) throw new Error('Invalid commission rules');
+      markLoaded('commission');
       setCommissionRules(Array.isArray(data) ? data : []);
     } catch (error: any) {
       if (isLatest('commission', requestId)) {
+        markFailed('commission');
         toast.error(error?.response?.data?.message || 'Unable to load commission rules');
       }
     } finally {
       if (isLatest('commission', requestId)) setCommissionLoading(false);
     }
-  }, [isLatest, nextRequest]);
+  }, [isLatest, markFailed, markLoaded, nextRequest]);
 
   const loadReconciliation = useCallback(async () => {
     const requestId = nextRequest('reconciliation');
@@ -473,17 +504,20 @@ const AdminFinancePage: React.FC = () => {
       const runs = unwrapApiResponse<AdminReconciliationRun[]>(runsResponse.data as any);
       const itemsPage = unwrapApiResponse<AdminReconciliationPage<AdminReconciliationItem>>(itemsResponse.data as any);
       if (!isLatest('reconciliation', requestId)) return;
+      if (!Array.isArray(runs) || !Array.isArray(itemsPage?.items)) throw new Error('Invalid reconciliation results');
+      markLoaded('reconciliation');
       setReconciliationRuns(Array.isArray(runs) ? runs : []);
       setReconciliationItems(Array.isArray(itemsPage?.items) ? itemsPage.items : []);
       setReconciliationItemsCursor(itemsPage?.nextCursor ?? null);
     } catch (error: any) {
       if (isLatest('reconciliation', requestId)) {
+        markFailed('reconciliation');
         toast.error(error?.response?.data?.message || 'Unable to load reconciliation queue');
       }
     } finally {
       if (isLatest('reconciliation', requestId)) setReconciliationLoading(false);
     }
-  }, [isLatest, nextRequest, reconciliationStatusFilter]);
+  }, [isLatest, markFailed, markLoaded, nextRequest, reconciliationStatusFilter]);
 
   const loadDocuments = useCallback(async () => {
     const requestId = nextRequest('documents');
@@ -495,15 +529,18 @@ const AdminFinancePage: React.FC = () => {
       });
       const data = unwrapApiResponse<AdminFinancialDocument[]>(response.data as any);
       if (!isLatest('documents', requestId)) return;
+      if (!Array.isArray(data)) throw new Error('Invalid financial documents');
+      markLoaded('documents');
       setDocuments(Array.isArray(data) ? data : []);
     } catch (error: any) {
       if (isLatest('documents', requestId)) {
+        markFailed('documents');
         toast.error(error?.response?.data?.message || 'Unable to load financial documents');
       }
     } finally {
       if (isLatest('documents', requestId)) setDocumentsLoading(false);
     }
-  }, [documentTypeFilter, isLatest, nextRequest]);
+  }, [documentTypeFilter, isLatest, markFailed, markLoaded, nextRequest]);
 
   useEffect(() => {
     void loadOverview();
@@ -901,11 +938,6 @@ const AdminFinancePage: React.FC = () => {
     }
   }, [closeRuleModal, commissionDraft, editingRule, loadCommissionRules, loadOverview]);
 
-  const unresolvedPayments = useMemo(
-    () => payments.filter((item) => String(item.status).toUpperCase() !== 'PAID').length,
-    [payments],
-  );
-
   const transactionGroups = useMemo(() => {
     const groups = new Map<string, TransactionGroup>();
 
@@ -1028,6 +1060,7 @@ const AdminFinancePage: React.FC = () => {
           </div>
         </div>
 
+        <FinanceLoadNotice availability={availability.overview} loading={overviewLoading} retry={loadOverview} label="finance overview" />
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {/* Skeletons only before the first figures arrive. On the 20s
               refresh the cards keep their values and simply change when the
@@ -1046,10 +1079,10 @@ const AdminFinancePage: React.FC = () => {
 
         {overview ? (
           <div className="mt-4 grid gap-3 md:grid-cols-4">
-            <PillStat label="Pending payouts" value={String(overview.pendingPayouts ?? 0)} />
-            <PillStat label="Open escrow" value={String(overview.activeEscrowHolds ?? 0)} />
-            <PillStat label="Unresolved reconciliation" value={String(overview.unresolvedReconciliationItems)} />
-            <PillStat label="Unresolved payments" value={String(unresolvedPayments)} />
+            <PillStat label="Pending payouts" value={String(overview.pendingPayouts ?? '—')} />
+            <PillStat label="Open escrow" value={String(overview.activeEscrowHolds ?? '—')} />
+            <PillStat label="Unresolved reconciliation" value={String(overview.unresolvedReconciliationItems ?? '—')} />
+            <PillStat label="Unresolved payments" value="Not available" />
           </div>
         ) : null}
       </section>
@@ -1078,7 +1111,7 @@ const AdminFinancePage: React.FC = () => {
           {activeTab === 'overview' && (
             <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
               <Panel title="Recent Reconciliation Runs" description="Latest finance integrity jobs">
-                <TableWrap loading={overviewLoading} empty={!overview?.recentRuns?.length} emptyMessage="No reconciliation runs yet.">
+                <TableWrap availability={availability.overview} retry={loadOverview} label="finance overview" loading={overviewLoading} empty={!overview?.recentRuns?.length} emptyMessage="No reconciliation runs yet.">
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -1103,7 +1136,7 @@ const AdminFinancePage: React.FC = () => {
               </Panel>
 
               <Panel title="Recent Finance Documents" description="Newest receipts and statements">
-                <TableWrap loading={overviewLoading} empty={!overview?.recentDocuments?.length} emptyMessage="No finance documents yet.">
+                <TableWrap availability={availability.overview} retry={loadOverview} label="finance overview" loading={overviewLoading} empty={!overview?.recentDocuments?.length} emptyMessage="No finance documents yet.">
                   <div className="space-y-2">
                     {(overview?.recentDocuments ?? []).map((document) => (
                       <button
@@ -1197,7 +1230,7 @@ const AdminFinancePage: React.FC = () => {
                   )}
                 </div>
               )}
-              <TableWrap loading={paymentsLoading} empty={!payments.length} emptyMessage="No payment attempts matched the current filters.">
+              <TableWrap availability={availability.payments} retry={loadPayments} label="payment attempts" loading={paymentsLoading} empty={!payments.length} emptyMessage="No payment attempts matched the current filters.">
                 <table className="w-full min-w-[980px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -1242,7 +1275,7 @@ const AdminFinancePage: React.FC = () => {
               <div className="grid gap-3 pb-4 md:max-w-sm">
                 <UniversalSelect value={escrowStatusFilter} onChange={setEscrowStatusFilter} options={SELECTS.escrowStatus} placeholder="Hold status" />
               </div>
-              <TableWrap loading={escrowLoading} empty={!escrowHolds.length} emptyMessage="No escrow holds matched the current filters.">
+              <TableWrap availability={availability.escrow} retry={loadEscrow} label="escrow holds" loading={escrowLoading} empty={!escrowHolds.length} emptyMessage="No escrow holds matched the current filters.">
                 <table className="w-full min-w-[1140px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -1326,7 +1359,7 @@ const AdminFinancePage: React.FC = () => {
                   <input type="date" value={transactionDateTo} onChange={(event) => setTransactionDateTo(event.target.value)} className="mt-1 w-full bg-transparent text-sm outline-none dark:text-white" />
                 </InputShell>
               </div>
-              <TableWrap loading={transactionsLoading} empty={!transactionGroups.length} emptyMessage="No ledger transactions matched the current filters.">
+              <TableWrap availability={availability.transactions} retry={loadTransactions} label="ledger transactions" loading={transactionsLoading} empty={!transactionGroups.length} emptyMessage="No ledger transactions matched the current filters.">
                 <table className="w-full min-w-[900px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -1410,7 +1443,7 @@ const AdminFinancePage: React.FC = () => {
                   </button>
                 )}
               </div>
-              <TableWrap loading={commissionLoading} empty={!commissionRules.length} emptyMessage="No commission rules found.">
+              <TableWrap availability={availability.commission} retry={loadCommissionRules} label="commission rules" loading={commissionLoading} empty={!commissionRules.length} emptyMessage="No commission rules found.">
                 <table className="w-full min-w-[900px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -1479,7 +1512,7 @@ const AdminFinancePage: React.FC = () => {
                     </>
                   )}
                 </div>
-                <TableWrap loading={reconciliationLoading} empty={!reconciliationRuns.length} emptyMessage="No reconciliation runs yet.">
+                <TableWrap availability={availability.reconciliation} retry={loadReconciliation} label="reconciliation" loading={reconciliationLoading} empty={!reconciliationRuns.length} emptyMessage="No reconciliation runs yet.">
                   <table className="w-full min-w-[960px] text-left text-sm">
                     <thead>
                       <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -1525,7 +1558,7 @@ const AdminFinancePage: React.FC = () => {
                 <div className="grid gap-3 pb-4 md:max-w-sm">
                   <UniversalSelect value={reconciliationStatusFilter} onChange={setReconciliationStatusFilter} options={SELECTS.reconciliationStatus} placeholder="Exception status" />
                 </div>
-                <TableWrap loading={reconciliationLoading} empty={!reconciliationItems.length} emptyMessage="No reconciliation items matched the current filters.">
+                <TableWrap availability={availability.reconciliation} retry={loadReconciliation} label="reconciliation" loading={reconciliationLoading} empty={!reconciliationItems.length} emptyMessage="No reconciliation items matched the current filters.">
                   <table className="w-full min-w-[1020px] text-left text-sm">
                     <thead>
                       <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -1580,7 +1613,7 @@ const AdminFinancePage: React.FC = () => {
               <div className="grid gap-3 pb-4 md:max-w-sm">
                 <UniversalSelect value={documentTypeFilter} onChange={setDocumentTypeFilter} options={SELECTS.documentType} placeholder="Document type" />
               </div>
-              <TableWrap loading={documentsLoading} empty={!documents.length} emptyMessage="No documents matched the current filters.">
+              <TableWrap availability={availability.documents} retry={loadDocuments} label="finance documents" loading={documentsLoading} empty={!documents.length} emptyMessage="No documents matched the current filters.">
                 <table className="w-full min-w-[920px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -2113,10 +2146,44 @@ const Panel: React.FC<{ title: string; description?: string; children: React.Rea
   </section>
 );
 
-const TableWrap: React.FC<{ loading: boolean; empty: boolean; emptyMessage: string; children: React.ReactNode }> = ({ loading, empty, emptyMessage, children }) => {
-  if (loading && empty) return <LoaderBlock />;
-  if (empty) return <div className="rounded-2xl border border-dashed border-black/10 px-4 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">{emptyMessage}</div>;
-  return <div className="overflow-x-auto scrollbar-hide">{children}</div>;
+const FinanceLoadNotice: React.FC<{
+  availability?: FinanceAvailability;
+  loading: boolean;
+  retry: () => Promise<void>;
+  label: string;
+}> = ({ availability, loading, retry, label }) => {
+  const lastLoaded = availability?.lastLoadedAt;
+  if (loading && lastLoaded == null) return null;
+  if (!loading && !availability?.failed) return null;
+  return (
+    <div role={availability?.failed && !loading ? 'alert' : 'status'} className="my-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700 dark:border-white/10 dark:text-slate-200">
+      {loading ? 'Refreshing data…' : `Unable to load ${label}. `}
+      {lastLoaded != null
+        ? ` Showing last successful data from ${new Date(lastLoaded).toLocaleTimeString()}; results may not reflect the current filters.`
+        : ' No verified data available.'}
+      {!loading && <button type="button" className="ml-2 font-semibold underline" onClick={() => void retry()}>Retry {label}</button>}
+    </div>
+  );
+};
+
+const TableWrap: React.FC<{
+  availability?: FinanceAvailability;
+  retry: () => Promise<void>;
+  label: string;
+  loading: boolean;
+  empty: boolean;
+  emptyMessage: string;
+  children: React.ReactNode;
+}> = ({ availability, retry, label, loading, empty, emptyMessage, children }) => {
+  const hasLoaded = availability?.lastLoadedAt != null;
+  if (!hasLoaded && !availability?.failed) return <LoaderBlock />;
+  return <>
+    <FinanceLoadNotice availability={availability} loading={loading} retry={retry} label={label} />
+    {empty ? (
+      loading ? <LoaderBlock /> : availability?.failed ? null :
+        <div className="rounded-2xl border border-dashed border-black/10 px-4 py-10 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">{emptyMessage}</div>
+    ) : <div className="overflow-x-auto scrollbar-hide">{children}</div>}
+  </>;
 };
 
 const LoaderBlock = () => (
