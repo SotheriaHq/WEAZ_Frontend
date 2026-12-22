@@ -72,3 +72,37 @@ describe('UniversalSelect', () => {
     expect(screen.getByRole('option', { name: 'Nigeria' })).toBeVisible();
   });
 });
+
+it('keeps native dialog options in its top layer and returns focus after keyboard selection or Escape', () => {
+  const change = vi.fn();
+  const parentEscape = vi.fn();
+  render(<dialog open onKeyDown={parentEscape}>
+    <UniversalSelect label="Category" value="" options={[{ value: '', label: 'Choose' }, { value: 'WORKSPACE', label: 'Workspace' }]} onChange={change} />
+  </dialog>);
+  const trigger = screen.getByRole('button', { name: 'Category' });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  const list = screen.getByRole('listbox', { name: 'Category' });
+  expect(screen.getByRole('dialog')).toContainElement(list);
+  expect(screen.getByRole('option', { name: 'Choose' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+  expect(screen.getByRole('option', { name: 'Workspace' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+  expect(change).toHaveBeenCalledWith('WORKSPACE');
+  expect(trigger).toHaveFocus();
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  parentEscape.mockClear();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(parentEscape).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog')).toBeVisible();
+  expect(trigger).toHaveFocus();
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+});
+
+it('automatically elevates CSS modal selects while retaining the body portal', () => {
+  render(<div role="dialog" aria-modal="true"><UniversalSelect label="Category" value="" options={cityOptions} onChange={vi.fn()} /></div>);
+  fireEvent.click(screen.getByRole('button', { name: 'Category' }));
+  const surface = screen.getByRole('listbox').parentElement;
+  expect(surface?.parentElement).toBe(document.body);
+  expect(surface?.style.zIndex).toBe('calc(var(--z-modal) + 1)');
+});
