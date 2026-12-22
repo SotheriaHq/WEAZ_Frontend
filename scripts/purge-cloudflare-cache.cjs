@@ -7,6 +7,9 @@ const zoneId = String(process.env.CF_ZONE_ID || '').trim();
 const accountId = String(process.env.CF_ACCOUNT_ID || '').trim();
 const projectName = String(process.env.CF_PAGES_PROJECT_NAME || '').trim();
 const waitSha = String(process.env.CF_WAIT_COMMIT_SHA || '').trim().toLowerCase();
+const waitBranch = String(process.env.CF_WAIT_BRANCH || process.env.GITHUB_REF_NAME || '').trim();
+const DEPLOYMENTS_PER_PAGE = 25;
+const MAX_DEPLOYMENT_PAGES = 8;
 const waitTimeoutSec = Number(process.env.CF_WAIT_TIMEOUT_SEC || 600) || 600;
 const waitPollSec = Number(process.env.CF_WAIT_POLL_SEC || 15) || 15;
 const purgeEverything =
@@ -35,8 +38,9 @@ async function cfFetch(path, init = {}) {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body.success === false) {
-    const detail = JSON.stringify(body.errors || body || {}, null, 2);
-    throw new Error(`Cloudflare API ${response.status} ${path}: ${detail}`);
+    const codes = Array.isArray(body.errors) ? body.errors.map(error => error?.code).filter(Number.isInteger) : [];
+    const operation = path.includes('/deployments') ? 'Pages deployment list' : path.endsWith('/purge_cache') ? 'cache purge' : 'token verification';
+    throw new Error(`Cloudflare API ${response.status} ${operation}${codes.length ? ` (codes: ${codes.join(', ')})` : ''}`);
   }
   return body;
 }
@@ -47,20 +51,39 @@ function normalizeSha(value) {
     .toLowerCase();
 }
 
-function deploymentMatchesSha(deployment, sha) {
-  if (!deployment || !sha) return false;
-  const candidates = [
-    deployment.deployment_trigger?.metadata?.commit_hash,
-    deployment.build_config?.commit_hash,
-    deployment.source?.config?.production_branch &&
-      deployment.deployment_trigger?.metadata?.commit_hash,
-  ]
-    .map(normalizeSha)
-    .filter(Boolean);
+function deploymentMatchesSha(deployment, sha, expectedBranch = '', expectedProject = '') {
+  if (!deployment || !/^[a-f0-9]{40}$/.test(normalizeSha(sha))) return false;
+  const metadata = deployment.deployment_trigger?.metadata;
+  if (deployment.environment !== 'production' || metadata?.commit_dirty === true) return false;
+  if (expectedBranch && metadata?.branch !== expectedBranch) return false;
+  if (expectedBranch && deployment.source?.config?.production_branch && deployment.source.config.production_branch !== expectedBranch) return false;
+  if (expectedProject && deployment.project_name && deployment.project_name !== expectedProject) return false;
+  return normalizeSha(metadata?.commit_hash) === normalizeSha(sha);
+}
 
-  return candidates.some(
-    (candidate) => candidate === sha || candidate.startsWith(sha) || sha.startsWith(candidate),
-  );
+async function findProductionDeployment(sha, deadline) {
+  let scanned = 0;
+  let pages = 0;
+  let last = null;
+  let capped = false;
+  for (let page = 1; page <= MAX_DEPLOYMENT_PAGES && Date.now() < deadline; page += 1) {
+    const body = await cfFetch(
+      `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments?env=production&per_page=${DEPLOYMENTS_PER_PAGE}&page=${page}`,
+    );
+    if (!Array.isArray(body.result)) throw new Error('Cloudflare returned an invalid Pages deployment list. No cache was purged.');
+    const deployments = body.result;
+    pages += 1;
+    scanned += deployments.length;
+    if (!last) last = deployments.find(d => d.environment === 'production') || null;
+    const match = deployments.find(d => deploymentMatchesSha(d, sha, waitBranch, projectName));
+    if (match && Date.now() < deadline) return { match, scanned, pages, capped: false, last };
+    const totalPages = Number(body.result_info?.total_pages);
+    if (deployments.length < DEPLOYMENTS_PER_PAGE || (Number.isInteger(totalPages) && totalPages > 0 && page >= totalPages)) {
+      return { match: null, scanned, pages, capped: false, last };
+    }
+    capped = page === MAX_DEPLOYMENT_PAGES;
+  }
+  return { match: null, scanned, pages, capped, last };
 }
 
 async function waitForPagesDeploy(sha) {
@@ -68,17 +91,18 @@ async function waitForPagesDeploy(sha) {
     fail('CF_ACCOUNT_ID and CF_PAGES_PROJECT_NAME are required when waiting for a release. No cache was purged.');
   }
 
+  if (!/^[a-f0-9]{40}$/.test(sha)) fail('CF_WAIT_COMMIT_SHA must be an exact full 40-character Git commit SHA. No cache was purged.');
+  if (!waitBranch) fail('CF_WAIT_BRANCH or GITHUB_REF_NAME is required when waiting for a release. No cache was purged.');
+  if (!['SIT', 'main'].includes(waitBranch)) fail('Release waiting is limited to the configured SIT or main branch. No cache was purged.');
   const deadline = Date.now() + waitTimeoutSec * 1000;
   console.log(
-    `[purge-cloudflare] Waiting up to ${waitTimeoutSec}s for Pages project "${projectName}" deploy of ${sha}…`,
+    `[purge-cloudflare] Waiting up to ${waitTimeoutSec}s for Pages project "${projectName}" branch=${waitBranch} deploy of ${sha}…`,
   );
 
   while (Date.now() < deadline) {
-    let body;
+    let search;
     try {
-      body = await cfFetch(
-        `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}/deployments?per_page=10`,
-      );
+      search = await findProductionDeployment(sha, deadline);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       if (/\b(401|403)\b/.test(detail)) {
@@ -96,8 +120,7 @@ async function waitForPagesDeploy(sha) {
       }
       throw error;
     }
-    const deployments = Array.isArray(body.result) ? body.result : [];
-    const match = deployments.find((d) => d.environment === 'production' && deploymentMatchesSha(d, sha));
+    const { match, scanned, pages, capped, last } = search;
 
     if (match) {
       const stage = match.latest_stage?.name || match.stage || 'unknown';
@@ -112,14 +135,20 @@ async function waitForPagesDeploy(sha) {
         fail(`Pages deploy ${match.id} ended with status=${status}`);
       }
     } else {
-      console.log('[purge-cloudflare] Matching deployment not listed yet…');
+      const metadata = last?.deployment_trigger?.metadata;
+      const recentSha = normalizeSha(metadata?.commit_hash);
+      const shortSha = /^[a-f0-9]{40}$/.test(recentSha) ? recentSha.slice(0, 12) : 'unavailable';
+      const recentBranch = typeof metadata?.branch === 'string' && /^[A-Za-z0-9._/-]{1,64}$/.test(metadata.branch) ? metadata.branch : 'unavailable';
+      const stage = last?.latest_stage?.name || 'unknown';
+      const status = last?.latest_stage?.status || 'unknown';
+      console.log(`[purge-cloudflare] Exact production deployment not listed: examined ${scanned} result(s) over ${pages} page(s)${capped ? ' (search capped)' : ''}; first production branch=${recentBranch} commit=${shortSha} stage=${stage} status=${status}.`);
     }
 
     await new Promise((r) => setTimeout(r, waitPollSec * 1000));
   }
 
   fail(
-    `Timed out waiting for Pages deploy of ${sha}. Check the Cloudflare Pages dashboard, then re-run this workflow.`,
+    `Timed out finding a successful exact Pages production deployment for ${waitBranch} at ${sha}. Check the configured project dashboard for that full SHA, production branch, skipped build, or build failure. No cache was purged.`,
   );
 }
 
@@ -178,6 +207,7 @@ async function main() {
 
   await assertTokenUsable();
 
+  if (!waitSha && process.env.GITHUB_ACTIONS === 'true') fail('A full release SHA is required in CI; no cache was purged.');
   if (waitSha) {
     await waitForPagesDeploy(waitSha);
   } else {
