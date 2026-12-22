@@ -100,11 +100,11 @@ export const StorefrontCatalogTab: React.FC<StorefrontCatalogTabProps> = ({
                 {product.title}
               </h4>
               <div className="mt-auto pt-2">
-                <span className="text-sm font-black text-gray-900 dark:text-white">
+                <span className="text-sm font-black aru-price-current">
                   {product.currency || 'NGN'} {(product.price || 0).toLocaleString()}
                 </span>
                 {product.compareAtPrice && product.compareAtPrice > (product.price || 0) && (
-                  <span className="ml-2 text-xs font-medium text-gray-500 line-through dark:text-gray-400">
+                  <span className="ml-2 text-xs font-medium aru-price-former">
                     {product.currency || 'NGN'} {product.compareAtPrice.toLocaleString()}
                   </span>
                 )}

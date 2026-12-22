@@ -402,7 +402,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                       <p className="text-xs font-medium text-white truncate">
                         {product.name}
                       </p>
-                      <p className="text-xs text-gray-300">
+                      <p className="text-xs font-bold aru-price-on-media">
                         ₦{product.price.toLocaleString()}
                       </p>
                     </div>
@@ -452,7 +452,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                         <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
                           {product.name}
                         </p>
-                        <p className="text-xs text-gray-500 dark:text-zinc-500">
+                        <p className="text-xs font-bold aru-price-current">
                           ₦{product.price.toLocaleString()}
                         </p>
                       </div>

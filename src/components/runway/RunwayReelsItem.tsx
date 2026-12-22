@@ -518,7 +518,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           </h3>
 
           {priceLabel ? (
-            <p className="mt-1 text-xs font-semibold text-emerald-300 drop-shadow">{priceLabel}</p>
+            <p className="mt-1 w-fit max-w-full text-xs font-bold aru-price-on-media drop-shadow">{priceLabel}</p>
           ) : null}
         </div>
       </div>

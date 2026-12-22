@@ -596,7 +596,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
               const max = typeof item.maxPrice === 'number' ? formatPrice(item.maxPrice) : undefined;
               const displayPrice = min && max ? `${min} - ${max}` : min ? `${min}+` : max ? `Up to ${max}` : null;
               return displayPrice ? (
-                <span className="text-white/85 leading-none mt-0.5" style={{ fontSize: '12px' }}>
+                <span className="self-start aru-price-on-media font-bold leading-none mt-0.5" style={{ fontSize: '12px' }}>
                   {displayPrice}
                 </span>
               ) : null;

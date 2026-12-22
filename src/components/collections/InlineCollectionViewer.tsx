@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { brandApi } from '@/api/BrandApi';
 import AccessApi, { type AccessState } from '@/api/AccessApi';
@@ -319,9 +320,9 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
   const formatPrice = (value?: number | null) => {
     if (typeof value !== 'number' || Number.isNaN(value)) return null;
     try {
-      return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value);
+      return formatMoney(value, 'NGN');
     } catch {
-      return `₦${Math.round(value).toLocaleString()}`;
+      return `₦${value.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
     }
   };
 
@@ -720,11 +721,11 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                           <div className="mt-1 text-xs text-gray-600 dark:text-gray-300">
                             {salePrice ? (
                               <div className="flex items-center gap-2">
-                                <span className="text-rose-600 dark:text-rose-400 font-semibold">{salePrice}</span>
-                                {price ? <span className="line-through text-gray-400">{price}</span> : null}
+                                <span className="font-bold aru-price-current">{salePrice}</span>
+                                {price ? <span className="aru-price-former">{price}</span> : null}
                               </div>
                             ) : (
-                              <span>{price ?? 'Price unavailable'}</span>
+                              <span className={price ? 'font-bold aru-price-current' : undefined}>{price ?? 'Price unavailable'}</span>
                             )}
                           </div>
                         </div>

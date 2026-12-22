@@ -134,7 +134,7 @@ const FeaturedSection: React.FC<FeaturedSectionProps> = ({
                   by {spotlight.brand?.name ?? 'Brand'}
                 </p>
                 {formatPrice(spotlight) && (
-                  <p className="text-lg font-black text-gray-900 dark:text-white">{formatPrice(spotlight)}</p>
+                  <p className="text-lg font-black aru-price-current">{formatPrice(spotlight)}</p>
                 )}
                 <span className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
                   👀 Tap to view →
@@ -235,7 +235,7 @@ const FeaturedSection: React.FC<FeaturedSectionProps> = ({
               <p className="truncate text-sm font-bold text-gray-900 dark:text-white">{item.entityName}</p>
               <p className="truncate text-xs text-gray-500 dark:text-gray-400">{item.brand?.name}</p>
               {formatPrice(item) && (
-                <p className="mt-1 text-sm font-black text-gray-900 dark:text-white">{formatPrice(item)}</p>
+                <p className="mt-1 text-sm font-black aru-price-current">{formatPrice(item)}</p>
               )}
             </div>
           </motion.button>
