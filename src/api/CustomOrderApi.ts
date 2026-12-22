@@ -1,6 +1,6 @@
 import { registerQueuePayload } from '@/features/orders/queueClock';
 import type { QueuePresenter, QueueLane } from './CustomOrderQueueApi';
-import { apiClient } from './httpClient';
+import { apiClient, type SessionRequestConfig } from './httpClient';
 import { createIdempotencyKey } from './idempotency';
 import { unwrapApiResponse } from '@/types/auth';
 
@@ -343,6 +343,7 @@ export interface DisputeResolutionOption {
 }
 
 export interface DisputeQueueDetail extends DisputeQueueRow {
+  viewerCapabilities?: { isClaimOwner: boolean; canRefund: boolean };
   adminNotes: string | null;
   resolutionOptions: DisputeResolutionOption[];
   policy: { claimWithinHours: number; consentWithinHours: number };
@@ -1294,8 +1295,8 @@ export const customOrdersBuyerApi = {
     issueType: CustomOrderIssueType;
     description: string;
     evidenceJson?: Record<string, unknown>;
-  }) {
-    const response = await apiClient.post(`/custom-orders/${orderId}/report-issue`, payload);
+  }, config?: SessionRequestConfig) {
+    const response = await apiClient.post(`/custom-orders/${orderId}/report-issue`, payload, config);
     return registerQueuePayload(unwrapApiResponse<CustomOrderDetail>(response.data));
   },
 
@@ -1515,6 +1516,14 @@ export const customOrdersAdminApi = {
   async getQueuedDispute(disputeId: string) {
     const response = await apiClient.get(`/admin/dispute-queue/${disputeId}`);
     return unwrapApiResponse<DisputeQueueDetail>(response.data);
+  },
+
+  async getClaimedDisputeEvidence(disputeId: string, config: SessionRequestConfig) {
+    const response = await apiClient.get(`/admin/dispute-queue/${encodeURIComponent(disputeId)}/evidence`, config);
+    const body = response.data?.data ?? response.data;
+    return Array.isArray(body?.photos)
+      ? (body.photos as { id: string; url: string }[]).filter(entry => typeof entry.url === 'string' && /^https:\/\//i.test(entry.url))
+      : [];
   },
 
   async claimDispute(disputeId: string) {
