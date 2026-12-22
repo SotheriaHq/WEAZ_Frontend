@@ -973,7 +973,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     setSelectedProductIds((prev) => appendCollectionProductIds(prev, [preselectProductId], MAX_PRODUCTS));
 
     if (collectionSessionId) {
-      addProductsToCollection(collectionSessionId, [preselectProductId]).catch(
+      addProductsToCollection(collectionSessionId, [preselectProductId], true).catch(
         (err) => {
           console.warn(
             "[StoreCollectionCreate] Failed to eagerly link product to collection",
@@ -1842,8 +1842,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
         const nextIds = orderedSelectedProductIds;
         const membership = planCollectionMembership(existingLinkedProductIds, nextIds);
-        if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
-        if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
+        if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove, true);
+        if (membership.add.length) await addProductsToCollection(sessionId, membership.add, true);
         if (membership.positions.length) await reorderCollectionProducts(sessionId, membership.positions);
         setExistingLinkedProductIds(nextIds);
         autoCleanupSessionRef.current = false;
@@ -1859,8 +1859,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
       const nextIds = orderedSelectedProductIds;
       const membership = planCollectionMembership(existingLinkedProductIds, nextIds);
-      if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
-      if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
+      if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove, true);
+      if (membership.add.length) await addProductsToCollection(sessionId, membership.add, true);
       if (membership.positions.length) await reorderCollectionProducts(sessionId, membership.positions);
 
       await finalizeStoreCollection(sessionId, {
