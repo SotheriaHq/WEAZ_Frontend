@@ -1,3 +1,4 @@
+import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
@@ -38,8 +39,6 @@ import {
   CustomOrderBadge,
   CustomOrderDataTable,
   CustomOrderMeasurementTiles,
-  CustomOrderMediaPreview,
-  CustomOrderMetricCard,
   formatDateTime,
   getRelativeDeadlineText,
 } from '@/components/custom-orders/CustomOrderUi';
@@ -511,23 +510,13 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
         </div>
       </div>
 
-      <section className="overflow-hidden neu-recessed-card sm:rounded-[28px]">
-        <div className="grid gap-3 p-3 sm:gap-6 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <CustomOrderMediaPreview
-            src={firstItem?.thumbnail ?? null}
-            sources={standardMediaUrls}
-            title={firstItem?.name || 'Order item'}
-            emoji="🛍️"
-            className="h-36 sm:h-auto sm:min-h-[240px] lg:min-h-[320px]"
-          />
-
-          <div className="space-y-4">
+      <OrderHeroLayout media={<OrderHeroGallery sources={standardMediaUrls} title={firstItem?.name || 'Order item'} emoji="🛍️" />}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-2">
                 <div className={`chip-sm inline-flex items-center font-semibold ${statusBadgeClass(normalizeStatus(order.status))}`}>
                   {normalizeStatus(order.status)}
                 </div>
-                <h2 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">
+                <h2 className="text-xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-2xl">
                   {getStandardOrderHeadline(order)}
                 </h2>
                 <p className="max-w-2xl text-sm leading-6 text-gray-600 dark:text-gray-300">
@@ -537,18 +526,18 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
 
               <div className="text-right">
                 <p className="text-sm text-gray-500 dark:text-gray-400">Total</p>
-                <p className="money text-3xl text-gray-900 dark:text-white">
+                <p className="money text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
                   {formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}
                 </p>
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <InfoPill label="Brand" value={order.brand?.name || 'Brand'} />
-              <InfoPill label="Order ID" value={`#${order.id.slice(0, 8).toUpperCase()}`} mono />
-              <InfoPill label="Placed" value={formatDateTimeValue(order.createdAt)} />
-              <InfoPill label="Latest update" value={formatDateTimeValue(order.updatedAt)} />
-            </div>
+            <OrderHeroFacts>
+              <OrderHeroFact label="Brand" value={order.brand?.name || 'Brand'} brand />
+              <OrderHeroFact label="Order ID" value={`#${order.id.slice(0, 8).toUpperCase()}`} highlighted />
+              <OrderHeroFact label="Placed" value={formatDateTimeValue(order.createdAt)} />
+              <OrderHeroFact label="Latest update" value={formatDateTimeValue(order.updatedAt)} />
+            </OrderHeroFacts>
 
             {canConfirmDelivery ? (
               <div className="rounded-2xl border border-emerald-300/70 bg-emerald-50/80 px-4 py-4 text-sm text-emerald-900 dark:border-emerald-800/40 dark:bg-emerald-500/10 dark:text-emerald-100">
@@ -572,9 +561,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
                 You confirmed this order on {formatDateTimeValue(order.buyerConfirmedDeliveryAt)}.
               </div>
             ) : null}
-          </div>
-        </div>
-      </section>
+      </OrderHeroLayout>
 
       <section className="rounded-[28px] bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
         <h3 className="text-lg font-bold text-gray-900 dark:text-white">Order progress</h3>
@@ -1209,14 +1196,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
           <div className="text-sm font-medium text-gray-500 dark:text-gray-400">Custom order</div>
         </div>
 
-        <section className="overflow-hidden rounded-[2rem] border border-black/10 bg-white/90 shadow-[0_30px_120px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-white/[0.04]">
-          <div className="grid gap-4 p-3 sm:gap-6 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-            <CustomOrderMediaPreview
-              src={previewOrder.sourcePrimaryMediaUrl}
-              title={previewOrder.sourceTitle}
-              className="min-h-[240px] lg:min-h-[320px]"
-            />
-            <div className="space-y-4">
+        <OrderHeroLayout media={<OrderHeroGallery sources={[previewOrder.sourcePrimaryMediaUrl]} title={previewOrder.sourceTitle} emoji="🧵" />}>
               <BuyerCustomStageFiller
                 stage={previewOrder.currentProgressStage}
                 brandName={previewOrder.brand?.name}
@@ -1239,13 +1219,11 @@ export const BuyerCustomOrderDetailView: React.FC<{
                 {Array.from({ length: 4 }).map((_, index) => (
                   <div
                     key={index}
-                    className="h-[104px] animate-pulse rounded-2xl border border-black/10 bg-slate-100/80 dark:border-white/10 dark:bg-white/[0.05]"
+                    className="h-[54px] animate-pulse rounded-[26px] bg-gray-100 dark:bg-white/[0.14]"
                   />
                 ))}
               </div>
-            </div>
-          </div>
-        </section>
+        </OrderHeroLayout>
       </div>
     );
   }
@@ -1353,18 +1331,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
         onAcknowledge={() => void handleAckAdminNotices()}
       />
 
-      <section className="overflow-hidden rounded-2xl border border-black/10 bg-white/90 shadow-[0_30px_120px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-white/[0.04] sm:rounded-[2rem]">
-        <div className="grid gap-3 p-3 sm:gap-6 sm:p-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-          {/* A 240px-tall block of artwork pushed every fact on this screen
-              below the fold on a phone. A band is enough to recognise the piece;
-              the full image is one tap away. */}
-          <CustomOrderMediaPreview
-            src={mediaUrl}
-            sources={sourceMediaUrls}
-            title={title}
-            className="h-36 sm:h-auto sm:min-h-[240px] lg:min-h-[320px]"
-          />
-          <div>
+      <OrderHeroLayout media={<OrderHeroGallery sources={sourceMediaUrls.length ? sourceMediaUrls : [mediaUrl]} title={title} emoji="🧵" />}>
             <BuyerCustomStageFiller
               stage={effectiveStage}
               brandName={brandName}
@@ -1387,7 +1354,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
                   {headline}. {description}
                 </p>
               </div>
-              <div className="shrink-0 rounded-xl border border-black/10 bg-white/80 p-2.5 text-right dark:border-white/10 dark:bg-white/5 sm:min-w-[180px] sm:rounded-2xl sm:p-4">
+              <div className="shrink-0 text-right">
                 <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400 sm:text-[11px]">
                   Total
                 </div>
@@ -1399,31 +1366,30 @@ export const BuyerCustomOrderDetailView: React.FC<{
 
             {/* Two up on a phone. These were one per row, so four facts cost
                 four screens of scrolling to read eight short words. */}
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-6 sm:gap-3 xl:grid-cols-4">
-              <CustomOrderMetricCard
+            <OrderHeroFacts>
+              <OrderHeroFact
                 label="Brand"
                 value={textValue(brandName, 'Brand')}
+                brand
                 helper="Seller on this custom order"
               />
-              <CustomOrderMetricCard
+              <OrderHeroFact
                 label="Measurements"
                 value={`${measurementRows.length}`}
                 helper={formatDateTime(order.measurementConfirmedAt)}
               />
-              <CustomOrderMetricCard
+              <OrderHeroFact
                 label="Production deadline"
                 value={formatDateTime(order.promisedProductionAt)}
                 helper={getRelativeDeadlineText(order.promisedProductionAt)}
               />
-              <CustomOrderMetricCard
+              <OrderHeroFact
                 label="Delivery deadline"
                 value={formatDateTime(order.promisedDeliveryAt)}
                 helper={getRelativeDeadlineText(order.promisedDeliveryAt)}
               />
-            </div>
-          </div>
-        </div>
-      </section>
+            </OrderHeroFacts>
+      </OrderHeroLayout>
 
       {order.paymentStatus !== 'PAID' && !order.queue?.lane ? (
         <section className="rounded-[28px] border border-amber-200/80 bg-amber-50/80 p-6 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
@@ -2353,21 +2319,6 @@ const EmptyOrdersState: React.FC<{
     >
       Start Browsing
     </button>
-  </div>
-);
-
-const InfoPill: React.FC<{ label: string; value: string; mono?: boolean }> = ({
-  label,
-  value,
-  mono = false,
-}) => (
-  <div className="chip-inset px-4 py-3">
-    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
-      {label}
-    </p>
-    <p className={`mt-1 text-sm font-semibold text-gray-900 dark:text-white ${mono ? 'font-mono' : ''}`}>
-      {value}
-    </p>
   </div>
 );
 

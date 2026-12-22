@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrderDetail from '@/pages/orders/OrderDetail';
@@ -238,6 +238,46 @@ describe('OrderDetail', () => {
     expect(screen.queryByText('Still in transit')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'History back' }));
     expect(screen.getByRole('heading', { name: 'Earlier screen' })).toBeVisible();
+  });
+
+  it.each(['standalone', 'embedded'])('retains live order facts, gallery controls and fulfillment on the %s hero', async (surface) => {
+    const fixture = {
+      ...shippedOrder,
+      status: 'PENDING',
+      paymentStatus: 'PAID',
+      totalAmount: 97500,
+      currency: 'NGN',
+      updatedAt: '2026-12-22T12:15:00.000Z',
+      brand: {name: 'The 02 Liners'},
+      items: [{
+        productId: 'product-1', name: 'Test garment', quantity: 1, price: 95000,
+        thumbnail: 'https://example.com/front.jpg',
+        images: ['https://example.com/front.jpg', 'https://example.com/back.jpg', 'https://example.com/front.jpg'],
+      }],
+    };
+    getMyOrder.mockResolvedValue(fixture);
+    if (surface === 'standalone') {
+      showOrder();
+    } else {
+      render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/profile?tab=orders&kind=standard&orderId=order-1']}>
+          <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>);
+    }
+    const hero = within(await screen.findByRole('region', {name:'Order status'}));
+    expect(hero.getByText('The 02 Liners')).toHaveClass('font-extrabold');
+    expect(hero.getByText('#ORDER-1')).toBeVisible();
+    expect(hero.getByText('Latest update')).toBeVisible();
+    expect(hero.getByText('Your order has been placed')).toBeVisible();
+    expect(hero.getByText(/97,500/)).toBeVisible();
+    expect(hero.getAllByRole('button', {name:/View Test garment angle/})).toHaveLength(2);
+    const second = hero.getByRole('button', {name:'View Test garment angle 2'});
+    fireEvent.click(second);
+    expect(second).toHaveAttribute('aria-pressed','true');
+    expect(hero.getByRole('img', {name:'Test garment — angle 2'})).toBeVisible();
+    expect(screen.getByText('Order progress')).toBeVisible();
+    expect(confirmMyOrderDelivery).not.toHaveBeenCalled();
   });
 
 });

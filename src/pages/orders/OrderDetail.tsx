@@ -1,3 +1,4 @@
+import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -297,27 +298,7 @@ const OrderDetail: React.FC = () => {
         ) : null;
       })()}
 
-      <section className="relative overflow-hidden rounded-[2.5rem] border border-white/40 bg-white/50 p-2 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-black/20">
-        <div className="relative overflow-hidden rounded-[2rem] bg-white/60 p-6 shadow-sm ring-1 ring-inset ring-black/5 dark:bg-white/[0.02] dark:ring-white/10">
-          <div className="grid gap-6 md:grid-cols-[180px_minmax(0,1fr)]">
-          <div className="overflow-hidden rounded-3xl border border-gray-200 bg-gray-50 dark:border-white/10 dark:bg-white/[0.04]">
-            {firstItem?.thumbnail ? (
-              <ImageWithFallback
-                src={firstItem.thumbnail}
-                alt={firstItem.name}
-                fit="cover"
-                rounded="none"
-                className="h-full w-full object-cover"
-                containerClassName="h-full min-h-[180px] w-full"
-              />
-            ) : (
-              <div className="flex min-h-[180px] w-full items-center justify-center text-5xl text-gray-300 dark:text-gray-600">
-                <span aria-hidden="true">📦</span>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-4">
+      <OrderHeroLayout media={<OrderHeroGallery sources={firstItem?.images?.length ? firstItem.images : [firstItem?.thumbnail]} title={firstItem?.name || 'Order item'} />}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-2">
                 <div
@@ -326,7 +307,7 @@ const OrderDetail: React.FC = () => {
                   <span aria-hidden="true">{getStatusMarker(order.status)}</span>
                   {order.status}
                 </div>
-                <h1 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">
+                <h1 className="text-xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-2xl">
                   {getStatusHeadline(order)}
                 </h1>
                 <p className="max-w-2xl text-sm leading-6 text-gray-600 dark:text-gray-300">
@@ -336,26 +317,18 @@ const OrderDetail: React.FC = () => {
 
               <div className="text-right">
                 <p className="text-sm text-gray-500">Total</p>
-                <p className="text-3xl font-black text-gray-900 dark:text-white">
+                <p className="money text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
                   {formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}
                 </p>
               </div>
             </div>
 
-            {/*
-              Four facts, two columns, on a phone.
-
-              Each pill is a short label over a short value — a shape that fits
-              a half-width column comfortably. Stacking them one per row spent
-              four rows of a 360px screen on four words, and pushed the order
-              status the shopper came to read below the fold.
-            */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-              <InfoPill label="Brand" value={order.brand?.name || 'Brand'} />
-              <InfoPill label="Order ID" value={`#${order.id.slice(0, 8).toUpperCase()}`} mono />
-              <InfoPill label="Placed" value={formatDateTime(order.createdAt) || 'Recorded'} />
-              <InfoPill label="Latest update" value={formatDateTime(order.updatedAt) || 'Recent'} />
-            </div>
+            <OrderHeroFacts>
+              <OrderHeroFact label="Brand" value={order.brand?.name || 'Brand'} brand />
+              <OrderHeroFact label="Order ID" value={`#${order.id.slice(0, 8).toUpperCase()}`} highlighted />
+              <OrderHeroFact label="Placed" value={formatDateTime(order.createdAt) || 'Recorded'} />
+              <OrderHeroFact label="Latest update" value={formatDateTime(order.updatedAt) || 'Recent'} />
+            </OrderHeroFacts>
 
             {order.status === 'SHIPPED' ? (
               <div className="rounded-2xl border border-blue-300/70 bg-blue-50/80 px-4 py-4 text-sm text-blue-900 dark:border-blue-800/40 dark:bg-blue-500/10 dark:text-blue-100">
@@ -417,10 +390,7 @@ const OrderDetail: React.FC = () => {
                 </div>
               </div>
             ) : null}
-            </div>
-          </div>
-        </div>
-      </section>
+      </OrderHeroLayout>
 
       <section className="relative rounded-[2rem] border border-white/40 bg-white/60 p-5 lg:p-6 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-black/20">
         <div className="mb-4 flex items-center justify-between">
@@ -713,21 +683,6 @@ const OrderDetail: React.FC = () => {
     </div>
   );
 };
-
-const InfoPill: React.FC<{ label: string; value: string; mono?: boolean }> = ({
-  label,
-  value,
-  mono = false,
-}) => (
-  <div className="min-w-0 rounded-2xl border border-gray-200 bg-gray-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03] sm:px-4 sm:py-3">
-    <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 dark:text-gray-500 sm:text-[11px] sm:tracking-[0.16em]">
-      {label}
-    </p>
-    <p className={`mt-0.5 break-words text-[13px] font-semibold text-gray-900 dark:text-white sm:mt-1 sm:text-sm ${mono ? 'font-mono' : ''}`}>
-      {value}
-    </p>
-  </div>
-);
 
 const ReceiptRow: React.FC<{ label: string; value: string; strong?: boolean }> = ({
   label,
