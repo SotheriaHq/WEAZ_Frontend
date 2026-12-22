@@ -488,7 +488,12 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                 n.message.trim().length > 0 &&
                 n.message.trim().toLowerCase() !== 'you have a new notification';
               const showCompanyPrefix = !hasActorLabel && !hasMeaningfulMessage;
-              const actionText = actionTextFor(n);
+              const launchSentence = n.type === NotificationTypes.FOLLOWED_BRAND_LAUNCH
+                ? (hasMeaningfulMessage && !/^you have a notification$/i.test(n.message.trim())
+                  ? n.message.trim()
+                  : `A brand you follow launched ${n.payload?.kind === 'PRODUCT' ? 'a new product' : n.payload?.kind === 'DESIGN' ? 'a new design' : 'something new'}.`)
+                : null;
+              const actionText = launchSentence ?? actionTextFor(n);
               const quotedTitleMatch = actionText.match(/"([^"]+)"/);
               const explicitTitle = quotedTitleMatch ? quotedTitleMatch[1].trim() : '';
               const fallbackTitle = contentTitleFor(n).trim();
@@ -525,7 +530,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                     }}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${isUnread ? 'Unread' : 'Read'} notification: ${actionText}. ${timeAgo(n.createdAt)}`}
+                    aria-label={`${isUnread ? 'Unread' : 'Read'} notification: ${/[.!?]$/.test(actionText) ? actionText : `${actionText}.`} ${timeAgo(n.createdAt)}`}
                   >
                     <div className="flex items-start gap-2">
                       <div className="h-6 w-6 rounded-md bg-[color:var(--brand-primary)]/15 flex items-center justify-center shrink-0 border border-theme">
@@ -536,7 +541,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                         <div className="flex items-start justify-between gap-1.5">
                           <div className="min-w-0 flex-1">
                             <p data-testid="notification-preview-message" className="line-clamp-2 break-words text-xs font-medium leading-4 text-[color:var(--text-primary)]">
-                              {hasActorLabel ? (
+                              {launchSentence ?? <>{hasActorLabel ? (
                                 hasActorLink ? (
                                   <button
                                     type="button"
@@ -562,7 +567,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                                 <span className="ml-1 font-semibold text-[color:var(--brand-primary)] dark:text-purple-300">
                                   "{contentTitle}"
                                 </span>
-                              ) : null}
+                              ) : null}</>}
                             </p>
                             {/* The nouns in the sentence are destinations too:
                                 the bagged item, and the brand that made it. */}
