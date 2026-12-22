@@ -161,6 +161,7 @@ const SignUpPage = () => {
     reset,
     setError,
     setValue,
+    trigger,
     watch,
   } = useForm<SignupFormValues>({
     resolver: zodResolver(signupSchema),
@@ -565,7 +566,7 @@ const SignUpPage = () => {
                         aria-describedby="signup-firstName-feedback"
                         type="text"
                         autoComplete="given-name"
-                        {...register('firstName')}
+                        {...register('firstName', { onChange: () => { void trigger('firstName'); } })}
                         placeholder="John"
                         className={`auth-input w-full min-h-11 rounded-xl py-2.5 pl-11 pr-10 text-sm ${
                             errors.firstName ? 'error' : ''
@@ -593,7 +594,7 @@ const SignUpPage = () => {
                         aria-describedby="signup-lastName-feedback"
                         type="text"
                         autoComplete="family-name"
-                        {...register('lastName')}
+                        {...register('lastName', { onChange: () => { void trigger('lastName'); } })}
                         placeholder="Doe"
                         className={`auth-input w-full min-h-11 rounded-xl py-2.5 pl-11 pr-10 text-sm ${
                             errors.lastName ? 'error' : ''
