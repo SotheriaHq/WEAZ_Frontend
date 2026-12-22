@@ -499,15 +499,15 @@ const CartDrawer: React.FC = () => {
                             <div className="flex flex-col items-end">
                               {item.product.isOnSale && item.product.salePrice ? (
                                 <>
-                                  <span className="text-[10px] text-gray-400 line-through leading-none">
+                                  <span className="text-[10px] aru-price-former leading-none">
                                     {formatPrice(item.product.price * item.quantity)}
                                   </span>
-                                  <span className="text-sm font-bold text-gray-900 dark:text-white leading-tight">
+                                  <span className="text-sm font-bold aru-price-current leading-tight">
                                     {formatPrice(item.product.effectivePrice * item.quantity)}
                                   </span>
                                 </>
                               ) : (
-                                <span className="text-sm font-bold text-gray-900 dark:text-white">
+                                <span className="text-sm font-bold aru-price-current">
                                   {formatPrice(item.product.effectivePrice * item.quantity)}
                                 </span>
                               )}

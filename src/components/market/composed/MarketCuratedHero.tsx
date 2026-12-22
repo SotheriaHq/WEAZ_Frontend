@@ -48,7 +48,7 @@ function MarketCuratedHeroImpl({ section, epoch, onOpen, onTrackSignal }: Market
           {item.title}
           {item.brand?.name ? <span className="font-semibold text-[color:var(--wiez-text-secondary)]"> · {item.brand.name}</span> : null}
         </p>
-        {price ? <p className="text-lg font-extrabold text-purple-700 dark:text-purple-300">{price}</p> : null}
+        {price ? <p className="text-lg font-extrabold aru-price-current">{price}</p> : null}
       </div>
     </section>
   );

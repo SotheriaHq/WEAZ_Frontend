@@ -282,7 +282,7 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
                   INVESTMENT VALUE
                 </p>
-                <p className="mt-0.5 font-serif text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                <p className="mt-0.5 w-fit max-w-full font-serif text-2xl font-bold tracking-tight aru-price-on-media sm:text-3xl">
                   {priceOf(active)}
                 </p>
               </div>
@@ -395,7 +395,7 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
                         {product.name}
                       </h4>
                       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <span className="text-xs font-bold text-gray-900 dark:text-white">
+                        <span className="text-xs font-bold aru-price-current">
                           {priceOf(product)}
                         </span>
                         <span

@@ -108,7 +108,7 @@ export const CollectionMetaPanel: React.FC<MetaPanelProps> = ({
       {(priceBand || availabilityInStore) && (
         <div className="mt-4 rounded-lg bg-white/70 dark:bg-white/5 p-3 border border-white/20">
           {priceBand && (
-            <div className="text-xs"><span className="text-gray-500 dark:text-gray-400">Price band:</span> <span className="font-medium">{priceBand}</span></div>
+            <div className="text-xs"><span className="text-gray-500 dark:text-gray-400">Price band:</span> <span className="font-bold aru-price-current">{priceBand}</span></div>
           )}
           {availabilityInStore && (
             <div className="text-xs mt-1 text-emerald-700 dark:text-emerald-300">Available in physical store</div>

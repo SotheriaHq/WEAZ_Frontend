@@ -4739,14 +4739,14 @@ const EditProduct: React.FC = () => {
               <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
                 <div>
                   <dt className="text-xs text-theme-secondary">Price</dt>
-                  <dd className="text-sm text-theme">
+                  <dd className={`text-sm ${form.onSale && form.compareAtPrice > 0 && form.compareAtPrice < (form.price || minVariantPrice) ? 'aru-price-former' : 'font-bold aru-price-current'}`}>
                     {formatCurrency(form.price || minVariantPrice, form.currency)}
                   </dd>
                 </div>
                 {form.onSale && form.compareAtPrice > 0 && (
                   <div>
                     <dt className="text-xs text-theme-secondary">Sale price</dt>
-                    <dd className="text-sm text-theme">
+                    <dd className="text-sm font-bold aru-price-current">
                       {formatCurrency(form.compareAtPrice, form.currency)}
                     </dd>
                   </div>

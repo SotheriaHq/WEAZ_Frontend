@@ -157,7 +157,7 @@ export function MarketCollectionCard({ item, onOpen, productImages, className = 
           <p className="truncate text-xs font-semibold text-gray-500 dark:text-zinc-400">{facts}</p>
         ) : null}
         {price ? (
-          <p className="mt-0.5 text-sm font-black tracking-tight text-purple-700 dark:text-purple-300">{price}</p>
+          <p className="mt-0.5 text-sm font-black tracking-tight aru-price-current">{price}</p>
         ) : null}
       </div>
     </article>

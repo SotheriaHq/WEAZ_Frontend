@@ -141,7 +141,7 @@ export const MarketTrendingTodayModal: React.FC<MarketTrendingTodayModalProps> =
                         {product.name}
                       </span>
                     </span>
-                    <span className="shrink-0 pr-1 text-sm font-semibold text-[color:var(--text-primary)]">
+                    <span className="shrink-0 pr-1 text-sm font-bold aru-price-current">
                       {priceOf(product)}
                     </span>
                   </button>

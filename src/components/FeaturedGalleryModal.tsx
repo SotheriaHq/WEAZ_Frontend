@@ -162,7 +162,7 @@ const FeaturedGalleryModal: React.FC<FeaturedGalleryModalProps> = ({ open, onClo
                         </p>
                       </div>
                       {formatPrice(item) && (
-                        <p className="shrink-0 text-base font-black text-gray-900 dark:text-white">{formatPrice(item)}</p>
+                        <p className="shrink-0 text-base font-black aru-price-current">{formatPrice(item)}</p>
                       )}
                     </div>
 

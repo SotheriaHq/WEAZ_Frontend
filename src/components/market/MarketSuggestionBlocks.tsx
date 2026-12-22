@@ -157,7 +157,7 @@ const SuggestionCard = ({
               </p>
             ) : null}
           </div>
-          <span className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+          <span className={price ? "truncate text-xs font-bold aru-price-current" : "truncate text-xs font-semibold text-slate-800 dark:text-slate-100"}>
             {price ?? item.category?.name ?? item.brand?.name ?? 'Market pick'}
           </span>
         </div>
