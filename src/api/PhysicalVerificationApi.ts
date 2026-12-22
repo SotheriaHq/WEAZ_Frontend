@@ -120,6 +120,7 @@ export function getVisitEvidenceProgress(detail: Pick<PhysicalVerificationDetail
 
 export interface BrandVisitView
   extends Omit<PhysicalVerificationSummary, 'assignedAgentId' | 'assignedAgent'> {
+  adminInitiated?: boolean;
   canRespond: boolean;
   offerExpired: boolean;
   canRequestChange: boolean;
@@ -133,7 +134,7 @@ export const VISIT_OFFER_SUPERSEDED = 'VISIT_OFFER_SUPERSEDED';
 export const VISIT_ASSIGNMENT_CHANGED = 'VISIT_ASSIGNMENT_CHANGED';
 
 const unwrap = <T,>(payload: unknown): T => {
-  if (payload && typeof payload === 'object' && 'data' in payload && 'statusCode' in payload) {
+  if (payload && typeof payload === 'object' && 'data' in payload) {
     return (payload as { data: unknown }).data as T;
   }
   return payload as T;
@@ -152,14 +153,17 @@ export const physicalVerificationApi = {
       },
     });
     const rows = unwrap<PhysicalVerificationSummary[]>(response.data);
-    return Array.isArray(rows) ? rows : [];
+    if (!Array.isArray(rows)) throw new Error('Visit queue response was invalid. Try again.');
+    return rows;
   },
 
   async detail(id: string): Promise<PhysicalVerificationDetail> {
     const response = await apiClient.get(
       `/verification/physical/${encodeURIComponent(id)}`,
     );
-    return unwrap<PhysicalVerificationDetail>(response.data);
+    const detail = unwrap<PhysicalVerificationDetail>(response.data);
+    if (!detail || detail.id !== id || !Array.isArray(detail.proofs)) throw new Error('Visit detail response was invalid. Try again.');
+    return detail;
   },
 
   async agents(): Promise<EligibleVisitAgent[]> {

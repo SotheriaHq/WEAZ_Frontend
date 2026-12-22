@@ -104,7 +104,7 @@ jobs:
         run: npm run check:perf-regressions
 
       - name: Brand verification appointment and badge presentation
-        run: npx vitest run src/pages/studio/store/verificationWorkspacePresentation.test.ts src/api/PhysicalVerificationApi.test.ts
+        run: npx vitest run src/pages/studio/store/verificationWorkspacePresentation.test.ts src/api/PhysicalVerificationApi.test.ts src/components/studio/verification/VisitStepTrigger.test.tsx src/utils/notificationRouting.verification.test.ts src/components/verification/visitPresentation.test.ts src/pages/admin/AdminVerificationVisitsPage.test.tsx
 
       - name: Studio access and Settings destination state matrix
         run: npm run test:studio-access

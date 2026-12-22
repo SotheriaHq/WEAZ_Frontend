@@ -427,11 +427,36 @@ export function parseCommentHash(hash: string): string | null {
     return match ? match[1] : null;
 }
 
+export function isAdminVerificationVisitNotification(
+    notification: Pick<NormalizedNotification, 'type' | 'payload'>,
+): boolean {
+    const { type, payload } = notification;
+    if (type === 'VERIFICATION_VISIT_CONFIRMED' || type === 'VERIFICATION_VISIT_DECLINED') {
+        return payload?.audience === 'AGENT';
+    }
+    if (type === 'VERIFICATION_VISIT_REMINDER' || type === 'VERIFICATION_VISIT_RESPONSE_DUE') {
+        return payload?.owes === 'AGENT';
+    }
+    return [
+        'VERIFICATION_VISIT_ASSIGNED', 'VERIFICATION_VISIT_UNASSIGNED',
+        'VERIFICATION_VISIT_RESCHEDULE_REQUESTED', 'VERIFICATION_VIDEO_CALL_REQUESTED',
+        'VERIFICATION_VISIT_OVERDUE',
+    ].includes(type);
+}
+
 export function resolveNotificationClickRoute(
     notification: NormalizedNotification,
     context: { isBrand: boolean; isAdminConsoleUser: boolean },
 ): string {
     const payload = (notification.payload as Record<string, unknown> | undefined) ?? {};
+    if (context.isAdminConsoleUser && isAdminVerificationVisitNotification(notification)) {
+        const visitId = typeof payload.physicalVerificationId === 'string' ? payload.physicalVerificationId.trim() : '';
+        if (notification.type === 'VERIFICATION_VISIT_UNASSIGNED' || !visitId) {
+            return '/admin/verification/visits';
+        }
+        return `/admin/verification/visits/${encodeURIComponent(visitId)}`;
+    }
+
     const payloadTargetUrl = typeof payload.targetUrl === 'string' ? payload.targetUrl : null;
     const explicitTargetUrl =
         typeof notification.targetUrl === 'string' ? notification.targetUrl : null;

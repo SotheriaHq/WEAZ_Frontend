@@ -5,7 +5,7 @@ import { NotificationIcon } from './NotificationIcon';
 import { getActionText, getAriaAction } from '@/types/notificationTypes';
 import { hasValidActor, getActorDisplayName } from '@/utils/notificationAdapter';
 import type { NormalizedNotification } from '@/utils/notificationAdapter';
-import { resolveBagNotificationLinks } from '@/utils/notificationRouting';
+import { resolveBagNotificationLinks, isAdminVerificationVisitNotification } from '@/utils/notificationRouting';
 import { trackOnce, createTelemetryEvent } from '@/utils/notificationTelemetry';
 import './NotificationItem.css';
 
@@ -44,7 +44,8 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     const isQueueNotice = /CUSTOM_ORDER|QUEUE|RETAIN/.test(String(type));
     const actionText = getActionText(type);
     const ariaAction = getAriaAction(type);
-    const hasActor = hasValidActor(notification);
+    const adminVisitAction = isAdminVerificationVisitNotification(notification);
+    const hasActor = hasValidActor(notification) && !adminVisitAction;
 
     const trimmedMessage = typeof message === 'string' ? message.trim() : '';
     const isPlaceholderMessage =
@@ -65,10 +66,12 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       
       trackOnce(`${id}-avatar`, createTelemetryEvent(notification, 'avatar_click'));
       
-      if (hasActor && actor?.id) {
+      if (adminVisitAction) {
+        onBodyClick(notification);
+      } else if (hasActor && actor?.id) {
         onAvatarClick(actor.id);
       }
-    }, [id, actor?.id, hasActor, handleMarkRead, onAvatarClick, notification]);
+    }, [id, actor?.id, hasActor, adminVisitAction, handleMarkRead, onAvatarClick, onBodyClick, notification]);
 
     const handleUsernameClick = useCallback((e: React.MouseEvent) => {
       e.stopPropagation();
