@@ -1,4 +1,4 @@
-import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
+import { QueueOrderPolicy, QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState, AppDispatch } from '@/store';
@@ -1948,7 +1948,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       return (
                         <div key={line.sessionId} className="flex items-center justify-between gap-3 text-sm">
                           <div className="flex min-w-0 items-center gap-3">
-                            <div className="h-10 w-10 overflow-hidden rounded-xl bg-white ring-1 ring-indigo-200/70 dark:bg-white/10 dark:ring-indigo-500/30">
+                            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-indigo-200/70 dark:bg-white/10 dark:ring-indigo-500/30">
                               {mediaUrl ? (
                                 <ImageWithFallback
                                   src={mediaUrl}
@@ -1963,14 +1963,17 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             </div>
                             <div className="min-w-0">
                               <p className="font-medium break-words">{line.sourceTitle}</p>
-                              <QueuePriceDisclosure summary={line.buyerPriceSummary} />
+                              <details>
+                                <summary className="min-h-11 cursor-pointer py-2 text-xs font-medium">View details</summary>
+                                <QueuePriceDisclosure summary={line.buyerPriceSummary} includePolicy={false} />
+                              </details>
                               <p className="text-gray-400 text-xs">
                                 Qty: 1 · {line.sourceBrandName || 'Custom order'}
                                 {line.rushSelected ? ' · Rush' : ''}
                               </p>
                             </div>
                           </div>
-                          <span className="font-medium flex-shrink-0">
+                          <span className="max-w-[45%] shrink-0 break-words text-right font-bold text-[color:var(--wiez-action-brand)]">
                             {formatPrice(line.buyerPriceSummary.grandTotal)}
                           </span>
                         </div>
@@ -1985,6 +1988,13 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   </div>
                 )}
               </div>
+
+              {payableCustomBagItems.length > 0 ? (
+                <section aria-label="Custom-order payment and cancellation" className="space-y-2">
+                  <h4 className="text-sm font-semibold">Custom-order payment and cancellation</h4>
+                  <QueueOrderPolicy hasPriority={payableCustomBagItems.some((line) => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} />
+                </section>
+              ) : null}
 
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
@@ -2048,7 +2058,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   const mediaUrl = normalizeCheckoutMediaUrl(line.sourcePrimaryMediaUrl);
                   return (
                     <div key={line.sessionId} className="flex items-start gap-3 rounded-[22px] border border-indigo-200/70 bg-indigo-50/70 p-3 dark:border-indigo-500/20 dark:bg-indigo-500/10">
-                      <div className="h-16 w-16 overflow-hidden rounded-2xl bg-white ring-1 ring-indigo-200/70 dark:bg-white/10 dark:ring-indigo-500/30">
+                      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-white ring-1 ring-indigo-200/70 dark:bg-white/10 dark:ring-indigo-500/30">
                         {mediaUrl ? (
                           <ImageWithFallback
                             src={mediaUrl}
@@ -2065,10 +2075,13 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{line.sourceTitle}</p>
-                            <QueuePriceDisclosure summary={line.buyerPriceSummary} />
+                            <details>
+                                <summary className="min-h-11 cursor-pointer py-2 text-xs font-medium">View details</summary>
+                                <QueuePriceDisclosure summary={line.buyerPriceSummary} includePolicy={false} />
+                              </details>
                             <p className="text-xs text-slate-500 dark:text-slate-400">{line.sourceBrandName || 'Custom order'}</p>
                           </div>
-                          <span className="text-sm font-semibold text-slate-950 dark:text-white">
+                          <span className="max-w-[45%] shrink-0 break-words text-right text-sm font-bold text-[color:var(--wiez-action-brand)]">
                             {formatPrice(line.buyerPriceSummary.grandTotal)}
                           </span>
                         </div>
