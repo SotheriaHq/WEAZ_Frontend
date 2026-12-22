@@ -30,6 +30,15 @@ afterEach(() => {
 });
 
 describe('paymentFlow', () => {
+  it('sends explicit card-saving consent only after opt-in', () => {
+    const data = createInitialPaymentState('buyer@example.com','08030000000').PAYSTACK;
+    expect(data.saveNewCard).toBe(false);
+    expect(buildPaymentSubmissionData(data, shippingAddress)).toMatchObject({saveNewCard:false,saveNewCardConsent:false});
+    expect(buildPaymentSubmissionData({...data,saveNewCard:undefined}, shippingAddress)).toMatchObject({saveNewCard:false,saveNewCardConsent:false});
+    expect(buildPaymentSubmissionData({...data,saveNewCard:true}, shippingAddress)).toMatchObject({saveNewCard:true,saveNewCardConsent:true});
+    expect(buildPaymentSubmissionData({...data,saveNewCard:true,useSavedCard:true,savedCardId:'existing'}, shippingAddress)).toMatchObject({saveNewCard:false,saveNewCardConsent:false});
+  });
+
   it('accepts a hosted new-card selection without local card fields', () => {
     const paymentState = createInitialPaymentState('buyer@example.com', '08030000000');
     const paymentData = {
