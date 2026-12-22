@@ -141,3 +141,6 @@ jobs:
       - name: Store collection product provenance
         run: npx vitest run src/utils/collectionProductProvenance.test.ts
 
+
+      - name: Paystack fee disclosure and payment total authority
+        run: npx vitest run src/pages/checkout/PaystackFeeDisclosure.test.tsx src/pages/checkout/checkoutPromoGate.test.ts src/__tests__/displayCurrency.test.tsx

@@ -37,6 +37,7 @@ import { useNavigate } from 'react-router-dom';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import { ChargeCurrencyNotice } from '@/currency/PriceEstimate';
+import PaystackFeeDisclosure from './PaystackFeeDisclosure';
 import BackLink from '@/components/ui/BackLink';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -1711,6 +1712,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </>
               ) : null}
 
+              {paymentMethod === 'PAYSTACK' && <div className="lg:hidden"><PaystackFeeDisclosure quote={serverQuote} /></div>}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to bag" onClick={handleBackToBag} />
                 <Button onClick={() => { void goNext(); }} size="lg" className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
@@ -1989,7 +1991,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
                 <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
-                  {submitting ? 'Processing...' : `${getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)} · ${formatPrice(grandTotal)}`}
+                  {submitting ? 'Processing...' : getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)}
                 </Button>
               </div>
             </div>
@@ -2115,7 +2117,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
               <div className="flex items-end justify-between border-t border-slate-200/80 pt-5 dark:border-white/[0.08]">
                 <div>
-                  <p className="text-sm uppercase tracking-[0.2em] text-slate-500 dark:text-slate-500">Total</p>
+                  <p className="text-sm uppercase tracking-[0.2em] text-slate-500 dark:text-slate-500">Order total</p>
                   <p className="mt-1 text-3xl font-black tracking-tight tabular-nums">{formatPrice(grandTotal)}</p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
                     {quoteStatus === 'loading'
@@ -2130,6 +2132,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </div>
               </div>
               <ChargeCurrencyNotice total={grandTotal} currency="NGN" />
+              {paymentMethod === 'PAYSTACK' && <PaystackFeeDisclosure quote={serverQuote} /> }
 
               <div className="wiez-chrome-surface rounded-[22px] px-4 py-4 text-sm text-slate-700 dark:text-slate-300">
                 <div className="flex gap-3">
