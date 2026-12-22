@@ -245,8 +245,10 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                 {photosError ? <p role="alert" className="text-xs">{photosError}</p> : null}
                 {privatePhotos && privatePhotos.disputeId === disputeId && privatePhotos.scope === getApiSessionScope() ? (
                   privatePhotos.urls.length ? <div className="grid grid-cols-2 gap-2">
-                    {privatePhotos.urls.map((photo, index) => <img key={photo.id} src={photo.url}
-                      referrerPolicy="no-referrer" alt={`Protected case photo ${index + 1}`} className="w-full rounded-lg object-contain" />)}
+                    {privatePhotos.urls.map((photo, index) => <a key={photo.id} href={photo.url}
+                      target="_blank" rel="noreferrer noopener" className="text-sm font-semibold text-primary underline">
+                      Open protected photo {index + 1}
+                    </a>)}
                   </div> : <p className="text-xs">No protected photos were attached.</p>
                 ) : null}
               </section>
