@@ -230,6 +230,7 @@ const relativeTime = (value?: string | null) => {
 const prettify = (value?: string | null) => String(value || 'UNKNOWN').replaceAll('_', ' ');
 const compactId = (value?: string | null) => (value ? `#${String(value).slice(0, 8).toUpperCase()}` : '—');
 const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleString() : '—');
+const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
 const amountOf = (value: number | string | null | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
 
@@ -1993,10 +1994,10 @@ const AdminFinancePage: React.FC = () => {
               )}
             </Panel>
             <Panel title="Provider Snapshots" description="Recorded payment details (sensitive credentials excluded)">
-              <Snapshot title="Request snapshot" value={paymentDetail.requestSnapshot} currency={paymentDetail.currency} />
-              <Snapshot title="Response snapshot" value={paymentDetail.responseSnapshot} currency={paymentDetail.currency} />
-              <Snapshot title="Next action" value={paymentDetail.nextAction} currency={paymentDetail.currency} />
-              <Snapshot title="Bank account" value={paymentDetail.bankAccount} currency={paymentDetail.currency} />
+              <PaymentSnapshot title="Request snapshot" value={paymentDetail.requestSnapshot} currency={paymentDetail.currency} />
+              <PaymentSnapshot title="Response snapshot" value={paymentDetail.responseSnapshot} currency={paymentDetail.currency} />
+              <PaymentSnapshot title="Next action" value={paymentDetail.nextAction} currency={paymentDetail.currency} />
+              <PaymentSnapshot title="Bank account" value={paymentDetail.bankAccount} currency={paymentDetail.currency} />
             </Panel>
             <Panel title="Event Trail" description="Recorded payment lifecycle events">
               <div className="space-y-2">
@@ -2179,10 +2180,17 @@ const InputShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="rounded-2xl border border-black/10 bg-white px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">{children}</div>
 );
 
-const Snapshot: React.FC<{ title: string; value: unknown; currency: string }> = ({ title, value, currency }) => (
+const PaymentSnapshot: React.FC<{ title: string; value: unknown; currency: string }> = ({ title, value, currency }) => (
   <div>
     <div className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">{title}</div>
     <div className="rounded-xl bg-slate-50/70 p-3 dark:bg-white/[0.03]"><AdminPaymentEvidenceFields value={value} currency={currency} /></div>
+  </div>
+);
+
+const Snapshot: React.FC<{ title: string; value: unknown }> = ({ title, value }) => (
+  <div>
+    <div className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">{title}</div>
+    <pre className="overflow-x-auto rounded-2xl bg-slate-950 px-4 py-3 text-xs text-slate-100">{jsonPreview(value)}</pre>
   </div>
 );
 
