@@ -621,7 +621,7 @@ export async function fetchMySizeFitSharesQuery(
   }
   return queryClient.fetchQuery({
     queryKey: key,
-    queryFn: () => SizeFitApi.getShares(),
+    queryFn: ({ signal }) => SizeFitApi.getShares(signal),
     staleTime: WIEZ_QUERY_STALE_TIME_MS,
   });
 }

@@ -426,21 +426,24 @@ export const EndUserProfile: React.FC = () => {
     publicProfileQuery.isLoading,
   ]);
 
+  const sizeFitLoadSequence = useRef(0);
   const loadSizeFit = useCallback(async (forceRefresh = false) => {
     if (!isOwner || !currentUser?.id) return;
+    const sequence = ++sizeFitLoadSequence.current;
     setSizeFitLoading(true);
     try {
       const [profileData, shareData] = await Promise.all([
         fetchMySizeFitProfileQuery(queryClient, currentUser.id, { forceRefresh }),
         fetchMySizeFitSharesQuery(queryClient, currentUser.id, { forceRefresh }),
       ]);
+      if (sequence !== sizeFitLoadSequence.current) return;
       setSizeFitProfile(profileData);
       setSizeFitShares(shareData);
     } catch (err) {
       console.error('Failed to load size fit profile', err);
       toast.error('Unable to load custom size/fits right now.');
     } finally {
-      setSizeFitLoading(false);
+      if (sequence === sizeFitLoadSequence.current) setSizeFitLoading(false);
     }
   }, [currentUser?.id, isOwner, queryClient]);
 
@@ -731,27 +734,32 @@ export const EndUserProfile: React.FC = () => {
     async (shareId: string, decision: 'APPROVE' | 'REJECT' | 'REVOKE') => {
       setSizeFitSaving(true);
       try {
-        const updated = await SizeFitApi.respondToShareRequest(shareId, decision);
         if (decision === 'REVOKE') {
-          if (updated.id !== shareId || updated.status !== 'REVOKED') throw new Error('Revocation was not confirmed');
-          setSizeFitShares((current) => current ? { ...current, sharesGiven: current.sharesGiven.filter((entry) => entry.id !== shareId) } : current);
+          if (!currentUser?.id || !isOwner) throw new Error('Revocation unavailable');
+          const shares = await SizeFitApi.revokeAndRefreshShares(shareId);
+          sizeFitLoadSequence.current += 1;
+          setSizeFitLoading(false);
+          queryClient.setQueryData(queryKeys.sizeFit.shares(currentUser.id), shares);
+          setSizeFitShares(shares);
+          toast.success('Access revoked.');
+          return;
         }
+        await SizeFitApi.respondToShareRequest(shareId, decision);
         toast.success(
           decision === 'APPROVE'
             ? 'Share request approved.'
-            : decision === 'REVOKE'
-              ? 'Access revoked.'
-              : 'Share request rejected.',
+            : 'Share request rejected.',
         );
         await loadSizeFit(true);
       } catch (err) {
         console.error('Failed to respond to share request', err);
+        if (decision === 'REVOKE') throw err;
         toast.error('Unable to update share request.');
       } finally {
         setSizeFitSaving(false);
       }
     },
-    [loadSizeFit],
+    [currentUser?.id, isOwner, loadSizeFit, queryClient],
   );
 
   const handleDisplayChartChange = useCallback(
