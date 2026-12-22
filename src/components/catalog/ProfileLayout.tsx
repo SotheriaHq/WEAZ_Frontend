@@ -479,7 +479,7 @@ export const ProfileLayout: React.FC = () => {
             ) : isVisitorProfileIndex ? (
               visitorType === 'BRAND' ? (
                 <Suspense fallback={<ProfileContentLoadingFallback />}>
-                  <Profile />
+                  <Profile key={`${routeBrandId}:${user?.id ?? 'guest'}`} />
                 </Suspense>
               ) : (
                 <EndUserProfile />
