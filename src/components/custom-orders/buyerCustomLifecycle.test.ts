@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { buyerCustomLifecycle } from './buyerCustomLifecycle';
+import { describe, expect, it, vi } from 'vitest';
+import { buyerCustomLifecycle, confirmCustomDeliveryAndContinue } from './buyerCustomLifecycle';
 
 describe('authoritative shopper custom-order lifecycle', () => {
   it.each([
@@ -16,4 +16,18 @@ describe('authoritative shopper custom-order lifecycle', () => {
     expect(buyerCustomLifecycle('CANCELLED_BY_BUYER_PRE_ACCEPTANCE', 'PAID')?.label).toBe('Cancelled');
     expect(buyerCustomLifecycle('IN_PRODUCTION', 'PAID')).toBeNull();
   });
+});
+
+it('only leaves the detail after confirmation of the same completed order', async () => {
+  let accept!: (value: { id: string; status: string }) => void;
+  const go = vi.fn();
+  const result = confirmCustomDeliveryAndContinue('order-1', () => new Promise(resolve => { accept = resolve; }), go);
+  expect(go).not.toHaveBeenCalled();
+  accept({ id: 'order-1', status: 'COMPLETED' });
+  await result;
+  expect(go).toHaveBeenCalledOnce();
+  await expect(confirmCustomDeliveryAndContinue('order-1', async () => ({ id: 'order-1', status: 'IN_TRANSIT' }), go)).rejects.toThrow('not verified');
+  await expect(confirmCustomDeliveryAndContinue('order-1', async () => ({ id: 'other', status: 'COMPLETED' }), go)).rejects.toThrow('not verified');
+  await expect(confirmCustomDeliveryAndContinue('order-1', async () => { throw new Error('Offline'); }, go)).rejects.toThrow('Offline');
+  expect(go).toHaveBeenCalledOnce();
 });

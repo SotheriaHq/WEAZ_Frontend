@@ -1,4 +1,4 @@
-import { buyerCustomLifecycle } from '@/components/custom-orders/buyerCustomLifecycle';
+import { buyerCustomLifecycle, confirmCustomDeliveryAndContinue } from '@/components/custom-orders/buyerCustomLifecycle';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -1049,7 +1049,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
   };
 
   const handleConfirmDelivery = async () => {
-    if (!canConfirmDelivery || !order) return;
+    if (!canConfirmDelivery || !order || busy) return;
     const approved = await confirm({
       title: 'Confirm delivery?',
       message:
@@ -1058,10 +1058,22 @@ export const BuyerCustomOrderDetailView: React.FC<{
       cancelText: 'Keep reviewing',
     });
     if (!approved) return;
-    await wrapMutation(
-      () => customOrdersBuyerApi.confirmDelivery(order.id, deliveryNote.trim() || undefined),
-      'Delivery confirmed',
-    );
+    setBusy(true);
+    try {
+      await confirmCustomDeliveryAndContinue(order.id,
+        () => customOrdersBuyerApi.confirmDelivery(order.id, deliveryNote.trim() || undefined),
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['profile', 'orders', 'me'] });
+          void queryClient.invalidateQueries({ queryKey: ['orders', 'customDetail'] });
+          toast.success('Delivery confirmed. Your order is complete.');
+          navigate('/profile?tab=orders&kind=custom&status=completed', { replace: true });
+        },
+      );
+    } catch {
+      toast.error('Delivery could not be confirmed. Refresh the order and check its status before trying again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleReportIssue = async () => {
@@ -1962,6 +1974,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const rawUrlKind = mode === 'full' ? searchParams.get('kind') : null;
   const urlKind: OrdersView | null =
     rawUrlKind === 'standard' || rawUrlKind === 'custom' ? rawUrlKind : null;
+  const urlCompleted = mode === 'full' && urlKind === 'custom' && searchParams.get('status') === 'completed';
   const urlSelection: OrdersPanelSelection | null =
     urlOrderId && urlKind ? { kind: urlKind, id: urlOrderId } : null;
   const [localSelection, setLocalSelection] = useState<OrdersPanelSelection | null>(null);
@@ -1989,6 +2002,13 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     if (mode !== 'full' || !urlKind) return;
     setActiveView(urlKind);
   }, [mode, urlKind]);
+
+  useEffect(() => {
+    if (!urlCompleted || urlOrderId) return;
+    setCustomStatus('COMPLETED');
+    setQuery('');
+    setSelectedCustomPreview(null);
+  }, [urlCompleted, urlOrderId]);
 
   const standardFilteredOrders = useMemo(() => {
     const needle = query.trim().toLowerCase();
