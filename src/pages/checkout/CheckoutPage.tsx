@@ -343,6 +343,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [openAddressMenuId, setOpenAddressMenuId] = useState<string | null>(null);
 
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentSelection>('PENDING_SELECTION');
+  const [acceptedFeeQuoteKey, setAcceptedFeeQuoteKey] = useState<string | null>(null);
   const [paymentState, setPaymentState] = useState(() =>
     createInitialPaymentState(user?.email ?? '', user?.phoneNumber ?? ''),
   );
@@ -701,6 +702,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     serverQuote?.shippingBrandCount ?? new Set(cart.items.map((item) => item.brand.id)).size;
   const brandGroups = useMemo(() => groupByBrand(cart.items), [cart.items]);
   const activePaymentData = paymentMethod === 'PENDING_SELECTION' ? null : paymentState[paymentMethod];
+  const feeQuoteKey = paymentMethod === 'PAYSTACK' && serverQuote ? `${serverQuote.currency}:${serverQuote.grandTotalMinor}:${activePaymentData?.channel ?? ''}:${activePaymentData?.useSavedCard ?? false}` : null;
+  const acceptedProviderFee = feeQuoteKey !== null && acceptedFeeQuoteKey === feeQuoteKey;
   const isHostedNewCardSelection =
     paymentMethod === 'PAYSTACK' &&
     activePaymentData?.channel === 'CARD' &&
@@ -1247,6 +1250,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         );
         return;
       }
+      if (paymentMethod === 'PAYSTACK' && !acceptedProviderFee) {
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Confirm the payment processing fee before continuing.');
+        toast.error('Confirm the payment processing fee before continuing.');
+        return;
+      }
       let cardValidationSessionId: string | undefined;
 
       if (paymentMethod === 'PAYSTACK') {
@@ -1306,6 +1315,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         validationSessionId: cardValidationSessionId,
         expectedTotalMinor: serverQuote.grandTotalMinor ?? toMinorUnits(serverQuote.grandTotal),
         expectedCurrency: serverQuote.currency,
+        acceptPaystackProviderFee: paymentMethod === 'PAYSTACK' ? acceptedProviderFee : undefined,
       });
 
       if (blockedCustomBagMessage) {
@@ -1344,6 +1354,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       setSubmitting(false);
     }
   }, [
+    acceptedProviderFee,
     activePaymentData,
     address,
     blockedCustomBagMessage,
@@ -1712,7 +1723,13 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 </>
               ) : null}
 
-              {paymentMethod === 'PAYSTACK' && <div className="lg:hidden"><PaystackFeeDisclosure quote={serverQuote} /></div>}
+              {paymentMethod === 'PAYSTACK' && <>
+                <div className="lg:hidden"><PaystackFeeDisclosure quote={serverQuote} /></div>
+                <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+                  <input type="checkbox" checked={acceptedProviderFee} disabled={!feeQuoteKey} onChange={(event) => setAcceptedFeeQuoteKey(event.target.checked ? feeQuoteKey : null)} />
+                  <span>I understand the payment processing fee is added to my order total and can vary by payment method.</span>
+                </label>
+              </>}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to bag" onClick={handleBackToBag} />
                 <Button onClick={() => { void goNext(); }} size="lg" className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">

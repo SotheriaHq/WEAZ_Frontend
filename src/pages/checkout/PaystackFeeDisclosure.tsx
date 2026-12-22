@@ -11,14 +11,14 @@ export default function PaystackFeeDisclosure({ quote }: { quote: UnifiedCheckou
     fee.orderNetMinor === quote.grandTotalMinor && fee.feeMinor >= 0 &&
     fee.orderNetMinor > 0 && fee.grossMinor === fee.orderNetMinor + fee.feeMinor;
   return (
-    <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300" aria-label="Paystack processing fee">
+    <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300" aria-label="Payment processing fee">
       {valid && fee ? (
         <>
-          <div className="flex justify-between gap-3"><span>Estimated Paystack fee (local NGN)</span><span className="tabular-nums">{formatMinor(fee.feeMinor)}</span></div>
+          <div className="flex justify-between gap-3"><span>Estimated payment processing fee (local NGN)</span><span className="tabular-nums">{formatMinor(fee.feeMinor)}</span></div>
           <div className="flex justify-between gap-3 font-semibold"><span>Estimated amount charged</span><span className="tabular-nums">{formatMinor(fee.grossMinor)}</span></div>
         </>
-      ) : <p>Paystack processing fee: confirmed by the payment provider.</p>}
-      <p className="text-xs leading-5">Paystack adds its processing fee to the order total. The estimate is based on standard local Nigerian rates; the actual charge can vary by payment channel or card. Review the final charge in the secure payment window before authorizing.</p>
+      ) : <p>Payment processing fee: confirmed by the payment provider.</p>}
+      <p className="text-xs leading-5">The payment provider adds its fee to the order total. Standard local Nigerian rate: 1.5% + ₦100, capped at ₦2,000; the ₦100 is waived for transactions under ₦2,500. The actual charge can vary by payment channel or card. Review the final charge in the secure payment window before authorizing.</p>
     </div>
   );
 }
