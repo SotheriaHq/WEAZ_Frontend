@@ -147,3 +147,6 @@ jobs:
 
       - name: Bag Options storefront selections
         run: npx vitest run src/components/bagging/ProductBagSelectorModal.test.tsx
+
+      - name: Compact custom bag request disclosure
+        run: npx vitest run src/components/designs/CustomBagRequestDetails.test.tsx

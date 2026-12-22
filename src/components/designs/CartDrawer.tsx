@@ -1,3 +1,4 @@
+import { CustomBagRequestDetails } from './CustomBagRequestDetails';
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
@@ -541,28 +542,9 @@ const CartDrawer: React.FC = () => {
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
                               transition={{ delay: index * 0.04 }}
-                              className="relative flex gap-3 p-2.5 rounded-xl bg-indigo-50/65 dark:bg-indigo-900/20 border border-indigo-200/70 dark:border-indigo-700/40 cursor-pointer"
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => handleOpenCustomLine(customLine)}
-                              onKeyDown={(event) => {
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                  event.preventDefault();
-                                  handleOpenCustomLine(customLine);
-                                }
-                              }}
+                              className="min-w-0 space-y-2 rounded-xl border border-indigo-200/70 bg-indigo-50/65 p-2.5 dark:border-indigo-700/40 dark:bg-indigo-900/20"
                             >
-                              <button
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  void handleRemoveCustomLine(customLine.sessionId);
-                                }}
-                                disabled={updatingCustomLineId === customLine.sessionId}
-                                className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-
+                              <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2">
                               <div
                                 className="w-16 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-white dark:bg-gray-900 border border-indigo-100 dark:border-indigo-700/30"
                               >
@@ -577,17 +559,12 @@ const CartDrawer: React.FC = () => {
                               </div>
 
                               <div className="min-w-0 flex-1 space-y-1">
-                                <p className="text-xs font-semibold text-gray-900 dark:text-white break-words hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors">
+                                <button type="button" onClick={() => handleOpenCustomLine(customLine)} className="block min-h-11 w-full text-left text-xs font-semibold [overflow-wrap:anywhere] text-gray-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-300">
                                   {customLine.sourceTitle}
-                                </p>
+                                </button>
                                 <p className="text-[10px] text-gray-500 dark:text-gray-400 break-words">
                                   {customLine.sourceBrandName || 'Custom order'} · Qty: 1
                                 </p>
-                                <p className="text-[10px] text-gray-500 dark:text-gray-400">
-                                  {customLine.measurementCount} measurements
-                                  {customLine.rushSelected ? ' · Rush' : ''}
-                                </p>
-
                                 {customLine.isPriceLockExpired ? (
                                   <div className="space-y-1">
                                     <p className="text-[10px] text-amber-700 dark:text-amber-300">
@@ -595,12 +572,10 @@ const CartDrawer: React.FC = () => {
                                     </p>
                                     {customLine.canRelockPrice ? (
                                       <button
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          void handleRelockCustomLine(customLine.sessionId);
-                                        }}
+                                        type="button"
+                                        onClick={() => void handleRelockCustomLine(customLine.sessionId)}
                                         disabled={updatingCustomLineId === customLine.sessionId}
-                                        className="h-6 px-2 rounded-md bg-amber-500 text-[10px] font-semibold text-black disabled:opacity-60"
+                                        className="min-h-11 px-2 rounded-md bg-amber-500 text-[10px] font-semibold text-black disabled:opacity-60"
                                       >
                                         {updatingCustomLineId === customLine.sessionId ? 'Refreshing...' : 'Refresh lock'}
                                       </button>
@@ -610,22 +585,26 @@ const CartDrawer: React.FC = () => {
                                       </p>
                                     )}
                                   </div>
-                                ) : (
-                                  <p className="text-[10px] text-emerald-700 dark:text-emerald-300">
-                                    Locked until {new Date(customLine.priceLockExpiresAt).toLocaleString()}
-                                  </p>
-                                )}
+                                ) : null}
                               </div>
 
-                              <div className="text-right">
-                                <QueuePriceDisclosure summary={customLine.buyerPriceSummary} />
-                                <p className="text-sm font-bold text-gray-900 dark:text-white">
-                                  {formatPrice(
-                                    customLine.buyerPriceSummary.grandTotal,
-                                    customLine.buyerPriceSummary.currency,
-                                  )}
-                                </p>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${customLine.sourceTitle} from your bag`}
+                                onClick={() => void handleRemoveCustomLine(customLine.sessionId)}
+                                disabled={updatingCustomLineId === customLine.sessionId}
+                                className="grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-500 hover:text-red-500 disabled:opacity-50"
+                              >
+                                <Trash2 size={16} />
+                              </button>
                               </div>
+                              <CustomBagRequestDetails total={formatPrice(customLine.buyerPriceSummary.grandTotal, customLine.buyerPriceSummary.currency)}>
+                                <p className="break-words text-xs text-gray-500 dark:text-gray-400">
+                                  {customLine.measurementCount} measurements{customLine.rushSelected ? ' · Rush' : ''}
+                                  {!customLine.isPriceLockExpired ? ` · Locked until ${new Date(customLine.priceLockExpiresAt).toLocaleString()}` : null}
+                                </p>
+                                <QueuePriceDisclosure summary={customLine.buyerPriceSummary} />
+                              </CustomBagRequestDetails>
                             </motion.div>
                           ))
                         )}
