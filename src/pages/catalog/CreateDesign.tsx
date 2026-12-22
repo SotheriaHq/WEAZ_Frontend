@@ -270,6 +270,14 @@ const CreateDesignInner: React.FC = () => {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [customOrderIssues, setCustomOrderIssues] = useState<string[] | null>(null);
+  const handleCustomOrderCompletenessChange = useCallback((issues: string[]) => {
+    setCustomOrderIssues((previous) =>
+      previous && previous.length === issues.length && previous.every((issue, index) => issue === issues[index])
+        ? previous
+        : issues,
+    );
+  }, []);
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const priceRangeError = useMemo(
@@ -296,6 +304,9 @@ const CreateDesignInner: React.FC = () => {
   );
   type InspectorTabSection = 'design' | 'commercial';
   const [activeInspectorSection, setActiveInspectorSection] = useState<InspectorTabSection>('design');
+  useEffect(() => {
+    if (activeInspectorSection === 'design') setCustomOrderIssues(null);
+  }, [activeInspectorSection]);
   const [previewAspectRatio, setPreviewAspectRatio] = useState<'9:16' | '4:5' | '1:1'>('9:16');
   const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
   const [fitPreference, setFitPreference] = useState<DesignFitPreference>('REGULAR');
@@ -589,14 +600,19 @@ const CreateDesignInner: React.FC = () => {
     () => getMissingRequiredMediaSlots(files),
     [files],
   );
-  const isValid =
+  const isDesignMetadataValid =
     title.trim().length > 0 &&
     missingRequiredMediaSlots.length === 0 &&
     files.length <= DESIGN_MAX_MEDIA_COUNT &&
     selectedTags.length > 0 &&
     getSelectedFilterValueIds().length > 0 &&
     (hasPendingTaxonomy || (categoryId.trim().length > 0 && categoryTypeId.trim().length > 0)) &&
-    type.trim().length > 0;
+    type.trim().length > 0 &&
+    Boolean(targetAgeGroup);
+  const isValid = isDesignMetadataValid &&
+    !priceRangeError.summary &&
+    customOrderIssues !== null &&
+    customOrderIssues.length === 0;
 
   const designSlotMedia = useMemo(
     () =>
@@ -1212,7 +1228,7 @@ const CreateDesignInner: React.FC = () => {
   };
 
   const handlePublishClick = () => {
-    if (!isValid) {
+    if (!isDesignMetadataValid) {
       const reasons: string[] = [];
       if (title.trim().length === 0) {
         reasons.push("Add a title.");
@@ -1255,6 +1271,11 @@ const CreateDesignInner: React.FC = () => {
       return;
     }
 
+    if (priceRangeError.summary) {
+      setActiveInspectorSection('commercial');
+      toast.error(priceRangeError.summary);
+      return;
+    }
     if (!customOrderEditorRef.current?.buildConfigurationDraft()) {
       setActiveInspectorSection('commercial');
       toast.error(
@@ -1271,7 +1292,7 @@ const CreateDesignInner: React.FC = () => {
   };
 
   const handlePublishConfirm = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || !isValid) return;
     setSubmitIntent("publish");
     setIsSubmitting(true);
 
@@ -2329,11 +2350,11 @@ const CreateDesignInner: React.FC = () => {
                         sourceTitle={title}
                         measurementKeys={customMeasurementKeys}
                         measurementGender={measurementGender}
-                        defaultBaseCharge={minPrice}
                         defaultProductionLeadLabel={storeCustomOrderLeadTimeLabel}
                         maxProductionLeadDays={storeMaxProductionLeadDays}
                         disabled={disabled}
                         onRequiredMeasurementKeysChange={handleCustomOrderMeasurementKeysChange}
+                        onCompletenessChange={handleCustomOrderCompletenessChange}
                       />
                     </div>
                   </div>
@@ -2407,16 +2428,24 @@ const CreateDesignInner: React.FC = () => {
                             : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
                         }`}
                       >
-                        {isValid ? 'Ready to Go Live' : 'Action Required'}
+                        {isValid ? 'Ready to Submit' : 'Action Required'}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--text-muted)] mb-2">
                       {isValid
-                        ? 'All required fields are complete. Your design is ready for immediate publishing.'
-                        : 'Complete all required fields across both tabs before publishing:'}
+                        ? 'All required fields are complete. Designs requiring approval will enter review before publication.'
+                        : 'Complete the required fields across both tabs before submitting:'}
                     </p>
                     {!isValid && (
                       <div className="flex flex-wrap gap-1.5">
+                        {priceRangeError.summary && (
+                          <span className="text-xs text-amber-800 dark:text-amber-200">{priceRangeError.summary}</span>
+                        )}
+                        {customOrderIssues === null ? (
+                          <span className="text-xs text-amber-800 dark:text-amber-200">Checking custom-order setup…</span>
+                        ) : Array.from(new Set(customOrderIssues)).map((issue) => (
+                          <span key={issue} className="text-xs text-amber-800 dark:text-amber-200">{issue}</span>
+                        ))}
                         {title.trim().length === 0 && (
                           <button
                             type="button"
@@ -2492,7 +2521,7 @@ const CreateDesignInner: React.FC = () => {
             ) : lastSaved ? (
               `${isEditMode ? 'Design' : 'Draft'} saved locally - Last edit: ${formatTimeAgo(lastSaved)}`
             ) : isEditMode ? (
-              'Unsaved changes'
+              'Edit the design, then save or submit your changes.'
             ) : (
               'Create a draft or go live when ready.'
             )}
