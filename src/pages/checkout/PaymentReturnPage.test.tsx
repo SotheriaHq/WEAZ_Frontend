@@ -9,6 +9,8 @@ const mockFns = vi.hoisted(() => ({
   dispatchMock: vi.fn(),
   getPolicy: vi.fn(),
   getAttempt: vi.fn(),
+  getCapturedPaymentRecoveryQuote: vi.fn(),
+  submitCapturedPaymentRecovery: vi.fn(),
   getBuyerPaymentStatus: vi.fn(),
   verifyWithStatus: vi.fn(),
   verifyCustomOrderPayment: vi.fn(),
@@ -27,6 +29,8 @@ vi.mock('@/api/PaymentApi', () => ({
   paymentApi: {
     getPolicy: mockFns.getPolicy,
     getAttempt: mockFns.getAttempt,
+    getCapturedPaymentRecoveryQuote: mockFns.getCapturedPaymentRecoveryQuote,
+    submitCapturedPaymentRecovery: mockFns.submitCapturedPaymentRecovery,
     getBuyerPaymentStatus: mockFns.getBuyerPaymentStatus,
     verifyWithStatus: mockFns.verifyWithStatus,
   },
@@ -339,5 +343,62 @@ describe('PaymentReturnPage', () => {
       expect(screen.getByText(/The secure payment window closed/)).toBeInTheDocument();
     });
     expect(screen.getByText(/checking automatically/)).toBeInTheDocument();
+  });
+});
+
+describe('captured payment recovery', () => {
+  const reference = 'TH-UC-captured-expired-fixture';
+  const route = '/bag/payment-return?reference=' + reference;
+  const quote = {
+    available: true, quoteId: 'quote-fixture', expiresAt: new Date(Date.now() + 60000).toISOString(), currency: 'NGN',
+    grossMinor: 1450000, netMinor: 1430000, feeMinor: 20000, shippingMinor: 250000,
+    items: [{ name: 'ARU Tee', quantity: 1, size: 'M', color: 'Indigo', unitMinor: 1180000 }],
+    deliveryTerms: 'Dispatch in five days', canFulfill: true,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFns.dispatchMock.mockImplementation((action: unknown) => action);
+    mockFns.getPolicy.mockResolvedValue(paymentPolicy);
+    mockFns.getBuyerPaymentStatus.mockResolvedValue(null);
+    mockFns.getAttempt.mockResolvedValue({ ...paidUnifiedAttempt, reference, status: 'EXPIRED' });
+    mockFns.verifyWithStatus.mockResolvedValue({ reference, status: 'EXPIRED' });
+  });
+
+  it('shows the quote and uses the original payment only after explicit confirmation', async () => {
+    mockFns.getCapturedPaymentRecoveryQuote.mockResolvedValueOnce(quote);
+    mockFns.submitCapturedPaymentRecovery.mockResolvedValueOnce({ reference, status: 'PAID' });
+    renderPage(route);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check recovery options' }));
+    expect(await screen.findByText('Dispatch in five days')).toBeInTheDocument();
+    expect(screen.getByText(/1 × ARU Tee · M · Indigo/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my original payment' }));
+    expect(mockFns.submitCapturedPaymentRecovery).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm use of original payment' }));
+    expect(await screen.findByText('Confirmation route')).toBeInTheDocument();
+    expect(mockFns.submitCapturedPaymentRecovery).toHaveBeenCalledWith(reference, 'FULFILL', quote.quoteId, expect.any(AbortSignal));
+  });
+
+  it('offers only review when fulfillment is unavailable, and reports pending review rather than a refund', async () => {
+    mockFns.getCapturedPaymentRecoveryQuote.mockResolvedValueOnce({ ...quote, canFulfill: false });
+    mockFns.submitCapturedPaymentRecovery.mockResolvedValueOnce({ reference, status: 'REFUND_REVIEW_REQUESTED' });
+    renderPage(route);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check recovery options' }));
+    expect(await screen.findByText(/This order cannot be fulfilled/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Use my original payment' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Request refund review' }));
+    expect(mockFns.submitCapturedPaymentRecovery).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm refund review request' }));
+    expect(await screen.findByText(/This is not a refund confirmation/)).toBeInTheDocument();
+    expect(mockFns.submitCapturedPaymentRecovery).toHaveBeenCalledWith(reference, 'REFUND_REVIEW', quote.quoteId, expect.any(AbortSignal));
+  });
+
+  it('does not expose decisions when recovery is unavailable', async () => {
+    mockFns.getCapturedPaymentRecoveryQuote.mockResolvedValueOnce(null);
+    renderPage(route);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check recovery options' }));
+    expect(await screen.findByText(/No recovery option is available/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request refund review' })).not.toBeInTheDocument();
+    expect(mockFns.submitCapturedPaymentRecovery).not.toHaveBeenCalled();
   });
 });
