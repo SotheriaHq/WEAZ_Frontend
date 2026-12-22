@@ -1,12 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import type { RootState } from '@/store';
 import { brandApi } from '@/api/BrandApi';
 import { getDraftExpiryStats, type DraftExpiryStats } from '@/api/collectionUploads';
-import { getStoreStatus } from '@/api/StoreApi';
-import { Select } from '@/components/ui/Select';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { DraftExpiryStats as DraftExpiryStatsComponent } from '@/components/collections/DraftExpiryComponents';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
@@ -43,85 +40,26 @@ const DashboardHome: React.FC = () => {
   const navigate = useNavigate();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
   const user = useSelector((state: RootState) => state.user.profile);
-  const [range, setRange] = useState<'7d' | '30d' | 'ytd'>('30d');
-
-  type DashboardHomeData = {
-    overview: any;
-    draftStats: DraftExpiryStats | null;
-    storeOpenStatus: boolean | null;
-    isFallback?: boolean;
-  };
-  const queryClient = useQueryClient();
-  const dashboardKey = ['dashboard', 'home', user?.id, range] as const;
-
-  const buildFallbackOverview = () => ({
-    kpis: {
-      totalRevenue: 0,
-      totalOrders: 0,
-      conversionRate: 0,
-      avgOrderValue: 0,
-      storeViews: 0,
-      patches: 0,
-      activeProducts: 0,
-      reviewScore: 0,
-      reviewCount: 0,
-    },
-    currency: 'NGN',
-    store: {
-      name: user?.brandFullName || 'Store',
-      slug: user?.username || 'your-store',
-      logoUrl: null,
-      isLive: false,
-    },
-    actionRequired: [],
-    recentOrders: [],
-    storeHealth: {
-      score: 0,
-      responseTime: 0,
-      inventory: 0,
-      reviews: 0,
-    },
-  });
-
-  const { data: dashboardData, loading } = useCachedResource<DashboardHomeData>({
-    queryKey: dashboardKey,
+  const { data: dashboardData, loading, error } = useCachedResource({
+    queryKey: ['dashboard', 'home', user?.id, 'overview'],
     queryFn: async () => {
       if (!user?.id) throw new Error('No user ID');
-
-      try {
-        const [overviewData, , draftStatsData, statusData] = await Promise.all([
-          brandApi.getDashboardOverview(user.id),
-          brandApi.getDashboardAnalytics(user.id, range),
-          getDraftExpiryStats('STORE').catch(() => null),
-          getStoreStatus().catch(() => null),
-        ]);
-
-        return {
-          overview: overviewData,
-          draftStats: draftStatsData,
-          storeOpenStatus: statusData?.isStoreOpen ?? null,
-        };
-      } catch (error) {
-        const previous = queryClient.getQueryData<DashboardHomeData>(dashboardKey);
-        if (previous && !previous.isFallback) throw error;
-        console.warn('Failed to fetch dashboard data, showing empty overview', error);
-        return {
-          overview: buildFallbackOverview(),
-          draftStats: null,
-          storeOpenStatus: null,
-          isFallback: true,
-        };
-      }
+      const [overview, draftStats] = await Promise.all([
+        brandApi.getDashboardOverview(user.id),
+        getDraftExpiryStats('STORE').catch(() => null),
+      ]);
+      if (!overview?.kpis) throw new Error('Dashboard overview unavailable');
+      return { overview, draftStats };
     },
     enabled: Boolean(user?.id),
+    retainPreviousData: false,
     refetchInterval: 20_000,
   });
 
-  const overview = dashboardData?.overview ?? null;
-  const draftStats = dashboardData?.draftStats ?? null;
-
-  const kpis = overview?.kpis || {};
-  const storeHealth = overview?.storeHealth || { score: 0, responseTime: 0, inventory: 0, reviews: 0 };
+  const overview = dashboardData?.overview;
+  const draftStats: DraftExpiryStats | null = dashboardData?.draftStats ?? null;
+  const kpis = overview?.kpis;
+  const storeHealth = overview?.storeHealth;
   const actionRequired = useMemo(
     () => overview?.actionRequired || [],
     [overview?.actionRequired],
@@ -134,19 +72,20 @@ const DashboardHome: React.FC = () => {
     }));
   }, [actionRequired]);
 
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(val);
-
-  const formatNumber = (val: number) => {
-    if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}K`;
-    return val.toString();
+  const formatCurrency = (value: number) => {
+    if (!Number.isFinite(value)) return '—';
+    const currency = overview?.currency || 'NGN';
+    return new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(value);
   };
 
+  const formatNumber = (value: number) =>
+    Number.isFinite(value) ? value.toLocaleString('en-NG') : '—';
 
   if (loading && !overview) {
     return <StudioPageSkeleton variant="dashboard" />;
   }
+
+  if (!kpis) return <p role="status">Dashboard data is unavailable.</p>;
 
   return (
     <div className={`${isEmbeddedMobile ? 'space-y-4' : 'space-y-5 sm:space-y-8'} animate-in fade-in duration-500`}>
@@ -154,86 +93,72 @@ const DashboardHome: React.FC = () => {
       <section>
         <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Overview</h2>
-          <Select
-            variant="filter"
-            aria-label="Select date range"
-            value={range}
-            onChange={(event) => setRange(event.target.value as '7d' | '30d' | 'ytd')}
-            fullWidth={false}
-          >
-            <option value="30d">Last 30 Days</option>
-            <option value="7d">This Week</option>
-            <option value="ytd">Today</option>
-          </Select>
+          {error && <span role="status">Showing last available data</span>}
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 lg:gap-4">
           <MetricCard
             title="Total Revenue"
-            value={formatCurrency(kpis.totalRevenue || 0)}
+            value={formatCurrency(kpis.totalRevenue)}
             marker={<AruIconGlyph def={financeIconDef} size={18} active />}
             markerClassName="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-            trend="+12%"
-            trendUp
+            subtitle="Paid sales · All time"
             shadeClass="wiez-shade-1"
           />
           <MetricCard
             title="Orders"
-            value={(kpis.totalOrders || 0).toString()}
+            value={formatNumber(kpis.totalOrders)}
             marker={<AruIconGlyph def={ordersIconDef} size={18} active />}
             markerClassName="bg-blue-500/20 text-blue-700 dark:text-blue-300"
-            subtitle="Avg. 5.2/day"
+            subtitle="All orders · All time"
             shadeClass="wiez-shade-2"
           />
           <MetricCard
             title="Conversion Rate"
-            value={`${kpis.conversionRate || 0}%`}
+            value={Number.isFinite(kpis.conversionRate) ? `${kpis.conversionRate}%` : '—'}
             marker={<AruIconGlyph def={analyticsIconDef} size={18} active />}
             markerClassName="bg-violet-500/20 text-violet-700 dark:text-violet-300"
-            trend="-0.4%"
-            trendUp={false}
+            subtitle={Number.isFinite(kpis.conversionRate) ? undefined : 'Unavailable'}
             shadeClass="wiez-shade-3"
           />
           <MetricCard
             title="Avg Order Value"
-            value={formatCurrency(kpis.avgOrderValue || 0)}
+            value={formatCurrency(kpis.avgOrderValue)}
             marker="🧾"
             markerClassName="bg-orange-500/20 text-orange-700 dark:text-orange-300"
-            trend="+5%"
-            trendUp
+            subtitle="Paid sales per order · All time"
             shadeClass="wiez-shade-4"
           />
           <MetricCard
             title="Store Views"
-            value={formatNumber(kpis.storeViews || 0)}
+            value={formatNumber(kpis.storeViews)}
             marker="👀"
             markerClassName="bg-pink-500/20 text-pink-700 dark:text-pink-300"
-            subtitle="Unique visitors"
+            subtitle={Number.isFinite(kpis.storeViews) ? undefined : 'Unavailable'}
             shadeClass="wiez-shade-5"
           />
           <MetricCard
             title="Patches"
-            value={formatNumber(kpis.patches || 0)}
+            value={formatNumber(kpis.patches)}
             marker="🤝"
             markerClassName="bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
-            trend="+89 this week"
-            trendUp
+            subtitle="Accepted connections"
             shadeClass="wiez-shade-6"
           />
           <MetricCard
             title="Active Products"
-            value={(kpis.activeProducts || 0).toString()}
+            value={formatNumber(kpis.activeProducts)}
             marker="🪡"
             markerClassName="bg-cyan-500/20 text-cyan-700 dark:text-cyan-300"
-            subtitle={kpis.activeProducts > 0 ? '3 low stock' : 'Add products'}
+            subtitle={kpis.activeProducts === 0 ? 'Add products' : 'Currently active'}
             shadeClass="wiez-shade-7"
           />
           <MetricCard
             title="Reviews"
-            value={kpis.reviewScore ? `${kpis.reviewScore} / 5.0` : '0'}
+            value={Number.isFinite(kpis.reviewScore) && kpis.reviewCount !== 0 ? `${kpis.reviewScore} / 5` : '—'}
             marker="⭐"
             markerClassName="bg-amber-500/20 text-amber-700 dark:text-amber-300"
-            subtitle={kpis.reviewCount ? `Based on ${kpis.reviewCount} reviews` : 'No reviews yet'}
+            subtitle={kpis.reviewCount == null ? 'Unavailable' : kpis.reviewCount ? `Based on ${kpis.reviewCount} reviews` : 'No reviews yet'}
             shadeClass="wiez-shade-8"
           />
         </div>
@@ -272,28 +197,6 @@ const DashboardHome: React.FC = () => {
         </div>
       </section>
 
-      {/*
-        Recent Activity was REMOVED from the brand dashboard (2026-08-15).
-
-        Every row rendered as "Recent update" / "System update" — the feed had no
-        access to what the event actually was, so a brand looked at five
-        identical lines and could not tell an order from a review from a message.
-        A panel that occupies two thirds of the dashboard and says the same
-        sentence five times is worse than nothing: it teaches the owner to ignore
-        the area where real signals would appear.
-
-        The signals themselves are NOT lost — Action Required (right) carries
-        anything needing a decision, the bell carries the full notification
-        history with real per-type copy (`notificationSections` /
-        `NotificationsPage`), and Orders/Messages own their own queues. The admin
-        console keeps its activity feed (`AdminDashboard`), where the events are
-        typed and the audit trail is the point.
-
-        If this returns, it must render the specific event ("Order #1042 paid",
-        "Ada left a 5★ review") — bring back `deriveActivityTone`,
-        `getActivityCategoryLabel`, `ActivityItem` and `ActivitySummaryPill` from
-        git history at that point, not the generic version.
-      */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="space-y-4 lg:space-y-6">
           <div className="rounded-2xl p-4 sm:p-5 lg:p-6 wiez-card-base wiez-shade-11">
@@ -320,68 +223,58 @@ const DashboardHome: React.FC = () => {
           <div className="rounded-2xl p-4 sm:p-5 lg:p-6 wiez-card-base wiez-shade-12">
             <div className="mb-3 flex items-center justify-between lg:mb-4">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">Store Health</h2>
-              <a
-                href="#"
-                className="text-xs text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300"
-              >
-                Improve Score
-              </a>
             </div>
 
-            <div className="flex items-center gap-4 lg:gap-6">
-              <div className="relative h-20 w-20 flex-shrink-0 lg:h-24 lg:w-24">
-                <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90 transform">
-                  <circle cx="48" cy="48" r="40" stroke="rgba(128,128,128,0.1)" strokeWidth="8" fill="none" />
-                  <circle
-                    cx="48"
-                    cy="48"
-                    r="40"
-                    stroke={
-                      storeHealth.score >= 70
-                        ? '#10b981'
-                        : storeHealth.score >= 40
-                          ? '#f59e0b'
-                          : '#ef4444'
-                    }
-                    strokeWidth="8"
-                    fill="none"
-                    strokeDasharray="251.2"
-                    strokeDashoffset={251.2 - (251.2 * (storeHealth.score || 0) / 100)}
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white lg:text-2xl">{storeHealth.score || 0}</span>
-                  <span className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
-                    {storeHealth.score >= 70 ? 'Good' : storeHealth.score >= 40 ? 'Fair' : 'Low'}
-                  </span>
+            {![storeHealth?.score, storeHealth?.responseTime, storeHealth?.inventory, storeHealth?.reviews].every(Number.isFinite) ? <p>Store health is unavailable.</p> : (
+              <div className="flex items-center gap-4 lg:gap-6">
+                <div className="relative h-20 w-20 flex-shrink-0 lg:h-24 lg:w-24">
+                  <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90 transform">
+                    <circle cx="48" cy="48" r="40" stroke="rgba(128,128,128,0.1)" strokeWidth="8" fill="none" />
+                    <circle
+                      cx="48"
+                      cy="48"
+                      r="40"
+                      stroke={
+                        storeHealth.score >= 70
+                          ? '#10b981'
+                          : storeHealth.score >= 40
+                            ? '#f59e0b'
+                            : '#ef4444'
+                      }
+                      strokeWidth="8"
+                      fill="none"
+                      strokeDasharray="251.2"
+                      strokeDashoffset={251.2 - (251.2 * (storeHealth.score) / 100)}
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-xl font-bold text-gray-900 dark:text-white lg:text-2xl">{storeHealth.score}</span>
+                    <span className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                      {storeHealth.score >= 70 ? 'Good' : storeHealth.score >= 40 ? 'Fair' : 'Low'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex-1 space-y-3">
+                  <HealthBar label="Response Time" value={storeHealth.responseTime} color="green" />
+                  <HealthBar label="Inventory" value={storeHealth.inventory} color="yellow" />
+                  <HealthBar label="Reviews" value={storeHealth.reviews} color="blue" />
                 </div>
               </div>
-
-              <div className="flex-1 space-y-3">
-                <HealthBar label="Response Time" value={storeHealth.responseTime || 0} color="green" />
-                <HealthBar label="Inventory" value={storeHealth.inventory || 0} color="yellow" />
-                <HealthBar label="Reviews" value={storeHealth.reviews || 0} color="blue" />
-              </div>
-            </div>
+            )}
           </div>
 
-          {/*
-            Always render draft counts — a 0 is information, not absence
-            (client-requested: numbers should show even when zero). The `?? 0`
-            guards matter: the API omitted `expiringIn7Days`/`expiringToday`
-            entirely until 2026-08-15, so those two cells rendered blank while
-            "Total Drafts" showed a number, which is what made the card look
-            like it was reporting something it could not explain.
-          */}
-          <DraftExpiryStatsComponent
-            total={draftStats?.totalDrafts ?? 0}
-            expiringSoon={draftStats?.expiringIn7Days ?? 0}
-            expiringToday={draftStats?.expiringToday ?? 0}
-            onViewAll={() =>
-              navigate(`/studio/store?view=collections&collectionStatus=draft&${buildDashboardReturnQuery()}`)
-            }
-          />
+          {!draftStats ? <p>Draft counts are unavailable.</p> : (
+            <DraftExpiryStatsComponent
+              total={draftStats?.totalDrafts ?? 0}
+              expiringSoon={draftStats?.expiringIn7Days ?? 0}
+              expiringToday={draftStats?.expiringToday ?? 0}
+              onViewAll={() =>
+                navigate(`/studio/store?view=collections&collectionStatus=draft&${buildDashboardReturnQuery()}`)
+              }
+            />
+          )}
         </div>
       </div>
     </div>
@@ -393,12 +286,10 @@ const MetricCard: React.FC<{
   value: string;
   marker: React.ReactNode;
   markerClassName: string;
-  trend?: string;
-  trendUp?: boolean;
   subtitle?: string;
   shadeClass?: string;
   accentColor?: string;
-}> = ({ title, value, marker, markerClassName, trend, trendUp, subtitle, shadeClass = 'wiez-shade-1', accentColor }) => (
+}> = ({ title, value, marker, markerClassName, subtitle, shadeClass = 'wiez-shade-1', accentColor }) => (
   <div className={`cursor-pointer rounded-2xl p-3.5 sm:p-4 lg:p-5 wiez-card-base ${shadeClass}`}>
     <div className="mb-1.5 flex items-start justify-between gap-2 lg:mb-2">
       <p className={`min-w-0 text-xs font-bold leading-4 sm:text-sm ${accentColor || 'text-purple-700 dark:text-purple-300'}`}>{title}</p>
@@ -407,17 +298,6 @@ const MetricCard: React.FC<{
       </div>
     </div>
     <h3 className="mb-1 text-lg font-black leading-tight bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 dark:from-purple-400 dark:via-indigo-400 dark:to-pink-400 bg-clip-text text-transparent sm:text-xl lg:text-2xl break-words">{value}</h3>
-    {trend ? (
-      <p
-        className={`flex flex-wrap items-center gap-x-1 text-[11px] font-semibold leading-4 sm:text-xs ${
-          trendUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
-        }`}
-      >
-        <span aria-hidden="true">{trendUp ? '↗' : '↘'}</span>
-        {trend}
-        <span className={`${trendUp ? 'text-emerald-600/75 dark:text-emerald-400/75' : 'text-rose-500/75 dark:text-rose-400/75'} sm:ml-1 font-normal`}>vs last month</span>
-      </p>
-    ) : null}
     {subtitle ? (
       <p className={`text-[11px] leading-4 sm:text-xs font-semibold break-words ${accentColor ? `${accentColor} opacity-85` : 'text-purple-600/80 dark:text-purple-300/80'}`}>
         {subtitle}
