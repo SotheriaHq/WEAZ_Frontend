@@ -390,6 +390,7 @@ export interface PaystackPaymentData extends PaymentContactDetails {
   useSavedCard?: boolean;
   savedCardId?: string | null;
   saveNewCard?: boolean;
+  saveNewCardConsent?: boolean;
   newCardDraft?: {
     cardHolderName: string;
     cardNumber: string;
