@@ -1,3 +1,4 @@
+import { getApiSessionScope, type SessionRequestConfig } from '@/api/httpClient';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -30,6 +31,9 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   const { hasPermission } = useAdminPermissions();
   const [detail, setDetail] = useState<DisputeQueueDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [privatePhotos, setPrivatePhotos] = useState<{ disputeId: string; urls: { id: string; url: string }[]; scope: number } | null>(null);
+  const [photosError, setPhotosError] = useState<string | null>(null);
+  const [photosBusy, setPhotosBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,6 +71,23 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
       cancelled = true;
     };
   }, [disputeId]);
+
+  useEffect(() => { setPrivatePhotos(null); setPhotosError(null); }, [disputeId, detail?.viewerCapabilities?.isClaimOwner]);
+
+  async function revealEvidence() {
+    if (!disputeId || !detail?.viewerCapabilities?.isClaimOwner || detail.id !== disputeId || photosBusy) return;
+    const scope = getApiSessionScope();
+    setPhotosBusy(true);
+    setPhotosError(null);
+    try {
+      const urls = await customOrdersAdminApi.getClaimedDisputeEvidence(disputeId, { _authScope: scope } as SessionRequestConfig);
+      if (scope === getApiSessionScope()) setPrivatePhotos({ disputeId, urls, scope });
+    } catch {
+      if (scope === getApiSessionScope()) setPhotosError('Private evidence could not be loaded. Check case ownership and retry.');
+    } finally {
+      setPhotosBusy(false);
+    }
+  }
 
   const adminOptions = useMemo(
     () =>
@@ -213,6 +234,21 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                 <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">
                   {detail.buyerStatement}
                 </p>
+              </section>
+            ) : null}
+
+            {detail.viewerCapabilities?.isClaimOwner ? (
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold">Private case photos</h3>
+                <button type="button" className="text-sm font-semibold text-primary" disabled={photosBusy}
+                  onClick={() => void revealEvidence()}>{photosBusy ? 'Loading…' : 'Load or refresh private photos'}</button>
+                {photosError ? <p role="alert" className="text-xs">{photosError}</p> : null}
+                {privatePhotos?.disputeId === disputeId && privatePhotos.scope === getApiSessionScope() ? (
+                  privatePhotos.urls.length ? <div className="grid grid-cols-2 gap-2">
+                    {privatePhotos.urls.map((photo, index) => <img key={photo.id} src={photo.url}
+                      referrerPolicy="no-referrer" alt={`Protected case photo ${index + 1}`} className="w-full rounded-lg object-contain" />)}
+                  </div> : <p className="text-xs">No protected photos were attached.</p>
+                ) : null}
               </section>
             ) : null}
 

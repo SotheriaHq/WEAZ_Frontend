@@ -1,3 +1,4 @@
+import { canOpenCustomOrderIssue } from '@/features/orders/customDisputeIssue';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -280,4 +281,22 @@ describe('OrderDetail', () => {
     expect(confirmMyOrderDelivery).not.toHaveBeenCalled();
   });
 
+});
+
+
+describe('paid custom issue eligibility', () => {
+  it.each(['PENDING_BRAND_ACCEPTANCE', 'ACCEPTED', 'IN_PRODUCTION', 'READY_FOR_DISPATCH', 'IN_TRANSIT', 'DELIVERY_ISSUE_REPORTED'])(
+    'offers the protected issue form in %s without requiring a delivery receipt',
+    status => expect(canOpenCustomOrderIssue({ status, paymentStatus: 'PAID' })).toBe(true),
+  );
+  it.each(['QUEUED', 'PENDING_PAYMENT', 'CANCELLED_BY_BUYER_PRE_ACCEPTANCE', 'COMPLETED', 'CLOSED'])(
+    'withholds the report form for %s',
+    status => expect(canOpenCustomOrderIssue({ status, paymentStatus: 'PAID' })).toBe(false),
+  );
+  it('requires payment and preserves the post-delivery acceptance deadline', () => {
+    const order = { status: 'DELIVERED_PENDING_BUYER_CONFIRMATION', paymentStatus: 'PAID', buyerAcceptanceWindowEndsAt: '2030-01-02T00:00:00Z' };
+    expect(canOpenCustomOrderIssue(order, Date.parse('2030-01-01'))).toBe(true);
+    expect(canOpenCustomOrderIssue(order, Date.parse('2030-01-03'))).toBe(false);
+    expect(canOpenCustomOrderIssue({ ...order, paymentStatus: 'PENDING' }, Date.parse('2030-01-01'))).toBe(false);
+  });
 });

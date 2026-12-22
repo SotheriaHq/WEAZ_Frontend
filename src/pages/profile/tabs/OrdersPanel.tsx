@@ -1,3 +1,5 @@
+import { apiClient, getApiSessionScope, type SessionRequestConfig } from '@/api/httpClient';
+import { canOpenCustomOrderIssue } from '@/features/orders/customDisputeIssue';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
@@ -689,6 +691,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const [paymentActionMessage, setPaymentActionMessage] = useState<string | null>(null);
   const [issueType, setIssueType] = useState<CustomOrderIssueType>('OTHER');
   const [issueDescription, setIssueDescription] = useState('');
+  const [issuePhotos, setIssuePhotos] = useState<{ file: File; uploadedId?: string }[]>([]);
   const [deliveryNote, setDeliveryNote] = useState('');
   const [noticeBusy, setNoticeBusy] = useState(false);
   const focusExtensionRequestId = useMemo(
@@ -853,9 +856,12 @@ export const BuyerCustomOrderDetailView: React.FC<{
   );
   const canConfirmDelivery =
     order?.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION';
-  const canReportIssue =
-    order?.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION' &&
-    acceptanceWindowOpen;
+  const canReportIssue = canOpenCustomOrderIssue(order);
+  useEffect(() => {
+    setIssuePhotos([]);
+    setIssueDescription('');
+    setIssueType('OTHER');
+  }, [order?.id, profile?.id]);
   const contactInfo = (order?.contactInfo as Record<string, unknown> | undefined) ?? {};
   const shippingAddress =
     (order?.shippingAddress as Record<string, unknown> | undefined) ?? {};
@@ -1022,23 +1028,39 @@ export const BuyerCustomOrderDetailView: React.FC<{
   };
 
   const handleReportIssue = async () => {
-    if (!canReportIssue || issueDescription.trim().length < 10 || !order) return;
+    if (!canReportIssue || issueDescription.trim().length < 10 || issuePhotos.length === 0 || !order) return;
+    const scope = getApiSessionScope();
+    const config = { _authScope: scope } as SessionRequestConfig;
     const approved = await confirm({
-      title: 'Report a delivery issue?',
-      message: 'This opens a support and dispute review path for the order.',
+      title: 'Report an issue with this order?',
+      message: 'Attaching private evidence opens a support and dispute review path for this order.',
       confirmText: 'Report issue',
       cancelText: 'Go back',
       isDestructive: true,
     });
-    if (!approved) return;
-    await wrapMutation(
-      () =>
-        customOrdersBuyerApi.reportIssue(order.id, {
-          issueType,
-          description: issueDescription.trim(),
-        }),
-      'Issue reported',
-    );
+    if (!approved || scope !== getApiSessionScope() || !mountedRef.current) return;
+    await wrapMutation(async () => {
+      const photoFileIds: string[] = [];
+      for (const entry of issuePhotos) {
+        if (scope !== getApiSessionScope() || !mountedRef.current) throw new Error('Open this order again to report the issue.');
+        if (entry.uploadedId) { photoFileIds.push(entry.uploadedId); continue; }
+        const data = new FormData();
+        data.append('file', entry.file);
+        const response = await apiClient.post('/uploads/message-image', data, { ...config, headers: { 'Content-Type': 'multipart/form-data' } });
+        const uploaded = (response.data?.data ?? response.data)?.id;
+        if (typeof uploaded !== 'string') throw new Error('Photo upload could not be confirmed. Try again.');
+        if (scope !== getApiSessionScope() || !mountedRef.current) throw new Error('Open this order again to report the issue.');
+        photoFileIds.push(uploaded);
+        setIssuePhotos(previous => previous.map(photo => photo.file === entry.file ? { ...photo, uploadedId: uploaded } : photo));
+      }
+      if (scope !== getApiSessionScope() || !mountedRef.current) throw new Error('Open this order again to report the issue.');
+      const result = await customOrdersBuyerApi.reportIssue(order.id, {
+        issueType, description: issueDescription.trim(), evidenceJson: { photoFileIds },
+      }, config);
+      setIssuePhotos([]);
+      setIssueDescription('');
+      return result;
+    }, 'Issue reported');
   };
 
   const handleRespondToExtension = async (
@@ -1688,8 +1710,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
                       { value: 'MEASUREMENT_NON_COMPLIANCE', label: 'Measurement non-compliance' },
                       { value: 'MATERIAL_DEFECT', label: 'Material defect' },
                       { value: 'UNFINISHED_WORK', label: 'Unfinished work' },
-                      { value: 'NON_DELIVERY', label: 'Non-delivery' },
-                      { value: 'UNREASONABLE_DELAY', label: 'Unreasonable delay' },
                       { value: 'WRONG_ITEM', label: 'Wrong item' },
                       { value: 'OTHER', label: 'Other' },
                     ]}
@@ -1702,9 +1722,27 @@ export const BuyerCustomOrderDetailView: React.FC<{
                   className="mt-3 w-full rounded-2xl border border-black/10 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"
                   placeholder="Describe the issue"
                 />
+                <label className="mt-3 block text-sm">
+                  Attach private photos (JPEG, PNG or WebP; up to 3)
+                  <input type="file" multiple accept="image/jpeg,image/png,image/webp"
+                    className="mt-1 block max-w-full text-sm" disabled={!canReportIssue || busy}
+                    onChange={event => {
+                      const selected = Array.from(event.currentTarget.files ?? []);
+                      if (selected.length > 3 || selected.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+                        event.currentTarget.value = '';
+                        setIssuePhotos([]);
+                        toast.error('Choose up to 3 supported photos, each no larger than 10 MB.');
+                        return;
+                      }
+                      setIssuePhotos(selected.map(file => ({ file })));
+                    }} />
+                </label>
+                <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                  {issuePhotos.length ? `${issuePhotos.length} photo(s) attached.` : 'At least one photo is required. Report lateness separately when eligible.'}
+                </p>
                 <button
                   type="button"
-                  disabled={busy || !canReportIssue || issueDescription.trim().length < 10}
+                  disabled={busy || !canReportIssue || issueDescription.trim().length < 10 || issuePhotos.length === 0}
                   onClick={handleReportIssue}
                   className="mt-3 rounded-full bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
                 >
