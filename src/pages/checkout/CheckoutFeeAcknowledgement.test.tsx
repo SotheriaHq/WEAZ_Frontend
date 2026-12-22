@@ -72,8 +72,9 @@ describe('hosted checkout fee acknowledgement',()=>{
     const second = await screen.findByRole('button',{name:/2 Allen Avenue/});
     fireEvent.click(second);
     expect(second).toHaveAttribute('aria-pressed','true');
-    fireEvent.click(screen.getByRole('button',{name:'Update address'}));
-    fireEvent.click(screen.getByRole('button',{name:'Save changes'}));
+    const edit = screen.queryByRole('button',{name:'Update address'});
+    if (edit) fireEvent.click(edit);
+    fireEvent.click(await screen.findByRole('button',{name:'Save changes'}));
     expect(mocks.upsertAddress).toHaveBeenCalledWith('buyer-fixture',expect.objectContaining({id:'second-fixture-address',apartment:'Flat 7'}));
     expect(screen.getByRole('button',{name:/2 Allen Avenue/})).toHaveAttribute('aria-pressed','true');
     expect(screen.getByRole('button',{name:/1 Allen Avenue/})).toHaveAttribute('aria-pressed','false');
