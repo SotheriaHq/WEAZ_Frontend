@@ -136,4 +136,4 @@ jobs:
         run: npx vitest run src/utils/storeCollectionPublication.test.ts
 
       - name: Store collection product provenance
-        run: npx vitest run src/utils/collectionProductProvenance.test.ts
+        run: npx vitest run src/utils/collectionProductProvenance.test.ts src/utils/collectionBuilderDraft.test.ts
