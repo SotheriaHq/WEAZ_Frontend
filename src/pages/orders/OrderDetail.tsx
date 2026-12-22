@@ -616,7 +616,7 @@ const OrderDetail: React.FC = () => {
             </div>
           ) : null}
 
-          {order.paymentStatus === 'PAID' && <OrderCheckoutReceipt reference={financeBreakdown?.paymentReference || order.paymentReference} />}
+          {order.paymentStatus === 'PAID' && (financeBreakdown?.paymentReference || order.paymentReference) && <OrderCheckoutReceipt reference={financeBreakdown?.paymentReference || order.paymentReference} />}
 
           {/* Settlement release timeline hidden from buyer — brand-only financial data */}
         </div>

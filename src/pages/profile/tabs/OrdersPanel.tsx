@@ -685,7 +685,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
             strong
           />
         </div>
-        {order.paymentStatus === 'PAID' && <OrderCheckoutReceipt reference={order.financeBreakdown?.paymentReference || order.paymentReference} />}
+        {order.paymentStatus === 'PAID' && (order.financeBreakdown?.paymentReference || order.paymentReference) && <OrderCheckoutReceipt reference={order.financeBreakdown?.paymentReference || order.paymentReference} />}
       </section>
     </div>
   );
