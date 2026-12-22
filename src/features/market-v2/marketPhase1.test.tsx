@@ -154,11 +154,14 @@ const page = (sortEffective: string, fallbackReason: string | null): MarketV2Lis
   hasNextPage: false,
   nextCursor: null,
   availableSorts: ['newest', 'price_asc', 'price_desc'],
+  sortRequested: sortEffective === 'newest' ? 'popular' : sortEffective,
   sortEffective,
   fallbackReason,
+  reanchored: false,
+  notice: null,
   total: 3,
   facets: null,
-} as MarketV2ListPage);
+});
 
 describe('Market list sort transitions', () => {
   it('uses the new request immediately and never reports placeholder activity evidence for a price sort', async () => {
@@ -172,7 +175,7 @@ describe('Market list sort transitions', () => {
         ? Promise.resolve(page('newest', 'INSUFFICIENT_EVIDENCE'))
         : new Promise<MarketV2ListPage>((resolve) => { resolvePrice = resolve; })
     );
-    const filters = { audience: ['MEN'], price: { min: 100000, max: 150000 } };
+    const filters: MarketFilters = { ...EMPTY_MARKET_FILTERS, audience: ['MEN'], priceMin: 100000, priceMax: 150000 };
     const { result, rerender } = renderHook(
       ({ sort }) => useMarketPagedList({
         queryKey: ['market-catalog', filters, sort],
@@ -200,7 +203,7 @@ describe('Market toolbar recovery', () => {
   it('keeps a reset available when no results can provide sort options', () => {
     const onClearAll = vi.fn();
     const onFilters = vi.fn();
-    render(<MarketListToolbar filters={{ ...EMPTY_MARKET_FILTERS, audience: ['MEN'], price: { min: 100000, max: 150000 } }}
+    render(<MarketListToolbar filters={{ ...EMPTY_MARKET_FILTERS, audience: ['MEN'], priceMin: 100000, priceMax: 150000 }}
       facets={null} availableSorts={['price_asc']} sort="price_asc" sortEffective={null} defaultOrderLabel="Default order"
       total={null} updating={false} onFilters={onFilters} onClearAll={onClearAll} onSort={vi.fn()} />);
     expect(screen.getByText('Price: low to high')).toBeInTheDocument();
