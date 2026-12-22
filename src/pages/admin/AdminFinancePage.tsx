@@ -1,3 +1,4 @@
+import { AdminPaymentEvidenceFields } from './AdminPaymentEvidenceFields';
 import QueueRefundAttention from '@/components/custom-orders/QueueRefundAttention';
 import SubscriptionCompensations from '@/components/custom-orders/SubscriptionCompensations';
 import { QueueFacts } from '@/components/custom-orders/CustomOrderQueue';
@@ -229,7 +230,6 @@ const relativeTime = (value?: string | null) => {
 const prettify = (value?: string | null) => String(value || 'UNKNOWN').replaceAll('_', ' ');
 const compactId = (value?: string | null) => (value ? `#${String(value).slice(0, 8).toUpperCase()}` : '—');
 const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleString() : '—');
-const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
 const amountOf = (value: number | string | null | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
 
@@ -1206,7 +1206,7 @@ const AdminFinancePage: React.FC = () => {
                       <th className="px-4 py-3 font-medium">Buyer</th>
                       <th className="px-4 py-3 font-medium">Brands</th>
                       <th className="px-4 py-3 font-medium">Orders</th>
-                      <th className="px-4 py-3 font-medium">Amount</th>
+                      <th className="px-4 py-3 font-medium">Payment amounts</th>
                       <th className="px-4 py-3 font-medium">Gateway</th>
                       <th className="px-4 py-3 font-medium">Status</th>
                       <th className="px-4 py-3 font-medium">Action</th>
@@ -1221,8 +1221,14 @@ const AdminFinancePage: React.FC = () => {
                         </td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{attempt.buyer?.name || '—'}</td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{attempt.brands.map((brand) => brand.name || compactId(brand.id)).join(', ') || '—'}</td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{attempt.orders.map((order) => order.title).join(', ')}</td>
-                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{amountOf(attempt.amount, attempt.currency)}</td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{attempt.orders.map((order) => order.title).join(', ') || '—'}</td>
+                        <td className="px-4 py-3 text-slate-900 dark:text-white">
+                          <div className="font-semibold">{amountOf(attempt.amount, attempt.currency)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Requested</span></div>
+                          {typeof attempt.processingFee === 'number' && typeof attempt.totalCharged === 'number' && <>
+                            <div className="text-xs text-slate-500 dark:text-slate-400">Processing fee <span className="font-semibold">{amountOf(attempt.processingFee, attempt.currency)}</span></div>
+                            <div className="font-bold text-primary">{amountOf(attempt.totalCharged, attempt.currency)} <span className="text-xs font-normal">Charged</span></div>
+                          </>}
+                        </td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{prettify(attempt.gateway)} • {attempt.providerMode}</td>
                         <td className="px-4 py-3"><Badge tone={toneFor(attempt.status, 'payment')} label={prettify(attempt.status)} /></td>
                         <td className="px-4 py-3">
@@ -1945,24 +1951,32 @@ const AdminFinancePage: React.FC = () => {
             <div className="grid gap-4 sm:grid-cols-3">
               <MetricCard label="Reference" value={paymentDetail.reference} note={prettify(paymentDetail.gateway)} />
               <MetricCard label="Status" value={prettify(paymentDetail.status)} note={paymentDetail.providerMode} />
-              <MetricCard label="Amount" value={amountOf(paymentDetail.amount, paymentDetail.currency)} note={formatDate(paymentDetail.confirmedAt || paymentDetail.createdAt)} />
+              <MetricCard label="Requested amount" value={amountOf(paymentDetail.amount, paymentDetail.currency)} note={formatDate(paymentDetail.confirmedAt || paymentDetail.createdAt)} />
             </div>
+            {typeof paymentDetail.processingFee === 'number' && typeof paymentDetail.totalCharged === 'number' && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <MetricCard label="Payment processing fee" value={amountOf(paymentDetail.processingFee, paymentDetail.currency)} note="Verified buyer-funded processing fee" />
+                <MetricCard label="Total charged" value={amountOf(paymentDetail.totalCharged, paymentDetail.currency)} note="Verified checkout-wide capture" />
+              </div>
+            )}
             {canProcess && paymentDetail.providerFeeEvidencePreviewAvailable === true ? (
               <ProviderFeeEvidencePreview key={paymentDetail.reference} reference={paymentDetail.reference} />
             ) : null}
             <Panel title="Linked Objects" description="Orders or custom orders tied to this payment">
               <div className="space-y-2">
-                {paymentDetail.customOrder ? (
-                  <button type="button" onClick={() => void openReference('CustomOrder', paymentDetail.customOrder?.id)} className="w-full rounded-2xl border border-black/10 bg-slate-50/70 px-4 py-3 text-left dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="font-semibold text-slate-900 dark:text-white">{paymentDetail.customOrder.title || paymentDetail.customOrder.sourceTitleSnapshot || 'Custom order'}</div>
-                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{paymentDetail.customOrder.brand?.name || '—'} • {compactId(paymentDetail.customOrder.id)}</div>
+                {(paymentDetail.customOrders ?? (paymentDetail.customOrder ? [paymentDetail.customOrder] : [])).map(order => (
+                  <button key={order.id} type="button" onClick={() => void openReference('CustomOrder', order.id)} className="w-full rounded-2xl border border-black/10 bg-slate-50/70 px-4 py-3 text-left dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="font-semibold text-slate-900 dark:text-white">{order.title || order.sourceTitleSnapshot || 'Custom order'}</div>
+                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{order.brand?.name || '—'} • {compactId(order.id)}</div>
                   </button>
-                ) : paymentDetail.orders.map((order) => (
+                ))}
+                {paymentDetail.orders.map((order) => (
                   <button key={order.id} type="button" onClick={() => void openReference('Order', order.id)} className="w-full rounded-2xl border border-black/10 bg-slate-50/70 px-4 py-3 text-left dark:border-white/10 dark:bg-white/[0.03]">
                     <div className="font-semibold text-slate-900 dark:text-white">Standard order {compactId(order.id)}</div>
                     <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{order.brand?.name || '—'} • {amountOf(order.totalAmount, order.currency)}</div>
                   </button>
                 ))}
+                {!paymentDetail.orders.length && !(paymentDetail.customOrders?.length || paymentDetail.customOrder) && <p className="text-sm text-slate-500 dark:text-slate-400">No committed orders are linked to this payment yet.</p>}
               </div>
             </Panel>
             <Panel title="Settlement Details" description="Read-only settlement snapshot, release mode, and release status for linked records.">
@@ -1978,11 +1992,11 @@ const AdminFinancePage: React.FC = () => {
                 </div>
               )}
             </Panel>
-            <Panel title="Provider Snapshots" description="Stored request and verification payloads">
-              <Snapshot title="Request snapshot" value={paymentDetail.requestSnapshot} />
-              <Snapshot title="Response snapshot" value={paymentDetail.responseSnapshot} />
-              <Snapshot title="Next action" value={paymentDetail.nextAction} />
-              <Snapshot title="Bank account" value={paymentDetail.bankAccount} />
+            <Panel title="Provider Snapshots" description="Recorded payment details (sensitive credentials excluded)">
+              <Snapshot title="Request snapshot" value={paymentDetail.requestSnapshot} currency={paymentDetail.currency} />
+              <Snapshot title="Response snapshot" value={paymentDetail.responseSnapshot} currency={paymentDetail.currency} />
+              <Snapshot title="Next action" value={paymentDetail.nextAction} currency={paymentDetail.currency} />
+              <Snapshot title="Bank account" value={paymentDetail.bankAccount} currency={paymentDetail.currency} />
             </Panel>
             <Panel title="Event Trail" description="Recorded payment lifecycle events">
               <div className="space-y-2">
@@ -1990,7 +2004,7 @@ const AdminFinancePage: React.FC = () => {
                   <div key={event.id} className="rounded-2xl border border-black/10 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
                     <div className="font-semibold text-slate-900 dark:text-white">{event.type}</div>
                     <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{event.source} • {formatDate(event.createdAt)}</div>
-                    <pre className="mt-3 overflow-x-auto rounded-2xl bg-slate-950 px-4 py-3 text-xs text-slate-100">{jsonPreview(event.payload)}</pre>
+                    <div className="mt-3"><AdminPaymentEvidenceFields value={event.payload} currency={paymentDetail.currency} /></div>
                   </div>
                 ))}
               </div>
@@ -2165,10 +2179,10 @@ const InputShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="rounded-2xl border border-black/10 bg-white px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">{children}</div>
 );
 
-const Snapshot: React.FC<{ title: string; value: unknown }> = ({ title, value }) => (
+const Snapshot: React.FC<{ title: string; value: unknown; currency: string }> = ({ title, value, currency }) => (
   <div>
     <div className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">{title}</div>
-    <pre className="overflow-x-auto rounded-2xl bg-slate-950 px-4 py-3 text-xs text-slate-100">{jsonPreview(value)}</pre>
+    <div className="rounded-xl bg-slate-50/70 p-3 dark:bg-white/[0.03]"><AdminPaymentEvidenceFields value={value} currency={currency} /></div>
   </div>
 );
 
@@ -2188,7 +2202,7 @@ const PaymentSettlementCard: React.FC<{
       </div>
       <Badge tone={toneFor(detail.releaseStatus, 'escrow')} label={prettify(detail.releaseStatus)} />
     </div>
-    <div className="mt-3 grid gap-3 md:grid-cols-2">
+    {detail.settlementAvailable === false ? <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Settlement details are not available for this order yet.</p> : <div className="mt-3 grid gap-3 md:grid-cols-2">
       <DetailList
         items={[
           { label: 'Gross amount', value: amountOf(detail.grossAmount, currency) },
@@ -2207,7 +2221,7 @@ const PaymentSettlementCard: React.FC<{
           { label: 'Commission rule id', value: detail.commissionRuleId || 'No rule id' },
         ]}
       />
-    </div>
+    </div>}
   </div>
 );
 

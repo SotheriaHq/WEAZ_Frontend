@@ -1456,6 +1456,7 @@ export interface AdminFinanceOverview {
 }
 
 export interface AdminPaymentSettlementDetail {
+  settlementAvailable?: boolean;
   orderType: 'STANDARD_ORDER' | 'CUSTOM_ORDER';
   orderId?: string | null;
   customOrderId?: string | null;
@@ -1482,6 +1483,8 @@ export interface AdminFinancePaymentAttempt {
   channel?: string | null;
   status: string;
   amount: number;
+  processingFee?: number;
+  totalCharged?: number;
   currency: string;
   settlementAmount: number;
   settlementCurrency: string;
@@ -1516,6 +1519,8 @@ export interface AdminFinancePaymentDetail {
   channel?: string | null;
   status: string;
   amount: number;
+  processingFee?: number;
+  totalCharged?: number;
   currency: string;
   settlementAmount: number;
   settlementCurrency: string;
@@ -1554,6 +1559,7 @@ export interface AdminFinancePaymentDetail {
       username?: string | null;
     } | null;
   } | null;
+  customOrders?: Array<NonNullable<AdminFinancePaymentDetail['customOrder']>>;
   settlementDetails?: AdminPaymentSettlementDetail[];
   events: Array<{
     id: string;
