@@ -68,6 +68,7 @@ import {
   resolveVisibilityFilterFromQuery,
   type CatalogVisibilityFilter,
 } from '@/utils/catalogVisibilityQuery';
+import { resolvePublicBrandContactEmail } from '@/utils/publicBrandContact';
 import { canManageCatalog, getActiveBrandId } from '@/lib/brandAccess';
 import {
   fetchBrandCollectionsQuery,
@@ -2135,7 +2136,10 @@ const ProfilePage: React.FC = () => {
       website: viewDisplayData.socialLinks?.website || undefined,
     },
     contactInfo: {
-      email: viewDisplayData.contactInfo?.email ?? 'contact@brand.com',
+      email: resolvePublicBrandContactEmail(
+        isVisitorView ? visitorProfile?.contactInfo : brandProfile?.contactInfo,
+        !isVisitorView,
+      ),
       phone: viewDisplayData.contactInfo?.phone ?? '',
     },
     tags: viewDisplayData.hashtags || [],
