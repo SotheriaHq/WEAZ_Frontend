@@ -1,4 +1,5 @@
 import type {
+  BrandVisitView,
   PhysicalVerificationMode,
   PhysicalVerificationStatus,
   PhysicalVerificationSummary,
@@ -50,11 +51,11 @@ const VIDEO_CALL_HEADLINE: Partial<
 > = {
   PENDING_ASSIGNMENT: {
     title: 'Your video call is being arranged',
-    body: 'You chose a live video call. Someone will send you call times and a link shortly.',
+    body: 'The verification team will send you call times and a link shortly.',
   },
   ASSIGNED: {
     title: 'Your video call is being arranged',
-    body: 'You chose a live video call. Someone will send you call times and a link shortly.',
+    body: 'The verification team will send you call times and a link shortly.',
   },
   SCHEDULE_PROPOSED: {
     title: 'Choose a time for your video call',
@@ -77,6 +78,13 @@ const VIDEO_CALL_HEADLINE: Partial<
     body: 'The reviewer is recording what they saw on the call.',
   },
 };
+
+export const hasAdminInitiatedBrandVisit = (
+  visit: Pick<BrandVisitView, 'adminInitiated' | 'offerVersion' | 'status'>,
+): boolean => visit.adminInitiated ?? Boolean(
+  visit.offerVersion ||
+  ['SCHEDULE_PROPOSED', 'SCHEDULE_CONFIRMED', 'RESCHEDULE_REQUESTED', 'ON_HOLD'].includes(visit.status),
+);
 
 export const brandVisitHeadline = (
   status: PhysicalVerificationStatus,

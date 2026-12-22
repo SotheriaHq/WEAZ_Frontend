@@ -97,6 +97,21 @@ describe('Admin Overview daily signup trend', () => {
     expect(disputes).toHaveTextContent(/Open Disputes\s*2/);
   });
 
+  it('labels document approval as awaiting physical verification, not a verified brand', async () => {
+    mockTrend(trendResponse('raw'));
+    stats.mockResolvedValue(response({
+      totalUsers: 1, activeUsers30d: 1, dailySignupCount: 0, showDailySignupCount: true,
+      totalBrands: 1, pendingVerifications: 1, pendingPayouts: 0, openDisputes: 0,
+      recentLogs: [{ id: 'doc-approval', actorUserId: 'admin', actorName: 'System Admin',
+        targetId: 'brand', targetType: 'Brand', targetName: 'The 02 Liners', targetStatus: 'APPROVED',
+        verificationDecisionStatus: 'PHYSICAL_PENDING', createdAt: AS_OF, action: 'ADMIN_BRAND_VERIFY' }],
+    }));
+    renderOverview();
+    expect(await screen.findByText('Documents Approved')).toBeInTheDocument();
+    expect(screen.getByText('approved documents for')).toBeInTheDocument();
+    expect(screen.queryByText('Brand Verified')).not.toBeInTheDocument();
+  });
+
   it('loads history independently without delaying the existing Overview cards', async () => {
     trend.mockReturnValue(new Promise(() => {}));
     renderOverview();

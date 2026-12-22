@@ -19,6 +19,7 @@ import {
 } from '@/components/verification/visitWindowForm';
 import {
   brandVisitHeadline,
+  hasAdminInitiatedBrandVisit,
   CHIP_BASE,
   FIELD_LABEL,
   formatWindow,
@@ -64,9 +65,10 @@ interface VisitStepTriggerProps {
 }
 
 export const VisitStepTrigger: React.FC<VisitStepTriggerProps> = ({ visit, onOpen }) => {
-  const needsBrand = Boolean(visit.canRespond);
+  const needsBrand = hasAdminInitiatedBrandVisit(visit) && Boolean(visit.canRespond);
   const confirmed = visit.status === 'SCHEDULE_CONFIRMED' && Boolean(visit.selectedSlotAt);
-  const label = needsBrand ? 'Choose time' : confirmed ? 'Appointment' : 'Details';
+  const waiting = !hasAdminInitiatedBrandVisit(visit) && ['PENDING_ASSIGNMENT', 'ASSIGNED'].includes(visit.status);
+  const label = waiting ? 'Waiting' : needsBrand ? 'Choose time' : confirmed ? 'Appointment' : 'Details';
   const method = visit.mode === 'VIDEO_CALL' ? 'video call' : 'verification visit';
   return (
     <button
@@ -189,9 +191,11 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
   }, [onChanged, videoNote, visit.id]);
 
   const isVideoCall = visit.mode === 'VIDEO_CALL';
-  const headline = brandVisitHeadline(visit.status, visit.mode);
+  const adminInitiated = hasAdminInitiatedBrandVisit(visit);
+  const waiting = !adminInitiated && ['PENDING_ASSIGNMENT', 'ASSIGNED'].includes(visit.status);
+  const headline = waiting ? { title: 'Waiting for the verification team', body: 'Your documents were accepted. The verification team will contact you with appointment options. No action is needed from you yet.' } : brandVisitHeadline(visit.status, visit.mode);
   const windows = visit.proposedWindows ?? [];
-  const needsBrand = Boolean(visit.canRespond);
+  const needsBrand = adminInitiated && Boolean(visit.canRespond);
   const method = visitMethodLabel(visit.mode);
   const prepare = PREPARE[visit.mode ?? 'IN_PERSON'];
   const confirmed = visit.status === 'SCHEDULE_CONFIRMED' && Boolean(visit.selectedSlotAt);
@@ -210,7 +214,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
   };
 
   const title =
-    step === 'decline'
+    waiting ? headline.title : step === 'decline'
       ? 'Decline verification?'
       : step === 'suggest'
         ? confirmed
@@ -220,7 +224,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
 
   return (
     <Modal open={open} onClose={close} size="sm" title={title}>
-      {step === 'overview' ? (
+      {step === 'overview' || waiting ? (
         <div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span
@@ -230,7 +234,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
                   : 'bg-black/[0.05] text-slate-700 dark:bg-white/10 dark:text-slate-200'
               }`}
             >
-              {method}
+              {waiting ? 'Verification appointment' : method}
             </span>
             <span
               className={`${CHIP_BASE} ${
@@ -239,7 +243,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
                   : VISIT_STATUS_TONE[visit.status]
               }`}
             >
-              {needsBrand ? 'Action needed' : VISIT_STATUS_LABEL[visit.status]}
+              {waiting ? 'Waiting for team' : needsBrand ? 'Action needed' : VISIT_STATUS_LABEL[visit.status]}
             </span>
           </div>
           <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{headline.body}</p>
@@ -386,7 +390,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
             </div>
           ) : null}
 
-          {visit.canRequestVideoCall ? (
+          {adminInitiated && visit.canRequestVideoCall ? (
             <div className={`${INSET} mt-4 px-3.5 py-3`}>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
                 Prefer a video call?
@@ -440,7 +444,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
             </div>
           ) : null}
 
-          {visit.canDecline ? (
+          {adminInitiated && visit.canDecline ? (
             <div className="mt-4 flex justify-end border-t border-black/[0.06] pt-3 dark:border-white/10">
               <button
                 type="button"
@@ -455,7 +459,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
         </div>
       ) : null}
 
-      {step === 'suggest' ? (
+      {step === 'suggest' && !waiting ? (
         <form
           noValidate
           onSubmit={(event) => {
@@ -517,7 +521,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
         </form>
       ) : null}
 
-      {step === 'decline' ? (
+      {step === 'decline' && !waiting ? (
         <div>
           <div className="rounded-xl bg-rose-500/10 px-3.5 py-3 text-sm text-rose-800 dark:text-rose-200">
             <p className="font-semibold">This is different from changing a time.</p>

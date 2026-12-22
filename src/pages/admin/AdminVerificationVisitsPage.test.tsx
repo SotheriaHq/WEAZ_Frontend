@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import Page from './AdminVerificationVisitsPage';
 
@@ -15,8 +15,10 @@ const fixture = vi.hoisted(() => ({
   minProofsForDecision: 3, rescheduleCount: 0, maxReschedules: 2,
 }));
 vi.mock('@/hooks/useAdminPermissions', () => ({ useAdminPermissions: () => ({ hasPermission: () => false }) }));
+const reads = vi.hoisted(() => ({ queue: null as any, detail: null as any, retryQueue: vi.fn(), retryDetail: vi.fn() }));
 vi.mock('@/hooks/useCachedResource', () => ({ default: ({ queryKey }: { queryKey: string[] }) => ({
-  data: queryKey[1] === 'visits' ? [fixture] : fixture, loading: false, refetch: vi.fn(),
+  data: queryKey[1] === 'visits' ? [fixture] : fixture, loading: false, refetch: queryKey[1] === 'visits' ? reads.retryQueue : reads.retryDetail,
+  ...(queryKey[1] === 'visits' ? reads.queue : reads.detail),
 }) }));
 vi.mock('@/api/PhysicalVerificationApi', () => ({
   physicalVerificationApi: api,
@@ -116,4 +118,33 @@ it('waits for all categories before uploading from the footer', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Upload evidence' }));
   await waitFor(() => expect(api.addProof).toHaveBeenCalledTimes(2));
   expect(api.addProof.mock.calls.map(([, input]) => input.kind)).toEqual(['WORKSPACE', 'PACKAGING']);
+});
+
+
+it('opens the requested authorized appointment even when the queue is empty', () => {
+  reads.queue = { data: [] };
+  try {
+    render(<MemoryRouter initialEntries={['/admin/verification/visits/synthetic-visit']}><Routes>
+      <Route path="/admin/verification/visits/:id" element={<Page />} />
+    </Routes></MemoryRouter>);
+    expect(screen.getByText('No visits here.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Synthetic studio' })).toBeInTheDocument();
+  } finally { reads.queue = null; }
+});
+
+it('distinguishes queue failure, denied detail and retry rather than a false empty count or perpetual skeleton', () => {
+  reads.queue = { data: undefined, error: new Error('Network failure') };
+  reads.detail = { data: undefined, error: Object.assign(new Error('Forbidden'), { response: { status: 403 } }) };
+  try {
+    render(<MemoryRouter initialEntries={['/admin/verification/visits/synthetic-visit']}><Routes>
+      <Route path="/admin/verification/visits/:id" element={<Page />} />
+    </Routes></MemoryRouter>);
+    expect(screen.queryByText('No visits here.')).not.toBeInTheDocument();
+    expect(screen.getByText('Could not load the verification queue. Try again.')).toBeInTheDocument();
+    expect(screen.getByText('You do not have access to this verification appointment.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry queue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry appointment' }));
+    expect(reads.retryQueue).toHaveBeenCalled();
+    expect(reads.retryDetail).toHaveBeenCalled();
+  } finally { reads.queue = null; reads.detail = null; }
 });

@@ -21,6 +21,7 @@ type RecentLog = {
   targetName?: string | null;
   targetImage?: string | null;
   targetStatus?: string | null;
+  verificationDecisionStatus?: string | null;
   targetRoute?: string | null;
 };
 
@@ -49,10 +50,18 @@ type LiveBadges = {
   ordersNeedingAttention: number;
 };
 
-const humanAction = (action: string): { label: string; verb: string } => {
+const humanAction = (action: string, verificationDecisionStatus?: string | null): { label: string; verb: string } => {
+  if (action === 'ADMIN_BRAND_VERIFY') {
+    switch (verificationDecisionStatus) {
+      case 'PHYSICAL_PENDING': return { label: 'Documents Approved', verb: 'approved documents for' };
+      case 'APPROVED': case 'PASSED': return { label: 'Brand Verified', verb: 'verified' };
+      case 'REJECTED': case 'FAILED': return { label: 'Verification Rejected', verb: 'rejected verification for' };
+      case 'EVIDENCE_REPLACED': return { label: 'Evidence Replaced', verb: 'replaced evidence for' };
+      default: return { label: 'Verification Reviewed', verb: 'reviewed verification for' };
+    }
+  }
   const map: Record<string, { label: string; verb: string }> = {
     USER_SIGNUP: { label: 'User Signup', verb: 'signed up' },
-    ADMIN_BRAND_VERIFY: { label: 'Brand Verified', verb: 'verified' },
     ADMIN_BRAND_REJECT: { label: 'Brand Rejected', verb: 'rejected' },
     ADMIN_BRAND_SUSPEND: { label: 'Brand Suspended', verb: 'suspended' },
     ADMIN_BRAND_UNSUSPEND: { label: 'Brand Unsuspended', verb: 'unsuspended' },
@@ -85,7 +94,11 @@ const humanAction = (action: string): { label: string; verb: string } => {
   return { label: cleaned, verb: cleaned.toLowerCase() };
 };
 
-const actionColor = (action: string) => {
+const actionColor = (action: string, verificationDecisionStatus?: string | null) => {
+  if (action === 'ADMIN_BRAND_VERIFY' && verificationDecisionStatus !== 'APPROVED' && verificationDecisionStatus !== 'PASSED') {
+    return verificationDecisionStatus === 'REJECTED' || verificationDecisionStatus === 'FAILED'
+      ? 'text-rose-600 dark:text-rose-400' : 'text-indigo-600 dark:text-indigo-400';
+  }
   if (action.includes('VERIFY') || action.includes('UNSUSPEND') || action.includes('REPUBLISH')) {
     return 'text-emerald-600 dark:text-emerald-400';
   }
@@ -427,7 +440,7 @@ const AdminDashboard: React.FC = () => {
             ) : stats?.recentLogs?.length ? (
               <div className="divide-y divide-gray-100/80 dark:divide-white/5">
                 {stats.recentLogs.slice(0, 6).map((log) => {
-                  const { verb } = humanAction(log.action);
+                  const { verb } = humanAction(log.action, log.verificationDecisionStatus);
                   const targetLabel = log.targetName || (log.targetId ? `${log.targetId.slice(0, 8)}...` : '');
                   const shouldShowTarget = log.action !== 'USER_SIGNUP' && Boolean(targetLabel) && targetLabel !== log.actorName;
                   return (
@@ -451,7 +464,7 @@ const AdminDashboard: React.FC = () => {
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] leading-snug text-gray-700 dark:text-gray-200">
                           <span className="font-semibold text-gray-900 dark:text-white">{log.actorName || 'User'}</span>{' '}
-                          <span className={`font-medium ${actionColor(log.action)}`}>{verb}</span>{' '}
+                          <span className={`font-medium ${actionColor(log.action, log.verificationDecisionStatus)}`}>{verb}</span>{' '}
                           {shouldShowTarget ? <span className="font-semibold text-gray-900 transition-colors group-hover:text-purple-600 dark:text-white dark:group-hover:text-fuchsia-400">{targetLabel}</span> : null}
                         </p>
                         <div className="mt-0.5 flex items-center gap-2">
@@ -481,7 +494,7 @@ const AdminDashboard: React.FC = () => {
               </div>
             ) : stats?.recentLogs?.length ? (
               stats.recentLogs.slice(0, 5).map((log, index) => {
-                const { label } = humanAction(log.action);
+                const { label } = humanAction(log.action, log.verificationDecisionStatus);
                 const targetLabel = log.targetName || (log.targetId ? `${log.targetId.slice(0, 8)}...` : '');
                 const shouldShowTarget = log.action !== 'USER_SIGNUP' && Boolean(targetLabel) && targetLabel !== log.actorName;
                 return (
