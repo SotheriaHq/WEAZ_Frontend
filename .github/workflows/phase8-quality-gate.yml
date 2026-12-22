@@ -142,5 +142,8 @@ jobs:
         run: npx vitest run src/utils/collectionProductProvenance.test.ts
 
 
+      - name: Payment return pending status regression
+        run: npx vitest run src/pages/checkout/PaymentReturnPage.test.tsx
+
       - name: Paystack fee disclosure and payment total authority
         run: npx vitest run src/pages/checkout/PaystackFeeDisclosure.test.tsx src/pages/checkout/checkoutPromoGate.test.ts src/__tests__/displayCurrency.test.tsx
