@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { BrandVisitView } from '@/api/PhysicalVerificationApi';
-import { VisitStepTrigger } from './VisitScheduleModal';
+import { VisitStepTrigger, VisitScheduleModal } from './VisitScheduleModal';
 
 const visit = (overrides: Partial<BrandVisitView>): BrandVisitView =>
   ({
@@ -25,6 +25,15 @@ describe('VisitStepTrigger', () => {
     expect(button.textContent).toContain('Choose time');
     fireEvent.click(button);
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['PENDING_ASSIGNMENT', 'ASSIGNED'] as const)('keeps %s read-only before any team offer', (status) => {
+    const pending = visit({ status, mode: 'IN_PERSON', adminInitiated: false, offerVersion: null,
+      canRespond: false, canDecline: true, canRequestVideoCall: true, proposedWindows: [], brandProposedWindows: [] });
+    render(<VisitScheduleModal visit={pending} open onClose={() => undefined} onChanged={async () => undefined} />);
+    expect(screen.getByText('Waiting for the verification team')).toBeInTheDocument();
+    expect(screen.getByText(/No action is needed from you yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /prefer a video call|decline verification|choose time/i })).not.toBeInTheDocument();
   });
 
   it('is quiet once the time is booked', () => {

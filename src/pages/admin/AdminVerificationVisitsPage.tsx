@@ -104,6 +104,13 @@ const errorMessage = (error: any): string => {
   return typeof message === 'string' && message ? message : 'That did not go through.';
 };
 
+const visitLoadError = (error: Error, subject: 'queue' | 'appointment'): string => {
+  const status = (error as Error & { response?: { status?: number } }).response?.status;
+  if (status === 401 || status === 403) return 'You do not have access to this verification ' + subject + '.';
+  if (status === 404 && subject === 'appointment') return 'This verification appointment could not be found.';
+  return 'Could not load the verification ' + subject + '. Try again.';
+};
+
 const isPast = (iso: string) => new Date(iso).getTime() <= Date.now();
 
 const QueueRow: React.FC<{
@@ -261,10 +268,12 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const {
     data: queue = [],
     loading: queueLoading,
+    error: queueError,
     refetch: refetchQueue,
   } = useCachedResource<PhysicalVerificationSummary[]>({
     queryKey: ['verification', 'visits', onlyMine ? 'mine' : 'all'],
     queryFn: () => physicalVerificationApi.list({ mine: onlyMine || undefined }),
+    retainPreviousData: false,
   });
 
   const selectedId = routeId ?? queue[0]?.id ?? null;
@@ -272,12 +281,14 @@ const AdminVerificationVisitsPage: React.FC = () => {
   const {
     data: detail,
     loading: detailLoading,
+    error: detailError,
     refetch: refetchDetail,
   } = useCachedResource<PhysicalVerificationDetail | null>({
     queryKey: ['verification', 'visit', selectedId],
     queryFn: () =>
       selectedId ? physicalVerificationApi.detail(selectedId) : Promise.resolve(null),
     enabled: Boolean(selectedId),
+    retainPreviousData: false,
   });
 
   const ordered = useMemo(
@@ -551,7 +562,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
         <section className={`${PANEL} overflow-hidden`} aria-label="Visit queue">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-3 py-2.5 dark:border-white/10">
             <h2 className={FIELD_LABEL}>{onlyMine ? 'My visit queue' : 'Visit queue'}</h2>
-            {!queueLoading ? <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-xs tabular-nums dark:bg-white/10">{ordered.length}</span> : null}
+            {!queueLoading && !queueError ? <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-xs tabular-nums dark:bg-white/10">{ordered.length}</span> : null}
           </div>
           <div className={`${ROW_DIVIDER} max-h-[45vh] overflow-y-auto lg:max-h-[70vh]`}>
             {queueLoading ? (
@@ -560,6 +571,11 @@ const AdminVerificationVisitsPage: React.FC = () => {
                   <div className="h-4 w-40 animate-pulse rounded bg-black/[0.06] dark:bg-white/10" />
                 </div>
               ))
+            ) : queueError ? (
+              <div role="alert" className="px-4 py-7 text-center text-sm text-slate-600 dark:text-slate-300">
+                <p>{visitLoadError(queueError, 'queue')}</p>
+                <button type="button" className={`${BTN_QUIET} mt-3`} onClick={() => void refetchQueue()}>Retry queue</button>
+              </div>
             ) : ordered.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                 No visits here.
@@ -578,12 +594,21 @@ const AdminVerificationVisitsPage: React.FC = () => {
         </section>
 
         <section className={`${PANEL} min-h-[420px] min-w-0 p-3 sm:p-5`} aria-label="Visit workspace">
-          {detailLoading || !detail ? (
+          {!selectedId ? (
+            <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">Select a visit from the queue.</p>
+          ) : detailError ? (
+            <div role="alert" className="py-8 text-center text-sm text-slate-600 dark:text-slate-300">
+              <p>{visitLoadError(detailError, 'appointment')}</p>
+              <button type="button" className={`${BTN_QUIET} mt-3`} onClick={() => void refetchDetail()}>Retry appointment</button>
+            </div>
+          ) : detailLoading ? (
             <div className="animate-pulse" aria-hidden>
               <div className="h-3 w-24 rounded bg-black/[0.06] dark:bg-white/10" />
               <div className="mt-3 h-6 w-56 rounded bg-black/[0.06] dark:bg-white/10" />
               <div className="mt-6 h-20 rounded-xl bg-black/[0.04] dark:bg-white/[0.06]" />
             </div>
+          ) : !detail ? (
+            <p role="alert" className="py-8 text-center text-sm text-slate-600 dark:text-slate-300">No appointment details were returned.</p>
           ) : (
             <>
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">

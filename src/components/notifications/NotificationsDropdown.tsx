@@ -12,7 +12,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { getActorDisplayName, normalizeNotification } from '@/utils/notificationAdapter';
 import type { NormalizedNotification } from '@/utils/notificationAdapter';
-import { determineActorRoute, resolveBagNotificationLinks, resolveNotificationClickRoute } from '@/utils/notificationRouting';
+import { determineActorRoute, resolveBagNotificationLinks, resolveNotificationClickRoute, isAdminVerificationVisitNotification } from '@/utils/notificationRouting';
 import { trackDropdownOpen, trackDropdownClose, trackMarkAllRead } from '@/utils/notificationTelemetry';
 import { NotificationTypes, getActionText } from '@/types/notificationTypes';
 import { NotificationIcon } from '@/components/notifications/NotificationIcon';
@@ -479,7 +479,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
               const isUnread = !n.isRead;
               const entityLinks = resolveBagNotificationLinks(n);
               const actorDisplayName = getActorDisplayName(n);
-              const hasActorLink = Boolean(n.actor?.id);
+              const hasActorLink = Boolean(n.actor?.id) && !isAdminVerificationVisitNotification(n);
               const hasActorLabel =
                 Boolean(actorDisplayName) &&
                 actorDisplayName.toLowerCase() !== PRODUCT_NAME.toLowerCase();

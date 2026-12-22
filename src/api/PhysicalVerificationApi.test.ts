@@ -40,3 +40,23 @@ describe('physicalVerificationApi.mine', () => {
     await expect(physicalVerificationApi.mine()).resolves.toEqual(visit);
   });
 });
+
+describe('admin visit queue and direct detail', () => {
+  beforeEach(() => http.get.mockReset());
+
+  it('accepts the standard envelope and direct authorized detail independently of the queue', async () => {
+    const visit = { id: 'visit-1', status: 'PENDING_ASSIGNMENT', proofs: [] };
+    http.get.mockResolvedValueOnce({ data: { data: [visit] } });
+    await expect(physicalVerificationApi.list()).resolves.toEqual([visit]);
+    http.get.mockResolvedValueOnce({ data: { data: visit } });
+    await expect(physicalVerificationApi.detail('visit-1')).resolves.toEqual(visit);
+    expect(http.get).toHaveBeenLastCalledWith('/verification/physical/visit-1');
+  });
+
+  it('does not disguise a malformed response as an empty visit queue or render a different visit', async () => {
+    http.get.mockResolvedValueOnce({ data: { message: 'Success' } });
+    await expect(physicalVerificationApi.list()).rejects.toThrow('Visit queue response was invalid');
+    http.get.mockResolvedValueOnce({ data: { id: 'other-visit', proofs: [] } });
+    await expect(physicalVerificationApi.detail('visit-1')).rejects.toThrow('Visit detail response was invalid');
+  });
+});
