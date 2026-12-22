@@ -144,3 +144,6 @@ jobs:
 
       - name: Payment return pending status regression
         run: npx vitest run src/pages/checkout/PaymentReturnPage.test.tsx
+
+      - name: Bag Options storefront selections
+        run: npx vitest run src/components/bagging/ProductBagSelectorModal.test.tsx

@@ -45,10 +45,12 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    setSelectedSize(status?.standard.selectedSize ?? null);
-    setSelectedColor(status?.standard.selectedColor ?? null);
+    const available = (preferred: string | null | undefined, fallback: string | null | undefined, options: string[] = []) =>
+      preferred && options.includes(preferred) ? preferred : fallback && options.includes(fallback) ? fallback : null;
+    setSelectedSize(available(product?.selectedSize, status?.standard.selectedSize, status?.standard.sizes));
+    setSelectedColor(available(product?.selectedColor, status?.standard.selectedColor, status?.standard.colors));
     setQuantity(1);
-  }, [isOpen, status]);
+  }, [isOpen, product, status]);
 
   const isLoading = Boolean(product && loadingByProductId[product.id]);
 
@@ -56,14 +58,14 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
   const requiresColor = Boolean(status?.standard.requiresColor);
 
   const canSubmit = useMemo(() => {
-    if (!status || !product) return false;
+    if (!status?.standard.available || status.standard.stock <= 0 || !product) return false;
     if (requiresSize && !selectedSize) return false;
     if (requiresColor && !selectedColor) return false;
     return !isLoading;
   }, [isLoading, product, requiresColor, requiresSize, selectedColor, selectedSize, status]);
 
   const handleSubmit = async () => {
-    if (!product || !status) return;
+    if (!product || !status || !canSubmit) return;
     if (status.custom.fittingState === 'MISSING' || status.custom.fittingState === 'PARTIAL') {
       onRequireFittings?.(product, status);
       return;
@@ -159,6 +161,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                                 <button
                                   key={size}
                                   type="button"
+                                  aria-pressed={selected}
                                   onClick={() => setSelectedSize(size)}
                                   className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
                                     selected
@@ -193,6 +196,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                                 <button
                                   key={color}
                                   type="button"
+                                  aria-pressed={selected}
                                   onClick={() => setSelectedColor(color)}
                                   className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
                                     selected
