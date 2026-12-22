@@ -1,5 +1,9 @@
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { getApiSessionScope } from '@/api/httpClient';
+import { AdminReissueIdentityReference, isInternalAdminUserId } from '@/components/admin/AdminReissueIdentityReference';
 import { AdminBrandQueueControls } from '@/components/custom-orders/QueueBrandControls';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Modal from '@/components/ui/Modal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -245,9 +249,12 @@ const AccountManageModal: React.FC<Props> = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { isSuperAdmin, hasPermission } = useAdminPermissions();
+  const currentAdminId = useSelector((state: RootState) => state.user.profile?.id ?? null);
 
   const targetUserId = seedUser?.id ?? seedBrand?.owner?.id ?? null;
   const seedBrandId = seedBrand?.id ?? null;
+  const reissueContext = useRef({ open, targetUserId, currentAdminId });
+  reissueContext.current = { open, targetUserId, currentAdminId };
 
   const [detail, setDetail] = useState<AccountDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -262,6 +269,11 @@ const AccountManageModal: React.FC<Props> = ({
   });
   const [tempCredential, setTempCredential] = useState<{ email: string; temporaryPassword: string } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  useEffect(() => {
+    setSecurityGate({ actorEmail: '', actorUserIdConfirm: '', targetUserIdConfirm: '' });
+    setTempCredential(null);
+    setShowPassword(false);
+  }, [open, targetUserId, currentAdminId]);
   const [livePermissions, setLivePermissions] = useState<string[]>([]);
   const [suspendReason, setSuspendReason] = useState('');
   const [showBrandSuspendForm, setShowBrandSuspendForm] = useState(false);
@@ -382,6 +394,9 @@ const AccountManageModal: React.FC<Props> = ({
   const canChangeRoles =
     isSuperAdmin && hasPermission('USERS_ROLE_ASSIGN_ADMIN') && hasPermission('USERS_ROLE_ASSIGN_USER');
   const canUpdateSensitiveUserAccess = isSuperAdmin && hasPermission('USERS_UPDATE');
+  const canReissuePassword = canUpdateSensitiveUserAccess && isAdminTarget && !isDeleted;
+  const readyReissueIds = canReissuePassword && isInternalAdminUserId(currentAdminId) &&
+    isInternalAdminUserId(targetUserId) && currentAdminId !== targetUserId;
   const canManagePermissions = isSuperAdmin && hasPermission('PERMISSIONS_MANAGE');
   const canWipeUserData = isSuperAdmin && hasPermission('USERS_DATA_WIPE');
   const canDeactivateAccounts = hasPermission('USERS_DEACTIVATE');
@@ -523,7 +538,10 @@ const AccountManageModal: React.FC<Props> = ({
 
   const handleReissueTemporaryPassword = async () => {
     const id = requireTarget();
-    if (!id) return;
+    if (!id || !readyReissueIds) return;
+    const scope = getApiSessionScope();
+    const stillCurrent = () => scope === getApiSessionScope() && reissueContext.current.open &&
+      reissueContext.current.targetUserId === id && reissueContext.current.currentAdminId === currentAdminId;
     if (!securityGate.actorEmail || !securityGate.actorUserIdConfirm || !securityGate.targetUserIdConfirm) {
       toast.error('All verification fields are required');
       return;
@@ -535,12 +553,13 @@ const AccountManageModal: React.FC<Props> = ({
         actorUserIdConfirm: securityGate.actorUserIdConfirm,
         targetUserIdConfirm: securityGate.targetUserIdConfirm,
       });
+      if (!stillCurrent()) return;
       const payload = (response.data as any)?.data ?? response.data;
       setTempCredential({ email: payload.email, temporaryPassword: payload.temporaryPassword });
       setShowPassword(false);
       toast.success('Temporary password reissued');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to reissue temporary password');
+      if (stillCurrent()) toast.error(err?.response?.data?.message || 'Failed to reissue temporary password');
     } finally {
       setLoading(false);
     }
@@ -1055,19 +1074,20 @@ const AccountManageModal: React.FC<Props> = ({
           )}
 
           {/* Temporary password reissue (admins) */}
-          {canUpdateSensitiveUserAccess && isAdminTarget && !isDeleted && (
+          {canReissuePassword && (
             <div className="neu-recessed-card px-4 py-4">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Temporary Password Reissue</h3>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 Current passwords are never viewable. Reissue a temporary password after SuperAdmin verification.
               </p>
+              <AdminReissueIdentityReference authorized={canReissuePassword} actorId={currentAdminId} targetId={targetUserId} />
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <input type="email" value={securityGate.actorEmail} onChange={(e) => setSecurityGate((p) => ({ ...p, actorEmail: e.target.value }))} placeholder="Confirm your SuperAdmin email" className="rounded-lg border border-gray-200/80 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-black/20" />
                 <input type="text" value={securityGate.actorUserIdConfirm} onChange={(e) => setSecurityGate((p) => ({ ...p, actorUserIdConfirm: e.target.value }))} placeholder="Confirm your SuperAdmin user ID" className="rounded-lg border border-gray-200/80 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-black/20" />
               </div>
               <input type="text" value={securityGate.targetUserIdConfirm} onChange={(e) => setSecurityGate((p) => ({ ...p, targetUserIdConfirm: e.target.value }))} placeholder="Confirm target admin user ID" className="mt-2 w-full rounded-lg border border-gray-200/80 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-black/20" />
               <div className="mt-3 flex items-center gap-2">
-                <button onClick={() => void handleReissueTemporaryPassword()} disabled={loading} className="rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-60">
+                <button onClick={() => void handleReissueTemporaryPassword()} disabled={loading || !readyReissueIds} className="rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-60">
                   Reissue Temporary Password
                 </button>
               </div>

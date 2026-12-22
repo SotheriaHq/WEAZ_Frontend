@@ -132,6 +132,9 @@ jobs:
       - name: Store setup niche persistence, social validation, scroll and payout presentation
         run: npx vitest run src/pages/store/StoreEssentials.test.tsx src/components/store/wizard/StoreSocialStep.test.tsx src/hooks/useSetupStepScrollReset.test.tsx src/__tests__/storeSetup.test.ts src/__tests__/storePaymentDestination.test.tsx
 
+      - name: Admin temporary-password confirmation reference
+        run: npx vitest run src/components/admin/AdminReissueIdentityReference.test.tsx
+
       - name: Admin content review modes
         run: npx vitest run src/pages/admin/AdminContentReviewPage.test.tsx
 
