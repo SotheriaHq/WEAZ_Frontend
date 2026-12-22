@@ -1,7 +1,7 @@
 import { getFriendlyErrorMessage } from '@/utils/errorMessage';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -9,7 +9,7 @@ import {
   adminOrderQueueApi,
   customOrderQueueApi,
 } from '@/api/CustomOrderQueueApi';
-import { QueueBrandCounts } from './CustomOrderQueue';
+import { QueueBrandCountsPresentation } from './CustomOrderQueue';
 import { useQueueConfirm } from '@/components/custom-orders/useQueueConfirm';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { isBrandOwner } from '@/lib/brandAccess';
@@ -207,10 +207,13 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
   );
 }
 export function AdminBrandQueueControls({ brandId }: { brandId: string }) {
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ['admin-custom-order-queue-brand', brandId],
     queryFn: () => adminOrderQueueApi.brand(brandId),
+    refetchOnMount: 'always',
   });
+  const summary = query.isFetching && !query.isFetchedAfterMount ? undefined : query.data;
   const { hasPermission } = useAdminPermissions();
   const { confirm, ConfirmDialog } = useQueueConfirm();
   const [reason, setReason] = useState('');
@@ -231,7 +234,7 @@ export function AdminBrandQueueControls({ brandId }: { brandId: string }) {
           ? clear
             ? 'Remove brand capacity override?'
             : 'Apply brand capacity override?'
-          : query.data?.intakeBlocked
+          : summary?.intakeBlocked
             ? 'Resume new custom orders?'
             : 'Pause new custom orders?',
         message: override
@@ -255,10 +258,13 @@ export function AdminBrandQueueControls({ brandId }: { brandId: string }) {
       else
         await adminOrderQueueApi.intake(
           brandId,
-          !query.data?.intakeBlocked,
+          !summary?.intakeBlocked,
           reason.trim(),
         );
-      await query.refetch();
+      await Promise.all([
+        query.refetch(),
+        queryClient.invalidateQueries({ queryKey: ['custom-order-queue-brand', brandId] }),
+      ]);
       toast.success('Brand queue policy updated.');
     } catch (error: unknown) {
       toast.error(
@@ -306,7 +312,12 @@ export function AdminBrandQueueControls({ brandId }: { brandId: string }) {
   return (
     <section className="queue-section">
       {ConfirmDialog}
-      <QueueBrandCounts brandId={brandId} />
+      {summary ? <QueueBrandCountsPresentation summary={summary} /> : query.isFetching || query.isPending ? (
+        <p role="status" className="text-sm">Loading current queue capacity…</p>
+      ) : null}
+      {summary && !summary.intakeAllowed && !summary.intakeBlocked ? (
+        <p className="text-sm">There is no manual intake pause to resume. A manual pause is separate from an account or verification restriction.</p>
+      ) : null}
       {query.data?.massCancelAttentionAt ? (
         <p
           role="alert"
@@ -348,15 +359,18 @@ export function AdminBrandQueueControls({ brandId }: { brandId: string }) {
           className="queue-button"
           disabled={
             busy ||
-            !query.data ||
+            !summary ||
+            query.isFetching ||
             reason.trim().length < 3 ||
             !hasPermission('brands.suspend')
           }
           onClick={() => void change(false)}
         >
-          {query.data?.intakeBlocked
+          {summary?.intakeBlocked
             ? 'Resume custom-order intake'
-            : 'Pause custom-order intake'}
+            : summary?.intakeAllowed === false
+              ? 'Set manual intake pause'
+              : 'Pause custom-order intake'}
         </button>
       </div>
       <div className="grid grid-cols-2 gap-3">
