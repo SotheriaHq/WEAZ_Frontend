@@ -46,6 +46,7 @@ interface ProfileHeaderProps {
   patchLoading?: boolean;
   onTogglePatch?: () => void;
   showBanner?: boolean;
+  compactMobile?: boolean;
   canEdit?: boolean;
   onEditProfile?: () => void;
   onShareProfile?: () => void;
@@ -71,6 +72,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
   patchLoading = false,
   onTogglePatch,
   showBanner = true,
+  compactMobile = false,
   canEdit = false,
   onEditProfile,
   onShareProfile,
@@ -107,13 +109,13 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               fileId={profile.bannerImageFileId}
               alt={`${profile.firstName} ${profile.lastName} banner`}
               fit="cover"
-              containerClassName="w-full h-64 rounded-3xl overflow-hidden"
+              containerClassName={`w-full ${compactMobile ? 'h-40 sm:h-64' : 'h-64'} rounded-3xl overflow-hidden`}
               rounded="none"
-              maxHeightClassName="max-h-64"
+              maxHeightClassName={compactMobile ? 'max-h-40 sm:max-h-64' : 'max-h-64'}
               keepPreviousOnReload
             />
           ) : (
-            <div className="flex h-64 items-center justify-center overflow-hidden rounded-3xl bg-slate-900 px-6 text-center">
+            <div className={`flex ${compactMobile ? 'h-40 sm:h-64' : 'h-64'} items-center justify-center overflow-hidden rounded-3xl bg-slate-900 px-6 text-center`}>
               <div>
                 <div className="text-sm font-semibold tracking-wide text-white/80 sm:text-base">
                   {bannerLabel}
@@ -127,6 +129,9 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
             </div>
           )}
 
+          {hasBannerImage && profile.isOwner ? (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 rounded-b-3xl bg-gradient-to-t from-black/80 via-black/50 to-transparent" />
+          ) : null}
           {showBannerLoader && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm">
               <MuseLoader size={72} />
@@ -278,16 +283,16 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               </span>
             ) : null}
             {tags.length > 0 ? (
-              <div className="mt-2 grid w-fit max-w-full grid-cols-[repeat(3,minmax(0,auto))] justify-items-start gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide">
+              <div className={profile.isOwner ? "mt-2 flex w-fit max-w-full min-w-0 flex-wrap gap-1" : "mt-2 grid w-fit max-w-full grid-cols-[repeat(3,minmax(0,auto))] justify-items-start gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide"}>
                 {tags.map((tag) => {
                   const color = getTagColor(tag);
                   return (
                     <Tag
                       key={tag}
-                      label={<FitText text={`#${tag}`} maxPx={11} minPx={7} className="font-bold" />}
+                      label={profile.isOwner ? <span className="min-w-0 break-all whitespace-normal text-[10px] font-bold">#{tag}</span> : <FitText text={`#${tag}`} maxPx={11} minPx={7} className="font-bold" />}
                       color={color}
                       size="xs"
-                      className="max-w-full min-w-0"
+                      className={profile.isOwner ? "max-w-full min-w-0 !whitespace-normal" : "max-w-full min-w-0"}
                     />
                   );
                 })}
@@ -297,7 +302,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
           </div>
 
           {/* FIX #4: Reduced bottom margin from mb-16 to mb-6 */}
-          <div className={`flex flex-shrink-0 gap-2 self-end sm:self-end ${showBanner ? 'mb-6' : 'mb-0'}`}>
+          <div className={`flex flex-shrink-0 gap-2 self-end sm:self-end ${showBanner ? (compactMobile ? 'mb-2 sm:mb-6' : 'mb-6') : 'mb-0'}`}>
             {!showBanner && profile.profileVisibility === 'LOCKED' ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-red-500 px-2 py-1 text-xs font-bold text-white">
                 <span aria-hidden="true">🔒</span>
