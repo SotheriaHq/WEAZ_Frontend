@@ -13,6 +13,7 @@ import DesignApi from '@/api/DesignApi';
 import type { MarketItem } from '@/types/market';
 import DesignCard from '@/components/designs/DesignCard';
 import DesignSkeleton from '@/components/designs/DesignSkeleton';
+import DesktopRunwayFeed from '@/components/runway/DesktopRunwayFeed';
 import DesignViewModal from '@/components/designs/DesignViewModal';
 import { RunwayReelsFeed } from '@/components/runway/RunwayReelsFeed';
 import {
@@ -286,6 +287,7 @@ const Runway: React.FC<RunwayProps> = () => {
   const [error, setError] = useState<string | null>(null);
   useMarketSignals('Runway');
   const isMobileReels = useSelector(selectIsMobile);
+  const desktopGallery = searchParams.get('runwayView') === 'gallery';
   const {
     isPatchCapable,
     getPatched,
@@ -557,7 +559,7 @@ const Runway: React.FC<RunwayProps> = () => {
   }, [filteredItems, reelsExtraItems]);
 
   const handleReelsLoadMore = useCallback(async () => {
-    if (!isMobileReels || !reelsHasMore || !reelsNextCursor || reelsFetchInFlightRef.current) {
+    if ((!isMobileReels && desktopGallery) || !reelsHasMore || !reelsNextCursor || reelsFetchInFlightRef.current) {
       return;
     }
     reelsFetchInFlightRef.current = true;
@@ -593,6 +595,7 @@ const Runway: React.FC<RunwayProps> = () => {
     activeFeedTag,
     selectedCategory,
     isMobileReels,
+    desktopGallery,
     reelsExtraItems.length,
     reelsHasMore,
     reelsNextCursor,
@@ -1007,13 +1010,23 @@ const Runway: React.FC<RunwayProps> = () => {
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 px-4">
       <div className="sticky top-16 z-20 mb-1 overflow-x-auto no-scrollbar px-2 py-1">
-        {categoryChips}
+        <div className="flex items-center justify-between gap-3">
+          {categoryChips}
+          <button type="button" aria-pressed={desktopGallery} className="shrink-0 rounded-lg border px-3 py-1.5 text-sm" onClick={() => {
+            const next = new URLSearchParams(searchParams);
+            if (desktopGallery) next.delete('runwayView');
+            else next.set('runwayView', 'gallery');
+            setSearchParams(next);
+          }}>Gallery View</button>
+        </div>
       </div>
 
       {/* Content — never dim or spinner-overlay already-painted cached data. */}
       <div className="relative min-h-[240px]">
       <div>
-      {isLoading && !feedData ? (
+      {!desktopGallery && !error && runwayReelsItems.length > 0 ? (
+        <DesktopRunwayFeed key={`${selectedCategory}:${activeFeedTag ?? ""}`} items={runwayReelsItems} hasMore={reelsHasMore} loadingMore={reelsFetchingMore} onLoadMore={handleReelsLoadMore} onCommentCountChange={handleCommentCountChange} />
+      ) : isLoading && !feedData ? (
         <Masonry
           breakpointCols={MASONRY_BREAKPOINT_COLS}
           className="flex -ml-6 w-auto"
