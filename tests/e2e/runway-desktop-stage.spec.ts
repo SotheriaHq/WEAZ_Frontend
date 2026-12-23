@@ -6,7 +6,7 @@ const titles = ['Adire Coat','Buba Set','Kaftan'];
 const tags = ['adire','lace','linen'];
 const shapes = [{width:560,height:800},{width:780,height:480},{width:560,height:560}];
 const image = (index:number) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${shapes[index].width}" height="${shapes[index].height}" viewBox="0 0 560 800" preserveAspectRatio="none"><rect width="560" height="800" fill="${covers[index]}"/><path d="M90 190 L220 120 L280 205 L340 120 L470 190 L410 570 L150 570 Z" fill="#efe4d6"/><text x="280" y="720" text-anchor="middle" font-size="32" fill="#ffffff">${titles[index]}</text></svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${shapes[index].width}" height="${shapes[index].height}" viewBox="0 0 560 800" preserveAspectRatio="none"><defs><linearGradient id="wall" x2="1" y2="1"><stop stop-color="#eee5d8"/><stop offset="1" stop-color="#b9a999"/></linearGradient><linearGradient id="fabric" x2="1" y2="0.7"><stop stop-color="#201f28"/><stop offset=".48" stop-color="${covers[index]}"/><stop offset=".66" stop-color="${covers[index]}"/><stop offset="1" stop-color="#322529"/></linearGradient><pattern id="motif" width="22" height="26" patternUnits="userSpaceOnUse"><path d="M2 13L11 3L20 13L11 23Z" fill="none" stroke="#eddaab" stroke-opacity=".36"/></pattern><path id="coat" d="M199 206 Q227 177 255 171 L280 195 L305 171 Q342 181 365 205 L442 357 L398 380 L356 308 L394 644 Q281 684 166 645 L205 311 L161 387 L118 358Z"/></defs><rect width="560" height="800" fill="url(#wall)"/><path d="M0 682H560V800H0Z" fill="#ad9b89"/><ellipse cx="280" cy="704" rx="160" ry="23" fill="#46382d" opacity=".23"/><ellipse cx="280" cy="134" rx="25" ry="45" fill="#a89076"/><path d="M269 160H291L306 199H253Z" fill="#bba38b"/><use href="#coat" fill="url(#fabric)"/><use href="#coat" fill="url(#motif)"/><path d="M255 174L282 225L307 174M282 224V653M216 325L198 583M344 321L359 583" stroke="#e7c88a" opacity=".8" stroke-width="3" fill="none"/><path d="M161 384L180 352M398 380L378 350M176 630Q275 665 382 630" stroke="#f0dec2" opacity=".6" stroke-width="6" fill="none"/><text x="280" y="720" text-anchor="middle" font-size="32" fill="#ffffff">${titles[index]}</text></svg>`
 );
 const raw = titles.map((title,index) => ({
   id:'media-'+(index+1), collectionId:'col-'+(index+1), designId:'col-'+(index+1), legacyCollectionId:'col-'+(index+1),
@@ -55,9 +55,10 @@ async function installMocks(page:Page) {
     if(path.endsWith('/comments-unified')){
       const cursor=url.searchParams.get('cursor');
       const comments=(start:number,count:number)=>Array.from({length:count},(_,i)=>({
-        id:`comment-${start+i}`, content:`Fixture comment ${start+i}`,
+        id:`comment-${start+i}`, targetType:'COLLECTION', targetId:'col-1', userId:'fixture-author', depth:0,
+        contentSanitized:`Fixture comment ${start+i}`,
         createdAt:new Date(Date.UTC(2026,0,1,0,59-start-i)).toISOString(),
-        author:{id:'fixture-author',username:'fixture'},threadCount:0,replyCount:0
+        user:{id:'fixture-author',username:'fixture'},updatedAt:'2026-01-01T00:00:00Z',threadCount:0,replyCount:0
       }));
       return ok(cursor ? {items:comments(20,4),hasNextPage:false,endCursor:null} :
         {items:comments(0,20),hasNextPage:true,endCursor:'fixture-next'});
@@ -91,7 +92,7 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     const stageBefore=await stage.boundingBox();
     expect(before).not.toBeNull();
     expect(stageBefore).not.toBeNull();
-    expect(before!.x - (stageBefore!.x + stageBefore!.width)).toBeLessThanOrEqual(18);
+    expect(before!.x + before!.width).toBeLessThan((stageBefore?.x ?? 0) + 2);
     const post=await meta.getByRole('button',{name:'Post comment'}).boundingBox();
     expect(post).not.toBeNull();
     expect(post!.x + post!.width).toBeLessThanOrEqual(before!.x + before!.width - 2);
@@ -145,6 +146,7 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await page.getByRole('button',{name:'Show details'}).click();
     await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
     expect((await meta.boundingBox())!.x).toBeLessThan((await stage.boundingBox())!.x);
+    expect((await meta.boundingBox())!.x).toBeCloseTo(before!.x,0);
     await page.screenshot({path:info.outputPath(`discovery-collapsed-${viewport.width}.png`),animations:'disabled'});
     await page.getByRole('button',{name:'Show discovery'}).click();
     await page.getByRole('button',{name:'Gallery view'}).click();
