@@ -462,76 +462,38 @@ const SignUpPage = () => {
             {/* Sign Up Card - Brighter glass panel */}
             <div className="auth-glass-panel rounded-2xl p-5 sm:p-8 w-full">
               <div className="text-center mb-5">
-                <h1 className="auth-heading text-4xl font-extrabold tracking-tight mb-3" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>Create Account</h1>
-                <p className="auth-subtext text-base font-medium">Start your fashion journey with {PRODUCT_NAME}.</p>
+                <h1 className="auth-heading text-3xl font-extrabold tracking-tight mb-1" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>Create an account</h1>
+                <p className="auth-subtext text-sm">Join {PRODUCT_NAME}.</p>
               </div>
 
               <form onSubmit={handleSubmit(onSubmit)} className="grid gap-2">
                 {/* User Type Selection */}
                 <div role="group" aria-labelledby="signup-role-label" aria-describedby="signup-role-feedback" className="grid gap-2">
-                  <p id="signup-role-label" className="text-sm font-bold auth-label uppercase tracking-widest ml-1">
-                    I am a...
+                  <p id="signup-role-label" className="auth-label text-sm font-semibold">
+                    Choose your account type
                   </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      aria-pressed={watchUserType === 'REGULAR'}
-                      onClick={() => setValue('userType', 'REGULAR', { shouldValidate: true })}
-                      className={`auth-selection-card p-4 rounded-xl text-left transition-all relative group ${
-                        watchUserType === 'REGULAR' ? 'active' : ''
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-lg bg-[rgba(var(--brand-primary-strong-rgb),0.18)] flex items-center justify-center mb-3 selection-icon">
-                        <ShoppingBag className="w-5 h-5" />
-                      </div>
-                      <span className="auth-heading font-bold text-base block mb-1">Fashion Lover</span>
-                      <p className="auth-brand-text text-sm font-medium mb-3">Discover & collect</p>
-                      
-                      {/* Feature List */}
-                      <ul className="space-y-2">
-                        {['Exclusive drops', 'Connect with designers', 'Create wishlists'].map((feat, i) => (
-                           <li key={i} className="auth-subtext flex items-center gap-2 text-xs font-medium">
-                             <span className="feature-list-check"><Check className="w-2.5 h-2.5" /></span>
-                             {feat}
-                           </li>
-                        ))}
-                      </ul>
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-pressed={watchUserType === 'BRAND'}
-                      onClick={() => setValue('userType', 'BRAND', { shouldValidate: true })}
-                      className={`auth-selection-card p-4 rounded-xl text-left transition-all relative group ${
-                        watchUserType === 'BRAND' ? 'active' : ''
-                      }`}
-                    >
-                      {/* Badge */}
-                      <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                         {watchUserType === 'BRAND' && <div className="popular-badge">Popular Choice</div>}
-                      </div>
-
-                      <div className="w-10 h-10 rounded-lg bg-[rgba(var(--brand-primary-strong-rgb),0.18)] flex items-center justify-center mb-3 selection-icon relative">
-                        <Scissors className="w-5 h-5" />
-                        {watchUserType === 'BRAND' && (
-                          <Sparkles className="absolute -top-2 -right-2 w-4 h-4 text-[var(--brand-gold)] animate-pulse" />
-                        )}
-                      </div>
-                      <span className="auth-heading font-bold text-base block mb-1">Fashion Brand</span>
-                      <p className="auth-brand-text text-sm font-medium mb-3">Sell & showcase</p>
-
-                      {/* Feature List */}
-                      <ul className="space-y-2">
-                        {['Your own store', 'Analytics dashboard', 'Direct community'].map((feat, i) => (
-                           <li key={i} className="auth-subtext flex items-center gap-2 text-xs font-medium">
-                             <span className="feature-list-check"><Check className="w-2.5 h-2.5" /></span>
-                             {feat}
-                           </li>
-                        ))}
-                      </ul>
-                    </button>
+                  <div className="grid min-w-0 grid-cols-2 gap-2">
+                    {([
+                      { type: 'REGULAR', title: 'Fashion Lover', Icon: ShoppingBag },
+                      { type: 'BRAND', title: 'Fashion Brand', Icon: Scissors },
+                    ] as const).map(({ type, title, Icon }) => {
+                      const selected = watchUserType === type;
+                      return (
+                        <button
+                          key={type}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setValue('userType', type, { shouldValidate: true })}
+                          className={`auth-selection-card grid min-h-12 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 rounded-xl px-2 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 sm:gap-2 sm:px-3 ${selected ? 'active' : ''}`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="auth-heading min-w-0 text-xs font-semibold leading-snug [overflow-wrap:anywhere] sm:text-sm">{title}</span>
+                          <Check aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${selected ? 'opacity-100' : 'opacity-0'}`} />
+                        </button>
+                      );
+                    })}
                   </div>
-                  
+
                   {/* Progress Teaser */}
                   {watchUserType === 'BRAND' && (
                     <div className="animate-fade-in-up mt-2 p-3 rounded-lg bg-[rgba(var(--brand-gold-rgb),0.1)] border border-[rgba(var(--brand-gold-rgb),0.2)] flex items-center gap-3">
