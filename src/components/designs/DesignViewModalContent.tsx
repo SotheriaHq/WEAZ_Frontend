@@ -1414,6 +1414,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   background so the text reads as part of the content. */}
               <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "min-h-0 flex-1 overflow-hidden px-2 py-2" : "hidden") : "min-h-0 flex-1 overflow-hidden px-3.5 py-3 md:px-4"}>
                 <DesignCommentsPanel
+                  boundedDesktopPaging={isEmbedded}
                   mediaId={activeMediaId ?? item.id}
                   collectionId={item.collectionId}
                   contentOwnerId={item.brandId}
