@@ -40,12 +40,5 @@ export const humanizeCustomOrderToken = (value: string | null | undefined) => {
   );
 };
 
-export const formatMeasurementValue = (value: number | string | null | undefined, unit = 'cm') => {
-  if (value === null || value === undefined || value === '') {
-    return `- ${unit}`;
-  }
-
-  const numericValue = Number(value);
-  const displayValue = Number.isFinite(numericValue) ? numericValue : value;
-  return `${displayValue} ${unit}`;
-};
+export const formatMeasurementSnapshotValue = (value: number | string | null | undefined) =>
+  value === null || value === undefined || value === '' ? '—' : String(value);

@@ -23,7 +23,7 @@ import {
   getRelativeDeadlineText,
 } from '@/components/custom-orders/CustomOrderUi';
 import {
-  formatMeasurementValue,
+  formatMeasurementSnapshotValue,
   humanizeCustomOrderToken,
 } from '@/components/custom-orders/customOrderFormatting';
 import { ExtensionHistoryList } from '@/components/custom-orders/ExtensionDecisionPanel';
@@ -368,7 +368,7 @@ const AdminCustomOrderDetailPage: React.FC = () => {
       .filter(([, value]) => value !== null && value !== undefined)
       .map(([key, value]) => ({
         label: formatMeasurementLabel(key),
-        value: formatMeasurementValue(value as number | string),
+        value: formatMeasurementSnapshotValue(value as number | string),
       }));
   }, [selected?.measurementSnapshot]);
 
@@ -780,6 +780,7 @@ const AdminCustomOrderDetailPage: React.FC = () => {
               </div>
             ) : (
               <>
+                <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">Units were not recorded for this order.</p>
                 <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {measurementRows.map((row) => (
                     <div
