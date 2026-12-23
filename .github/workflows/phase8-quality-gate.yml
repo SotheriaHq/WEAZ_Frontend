@@ -168,6 +168,9 @@ jobs:
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
 
+      - name: Custom order measurement snapshot
+        run: npx vitest run src/components/custom-orders/customOrderFormatting.test.ts
+
       - name: Studio Standard order details states
         run: npx vitest run src/components/dashboard/OrderDetailsModal.test.tsx
 

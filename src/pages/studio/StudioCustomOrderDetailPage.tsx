@@ -29,7 +29,7 @@ import {
 import {
   formatCustomOrderCode,
   formatMeasurementLabel,
-  formatMeasurementValue,
+  formatMeasurementSnapshotValue,
   humanizeCustomOrderToken,
 } from '@/components/custom-orders/customOrderFormatting';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
@@ -1018,6 +1018,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 <div className="text-lg font-semibold text-slate-900 dark:text-white">Measurement snapshot</div>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   Approved buyer measurements captured for this order.
+                  {measurementEntries.length > 0 ? ' Units were not recorded for this order.' : ''}
                 </p>
               </div>
               <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
@@ -1039,7 +1040,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                       {formatMeasurementLabel(key.replace(/([a-z0-9])([A-Z])/g, '$1_$2'))}
                     </div>
                     <div className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
-                      {formatMeasurementValue(value)}
+                      {formatMeasurementSnapshotValue(value)}
                     </div>
                   </div>
                 ))

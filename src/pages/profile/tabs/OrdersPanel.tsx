@@ -46,7 +46,7 @@ import UniversalSelect from '@/components/forms/UniversalSelect';
 import {
   formatCustomOrderCode,
   formatMeasurementLabel,
-  formatMeasurementValue,
+  formatMeasurementSnapshotValue,
   humanizeCustomOrderToken,
 } from '@/components/custom-orders/customOrderFormatting';
 import { messagingApi, type ThreadSummaryResponse } from '@/api/MessagingApi';
@@ -1114,7 +1114,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
 
   const measurementRows = Object.entries(order.measurementSnapshot ?? {}).map(([key, value]) => ({
     label: formatMeasurementLabel(key),
-    value: formatMeasurementValue(value),
+    value: formatMeasurementSnapshotValue(value),
   }));
 
   const receiptReference = order.payment?.reference || order.paymentReference;
@@ -1405,7 +1405,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
         </details>
         <details className="min-w-0 border-t border-theme">
           <summary className="cursor-pointer py-3 text-sm font-semibold text-theme-primary">Measurements <span className="ml-1 font-bold text-primary">{measurementRows.length}</span></summary>
-          {measurementRows.length > 0 ? <OrderDetailRows rows={measurementRows} /> : <p className="pb-3 text-sm text-theme-secondary">No measurements recorded.</p>}
+          {measurementRows.length > 0 ? <><p className="mb-2 text-sm text-theme-secondary">Units were not recorded for this order.</p><OrderDetailRows rows={measurementRows} /></> : <p className="pb-3 text-sm text-theme-secondary">No measurements recorded.</p>}
         </details>
         <details className="min-w-0 border-t border-theme">
           <summary className="cursor-pointer py-3 text-sm font-semibold text-theme-primary">Order activity</summary>

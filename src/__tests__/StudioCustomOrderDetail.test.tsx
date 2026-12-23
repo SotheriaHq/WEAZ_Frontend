@@ -48,7 +48,9 @@ describe('Studio custom order detail', () => {
     expect(screen.getByText('🔒 Updates are locked')).toBeVisible();
     fireEvent.click(workspace.getByRole('button', { name: 'Measurements' }));
     expect(screen.getByText('Shoulder Width', { exact: true })).toBeVisible();
-    expect(screen.getByText('42 cm')).toBeVisible();
+    expect(screen.getByText('42')).toBeVisible();
+    expect(screen.queryByText('42 cm')).not.toBeInTheDocument();
+    expect(screen.getByText(/Units were not recorded for this order/)).toBeInTheDocument();
     fireEvent.click(workspace.getByRole('button', { name: 'Timeline' }));
     expect(screen.getByText('No production updates yet.')).toBeVisible();
     fireEvent.click(workspace.getByRole('button', { name: /Notices/ }));
