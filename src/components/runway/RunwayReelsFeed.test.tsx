@@ -62,7 +62,9 @@ describe('public Runway mobile-web reels', () => {
     expect(openDesign).toHaveBeenCalledWith(item);
     expect(screen.queryByText('#adire')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /clip/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Bag It' })).toBeInTheDocument();
+    const bag = screen.getByRole('button', { name: 'Bag It' });
+    expect(bag.querySelector('.runway-reel-bag')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Comments' })).toHaveTextContent('3 Comments');
     expect(screen.getByRole('button', { name: 'Thread' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open ARu Atelier profile' }));
