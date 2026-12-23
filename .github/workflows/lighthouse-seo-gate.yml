@@ -65,6 +65,17 @@ jobs:
           path: test-results/mobile-studio-custom-order
           if-no-files-found: ignore
 
+      - name: Studio Customers phone browser fixture
+        run: npx playwright test --config=playwright.studio-customers.config.ts
+
+      - name: Preserve Studio Customers screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-customers-browser
+          path: test-results/studio-customers
+          if-no-files-found: ignore
+
       - name: Run Lighthouse CI
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.cjs
 
