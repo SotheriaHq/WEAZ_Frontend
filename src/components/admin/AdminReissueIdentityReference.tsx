@@ -1,15 +1,14 @@
 import { toast } from 'sonner';
-
-export function isProfileUid(value: unknown): value is string {
-  return typeof value === 'string' &&
-    /^WIE[A-Z][0-9]{10}Z$/.test(value);
-}
+import { canonicalProfileUid } from '@/utils/userUid';
+export { isProfileUid } from '@/utils/userUid';
 
 export function AdminReissueIdentityReference({ authorized, actorUid, targetUid }: {
   authorized: boolean; actorUid: string | null; targetUid: string | null;
 }) {
   if (!authorized) return null;
-  if (!isProfileUid(actorUid) || !isProfileUid(targetUid) || actorUid === targetUid)
+  const canonicalActor = canonicalProfileUid(actorUid);
+  const canonicalTarget = canonicalProfileUid(targetUid);
+  if (!canonicalActor || !canonicalTarget || canonicalActor === canonicalTarget)
     return <p role="status" className="mt-2 text-xs">The two profile UIDs could not be verified. Reopen the account before proceeding.</p>;
 
   async function copy(value: string) {
@@ -25,8 +24,8 @@ export function AdminReissueIdentityReference({ authorized, actorUid, targetUid 
     <p className="text-xs text-gray-600 dark:text-gray-300">Use your profile UID and this Admin’s profile UID. Copy and paste each into its matching confirmation field.</p>
     <dl className="space-y-2">
       {[
-        { label: 'Your SuperAdmin profile UID', id: actorUid },
-        { label: 'Target Admin profile UID', id: targetUid },
+        { label: 'Your SuperAdmin profile UID', id: canonicalActor },
+        { label: 'Target Admin profile UID', id: canonicalTarget },
       ].map(({ label, id }) => <div key={label} className="flex flex-wrap items-center gap-2">
         <dt className="text-xs font-semibold">{label}</dt>
         <dd><code className="select-all break-all text-xs">{id}</code></dd>
