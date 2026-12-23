@@ -273,6 +273,16 @@ function extract<T>(res: any): T {
   return res?.data?.data ?? res?.data ?? res;
 }
 
+export type PaymentBreakdown = {
+  scope: 'PAYMENT';
+  currency: string;
+  transactionNetMinor: number;
+  processingFeeMinor: number | null;
+  totalDebitedMinor: number | null;
+  differenceMinor: number | null;
+  evidence: 'VERIFIED' | 'REVIEW' | 'UNAVAILABLE';
+};
+
 export interface BuyerPaymentHistoryItem {
   reference: string;
   gateway: string;
@@ -282,6 +292,7 @@ export interface BuyerPaymentHistoryItem {
   amount: number;
   processingFee?: number;
   totalCharged?: number;
+  paymentBreakdown?: PaymentBreakdown | null;
   currency: string;
   createdAt: string;
   updatedAt: string;

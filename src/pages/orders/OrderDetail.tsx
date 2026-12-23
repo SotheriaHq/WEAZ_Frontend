@@ -2,6 +2,8 @@ import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { confirmMyOrderDelivery, getMyOrder, resolveOrderAccess, type Order } from '@/api/StoreApi';
@@ -111,7 +113,8 @@ const OrderDetail: React.FC = () => {
   const navigate = useNavigate();
   const smartBack = useSmartBack('/orders');
   const { flags, isLoading: reviewFlagsLoading } = useReviewRuntimeFlags();
-  const orderQueryKey = ['orders', 'detail', orderId] as const;
+  const buyerId = useSelector((state: RootState) => state.user.profile?.id);
+  const orderQueryKey = ['orders', 'detail', orderId, buyerId] as const;
   const {
     data: order = null,
     loading,
@@ -127,7 +130,8 @@ const OrderDetail: React.FC = () => {
       }
       return (await getMyOrder(orderId)) as Order;
     },
-    enabled: Boolean(orderId),
+    enabled: Boolean(orderId && buyerId),
+    retainPreviousData: false,
   });
   const [activeReviewItem, setActiveReviewItem] = useState<any | null>(null);
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);

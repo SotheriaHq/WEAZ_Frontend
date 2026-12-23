@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { brandSubscriptionApi } from '@/api/BrandSubscriptionApi';
+import { SubscriptionPaymentBreakdown } from './SubscriptionPaymentBreakdown';
 import { queueTierName } from './CustomOrderQueue';
 import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
 
-export function SubscriptionHistory({ brandId }: { brandId: string }) {
+export function SubscriptionHistory({ brandId, ownerId }: { brandId: string; ownerId?: string }) {
   const [kind, setKind] = useState<'BILLING' | 'SUBSCRIPTIONS'>('BILLING');
   const [cursors, setCursors] = useState<Array<string | undefined>>([
     undefined,
@@ -16,8 +17,10 @@ export function SubscriptionHistory({ brandId }: { brandId: string }) {
       'history',
       kind,
       cursors.at(-1),
+      ownerId,
     ],
     queryFn: () => brandSubscriptionApi.history(brandId, kind, cursors.at(-1)),
+    enabled: Boolean(ownerId && brandId),
   });
   const date = (value?: string | null) =>
     value
@@ -86,6 +89,7 @@ export function SubscriptionHistory({ brandId }: { brandId: string }) {
                 Receipt reference: {item.reference}
               </p>
             ) : null}
+            {kind === 'BILLING' && (item.paymentBreakdown || String(item.status) === 'PAID') ? <SubscriptionPaymentBreakdown recorded={item.paymentBreakdown} /> : null}
             {item.cancelAtPeriodEnd ? (
               <p className="text-sm">
                 Renewal cancelled {date(item.cancelRequestedAt)}. No refund of

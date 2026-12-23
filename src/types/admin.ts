@@ -1,3 +1,4 @@
+import type { PaymentBreakdown } from '@/api/PaymentApi';
 import type { PayoutSourceBreakdown } from './payouts';
 
 export type AdminPermissionCode =
@@ -1413,6 +1414,7 @@ export interface AdminReconciliationItem {
 
 export interface AdminFinancialDocument {
   id: string;
+  paymentBreakdown?: PaymentBreakdown | null;
   type:
     | 'BUYER_RECEIPT'
     | 'BRAND_SETTLEMENT_STATEMENT'
@@ -1485,6 +1487,7 @@ export interface AdminFinancePaymentAttempt {
   amount: number;
   processingFee?: number;
   totalCharged?: number;
+  paymentBreakdown?: PaymentBreakdown | null;
   currency: string;
   settlementAmount: number;
   settlementCurrency: string;
@@ -1521,6 +1524,7 @@ export interface AdminFinancePaymentDetail {
   amount: number;
   processingFee?: number;
   totalCharged?: number;
+  paymentBreakdown?: PaymentBreakdown | null;
   currency: string;
   settlementAmount: number;
   settlementCurrency: string;
