@@ -91,6 +91,42 @@ describe('FinancePage', () => {
     expect(screen.getByText('COMPLETED')).toBeInTheDocument();
   });
 
+  it('explains waiting funds and refunds inside the balance card only when requested', async () => {
+    renderPage();
+    const card = screen.getByRole('region', { name: 'Balance summary' });
+    const info = within(card).getByRole('button', { name: 'About available balance' });
+    expect(info).toHaveAttribute('aria-expanded', 'false');
+    expect(within(card).getByText(/cannot be withdrawn until the order is Active/)).not.toBeVisible();
+    fireEvent.click(info);
+    expect(info).toHaveAttribute('aria-expanded', 'true');
+    expect(within(card).getByText(/cannot be withdrawn until the order is Active/)).toBeVisible();
+    expect(within(card).getByText('A refund that is processing has not reached the shopper yet.')).toBeVisible();
+    fireEvent.click(info);
+    expect(within(card).getByText(/cannot be withdrawn until the order is Active/)).not.toBeVisible();
+    expect(api.requestPayout).not.toHaveBeenCalled();
+  });
+
+  it('keeps full held-order titles, a formatted reference and the existing detail action', async () => {
+    const title = 'The hand-embroidered evening gown with a full-length detachable cape and bespoke draping';
+    api.getHeldFunds.mockResolvedValue({ items: [{
+      id: 'hold-fixture', title, holdType: 'OTHER', referenceId: 'ref12345-67', counterparty: 'Synthetic buyer',
+      currency: 'NGN', grossAmount: 10000, releasedNetAmount: 0, heldNetAmount: 9500, status: 'FROZEN', frozenReason: 'Pending manual review',
+    }] });
+    renderPage();
+    const heldFunds = await screen.findByRole('region', { name: 'Held Funds' });
+    const info = within(heldFunds).getByRole('button', { name: 'About held funds' });
+    expect(within(heldFunds).getByText(/Escrowed funds that are still waiting/)).not.toBeVisible();
+    fireEvent.click(info);
+    expect(within(heldFunds).getByText(/Escrowed funds that are still waiting/)).toBeVisible();
+    const row = await within(heldFunds).findByRole('button', { name: `View held funds: ${title}` });
+    expect(within(row).getByText(title)).toBeVisible();
+    expect(within(row).getByText(/#REF12345/)).toBeVisible();
+    expect(within(row).getByText('₦9,500.00')).toBeVisible();
+    fireEvent.click(row);
+    expect(await screen.findByText('Order finance breakdown')).toBeInTheDocument();
+    expect(api.requestPayout).not.toHaveBeenCalled();
+  });
+
   it('asks for confirmation before paying out the full available balance', async () => {
     api.requestPayout.mockResolvedValue({ emailHint: 'b***@example.com' });
     renderPage();

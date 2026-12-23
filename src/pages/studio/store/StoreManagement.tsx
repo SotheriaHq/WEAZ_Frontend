@@ -48,7 +48,8 @@ export default function StoreManagement() {
   const user = useSelector((state: RootState) => state.user.profile);
   const embeddedSurface = useEmbeddedSurface();
   const isEmbeddedMobile = embeddedSurface === 'mobile-app';
-  const showStudioFloatingControls = location.pathname.startsWith('/studio');
+  const isCollectionsManagement = new URLSearchParams(location.search).get('view') === 'collections';
+  const showStudioFloatingControls = location.pathname.startsWith('/studio') && !isCollectionsManagement;
 
     const initialStatus = new URLSearchParams(location.search).get('status') || 'all';
   useCachedResource({
@@ -306,7 +307,7 @@ export default function StoreManagement() {
         </div>
       ) : null}
 
-      {!isEmbeddedMobile && <header className="hidden flex-wrap items-center gap-x-3 gap-y-2 pb-2 lg:flex">
+      {!isEmbeddedMobile && !isCollectionsManagement && <header className="hidden flex-wrap items-center gap-x-3 gap-y-2 pb-2 lg:flex">
         {!isEmbeddedMobile && (
           <>
             <h1 className="min-w-0 break-words text-base font-bold leading-tight text-theme">
@@ -375,6 +376,12 @@ export default function StoreManagement() {
 
       <StoreProductsPanel
         key={user?.id}
+        collectionHeaderVerification={isCollectionsManagement && (
+          <Link to="/studio/verification" aria-label={verificationStatus === 'APPROVED' ? 'Brand verification approved' : verificationLabel} title={verificationLabel}
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-theme focus-visible:outline focus-visible:outline-2">
+            {verificationStatus === 'APPROVED' ? <AruIcon name="verification-seal" size={19} active /> : <span aria-hidden="true">{verificationStatus ? "🪪" : "ℹ️"}</span>}
+          </Link>
+        )}
         toolbarActions={
           <>
             {isEmbeddedMobile && (

@@ -1,3 +1,4 @@
+import { useSettingsNavigation } from '@/lib/settingsNavigation';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -58,8 +59,9 @@ function RecoveryContent() {
 export default function MfaRecoveryPage() {
   const actorId = useSelector((state: RootState) => state.user.profile?.id);
   const session = identity();
+  const nav = useSettingsNavigation(() => undefined);
   return <main className="wiez-settings-screen mx-auto max-w-2xl space-y-6 px-5 py-8">
-    <Link className="inline-block py-3 underline" to="/settings">Back to Settings</Link>
+    <button type="button" className="inline-flex min-h-11 items-center rounded-xl border border-border/40 px-3" aria-label="Back from this Settings page" onClick={nav.back}>←</button>
     <h1 className="text-2xl font-semibold">Sign-in security recovery</h1>
     {actorId && session ? <RecoveryContent key={session} /> : <Link to="/login">Sign in to review account recovery</Link>}
   </main>;

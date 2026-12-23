@@ -4,6 +4,8 @@ import type { RootState } from '@/store';
 import { brandApi } from '@/api/BrandApi';
 import { toast } from 'sonner';
 import SettingsSidebar from '@/components/settings/SettingsSidebar';
+import SettingsWorkspace from '@/components/settings/SettingsWorkspace';
+import { useSettingsNavigation } from '@/lib/settingsNavigation';
 import { ImageWithFallback } from '@/components/ImageWithFallback';
 import { Select } from '@/components/ui/Select';
 import { getActiveBrandId, hasActiveBrandMembership } from '@/lib/brandAccess';
@@ -35,6 +37,8 @@ interface AccessItem {
 }
 
 const CollectionsSettings: React.FC = () => {
+  const [menuRequest, setMenuRequest] = useState(0);
+  const nav = useSettingsNavigation(() => setMenuRequest((value) => value + 1));
   const me = useSelector((s: RootState) => s.user.profile);
   const brandId = getActiveBrandId(me) ?? me?.id;
   const isBrand = hasActiveBrandMembership(me);
@@ -167,13 +171,10 @@ const CollectionsSettings: React.FC = () => {
   };
 
   return (
-    <div className="wiez-settings-screen min-h-screen bg-[color:var(--wiez-surface-page)] dark:bg-[#000000]">
-      {/* Settings Sidebar */}
-      <SettingsSidebar active="collections" onSelect={() => {}} />
-
-      {/* Content area with proper spacing */}
-      <div className="min-h-screen pt-16 pb-10 px-4 md:pl-[300px] lg:pl-[344px]">
-        <div className="max-w-4xl mx-auto">
+    <SettingsWorkspace className="wiez-settings-screen" onBack={nav.back} menuRequest={menuRequest}
+      openMenuOnEntry={nav.openMenuOnEntry} navigation={(close) => (
+        <SettingsSidebar active="collections" onNavigate={nav.navigateTo} onSelect={() => close?.()} />
+      )}>
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Collections Access</h1>
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
@@ -326,9 +327,7 @@ const CollectionsSettings: React.FC = () => {
           </div>
         </div>
       )}
-        </div>
-      </div>
-    </div>
+    </SettingsWorkspace>
   );
 };
 

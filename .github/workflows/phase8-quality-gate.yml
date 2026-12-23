@@ -45,6 +45,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Compact Studio Reviews
+        run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx
+
       - name: Compact notification preview
         run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx src/components/notifications/NotificationSwipeRow.test.tsx
 
@@ -135,6 +138,9 @@ jobs:
 
       - name: Owner payment history recovery
         run: npx vitest run src/pages/checkout/PaymentHistoryPage.test.tsx src/pages/checkout/PaymentReturnPage.test.tsx
+      - name: Studio customer criteria and exact Back target
+        run: npx vitest run src/lib/customerDirectoryNavigation.test.ts
+
       - name: Studio access and Settings destination state matrix
         run: npm run test:studio-access
 
@@ -154,10 +160,13 @@ jobs:
         run: npm run test:settings-sections
 
       - name: Responsive Settings workspace
-        run: npx vitest run src/components/settings/SettingsWorkspace.test.tsx
+        run: npx vitest run src/components/settings/SettingsWorkspace.test.tsx src/lib/settingsNavigation.test.ts
 
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
+
+      - name: Studio Standard order details states
+        run: npx vitest run src/components/dashboard/OrderDetailsModal.test.tsx
 
       - name: Studio Orders navigation and pagination
         run: npx vitest run src/components/studio/StudioOrdersHeader.test.tsx
@@ -205,3 +214,6 @@ jobs:
 
       - name: Studio custom-order detail workspace
         run: npx vitest run src/__tests__/StudioCustomOrderDetail.test.tsx
+
+      - name: Store collection picker layout and action contract
+        run: npx vitest run src/pages/studio/store/StoreCollectionCreate.picker.test.ts

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useCachedResource } from '@/hooks/useCachedResource';
+import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { queryKeys } from '@/query/queryKeys';
 import reviewApi, {
   type BrandLifecycleBreakdownTargetDto,
@@ -119,6 +120,7 @@ function buildTargetParams(target: BrandLifecycleBreakdownTargetDto | null) {
 }
 
 export default function BrandReviewsDashboardPage() {
+  const embedded = useEmbeddedSurface() === 'mobile-app';
   const [dashboard, setDashboard] = useState<BrandLifecycleDashboardDto>(emptyDashboard);
   const [filters, setFilters] = useState<DashboardFilters>({
     status: 'ALL',
@@ -189,128 +191,141 @@ export default function BrandReviewsDashboardPage() {
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-purple-600 dark:text-purple-300">
-            Verified buyer feedback
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">Reviews Dashboard</h1>
-          <p className="mt-2 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
-            Read-only lifecycle reviews for your brand. You can report a review for admin moderation, but you cannot hide or delete buyer reviews.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadDashboard()}
-          className="rounded-xl border-0 bg-white/80 dark:bg-white/[0.06] px-4 py-2 text-xs font-bold text-theme hover:bg-black/5 dark:hover:bg-white/10 shadow-sm transition active:scale-95"
-        >
-          Refresh
-        </button>
-      </div>
+  const hasCurrentSummary = Boolean(dashboardData) && !error;
+  const metricValue = (value: string) => hasCurrentSummary ? value : '—';
+  const averageValue = dashboard.summary.reviewCount > 0
+    ? `${dashboard.summary.averageRating.toFixed(1)}/5`
+    : '—';
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+  return (
+    <div className="min-w-0 space-y-3 sm:space-y-4" data-testid="studio-reviews">
+      <header className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ${embedded ? 'justify-between' : 'justify-end'}`}>
+        <h1 className={embedded ? "text-xl font-bold text-theme sm:text-2xl" : "sr-only"}>Reviews</h1>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            disabled={loading}
+            className="rounded-lg px-2.5 py-2 text-xs font-bold text-theme hover:bg-black/5 dark:hover:bg-white/10 transition active:scale-95 disabled:opacity-50"
+          >
+            <span aria-hidden="true">🔄 </span>Refresh
+          </button>
+          <details className="relative">
+            <summary className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500" aria-label="About reviews">
+              <span aria-hidden="true">ℹ️</span>
+            </summary>
+            <div className="absolute right-0 z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-[color:var(--surface-primary)] p-3 text-sm text-theme shadow-lg">
+              <p className="font-semibold">Verified buyer feedback</p>
+              <p className="mt-1 break-words text-xs text-theme-secondary">Reviews are read-only. You can report a review for admin moderation, but cannot hide or delete buyer reviews.</p>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <section aria-label="Review metrics" className="grid min-w-0 grid-cols-6 gap-1.5 sm:grid-cols-5 sm:gap-3">
         {[
-          ['Average rating', `${dashboard.summary.averageRating.toFixed(1)}/5`],
-          ['Total reviews', formatNumber(dashboard.summary.reviewCount)],
-          ['Flagged', formatNumber(dashboard.summary.flaggedCount)],
-          ['Hidden', formatNumber(dashboard.summary.hiddenCount)],
-          ['Pending', formatNumber(dashboard.summary.pendingModerationCount)],
-        ].map(([label, value]) => (
-          <div key={label} className="wiez-card-base rounded-2xl p-4 border-0 shadow-sm transition hover:shadow-md">
-            <p className="text-xs font-bold uppercase tracking-wider text-theme-secondary">{label}</p>
-            <p className="mt-2 text-2xl font-black bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 dark:from-purple-400 dark:via-indigo-400 dark:to-pink-400 bg-clip-text text-transparent">{value}</p>
+          ['Average rating', metricValue(averageValue)],
+          ['Total reviews', metricValue(formatNumber(dashboard.summary.reviewCount))],
+          ['Flagged', metricValue(formatNumber(dashboard.summary.flaggedCount))],
+          ['Hidden', metricValue(formatNumber(dashboard.summary.hiddenCount))],
+          ['Pending', metricValue(formatNumber(dashboard.summary.pendingModerationCount))],
+        ].map(([label, value], index) => (
+          <div key={label} className={`wiez-card-base min-w-0 rounded-xl p-2.5 text-center shadow-sm sm:col-span-1 sm:text-left sm:p-4 ${index < 2 ? 'col-span-3' : 'col-span-2'}`}>
+            <p className="text-xs font-semibold leading-tight text-theme-secondary break-words">{label}</p>
+            <p className="mt-1 text-xl font-black leading-tight text-purple-700 dark:text-purple-300 break-words sm:text-2xl">{value}</p>
           </div>
         ))}
       </section>
 
-      <section className="rounded-2xl border-0 bg-white/80 dark:bg-white/[0.04] p-4 shadow-md backdrop-blur-md">
-        <div className="grid gap-3 md:grid-cols-3">
-          <UniversalSelect
-            value={filters.status}
-            onChange={(value) => setFilters((current) => ({ ...current, status: value as DashboardFilters['status'] }))}
-            options={STATUS_OPTIONS}
-            placeholder="Status"
-          />
-          <UniversalSelect
-            value={filters.targetType}
-            onChange={(value) => {
-              setFilters((current) => ({ ...current, targetType: value as DashboardFilters['targetType'] }));
-              setSelectedTarget(null);
-            }}
-            options={TARGET_OPTIONS}
-            placeholder="Target type"
-          />
-          <UniversalSelect
-            value={filters.rating}
-            onChange={(value) => setFilters((current) => ({ ...current, rating: value as DashboardFilters['rating'] }))}
-            options={RATING_OPTIONS}
-            placeholder="Rating"
-          />
-        </div>
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {activeFilterCount === 0 ? 'No filters applied' : `${activeFilterCount} filter${activeFilterCount === 1 ? '' : 's'} applied`}
-          </span>
+      <section className="space-y-2 rounded-xl bg-white/60 p-2.5 dark:bg-white/[0.04] sm:p-3">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-theme">Reviews list</h2>
           <button
             type="button"
             onClick={() => {
               setFilters({ status: 'ALL', targetType: 'ALL', rating: 'ALL' });
               setSelectedTarget(null);
             }}
-            className="text-xs font-semibold text-purple-600 hover:text-purple-700 dark:text-purple-300"
+            disabled={activeFilterCount === 0}
+            className="shrink-0 text-xs font-semibold text-purple-700 dark:text-purple-300 disabled:opacity-40"
           >
             Clear filters
           </button>
         </div>
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Target breakdown</h2>
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg bg-black/[0.03] px-3 py-2 text-sm font-semibold text-theme dark:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500">
+            <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+            <span aria-hidden="true" className="group-open:rotate-180">⌄</span>
+          </summary>
+          <div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
+            <UniversalSelect
+              label="Status"
+              compact
+              value={filters.status}
+              onChange={(value) => setFilters((current) => ({ ...current, status: value as DashboardFilters['status'] }))}
+              options={STATUS_OPTIONS}
+              placeholder="Status"
+            />
+            <UniversalSelect
+              label="Target type"
+              compact
+              value={filters.targetType}
+              onChange={(value) => {
+                setFilters((current) => ({ ...current, targetType: value as DashboardFilters['targetType'] }));
+                setSelectedTarget(null);
+              }}
+              options={TARGET_OPTIONS}
+              placeholder="Target type"
+            />
+            <UniversalSelect
+              label="Rating"
+              compact
+              value={filters.rating}
+              onChange={(value) => setFilters((current) => ({ ...current, rating: value as DashboardFilters['rating'] }))}
+              options={RATING_OPTIONS}
+              placeholder="Rating"
+            />
+          </div>
+        </details>
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg bg-black/[0.03] px-3 py-2 text-sm font-semibold text-theme dark:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500">
+            <span>Target breakdown{hasCurrentSummary ? ` (${dashboard.breakdown.targets.length})` : ''}</span>
+            <span aria-hidden="true" className="group-open:rotate-180">⌄</span>
+          </summary>
           {selectedTarget ? (
-            <button
-              type="button"
-              onClick={() => setSelectedTarget(null)}
-              className="text-xs font-semibold text-purple-600 hover:text-purple-700 dark:text-purple-300"
-            >
-              Clear target
-            </button>
+            <button type="button" onClick={() => setSelectedTarget(null)} className="mt-2 text-xs font-semibold text-purple-700 dark:text-purple-300">Clear target</button>
           ) : null}
-        </div>
-        {dashboard.breakdown.targets.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-gray-300 p-5 text-sm text-gray-500 dark:border-white/15 dark:text-gray-400">
-            No target breakdown available yet.
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {dashboard.breakdown.targets.map((target) => {
-              const selected = selectedTarget?.targetType === target.targetType && selectedTarget?.targetId === target.targetId;
-              return (
-                <button
-                  type="button"
-                  key={`${target.targetType}:${target.targetId ?? 'unknown'}`}
-                  onClick={() => {
-                    setSelectedTarget(selected ? null : target);
-                    setFilters((current) => ({ ...current, targetType: target.targetType }));
-                  }}
-                  className={`rounded-xl border p-4 text-left transition ${
-                    selected
-                      ? 'border-gray-300 bg-purple-50 text-purple-900 dark:border-white/20 dark:bg-purple-500/10 dark:text-purple-100'
-                      : 'border-0 bg-white/80 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08] shadow-sm'
-                  }`}
-                >
-                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{target.targetType}</p>
-                  <p className="mt-1 truncate text-sm font-bold text-gray-900 dark:text-white">{target.name ?? target.targetId ?? 'Unknown target'}</p>
-                  <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                    {target.reviewCount} review{target.reviewCount === 1 ? '' : 's'} · {target.averageRating.toFixed(1)}/5
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        )}
+          {!hasCurrentSummary ? (
+            <p className="mt-2 text-xs text-theme-secondary">{error ? 'Breakdown unavailable' : 'Loading breakdown…'}</p>
+          ) : dashboard.breakdown.targets.length === 0 ? (
+            <p className="mt-2 text-xs text-theme-secondary">No target breakdown available yet.</p>
+          ) : (
+            <div className="mt-2 grid min-w-0 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+              {dashboard.breakdown.targets.map((target) => {
+                const selected = selectedTarget?.targetType === target.targetType && selectedTarget?.targetId === target.targetId;
+                return (
+                  <button
+                    type="button"
+                    key={`${target.targetType}:${target.targetId ?? 'unknown'}`}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setSelectedTarget(selected ? null : target);
+                      setFilters((current) => ({ ...current, targetType: target.targetType }));
+                    }}
+                    className={`min-w-0 rounded-lg px-3 py-2 text-left transition ${selected ? 'bg-purple-100 dark:bg-purple-500/15' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}
+                  >
+                    <p className="text-xs font-semibold text-theme-secondary">{target.targetType}</p>
+                    <p className="break-words text-sm font-bold text-theme [overflow-wrap:anywhere]">{target.name ?? target.targetId ?? 'Unknown target'}</p>
+                    <p className="text-xs text-theme-secondary">
+                      {formatNumber(target.reviewCount)} review{target.reviewCount === 1 ? '' : 's'} · {target.reviewCount > 0 ? `${target.averageRating.toFixed(1)}/5` : '—'}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </details>
+        {selectedTarget ? <p className="break-words text-xs text-theme-secondary [overflow-wrap:anywhere]">Target: {selectedTarget.name ?? selectedTarget.targetId ?? selectedTarget.targetType}</p> : null}
       </section>
 
       {error ? (
@@ -323,40 +338,40 @@ export default function BrandReviewsDashboardPage() {
         </div>
       ) : null}
 
-      <section className="overflow-hidden rounded-xl border border-gray-200/70 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+      <section aria-label="Buyer reviews" className="min-w-0 rounded-xl bg-white/60 dark:bg-white/[0.03]">
         {loading ? (
           <div className="space-y-3 p-4">
             {Array.from({ length: 5 }).map((_, index) => (
               <div key={index} className="h-16 animate-pulse rounded-lg bg-gray-100 dark:bg-white/[0.08]" />
             ))}
           </div>
-        ) : dashboard.items.length === 0 ? (
-          <div className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">
+        ) : error ? null : dashboard.items.length === 0 ? (
+          <div className="p-5 text-center text-sm text-gray-500 dark:text-gray-400">
             No lifecycle reviews match these filters.
           </div>
         ) : (
-          <div className="grid gap-3 p-3 sm:p-4">
+          <div className="grid min-w-0 gap-2 p-1 sm:p-3">
             {dashboard.items.map((review) => (
               <div
                 key={review.id}
-                className="wiez-card-base rounded-2xl p-4 sm:p-5 border-0 shadow-sm space-y-3 transition-all hover:shadow-md"
+                className="wiez-card-base min-w-0 rounded-xl p-3 sm:p-4 shadow-sm space-y-2"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                  <div className="flex w-full min-w-0 items-center gap-2.5 sm:w-auto sm:flex-1">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-600/15 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300 font-bold text-sm">
                       {(review.reviewer?.displayName || 'V')[0].toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-sm text-theme leading-tight break-words">
+                      <p className="font-bold text-sm text-theme leading-tight break-words [overflow-wrap:anywhere]">
                         {review.reviewer?.displayName ?? 'Verified buyer'}
                       </p>
-                      <p className="text-xs text-theme-secondary">
+                      <p className="break-words text-xs text-theme-secondary [overflow-wrap:anywhere]">
                         {review.targetType} • {targetName(review)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto">
                     <div className="flex items-center gap-1 bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2.5 py-1 rounded-full text-xs font-bold">
                       <span>⭐</span>
                       <span>{review.rating}/5</span>
@@ -375,12 +390,12 @@ export default function BrandReviewsDashboardPage() {
                 </div>
 
                 {review.reviewText ? (
-                  <p className="text-sm text-theme leading-relaxed break-words">
+                  <p className="text-sm text-theme leading-relaxed break-words [overflow-wrap:anywhere]">
                     {review.reviewText}
                   </p>
                 ) : null}
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/5 dark:border-white/5 text-xs text-theme-secondary">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-theme-secondary">
                   <span>{formatDate(review.createdAt)}</span>
                   <button
                     type="button"
@@ -398,8 +413,8 @@ export default function BrandReviewsDashboardPage() {
       </section>
 
       {reportingReview ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="dialog" aria-label="Report review">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-950">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 px-3 py-4" role="dialog" aria-modal="true" aria-label="Report review">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-xl dark:bg-gray-950">
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Report review</h2>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               This sends the review to admin moderation. It does not remove the buyer review directly.
