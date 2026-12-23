@@ -1,32 +1,32 @@
 import { toast } from 'sonner';
 
-export function isInternalAdminUserId(value: unknown): value is string {
+export function isProfileUid(value: unknown): value is string {
   return typeof value === 'string' &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+    /^WIE[A-Z][0-9]{10}Z$/.test(value);
 }
 
-export function AdminReissueIdentityReference({ authorized, actorId, targetId }: {
-  authorized: boolean; actorId: string | null; targetId: string | null;
+export function AdminReissueIdentityReference({ authorized, actorUid, targetUid }: {
+  authorized: boolean; actorUid: string | null; targetUid: string | null;
 }) {
   if (!authorized) return null;
-  if (!isInternalAdminUserId(actorId) || !isInternalAdminUserId(targetId) || actorId === targetId)
-    return <p role="status" className="mt-2 text-xs">The two internal user IDs could not be verified. Reopen the account before proceeding.</p>;
+  if (!isProfileUid(actorUid) || !isProfileUid(targetUid) || actorUid === targetUid)
+    return <p role="status" className="mt-2 text-xs">The two profile UIDs could not be verified. Reopen the account before proceeding.</p>;
 
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      toast.success('Internal user ID copied');
+      toast.success('Profile UID copied');
     } catch {
-      toast.error('Unable to copy. You can select the displayed ID instead.');
+      toast.error('Unable to copy. You can select the displayed UID instead.');
     }
   }
 
-  return <section aria-label="Internal reissue user IDs" className="mt-3 space-y-2">
-    <p className="text-xs text-gray-600 dark:text-gray-300">Use the internal IDs below, not the profile UID. Copy and paste each into its matching confirmation field.</p>
+  return <section aria-label="Profile UIDs for password reissue" className="mt-3 space-y-2">
+    <p className="text-xs text-gray-600 dark:text-gray-300">Use your profile UID and this Admin’s profile UID. Copy and paste each into its matching confirmation field.</p>
     <dl className="space-y-2">
       {[
-        { label: 'Your SuperAdmin internal user ID', id: actorId },
-        { label: 'Target admin internal user ID', id: targetId },
+        { label: 'Your SuperAdmin profile UID', id: actorUid },
+        { label: 'Target Admin profile UID', id: targetUid },
       ].map(({ label, id }) => <div key={label} className="flex flex-wrap items-center gap-2">
         <dt className="text-xs font-semibold">{label}</dt>
         <dd><code className="select-all break-all text-xs">{id}</code></dd>

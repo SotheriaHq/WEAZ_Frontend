@@ -237,11 +237,9 @@ export const adminUsersApi = {
     apiClient.patch(`/admin/users/${id}/permissions`, { permissions }),
   updateStatus: (id: string, status: string, reason?: string) =>
     apiClient.patch(`/admin/users/${id}/status`, { status, reason }),
-  forcePasswordReset: (id: string) =>
-    apiClient.post(`/admin/users/${id}/force-password-reset`),
   reissueTempPassword: (
     id: string,
-    data: { actorEmail: string; actorUserIdConfirm: string; targetUserIdConfirm: string },
+    data: { actorEmail: string; actorProfileUid: string; targetProfileUid: string },
   ) => apiClient.post(`/admin/users/${id}/reissue-temp-password`, data),
   deleteAdminUser: (id: string) =>
     apiClient.delete(`/admin/users/${id}/data-wipe`, {
