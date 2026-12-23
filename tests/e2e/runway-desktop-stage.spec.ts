@@ -115,6 +115,10 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await stage.focus();
     await stage.press('ArrowDown');
     await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+    const description=meta.getByText(/A longer detailed description/);
+    await expect(description).toHaveCSS('overflow','visible');
+    const discoveryImage=rail.locator('img').first();
+    await expect(discoveryImage).toHaveCSS('object-fit','contain');
     const after=await meta.boundingBox();
     const stageAfter=await stage.boundingBox();
     for(const key of ['x','y','width','height'] as const){
