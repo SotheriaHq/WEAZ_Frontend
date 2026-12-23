@@ -101,6 +101,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const navigate = useNavigate();
   const location = useLocation();
   const isSearchRoute = location.pathname === '/search';
+  const isMarketHome = location.pathname === '/market';
   const committedSearch = useCommittedSearch();
   const isMobileViewport = useSelector(selectIsMobile);
 
@@ -455,7 +456,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {!isSidebarOpen && (
+          {isMarketHome ? (
+            <h1 className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">Market</h1>
+          ) : !isSidebarOpen && (
             <div
               className="flex cursor-pointer items-center"
               onClick={() => {
@@ -495,7 +498,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               type="button"
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)] sm:hidden"
               aria-label="Open search"
-              onClick={() => navigate('/search')}
+              onClick={() => navigate(isMarketHome ? '/search?type=product' : '/search')}
               onPointerDown={preloadSearchPage}
               onPointerEnter={preloadSearchPage}
               onFocus={preloadSearchPage}

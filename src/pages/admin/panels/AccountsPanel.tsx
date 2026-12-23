@@ -333,7 +333,6 @@ const AccountsPanel: React.FC<AccountsPanelProps> = ({ mode }) => {
 
           {isLoadingMore && <div className="py-4 text-center text-xs text-gray-400 dark:text-gray-500">Loading more...</div>}
           {hasMore && <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />}
-          {!hasMore && sortedUsers.length > 0 && <p className="mt-3 text-center text-[11px] text-gray-300 dark:text-gray-600">End of results</p>}
         </div>
       </section>
 

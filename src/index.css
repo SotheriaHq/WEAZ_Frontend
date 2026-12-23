@@ -3209,10 +3209,9 @@ html:not(.dark) .input-glass:focus {
   width: 100%;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  border: 1px solid rgba(124, 58, 237, 0.28);
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   transform-origin: center;
   font-size: var(--bag-glyph-size, 18px);
   line-height: 1;
@@ -3222,17 +3221,13 @@ html:not(.dark) .input-glass:focus {
 }
 
 .dark .bag-pulse-core {
-  border-color: rgba(167, 139, 250, 0.32);
-  background: rgba(15, 15, 18, 0.74);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .bag-pulse-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: rgba(124, 58, 237, 0.16);
-  animation: bag-ring var(--bag-pulse-duration, 1500ms) ease-out infinite;
+  display: none;
 }
 
 /* Runway rail: pulse the bag glyph, not a second control surface. */
@@ -3669,15 +3664,15 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
   font-size: 14px;
   line-height: 1;
 }
 
-.wiez-bag-heartbeat {
+.wiez-bag-heartbeat .wiez-bag-it-chip {
   animation: wiezBagHeartbeat 1.9s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
   transform-origin: center;
   will-change: transform;
@@ -3690,17 +3685,7 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   border-radius: 6px;
 }
 
-.wiez-bag-heartbeat::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: 0 6px 16px -4px rgba(168, 85, 247, 0.55);
-  opacity: 0;
-  pointer-events: none;
-  animation: wiezBagHeartbeatGlow 1.9s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-  will-change: opacity;
-}
+
 
 @keyframes wiezBagHeartbeat {
   0%, 56%, 100% { transform: scale(1); }
@@ -3709,20 +3694,11 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   42% { transform: scale(1.06); }
 }
 
-@keyframes wiezBagHeartbeatGlow {
-  0%, 56%, 100% { opacity: 0; }
-  14% { opacity: 0.7; }
-  28% { opacity: 0.2; }
-  42% { opacity: 1; }
-}
+
 
 @media (prefers-reduced-motion: reduce) {
-  .wiez-bag-heartbeat,
-  .wiez-bag-heartbeat::after {
+  .wiez-bag-heartbeat .wiez-bag-it-chip {
     animation: none;
-  }
-  .wiez-bag-heartbeat::after {
-    opacity: 0;
   }
 }
 
