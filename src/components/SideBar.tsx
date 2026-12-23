@@ -11,7 +11,8 @@ import { useMessagingUnreadCount } from '@/hooks/useMessagingUnreadCount';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { runwayIconDef } from '@/components/icons/definitions/runway';
 import { marketIconDef } from '@/components/icons/definitions/market';
-import { subscriptionsIconDef } from '@/components/icons/definitions/subscriptions';
+import { bagIconDef } from '@/components/icons/definitions/bag';
+import { selectCartCombinedQuantity } from '@/features/cartSlice';
 import { commentsChatIconDef } from '@/components/icons/definitions/comments-chat';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
 import { analyticsIconDef } from '@/components/icons/definitions/analytics';
@@ -141,6 +142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
   const isAdminConsoleUser = user?.role === 'SuperAdmin' || user?.role === 'Admin';
   const storeSetupComplete = useStoreSetupStatus();
   const { unreadCount: unreadMessages } = useMessagingUnreadCount();
+  const bagQuantity = useSelector(selectCartCombinedQuantity);
   const notificationsUnread = useSelector(
     (state: RootState) => state.notifications.unreadCount,
   );
@@ -176,13 +178,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
         location.pathname === '/market' ||
         location.pathname.startsWith('/market/sections'),
     },
-    {
-      emoji: '📺',
-      iconDef: subscriptionsIconDef,
-      label: 'Subscriptions',
-      path: '/subscriptions',
-      active: location.pathname === '/subscriptions',
-    },
+    ...(isMobile && user && !hasBrandAccess && !isAdminConsoleUser ? [{
+      emoji: '🛍️',
+      iconDef: bagIconDef,
+      label: 'Bag',
+      path: '/bag',
+      active: location.pathname === '/bag',
+      badge: bagQuantity,
+    }] : []),
     ...(user
       ? [
           {
@@ -222,9 +225,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
   ];
 
   const mobileDockLinks = [
-    ...mainLinks.map((link) =>
-      link.label === 'Subscriptions' ? { ...link, label: 'Subs' } : link,
-    ),
+    ...mainLinks,
     {
       emoji: isAdminConsoleUser ? '🛡️' : '👤',
       iconDef: isAdminConsoleUser ? protectionIconDef : meIconDef,
