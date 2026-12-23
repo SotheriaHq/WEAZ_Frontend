@@ -179,3 +179,6 @@ jobs:
 
       - name: Paystack fee disclosure and payment total authority
         run: npx vitest run src/pages/checkout/PaystackFeeDisclosure.test.tsx src/pages/checkout/checkoutPromoGate.test.ts src/pages/checkout/CheckoutFeeAcknowledgement.test.tsx src/__tests__/displayCurrency.test.tsx
+
+      - name: Compact shopper Orders layout
+        run: npx vitest run src/__tests__/MyOrders.test.tsx

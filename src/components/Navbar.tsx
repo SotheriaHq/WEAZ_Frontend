@@ -64,6 +64,7 @@ import {
 interface NavbarProps {
   minimal?: boolean;
   immersive?: boolean;
+  secondaryPageTitle?: string;
   profileMenuContext?: 'default' | 'studio';
 }
 
@@ -73,7 +74,7 @@ const THEME_MENU_OPTIONS = [
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, profileMenuContext = 'default' }) => {
+export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, profileMenuContext = 'default' }) => {
   const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
@@ -456,7 +457,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {isMarketHome ? (
+          {secondaryPageTitle ? (
+            <span className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
+          ) : isMarketHome ? (
             <h1 className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">Market</h1>
           ) : !isSidebarOpen && (
             <div
@@ -543,7 +546,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {user ? (
+          {user && !secondaryPageTitle ? (
             <div className="relative">
               {/*
                 The bell is visible at EVERY width, unlike the wishlist and bag
