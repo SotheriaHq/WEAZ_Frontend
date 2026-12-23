@@ -108,6 +108,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
   const searchQuery = params.get('customQ') ?? '';
   const [isSearchExpanded, setIsSearchExpanded] = useState(Boolean(searchQuery));
   const searchLauncherRef = useRef<HTMLButtonElement>(null);
+  const queueListRef = useRef<HTMLDivElement>(null);
   const page = parseStudioPage(params.get('customPage'));
   const sort = params.get('customSort') ?? 'queue';
   const updateParam = (key: string, value: string) => { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); if (key !== 'customPage') next.delete('customPage'); setParams(next, { replace: true }); };
@@ -115,6 +116,9 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
   const setSearchQuery = (value: string) => updateParam('customQ', value);
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const criteria = JSON.stringify([page, statusFilter, sort, deferredSearchQuery]);
+  useEffect(() => {
+    if (queueListRef.current) queueListRef.current.scrollTop = 0;
+  }, [criteria]);
 
   const customOrdersQuery = useCachedQuery<CustomOrdersData>({
     key: queryKeys.customOrders.brandQueue({ status: statusFilter, search: deferredSearchQuery, page, sort }),
@@ -285,7 +289,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
           </div>
         ) : null}
         {customOrdersQuery.error ? <p className="mt-3 text-sm text-rose-700 dark:text-rose-200" role="alert">Unable to refresh this queue. <button className="queue-button" onClick={() => void customOrdersQuery.refetch()}>Retry</button></p> : null}
-        <div role="region" tabIndex={0} aria-label="Custom order list" className="max-h-[min(54dvh,25rem)] min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-primary">
+        <div ref={queueListRef} role="region" tabIndex={0} aria-label="Custom order list" className="max-h-[min(54dvh,25rem)] min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-primary">
           {loading && orders.length === 0 ? (
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, index) => (
