@@ -1,4 +1,5 @@
 import { loadSearchPage } from '@/lib/preloadSearch';
+import { buildRunwayDesignFocusHref } from '@/lib/runwayDesignFocus';
 import { InvitedIdentityCheck } from './components/studio/verification/PersonalIdentityCheck';
 import { LegacyStudioBillingRedirect } from './pages/settings/LegacyStudioBillingRedirect';
 import { SubscriptionNotice } from '@/components/custom-orders/SubscriptionNotice';
@@ -82,7 +83,6 @@ const MarketSectionPage = lazy(() => import('./pages/MarketSectionComposedPage')
 const SearchResultsPage = lazy(loadSearchPage);
 const Profile = lazy(() => import('./pages/catalog/Catalog'));
 const CreateDesignPage = lazy(() => import('./pages/catalog/CreateDesign'));
-const DesignDetailsPage = lazy(() => import('./pages/catalog/DesignDetailsPage'));
 const CollectionRouter = lazy(() => import('./pages/catalog/CollectionRouter'));
 const ProductDetailsPage = lazy(() => import('./pages/catalog/ProductDetailsPage'));
 const BrandCanonicalPage = lazy(() => import('./pages/redirects/BrandCanonicalPage'));
@@ -528,6 +528,13 @@ const profileChildren = [
   ...accountSettingsRoutes,
 ];
 
+function DesignRunwayRedirect() {
+  const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const to = id ? buildRunwayDesignFocusHref(id, location.search, location.hash) : '/runway';
+  return <Navigate to={to} state={location.state} replace />;
+}
+
 const router = createBrowserRouter([
   {
     element: <RootLayout />,
@@ -581,7 +588,7 @@ const router = createBrowserRouter([
       },
       {
         path: '/designs/:id',
-        element: <Layout><DesignDetailsPage /></Layout>,
+        element: <DesignRunwayRedirect />,
       },
       {
         path: '/products/create',
