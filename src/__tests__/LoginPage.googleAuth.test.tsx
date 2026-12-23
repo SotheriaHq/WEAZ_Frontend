@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   dispatchMock,
+  apiPost,
+  completeAdminFirstLoginReset,
   getLoginOptions,
   requestEmailLoginCode,
   confirmEmailLoginCode,
@@ -26,6 +28,8 @@ const {
 
   return {
     dispatchMock: vi.fn(),
+    apiPost: vi.fn(),
+    completeAdminFirstLoginReset: vi.fn(),
     getLoginOptions: vi.fn(),
     requestEmailLoginCode: vi.fn(),
     confirmEmailLoginCode: vi.fn(),
@@ -66,7 +70,7 @@ vi.mock('sonner', () => ({
 
 vi.mock('@/api/httpClient', () => ({
   apiClient: {
-    post: vi.fn(),
+    post: apiPost,
   },
   persistAccessToken,
   dropStoredAccessToken,
@@ -79,7 +83,7 @@ vi.mock('@/api/AuthApi', () => ({
     confirmEmailLoginCode,
     setupPassword,
     googleAuth,
-    completeAdminFirstLoginReset: vi.fn(),
+    completeAdminFirstLoginReset,
   },
 }));
 
@@ -468,4 +472,80 @@ describe('LoginPage Google progressive auth', () => {
     });
     expect(await screen.findByText(/Google is ready/i)).toBeInTheDocument();
   });
+  const requiredReset = 'Password reset required for this admin account before login';
+  const fixtureTemporary = 'SyntheticFixture_-23';
+  const fixtureNew = 'SyntheticNewPass_84!';
+  const rejectLogin = (message: string, status = 401) => ({
+    isAxiosError: true,
+    response: { status, data: { statusCode: status, path: '/auth/login', message } },
+  });
+  const enterTemporary = async (message: string, status = 401) => {
+    const { container } = await enterEmailAndContinue({ password: true, google: false, passwordSetupAvailable: false });
+    apiPost.mockRejectedValueOnce(rejectLogin(message, status));
+    const input = container.querySelector('input[type="password"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: fixtureTemporary } });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/auth/login', {
+      email: 'ada@example.com', password: fixtureTemporary,
+    }));
+    return input;
+  };
+  it('opens first-login rotation on the exact verified-credential 401, without creating a session first', async () => {
+    const input = await enterTemporary(requiredReset);
+    const temporary = await screen.findByLabelText('Temporary password');
+    expect(temporary).toHaveValue(fixtureTemporary);
+    expect(input).toHaveValue('');
+    expect(screen.getByLabelText('Admin email')).toHaveValue('ada@example.com');
+    expect(persistAccessToken).not.toHaveBeenCalled();
+    expect(dispatchMock).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalledWith('Invalid credentials');
+    completeAdminFirstLoginReset.mockResolvedValueOnce({ message: 'Password reset complete.' });
+    apiPost.mockResolvedValueOnce({ data: { accessToken: 'synthetic-access-token', user: { id: 'fixture-admin', email: 'ada@example.com', role: 'Admin', type: 'REGULAR' } } });
+    fireEvent.change(screen.getByLabelText('New admin password'), { target: { value: fixtureNew } });
+    fireEvent.change(screen.getByLabelText('Confirm new admin password'), { target: { value: fixtureNew } });
+    fireEvent.click(screen.getByRole('button', { name: /set password & sign in/i }));
+    await waitFor(() => expect(completeAdminFirstLoginReset).toHaveBeenCalledWith({
+      email: 'ada@example.com', currentPassword: fixtureTemporary, newPassword: fixtureNew,
+    }));
+    await waitFor(() => expect(apiPost).toHaveBeenLastCalledWith('/auth/login', { email: 'ada@example.com', password: fixtureNew }));
+    await waitFor(() => expect(persistAccessToken).toHaveBeenCalledWith('synthetic-access-token'));
+  });
+
+  it.each([
+    ['Invalid credentials',401],
+    ['Password reset required for this admin account before login (unexpected)',401],
+    [requiredReset,403],
+    [requiredReset,423],
+  ])('retains the generic invalid-credential response for %s (%i)', async (message,status) => {
+    const input = await enterTemporary(message,status);
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Invalid credentials'));
+    expect(screen.queryByLabelText('Temporary password')).not.toBeInTheDocument();
+    expect(input).toHaveValue('');
+    expect(completeAdminFirstLoginReset).not.toHaveBeenCalled();
+    expect(persistAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('clears the temporary credential on rotation cancel', async () => {
+    const input = await enterTemporary(requiredReset);
+    await screen.findByLabelText('Temporary password');
+    fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
+    expect(screen.queryByLabelText('Temporary password')).not.toBeInTheDocument();
+    expect(input).toHaveValue('');
+    expect(completeAdminFirstLoginReset).not.toHaveBeenCalled();
+  });
+
+  it('does not prompt for the consumed temporary credential when post-rotation sign-in fails', async () => {
+    await enterTemporary(requiredReset);
+    await screen.findByLabelText('Temporary password');
+    completeAdminFirstLoginReset.mockResolvedValueOnce({ message: 'Password reset complete.' });
+    apiPost.mockRejectedValueOnce(rejectLogin('Invalid credentials'));
+    fireEvent.change(screen.getByLabelText('New admin password'), { target: { value: fixtureNew } });
+    fireEvent.change(screen.getByLabelText('Confirm new admin password'), { target: { value: fixtureNew } });
+    fireEvent.click(screen.getByRole('button', { name: /set password & sign in/i }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Password updated. Sign in again with your new password.'));
+    expect(screen.queryByLabelText('Temporary password')).not.toBeInTheDocument();
+    expect(persistAccessToken).not.toHaveBeenCalled();
+    expect(completeAdminFirstLoginReset).toHaveBeenCalledTimes(1);
+  });
+
 });
