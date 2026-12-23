@@ -885,7 +885,7 @@ const router = createBrowserRouter([
           { path: '/bag/payment-return', element: <Layout><PaymentReturnPage /></Layout> },
           { path: '/bag/payment-history', element: <Layout><PaymentHistoryPage /></Layout> },
           { path: '/bag/confirmation', element: <Layout><OrderConfirmation /></Layout> },
-          { path: '/orders', element: <Layout><MyOrders /></Layout> },
+          { path: '/orders', element: <Layout secondaryPageTitle="Orders"><MyOrders /></Layout> },
           { path: '/notifications', element: <Layout>{withRouteFallback(<NotificationsPage />)}</Layout> },
           { path: '/account/reviews', element: <Layout><MyReviewsPage /></Layout> },
           { path: '/messages', element: <Layout><MessagingManagementPage /></Layout> },

@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getMyOrders, type Order } from '@/api/StoreApi';
 import { customOrdersBuyerApi, type CustomOrderListItem } from '@/api/CustomOrderApi';
@@ -25,14 +25,15 @@ type MyOrdersData = {
   orders: Order[];
   totalPages: number;
   customOrders: CustomOrderListItem[];
+  customOrdersFailed: boolean;
   summaryByOrderId: OrderSummaryMap;
   customSummaryByOrderId: OrderSummaryMap;
 };
 
 const standardTabs: Array<{ key: BuyerOrderTab; label: string }> = [
-  { key: 'all', label: 'All orders' },
-  { key: 'active', label: 'In progress' },
-  { key: 'awaiting', label: 'Action needed' },
+  { key: 'all', label: 'All Orders' },
+  { key: 'active', label: 'In Progress' },
+  { key: 'awaiting', label: 'Action Needed' },
   { key: 'completed', label: 'Completed' },
   { key: 'cancelled', label: 'Cancelled' },
 ];
@@ -89,9 +90,9 @@ const statusIcon = (status: string) => {
 };
 
 const StatCard: React.FC<{ label: string; value: number; tone: string }> = ({ label, value, tone }) => (
-  <div className={`rounded-2xl border p-4 ${tone}`}>
-    <p className="text-xs font-semibold uppercase tracking-wide">{label}</p>
-    <p className="mt-2 text-2xl font-bold">{value}</p>
+  <div className={`min-w-0 rounded-xl border p-2 sm:p-3 ${tone}`}>
+    <p className="text-xs font-semibold leading-tight [overflow-wrap:anywhere]">{label}</p>
+    <p className="mt-1 text-lg font-bold tabular-nums sm:text-xl">{value}</p>
   </div>
 );
 
@@ -128,6 +129,7 @@ const MyOrders: React.FC = () => {
   const {
     data: ordersData,
     loading,
+    fetching: ordersFetching,
     error: ordersError,
     refetch: loadOrders,
   } = useCachedResource<MyOrdersData>({
@@ -156,15 +158,15 @@ const MyOrders: React.FC = () => {
 
       const orderIds = standardItems.map((item) => item.id).filter(Boolean);
       const summaryByOrderId = orderIds.length
-        ? reduceSummaries((await messagingApi.getBulkOrderSummaries(orderIds, true)).items)
+        ? reduceSummaries((await messagingApi.getBulkOrderSummaries(orderIds, true).catch(() => ({ items: [] }))).items)
         : {};
 
       const customIds = customOrders.map((item) => item.id);
       const customSummaryByOrderId = customIds.length
-        ? reduceSummaries((await messagingApi.getBulkCustomOrderSummaries(customIds, true)).items)
+        ? reduceSummaries((await messagingApi.getBulkCustomOrderSummaries(customIds, true).catch(() => ({ items: [] }))).items)
         : {};
 
-      return { orders: standardItems, totalPages, customOrders, summaryByOrderId, customSummaryByOrderId };
+      return { orders: standardItems, totalPages, customOrders, customOrdersFailed: customResult.status === 'rejected', summaryByOrderId, customSummaryByOrderId };
     },
   });
 
@@ -174,11 +176,8 @@ const MyOrders: React.FC = () => {
   const customSummaryByOrderId = ordersData?.customSummaryByOrderId ?? {};
   const totalPages = ordersData?.totalPages ?? 1;
 
-  useEffect(() => {
-    if (ordersError) {
-      toast.error('Failed to load your orders');
-    }
-  }, [ordersError]);
+  const orderLoadFailed = Boolean(ordersError || (ordersView === 'custom' && ordersData?.customOrdersFailed));
+  const hasVisibleOrders = (ordersView === 'standard' ? orders.length : customOrders.length) > 0;
 
   const loadReviewPrompts = useCallback(async () => {
     if (!flags.writeEnabled) {
@@ -260,33 +259,25 @@ const MyOrders: React.FC = () => {
   }, [customOrders, customStatusFilter, deferredCustomSearchQuery]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
-      <div className="space-y-3">
-        <button type="button" onClick={smartBack} className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition-colors hover:text-black dark:text-gray-300 dark:hover:text-white">
-          <span aria-hidden="true">←</span>
-          Back
+    <div className="mx-auto max-w-5xl space-y-3 px-3 pb-5 pt-1 sm:space-y-4 sm:px-4">
+      <header className="flex items-center gap-2">
+        <button type="button" aria-label="Back" onClick={smartBack} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-xl hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10">
+          <span aria-hidden="true">👈</span>
         </button>
-        <nav className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-gray-500 dark:text-gray-400">
-          <Link to="/" className="transition-colors hover:text-black dark:hover:text-white">Home</Link>
-          <span>/</span>
-          <span className="text-gray-900 dark:text-white">Orders</span>
-        </nav>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Your Orders</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Track standard purchases and custom requests from one workspace.</p>
-        </div>
-      </div>
+        <h1 className="sr-only">Orders</h1>
+      </header>
 
       <section className="rounded-2xl border border-gray-200 bg-white p-2 dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Order type" className="grid grid-cols-2 gap-1">
           {['standard', 'custom'].map((tab) => {
             const isActive = ordersView === tab;
             return (
               <button
                 key={tab}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setOrdersView(tab as OrdersView)}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${isActive ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'}`}
+                className={`min-h-11 min-w-0 rounded-full px-2 py-2 text-sm font-semibold transition-colors ${isActive ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'}`}
               >
                 {tab === 'standard' ? 'Standard Orders' : 'Custom Orders'}
               </button>
@@ -319,20 +310,21 @@ const MyOrders: React.FC = () => {
         <>
           {orders.length > 0 ? (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <StatCard label="Total orders" value={standardStats.total} tone="border border-gray-200 bg-white text-gray-900 dark:border-white/10 dark:bg-white/[0.03] dark:text-white" />
                 <StatCard label="In progress" value={standardStats.active} tone="border border-blue-200 bg-blue-50/60 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-200" />
                 <StatCard label="Action needed" value={standardStats.actionNeeded} tone="border border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200" />
                 <StatCard label="Completed" value={standardStats.completed} tone="border border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200" />
               </div>
               <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="flex flex-wrap gap-2">
+                <div role="group" aria-label="Order progress" className="flex flex-wrap gap-1.5">
                   {standardTabs.map((tab) => (
                     <button
                       key={tab.key}
                       type="button"
+                      aria-pressed={activeTab === tab.key}
                       onClick={() => setActiveTab(tab.key)}
-                      className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${activeTab === tab.key ? 'bg-black text-white dark:bg-white dark:text-black' : 'border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/5'}`}
+                      className={`min-h-11 rounded-full px-3 py-2 text-xs font-semibold transition-colors ${activeTab === tab.key ? 'bg-black text-white dark:bg-white dark:text-black' : 'border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/5'}`}
                     >
                       {tab.label}
                     </button>
@@ -350,7 +342,7 @@ const MyOrders: React.FC = () => {
 
       {!loading && ordersView === 'custom' ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <StatCard label="Custom orders" value={customStats.total} tone="border border-gray-200 bg-white text-gray-900 dark:border-white/10 dark:bg-white/[0.03] dark:text-white" />
             <StatCard label="In progress" value={customStats.active} tone="border border-blue-200 bg-blue-50/60 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-200" />
             <StatCard label="Awaiting payment" value={customStats.awaiting} tone="border border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200" />
@@ -374,6 +366,18 @@ const MyOrders: React.FC = () => {
         </>
       ) : null}
 
+      {orderLoadFailed && !loading ? (
+        <section role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-600/40 dark:bg-amber-950/60 dark:text-amber-100">
+          <div className="min-w-0">
+            <p className="font-semibold">Could not {hasVisibleOrders ? 'refresh' : 'load'} {ordersView === 'custom' ? 'custom orders' : 'your orders'}.</p>
+            {hasVisibleOrders ? <p className="text-xs">Showing the last loaded orders.</p> : null}
+          </div>
+          <button type="button" disabled={ordersFetching} onClick={() => void loadOrders()} className="min-h-11 rounded-lg px-3 font-semibold underline disabled:opacity-60">
+            {ordersFetching ? 'Retrying…' : 'Retry'}
+          </button>
+        </section>
+      ) : null}
+
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20">
           <MuseLoader size={48} />
@@ -381,7 +385,7 @@ const MyOrders: React.FC = () => {
         </div>
       ) : null}
 
-      {!loading && ordersView === 'standard' && orders.length === 0 ? (
+      {!loading && !orderLoadFailed && ordersView === 'standard' && orders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-white/5">
             <span aria-hidden="true" className="text-3xl text-gray-400">📦</span>
@@ -394,7 +398,7 @@ const MyOrders: React.FC = () => {
         </div>
       ) : null}
 
-      {!loading && ordersView === 'custom' && customOrders.length === 0 ? (
+      {!loading && !orderLoadFailed && ordersView === 'custom' && customOrders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-white/5">
             <span aria-hidden="true" className="text-3xl text-gray-400">🧵</span>
