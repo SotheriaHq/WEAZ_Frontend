@@ -117,7 +117,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const criteria = JSON.stringify([page, statusFilter, sort, deferredSearchQuery]);
   useEffect(() => {
-    if (queueListRef.current) queueListRef.current.scrollTop = 0;
+    queueListRef.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [criteria]);
 
   const customOrdersQuery = useCachedQuery<CustomOrdersData>({
