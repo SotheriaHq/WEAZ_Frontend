@@ -15,6 +15,7 @@ import {
   MEASUREMENT_GUIDES,
 } from '@/lib/measurementGuideData';
 import MeasurementSilhouetteVisualizer from '@/components/sizing/MeasurementSilhouetteVisualizer';
+import DesktopMeasurementGuide from '@/components/sizing/DesktopMeasurementGuide';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
 
@@ -187,8 +188,12 @@ const SizeChartsPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-background-light text-slate-900 dark:bg-background-dark dark:text-slate-100">
       <main className="mx-auto w-full max-w-7xl px-4 py-8 md:px-8 space-y-8">
+        <div className="hidden lg:block">
+          <DesktopMeasurementGuide unit={unit} onUnitChange={setUnit} />
+        </div>
+
         {/* Hero Header */}
-        <header className="relative overflow-hidden rounded-[2.5rem] border border-black/10 bg-gradient-to-br from-white via-purple-50/20 to-pink-50/30 p-6 sm:p-8 dark:border-white/10 dark:from-[#151020] dark:via-[#110d18] dark:to-[#1a1228] shadow-sm">
+        <header id="size-chart-preferences" className="scroll-mt-24 relative overflow-hidden rounded-[2.5rem] border border-black/10 bg-gradient-to-br from-white via-purple-50/20 to-pink-50/30 p-6 sm:p-8 dark:border-white/10 dark:from-[#151020] dark:via-[#110d18] dark:to-[#1a1228] shadow-sm">
           <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-3xl space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-brand-subtle,rgba(147,51,234,0.1))] px-3 py-1 text-xs font-semibold text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
@@ -302,7 +307,7 @@ const SizeChartsPage: React.FC = () => {
         </section>
 
         {/* Interactive Silhouette Visualizer & Active Point Inspector */}
-        <section className="space-y-6">
+        <section className="space-y-6 lg:hidden">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             {/* Category Filter Pills */}
             <div className="flex flex-wrap gap-2">
@@ -417,7 +422,7 @@ const SizeChartsPage: React.FC = () => {
         </section>
 
         {/* Full Measurement Points Catalog Cards */}
-        <section className="space-y-4">
+        <section className="space-y-4 lg:hidden">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Layers className="h-5 w-5 text-[var(--wiez-action-brand,#9333ea)]" />
