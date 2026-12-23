@@ -8,7 +8,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, Eye, Info, Pencil, Shirt, Star, X } from "lucide-react";
+import { Check, Eye, Info, Pencil, Search, Shirt, Star, X } from "lucide-react";
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import type { RootState } from "@/store";
 import { brandApi } from "@/api/BrandApi";
@@ -30,6 +30,8 @@ import {
 } from "@/api/storeCollections";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import SearchField from "@/components/SearchField";
+import BrandWordmark from "@/components/brand/BrandWordmark";
+import { useEmbeddedSurface } from "@/hooks/useEmbeddedSurface";
 import Select from "@/components/ui/Select";
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
 import Tag from "@/components/ui/Tag";
@@ -438,6 +440,29 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   );
   const [productsError, setProductsError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [showProductSearch, setShowProductSearch] = useState(false);
+  const isEmbeddedMobile = useEmbeddedSurface() === "mobile-app";
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      const focused = document.activeElement;
+      const textEntry = focused instanceof HTMLElement && focused.matches('input:not([readonly]), textarea:not([readonly]), [contenteditable="true"]');
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      setKeyboardInset(textEntry && viewport.scale === 1 && inset > 80 ? Math.round(inset) : 0);
+    };
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", update);
+    };
+  }, []);
   const [creationMode, setCreationMode] = useState<"existing" | "new">(
     () => searchParams.get("mode") === "new" ? "new" : "existing",
   );
@@ -2166,22 +2191,22 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     const showSessionBadge = options?.showSessionBadge ?? isSession;
 
     const actionButtonBase =
-      "inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
+      "inline-flex min-h-11 w-full items-center md:min-h-9 justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
     const linkedContext = showSessionBadge && isSession ? "New product" : showLinkedBadge ? "Already in collection" : null;
 
     return (
       <article
         key={product.id}
-        className="min-w-0 overflow-hidden rounded-xl bg-[var(--surface-card)] shadow-[0_2px_7px_rgba(15,23,42,0.06)] transition-shadow hover:shadow-[0_3px_10px_rgba(15,23,42,0.10)] dark:shadow-[0_2px_7px_rgba(0,0,0,0.20)] dark:hover:shadow-[0_3px_10px_rgba(0,0,0,0.30)] motion-reduce:transition-none"
+        className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] overflow-hidden rounded-xl bg-[var(--surface-card)] md:grid-cols-1 shadow-[0_2px_7px_rgba(15,23,42,0.06)] transition-shadow hover:shadow-[0_3px_10px_rgba(15,23,42,0.10)] dark:shadow-[0_2px_7px_rgba(0,0,0,0.20)] dark:hover:shadow-[0_3px_10px_rgba(0,0,0,0.30)] motion-reduce:transition-none"
       >
-        <div className="relative aspect-[7/4] w-full overflow-hidden bg-theme-muted">
+        <div className="relative min-h-16 w-full overflow-hidden bg-theme-muted md:aspect-[7/4]">
           {selected && (
-            <span className="absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-purple-700 px-2 py-0.5 text-[10px] font-semibold text-white">
+            <span className="absolute left-1 top-1 z-10 inline-flex items-center gap-1 rounded-full bg-purple-700 px-2 py-0.5 text-[10px] font-semibold text-white">
               <Check size={11} aria-hidden="true" /> Selected
             </span>
           )}
           {linkedContext && (
-            <span className="absolute bottom-1.5 right-1.5 z-10 max-w-[calc(100%-12px)] truncate rounded-full bg-black/75 px-2 py-0.5 text-[9px] font-medium text-white">
+            <span className="absolute bottom-1.5 left-1 right-1 z-10 break-words rounded-md bg-black/75 px-2 py-0.5 text-[9px] font-medium text-white">
               {linkedContext}
             </span>
           )}
@@ -2201,13 +2226,13 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
             </div>
           )}
         </div>
-        <div className="min-w-0 space-y-2.5 p-3">
+        <div className="min-w-0 space-y-1 p-2">
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-theme" title={product.name}>
+            <p className="break-words text-xs font-semibold text-theme" title={product.name}>
               {product.name}
             </p>
-            <div className="mt-1 flex min-w-0 items-center justify-between gap-1 text-[10px] tabular-nums">
-              <p className="truncate font-bold aru-price-current" title={formatCurrency(product.price)}>
+            <div className="mt-1 flex min-w-0 items-center justify-between gap-1 flex-wrap text-[10px] tabular-nums">
+              <p className="break-words font-bold aru-price-current" title={formatCurrency(product.price)}>
                 {formatCurrency(product.price)}
               </p>
               <p className="shrink-0 text-theme-secondary">
@@ -2215,7 +2240,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
               </p>
             </div>
           </div>
-          <div className="space-y-1.5">
+          <div className="grid min-w-0 grid-cols-2 gap-1">
             <button
               type="button"
               onClick={() => toggleProduct(product.id)}
@@ -2287,75 +2312,37 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   }
 
   return (
-    <div className="space-y-8">
-      <StudioCollectionBack onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)} />
-      <nav
-        className="flex flex-wrap items-center gap-2 text-xs text-theme-secondary"
-        aria-label="Breadcrumb"
-      >
-        <button
-          type="button"
-          onClick={() => void navigateAway("/studio")}
-          className="font-medium hover:text-purple-600 dark:hover:text-purple-300"
-        >
-          Studio
-        </button>
-        <span>/</span>
-        <button
-          type="button"
-          onClick={() => void navigateAway("/studio/store")}
-          className="font-medium hover:text-purple-600 dark:hover:text-purple-300"
-        >
-          Store
-        </button>
-        <span>/</span>
-        <button
-          type="button"
-          onClick={() => void navigateAway("/studio/store?view=collections")}
-          className="font-medium hover:text-purple-600 dark:hover:text-purple-300"
-        >
-          Manage Collections
-        </button>
-        <span>/</span>
-        <span className="font-semibold text-theme">
-          {isExistingCollectionEditMode || isDraftCollectionEditMode ? "Edit Collection" : "New Collection"}
-        </span>
-      </nav>
-
-      <div className="surface-card relative overflow-hidden rounded-3xl border p-6">
-        <div className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-gradient-to-br from-purple-400/20 via-fuchsia-300/10 to-transparent blur-2xl" />
-        <div className="absolute -bottom-12 -left-10 h-40 w-40 rounded-full bg-gradient-to-tr from-indigo-300/20 via-purple-300/10 to-transparent blur-2xl" />
-        <div className="relative">
-          <p className="text-xs uppercase tracking-wide text-purple-500 font-semibold">
-            Store Collections
-          </p>
-          <h1 className="text-2xl font-bold text-theme">
+    <div className={`min-w-0 space-y-2 [overflow-wrap:anywhere] sm:space-y-3 ${isEmbeddedMobile ? "" : "pb-14 lg:pb-0"}`}>
+      <header aria-label="Collection editor" className="sticky top-0 z-30 border-b border-theme bg-[color:var(--surface-primary)]">
+        <div className="flex min-h-14 min-w-0 items-center gap-2">
+          <button type="button" onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)}
+            aria-label="Back to collections" className="grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2">
+            <span aria-hidden="true">←</span>
+          </button>
+          <div className="shrink-0" aria-hidden="true"><BrandWordmark logoSize={23} /></div>
+          <h1 className="min-w-0 flex-1 text-base font-bold leading-tight text-theme sm:text-lg">
             {isDraftCollectionEditMode ? "Edit Collection Draft" : isExistingCollectionEditMode ? "Edit Collection" : "Create Collection"}
-            <span className="ml-2 align-middle text-xs font-semibold text-theme-secondary">{effectiveEditorStatus}</span>
           </h1>
-          <p className="text-sm text-theme-secondary">
-            {isExistingCollectionEditMode
-              ? `Update metadata, product membership, and primary product order for this collection.`
-              : `Select up to ${MAX_PRODUCTS} products and take a store collection live.`}
-          </p>
+          {creationMode === "existing" && (
+            <button type="button" aria-label="Search collection products" aria-expanded={showProductSearch}
+              aria-controls="collection-product-search" onClick={() => setShowProductSearch((open) => !open)}
+              className={`grid size-11 shrink-0 place-items-center rounded-lg text-theme hover:bg-purple-50 focus-visible:outline focus-visible:outline-2 dark:hover:bg-purple-500/10 ${mobileStep === "details" ? "hidden lg:grid" : ""}`}>
+              <Search size={19} aria-hidden="true" />
+            </button>
+          )}
         </div>
+        {creationMode === "existing" && showProductSearch && (
+          <div id="collection-product-search" className={`pb-2 ${mobileStep === "details" ? "hidden lg:block" : ""}`}>
+            <SearchField placeholder="Search products..." value={search} onChange={setSearch} showFilter={false} collapsible={false} className="!max-w-none" />
+          </div>
+        )}
+      </header>
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-theme-secondary">
+        <span aria-label="Publication status">{effectiveEditorStatus}</span>
+        <span role="status" className="rounded-full bg-purple-100 px-2 py-1 font-semibold tabular-nums text-purple-800 dark:bg-purple-500/20 dark:text-purple-200">Selected {selectedProductIds.length}/{MAX_PRODUCTS}</span>
       </div>
 
-      {/*
-        One job at a time on a phone; both at once where there is room.
-
-        This page asks for two unrelated things — WHICH products are in the
-        collection, and WHAT the collection is called and how it behaves. Side
-        by side on a desktop that reads as one workspace. Stacked into a single
-        phone column it becomes an unbroken scroll where the details form sits
-        below a product grid of unknown length, so a brand cannot tell how much
-        is left or that the two halves are separate decisions.
-
-        Below `lg` they become steps. Above it nothing changes: the grid is
-        still two columns of one continuous workspace, which is the right shape
-        when both fit on screen together.
-      */}
-      <div className="mb-4 flex items-center gap-2 lg:hidden">
+      <div className="flex items-center gap-1.5 lg:hidden">
         {(['products', 'details'] as const).map((step, index) => {
           const active = mobileStep === step;
           return (
@@ -2364,7 +2351,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
               type="button"
               onClick={() => setMobileStep(step)}
               aria-current={active ? 'step' : undefined}
-              className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${
+              className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-2 py-1 text-left transition ${
                 active
                   ? 'border-gray-300 bg-purple-50/70 dark:border-white/20 dark:bg-purple-500/10'
                   : 'border-theme text-theme-secondary'
@@ -2377,7 +2364,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
               >
                 {index + 1}
               </span>
-              <span className="truncate text-xs font-semibold">
+              <span className="text-xs font-semibold">
                 {step === 'products' ? 'Products' : 'Details'}
               </span>
             </button>
@@ -2385,116 +2372,50 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
         <section
-          className={`lg:col-span-2 space-y-6 ${
+          className={`min-w-0 space-y-2 lg:col-span-2 lg:space-y-3 ${
             mobileStep === 'products' ? '' : 'hidden lg:block'
           }`}
         >
-          <div className="surface-card rounded-2xl border p-6">
-            <h2 className="text-base font-semibold text-theme">
-              How would you like to build this collection?
-            </h2>
-            <p className="text-sm text-theme-secondary mt-1">
-              Start with existing products or create new items before
-              going live.
-            </p>
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setCreationMode("existing")}
-                className={`rounded-xl border px-4 py-3 text-left transition ${
-                  creationMode === "existing"
-                    ? "border-gray-300 bg-purple-50/70 dark:border-white/20 dark:bg-purple-500/10"
-                    : "border-theme hover:border-gray-300 dark:hover:border-white/20"
-                }`}
-              >
-                <div className="text-sm font-semibold text-theme">
-                  From Existing Products
-                </div>
-                <div className="text-xs text-theme-secondary mt-1">
-                  Select from your existing store products.
-                </div>
+          <div role="group" aria-label="Build collection with" className="grid min-w-0 grid-cols-2 gap-1.5">
+            {(["existing", "new"] as const).map((mode) => (
+              <button key={mode} type="button" onClick={() => setCreationMode(mode)} aria-pressed={creationMode === mode}
+                className={`min-h-11 min-w-0 rounded-xl px-2 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 ${creationMode === mode
+                  ? "bg-purple-100 text-purple-900 dark:bg-purple-500/20 dark:text-purple-100"
+                  : "surface-control surface-interactive-hover text-theme-secondary"}`}>
+                {creationMode === mode && <span aria-hidden="true">✓ </span>}{mode === "existing" ? "Existing products" : "Create new product"}
               </button>
-              <button
-                type="button"
-                onClick={() => setCreationMode("new")}
-                className={`rounded-xl border px-4 py-3 text-left transition ${
-                  creationMode === "new"
-                    ? "border-gray-300 bg-purple-50/70 dark:border-white/20 dark:bg-purple-500/10"
-                    : "border-theme hover:border-gray-300 dark:hover:border-white/20"
-                }`}
-              >
-                <div className="text-sm font-semibold text-theme">
-                  Create New Products
-                </div>
-                <div className="text-xs text-theme-secondary mt-1">
-                  Create products and add them directly into this collection.
-                </div>
-              </button>
-            </div>
+            ))}
           </div>
 
-          <div className="surface-card relative overflow-hidden rounded-2xl border p-6">
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-purple-400 via-fuchsia-400 to-indigo-400" />
-            <div className="flex items-center justify-between mb-4 relative">
-              <h2 className="text-lg font-semibold text-theme">
-                Products
-              </h2>
-              <span className="rounded-full bg-purple-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-purple-800 dark:bg-purple-500/20 dark:text-purple-200" role="status">
-                Selected {selectedProductIds.length}/{MAX_PRODUCTS}
-              </span>
-            </div>
+          <div className="min-w-0">
             {isExistingCollectionEditMode &&
               existingLinkedProductIds.length > 0 && (
-                <div className="mb-4 rounded-xl border border-indigo-200/70 bg-indigo-50/70 px-3 py-2 text-xs font-medium text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+                <div className="mb-2 rounded-xl border border-indigo-200/70 bg-indigo-50/70 px-3 py-2 text-xs font-medium text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/10 dark:text-indigo-300">
                   {existingLinkedProductIds.length} product(s) are already
                   linked to this collection. They are pinned first and marked
                   below.
                 </div>
               )}
-            <div
-              aria-hidden={!hasPendingSelectedProducts && (readySelectedProductIds.length === 0 || hasPrimarySelection)}
-              className={`mb-4 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
-                hasPendingSelectedProducts
-                  ? "border-sky-200/70 bg-sky-50/80 text-sky-800 dark:border-sky-400/30 dark:bg-sky-500/10 dark:text-sky-300"
-                  : "border-amber-200/70 bg-amber-50/80 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-300"
-              } ${
-                !hasPendingSelectedProducts && (readySelectedProductIds.length === 0 || hasPrimarySelection) ? "invisible" : ""
-              }`}
-            >
-              <Info size={14} className="shrink-0" aria-hidden="true" />
-              <div className="grid min-w-0">
-                <span className={`col-start-1 row-start-1 ${hasPendingSelectedProducts ? "invisible" : ""}`}>
-                  Choose one selected product as the primary product before you can save or go live.
-                </span>
-                <span className={`col-start-1 row-start-1 ${hasPendingSelectedProducts ? "" : "invisible"}`}>
-                  Collection save is disabled until all selected products are ready.
-                </span>
-              </div>
-            </div>
+            {(hasPendingSelectedProducts || (readySelectedProductIds.length > 0 && !hasPrimarySelection)) && (
+              <p role="status" className="mb-2 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs font-medium text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">
+                <Info size={14} className="shrink-0" aria-hidden="true" />
+                {hasPendingSelectedProducts ? "Wait until the selected products are ready to save." : "Choose a primary product."}
+              </p>
+            )}
 
-            {creationMode === "existing" ? (
-              <SearchField
-                placeholder="Search products..."
-                value={search}
-                onChange={setSearch}
-                showFilter={false}
-                collapsible={false}
-                className="!max-w-none"
-              />
-            ) : (
-              <div className="surface-subtle rounded-xl border border-dashed p-4">
+            {creationMode === "new" && (
+              <div className="surface-subtle rounded-xl border border-dashed p-2">
                 <p className="text-sm text-theme-secondary">
-                  Add products directly to this collection. Product-level draft
-                  save is disabled in this flow.
+                  Products created here go directly into this collection.
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     onClick={() => void openCollectionProductEditor()}
                     disabled={openingProductEditor}
-                    className="rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="min-h-11 rounded-lg bg-purple-600 px-3 py-1 text-xs font-semibold text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {openingProductEditor ? "Opening product editor..." : "Create a Product"}
                   </button>
@@ -2521,19 +2442,19 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
             {creationMode === "existing" && (
               <>
                 {productsLoading ? (
-                  <div className="py-10 text-sm text-gray-500">
+                  <div className="py-3 text-sm text-gray-500">
                     Loading products...
                   </div>
                 ) : productsError ? (
-                  <div className="py-10 text-sm text-red-500">
+                  <div className="py-3 text-sm text-red-500">
                     {productsError}
                   </div>
                 ) : visibleProducts.length === 0 ? (
-                  <div className="py-10 text-sm text-gray-500">
+                  <div className="py-3 text-sm text-gray-500">
                     No products found.
                   </div>
                 ) : (
-                  <div className="mt-4 grid max-h-[min(62vh,38rem)] grid-cols-2 items-start gap-3 overflow-y-auto overscroll-y-contain p-0.5 md:grid-cols-3">
+                  <div className="mt-2 grid max-h-[min(50dvh,38rem)] grid-cols-1 items-start gap-2 overflow-y-auto overscroll-y-contain p-0.5 md:grid-cols-2 xl:grid-cols-3">
                     {displayedProducts.map((product) =>
                       renderProductSelectionCard(product),
                     )}
@@ -2546,12 +2467,12 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
               <>
                 {sessionProducts.length === 0 &&
                 queuedSessionProductsVisible.length === 0 ? (
-                  <div className="mt-4 rounded-xl border border-dashed border-theme bg-gray-50/60 dark:bg-white/5 p-6 text-sm text-theme-secondary">
+                  <div className="mt-2 rounded-xl border border-dashed border-theme bg-gray-50/60 p-3 dark:bg-white/5 text-sm text-theme-secondary">
                     No new products added yet. Use "Create a Product" to add
                     items to this collection.
                   </div>
                 ) : (
-                  <div className="mt-4 grid max-h-[min(62vh,38rem)] grid-cols-2 items-start gap-3 overflow-y-auto overscroll-y-contain p-0.5 md:grid-cols-3">
+                  <div className="mt-2 grid max-h-[min(50dvh,38rem)] grid-cols-1 items-start gap-2 overflow-y-auto overscroll-y-contain p-0.5 md:grid-cols-2 xl:grid-cols-3">
                     {sessionProducts.map((product) =>
                       renderProductSelectionCard(product, {
                         showLinkedBadge: false,
@@ -2563,7 +2484,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                         key={queuedItem.tempId}
                         className="rounded-xl border border-sky-200/70 dark:border-sky-400/30 bg-sky-50/70 dark:bg-sky-500/10 p-3 text-xs"
                       >
-                        <p className="font-semibold text-sky-700 dark:text-sky-300 line-clamp-1">
+                        <p className="font-semibold text-sky-700 dark:text-sky-300">
                           {queuedItem.name || "New Product"}
                         </p>
                         <p className="mt-1 text-sky-600/90 dark:text-sky-200/90 capitalize">
@@ -2576,7 +2497,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                                 : "Ready"}
                         </p>
                         {queuedItem.error && (
-                          <p className="mt-2 text-[11px] text-red-600 dark:text-red-300 line-clamp-2">
+                          <p className="mt-2 text-[11px] text-red-600 dark:text-red-300">
                             {queuedItem.error}
                           </p>
                         )}
@@ -2597,56 +2518,30 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
             )}
           </div>
 
-          {/* The step control above is a jump; this is the flow. Phones only —
-              on `lg` the details are already beside this column. */}
-          <button
-            type="button"
-            onClick={() => setMobileStep('details')}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 lg:hidden"
-          >
-            Next: Collection details
-            <span aria-hidden="true">→</span>
-          </button>
         </section>
 
         <section
-          className={`space-y-6 lg:sticky lg:top-4 self-start ${
+          className={`min-w-0 space-y-2 self-start lg:sticky lg:top-16 ${
             mobileStep === 'details' ? '' : 'hidden lg:block'
           }`}
         >
-          <button
-            type="button"
-            onClick={() => setMobileStep('products')}
-            className="flex items-center gap-1.5 text-xs font-semibold text-theme-secondary transition hover:text-theme lg:hidden"
-          >
-            <span aria-hidden="true">←</span>
-            Back to products
-          </button>
-
-          <div className="relative overflow-hidden rounded-2xl border border-theme dark:border-white/10 bg-white/90 dark:bg-white/5 p-6 space-y-4">
+          <div className="relative overflow-hidden rounded-2xl border border-theme dark:border-white/10 bg-white/90 p-2.5 space-y-2 dark:bg-white/5 sm:p-4">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400" />
             <h2 className="text-lg font-semibold text-theme relative">
               Collection Details
             </h2>
 
             <div className="rounded-xl border border-gray-200/70 dark:border-white/10 bg-white/40 dark:bg-white/[0.02] p-3 sm:p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wide text-theme-secondary">
-                  Collection Metadata
-                </p>
-                <span className="text-[10px] font-medium text-gray-400">
-                  Complete all fields
-                </span>
-              </div>
-              <div className="space-y-4">
-                <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="space-y-2">
                   <div>
-                    <label className="block text-xs font-semibold text-theme-secondary mb-1 flex items-center">
-                      Title
+                    <div className="mb-1 flex items-center text-xs font-semibold text-theme-secondary">
+                      <label htmlFor="collection-editor-title">Title</label>
                       <InfoTooltip text="The name of your store collection (e.g., 'Holiday Drop', 'Summer Capsule')." />
-                    </label>
+                    </div>
                     <input
                       type="text"
+                      id="collection-editor-title"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g. Holiday Drop"
@@ -2655,12 +2550,13 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-theme-secondary mb-1 flex items-center">
-                      Description
+                    <div className="mb-1 flex items-center text-xs font-semibold text-theme-secondary">
+                      <label htmlFor="collection-editor-description">Description</label>
                       <InfoTooltip text="A brief summary of this collection's theme, season, or purpose." />
-                    </label>
+                    </div>
                     <textarea
-                      rows={3}
+                      rows={2}
+                      id="collection-editor-description"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Short description"
@@ -2668,7 +2564,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-xs font-semibold text-theme-secondary mb-1 flex items-center">
                         What is it?
@@ -2738,7 +2634,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-xs font-semibold text-theme-secondary mb-1 flex items-center">
                         Who can see this?
@@ -2858,8 +2754,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
             </div>
           </div>
 
-          <div className="rounded-2xl border border-theme bg-white/80 dark:bg-white/5 p-6">
-            <h3 className="text-sm font-semibold text-theme mb-3">
+          <div className="rounded-xl border border-theme bg-white/80 p-2.5 dark:bg-white/5 sm:p-4">
+            <h3 className="mb-1 text-sm font-semibold text-theme">
               Selected Products
             </h3>
             {readySelectedProductIds.length > 0 && !hasPrimarySelection && (
@@ -2896,9 +2792,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                     return (
                       <div
                         key={entry.id}
-                        className="flex items-center justify-between text-xs text-theme-secondary"
+                        className="grid min-w-0 gap-1 border-b border-theme pb-1 last:border-0 text-xs text-theme-secondary"
                       >
-                        <span className="line-clamp-1 flex items-center gap-2">
+                        <span className="flex min-w-0 flex-wrap items-center gap-1 break-words">
                           {displayName}
                           {isPrimary && (
                             <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
@@ -2922,7 +2818,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                             </span>
                           )}
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="grid min-w-0 grid-cols-3 items-center gap-1">
                           <button
                             type="button"
                             onClick={() => {
@@ -2931,7 +2827,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                               }
                             }}
                             disabled={!canSetPrimary}
-                            className="text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            aria-pressed={isPrimary}
+                            className="min-h-11 px-1 text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {isPrimary ? "Primary" : "Set Primary"}
                           </button>
@@ -2943,14 +2840,14 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                               }
                             }}
                             disabled={openingProductEditor || !canEdit}
-                            className="text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="min-h-11 px-1 text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => toggleProduct(entry.id)}
-                            className="text-purple-600 hover:text-purple-700"
+                            className="min-h-11 px-1 text-purple-600 hover:text-purple-700"
                           >
                             Remove
                           </button>
@@ -2981,8 +2878,17 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       {collectionReviewHint && (
         <p className="pt-2 text-xs text-theme-secondary">{collectionReviewHint}</p>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-        <StudioCollectionBack onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)} />
+      <footer aria-label="Collection editor actions" style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
+        className={`z-40 min-w-0 border-t border-theme bg-[color:var(--surface-primary)] py-1.5 ${isEmbeddedMobile ? "sticky bottom-0" : "fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] sm:inset-x-4 lg:sticky lg:inset-x-auto lg:bottom-0"}`}>
+        {mobileStep === "products" && (
+          <button type="button" onClick={() => setMobileStep("details")}
+            className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-[color:var(--wiez-action-brand)] px-3 text-xs font-semibold text-white lg:hidden">
+            Next: Collection details <span aria-hidden="true">→</span>
+          </button>
+        )}
+        <div className={`min-w-0 flex-wrap items-center justify-end gap-1.5 ${mobileStep === "products" ? "hidden lg:flex" : "flex"}`}>
+        <button type="button" onClick={() => mobileStep === "details" ? setMobileStep("products") : void navigateAway(STUDIO_COLLECTIONS_URL)}
+          className="min-h-11 rounded-lg px-2 text-xs font-semibold text-theme lg:hidden">Back</button>
         {/*
           Only a PUBLISHED collection collapses to a single "Save changes".
           A collection answering a change request keeps the full set — park it
@@ -2994,7 +2900,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
             type="button"
             onClick={() => handleSubmit("publish")}
             disabled={submitting || hasPendingSelectedProducts || publishBlockedByProducts}
-            className="rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 disabled:opacity-60 inline-flex items-center gap-2"
+            className="min-h-11 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-purple-500/20 disabled:opacity-60 inline-flex items-center gap-2"
           >
             {submitting && (
               <MuseLoader size={14} />
@@ -3007,7 +2913,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
               type="button"
               onClick={() => handleSubmit("draft")}
               disabled={submitting || hasPendingSelectedProducts}
-              className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:opacity-60 inline-flex items-center gap-2 dark:bg-white/10 dark:text-gray-300"
+              className="min-h-11 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200 disabled:opacity-60 inline-flex items-center gap-2 dark:bg-white/10 dark:text-gray-300"
             >
               {submitting && submitAction === "draft" && (
                 <MuseLoader size={14} />
@@ -3035,7 +2941,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
             </button>
           </>
         )}
-      </div>
+        </div>
+      </footer>
 
       {previewProduct && (
         <OverlayPortal>

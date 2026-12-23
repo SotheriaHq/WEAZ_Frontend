@@ -98,6 +98,17 @@ jobs:
           path: test-results/mobile-studio-create-product
           if-no-files-found: ignore
 
+      - name: Create Collection workspace at 320, 360 and 390px
+        run: npx playwright test --config playwright.studio-collection-builder.config.ts
+
+      - name: Preserve Create Collection screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-create-collection-mobile-visuals
+          path: test-results/mobile-studio-collection-builder
+          if-no-files-found: ignore
+
       - name: Run Lighthouse CI
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.cjs
 
