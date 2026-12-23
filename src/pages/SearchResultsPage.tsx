@@ -161,38 +161,35 @@ const SearchResultsPage: React.FC = () => {
   return (
     <div className="aru-search-entry min-h-[calc(100dvh-4rem)] bg-[var(--wiez-surface-subtle,#f7f3ea)] px-4 pb-6 pt-4 dark:bg-[var(--wiez-surface-canvas,#080808)] sm:px-6 lg:px-10">
       <div className="mx-auto max-w-6xl space-y-6">
-        <div className="rounded-[2rem] border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/80 p-5 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-white/5 sm:p-6">
-          <div className="space-y-4">
-            <h1 className="sr-only">Search</h1>
+        <h1 className="sr-only">Search</h1>
 
-            <SearchBarWithSuggestions
-              initialValue={query}
-              onSubmitQuery={submitQuery}
-              onClearQuery={clearQuery}
-              enableGlobalShortcut={false}
-              collapsible={false}
-              placeholder="Search"
-              className="!max-w-none"
-            />
+        <SearchBarWithSuggestions
+          initialValue={query}
+          onSubmitQuery={submitQuery}
+          onClearQuery={clearQuery}
+          enableGlobalShortcut={false}
+          collapsible={false}
+          placeholder="Search"
+          className="!max-w-none"
+        />
 
-            <div className="flex flex-wrap gap-2">
-              {TABS.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => updateType(tab.key)}
-                  className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                    activeType === tab.key
-                      ? 'bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
-                      : 'bg-[var(--wiez-surface-card,#ffffff)] text-gray-700 border border-[var(--wiez-border-subtle,#e5e7eb)] hover:bg-[var(--wiez-surface-subtle,#f7f3ea)] dark:bg-white/[0.08] dark:text-gray-200 dark:border-white/10 dark:hover:bg-white/[0.12]'
-                  }`}
-                >
-                  {tab.label}
-                  {tab.key !== 'all' && results ? ` (${results.counts[tab.key] || 0})` : ''}
-                </button>
-              ))}
-            </div>
-          </div>
+        <div role="group" aria-label="Search categories" className="flex min-w-0 flex-wrap items-center gap-2">
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => updateType(tab.key)}
+              aria-pressed={activeType === tab.key}
+              className={`min-h-11 max-w-full rounded-full px-3 py-2 text-sm font-medium [overflow-wrap:anywhere] transition sm:px-4 ${
+                activeType === tab.key
+                  ? 'bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
+                  : 'bg-[var(--wiez-surface-card,#ffffff)] text-gray-700 border border-[var(--wiez-border-subtle,#e5e7eb)] hover:bg-[var(--wiez-surface-subtle,#f7f3ea)] dark:bg-white/[0.08] dark:text-gray-200 dark:border-white/10 dark:hover:bg-white/[0.12]'
+              }`}
+            >
+              {tab.label}
+              {tab.key !== 'all' && results ? ` (${results.counts[tab.key] || 0})` : ''}
+            </button>
+          ))}
         </div>
 
         {refineResults ? (
