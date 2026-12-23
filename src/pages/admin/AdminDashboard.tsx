@@ -7,6 +7,7 @@ import useCachedResource from '@/hooks/useCachedResource';
 import { WIEZ_COUNT_STALE_TIME_MS } from '@/query/queryClient';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { canAccessAdminPath } from '@/components/admin/adminNavigation';
+import { adminVerificationRequirement, retryAdminVerification } from '@/auth/adminVerificationRequirement';
 import { AdminSignupTrend } from '@/components/admin/AdminSignupTrend';
 
 type RecentLog = {
@@ -157,7 +158,7 @@ const AdminDashboard: React.FC = () => {
   const canReadDashboard = hasPermission('DASHBOARD_READ');
 
 
-  const { data: stats, loading } = useCachedResource<DashboardStats>({
+  const { data: stats, loading, error: statsError, refetch: retryStats } = useCachedResource<DashboardStats>({
     queryKey: ['admin', 'dashboard', 'stats'],
     queryFn: async () => {
       const res = await adminDashboardApi.getStats();
@@ -168,7 +169,7 @@ const AdminDashboard: React.FC = () => {
     refetchInterval: 60_000,
   });
 
-  const { data: badges } = useCachedResource<LiveBadges>({
+  const { data: badges, error: badgeError, refetch: retryBadges } = useCachedResource<LiveBadges>({
     queryKey: ['admin', 'dashboard', 'badges'],
     queryFn: async () => {
       const res = await adminDashboardApi.getLiveBadges();
@@ -297,6 +298,15 @@ const AdminDashboard: React.FC = () => {
     const days = Math.floor(hrs / 24);
     return `${days}d ago`;
   };
+
+  const verification = adminVerificationRequirement(statsError) ?? adminVerificationRequirement(badgeError);
+  if (canReadDashboard && verification) {
+    return <section className="space-y-3">
+      <h2 className="text-2xl font-bold">Platform Overview</h2>
+      <p role="status">{verification}</p>
+      <button type="button" className="font-semibold text-primary underline" onClick={() => retryAdminVerification(async () => { await Promise.all([retryStats(), retryBadges()]); })}>Continue security verification</button>
+    </section>;
+  }
 
   if (!canReadDashboard) {
     return (

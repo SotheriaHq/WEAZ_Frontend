@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
+import { retryAdminVerification } from '@/auth/adminVerificationRequirement';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import type { AdminDispute } from '@/types/admin';
@@ -61,7 +62,7 @@ const AdminDisputesPage: React.FC = () => {
     search: '',
   });
 
-  const { rows, counts, loading, error, reload } = useUnifiedDisputeQueue(filters);
+  const { rows, counts, loading, error, verificationRequired, reload } = useUnifiedDisputeQueue(filters);
 
   const ownershipChips = useMemo(
     () =>
@@ -142,11 +143,11 @@ const AdminDisputesPage: React.FC = () => {
         </div>
       </div>
 
-      {error && <div className="text-sm text-red-500">{error}</div>}
+      {error && <div role="status" className="space-y-2 text-sm text-gray-700 dark:text-gray-300"><p>{error}</p><button type="button" disabled={loading} onClick={() => verificationRequired ? retryAdminVerification(reload) : void reload()} className="font-semibold text-primary underline">{verificationRequired ? 'Continue security verification' : 'Retry disputes'}</button></div>}
 
       {loading ? (
         <div className="text-sm text-gray-500">Loading...</div>
-      ) : (
+      ) : verificationRequired ? null : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -211,7 +212,7 @@ const AdminDisputesPage: React.FC = () => {
                   </td>
                 </tr>
               ))}
-              {rows.length === 0 && (
+              {rows.length === 0 && !error && (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-gray-500">
                     Nothing here. Try a different filter.
