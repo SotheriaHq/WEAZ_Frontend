@@ -78,3 +78,8 @@
 .desktop-runway-actions .desktop-runway-reaction * {text-shadow:none;filter:none;}
 .desktop-runway-actions .desktop-runway-reaction .thread-button--runway {color:inherit;}
 .desktop-runway-meta-body button[aria-label="Post comment"]:disabled {box-shadow:none;}
+
+.desktop-runway-actions .desktop-runway-reaction .thread-button-root {display:flex;flex-direction:column;align-items:center;gap:0;}
+.desktop-runway-actions .desktop-runway-reaction .thread-button-root button {min-height:17px;height:auto;line-height:1;padding:0;color:var(--text-primary);font-size:10px;}
+.desktop-runway-actions .desktop-runway-action-grid > button:has(.bag-pulse-icon) {background:transparent!important;box-shadow:none!important;color:var(--color-primary,#6c34b7);}
+.desktop-runway-actions .bag-pulse-core {background:transparent!important;box-shadow:none!important;border:0!important;color:inherit;}
