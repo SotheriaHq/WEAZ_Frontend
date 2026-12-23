@@ -36,6 +36,7 @@ function fixture(root, native) {
   const retry = load(path.join(root, 'src/auth/securityRequestRetry.ts'), {
     './securityChallenge': security,
     './mfaEnrollmentDeferral': enrollmentDeferral,
+    ...(native ? {} : { './dashboardReadPromptDeferral': load(path.join(root, 'src/auth/dashboardReadPromptDeferral.ts'), {}) }),
   });
   const passwordRotation = load(path.join(root, 'src/auth/passwordSessionRotation.ts'), { './securityChallenge': security });
   const dependencies = {

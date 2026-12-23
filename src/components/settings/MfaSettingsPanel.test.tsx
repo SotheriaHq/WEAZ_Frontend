@@ -8,6 +8,7 @@ import { MfaSetupModal, MfaVerificationDialog } from './MfaSettingsPanel';
 import { SecurityMfaApi, type MfaStatus } from '@/api/SecurityMfaApi';
 import { createPasskey, passkeyAvailability } from '@/auth/passkeys';
 import { securityChallenges, SecurityVerificationError } from '@/auth/securityChallenge';
+import { clearDashboardReadPromptDeferral, dashboardReadPromptDeferred } from '@/auth/dashboardReadPromptDeferral';
 import { requestPhoneSessionVerification } from '@/auth/parentSessionBridge';
 const routeSession = vi.hoisted(() => ({ token: null as string | null }));
 vi.mock('@/api/httpClient', () => ({ apiClient: {}, getStoredAccessToken: () => routeSession.token }));
@@ -335,4 +336,21 @@ describe('recovery actions layout and keyboard interaction', () => {
     expect(SecurityMfaApi.reviewRecovery).not.toHaveBeenCalled();
     expect(screen.getByRole('group', { name: 'Recovery review navigation' })).toHaveClass('flex-wrap', 'items-center');
   });
+});
+
+it('closes a Dashboard read verification on explicit cancel and defers late prompts', async () => {
+  render(<MemoryRouter initialEntries={['/admin']}><MfaVerificationDialog /></MemoryRouter>);
+  let result!: ReturnType<typeof securityChallenges.request>;
+  try {
+    await act(async () => {
+      result = securityChallenges.request({ code: 'STEP_UP_REQUIRED', sensitivity: 'SENSITIVE_READ', challengeId: 'read-fixture',
+        deadline: performance.now() + 300_000, review: { title: 'Dashboard read' } }, 'dashboard-session', () => 'dashboard-session');
+      void result.catch(() => undefined);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel verification' }));
+    await expect(result).rejects.toThrow('Verification cancelled.');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(dashboardReadPromptDeferred('dashboard-session')).toBe(true);
+    expect(dashboardReadPromptDeferred('other-session')).toBe(false);
+  } finally { clearDashboardReadPromptDeferral('dashboard-session'); }
 });
