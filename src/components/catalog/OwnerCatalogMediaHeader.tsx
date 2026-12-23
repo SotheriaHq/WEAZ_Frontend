@@ -47,8 +47,6 @@ type OwnerHeaderProfileBase = {
 
 interface OwnerCatalogMediaHeaderProps {
   profile: OwnerHeaderProfileBase;
-  isStoreOpen?: boolean;
-  storeStatus?: string | null;
   onEditProfile?: () => void;
   onShareProfile?: () => void;
   onShowQrCode?: () => void;
@@ -69,8 +67,6 @@ const mapUploadedMedia = (uploaded: any, fallbackFileName: string) => ({
 
 const OwnerCatalogMediaHeaderComponent: React.FC<OwnerCatalogMediaHeaderProps> = ({
   profile,
-  isStoreOpen,
-  storeStatus,
   onEditProfile,
   onShareProfile,
   onShowQrCode,
@@ -474,9 +470,6 @@ const OwnerCatalogMediaHeaderComponent: React.FC<OwnerCatalogMediaHeaderProps> =
 
       <ProfileHeader
         profile={headerProfile}
-        showStoreStatus
-        isStoreOpen={isStoreOpen}
-        storeStatus={storeStatus}
         canEdit
         onEditProfile={onEditProfile}
         onShareProfile={onShareProfile}
