@@ -127,6 +127,9 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
             </div>
           )}
 
+          {hasBannerImage && profile.isOwner ? (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 rounded-b-3xl bg-gradient-to-t from-black/80 via-black/50 to-transparent" />
+          ) : null}
           {showBannerLoader && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm">
               <MuseLoader size={72} />
@@ -278,16 +281,16 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               </span>
             ) : null}
             {tags.length > 0 ? (
-              <div className="mt-2 grid w-fit max-w-full grid-cols-[repeat(3,minmax(0,auto))] justify-items-start gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide">
+              <div className={profile.isOwner ? "mt-2 flex w-fit max-w-full min-w-0 flex-wrap gap-1" : "mt-2 grid w-fit max-w-full grid-cols-[repeat(3,minmax(0,auto))] justify-items-start gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide"}>
                 {tags.map((tag) => {
                   const color = getTagColor(tag);
                   return (
                     <Tag
                       key={tag}
-                      label={<FitText text={`#${tag}`} maxPx={11} minPx={7} className="font-bold" />}
+                      label={profile.isOwner ? <span className="min-w-0 break-all whitespace-normal text-[10px] font-bold">#{tag}</span> : <FitText text={`#${tag}`} maxPx={11} minPx={7} className="font-bold" />}
                       color={color}
                       size="xs"
-                      className="max-w-full min-w-0"
+                      className={profile.isOwner ? "max-w-full min-w-0 !whitespace-normal" : "max-w-full min-w-0"}
                     />
                   );
                 })}
