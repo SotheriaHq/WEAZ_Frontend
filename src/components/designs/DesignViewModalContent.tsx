@@ -73,6 +73,7 @@ export type DesignViewModalProps = {
   onClose: () => void;
   onCommentCountChange?: (newCount: number) => void;
   backLabel?: string | null;
+  embedded?: boolean;
 };
 
 type ModalMedia = {
@@ -96,6 +97,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   onClose,
   onCommentCountChange,
   backLabel = null,
+  embedded = false,
 }) => {
   const [commentCount, setCommentCount] = React.useState<number>(0);
   const [commentText, setCommentText] = React.useState('');
@@ -383,7 +385,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   }, [open, itemId]);
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const originalBodyOverflow = document.body.style.overflow;
     const originalHtmlOverflow = document.documentElement.style.overflow;
 
@@ -394,7 +396,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       document.body.style.overflow = originalBodyOverflow;
       document.documentElement.style.overflow = originalHtmlOverflow;
     };
-  }, [open]);
+  }, [open, embedded]);
 
   React.useEffect(() => {
     if (!open || !activeMediaId || !isAuth) {
@@ -452,7 +454,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   );
 
   React.useEffect(() => {
-    if (!open || mediaItems.length < 2) return;
+    if (!open || embedded || mediaItems.length < 2) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -467,7 +469,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, mediaItems.length, stepMedia]);
+  }, [open, embedded, mediaItems.length, stepMedia]);
 
   if (!open || !item) return null;
 
@@ -1070,37 +1072,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     );
   }
 
-  return (
-    <OverlayPortal>
-      <div
-        className="fixed inset-0 z-layer-modal flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div
-          ref={dialogRef}
-          className="relative w-[98vw] md:w-[88vw] max-w-[1360px] neu-modal-surface rounded-[28px] overflow-hidden shadow-2xl border border-white/20"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={onClose}
-            className={`wiez-lg-surface wiez-lg-regular wiez-lg-interactive absolute top-3 right-3 z-50 inline-flex h-9 items-center justify-center gap-1 rounded-full ${
-              backLabel ? 'px-3' : 'w-9'
-            }`}
-            aria-label={backLabel ? `Back to ${backLabel}` : 'Close'}
-          >
-            <span aria-hidden="true" className="text-lg leading-none text-[color:var(--neu-text-muted)]">
-              {backLabel ? '←' : '×'}
-            </span>
-            {backLabel ? (
-              <span className="text-xs font-semibold text-[color:var(--neu-text-muted)]">{backLabel}</span>
-            ) : null}
-          </button>
-
-          <div className="grid md:grid-cols-[minmax(0,58%)_minmax(0,42%)] h-[min(92vh,860px)]">
+  const desktopBody = (
+    <div className={embedded ? "grid h-full grid-cols-[minmax(0,44%)_minmax(0,56%)] [&>*:first-child]:col-start-2 [&>*:first-child]:row-start-1 [&>*:last-child]:col-start-1 [&>*:last-child]:row-start-1" : "grid md:grid-cols-[minmax(0,58%)_minmax(0,42%)] h-[min(92vh,860px)]"}>
             {/*
               The controls sit OUTSIDE the scroller, over it.
 
@@ -1513,6 +1486,47 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
               </div>
             </div>
           </div>
+  );
+  if (embedded) {
+    return (
+      <div className="relative h-full min-h-0 overflow-hidden rounded-2xl border border-white/20 neu-modal-surface">
+        {desktopBody}
+        {customComposerOverlay}
+      </div>
+    );
+  }
+
+  return (
+    <OverlayPortal>
+      <div
+        className="fixed inset-0 z-layer-modal flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          ref={dialogRef}
+          className="relative w-[98vw] md:w-[88vw] max-w-[1360px] neu-modal-surface rounded-[28px] overflow-hidden shadow-2xl border border-white/20"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            onClick={onClose}
+            className={`wiez-lg-surface wiez-lg-regular wiez-lg-interactive absolute top-3 right-3 z-50 inline-flex h-9 items-center justify-center gap-1 rounded-full ${
+              backLabel ? 'px-3' : 'w-9'
+            }`}
+            aria-label={backLabel ? `Back to ${backLabel}` : 'Close'}
+          >
+            <span aria-hidden="true" className="text-lg leading-none text-[color:var(--neu-text-muted)]">
+              {backLabel ? '←' : '×'}
+            </span>
+            {backLabel ? (
+              <span className="text-xs font-semibold text-[color:var(--neu-text-muted)]">{backLabel}</span>
+            ) : null}
+          </button>
+
+          {desktopBody}
 
           {/* The floating share button that used to live here is gone.
               It hovered at `right-4 bottom-28`, which put it on top of the
