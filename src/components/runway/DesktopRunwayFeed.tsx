@@ -36,8 +36,8 @@ const Poster = ({item, lazy = true}: {item: MarketItem; lazy?: boolean}) => (
     src={item.media.previewUrl || (!item.media.type.toUpperCase().includes('VIDEO') ? item.media.url : null)}
     fileId={!item.media.type.toUpperCase().includes('VIDEO') ? item.media.fileId : null}
     alt={item.collectionTitle}
-    fit="cover"
-    className="h-full w-full object-cover"
+    fit="contain"
+    className="h-full w-full object-contain"
     containerClassName="h-full w-full"
     maxHeightClassName="max-h-full"
     loading={lazy ? 'lazy' : 'eager'}
