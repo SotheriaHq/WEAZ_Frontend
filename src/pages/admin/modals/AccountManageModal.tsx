@@ -2,7 +2,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { getApiSessionScope } from '@/api/httpClient';
 import { AdminReissueIdentityReference, isProfileUid } from '@/components/admin/AdminReissueIdentityReference';
-import { generateUserUid } from '@/utils/userUid';
+import { generateUserUid, matchesProfileUid } from '@/utils/userUid';
 import { AdminBrandQueueControls } from '@/components/custom-orders/QueueBrandControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -532,7 +532,7 @@ const AccountManageModal: React.FC<Props> = ({
       toast.error('All verification fields are required');
       return;
     }
-    if (securityGate.actorProfileUid !== actorUid || securityGate.targetProfileUid !== targetUid) {
+    if (!matchesProfileUid(securityGate.actorProfileUid, actorUid) || !matchesProfileUid(securityGate.targetProfileUid, targetUid)) {
       toast.error('Enter each profile UID in its matching field.');
       return;
     }

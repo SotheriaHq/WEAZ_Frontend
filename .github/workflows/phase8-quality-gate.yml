@@ -157,7 +157,7 @@ jobs:
         run: npx vitest run src/auth/adminVerificationRequirement.test.ts
 
       - name: Admin temporary-password confirmation reference
-        run: npx vitest run src/components/admin/AdminReissueIdentityReference.test.tsx
+        run: npx vitest run src/components/admin/AdminReissueIdentityReference.test.tsx src/__tests__/userUid.test.ts
 
       - name: Admin content review modes
         run: npx vitest run src/pages/admin/AdminContentReviewPage.test.tsx

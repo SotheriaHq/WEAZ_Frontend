@@ -93,7 +93,7 @@ const AdminDisputesPage: React.FC = () => {
             owns a dispute at a time, and ownership can only be handed on.
           </p>
         </div>
-        {hasPermission('DISPUTES_RESOLVE') && (
+        {!verificationRequired && hasPermission('DISPUTES_RESOLVE') && (
           <button
             onClick={() => setShowCreate(true)}
             className="rounded-lg bg-primary px-4 py-3 text-sm font-medium text-white transition hover:bg-primary/90"
@@ -105,7 +105,7 @@ const AdminDisputesPage: React.FC = () => {
 
       {/* Triage first. An admin opening this page is asking "what needs me?",
           not "show me everything in creation order". */}
-      <DisputeOwnershipTabs
+      {!verificationRequired && <><DisputeOwnershipTabs
         tabs={ownershipChips}
         value={filters.ownership}
         onChange={(ownership) => setFilters((prev) => ({ ...prev, ownership }))}
@@ -143,6 +143,7 @@ const AdminDisputesPage: React.FC = () => {
         </div>
       </div>
 
+      </>}
       {error && <div role="status" className="space-y-2 text-sm text-gray-700 dark:text-gray-300"><p>{error}</p><button type="button" disabled={loading} onClick={() => verificationRequired ? retryAdminVerification(reload) : void reload()} className="font-semibold text-primary underline">{verificationRequired ? 'Continue security verification' : 'Retry disputes'}</button></div>}
 
       {loading ? (
