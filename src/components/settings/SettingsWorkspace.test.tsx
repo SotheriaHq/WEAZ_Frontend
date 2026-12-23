@@ -22,8 +22,8 @@ describe('Settings workspace', () => {
     const rail = screen.getByRole('complementary', { name: 'Settings menu' });
     expect(input.closest('#settings-detail')?.nextElementSibling).toBe(rail);
     fireEvent.change(input, { target: { value: 'Retained draft' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Hide menu' }));
-    expect(screen.getByRole('button', { name: 'Show menu' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Settings sections' }));
+    expect(screen.getByRole('button', { name: 'Show Settings sections' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('textbox')).toBe(input);
     expect(input).toHaveValue('Retained draft');
   });
@@ -34,13 +34,13 @@ describe('Settings workspace', () => {
       ? <button type="button" onClick={close}>Choose a setting</button> : null}>
       <p>Settings detail</p>
     </SettingsWorkspace>);
-    const launcher = screen.getByRole('button', { name: 'Menu' });
+    const launcher = screen.getByRole('button', { name: 'Open Settings sections' });
     fireEvent.click(launcher);
     expect(launcher).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('dialog', { name: 'Settings menu' })).toHaveAttribute('open');
+    expect(screen.getByRole('dialog', { name: 'Settings sections' })).toHaveAttribute('open');
     fireEvent.click(screen.getByRole('button', { name: 'Choose a setting' }));
     expect(launcher).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back from this Settings page' }));
     expect(back).toHaveBeenCalledOnce();
   });
 });

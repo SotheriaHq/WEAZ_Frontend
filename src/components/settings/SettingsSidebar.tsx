@@ -233,6 +233,7 @@ const sidebarGroups: SidebarGroup[] = [
 interface SettingsSidebarProps {
   active: string;
   onSelect?: (key: string) => void;
+  onNavigate?: (path: string) => void;
 }
 
 export function getGroupForKey(key: string): SidebarGroup | undefined {
@@ -312,6 +313,7 @@ export function resolveSettingsTab(
 export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   active,
   onSelect,
+  onNavigate,
 }) => {
   const navigate = useNavigate();
   const me = useSelector((state: RootState) => state.user.profile);
@@ -340,7 +342,10 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   };
 
   const handleSelect = (key: string, path: string) => {
-    if (!path.startsWith('/settings?') || active !== key) navigate(path);
+    if (!path.startsWith('/settings?') || active !== key) {
+      if (onNavigate) onNavigate(path);
+      else navigate(path);
+    }
     onSelect?.(key);
   };
 

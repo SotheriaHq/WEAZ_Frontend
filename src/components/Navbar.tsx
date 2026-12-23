@@ -1,3 +1,4 @@
+import { isSettingsRoute, settingsEntryState } from '@/lib/settingsNavigation';
 import { useQuery } from '@tanstack/react-query';
 import { brandApi } from '@/api/BrandApi';
 import { verificationStatusLabel } from '@/components/studio/verification/verificationShared';
@@ -110,6 +111,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const location = useLocation();
   const isSearchRoute = location.pathname === '/search';
   const isNotificationsPage = location.pathname === '/notifications';
+  const isSettingsPage = isSettingsRoute(location.pathname);
   const isMarketHome = location.pathname === '/market';
   const compactStoreHeader = profileMenuContext === 'studio' && location.pathname === '/studio/store';
   const storeBrandName = getActiveBrandMembership(user)?.brandName || user?.brandFullName || resolveAccountDisplayName(user) || 'Store';
@@ -123,7 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const committedSearch = useCommittedSearch();
   const isMobileViewport = useSelector(selectIsMobile);
   const isStudioProfileMenu = profileMenuContext === 'studio';
-  const hideStandaloneNotifications = (collapseNotificationsIntoProfile && isMobileViewport) || isStudioProfileMenu;
+  const hideStandaloneNotifications = isSettingsPage || (collapseNotificationsIntoProfile && isMobileViewport) || isStudioProfileMenu;
 
   const goToNotifications = React.useCallback(() => {
     if (location.pathname === '/notifications') return;
@@ -350,7 +352,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           <DropdownItem
             leftIcon={<AruIconGlyph def={settingsIconDef} size={18} />}
             onClick={() => {
-              navigate('/settings');
+              if (!isSettingsPage) {
+                navigate('/settings', { state: settingsEntryState(`${location.pathname}${location.search}${location.hash}`) });
+              }
               setShowProfileMenu(false);
             }}
           >
@@ -469,9 +473,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
         />
       ) : null}
 
-      <div className={`relative flex min-h-16 h-full items-center justify-between ${studioCustomerHeader ? "gap-1 sm:gap-4" : compactStoreHeader ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
+      <div className={`relative flex min-h-16 h-full items-center justify-between ${isSettingsPage ? "gap-1.5" : studioCustomerHeader ? "gap-1 sm:gap-4" : compactStoreHeader ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
         <div className={compactStoreHeader ? "flex min-w-0 flex-1 items-center lg:flex-none" : "flex shrink-0 items-center"}>
-          {!minimal ? (
+          {!minimal && !isSettingsPage ? (
             <button
               type="button"
               onClick={() => dispatch(toggleSidebar())}
@@ -482,7 +486,12 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {studioCustomerHeader ? (
+          {isSettingsPage ? (
+            <div className="flex min-w-0 items-center gap-1.5">
+              <BrandWordmark logoSize={26} />
+              <span className="font-extrabold text-theme sm:text-xl">Settings</span>
+            </div>
+          ) : studioCustomerHeader ? (
             <div className="flex min-w-0 items-center gap-2">
               <button type="button" aria-label="ARU home" onClick={() => { dispatch(closeSidebar()); navigate('/'); }} className="shrink-0">
                 <BrandWordmark logoSize={30} showName={false}/>
@@ -533,7 +542,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           )}
         </div>
 
-        {!minimal && !isNotificationsPage && !studioCustomerHeader ? (
+        {!minimal && !isNotificationsPage && !studioCustomerHeader && !isSettingsPage ? (
           <div className={`hidden flex-1 justify-center px-6 ${isStudioProfileMenu ? 'xl:flex' : 'sm:flex'}`}>
             <div className="flex w-full items-center gap-2">
               <SearchBarWithSuggestions
@@ -552,7 +561,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               take you where you already are is a dead tap target, and it sat
               directly above the page's own search field. */}
           {studioCustomerHeader ? <StudioCustomerSearch {...studioCustomerHeader.search}/> : null}
-          {!minimal && !isSearchRoute && !isStudioProfileMenu && !isNotificationsPage ? (
+          {!minimal && !isSearchRoute && !isStudioProfileMenu && !isNotificationsPage && !isSettingsPage ? (
             <button
               type="button"
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)] sm:hidden"
@@ -571,7 +580,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           {/* Brands sell; they do not shop. Wishlist and Bag are buyer state, and
               leaving them here gave a seller a route into their own checkout and
               from there into the buyer orders view — which is not their orders. */}
-          {user && !isAdmin && !hasBrandAccess ? (
+          {user && !isAdmin && !hasBrandAccess && !isSettingsPage ? (
             <button
               type="button"
               onClick={() => dispatch(isWishlistOpen ? closeWishlistDrawer() : openWishlistDrawer())}
@@ -583,7 +592,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {!isAdmin && !hasBrandAccess && !isMobileViewport ? (
+          {!isAdmin && !hasBrandAccess && !isMobileViewport && !isSettingsPage ? (
             <button
               type="button"
               onClick={() => {if (location.pathname !== '/bag') dispatch(isCartOpen ? closeCartDrawer() : openCartDrawer());}}
@@ -643,6 +652,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </FrostedButton>
           ) : null}
 
+          {isSettingsPage ? <div id="settings-navbar-controls" className="flex shrink-0 items-center" /> : null}
           {user ? renderProfileMenu() : null}
         </div>
       </div>
