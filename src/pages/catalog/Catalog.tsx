@@ -834,7 +834,9 @@ const ProfilePage: React.FC = () => {
     if (isVisitorView) return Boolean(visitorProfile?.isStoreOpen);
     return Boolean(storeStatus?.isStoreOpen);
   }, [isVisitorView, visitorProfile?.isStoreOpen, storeStatus?.isStoreOpen]);
-  const visitorStoreAvailability = resolveStoreAvailabilityState({ storeStatus: visitorProfile?.storeStatus, isStoreOpen: visitorProfile?.isStoreOpen });
+  const storeTabAvailability = isOwner
+    ? resolveStoreAvailabilityState({ storeStatus: brandProfile?.storeStatus, isStoreOpen: storeStatus?.isStoreOpen })
+    : resolveStoreAvailabilityState({ storeStatus: visitorProfile?.storeStatus, isStoreOpen: visitorProfile?.isStoreOpen });
 
   const shopBrandId = routeBrandId ?? ownerBrandId ?? '';
   
@@ -2140,10 +2142,7 @@ const ProfilePage: React.FC = () => {
   const brandData = {
     brandName: viewDisplayData.brandName,
     title: isOwner ? 'About My Content' : 'About',
-    description:
-      viewDisplayData.description || (isOwner
-        ? `${viewDisplayData.brandName} is a Lagos-based fashion brand where indigenous Nigerian textiles meet modern fashion innovation.`
-        : 'Welcome!'),
+    description: viewDisplayData.description || '',
     socialLinks: {
       instagram: viewDisplayData.socialLinks?.instagram || undefined,
       facebook: viewDisplayData.socialLinks?.facebook || undefined,
@@ -2151,8 +2150,8 @@ const ProfilePage: React.FC = () => {
       website: viewDisplayData.socialLinks?.website || undefined,
     },
     contactInfo: {
-      email: viewDisplayData.contactInfo?.email ?? 'contact@brand.com',
-      phone: viewDisplayData.contactInfo?.phone ?? '',
+      email: viewDisplayData.contactInfo?.email ?? null,
+      phone: viewDisplayData.contactInfo?.phone ?? null,
     },
     tags: viewDisplayData.hashtags || [],
     businessType: viewDisplayData.contactInfo?.businessType || undefined,
@@ -2320,8 +2319,6 @@ const ProfilePage: React.FC = () => {
       {isOwner ? (
         <OwnerCatalogMediaHeader
           profile={ownerHeaderProfile}
-          isStoreOpen={storeStatus ? viewIsStoreOpen : undefined}
-          storeStatus={brandProfile?.storeStatus ?? null}
           onEditProfile={handleOpenHeaderQuickEdit}
           onShareProfile={handleShareProfile}
           onShowQrCode={() => setIsBrandQrOpen(true)}
@@ -2349,10 +2346,10 @@ const ProfilePage: React.FC = () => {
             tabs={['Content', 'Store', 'Reviews', 'Us']}
             labels={{
               Content: isOwner ? 'My Content' : 'Content',
-              Store: !isOwner && visitorStoreAvailability !== 'UNKNOWN' ? (
+              Store: storeTabAvailability !== 'UNKNOWN' ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className={`size-2 rounded-full ${visitorStoreAvailability === 'OPEN' ? 'bg-emerald-500' : visitorStoreAvailability === 'CLOSED' ? 'bg-rose-500' : 'bg-amber-500'}`} />
-                  Store<span className="sr-only"> ({STORE_STATUS_DESCRIPTORS[visitorStoreAvailability].label})</span>
+                  <span aria-hidden="true" className={`size-2 rounded-full ${storeTabAvailability === 'OPEN' ? 'bg-emerald-500' : storeTabAvailability === 'CLOSED' ? 'bg-rose-500' : 'bg-amber-500'}`} />
+                  Store<span className="sr-only"> ({STORE_STATUS_DESCRIPTORS[storeTabAvailability].label})</span>
                 </span>
               ) : 'Store',
             }}
@@ -2375,7 +2372,7 @@ const ProfilePage: React.FC = () => {
                 isStoreOpen={viewIsStoreOpen}
                 isOwner={isOwner}
                 ownerHasStoreProfile={ownerHasStoreProfile}
-                compactVisitor={isMobile && !isOwner}
+                compactMobile={isMobile}
               />
             ) : null}
 
@@ -2604,6 +2601,7 @@ const ProfilePage: React.FC = () => {
                         <CollectionsGrid
                           collections={decoratedCollections}
                           compactCards={!isMobile}
+                          ownerMobileTextBelow={isMobile && isOwner}
                           isDraft={isDraftVisibility}
                           isDeleted={isDeletedVisibility}
                           onEdit={isOwner ? handleEditCollection : undefined}
@@ -2687,7 +2685,7 @@ const ProfilePage: React.FC = () => {
                   />
                 </div>
               ) : (
-                <AboutTab brandData={brandData} />
+                <AboutTab brandData={brandData} compact={isMobile} />
               )
             )}
           </div>
