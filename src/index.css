@@ -3235,6 +3235,31 @@ html:not(.dark) .input-glass:focus {
   animation: bag-ring var(--bag-pulse-duration, 1500ms) ease-out infinite;
 }
 
+/* Runway rail: pulse the bag glyph, not a second control surface. */
+.bag-pulse-icon.runway-reel-bag .bag-pulse-core {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.bag-pulse-icon.runway-reel-bag .bag-pulse-ring {
+  display: none;
+}
+
+.bag-pulse-icon.runway-reel-bag .bag-pulse-core > * {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%));
+}
+
+.runway-reel-rail-label {
+  text-shadow: 0 1px 3px #000, 0 0 4px rgb(0 0 0 / 85%);
+}
+
+@media (max-width: 360px) {
+  .runway-reel-rail-label {
+    font-size: 9px;
+  }
+}
+
 .bag-pulse-count {
   position: absolute;
   right: -6px;
