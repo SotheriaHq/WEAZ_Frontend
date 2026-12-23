@@ -27,6 +27,11 @@ function RecoveryContent({ reference }: { reference: string }) {
     try {
       const result = await paymentApi.getBuyerPaymentStatus(reference, ctrl.signal);
       if (!ctrl.signal.aborted && active.current) {
+        if (result.reference !== reference) {
+          setItem(null);
+          setError(true);
+          return;
+        }
         setItem(result);
         setLastCheckedAt(Date.now());
         if (manual) setRefreshFeedback(result.state === 'REVIEW' ? 'Still under review. We’ll notify you when the status changes.' : 'Latest payment status checked.');

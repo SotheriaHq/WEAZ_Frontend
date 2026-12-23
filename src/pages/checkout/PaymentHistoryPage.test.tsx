@@ -19,7 +19,7 @@ describe('payment history recovery', () => {
     expect(screen.queryByText('Total charged')).toBeNull();
   });
   it('shows confirmed checkout-wide fee and exact gross only when returned by the owner read model', async () => {
-    mock.list.mockResolvedValue({items:[{reference:'TH-UC-paid',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,processingFee:1586.30,totalCharged:99086.30,currency:'NGN',createdAt:'2026-01-01',orderCount:1}],nextCursor:null});
+    mock.list.mockResolvedValue({items:[{reference:'TH-UC-paid',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:9750000,processingFeeMinor:158630,totalDebitedMinor:9908630,differenceMinor:0,evidence:'VERIFIED'},currency:'NGN',createdAt:'2026-01-01',orderCount:1}],nextCursor:null});
     render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);
     const row = within(await screen.findByRole('listitem'));
     const disclosure = row.getByText('Payment breakdown').closest('details')!;
@@ -31,6 +31,25 @@ describe('payment history recovery', () => {
     expect(row.getByText(/1,586.30/)).toBeVisible();
     expect(row.getAllByText(/99,086.30/)).toHaveLength(2);
   });
+  it('shows a verified bank debit when the processing fee is unknown without presenting it as zero', async () => {
+    mock.list.mockResolvedValue({items:[{reference:'TH-UC-proof',gateway:'PAYSTACK',state:'REVIEW',amount:97500,currency:'NGN',createdAt:'2026-01-01',orderCount:0,paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:9750000,processingFeeMinor:null,totalDebitedMinor:9908630,differenceMinor:null,evidence:'REVIEW'}}],nextCursor:null});
+    render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);
+    const row = within(await screen.findByRole('listitem'));
+    expect(row.getAllByText(/99,086.30/).some(node => node.parentElement?.textContent?.includes('Debit under review'))).toBe(true);
+    fireEvent.click(row.getByText('Payment breakdown'));
+    expect(row.getByText('Not recorded')).toBeVisible();
+    expect(row.queryByText('Total charged')).toBeNull();
+  });
+
+  it('does not attribute an unmatched currency breakdown to the buyer’s checkout', async () => {
+    mock.list.mockResolvedValue({items:[{reference:'TH-UC-legacy',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,currency:'NGN',createdAt:'2026-01-01',orderCount:1,paymentBreakdown:{scope:'PAYMENT',currency:'USD',transactionNetMinor:9750000,processingFeeMinor:158630,totalDebitedMinor:9908630,differenceMinor:0,evidence:'VERIFIED'}}],nextCursor:null});
+    render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);
+    const row = within(await screen.findByRole('listitem'));
+    expect(row.queryByText(/99,086.30/)).toBeNull();
+    fireEvent.click(row.getByText('Payment breakdown'));
+    expect(row.getByText('Not verified')).toBeVisible();
+  });
+
   it('renders processing checkout even when it has no orders and preserves reference exactly', async () => {
     mock.list.mockResolvedValue({ items: [{ reference: 'TH-UC-fixture-exact', gateway: 'PAYSTACK', state: 'CHECKING', amount: 12, currency: 'NGN', createdAt: '2026-01-01', orderCount: 0 }], nextCursor: null });
     render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);

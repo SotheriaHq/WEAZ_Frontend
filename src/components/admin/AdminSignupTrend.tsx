@@ -1,3 +1,4 @@
+import { adminVerificationRequirement, retryAdminVerification } from '@/auth/adminVerificationRequirement';
 import { isAxiosError } from 'axios';
 import { useId } from 'react';
 import { useSelector } from 'react-redux';
@@ -95,15 +96,16 @@ export function AdminSignupTrend() {
 
   if (!adminId) return null;
 
+  const verification = adminVerificationRequirement(error);
   const notAvailable = getHttpStatus(error) === 404;
   const retry = (
     <button
       type="button"
-      onClick={() => { void refetch(); }}
+      onClick={() => { if (verification) retryAdminVerification(refetch); else void refetch(); }}
       disabled={isFetching}
       className="text-sm font-semibold text-purple-700 underline-offset-4 hover:underline focus-visible:underline disabled:opacity-60 dark:text-purple-300"
     >
-      Retry signup trend
+      {verification ? 'Continue security verification' : 'Retry signup trend'}
     </button>
   );
 
@@ -127,7 +129,7 @@ export function AdminSignupTrend() {
         ) : null}
       </div>
 
-      {data ? (
+      {verification ? <div className="mt-3 space-y-2"><p role="status">{verification}</p>{retry}</div> : data ? (
         <>
           {error ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">

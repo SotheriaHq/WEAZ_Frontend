@@ -29,6 +29,7 @@ import type {
   AdminStandardOrderDetail,
 } from '@/types/admin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
+import { formatPaymentMinor, readPaymentBreakdown } from '@/pages/checkout/paymentAmounts';
 import { describeReconciliationCoverage } from './reconciliationCoverage';
 import ProviderFeeEvidencePreview from './ProviderFeeEvidencePreview';
 
@@ -1214,7 +1215,9 @@ const AdminFinancePage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {payments.map((attempt) => (
+                    {payments.map((attempt) => {
+                    const breakdown = readPaymentBreakdown(attempt.paymentBreakdown, attempt.currency);
+                    return (
                       <tr key={attempt.id} className="border-b border-black/5 last:border-b-0 dark:border-white/5">
                         <td className="px-4 py-3">
                           <div className="font-semibold text-slate-900 dark:text-white">{attempt.reference}</div>
@@ -1224,10 +1227,10 @@ const AdminFinancePage: React.FC = () => {
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{attempt.brands.map((brand) => brand.name || compactId(brand.id)).join(', ') || '—'}</td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{attempt.orders.map((order) => order.title).join(', ') || '—'}</td>
                         <td className="px-4 py-3 text-slate-900 dark:text-white">
-                          <div className="font-semibold">{amountOf(attempt.amount, attempt.currency)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Requested</span></div>
-                          {typeof attempt.processingFee === 'number' && typeof attempt.totalCharged === 'number' && <>
-                            <div className="text-xs text-slate-500 dark:text-slate-400">Processing fee <span className="font-semibold">{amountOf(attempt.processingFee, attempt.currency)}</span></div>
-                            <div className="font-bold text-primary">{amountOf(attempt.totalCharged, attempt.currency)} <span className="text-xs font-normal">Charged</span></div>
+                          <div className="font-semibold">{breakdown ? formatPaymentMinor(breakdown.transactionNetMinor, breakdown.currency) : amountOf(attempt.amount, attempt.currency)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Before processing fee</span></div>
+                          {breakdown && <>
+                            <div className="text-xs text-slate-500 dark:text-slate-400">Buyer processing fee <span className="font-semibold">{breakdown.processingFeeMinor != null ? formatPaymentMinor(breakdown.processingFeeMinor, breakdown.currency) : 'Not recorded'}</span></div>
+                            <div className="font-bold text-primary">{breakdown.totalDebitedMinor != null ? formatPaymentMinor(breakdown.totalDebitedMinor, breakdown.currency) : 'Not verified'} <span className="text-xs font-normal">{breakdown.evidence === 'REVIEW' ? 'Debit under review' : 'Bank debit'}</span></div>
                           </>}
                         </td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{prettify(attempt.gateway)} • {attempt.providerMode}</td>
@@ -1238,7 +1241,7 @@ const AdminFinancePage: React.FC = () => {
                           </button>
                         </td>
                       </tr>
-                    ))}
+                     ); })}
                   </tbody>
                 </table>
               </TableWrap>
@@ -1954,12 +1957,7 @@ const AdminFinancePage: React.FC = () => {
               <MetricCard label="Status" value={prettify(paymentDetail.status)} note={paymentDetail.providerMode} />
               <MetricCard label="Requested amount" value={amountOf(paymentDetail.amount, paymentDetail.currency)} note={formatDate(paymentDetail.confirmedAt || paymentDetail.createdAt)} />
             </div>
-            {typeof paymentDetail.processingFee === 'number' && typeof paymentDetail.totalCharged === 'number' && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <MetricCard label="Payment processing fee" value={amountOf(paymentDetail.processingFee, paymentDetail.currency)} note="Verified buyer-funded processing fee" />
-                <MetricCard label="Total charged" value={amountOf(paymentDetail.totalCharged, paymentDetail.currency)} note="Verified checkout-wide capture" />
-              </div>
-            )}
+            <FinancePaymentBreakdown payment={paymentDetail} />
             {canProcess && paymentDetail.providerFeeEvidencePreviewAvailable === true ? (
               <ProviderFeeEvidencePreview key={paymentDetail.reference} reference={paymentDetail.reference} />
             ) : null}
@@ -2087,6 +2085,7 @@ const AdminFinancePage: React.FC = () => {
               <MetricCard label="Document" value={selectedDocument.documentNumber} note={prettify(selectedDocument.type)} />
               <MetricCard label="Status" value={prettify(selectedDocument.status)} note={formatDate(selectedDocument.issuedAt)} />
             </div>
+            {selectedDocument.type === 'BUYER_RECEIPT' && <FinancePaymentBreakdown payment={selectedDocument} />}
             <Snapshot title="Metadata" value={selectedDocument.metadataJson} />
             <Snapshot title="Stored HTML source" value={selectedDocument.contentHtml} />
           </div>
@@ -2241,3 +2240,17 @@ const Toggle: React.FC<{ label: string; checked: boolean; onToggle: () => void }
 );
 
 export default AdminFinancePage;
+
+function FinancePaymentBreakdown({ payment }: { payment: Pick<AdminFinancePaymentDetail, 'paymentBreakdown' | 'currency'> }) {
+  const breakdown = readPaymentBreakdown(payment.paymentBreakdown, payment.currency);
+  if (!breakdown) return <p className="text-sm text-slate-500 dark:text-slate-400">Verified bank debit and processing fee are not recorded here.</p>;
+  const format = (value: number | null) => value == null ? 'Not recorded' : formatPaymentMinor(value, breakdown.currency);
+  return <div className="grid gap-4 sm:grid-cols-3">
+    <MetricCard label="Amount before processing fee" value={format(breakdown.transactionNetMinor)} note="Covers the whole payment" />
+    <MetricCard label="Buyer processing fee" value={format(breakdown.processingFeeMinor)} note="Shown only when verified" />
+    <MetricCard label={breakdown.evidence === 'REVIEW' ? 'Debit under review' : 'Original bank debit'} value={format(breakdown.totalDebitedMinor)} note="Not the net after refunds" />
+    {breakdown.differenceMinor != null && breakdown.differenceMinor !== 0 && (
+      <MetricCard label="Reconciliation difference" value={format(breakdown.differenceMinor)} note="Review authority and ledger are unchanged" />
+    )}
+  </div>;
+}

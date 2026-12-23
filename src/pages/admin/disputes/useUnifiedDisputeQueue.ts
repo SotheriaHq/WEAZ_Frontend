@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminDisputesApi } from '@/api/AdminApi';
 import { customOrdersAdminApi, type DisputeQueueRow } from '@/api/CustomOrderApi';
 import type { AdminDispute } from '@/types/admin';
+import { adminVerificationRequirement } from '@/auth/adminVerificationRequirement';
 import { unwrapApiResponse } from '@/types/auth';
 
 export type DisputeKind = 'ORDER' | 'GENERAL';
@@ -82,10 +83,12 @@ export function useUnifiedDisputeQueue(filters: DisputeQueueFilters) {
   const [counts, setCounts] = useState({ unclaimed: 0, mine: 0, overdue: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [verificationRequired, setVerificationRequired] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setVerificationRequired(false);
     try {
       const wantsOrders = filters.kind !== 'GENERAL';
       const wantsGeneric =
@@ -118,11 +121,17 @@ export function useUnifiedDisputeQueue(filters: DisputeQueueFilters) {
         next.push(...items.map(mapGenericDispute));
       }
 
-      if (
-        orderResult.status === 'rejected' &&
-        genericResult.status === 'rejected'
-      ) {
-        throw new Error('Disputes could not be loaded.');
+      const failures = [orderResult, genericResult].filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+      if (failures.length) {
+        const reason = failures.map(failure => adminVerificationRequirement(failure.reason)).find(Boolean);
+        if (reason) {
+          setVerificationRequired(true);
+          setError(reason);
+          setRows([]);
+          setCounts({ unclaimed: 0, mine: 0, overdue: 0 });
+          return;
+        }
+        setError('Disputes could not be fully loaded. Retry to view the complete list.');
       }
 
       next.sort((left, right) => {
@@ -154,5 +163,5 @@ export function useUnifiedDisputeQueue(filters: DisputeQueueFilters) {
     );
   }, [rows, filters.search]);
 
-  return { rows: filtered, counts, loading, error, reload: load };
+  return { rows: filtered, counts, loading, error, verificationRequired, reload: load };
 }

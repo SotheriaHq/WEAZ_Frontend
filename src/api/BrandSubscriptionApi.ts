@@ -1,3 +1,4 @@
+import type { PaymentBreakdown } from './PaymentApi';
 import { LEGAL_PAGE_VERSION } from '@/pages/legal/legalVersion';
 import { getLegalVersions } from './LegalApi';
 import { apiClient } from './httpClient';
@@ -21,6 +22,7 @@ export interface BrandQueueSubscription {
 }
 export interface BrandSubscriptionInvoice {
   id: string;
+  paymentBreakdown?: PaymentBreakdown | null;
   amountNgn: number;
   status: string;
   createdAt: string;
@@ -46,6 +48,7 @@ export interface SubscriptionCheckout {
 export interface SubscriptionHistoryItem
   extends Partial<BrandQueueSubscription> {
   id: string;
+  paymentBreakdown?: PaymentBreakdown | null;
   createdAt: string;
   amountNgn?: number;
   currency?: string;
@@ -99,6 +102,7 @@ export const brandSubscriptionApi = {
       invoices: BrandSubscriptionInvoice[];
       compensations?: Array<{
         reference: string;
+        paymentBreakdown?: PaymentBreakdown | null;
         amountNgn: number;
         currency: string;
         status: string;

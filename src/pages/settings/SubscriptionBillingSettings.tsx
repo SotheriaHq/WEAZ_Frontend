@@ -32,6 +32,7 @@ import {
   approvedHostedPaymentUrl,
   resolvePaymentLaunchPlan,
 } from '@/lib/inAppPaymentSession';
+import { SubscriptionPaymentBreakdown } from '@/components/custom-orders/SubscriptionPaymentBreakdown';
 import { SubscriptionHistory } from '@/components/custom-orders/SubscriptionHistory';
 import { BrandQueueSettings } from '@/components/custom-orders/QueueBrandControls';
 import { SubscriptionPaymentMethods } from '@/components/custom-orders/SubscriptionPaymentMethods';
@@ -120,7 +121,7 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
     Boolean((profile as any)?.isBrandVerified);
 
   const billing = useQuery({
-    queryKey: ['brand-queue-subscription', brandId],
+    queryKey: ['brand-queue-subscription', brandId, profile?.id],
     queryFn: () => brandSubscriptionApi.get(brandId!),
     enabled: canManage,
   });
@@ -1159,6 +1160,7 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                       <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                         {date(invoice.createdAt)} · Ref: {invoice.reference ?? invoice.id}
                       </p>
+                      {(invoice.paymentBreakdown || invoice.status === 'PAID') && <SubscriptionPaymentBreakdown recorded={invoice.paymentBreakdown} />}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -1211,6 +1213,7 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                         {item.status}
                       </span>
                     </div>
+                    <SubscriptionPaymentBreakdown recorded={item.paymentBreakdown} />
                     <p className="text-xs text-gray-600 dark:text-gray-300">
                       {item.reason || 'Captured payment could not be applied to this subscription.'}
                     </p>
@@ -1226,7 +1229,7 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
           ) : null}
 
           {brandId && canManage ? (
-            <SubscriptionHistory brandId={brandId} />
+            <SubscriptionHistory brandId={brandId} ownerId={profile?.id} />
           ) : null}
         </div>
       ) : null}

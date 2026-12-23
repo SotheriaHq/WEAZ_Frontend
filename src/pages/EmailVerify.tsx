@@ -45,10 +45,10 @@ const maskEmailHint = (email: string): string => {
   return `${local.slice(0, 2)}***@${domainName.slice(0, 2)}***${rest.length ? `.${rest.join('.')}` : ''}`;
 };
 
-const readLink = (search: string, hash: string) => {
+const readLink = (search: string, hash: string, adminBrowser: boolean) => {
   const query = new URLSearchParams(search);
   const fragment = new URLSearchParams(hash.slice(1));
-  const token = (fragment.get('token') ?? query.get('token') ?? '').trim();
+  const token = (fragment.get('token') ?? (adminBrowser ? '' : query.get('token')) ?? '').trim();
   return {
     token,
     pending: !token && query.get('pending') === '1',
@@ -57,26 +57,29 @@ const readLink = (search: string, hash: string) => {
   };
 };
 
-const VerifyEmailConfirmation: React.FC = () => {
+const VerifyEmailConfirmation: React.FC<{ adminBrowser?: boolean }> = ({ adminBrowser = false }) => {
   const dispatch = useDispatch();
   const location = useLocation();
   const navigate = useNavigate();
   const userId = useSelector((state: RootState) => state.user.profile?.id);
-  const [{ token, pending, emailHint, nextPath }] = useState(() => readLink(location.search, location.hash));
+  const [{ token, pending, emailHint, nextPath }] = useState(() => readLink(location.search, location.hash, adminBrowser));
   const [status, setStatus] = useState<VerifyStatus>(token ? 'verifying' : pending ? 'pending' : 'invalid');
+  const [adminConfirmed, setAdminConfirmed] = useState(false);
+  const adminContinuation = adminBrowser || adminConfirmed;
   const submitting = useRef(false);
   const uncertainCompletion = useRef(false);
-  const webDestination = userId ? '/profile' : '/login';
+  const webDestination = adminContinuation ? (userId ? '/admin' : '/login') : (userId ? '/profile' : '/login');
+  const state = adminContinuation ? { from: '/admin' } : undefined;
   const automaticStarted = useRef(false);
   const currentUserId = useRef(userId);
   currentUserId.current = userId;
 
   // Keep tokens in memory only; scrub the original URL before any handoff.
   useEffect(() => {
-    if (token && (location.search || location.hash)) {
+    if ((token || adminBrowser) && (location.search || location.hash)) {
       navigate(location.pathname, { replace: true, state: location.state });
     }
-  }, [location.hash, location.pathname, location.search, location.state, navigate, token]);
+  }, [adminBrowser, location.hash, location.pathname, location.search, location.state, navigate, token]);
 
   const verify = useCallback(async () => {
     if (!token || submitting.current) return;
@@ -107,12 +110,13 @@ const VerifyEmailConfirmation: React.FC = () => {
         setStatus(uncertainCompletion.current ? 'retry' : expired ? 'expired' : 'invalid');
         return;
       }
-      const payload = await response.json() as { verified?: boolean; data?: { verified?: boolean } };
+      const payload = await response.json() as { verified?: boolean; browserContinuation?: unknown; data?: { verified?: boolean; browserContinuation?: unknown } };
       if (payload.verified !== true && payload.data?.verified !== true) {
         uncertainCompletion.current = true;
         setStatus('retry');
         return;
       }
+      setAdminConfirmed(payload.browserContinuation === '/admin' || payload.data?.browserContinuation === '/admin');
       setStatus('success');
       // The link may be for a different account. Never set the flag from its response.
       const signedInId = currentUserId.current;
@@ -156,7 +160,7 @@ const VerifyEmailConfirmation: React.FC = () => {
       isEmailVerified && dispatch(patchUser({ id: signedInId, isEmailVerified }))).catch(() => undefined);
   };
 
-  const content = {
+  const regularContent = {
     verifying: ['Verifying your email', 'This should only take a moment.'],
     success: ['Email verified', userId
       ? 'Your current sign-in has not changed. If this link was for a different account, sign in with that account separately.'
@@ -167,7 +171,15 @@ const VerifyEmailConfirmation: React.FC = () => {
     pending: ['Verify your email', emailHint
       ? `We sent a verification link to ${emailHint}. Open the email to confirm your address.`
       : 'We sent you a verification email. Open the email to confirm your address.'],
-  }[status];
+  };
+  const content = adminContinuation ? {
+    verifying: ['Verifying your Admin email', 'This confirms your email address, not a sign-in or verification method.'],
+    success: adminConfirmed ? ['Admin email verified', 'Return to ARU Admin in your browser to finish setting up verification. Your sign-in has not changed.'] : regularContent.success,
+    expired: ['Admin verification link expired', 'Sign in to ARU Admin in your browser and request a new verification link.'],
+    invalid: ['Admin verification link unavailable', 'Reopen the original email in your browser or sign in to ARU Admin to request a new link.'],
+    retry: ['Admin email verification not confirmed', 'It may have gone through. Check Admin verification settings in your browser before requesting a new link.'],
+    pending: ['Verify your Admin email', 'Open the verification email in your browser to confirm the address.'],
+  }[status] : regularContent[status];
 
   return (
     <main className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-[#7C3AED] via-[#A78BFA] to-[#F3E8FF] px-4">
@@ -183,18 +195,20 @@ const VerifyEmailConfirmation: React.FC = () => {
           {status === 'retry' && (
             <>
               <button type="button" onClick={() => void verify()} className={primaryClass}>Try again</button>
-              <Link to={webDestination} replace onClick={checkSignedInStatus} className={secondaryClass}>{userId ? 'Check your profile' : 'Sign in to check verification'}</Link>
+              <Link to={webDestination} state={state} replace onClick={checkSignedInStatus} className={secondaryClass}>{adminBrowser ? (userId ? 'Open ARU Admin' : 'Sign in to ARU Admin') : userId ? 'Check your profile' : 'Sign in to check verification'}</Link>
             </>
           )}
           {status === 'success' && (
-            <a href={signInHref()} className={primaryClass}>Sign in</a>
+            adminContinuation
+              ? <Link to={webDestination} state={state} className={primaryClass}>{userId ? 'Return to ARU Admin' : 'Sign in to ARU Admin'}</Link>
+              : <a href={signInHref()} className={primaryClass}>Sign in</a>
           )}
           {(status === 'invalid' || status === 'expired') && (
-            <Link to={webDestination} replace onClick={checkSignedInStatus} className={primaryClass}>{userId ? 'Open profile to resend' : 'Sign in to request a new link'}</Link>
+            <Link to={webDestination} state={state} replace onClick={checkSignedInStatus} className={primaryClass}>{adminBrowser ? (userId ? 'Open ARU Admin' : 'Sign in to ARU Admin') : userId ? 'Open profile to resend' : 'Sign in to request a new link'}</Link>
           )}
           {status === 'pending' && (
             <>
-              <Link to={nextPath} className={primaryClass}>I have verified</Link>
+              <Link to={adminBrowser ? webDestination : nextPath} state={state} className={primaryClass}>I have verified</Link>
               <Link to="/login" className={secondaryClass}>Sign in</Link>
             </>
           )}

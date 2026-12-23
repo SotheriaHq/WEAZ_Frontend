@@ -18,6 +18,7 @@ import {
   type PaymentNextAction,
 } from '@/api/PaymentApi';
 import type { CheckoutPaymentMethod, PaymentData } from '@/api/StoreApi';
+import { BuyerPaymentFigures } from './BuyerPaymentFigures';
 import { formatPrice } from '@/utils/helpers';
 import { getPaymentSummaryLines } from '@/pages/checkout/paymentFlow';
 import {
@@ -109,7 +110,7 @@ const OrderConfirmationContent: React.FC = () => {
   const paymentMethod = currentAttempt?.paymentMethod;
   const paymentData = (currentAttempt?.paymentData ?? null) as PaymentData | null;
   const providerAccessCode = currentAttempt?.providerAccessCode;
-  const summary = currentAttempt?.summary ?? locationState?.summary;
+  const summary = currentAttempt && currentHistory ? currentAttempt.summary ?? locationState?.summary : undefined;
   const status = currentAttempt?.status ?? 'PROCESSING';
   const orderConfirmed = status === 'PAID' && currentHistory?.state === 'ORDER_READY' && currentHistory.orderCount > 0 && committedIds > 0;
   const actionable = Boolean(currentAttempt && currentHistory && ['CHECKING','ACTION_REQUIRED'].includes(currentHistory.state) && ['PENDING', 'REQUIRES_ACTION'].includes(status));
@@ -122,9 +123,6 @@ const OrderConfirmationContent: React.FC = () => {
   const bankAccount = validBank;
   const rawAction = currentAttempt?.nextAction;
   const nextAction = actionable && rawAction?.type && (rawAction.type !== 'BANK_TRANSFER_INSTRUCTIONS' || Boolean(bankAccount)) ? rawAction : undefined;
-  const customerFee = status === 'PAID' && currentHistory?.state !== 'REFUNDED' ? currentAttempt?.providerFeeBreakdown : undefined;
-  const confirmedFee = customerFee && currentAttempt?.currency === 'NGN' && customerFee.orderNetMinor === Math.round(Number(summary?.grandTotal) * 100) && customerFee.grossMinor === customerFee.orderNetMinor + customerFee.feeMinor ? customerFee : undefined;
-  const formatFeeMinor = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(amount / 100);
   const statusCopy = loadError || !currentAttempt || !currentHistory
     ? { headline: 'Payment status unavailable', description: 'Check payment history for the latest confirmation. Do not pay again while payment is being confirmed.', emoji: '🧾' }
     : currentHistory.state === 'REVIEW'
@@ -293,15 +291,6 @@ const OrderConfirmationContent: React.FC = () => {
                 <span>-{formatPrice(summary.discount)}</span>
               </div>
             )}
-            <div className="flex justify-between border-t border-gray-200 pt-2 text-base font-bold dark:border-zinc-700">
-              <span>Order total</span>
-              <span>{formatPrice(summary.grandTotal)}</span>
-            </div>
-            {confirmedFee && <>
-              <div className="flex justify-between text-gray-500 dark:text-zinc-400"><span>Payment processing fee</span><span>{formatFeeMinor(confirmedFee.feeMinor)}</span></div>
-              <div className="flex justify-between text-base font-bold"><span>Amount paid</span><span>{formatFeeMinor(confirmedFee.grossMinor)}</span></div>
-              <p className="text-xs text-gray-500 dark:text-zinc-400">The processing fee is separate from the order total. Refund eligibility and any deductions are shown in the applicable order refund process.</p>
-            </>}
           </div>
           {summary.shippingName && (
             <p className="pt-1 text-xs text-gray-400 dark:text-zinc-500">
@@ -309,6 +298,14 @@ const OrderConfirmationContent: React.FC = () => {
             </p>
           )}
         </div>
+      )}
+
+      {currentHistory && !loadError && (
+        <section aria-label="Checkout payment breakdown" className="mb-6 space-y-2 rounded-xl border border-gray-200/70 p-4 text-left dark:border-white/10">
+          <h2 className="text-base font-semibold">Checkout payment breakdown</h2>
+          <BuyerPaymentFigures item={currentHistory} />
+          {currentHistory.orderCount > 1 && <p className="text-xs text-theme-secondary">These figures cover the whole checkout, not each order.</p>}
+        </section>
       )}
 
       {actionable && paymentSummaryLines.length > 0 && (

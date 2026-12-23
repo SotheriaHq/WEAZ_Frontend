@@ -1,13 +1,21 @@
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import type { Order } from '@/api/StoreApi';
+import { readPaymentBreakdown } from '@/pages/checkout/paymentAmounts';
 import { OrderCheckoutReceipt } from './OrderCheckoutReceipt';
 import { hasOrderReceipt, OrderDetailRows, OrderReceiptView } from './OrderReceiptView';
 
 const money = (amount: number, currency: string) => new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(amount);
 
 export function StandardOrderReceipt({ order }: { order: Order }) {
+  const buyerId = useSelector((state: RootState) => state.user.profile?.id);
+  if (!buyerId || (order.buyerId && order.buyerId !== buyerId)) return null;
   const finance = order.financeBreakdown;
   const document = order.buyerReceipt;
-  const reference = finance?.paymentReference || order.paymentReference;
+  const reference = finance?.paymentReference || order.paymentReference || document?.paymentReference;
+  const recorded = order.buyerId === buyerId
+    ? readPaymentBreakdown(document?.paymentReference === reference ? document?.paymentBreakdown ?? order.paymentBreakdown : order.paymentBreakdown)
+    : null;
   if (!hasOrderReceipt(order.paymentStatus, reference, document?.documentNumber, finance?.paidAt)) return null;
 
   const currency = order.currency || 'NGN';
@@ -26,8 +34,8 @@ export function StandardOrderReceipt({ order }: { order: Order }) {
     ...(document?.issuedAt ? [{ label: 'Issued', value: new Date(document.issuedAt).toLocaleString() }] : []),
   ];
   return <OrderReceiptView orderCode={`#${order.id.slice(0, 8).toUpperCase()}`}>
-    <p className="text-sm font-semibold">{order.paymentStatus === 'REFUNDED' ? 'Payment refunded' : 'Payment confirmed'}</p>
+    <p className="text-sm font-semibold">{order.paymentStatus === 'REFUNDED' ? 'Payment refunded' : recorded?.evidence === 'REVIEW' ? 'Checkout payment under review' : 'Payment confirmed'}</p>
     <OrderDetailRows rows={rows} />
-    <OrderCheckoutReceipt reference={reference} />
+    <OrderCheckoutReceipt reference={reference} recorded={recorded} refunded={order.paymentStatus === 'REFUNDED'} />
   </OrderReceiptView>;
 }
