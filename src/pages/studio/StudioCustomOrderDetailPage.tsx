@@ -17,14 +17,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCachedResource } from '@/hooks/useCachedResource';
 import OrderChatDrawer from '@/components/messaging/OrderChatDrawer';
 import UniversalSelect from '@/components/forms/UniversalSelect';
+import ImageWithFallback from '@/components/ImageWithFallback';
 import {
   CustomOrderBadge,
   CustomOrderBuyerPaymentBreakdown,
   CustomOrderDataTable,
   CustomOrderJsonBreakdown,
   CustomOrderKeyValueList,
-  CustomOrderMediaPreview,
-  CustomOrderWorkspaceTabs,
   formatDateTime,
 } from '@/components/custom-orders/CustomOrderUi';
 import {
@@ -126,7 +125,7 @@ const stageShortLabels: Partial<Record<CustomOrderProgressStage, string>> = {
   READY_FOR_DELIVERY: 'Ready',
 };
 
-const shell = 'relative min-w-0 rounded-[1.75rem] sm:rounded-[2rem] border border-white/40 bg-white/60 p-3 sm:p-5 lg:p-6 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-black/20';
+const shell = 'relative min-w-0 rounded-xl sm:rounded-2xl border border-white/40 bg-white/60 p-2.5 sm:p-4 shadow-sm dark:border-white/10 dark:bg-black/20';
 
 const formatCurrency = (value: number | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(Number(value ?? 0));
@@ -165,14 +164,6 @@ const hashToTab = (hash: string): StudioDetailTab | null => {
   return null;
 };
 
-const stageHelperMap: Record<CustomOrderProgressStage, string> = {
-  ORDER_PLACED: 'System-set when the buyer completes the custom-order placement flow.',
-  ORDER_RECEIVED: 'System-set after payment is confirmed and the order is accepted into production.',
-  FABRIC_AND_PIECE_PURCHASE_GATHERING: 'Use this when materials, trims, and cut pieces are being prepared.',
-  DESIGN_MODE: 'Use this when tailoring, stitching, and active production are underway.',
-  FINAL_TOUCHES_AND_PACKAGING: 'Use this when the piece is in finishing, ironing, and packing.',
-  READY_FOR_DELIVERY: 'Use this when the order is complete and ready for dispatch handoff.',
-};
 
 const lockedStatuses = new Set<CustomOrderStatus>([
   'CANCELLED_BY_BUYER_PRE_ACCEPTANCE',
@@ -233,18 +224,18 @@ const StageStatusStrip: React.FC<{ currentStage: CustomOrderProgressStage }> = (
           width: `calc((100% - ${STAGE_RAIL_INSET} * 2) * ${progressRatio})`,
         }}
       />
-      <div className="relative grid grid-cols-6 gap-0.5 sm:gap-1">
+      <div role="list" className="relative grid grid-cols-6 gap-0.5 sm:gap-1">
         {stageDisplayOrder.map((stage) => {
           const tone = getStageTone(stage, currentStage);
           const fullLabel = humanizeCustomOrderToken(stage);
           const shortLabel = stageShortLabels[stage] ?? fullLabel;
 
           return (
-            <div key={stage} className="min-w-0" title={fullLabel}>
+            <div key={stage} className="min-w-0" role="listitem" aria-label={`${fullLabel}: ${tone.marker}`} aria-current={stage === currentStage ? 'step' : undefined}>
               <div className="flex items-center justify-center">
-                <div
-                  className={`h-5 w-5 rounded-full border-2 transition-all duration-300 sm:h-6 sm:w-6 ${tone.dot}`}
-                />
+                <div aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-full border-2 text-[10px] font-bold text-white sm:h-6 sm:w-6 ${tone.dot}`}>
+                  {tone.marker === 'Complete' ? '✓' : tone.marker === 'Current' ? '•' : null}
+                </div>
               </div>
               <div className="mt-1.5 text-center sm:mt-2">
                 {/* The marker repeats what the dot's colour already says, and
@@ -311,6 +302,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   );
   const loading = storeStatusResource.loading || orderResource.loading;
   const [busy, setBusy] = useState(false);
+  const [operationError, setOperationError] = useState('');
   const [activeTab, setActiveTab] = useState<StudioDetailTab>('overview');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedStage, setSelectedStage] = useState('');
@@ -554,6 +546,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   );
 
   const handleStageChange = async (value: string) => {
+    setOperationError('');
     if (!brandId || !order || !value) return;
     const nextStage = value as CustomOrderProgressStage;
     setSelectedStage(nextStage);
@@ -566,13 +559,14 @@ const StudioCustomOrderDetailPage: React.FC = () => {
       toast.success(`Production stage updated to ${humanizeCustomOrderToken(nextStage)}.`);
     } catch (error: any) {
       setSelectedStage(order.currentProgressStage ?? '');
-      toast.error(error?.response?.data?.message || 'Unable to update production stage.');
+      setOperationError(error?.response?.data?.message || 'Unable to update production stage.');
     } finally {
       setBusy(false);
     }
   };
 
   const handleLifecycleStatusChange = async (value: string) => {
+    setOperationError('');
     if (!brandId || !order || !value) return;
     const nextStatus = value as CustomOrderStatus;
     setSelectedLifecycleStatus(nextStatus);
@@ -589,7 +583,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
           ? order.status
           : '',
       );
-      toast.error(error?.response?.data?.message || 'Unable to update lifecycle status.');
+      setOperationError(error?.response?.data?.message || 'Unable to update lifecycle status.');
     } finally {
       setBusy(false);
     }
@@ -625,14 +619,15 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   }, [extensionPolicy, order, outstandingExtension]);
 
   const handleCreateExtensionRequest = async () => {
+    setOperationError('');
     if (!brandId || !order) return;
     const requestedExtraDays = Number(extensionDays);
     if (!Number.isFinite(requestedExtraDays) || requestedExtraDays < 1) {
-      toast.error('Extension days must be at least 1.');
+      setOperationError('Extension days must be at least 1.');
       return;
     }
     if (!extensionReason.trim()) {
-      toast.error('Add a short reason for the extension request.');
+      setOperationError('Add a short reason for the extension request.');
       return;
     }
 
@@ -647,16 +642,17 @@ const StudioCustomOrderDetailPage: React.FC = () => {
       setExtensionReason('');
       toast.success('Extension request sent to the buyer.');
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Unable to request extension.');
+      setOperationError(error?.response?.data?.message || 'Unable to request extension.');
     } finally {
       setBusy(false);
     }
   };
 
   const handleExceptionReview = async () => {
+    setOperationError('');
     if (!brandId || !order) return;
     if (!exceptionReason.trim()) {
-      toast.error('Explain why this order needs an exception review.');
+      setOperationError('Explain why this order needs an exception review.');
       return;
     }
 
@@ -671,7 +667,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
       setExceptionQuote('');
       toast.success('Exception review request submitted.');
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Unable to request exception review.');
+      setOperationError(error?.response?.data?.message || 'Unable to request exception review.');
     } finally {
       setBusy(false);
     }
@@ -790,13 +786,13 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 <span aria-hidden="true">📣</span>
                 <span>Admin notices</span>
                 {order.hasUnreadAdminNotice ? (
-                  <span className="inline-flex animate-pulse rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-300">
+                  <span className="inline-flex rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-300">
                     New
                   </span>
                 ) : null}
               </div>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Reminders and dispute notices from the ARU admin team. These are read-only — you can submit a single response on a dispute, but there's no back-and-forth here.
+                Read admin updates and respond once to each open dispute.
               </p>
             </div>
             {order.hasUnreadAdminNotice ? (
@@ -804,7 +800,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 type="button"
                 onClick={() => void handleAckAdminNotices()}
                 disabled={ackingNotices}
-                className="shrink-0 rounded-full bg-slate-950 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-slate-950"
+                className="min-h-11 shrink-0 rounded-full bg-slate-950 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-slate-950"
               >
                 {ackingNotices ? 'Marking…' : 'Mark as seen'}
               </button>
@@ -819,7 +815,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 return (
                   <div
                     key={event.id}
-                    className="rounded-2xl border border-black/10 bg-white/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]"
+                    className="border-b border-black/10 py-2 dark:border-white/10"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -857,7 +853,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 return (
                   <div
                     key={dispute.id}
-                    className="rounded-2xl border border-rose-200/70 bg-white/70 px-4 py-4 dark:border-rose-500/20 dark:bg-white/[0.03]"
+                    className="rounded-2xl border border-rose-200/70 bg-white/70 px-3 py-2 dark:border-rose-500/20 dark:bg-white/[0.03]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -942,54 +938,34 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
     if (activeTab === 'overview') {
       return (
-        <div className="space-y-5">
-          <div className="grid items-start gap-5 min-[1080px]:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
-            <section className={shell}>
-              <div className="text-lg font-semibold text-slate-900 dark:text-white">Order summary</div>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <CustomOrderKeyValueList
-                  items={[
-                    { label: 'Current production stage', value: currentStageLabel },
-                    { label: 'Order intake', value: 'System-managed after buyer payment' },
-                    { label: 'Brand updates begin', value: 'Fabric and piece gathering' },
-                    { label: 'Brand', value: textValue(order.source.brandName, 'Brand') },
-                  ]}
-                />
-                <CustomOrderKeyValueList
-                  items={[
-                    {
-                      label: 'Buyer total',
-                      value: formatCurrency(
-                        order.buyerPriceSummary.grandTotal,
-                        order.buyerPriceSummary.currency ?? 'NGN',
-                      ),
-                    },
-                    { label: 'Production deadline', value: formatDateTime(order.promisedProductionAt) },
-                    { label: 'Delivery deadline', value: formatDateTime(order.promisedDeliveryAt) },
-                    { label: 'Measurements attached', value: `${measurementEntries.length}` },
-                  ]}
-                />
+        <div className="space-y-3 sm:space-y-4">
+          <section className={shell}>
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="w-12 shrink-0 sm:w-20">
+                <ImageWithFallback src={order.source.primaryMediaUrl ?? ''} alt={order.source.title} fallbackName={order.source.title} fit="cover" containerClassName="aspect-square w-full rounded-lg" className="h-full w-full" />
               </div>
-            </section>
-            <section className={shell}>
-              <div className="text-lg font-semibold text-slate-900 dark:text-white">Production status</div>
-              <div className="mt-4 rounded-[1.5rem] border border-black/10 bg-black/[0.03] p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-                  Current display
-                </div>
-                <div className="mt-2 flex min-w-0 flex-wrap gap-2">
-                  <CustomOrderBadge value={currentStage} type="stage" />
-                </div>
-                <p className="mt-3 break-words text-sm text-slate-600 dark:text-slate-300">
-                  Order placed and order received are system-managed. Brand production updates begin from fabric and piece gathering after payment is confirmed.
-                </p>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Order summary</h2>
+                <p className="break-words text-xs text-slate-500 dark:text-slate-400">{currentStageLabel}</p>
               </div>
-            </section>
-          </div>
+            </div>
+            <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2">
+              <CustomOrderKeyValueList items={[
+                { label: 'Production deadline', value: formatDateTime(order.promisedProductionAt) },
+                { label: 'Delivery deadline', value: formatDateTime(order.promisedDeliveryAt) },
+              ]} />
+              <CustomOrderKeyValueList items={topSummaryRows} />
+            </div>
+            <details className="mt-2 min-w-0 border-t border-black/10 dark:border-white/10">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Delivery snapshot</summary>
+              <CustomOrderKeyValueList items={deliveryRows} />
+            </details>
+          </section>
 
           <section className={shell}>
             <CustomOrderBuyerPaymentBreakdown
               summary={order.buyerPriceSummary}
+              paymentConfirmed={order.paymentStatus === 'PAID'}
               formatCurrency={(value, currency) =>
                 formatCurrency(value, currency ?? order.buyerPriceSummary.currency ?? 'NGN')
               }
@@ -997,10 +973,11 @@ const StudioCustomOrderDetailPage: React.FC = () => {
           </section>
 
           {/* Technical breakdown merged into Overview */}
-          <div className="grid items-start gap-5 min-[1080px]:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid items-start gap-3 sm:gap-4 min-[1080px]:grid-cols-[minmax(0,1fr)_360px]">
             <section className={shell}>
-              <div className="text-lg font-semibold text-slate-900 dark:text-white">Internal price details</div>
-              <div className="mt-4 space-y-4">
+              <details>
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-slate-900 dark:text-white">Internal price details</summary>
+              <div className="space-y-3">
                 {technicalBreakdown && Object.keys(technicalBreakdown).length > 0 ? (
                   <CustomOrderJsonBreakdown data={technicalBreakdown} />
                 ) : (
@@ -1019,6 +996,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                   />
                 ) : null}
               </div>
+              </details>
             </section>
             <section className={shell}>
               <div className="text-lg font-semibold text-slate-900 dark:text-white">Measurement meta</div>
@@ -1033,7 +1011,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
     if (activeTab === 'measurements') {
       return (
-        <div className="grid items-start gap-5 min-[1080px]:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid items-start gap-3 sm:gap-4 min-[1080px]:grid-cols-[minmax(0,1fr)_360px]">
           <section className={shell}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1046,7 +1024,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 Confirmed {formatDateTime(order.measurementConfirmedAt)}
               </div>
             </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0 xl:grid-cols-3">
               {measurementEntries.length === 0 ? (
                 <div className="text-sm text-slate-500 dark:text-slate-400">
                   No measurements were attached to this order.
@@ -1055,12 +1033,12 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 measurementEntries.map(([key, value]) => (
                   <div
                     key={key}
-                    className="rounded-[1.4rem] border border-indigo-100 bg-indigo-50/60 px-4 py-3 dark:border-indigo-500/20 dark:bg-indigo-500/10"
+                    className="min-w-0 border-b border-black/10 py-2 dark:border-white/10"
                   >
                     <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-500 dark:text-indigo-300">
-                      {formatMeasurementLabel(key)}
+                      {formatMeasurementLabel(key.replace(/([a-z0-9])([A-Z])/g, '$1_$2'))}
                     </div>
-                    <div className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">
+                    <div className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
                       {formatMeasurementValue(value)}
                     </div>
                   </div>
@@ -1080,41 +1058,77 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
     if (activeTab === 'operations') {
       return (
-        <div className="grid items-start gap-5 min-[1080px]:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
+        <div>
+          {operationError ? (
+            <p role="alert" className="mb-2 rounded-lg bg-rose-50 p-2 text-sm font-medium text-rose-900 dark:bg-rose-500/10 dark:text-rose-100">{operationError}</p>
+          ) : null}
+        <div className="grid items-start gap-3 sm:gap-4 min-[1080px]:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
           <section className={shell}>
-            <div className="text-lg font-semibold text-slate-900 dark:text-white">Production management</div>
+            <QueueFacts queue={order.queue} />
+            <QueueOrderActions orderId={order.id} queue={order.queue} audience="brand" access={canUpdateOrders(profile, brandId) ? 'MANAGE' : 'READ'} onChanged={async () => { if (brandId) setOrder(await customOrdersBrandApi.getById(brandId, order.id)); }} />
+            <h2 className="mt-2 text-base font-semibold text-slate-900 dark:text-white">Production management</h2>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Delivery and settlement remain system-computed. Brand updates start from fabric and piece gathering.
+              System sets order placed and order received automatically. Brand updates begin from fabric and piece gathering.
             </p>
 
-            <div className="mt-5 rounded-[1.5rem] border border-indigo-200/80 bg-indigo-50/60 p-4 dark:border-indigo-500/20 dark:bg-indigo-500/10">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-500 dark:text-indigo-300">
-                Current production status
+            {productionLockReason ? (
+              <div
+                role="status"
+                className="mt-4 rounded-2xl border border-amber-300/70 bg-amber-50/90 p-4 text-sm leading-6 text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100"
+              >
+                <div className="font-semibold">🔒 Updates are locked</div>
+                <p className="mt-1">{productionLockReason}</p>
               </div>
-              <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-                {currentStageLabel}
-              </div>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                {stageHelperMap[currentStage]}
+            ) : null}
+
+            <div className="mt-3">
+              <UniversalSelect
+                label="Production status"
+                value={selectedStage}
+                onChange={(value) => void handleStageChange(value)}
+                options={brandManagedStageOptions.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                }))}
+                placeholder={canUpdateProgressStage ? 'Select the next production stage' : 'Stage updates unavailable'}
+                disabled={!canUpdateProgressStage || busy}
+              />
+              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                {canUpdateProgressStage
+                  ? selectedStage
+                    ? brandManagedStageOptions.find((option) => option.value === selectedStage)?.helper
+                    : 'Choose the next production stage. Changes save immediately.'
+                  : (!productionLockReason ? 'Stage updates are not available in this state.' : null)}
               </p>
             </div>
 
-            <div className="mt-4 rounded-[1.5rem] border border-sky-200/80 bg-sky-50/60 p-4 dark:border-sky-500/20 dark:bg-sky-500/10">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-500 dark:text-sky-300">
-                Current lifecycle status
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <CustomOrderBadge value={order.status} />
-
-              </div>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                Use lifecycle updates for dispatch, transit, delivered, and final close states after production work has moved forward.
+            <div className="mt-3">
+              <UniversalSelect
+                label="Lifecycle status"
+                value={selectedLifecycleStatus}
+                onChange={(value) => void handleLifecycleStatusChange(value)}
+                options={availableLifecycleOptions.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                }))}
+                placeholder={
+                  availableLifecycleOptions.length > 0
+                    ? 'Select the next lifecycle update'
+                    : 'Lifecycle updates not available in current state'
+                }
+                disabled={availableLifecycleOptions.length === 0 || busy}
+              />
+              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                {availableLifecycleOptions.length > 0
+                  ? selectedLifecycleStatus
+                    ? availableLifecycleOptions.find((option) => option.value === selectedLifecycleStatus)?.helper
+                    : 'Choose the next dispatch or delivery lifecycle update. Changes save immediately.'
+                  : (!productionLockReason ? 'Lifecycle updates unlock at dispatch.' : null)}
               </p>
             </div>
-
           </section>
 
-          <section className={`${shell} space-y-5`}>
+          <section className={`${shell} space-y-3 sm:space-y-4`}>
             <div>
               <div className="text-lg font-semibold text-slate-900 dark:text-white">⏳ Request extension</div>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -1203,13 +1217,14 @@ const StudioCustomOrderDetailPage: React.FC = () => {
             </div>
           </section>
         </div>
+        </div>
       );
     }
 
     if (activeTab === 'timeline') {
       return (
-        <div className="space-y-5">
-          <div className="grid items-start gap-5 min-[1080px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="grid items-start gap-3 sm:gap-4 min-[1080px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <section className={shell}>
               <div className="text-lg font-semibold text-slate-900 dark:text-white">Stage history</div>
               <div className="mt-4 space-y-3">
@@ -1219,7 +1234,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                   order.progressEvents.map((event) => (
                     <div
                       key={event.id}
-                      className="rounded-[1.5rem] border border-indigo-200/70 bg-indigo-50/60 px-4 py-4 dark:border-indigo-500/20 dark:bg-indigo-500/10"
+                      className="rounded-[1.5rem] border border-indigo-200/70 bg-indigo-50/60 px-3 py-2 dark:border-indigo-500/20 dark:bg-indigo-500/10"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <CustomOrderBadge value={event.stage} type="stage" />
@@ -1246,7 +1261,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                     return (
                       <div
                         key={event.id}
-                        className={`rounded-[1.5rem] border px-4 py-4 ${timelineEventTone(event.eventType)}`}
+                        className={`rounded-[1.5rem] border px-3 py-2 ${timelineEventTone(event.eventType)}`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -1285,185 +1300,28 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <QueueFacts queue={order.queue} />
-      <QueueOrderActions orderId={order.id} queue={order.queue} audience="brand" access={canUpdateOrders(profile, brandId) ? 'MANAGE' : 'READ'} onChanged={async () => { if (brandId) setOrder(await customOrdersBrandApi.getById(brandId, order.id)); }} />
-      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-        <button type="button" onClick={() => navigate('/studio')} className="font-semibold text-slate-800 dark:text-white">
-          Studio
+    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere] sm:space-y-4">
+      <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 border-b border-black/10 pb-2 dark:border-white/10 sm:gap-3">
+        <button type="button" onClick={smartBack} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10">
+          <span aria-hidden="true">⬅️</span>
         </button>
-        <span>/</span>
-        <button
-          type="button"
-          onClick={() => navigate('/studio?tab=orders&orderTab=custom')}
-          className="font-semibold text-slate-800 dark:text-white"
-        >
-          Orders
-        </button>
-        <span>/</span>
-        <span className="font-medium">{formatCustomOrderCode(order.id)}</span>
-      </div>
-
-      {/*
-        Frame padding scales with the screen.
-
-        Three nested rounded frames each contributed their own inset, and on a
-        360px phone that stack — page 12, section 8, shell 20, filler 20 — spent
-        120px, a third of the viewport, on the gaps between borders. The order
-        itself got 240px to be read in. The nesting is what makes this screen
-        look considered on a desktop, so it stays; the insets simply start small
-        and open up once there is width to spend.
-      */}
-      <section className="relative mt-5 rounded-[2rem] border border-white/40 bg-white/50 p-1.5 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-black/20 sm:rounded-[2.5rem] sm:p-2">
-        <div className="relative rounded-[1.75rem] bg-white/60 p-3 shadow-sm ring-1 ring-inset ring-black/5 dark:bg-white/[0.02] dark:ring-white/10 sm:rounded-[2rem] sm:p-5">
-          {/* Stage progress filler — full width, top of order */}
-          <div className="mb-4 rounded-2xl border border-sky-200/70 bg-gradient-to-r from-sky-50/90 via-indigo-50/60 to-sky-50/90 px-3 py-3 dark:border-sky-500/20 dark:from-sky-500/10 dark:via-indigo-500/5 dark:to-sky-500/10 sm:mb-5 sm:px-5 sm:py-4">
-            <div className="mb-3 text-[10px] font-bold uppercase tracking-[0.24em] text-sky-600 dark:text-sky-400">
-              Production progress
-            </div>
-            <StageStatusStrip currentStage={currentStage} />
-          </div>
-
-          <div className="grid gap-5 min-[1180px]:grid-cols-[220px_minmax(0,1fr)_300px] min-[1180px]:items-start">
-          <div className="min-w-0">
-            <CustomOrderMediaPreview src={order.source.primaryMediaUrl} title={order.source.title} />
-          </div>
-
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <CustomOrderBadge value={currentStage} type="stage" />
-            </div>
-
-            <div className="mt-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                  {formatCustomOrderCode(order.id)}
-                </div>
-                <div className="rounded-full border border-black/10 bg-black/[0.03] px-3 py-1 text-sm font-bold text-slate-900 dark:border-white/10 dark:bg-white/[0.05] dark:text-white">
-                  {formatCurrency(
-                    order.buyerPriceSummary.grandTotal,
-                    order.buyerPriceSummary.currency ?? 'NGN',
-                  )}
-                </div>
-              </div>
-              <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{order.source.title}</h1>
-            </div>
-
-            {/*
-              Two buttons, one row — scaled to fit rather than stacked.
-
-              `flex-wrap` at full desktop sizing meant "Open conversation" and
-              "Back to queue" could not share a 336px phone row, so each took a
-              whole line of its own. They are a pair and belong on one line; the
-              padding and type come down until they fit, which costs far less
-              than a second row of chrome above the order.
-            */}
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                className="rounded-full border border-black/10 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-800 shadow-sm transition-all hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 sm:px-5 sm:py-2.5 sm:text-sm"
-              >
-                Open conversation
-              </button>
-              <button
-                type="button"
-                onClick={smartBack}
-                className="rounded-full bg-slate-950 px-3 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_rgba(15,23,42,0.15)] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(15,23,42,0.2)] dark:bg-white dark:text-slate-950 dark:shadow-[0_4px_12px_rgba(255,255,255,0.1)] sm:px-5 sm:py-2.5 sm:text-sm"
-              >
-                Back
-              </button>
-            </div>
-
-            <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              <section className={`${shell} !p-4`}>
-                <div className="text-sm font-semibold text-slate-900 dark:text-white">Customer details</div>
-                <div className="mt-3">
-                  <CustomOrderKeyValueList items={topSummaryRows} />
-                </div>
-              </section>
-              <section className={`${shell} !p-4`}>
-                <div className="text-sm font-semibold text-slate-900 dark:text-white">Delivery snapshot</div>
-                <div className="mt-3">
-                  <CustomOrderKeyValueList items={deliveryRows} />
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <aside className={`${shell} min-w-0`}>
-            <div className="text-lg font-semibold text-slate-900 dark:text-white">Production management</div>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              System sets order placed and order received automatically. Brand updates begin from fabric and piece gathering.
-            </p>
-
-            {/*
-              Above the controls, not beneath them. Someone who cannot use a
-              dropdown needs to know that before they tap it, not after.
-            */}
-            {productionLockReason ? (
-              <div
-                role="status"
-                className="mt-4 rounded-2xl border border-amber-300/70 bg-amber-50/90 p-4 text-sm leading-6 text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100"
-              >
-                <div className="font-semibold">🔒 Updates are locked</div>
-                <p className="mt-1">{productionLockReason}</p>
-              </div>
-            ) : null}
-
-            <div className="mt-5">
-              <UniversalSelect
-                label="Production status"
-                value={selectedStage}
-                onChange={(value) => void handleStageChange(value)}
-                options={brandManagedStageOptions.map((option) => ({
-                  value: option.value,
-                  label: option.label,
-                }))}
-                placeholder={canUpdateProgressStage ? 'Select the next production stage' : 'Locked while this order is in dispute'}
-                disabled={!canUpdateProgressStage || busy}
-              />
-              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                {canUpdateProgressStage
-                  ? selectedStage
-                    ? brandManagedStageOptions.find((option) => option.value === selectedStage)?.helper
-                    : 'Choose the next production stage. Changes save immediately.'
-                  : (productionLockReason ??
-                    'Stage updates are not available for this order in its current state.')}
-              </p>
-            </div>
-
-            <div className="mt-5">
-              <UniversalSelect
-                label="Lifecycle status"
-                value={selectedLifecycleStatus}
-                onChange={(value) => void handleLifecycleStatusChange(value)}
-                options={availableLifecycleOptions.map((option) => ({
-                  value: option.value,
-                  label: option.label,
-                }))}
-                placeholder={
-                  availableLifecycleOptions.length > 0
-                    ? 'Select the next lifecycle update'
-                    : 'Lifecycle updates not available in current state'
-                }
-                disabled={availableLifecycleOptions.length === 0 || busy}
-              />
-              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                {availableLifecycleOptions.length > 0
-                  ? selectedLifecycleStatus
-                    ? availableLifecycleOptions.find((option) => option.value === selectedLifecycleStatus)?.helper
-                    : 'Choose the next dispatch or delivery lifecycle update. Changes save immediately.'
-                  : (productionLockReason ?? 'Lifecycle updates unlock only when the order has moved into dispatch, transit, delivered, or completed states.')}
-              </p>
-            </div>
-          </aside>
-          </div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="text-base font-bold leading-tight text-slate-900 dark:text-white sm:text-xl">{order.source.title}</h1>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{formatCustomOrderCode(order.id)}</p>
+          <div className="mt-1"><CustomOrderBadge value={order.status} /></div>
         </div>
+        <button type="button" onClick={() => setDrawerOpen(true)} aria-label="Open conversation" className="grid size-11 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10">
+          <span aria-hidden="true">💬</span>
+        </button>
+      </header>
+
+      <section aria-label="Production progress" className="min-w-0 px-1 py-1 sm:px-3">
+        <h2 className="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-200">Production progress</h2>
+        <StageStatusStrip currentStage={currentStage} />
       </section>
 
       {order.paymentStatus !== 'PAID' ? (
-        <section className="rounded-[1.75rem] border border-amber-300/70 bg-amber-50/90 p-5 text-sm text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+        <section className="rounded-xl border border-amber-300/70 bg-amber-50/90 p-3 text-sm text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
           <div className="font-semibold">💳 Buyer payment is not complete yet</div>
           <p className="mt-2">
             Do not treat this order as production-ready until payment moves to paid.
@@ -1478,7 +1336,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('notices')}
-          className="flex w-full flex-wrap items-center justify-between gap-3 rounded-[1.75rem] border border-rose-300/70 bg-rose-50/90 p-4 text-left dark:border-rose-500/25 dark:bg-rose-500/10"
+          className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300/70 bg-rose-50/90 px-3 py-2 text-left dark:border-rose-500/25 dark:bg-rose-500/10"
         >
           <span className="flex items-center gap-2 text-sm font-semibold text-rose-900 dark:text-rose-100">
             <span aria-hidden="true">{noticeUrgency === 'urgent' ? '🚨' : '🔴'}</span>
@@ -1492,40 +1350,18 @@ const StudioCustomOrderDetailPage: React.FC = () => {
         </button>
       ) : null}
 
-      {/*
-        `min-w-0`, not `overflow-hidden`.
+      <nav aria-label="Order workspace" className="flex min-w-0 flex-wrap gap-1 border-b border-black/10 pb-1 dark:border-white/10">
+        {tabs.map((tab) => (
+          <button type="button" key={tab.id} aria-pressed={tab.id === activeTab} onClick={() => setActiveTab(tab.id)}
+            className={`min-h-11 rounded-lg px-2 text-xs font-semibold sm:px-3 ${tab.id === activeTab
+              ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-500/20 dark:text-indigo-100'
+              : 'text-slate-600 hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/10'}`}>
+            <span aria-hidden="true">{tab.emoji} </span>{tab.label}
+          </button>
+        ))}
+      </nav>
 
-        `overflow-hidden` makes this div a scroll container, and a scroll
-        container becomes the containing block for any `position: sticky`
-        inside it — so the tab strip was pinned to a box exactly as tall as
-        itself and could never stick to anything. `min-w-0` gives the same
-        protection against a wide child stretching the column, without
-        disabling the strip.
-      */}
       <div className="min-w-0">
-        <CustomOrderWorkspaceTabs
-          tabs={tabs}
-          activeTab={activeTab}
-          onChange={(nextTab) => setActiveTab(nextTab as StudioDetailTab)}
-        />
-      </div>
-
-      {/*
-        One scroller per screen, on a phone.
-
-        This pane used to be `max-h-[calc(100vh-220px)] overflow-y-auto` at
-        every width. On a mobile browser that is two nested scrollers in a
-        document that is already taller than the viewport: a drag inside the
-        pane scrolls the pane, a drag that starts a pixel outside it scrolls the
-        page, and the reader cannot tell which they are touching. `100vh` also
-        measures the viewport WITH the URL bar retracted, so the pane was taller
-        than the space it had and its last rows sat under the island dock.
-
-        Below `lg` the page simply scrolls. The contained pane returns where it
-        earns its keep — a desktop, where the tab strip and the order header
-        stay in view beside it and there is only ever one scrollbar in reach.
-      */}
-      <div className="min-w-0 lg:max-h-[calc(100dvh-220px)] lg:overflow-y-auto lg:pr-1">
         {renderTab()}
       </div>
 

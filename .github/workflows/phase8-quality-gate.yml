@@ -203,3 +203,5 @@ jobs:
       - name: Standard order progress semantics
         run: npx vitest run src/components/orders/StandardOrderProgress.test.tsx
 
+      - name: Studio custom-order detail workspace
+        run: npx vitest run src/__tests__/StudioCustomOrderDetail.test.tsx
