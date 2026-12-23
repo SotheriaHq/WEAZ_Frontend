@@ -155,6 +155,9 @@ jobs:
 
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
+
+      - name: Store and owner Settings switches
+        run: npx vitest run src/__tests__/LaunchNotificationSettings.test.tsx src/components/store/WorkingHoursEditor.test.tsx
       - name: Order receipt evidence and accessibility
         run: npx vitest run src/components/orders/OrderCheckoutReceipt.test.tsx src/components/orders/OrderReceiptView.test.tsx
 
