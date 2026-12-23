@@ -576,7 +576,7 @@ const OrderManagement: React.FC = () => {
               </p>
               <span className="shrink-0 text-sm leading-none sm:text-lg">{metric.marker}</span>
             </div>
-            <p className="mt-1.5 break-words text-lg font-black tracking-tight sm:mt-3 sm:text-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 dark:from-purple-400 dark:via-indigo-400 dark:to-pink-400 bg-clip-text text-transparent">{metric.value}</p>
+            <p className="mt-1.5 break-words text-lg font-black tracking-tight sm:mt-3 sm:text-2xl text-primary">{metric.value}</p>
             <div className="mt-2 flex items-center gap-2 sm:mt-3">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/5">
                 <div className={`h-full rounded-full ${index === 0 ? 'bg-orange-500' : index === 1 ? 'bg-amber-500' : index === 2 ? 'bg-blue-500' : 'bg-emerald-500'}`} style={{ width: `${metric.progress}%` }} />

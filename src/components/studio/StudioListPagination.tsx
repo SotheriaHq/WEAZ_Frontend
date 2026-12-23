@@ -33,7 +33,7 @@ export default function StudioListPagination({ page, pageSize, total, visible, l
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 text-sm text-theme-secondary" aria-busy={pending || undefined}>
       <p role="status" className="min-w-0 break-words">{summary}</p>
-      {canPrev || canNext ? (
+      {canPrev || canNext || Boolean(lastPage) ? (
         <nav aria-label={`${plural} pagination`} className="flex min-w-0 flex-wrap items-center gap-2">
           <button type="button" className={controlClass} disabled={!canPrev || pending} onClick={() => onPage(page - 1)}>Previous</button>
           <span>{lastPage && !pending && !unavailable ? `Page ${page} of ${lastPage}` : `Page ${page}`}</span>

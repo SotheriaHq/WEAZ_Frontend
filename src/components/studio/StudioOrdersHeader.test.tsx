@@ -27,6 +27,9 @@ describe('Studio Orders navigation and pagination', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     rerender(<StudioListPagination {...common} total={1} visible={1} />);
     expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 1 order');
+    expect(screen.getByText('Page 1 of 1')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     rerender(<StudioListPagination {...common} page={2} total={20} visible={10} />);
     expect(screen.getByRole('status')).toHaveTextContent('Showing 11–20 of 20 orders');
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();

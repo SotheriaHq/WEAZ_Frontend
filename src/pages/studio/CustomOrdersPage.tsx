@@ -6,7 +6,6 @@ import { canUpdateOrders } from '@/lib/brandAccess';
 import QueueBulkCancellation from '@/components/custom-orders/QueueBulkCancellation';
 import type { QueueLane } from '@/api/CustomOrderQueueApi';
 import { BrandQueueSettings } from '@/components/custom-orders/QueueBrandControls';
-import { QueueFacts } from '@/components/custom-orders/CustomOrderQueue';
 import { useQuery } from '@tanstack/react-query';
 import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
@@ -22,7 +21,6 @@ import {
 import { messagingApi, type ThreadSummaryResponse } from '@/api/MessagingApi';
 import {
   CustomOrderBadge,
-  formatDateTime,
 } from '@/components/custom-orders/CustomOrderUi';
 import OrderChatDrawer from '@/components/messaging/OrderChatDrawer';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
@@ -100,132 +98,39 @@ const StudioCustomOrderCard: React.FC<{
   onOpenMessages: () => void;
 }> = ({ order, summary, onOpenOrder, onOpenMessages }) => {
   const unreadCount = Number(summary?.unreadCount ?? 0);
-
-  const hasAdminNotice = Boolean(order.hasUnreadAdminNotice);
-
+  const lane = order.queue?.lane;
   return (
-    <article
-      className={`overflow-hidden rounded-2xl border transition hover:shadow-[0_8px_30px_rgba(15,23,42,0.08)] ${cardTone(order.status)} ${
-        hasAdminNotice ? 'ring-2 ring-rose-400/70 ring-offset-1 ring-offset-transparent' : ''
-      }`}
-    >
-      <div className="px-3"><QueueFacts queue={order.queue} /></div>
-      <div className="grid items-center gap-0 lg:grid-cols-[64px_minmax(0,1fr)_170px_140px_130px]">
-        {/* Mobile + Desktop Thumbnail */}
-        <div className="flex items-center gap-3 p-3 lg:p-0 overflow-hidden border-b border-black/[0.04] dark:border-white/[0.04] lg:border-b-0">
-          <div className="overflow-hidden rounded-xl shrink-0">
-            {order.sourcePrimaryMediaUrl ? (
-              <ImageWithFallback
-                src={order.sourcePrimaryMediaUrl}
-                alt={order.sourceTitle}
-                fallbackName={order.sourceTitle}
-                fit="cover"
-                rounded="xl"
-                containerClassName="h-[48px] w-[48px] lg:h-[64px] lg:w-[64px] overflow-hidden"
-                className="h-[48px] w-[48px] lg:h-[64px] lg:w-[64px]"
-                maxHeightClassName="max-h-[64px]"
-              />
-            ) : (
-              <div className="flex h-[48px] w-[48px] lg:h-[64px] lg:w-[64px] items-center justify-center bg-slate-950 text-xl lg:text-2xl text-white">
-                <span aria-hidden="true">🧵</span>
-              </div>
-            )}
-          </div>
-          {/* Mobile Identity Info */}
-          <div className="min-w-0 flex-1 lg:hidden">
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">
-                {formatCustomOrderCode(order.id)}
-              </span>
-              <span className="max-w-[7.5rem] break-words text-right text-xs font-black text-primary [overflow-wrap:anywhere]">
-                {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
-              </span>
-            </div>
-            <div className="break-words text-xs font-bold text-theme [overflow-wrap:anywhere]">{order.sourceTitle}</div>
-            <div className="text-[11px] text-slate-500 break-words">
-              {order.buyer?.name || 'Buyer'} • {[order.delivery?.city, order.delivery?.state].filter(Boolean).join(', ') || 'No address'}
-            </div>
-          </div>
-        </div>
-
-        {/* Desktop Order Identity */}
-        <div className="hidden lg:block min-w-0 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">
-              {formatCustomOrderCode(order.id)}
-            </span>
-            {summary?.hasUnread ? (
-              <span className="inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                💬 {unreadCount > 0 ? `${unreadCount}` : '●'}
-              </span>
-            ) : null}
-            {hasAdminNotice ? (
-              <span
-                className="inline-flex animate-pulse items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
-                title="An admin left a reminder or dispute notice — open the order to read it"
-              >
-                📣 Admin notice
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-1 break-words text-sm font-bold text-slate-900 dark:text-white">{order.sourceTitle}</div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+    <article className={`flex min-w-0 items-center gap-0.5 border-b border-border/40 py-0.5 last:border-b-0 ${cardTone(order.status)}`}>
+      <button type="button" onClick={onOpenOrder} aria-label={`Open order ${order.sourceTitle}`}
+        className="grid min-h-14 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_minmax(3.5rem,auto)] items-center gap-2 rounded-lg px-1 py-1 text-left transition hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary dark:hover:bg-white/5 sm:px-2">
+        {order.sourcePrimaryMediaUrl ? (
+          <ImageWithFallback src={order.sourcePrimaryMediaUrl} alt="" fallbackName={order.sourceTitle} fit="cover"
+            rounded="lg" containerClassName="size-8 shrink-0 overflow-hidden" className="size-8" maxHeightClassName="max-h-8" />
+        ) : (
+          <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-black/5 text-sm dark:bg-white/10">🧵</span>
+        )}
+        <span className="min-w-0">
+          <span className="block break-words text-xs font-bold leading-snug text-theme [overflow-wrap:anywhere]">{order.sourceTitle}</span>
+          <span className="block break-words text-[11px] leading-snug text-theme-secondary [overflow-wrap:anywhere]">
+            {formatCustomOrderCode(order.id)} · {order.buyer?.name || 'Buyer'}
+          </span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] text-theme-secondary">
+            {lane ? <span className="font-semibold">{humanizeCustomOrderToken(lane)} · </span> : null}
             <CustomOrderBadge value={order.status} />
             <CustomOrderBadge value={order.paymentStatus} type="payment" />
-            <CustomOrderBadge value={order.currentProgressStage ?? 'ORDER_PLACED'} type="stage" />
-          </div>
-        </div>
-
-        {/* Desktop Buyer + delivery */}
-        <div className="hidden border-l border-black/[0.06] px-4 py-3 dark:border-white/[0.06] lg:block">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Buyer</div>
-          <div className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{order.buyer?.name || '—'}</div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            {[order.delivery?.city, order.delivery?.state].filter(Boolean).join(', ') || order.delivery?.country || 'No address'}
-          </div>
-        </div>
-
-        {/* Desktop Total + placed */}
-        <div className="hidden border-l border-black/[0.06] px-4 py-3 dark:border-white/[0.06] lg:block">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Total</div>
-          <div className="mt-0.5 text-sm font-black bg-gradient-to-r from-purple-600 to-indigo-600 dark:from-purple-400 dark:to-indigo-400 bg-clip-text text-transparent text-primary font-black">
-            {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
-          </div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{formatDateTime(order.createdAt)}</div>
-        </div>
-
-        {/* Status badges row on Mobile */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 px-3 py-2 lg:hidden">
-          <div className="flex flex-wrap items-center gap-1">
-            <CustomOrderBadge value={order.status} />
-            <CustomOrderBadge value={order.paymentStatus} type="payment" />
-          </div>
-          {summary?.hasUnread ? (
-            <span className="inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-              💬 {unreadCount > 0 ? `${unreadCount}` : '●'}
-            </span>
-          ) : null}
-        </div>
-
-        {/* Actions Bar */}
-        <div className="flex items-center gap-2 border-t lg:border-t-0 border-l-0 lg:border-l border-black/[0.06] p-2.5 lg:px-4 lg:py-3 dark:border-white/[0.06]">
-          <button
-            type="button"
-            onClick={onOpenOrder}
-            className="flex-1 rounded-full bg-slate-950 px-3 py-1.5 lg:py-2 text-xs font-semibold text-white dark:bg-white dark:text-slate-950 hover:bg-slate-800"
-          >
-            Open Order
-          </button>
-          <button
-            type="button"
-            onClick={onOpenMessages}
-            aria-label="Open messages"
-            className="rounded-full border border-black/10 bg-white/80 px-3 py-1.5 lg:py-2 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200 hover:bg-slate-100"
-          >
-            💬
-          </button>
-        </div>
-      </div>
+            {order.hasUnreadAdminNotice ? <span className="font-semibold text-rose-700 dark:text-rose-300">Admin notice</span> : null}
+          </span>
+        </span>
+        <span className="max-w-[6.75rem] min-w-0 break-words text-right text-xs font-black leading-tight text-primary [overflow-wrap:anywhere]">
+          {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
+        </span>
+      </button>
+      <button type="button" onClick={onOpenMessages}
+        aria-label={summary?.hasUnread ? `Open messages, ${unreadCount || 1} unread` : 'Open messages'}
+        className="relative grid size-11 shrink-0 place-items-center rounded-lg text-sm transition hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary dark:hover:bg-white/5">
+        <span aria-hidden="true">💬</span>
+        {summary?.hasUnread ? <span aria-hidden="true" className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" /> : null}
+      </button>
     </article>
   );
 };
@@ -385,140 +290,57 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
 
       {brandId && canUpdateOrders(profile, brandId) ? <QueueBulkCancellation brandId={brandId} orders={orders} onChanged={async () => { await customOrdersQuery.refetch(); }} /> : null}
       <section className="rounded-2xl border-0 bg-white/90 p-3 shadow-sm dark:bg-[#0c0617] sm:rounded-[2rem] sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-lg font-semibold text-slate-900 dark:text-white">Studio queue</div>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Search the queue, inspect richer order summaries, and move straight into the dedicated workspace.
-            </p>
-          </div>
-          {brandId ? (
-            <div className="rounded-full border border-black/10 bg-black/[0.03] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
-              Brand queue ready
-            </div>
-          ) : null}
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <h2 className="min-w-0 break-words text-base font-bold text-theme">Studio queue</h2>
+          <button type="button" onClick={() => setIsSearchExpanded((open) => !open)}
+            aria-label="Search and sort custom orders" aria-expanded={isSearchExpanded} aria-controls="studio-queue-search"
+            className={`grid size-11 shrink-0 place-items-center rounded-full border border-border/40 text-primary hover:bg-black/5 dark:hover:bg-white/10 ${searchQuery ? 'ring-1 ring-primary' : ''}`}>
+            <AruIconGlyph def={searchIconDef} size={17} />
+          </button>
         </div>
-
-        {/* Responsive Queue Status Tabs & Controls */}
-        <div className="mt-5 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Horizontal Scrollable Status Tabs with Thread Queue Counts */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
-              {[
-                { id: '', label: 'All', count: orders.length },
-                { id: 'queue:PENDING', label: 'Pending', count: queueSummary?.counts?.PENDING ?? 0 },
-                { id: 'queue:UP_NEXT', label: 'Up Next', count: queueSummary?.counts?.UP_NEXT ?? 0 },
-                { id: 'queue:ACTIVE', label: 'Active', count: queueSummary?.counts?.ACTIVE ?? 0 },
-                { id: 'queue:IN_DELIVERY', label: 'Delivery', count: queueSummary?.counts?.IN_DELIVERY ?? 0 },
-                { id: 'COMPLETED', label: 'Completed', count: orders.filter((o) => o.status === 'COMPLETED').length },
-              ].map((tab) => {
-                const isActive = statusFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setStatusFilter(tab.id)}
-                    className={`shrink-0 flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
-                      isActive
-                        ? 'bg-purple-600 text-white shadow-md'
-                        : 'bg-black/5 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-black/10 dark:hover:bg-white/10'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                        isActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Compact Queue Order Switch & Expandable Search */}
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Segmented Queue Sequence vs Deadline Pill */}
-              <div className="flex items-center gap-1 rounded-full bg-black/5 dark:bg-white/5 p-1">
-                <button
-                  type="button"
-                  onClick={() => updateParam('customSort', 'queue')}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                    sort === 'queue'
-                      ? 'bg-white text-purple-700 shadow-sm dark:bg-white/15 dark:text-purple-300'
-                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-                  }`}
-                >
-                  Sequence
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateParam('customSort', 'newest')}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                    sort !== 'queue'
-                      ? 'bg-white text-purple-700 shadow-sm dark:bg-white/15 dark:text-purple-300'
-                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-                  }`}
-                >
-                  Deadline
-                </button>
-              </div>
-
-              {/* Expandable Search Input from single 🔎 emoji with Google-scale shadow & zero border */}
-              {!isSearchExpanded && !searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setIsSearchExpanded(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-black/5 dark:bg-white/5 text-sm hover:bg-black/10 dark:hover:bg-white/10 transition border-0 shrink-0"
-                  aria-label="Search custom orders"
-                  title="Search orders"
-                >
-                  <AruIconGlyph def={searchIconDef} size={15} />
-                </button>
-              ) : (
-                <div className="relative flex items-center shrink-0 animate-in fade-in zoom-in-95 duration-150">
-                  <span className="absolute left-2.5 inline-flex items-center pointer-events-none">
-                    <AruIconGlyph def={searchIconDef} size={14} />
-                  </span>
-                  <input
-                    autoFocus
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Search orders"
-                    className="w-36 sm:w-52 transition-all duration-200 rounded-full border-0 bg-white dark:bg-slate-900 pl-7 pr-6 py-1.5 text-xs text-slate-800 dark:text-slate-100 shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/30"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setIsSearchExpanded(false);
-                    }}
-                    className="absolute right-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                    aria-label="Close search"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
+        <nav aria-label="Queue categories" className="mb-2 flex flex-wrap items-center gap-1">
+          {[
+            { id: '', label: 'All', count: statusFilter ? undefined : knownTotal },
+            { id: 'queue:PENDING', label: 'Pending', count: queueSummary?.counts?.PENDING },
+            { id: 'queue:UP_NEXT', label: 'Up Next', count: queueSummary?.counts?.UP_NEXT },
+            { id: 'queue:ACTIVE', label: 'Active', count: queueSummary?.counts?.ACTIVE },
+            { id: 'queue:IN_DELIVERY', label: 'Delivery', count: queueSummary?.counts?.IN_DELIVERY },
+            { id: 'COMPLETED', label: 'Completed', count: statusFilter === 'COMPLETED' ? knownTotal : undefined },
+          ].map((tab) => (
+            <button key={tab.id} type="button" aria-pressed={statusFilter === tab.id} onClick={() => setStatusFilter(tab.id)}
+              className={`min-h-9 rounded-xl px-2.5 text-xs font-semibold ${statusFilter === tab.id ? 'bg-primary text-white' : 'bg-black/5 text-theme-secondary dark:bg-white/5'}`}>
+              {tab.label}{tab.count != null ? <span className="ml-1 font-bold tabular-nums">{tab.count}</span> : null}
+            </button>
+          ))}
+        </nav>
+        {isSearchExpanded ? (
+          <div id="studio-queue-search" role="region" aria-label="Queue search and sort" className="mb-2 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border/40 p-2">
+            <input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Escape') setIsSearchExpanded(false); }}
+              aria-label="Search orders" placeholder="Search orders"
+              className="min-h-10 min-w-0 flex-1 basis-36 rounded-lg border border-border/40 bg-surface-primary px-2 text-sm" />
+            {searchQuery ? <button type="button" onClick={() => setSearchQuery('')} className="min-h-10 rounded-lg px-2 text-xs font-semibold text-primary">Clear</button> : null}
+            <div className="flex flex-wrap items-center gap-1">
+              <button type="button" aria-pressed={sort === 'queue'} onClick={() => updateParam('customSort', 'queue')}
+                className={`min-h-10 rounded-lg px-2 text-xs font-semibold ${sort === 'queue' ? 'bg-primary text-white' : 'text-theme-secondary'}`}>Sequence</button>
+              <button type="button" aria-pressed={sort !== 'queue'} onClick={() => updateParam('customSort', 'newest')}
+                className={`min-h-10 rounded-lg px-2 text-xs font-semibold ${sort !== 'queue' ? 'bg-primary text-white' : 'text-theme-secondary'}`}>Newest</button>
             </div>
           </div>
-        </div>
+        ) : null}
         {customOrdersQuery.error ? <p className="mt-3 text-sm text-rose-700 dark:text-rose-200" role="alert">Unable to refresh this queue. <button className="queue-button" onClick={() => void customOrdersQuery.refetch()}>Retry</button></p> : null}
-        <div className="mt-5 space-y-2">
+        <div role="region" tabIndex={0} aria-label="Custom order list" className="max-h-[min(54dvh,25rem)] min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-primary">
           {loading && orders.length === 0 ? (
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, index) => (
                 <div
                   key={`custom-order-skeleton-${index}`}
-                  className="h-16 animate-pulse rounded-2xl border border-black/10 bg-slate-100/80 dark:border-white/10 dark:bg-white/[0.06]"
+                  className="h-12 animate-pulse rounded-2xl border border-black/10 bg-slate-100/80 dark:border-white/10 dark:bg-white/[0.06]"
                 />
               ))}
             </div>
           ) : null}
-          {!loading && orders.length === 0 ? (
+          {!loading && !customOrdersQuery.error && orders.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-black/10 px-4 py-10 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
               No custom orders match the current search and filter state.
             </div>
