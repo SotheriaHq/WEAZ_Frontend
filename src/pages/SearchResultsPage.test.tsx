@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import SearchResultsPage from './SearchResultsPage';
+import SearchResultsPage, { SearchResultCard } from './SearchResultsPage';
 
 const { useSearch } = vi.hoisted(() => ({ useSearch: vi.fn(() => ({
   results: null, isLoading: false, isLoadingMore: false, error: null, loadMore: vi.fn(),
@@ -44,4 +44,17 @@ describe('minimal unified search surface', () => {
     await waitFor(() => expect(useSearch).toHaveBeenLastCalledWith(expect.objectContaining({ query:'adire', type:'product', includeFacets:true })));
     expect(screen.getByRole('button', { name: 'Products' })).toHaveAttribute('aria-pressed', 'true');
   });
+});
+
+it('keeps each supported result type compact and independently actionable', () => {
+  const types = ['design', 'product', 'profile', 'brand', 'collection', 'tag'] as const;
+  const open = vi.fn();
+  render(<>{types.map((type) => <SearchResultCard key={type} item={{ id: type, type, href: '/search', score: 1, title: 'Result '+type, subtitle: 'Brand', description: 'Long description '.repeat(15), price: type === 'product' ? 7200 : undefined }} onOpen={() => open(type)} />)}</>);
+  for (const type of types) {
+    const card = screen.getByRole('button', { name: new RegExp('Result '+type) });
+    expect(card).toHaveClass('min-h-14', 'min-w-0');
+    expect(card.querySelector('p')).toHaveClass('line-clamp-1');
+    fireEvent.click(card);
+  }
+  expect(open.mock.calls.map(([type]) => type)).toEqual([...types]);
 });
