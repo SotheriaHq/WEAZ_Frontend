@@ -883,9 +883,6 @@ const Runway: React.FC<RunwayProps> = () => {
 
           {exhausted ? (
             <div className="mt-6 rounded-2xl border border-[color:var(--border-default)]/70 bg-[color:var(--surface-muted)]/60 p-6 text-center">
-              <p className="text-sm font-semibold text-theme">
-                You’ve reached the end of matches for “{pinnedQuery}”.
-              </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
