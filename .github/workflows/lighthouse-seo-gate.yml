@@ -87,6 +87,17 @@ jobs:
           path: test-results/mobile-studio-reviews
           if-no-files-found: ignore
 
+      - name: Create Product guide and selectors at 320, 360 and 390px
+        run: npx playwright test --config playwright.studio-create-product.config.ts
+
+      - name: Preserve Create Product screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-create-product-mobile-visuals
+          path: test-results/mobile-studio-create-product
+          if-no-files-found: ignore
+
       - name: Run Lighthouse CI
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.cjs
 
