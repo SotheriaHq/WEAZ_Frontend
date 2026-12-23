@@ -1,5 +1,7 @@
+import catalogSource from '../StoreProductsPanel.tsx?raw';
+import navbarSource from '@/components/Navbar.tsx?raw';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -105,7 +107,7 @@ describe('store filter drawer', () => {
     expect(onSort).toHaveBeenCalledExactlyOnceWith('price');
   });
 
-  it('dismisses only a downward drag past the handle threshold', () => {
+  it('dismisses only a downward drag past the handle threshold after the exit', async () => {
     const { list } = groups();
     const onClose = vi.fn();
     render(<MemoryRouter><StoreFilterDrawer open title="Filter products" groups={list} onClose={onClose} /></MemoryRouter>);
@@ -119,7 +121,17 @@ describe('store filter drawer', () => {
     pointer('pointerdown', 100);
     pointer('pointermove', 190);
     pointer('pointerup', 190);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog')).toHaveStyle({ transform: 'translateY(100%)' });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps the compact Store create controls and the scoped native-width account menu', () => {
+    expect(catalogSource).toContain('Create Product');
+    expect(catalogSource).toContain('Create Collection');
+    expect(catalogSource).not.toMatch(/Create Look|Create Design|Your Catalog|Layout Mode/);
+    expect(navbarSource).toContain('clamp(180px,46vw,196px)');
+    expect(navbarSource).toContain("location.pathname === '/studio/store'");
+    expect(navbarSource).toContain('storeVerificationLabel');
   });
 
   it('shows what is active and lets it be removed', () => {

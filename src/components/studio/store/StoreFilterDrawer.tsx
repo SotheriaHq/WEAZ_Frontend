@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import Button from '@/components/ui/Button';
@@ -39,6 +39,8 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
   const embedded = useEmbeddedSurface() === 'mobile-app';
   const panelRef = useRef<HTMLDivElement | null>(null);
   const gesture = useRef<number | null>(null);
+  const closingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (closingTimer.current) clearTimeout(closingTimer.current); }, []);
   const titleId = useId();
   const searchId = useId();
   const [draftSearch, setDraftSearch] = useState(search);
@@ -84,7 +86,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
           data-testid="store-filter-drag-handle"
           className="flex h-7 shrink-0 touch-none items-center justify-center md:hidden"
           onPointerDown={(event) => {
-            if (!event.isPrimary || event.button !== 0) return;
+            if (!event.isPrimary || event.button !== 0 || closingTimer.current) return;
             gesture.current = event.clientY;
             event.currentTarget.setPointerCapture?.(event.pointerId);
             if (panelRef.current) panelRef.current.style.transition = 'none';
@@ -97,13 +99,22 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
             if (gesture.current === null || !panelRef.current) return;
             const distance = event.clientY - gesture.current;
             gesture.current = null;
-            if (distance > 64) { onClose(); return; }
+            if (distance > 64) {
+              if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) { onClose(); return; }
+              panelRef.current.style.transition = 'transform 160ms ease-in';
+              panelRef.current.style.transform = 'translateY(100%)';
+              closingTimer.current = setTimeout(onClose, 165);
+              return;
+            }
             panelRef.current.style.transition = 'transform 140ms ease-out';
             panelRef.current.style.transform = '';
           }}
           onPointerCancel={() => {
             gesture.current = null;
-            if (panelRef.current) panelRef.current.style.transform = '';
+            if (panelRef.current) {
+              panelRef.current.style.transition = 'transform 140ms ease-out';
+              panelRef.current.style.transform = '';
+            }
           }}
         >
           <span className="h-1 w-10 rounded-full bg-black/15 dark:bg-white/20" />
@@ -156,7 +167,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
                       }`}
                     >
                       {option.icon ? <span aria-hidden="true">{option.icon}</span> : null}
-                      <span className="min-w-0 break-words">{option.label}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
                     </button>
                   );
                 })}
