@@ -768,6 +768,7 @@ export const marketApi = {
     params: {
       query: string;
       anchorDesignId?: string;
+      anchorMediaId?: string;
       cursor?: string;
       limit?: number;
     },
@@ -778,6 +779,7 @@ export const marketApi = {
         feedMode: 'searchPinned',
         query: params.query,
         anchorDesignId: params.anchorDesignId || undefined,
+        anchorMediaId: params.anchorMediaId || undefined,
         cursor: params.cursor || undefined,
         limit: params.limit,
       },

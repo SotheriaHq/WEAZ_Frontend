@@ -51,15 +51,17 @@ export function useReelDesignMedia(
   const hydratedIdRef = React.useRef<string | null>(null);
 
   const collectionId = item.collectionId;
+  const initialMediaId = item.initialMediaId;
+  const hydrationKey = `${collectionId}:${initialMediaId ?? ''}`;
 
   React.useEffect(() => {
-    if (hydratedIdRef.current === collectionId) return;
+    if (hydratedIdRef.current === hydrationKey) return;
     setMedia(seed ? [seed] : []);
-  }, [collectionId, seed]);
+  }, [hydrationKey, seed]);
 
   React.useEffect(() => {
     if (!enabled || !collectionId) return;
-    if (hydratedIdRef.current === collectionId) return;
+    if (hydratedIdRef.current === hydrationKey) return;
 
     let mounted = true;
     setLoading(true);
@@ -136,10 +138,12 @@ export function useReelDesignMedia(
           (m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx,
         );
         const usable = deduped.filter((m) => Boolean(m.url) || Boolean(m.fileId));
+        const initialIndex = usable.findIndex((m) => m.id === initialMediaId);
+        const ordered = initialIndex > 0 ? [usable[initialIndex], ...usable.filter((_, index) => index !== initialIndex)] : usable;
         if (!mounted) return;
         if (usable.length > 0) {
-          hydratedIdRef.current = collectionId;
-          setMedia(usable);
+          hydratedIdRef.current = hydrationKey;
+          setMedia(ordered);
         }
       } catch {
         // Keep the seed cover on failure — the reel still shows something.
@@ -152,7 +156,7 @@ export function useReelDesignMedia(
     return () => {
       mounted = false;
     };
-  }, [enabled, collectionId, queryClient]);
+  }, [enabled, collectionId, hydrationKey, initialMediaId, queryClient]);
 
   return { media, loading };
 }
