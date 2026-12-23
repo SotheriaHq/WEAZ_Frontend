@@ -9,7 +9,6 @@ import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { DraftExpiryStats as DraftExpiryStatsComponent } from '@/components/collections/DraftExpiryComponents';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import useCachedResource from '@/hooks/useCachedResource';
-import { buildDesignRoute } from '@/utils/catalogRoutes';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { financeIconDef } from '@/components/icons/definitions/finance';
 import { ordersIconDef } from '@/components/icons/definitions/orders';
@@ -189,7 +188,7 @@ const DashboardHome: React.FC = () => {
 
       <section>
         <h2 className="mb-3 text-lg font-semibold text-gray-900 dark:text-white sm:mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 lg:gap-4">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3 lg:gap-4">
           <QuickActionButton
             marker="➕"
             label="Add Product"
@@ -203,13 +202,6 @@ const DashboardHome: React.FC = () => {
             accentClassName="bg-blue-500/20 text-blue-500"
             hoverClassName="hover:bg-blue-500/10 hover:border-blue-500/30"
             onClick={() => navigate('/studio/store/collections/new')}
-          />
-          <QuickActionButton
-            marker="🎨"
-            label="Style a Look"
-            accentClassName="bg-pink-500/20 text-pink-500"
-            hoverClassName="hover:bg-pink-500/10 hover:border-pink-500/30"
-            onClick={() => navigate(buildDesignRoute({ mode: 'create' }))}
           />
           <QuickActionButton
             marker="🎟️"

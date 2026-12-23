@@ -38,6 +38,9 @@ describe('Studio overview truthful compact presentation',()=>{
     expect(screen.getByText('Priority list · 40 shown')).toBeVisible();
     for(const fake of ['+12%','-0.4%','+5%','+89 this week','Avg. 5.2/day','3 low stock','vs last month']) expect(screen.queryByText(fake)).not.toBeInTheDocument();
     expect(screen.getByText('Store health information is unavailable.')).toBeVisible();
+    expect(screen.queryByRole('button',{name:'Style a Look'})).not.toBeInTheDocument();
+    expect(screen.getByRole('button',{name:'Add Product'})).toBeVisible();
+    expect(screen.getByRole('button',{name:'Create Collection'})).toBeVisible();
     expect(screen.getByText('Draft expiry information unavailable.')).toBeVisible();
   });
   it('collapses standalone notifications only in Studio with an accessible unread route',()=>{
