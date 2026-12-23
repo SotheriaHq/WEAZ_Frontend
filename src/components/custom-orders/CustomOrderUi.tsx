@@ -209,7 +209,8 @@ export const CustomOrderBuyerPaymentBreakdown: React.FC<{
   } | null;
   formatCurrency: (value: number, currency?: string) => string;
   title?: string;
-}> = ({ summary, formatCurrency, title = 'Buyer payment breakdown' }) => {
+  paymentConfirmed?: boolean;
+}> = ({ summary, formatCurrency, title = 'Buyer payment breakdown', paymentConfirmed = true }) => {
   const currency = summary?.currency || 'NGN';
   const fabric = Math.max(0, Number(summary?.fabricCharge ?? 0));
   const subtotal = Math.max(0, Number(summary?.subtotal ?? 0));
@@ -261,10 +262,12 @@ export const CustomOrderBuyerPaymentBreakdown: React.FC<{
     });
   }
   rows.push({
-    label: 'Buyer paid total',
+    label: paymentConfirmed ? 'Buyer paid total' : 'Order total',
     value: formatCurrency(grandTotal, currency),
     emphasized: true,
-    hint: 'Exact amount the buyer paid (production + fabric + rush + delivery).',
+    hint: paymentConfirmed
+      ? 'Exact amount the buyer paid (production + fabric + rush + delivery).'
+      : 'Order amount (production + fabric + rush + delivery). Payment is not confirmed.',
   });
 
   return (
@@ -305,7 +308,7 @@ export const CustomOrderBuyerPaymentBreakdown: React.FC<{
       </dl>
       {!linesMatchTotal ? (
         <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-          Line items ({formatCurrency(lineSum, currency)}) do not match buyer paid total. Showing locked paid total as source of truth.
+          Line items ({formatCurrency(lineSum, currency)}) do not match the {paymentConfirmed ? 'buyer paid total' : 'order total'}. Showing the recorded total.
         </p>
       ) : null}
     </div>

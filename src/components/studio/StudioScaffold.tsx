@@ -3,8 +3,10 @@ import StudioSidebar from '@/components/studio/StudioSidebar';
 import StudioEmbeddedSearchBridge from '@/components/studio/StudioEmbeddedSearchBridge';
 import { Navbar } from '@/components/Navbar';
 import { Sidebar } from '@/components/SideBar';
-import { useDispatch } from 'react-redux';
-import type { AppDispatch } from '@/store';
+import { useDispatch, useSelector } from 'react-redux';
+import type { AppDispatch, RootState } from '@/store';
+import { getActiveBrandId, isBrandOwner } from '@/lib/brandAccess';
+import { useCustomerDirectoryCriteria } from '@/hooks/useCustomerDirectoryCriteria';
 import { closeSidebar } from '@/features/uiSlice';
 import { useLocation } from 'react-router-dom';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
@@ -25,6 +27,22 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
   const embeddedSurface = useEmbeddedSurface();
   const isEmbeddedMobile = embeddedSurface === 'mobile-app';
   const viewportLocked = useShellViewportLocked();
+  const isCollectionEditorRoute = location.pathname.replace(/\/$/, "") === "/studio/store/collections/new";
+  const customerCriteria = useCustomerDirectoryCriteria();
+  const [customerSearchExpanded, setCustomerSearchExpanded] = React.useState(false);
+  useEffect(() => { if (active !== 'customers') setCustomerSearchExpanded(false); }, [active]);
+  const profile = useSelector((state: RootState) => state.user.profile);
+  const activeBrandId = getActiveBrandId(profile);
+  const customerSettings = Boolean(activeBrandId && isBrandOwner(profile, activeBrandId));
+  const customerHeader = active === 'customers' ? {
+    title: 'Customers',
+    search: { value: customerCriteria.search, onChange: customerCriteria.setSearch, onOpenChange: setCustomerSearchExpanded },
+    settingsHref: customerSettings ? '/settings?tab=store-customers' : undefined,
+  } : undefined;
+  const webCustomerSearchSpace = active === 'customers' && customerSearchExpanded ? 'pt-32 sm:pt-[8.75rem]' : 'pt-[4.25rem] sm:pt-20';
+  const isCollectionsManagementRoute = location.pathname.replace(/\/$/, "") === "/studio/store" && new URLSearchParams(location.search).get("view") === "collections";
+  const hasLocalCollectionNavbar = isCollectionEditorRoute || isCollectionsManagementRoute;
+  const storeNavbarInFlow = location.pathname === '/studio/store' && !isCollectionsManagementRoute;
   const isProductFormRoute =
     location.pathname.startsWith('/studio/store/products/new') ||
     /^\/studio\/store\/products\/[^/]+\/edit/.test(location.pathname);
@@ -39,11 +57,17 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
   }, [isEmbeddedMobile]);
 
   const planNotice =
-    viewportLocked || isProductFormRoute ? null : <StudioPlanNotice />;
+    viewportLocked || isProductFormRoute || hasLocalCollectionNavbar ? null : <StudioPlanNotice />;
 
   return (
     <div className="studio-shell min-h-dvh bg-[color:var(--surface-primary)] text-[color:var(--text-primary)]">
-      {!isEmbeddedMobile ? <Navbar minimal={false} profileMenuContext="studio" /> : null}
+      {!isEmbeddedMobile && !hasLocalCollectionNavbar ? <Navbar
+        minimal={false}
+        profileMenuContext="studio"
+        studioCustomerHeader={customerHeader}
+        secondaryPageTitle={active === 'finance' ? 'Finance' : active === 'reviews' ? 'Reviews' : undefined}
+        secondaryPageLogo={active === 'finance' || active === 'reviews'}
+      /> : null}
       {!isEmbeddedMobile ? <Sidebar overlayOnly /> : null}
       {/* Fixed studio sidebar (desktop) — stays put and never grows with the
           page; the mobile island dock lives inside it and self-shows on < lg. */}
@@ -80,7 +104,7 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
               }`
             : viewportLocked
               ? 'bg-[color:var(--surface-primary)] px-3 pt-[4.25rem] sm:pt-20 sm:px-4 lg:pl-[236px]'
-              : 'min-h-dvh bg-[color:var(--surface-primary)] px-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[4.25rem] sm:pt-20 sm:px-4 lg:pb-10 lg:pl-[236px]'
+              : `min-h-dvh bg-[color:var(--surface-primary)] px-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] sm:px-4 lg:pb-10 lg:pl-[236px] ${hasLocalCollectionNavbar ? 'pt-0' : storeNavbarInFlow ? 'pt-1 lg:pt-20' : webCustomerSearchSpace}`
         }
       >
         <div className="mx-auto max-w-6xl min-w-0">
@@ -93,7 +117,7 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
           ) : (
             <>
               <div className="empty:hidden [&:not(:empty)]:mb-2.5 flex justify-end">
-                <BrandSwitcher />
+                {!hasLocalCollectionNavbar && <BrandSwitcher />}
               </div>
               {planNotice}
               {children}

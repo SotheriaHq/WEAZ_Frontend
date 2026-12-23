@@ -1,3 +1,4 @@
+import StudioListPagination, { parseStudioPage } from '@/components/studio/StudioListPagination';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { brandApi } from '@/api/BrandApi';
@@ -245,10 +246,7 @@ const OrderManagement: React.FC = () => {
   const [summaryByOrderId, setSummaryByOrderId] = useState<Record<string, ThreadSummaryByContextItem['summary']>>({});
   const [summary, setSummary] = useState<OrdersSummary>(EMPTY_SUMMARY);
   const statusFilter = searchParams.get('status') || '';
-  const page = (() => {
-    const parsed = Number(searchParams.get('page') || 1);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
-  })();
+  const page = parseStudioPage(searchParams.get('page'));
 
   const updateOrderParams = useCallback(
     (changes: { status?: string; page?: number; q?: string }) => {
@@ -281,10 +279,7 @@ const OrderManagement: React.FC = () => {
     (value: number | ((current: number) => number)) => {
       setSearchParams(
         (current) => {
-          const currentPage = (() => {
-            const parsed = Number(current.get('page') || 1);
-            return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
-          })();
+          const currentPage = parseStudioPage(current.get('page'));
           const nextPage =
             typeof value === 'function'
               ? (value as (page: number) => number)(currentPage)
@@ -302,11 +297,9 @@ const OrderManagement: React.FC = () => {
     [setSearchParams],
   );
 
-  const [totalPages, setTotalPages] = useState(1);
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
   const [sortBy, setSortBy] = useState<'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'>('date-desc');
   const [selectedOrder, setSelectedOrder] = useState<{ id: string } | null>(null);
-  const [showInfoModal, setShowInfoModal] = useState(false);
   const [chatOrder, setChatOrder] = useState<{ id: string; customerName?: string } | null>(null);
   const [brandId, setBrandId] = useState<string | null>(
     () => getCachedStoreStatus()?.brandId ?? null,
@@ -344,15 +337,19 @@ const OrderManagement: React.FC = () => {
   const {
     data: ordersPage,
     loading: ordersQueryLoading,
+    fetching: ordersFetching,
+    error: ordersError,
     refetch: refetchOrders,
   } = useCachedResource<{
     orders: OrderRecord[];
     summary: OrdersSummary;
-    totalPages: number;
+    totalPages: number | null;
+    total: number | null;
     summaryByOrderId: Record<string, ThreadSummaryByContextItem['summary']>;
   }>({
     queryKey: ['studio', 'orders', brandId ?? 'none', page, statusFilter, debouncedSearchQuery],
     enabled: ordersQueryEnabled,
+    retainPreviousData: false,
     queryFn: async () => {
       const data = await brandApi.getOrders(brandId!, {
         page,
@@ -361,7 +358,7 @@ const OrderManagement: React.FC = () => {
         q: debouncedSearchQuery,
       });
       if (!data) {
-        return { orders: [], summary: EMPTY_SUMMARY, totalPages: 1, summaryByOrderId: {} };
+        throw new Error('Could not load orders.');
       }
       const nextOrders = Array.isArray(data.items) ? data.items : [];
       let nextSummaryByOrderId: Record<string, ThreadSummaryByContextItem['summary']> = {};
@@ -382,7 +379,8 @@ const OrderManagement: React.FC = () => {
       return {
         orders: nextOrders,
         summary: data.summary || EMPTY_SUMMARY,
-        totalPages: Number(data.totalPages || data.meta?.totalPages || 1),
+        totalPages: data.totalPages ?? data.meta?.totalPages ?? null,
+        total: data.total ?? data.meta?.total ?? null,
         summaryByOrderId: nextSummaryByOrderId,
       };
     },
@@ -393,9 +391,15 @@ const OrderManagement: React.FC = () => {
     if (!ordersPage) return;
     setOrders(ordersPage.orders);
     setSummary(ordersPage.summary);
-    setTotalPages(ordersPage.totalPages);
     setSummaryByOrderId(ordersPage.summaryByOrderId);
   }, [ordersPage]);
+
+  const pagingPending = ordersQueryEnabled && (ordersFetching || searchQuery.trim() !== debouncedSearchQuery.trim());
+  useEffect(() => {
+    if (pagingPending || ordersError || !ordersPage || ordersPage.totalPages === null) return;
+    const lastPage = Math.max(1, ordersPage.totalPages);
+    if (page > lastPage) setPage(lastPage);
+  }, [ordersPage, ordersError, page, pagingPending, setPage]);
 
   const fetchOrders = useCallback(async () => {
     refetchOrders();
@@ -537,39 +541,13 @@ const OrderManagement: React.FC = () => {
     : undefined;
 
   return (
-    <div className="space-y-8 text-slate-900 dark:text-slate-100">
-      <section className="flex flex-col gap-4 pt-2 xl:flex-row xl:items-center xl:justify-between">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
-            <span>Studio</span>
-            <span>/</span>
-            <span className="text-orange-500">Orders</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">Order Management</h1>
-            <button
-              type="button"
-              onClick={() => setShowInfoModal(true)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-sm hover:bg-black/5 dark:hover:bg-white/10 transition opacity-80 hover:opacity-100"
-              aria-label="Order Management Information"
-              title="Order Management Information"
-            >
-              ℹ️
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => downloadCsv(sortedOrders)}
-            className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-orange-300 hover:text-orange-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-orange-500/40 dark:hover:text-white"
-          >
-            <span>⭳</span>
-            <span>Export CSV</span>
-          </button>
-        </div>
-      </section>
+    <div className="min-w-0 space-y-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] lg:pb-6 text-slate-900 dark:text-slate-100">
+      <div className="hidden justify-end xl:flex">
+        <button type="button" onClick={() => downloadCsv(sortedOrders)}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border/40 px-3 text-sm font-semibold text-theme">
+          <span aria-hidden="true">⭳</span> Export CSV
+        </button>
+      </div>
 
       {/*
         Four metrics, four columns, at every width.
@@ -598,7 +576,7 @@ const OrderManagement: React.FC = () => {
               </p>
               <span className="shrink-0 text-sm leading-none sm:text-lg">{metric.marker}</span>
             </div>
-            <p className="mt-1.5 truncate text-lg font-black tracking-tight sm:mt-3 sm:text-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 dark:from-purple-400 dark:via-indigo-400 dark:to-pink-400 bg-clip-text text-transparent">{metric.value}</p>
+            <p className="mt-1.5 break-words text-lg font-black tracking-tight sm:mt-3 sm:text-2xl text-primary">{metric.value}</p>
             <div className="mt-2 flex items-center gap-2 sm:mt-3">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/5">
                 <div className={`h-full rounded-full ${index === 0 ? 'bg-orange-500' : index === 1 ? 'bg-amber-500' : index === 2 ? 'bg-blue-500' : 'bg-emerald-500'}`} style={{ width: `${metric.progress}%` }} />
@@ -632,7 +610,7 @@ const OrderManagement: React.FC = () => {
                 type="button"
                 onClick={() => handleStatusChipClick(tab.value)}
                 title={tab.label}
-                className={`min-w-0 flex-1 truncate border-b-2 px-1 py-2 text-[10px] font-bold uppercase tracking-tight transition sm:flex-none sm:px-3 sm:text-xs sm:tracking-wider ${
+                className={`min-w-0 flex-1 break-words border-b-2 px-1 py-2 text-[10px] font-bold uppercase tracking-tight transition sm:flex-none sm:px-3 sm:text-xs sm:tracking-wider ${
                   active
                     ? 'border-orange-500 text-orange-600 dark:text-orange-400'
                     : 'border-transparent text-slate-400 hover:text-slate-700 dark:hover:text-white'
@@ -649,7 +627,8 @@ const OrderManagement: React.FC = () => {
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <input
             type="text"
-            placeholder="Search order ID or customer name..."
+            placeholder="Search order ID or customer"
+            aria-label="Search order ID or customer"
             className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             value={searchQuery}
             onChange={(event) => {
@@ -693,7 +672,7 @@ const OrderManagement: React.FC = () => {
           same order, not a fallback, so it is the better answer right up to the
           point where a nine-column table genuinely fits.
         */}
-        <div className="block lg:hidden space-y-2.5">
+        <div className="block xl:hidden space-y-2.5">
           {loading ? (
             <div className="space-y-2 p-2">
               {Array.from({ length: 4 }).map((_, idx) => (
@@ -731,20 +710,22 @@ const OrderManagement: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <div className="flex min-w-0 items-start gap-2">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/15 text-xs font-black text-orange-600 shrink-0">
                       {getInitials(order.customerName)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      <p className="break-words text-xs font-bold text-slate-900 [overflow-wrap:anywhere] dark:text-white">
                         {order.customerName}
                       </p>
-                      <p className="text-[11px] text-slate-500 truncate">
+                      <p className="break-words text-[11px] text-slate-500 [overflow-wrap:anywhere]">
                         {fit.primaryName} • {fit.sizingLabel}
                       </p>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-xs font-black text-slate-900 dark:text-white">
+                    </div>
+                    <div className="max-w-[7.5rem] min-w-0 text-right">
+                      <p className="break-words text-xs font-black text-primary [overflow-wrap:anywhere]">
                         {formatCurrency(normalizeAmount(order.totalAmount), order.currency)}
                       </p>
                       <span className={`inline-flex items-center rounded-full px-1.5 py-0.2 text-[9px] font-bold uppercase ${getPaymentClasses(order.paymentStatus)}`}>
@@ -782,7 +763,7 @@ const OrderManagement: React.FC = () => {
         </div>
 
         {/* Desktop View: Full Table (>=1024px, where nine columns fit) */}
-        <div className="hidden lg:block overflow-x-auto scrollbar-hide">
+        <div className="hidden xl:block overflow-x-auto scrollbar-hide">
           <table className="w-full min-w-0 border-collapse text-left xl:min-w-[1080px]">
             <thead>
               <tr className="bg-slate-50 dark:bg-white/[0.02]">
@@ -941,7 +922,7 @@ const OrderManagement: React.FC = () => {
                       </td>
 
                       <td className="px-3 py-4 align-middle">
-                        <p className="text-sm font-black">{formatCurrency(normalizeAmount(order.totalAmount), order.currency)}</p>
+                        <p className="text-sm font-black text-primary">{formatCurrency(normalizeAmount(order.totalAmount), order.currency)}</p>
                       </td>
 
                       <td className="px-3 py-4 text-right align-middle">
@@ -954,7 +935,7 @@ const OrderManagement: React.FC = () => {
                           className="rounded-xl px-3 py-2 text-lg leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-white"
                           aria-label={`View order ${order.id}`}
                         >
-                          ...
+                          Details
                         </button>
                       </td>
                     </tr>
@@ -965,50 +946,11 @@ const OrderManagement: React.FC = () => {
           </table>
         </div>
 
-        <div className="flex flex-col gap-4 border-t border-slate-200/80 px-6 py-4 text-sm dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-slate-500 dark:text-slate-500">
-            Showing <span className="font-semibold text-slate-900 dark:text-slate-100">{sortedOrders.length === 0 ? 0 : (page - 1) * 10 + 1} - {(page - 1) * 10 + sortedOrders.length}</span> of{' '}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">{summary.totalOrders}</span> orders
-          </p>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              disabled={page === 1}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 text-sm font-bold text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
-            >
-              {'<'}
-            </button>
-            <div className="flex items-center gap-2">
-              {Array.from({ length: Math.min(totalPages, 3) }, (_, index) => {
-                const targetPage = index + 1;
-                const active = page === targetPage;
-                return (
-                  <button
-                    key={targetPage}
-                    type="button"
-                    onClick={() => setPage(targetPage)}
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-xs font-bold transition ${
-                      active
-                        ? 'bg-orange-500 text-white'
-                        : 'bg-slate-50 text-slate-500 hover:bg-slate-100 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    {targetPage}
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              disabled={page === totalPages}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 text-sm font-bold text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
-            >
-              {'>'}
-            </button>
-          </div>
+        <div className="border-t border-border/40 px-2 py-1 sm:px-4">
+          {ordersError ? <button type="button" className="min-h-11 text-sm font-semibold underline" onClick={() => void refetchOrders()}>Try again</button> : null}
+          <StudioListPagination page={page} pageSize={10} visible={ordersPage?.orders.length ?? 0}
+            total={ordersPage?.total ?? null} hasNextPage={ordersPage?.totalPages == null ? undefined : page < ordersPage.totalPages}
+            pending={pagingPending} unavailable={Boolean(ordersError)} label="order" plural="orders" onPage={setPage} />
         </div>
       </section>
 
@@ -1021,36 +963,6 @@ const OrderManagement: React.FC = () => {
           onStatusUpdate={fetchOrders}
         />
       ) : null}
-
-      {showInfoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150" onClick={() => setShowInfoModal(false)}>
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#130f24] border border-black/10 dark:border-white/10 p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">ℹ️</span>
-                <h3 className="text-lg font-bold text-theme">Order Management</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowInfoModal(false)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-theme-muted"
-              >
-                ✕
-              </button>
-            </div>
-            <p className="text-sm text-theme-secondary leading-relaxed">
-              Monitor, fulfill, and review production-critical order metadata from one branded control surface. Track live statuses, custom client specifications, and customer fulfillment records seamlessly.
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowInfoModal(false)}
-              className="w-full rounded-2xl bg-purple-600 hover:bg-purple-500 py-2.5 text-sm font-bold text-white transition active:scale-98"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
 
       {chatOrder && brandId ? (
         <OrderChatDrawer

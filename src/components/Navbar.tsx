@@ -1,4 +1,7 @@
 import { isSettingsRoute, settingsEntryState } from '@/lib/settingsNavigation';
+import { useQuery } from '@tanstack/react-query';
+import { brandApi } from '@/api/BrandApi';
+import { verificationStatusLabel } from '@/components/studio/verification/verificationShared';
 import { preloadSearchPage } from '@/lib/preloadSearch';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -35,17 +38,18 @@ import { generateUserUid } from '@/utils/userUid';
 import { resolveProfileImageSource } from '@/utils/profileImage';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import { PRODUCT_NAME } from '@/brand/identity';
-import { hasActiveBrandMembership, resolveAccountDisplayName } from '@/lib/brandAccess';
+import { getActiveBrandMembership, hasActiveBrandMembership, resolveAccountDisplayName } from '@/lib/brandAccess';
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 const NotificationsDropdown = React.lazy(() => import('@/components/notifications/NotificationsDropdown'));
 import CountBadge from '@/components/navigation/CountBadge';
+import { StudioCustomerSearch, type StudioCustomerSearchProps } from '@/components/studio/StudioCustomerSearch';
 import StudioQuickMenuItems from '@/components/studio/StudioQuickMenuItems';
 import LazyEntityQrModal from '@/components/qr/LazyEntityQrModal';
 import { buildStorefrontUrl } from '@/utils/publicLinks';
 import { useImmersiveNavHidden } from '@/components/navigation/navbarChrome';
 import { MY_BAG_LABEL } from '@/constants/bagging';
-import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { dashboardIconDef } from '@/components/icons/definitions/dashboard';
 import { meIconDef } from '@/components/icons/definitions/me';
 import { settingsIconDef } from '@/components/icons/definitions/settings';
@@ -66,8 +70,10 @@ interface NavbarProps {
   minimal?: boolean;
   immersive?: boolean;
   secondaryPageTitle?: string;
+  secondaryPageLogo?: boolean;
   collapseNotificationsIntoProfile?: boolean;
   profileMenuContext?: 'default' | 'studio';
+  studioCustomerHeader?: { title: string; search: StudioCustomerSearchProps; settingsHref?: string };
 }
 
 const THEME_MENU_OPTIONS = [
@@ -76,7 +82,7 @@ const THEME_MENU_OPTIONS = [
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, collapseNotificationsIntoProfile = false, profileMenuContext = 'default' }) => {
+export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, secondaryPageLogo = false, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader }) => {
   const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
@@ -107,6 +113,15 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const isNotificationsPage = location.pathname === '/notifications';
   const isSettingsPage = isSettingsRoute(location.pathname);
   const isMarketHome = location.pathname === '/market';
+  const compactStoreHeader = profileMenuContext === 'studio' && location.pathname === '/studio/store';
+  const storeBrandName = getActiveBrandMembership(user)?.brandName || user?.brandFullName || resolveAccountDisplayName(user) || 'Store';
+  const { data: storeVerification } = useQuery({
+    queryKey: ['store', 'management', 'verification', user?.id ?? 'anon'],
+    queryFn: ({ signal }) => brandApi.getVerificationStatus(user!.id, { signal, force: true }),
+    enabled: false,
+  });
+  const storeVerificationStatus = storeVerification?.verificationStatus;
+  const storeVerificationLabel = storeVerificationStatus ? `Verification: ${verificationStatusLabel(storeVerificationStatus)}` : 'View verification';
   const committedSearch = useCommittedSearch();
   const isMobileViewport = useSelector(selectIsMobile);
   const isStudioProfileMenu = profileMenuContext === 'studio';
@@ -205,7 +220,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
         <DropdownMenu
           maxHeight="min(80dvh, 30rem)"
-          className="w-[min(17rem,calc(100vw-1rem))] !ring-0 outline-none sm:w-[19rem]"
+          className={`${compactStoreHeader ? "w-[min(clamp(180px,46vw,196px),calc(100vw-1rem))] lg:w-[19rem]" : "w-[min(17rem,calc(100vw-1rem))] sm:w-[19rem]"} !ring-0 outline-none`}
         >
           <div className="flex items-center gap-3 px-3.5 pb-3 pt-3.5">
             <div className="h-14 w-14 overflow-hidden rounded-xl border border-theme">
@@ -223,7 +238,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-center gap-2">
-                <div className="min-w-0 flex-1 truncate text-base font-semibold text-[color:var(--text-primary)]">
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-semibold text-[color:var(--text-primary)]">
                   {accountDisplayName}
                 </div>
               </div>
@@ -236,9 +251,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                   toast.success('Email copied to clipboard!');
                 }}
                 title="Tap to copy email"
-                className="mt-0.5 flex w-full items-center gap-1 overflow-visible whitespace-nowrap text-left text-[11px] font-semibold leading-4 text-[color:var(--text-primary)] transition-colors hover:text-purple-600"
+                className="mt-0.5 flex w-full items-center gap-1 overflow-visible text-left text-[11px] font-semibold leading-4 text-[color:var(--text-primary)] transition-colors hover:text-purple-600"
               >
-                <span>{user.email}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{user.email}</span>
                 <span aria-hidden="true" className="shrink-0">📋</span>
               </button>
               {userUid && (
@@ -292,8 +307,14 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             <StudioQuickMenuItems
               onClose={() => setShowProfileMenu(false)}
               onOpenStoreQr={() => setShowStoreQr(true)}
+              hideGlobalSearch={Boolean(studioCustomerHeader)}
             />
           ) : null}
+
+          {studioCustomerHeader?.settingsHref ? <DropdownItem leftIcon="⚙️" onClick={() => {
+            navigate(studioCustomerHeader.settingsHref!);
+            setShowProfileMenu(false);
+          }}>Customer settings</DropdownItem> : null}
 
           {showStudioMenuEntry ? (
             <DropdownItem
@@ -430,7 +451,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
   return (
     <nav
-      className={`fixed top-0 left-0 z-layer-nav h-16 w-full px-4 transition-all duration-200 ease-out sm:px-5 ${
+      className={`top-0 left-0 z-layer-nav w-full px-4 ${compactStoreHeader ? "sticky min-h-16 lg:fixed lg:h-16" : "fixed h-16"} transition-all duration-200 ease-out sm:px-5 ${
         immersive && navHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0'
       } ${
         immersive
@@ -452,8 +473,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
         />
       ) : null}
 
-      <div className={`relative flex h-full items-center justify-between ${isSettingsPage ? 'gap-1.5' : 'gap-4'} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
-        <div className="flex shrink-0 items-center">
+      <div className={`relative flex min-h-16 h-full items-center justify-between ${isSettingsPage ? "gap-1.5" : studioCustomerHeader ? "gap-1 sm:gap-4" : compactStoreHeader ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
+        <div className={compactStoreHeader ? "flex min-w-0 flex-1 items-center lg:flex-none" : "flex shrink-0 items-center"}>
           {!minimal && !isSettingsPage ? (
             <button
               type="button"
@@ -470,10 +491,40 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               <BrandWordmark logoSize={26} />
               <span className="font-extrabold text-theme sm:text-xl">Settings</span>
             </div>
+          ) : studioCustomerHeader ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <button type="button" aria-label="ARU home" onClick={() => { dispatch(closeSidebar()); navigate('/'); }} className="shrink-0">
+                <BrandWordmark logoSize={30} showName={false}/>
+              </button>
+              <h1 className="whitespace-nowrap text-base font-extrabold text-theme sm:text-xl">{studioCustomerHeader.title}</h1>
+            </div>
           ) : secondaryPageTitle ? (
-            <span className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              {secondaryPageLogo ? (
+                <button
+                  type="button"
+                  aria-label={`${PRODUCT_NAME} home`}
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2"
+                  onClick={() => { dispatch(closeSidebar()); navigate('/'); }}
+                >
+                  <BrandWordmark logoSize={27} showName={false} />
+                </button>
+              ) : null}
+              <span aria-hidden={secondaryPageLogo || undefined} className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
+            </div>
           ) : isMarketHome ? (
             <h1 className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">Market</h1>
+          ) : compactStoreHeader ? (
+            <>
+              <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden">
+                <span className="min-w-0 py-1 text-sm font-bold leading-tight [overflow-wrap:anywhere] text-theme sm:text-base">{storeBrandName}</span>
+                <button type="button" onClick={() => navigate('/studio/verification')} aria-label={storeVerificationLabel} title={storeVerificationLabel}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-purple-700 focus-visible:outline focus-visible:outline-2 dark:text-purple-300">
+                  <AruIcon name="verification-seal" size={17} active={storeVerificationStatus === 'APPROVED'} />
+                </button>
+              </div>
+              {!isSidebarOpen ? <button type="button" onClick={() => navigate('/')} className="hidden lg:block" aria-label="ARU home"><BrandWordmark logoSize={32} /></button> : null}
+            </>
           ) : !isSidebarOpen && (
             <div
               className="flex cursor-pointer items-center"
@@ -491,7 +542,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           )}
         </div>
 
-        {!minimal && !isNotificationsPage && !isSettingsPage ? (
+        {!minimal && !isNotificationsPage && !studioCustomerHeader && !isSettingsPage ? (
           <div className={`hidden flex-1 justify-center px-6 ${isStudioProfileMenu ? 'xl:flex' : 'sm:flex'}`}>
             <div className="flex w-full items-center gap-2">
               <SearchBarWithSuggestions
@@ -505,10 +556,11 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           </div>
         ) : null}
 
-        <div className="flex min-w-[100px] shrink-0 items-center justify-end space-x-2 sm:space-x-3">
+        <div className={`flex shrink-0 items-center justify-end ${studioCustomerHeader ? "gap-1 sm:gap-2" : `space-x-2 sm:space-x-3 ${compactStoreHeader ? "" : "min-w-[100px]"}`}`}>
           {/* Not on the search screen itself: a control whose only job is to
               take you where you already are is a dead tap target, and it sat
               directly above the page's own search field. */}
+          {studioCustomerHeader ? <StudioCustomerSearch {...studioCustomerHeader.search}/> : null}
           {!minimal && !isSearchRoute && !isStudioProfileMenu && !isNotificationsPage && !isSettingsPage ? (
             <button
               type="button"
@@ -559,7 +611,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {user && !secondaryPageTitle && !hideStandaloneNotifications ? (
+          {user && !secondaryPageTitle && !hideStandaloneNotifications && !compactStoreHeader ? (
             <div className="relative">
               <button
                 ref={notificationsButtonRef}

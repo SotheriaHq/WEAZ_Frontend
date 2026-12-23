@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import CustomersPage from '@/pages/dashboard/CustomersPage';
 import { brandCustomersApi, type BrandCommerceAccess } from '@/api/BrandCustomersApi';
 
+vi.mock('@/hooks/useEmbeddedSurface',()=>({useEmbeddedSurface:()=> 'mobile-app'}));
 vi.mock('react-redux',()=>({useSelector:(select:(state:unknown)=>unknown)=>select({user:{profile:{id:'owner'}}})}));
 const role = vi.hoisted(() => ({ owner: true }));
 vi.mock('@/lib/brandAccess',()=>({getActiveBrandId:()=> 'brand',isBrandOwner:()=>role.owner}));
@@ -29,7 +30,7 @@ describe('customer settings expiry without polling',()=>{
     expect(result.result.current.data).toBeUndefined();
     expect(brandCustomersApi.access).not.toHaveBeenCalled();
   });
-  it.each([true, false])('keeps customer records readable and makes settings owner-only (owner=%s)', owner => {
+  it.each([true, false])('keeps embedded customer records readable and settings owner-only (owner=%s)', owner => {
     role.owner = owner;
     client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}});
     client.setQueryData(['brand-commerce-access','owner','brand'],paid);

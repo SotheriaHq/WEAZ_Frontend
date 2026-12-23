@@ -11,7 +11,7 @@ describe('collection product picker layout contracts', () => {
   });
 
   it('keeps selection, primary, preview and edit on distinct accessible controls', () => {
-    const card = source.slice(source.indexOf('const renderProductSelectionCard'), source.indexOf('className="space-y-8"'));
+    const card = source.slice(source.indexOf('const renderProductSelectionCard'), source.indexOf('aria-label="Collection editor"'));
     expect(card).toContain('aria-pressed={selected}');
     expect(card).toContain('aria-pressed={isPrimary}');
     expect(card).toContain('disabled={!selected || !readySelectedProductIds.includes(product.id)}');
@@ -22,7 +22,7 @@ describe('collection product picker layout contracts', () => {
   });
 
   it('uses neutral card depth without selection-dependent outlines, separators or scale', () => {
-    const card = source.slice(source.indexOf('const renderProductSelectionCard'), source.indexOf('className="space-y-8"'));
+    const card = source.slice(source.indexOf('const renderProductSelectionCard'), source.indexOf('aria-label="Collection editor"'));
     const article = card.slice(card.indexOf('<article'), card.indexOf('>\n        <div'));
     expect(article).toContain('bg-[var(--surface-card)]');
     expect(article).toContain('transition-shadow');
@@ -33,12 +33,12 @@ describe('collection product picker layout contracts', () => {
     expect(card).not.toMatch(/(?:^|\s)border-t(?:\s|")|border-purple|ring-inset/);
     expect(card).toContain('bg-purple-700 text-white');
     expect(card).toContain('focus-visible:ring-2');
-    expect(card).toContain('h-8 w-full');
+    expect(card).toContain('min-h-11 w-full');
   });
 
   it('keeps the primary and pending guidance together above independently scrolling cards', () => {
-    expect(source.match(/col-start-1 row-start-1/g)).toHaveLength(2);
-    expect(source).toContain('aria-hidden={!hasPendingSelectedProducts && (readySelectedProductIds.length === 0 || hasPrimarySelection)}');
-    expect(source.match(/overflow-y-auto overscroll-y-contain p-0.5 md:grid-cols-3/g)).toHaveLength(2);
+    expect(source).toContain('hasPendingSelectedProducts || (readySelectedProductIds.length > 0 && !hasPrimarySelection)');
+    expect(source).not.toContain('aria-hidden={!hasPendingSelectedProducts');
+    expect(source.match(/overflow-y-auto overscroll-y-contain p-0.5 md:grid-cols-2/g)).toHaveLength(2);
   });
 });

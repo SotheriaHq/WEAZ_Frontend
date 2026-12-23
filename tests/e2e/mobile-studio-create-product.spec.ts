@@ -1,0 +1,117 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const origin='http://127.0.0.1:4181';
+const brandId='11111111-1111-4111-8111-111111111111';
+const story='Fixture Atelier creates bespoke Nigerian garments using careful weaving and hand finishing. This is a synthetic brand story used for layout verification.';
+const cover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="520"><rect width="400" height="520" fill="#dbc9b5"/><path d="M80 140 L160 80 L200 130 L240 80 L320 140 L280 400 L120 400 Z" fill="#65465e"/></svg>');
+const banner='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280"><rect width="1000" height="280" fill="#fdfdfd"/></svg>');
+const user={id:brandId,type:'BRAND',role:'USER',email:'private-fixture@example.com',firstName:'Fixture',lastName:'Owner',username:'fixtureatelier',brandFullName:'Fixture Atelier',bannerImage:`${origin}/fixture-owner-banner.svg`,profileImage:`${origin}/fixture-owner-logo.svg`,brandDescription:story,brandCountry:'Nigeria',brandState:'Lagos',brandCity:'Lagos',brandTags:['adire','a-long-specialty-without-spaces'],storeId:brandId,activeBrandId:brandId,isEmailVerified:true,isVerifiedBrand:true,verificationBadgeVisible:true,gender:'MAN',brandMemberships:[{brandId,brandName:'Fixture Atelier',role:'OWNER',status:'ACTIVE',isOwner:true}]};
+const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Atelier',username:'fixtureatelier',description:story,tags:user.brandTags,country:'Nigeria',state:'Lagos',city:'Lagos',storeStatus:'OPEN',isStoreOpen:true,verified:true,verificationBadgeVisible:true,bannerImage:`${origin}/fixture-owner-banner.svg`,logoImage:`${origin}/fixture-owner-logo.svg`,socialLinks:{website:'https://example.com'},contactInfo:{phone:'+2348000000000',businessType:'Designer'}};
+const categoryId='category-1';
+const garment='Embroidered festival outerwear with layered sleeves';
+const collection='Ceremony collection with a deliberately long full name';
+const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
+
+async function installOwnerMocks(page:Page){
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
+  await page.addInitScript(({profile,tokenValue})=>{
+    localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
+    localStorage.setItem('ARU_USER',JSON.stringify(profile));
+    localStorage.setItem('theme','light');
+    localStorage.setItem('wiez.theme','light');
+  },{profile:user,tokenValue:token});
+  await page.route('**/*',async route=>{
+    const req=route.request();const url=new URL(req.url());const path=url.pathname;
+    if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
+      const source=path.includes('banner')?banner:cover;
+      return route.fulfill({status:200,contentType:'image/svg+xml',body:decodeURIComponent(source.slice(source.indexOf(',')+1))});
+    }
+    if(url.protocol==='data:'||(url.origin===origin&&['document','script','stylesheet','font','image','media'].includes(req.resourceType())))return route.continue();
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
+    const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
+    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
+    if(path.endsWith('/categories'))return ok([{id:categoryId,slug:'outerwear',name:'Outerwear',types,subCategories:types,subcategories:types}]);
+    if(path.endsWith('/categories/filters'))return ok([]);
+    if(path.endsWith('/store-collections/user/'+brandId))return ok({items:[{id:'collection-1',title:collection,categoryId,isAvailableInStore:true}]});
+    if(path.endsWith('/store/policies'))return ok({});
+    if(path.endsWith('/brands/'+brandId))return ok(brand);
+    if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
+    if(path.includes('/saved'))return ok({});
+    if(path.includes('/notification'))return ok({items:[],unreadCount:2,total:0});
+    if(path.includes('/reviews'))return ok({items:[],reviews:[],total:0,averageRating:0});
+    if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
+    return ok({});
+  });
+}
+async function dismissConsent(page:Page){
+  const reject=page.getByRole('button',{name:'Reject optional'});
+  if(await reject.isVisible()) await reject.click();
+}
+async function noHorizontalOverflow(page:Page){
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
+}
+const path='/studio/store/products/new';
+const steps=['Upload product media','What is it? and garment type','Pricing & go-live status'];
+for(const width of [320,360,390]){
+  test(`product guide fits and skips at ${width}px`,async({page},info)=>{
+    await page.setViewportSize({width,height:740});
+    await installOwnerMocks(page);
+    await page.goto(path);
+    await dismissConsent(page);
+    for(const [index,step] of steps.entries()){
+      const dialog=page.getByRole('dialog',{name:`Guide: ${step}`});
+      const skip=dialog.getByRole('button',{name:'Skip tour'});
+      await expect(skip).toBeVisible({timeout:20000});
+      const bounds=(await skip.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
+      expect(bounds.y+bounds.height).toBeLessThanOrEqual(740);
+      await skip.click({trial:true});
+      await noHorizontalOverflow(page);
+      await page.screenshot({path:info.outputPath(`step-${index+1}-${width}.png`),animations:'disabled'});
+      if(index < steps.length-1) await dialog.getByRole('button',{name:/^Next/}).click();
+      else await skip.click();
+    }
+    await expect(page.getByRole('dialog',{name:/^Guide:/})).toHaveCount(0);
+    const footer=page.locator('footer[aria-label="Product form actions"]');
+    await expect(footer.getByRole('button',{name:/Continue to Review/})).toBeVisible();
+    const cancel=footer.getByRole('button',{name:'Cancel'});
+    await cancel.click({trial:true});
+    const box=(await cancel.boundingBox())!;
+    expect(box.y+box.height).toBeLessThanOrEqual(740-75);
+    const draft=(await footer.getByRole('button',{name:'Save as Draft',exact:true}).boundingBox())!;
+    const next=(await footer.getByRole('button',{name:'Continue to Review',exact:true}).boundingBox())!;
+    expect(Math.abs(draft.y-next.y)).toBeLessThanOrEqual(2);
+    await page.screenshot({path:info.outputPath(`footer-${width}.png`),animations:'disabled'});
+  });
+  test(`product fields preserve full choice and do not overflow at ${width}px`,async({page},info)=>{
+    await page.setViewportSize({width,height:740});
+    await installOwnerMocks(page);
+    await page.goto(path);
+    await dismissConsent(page);
+    await page.getByRole('dialog',{name:`Guide: ${steps[0]}`}).getByRole('button',{name:'Skip tour'}).click();
+    const audience=page.getByRole('button',{name:'Who is it for?'});
+    await audience.click();
+    const option=page.getByRole('listbox',{name:'Who is it for?'}).locator('[role=option][aria-selected=false]').first();
+    const audienceText=await option.innerText();
+    await option.click();
+    await expect(audience).toContainText(audienceText.trim().replace(/✓/g,'').trim());
+    await expect(audience).toContainText('✓');
+    await page.getByRole('button',{name:'What is it?'}).click();
+    await page.getByRole('option',{name:/^Outerwear/}).click();
+    const type=page.getByRole('button',{name:'Garment type'});
+    await type.click();
+    await page.getByRole('option',{name:garment}).click();
+    await expect(type).toContainText(garment);
+    await expect(type).toContainText('✓');
+    const group=page.getByRole('button',{name:'Collection (optional)'});
+    await group.click();
+    await page.getByRole('option',{name:collection}).click();
+    await expect(group).toContainText(collection);
+    await expect(group).toContainText('✓');
+    await noHorizontalOverflow(page);
+    await page.screenshot({path:info.outputPath(`selected-${width}.png`),animations:'disabled'});
+  });
+}
