@@ -296,7 +296,7 @@ const SettingsHome: React.FC = () => {
   };
 
   return (
-    <SettingsWorkspace onBack={goBack} navigation={(close) => <SettingsSidebar active={resolvedActive} onSelect={close} />}>
+    <SettingsWorkspace className="wiez-settings-screen" onBack={goBack} navigation={(close) => <SettingsSidebar active={resolvedActive} onSelect={close} />}>
       <Breadcrumbs activeKey={resolvedActive} onNavigate={setActive} />
       <div key={`${me?.id ?? 'guest'}:${getActiveBrandId(me) ?? 'none'}`}>
         {resolvedSection ?? (
