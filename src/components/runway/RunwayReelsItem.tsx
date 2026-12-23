@@ -155,12 +155,17 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
 
   const revealMeta = useCallback(() => {
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = null;
+    if (metaRevealed) {
+      setMetaRevealed(false);
+      return;
+    }
     setMetaRevealed(true);
     hideTimerRef.current = setTimeout(() => {
       setMetaRevealed(false);
       hideTimerRef.current = null;
     }, META_REVEAL_MS);
-  }, []);
+  }, [metaRevealed]);
 
   useEffect(() => {
     if (isActive) return;
@@ -179,11 +184,24 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   );
 
   const priceLabel = useMemo(() => {
-    const min = typeof item.minPrice === 'number' ? formatPrice(item.minPrice) : undefined;
-    const max = typeof item.maxPrice === 'number' ? formatPrice(item.maxPrice) : undefined;
-    if (min && max && min !== max) return `${min} – ${max}`;
-    return min ?? max ?? null;
-  }, [item.maxPrice, item.minPrice]);
+    const isAmount = (value: unknown): value is number =>
+      typeof value === 'number' && Number.isFinite(value) && value > 0;
+  
+    const bounds = (min: unknown, max: unknown) => {
+      if (isAmount(min) && isAmount(max)) {
+        if (max < min) return null;
+        return min === max ? formatPrice(min) : `${formatPrice(min)} – ${formatPrice(max)}`;
+      }
+      if (isAmount(min)) return `From ${formatPrice(min)}`;
+      if (isAmount(max)) return `Up to ${formatPrice(max)}`;
+      return null;
+    };
+    const now = Date.now();
+    const starts = item.saleStartAt ? Date.parse(item.saleStartAt) : -Infinity;
+    const ends = item.saleEndAt ? Date.parse(item.saleEndAt) : Infinity;
+    const sale = starts <= now && now < ends ? bounds(item.saleMinPrice, item.saleMaxPrice) : null;
+    return sale ?? bounds(item.minPrice, item.maxPrice);
+  }, [item.maxPrice, item.minPrice, item.saleMinPrice, item.saleMaxPrice, item.saleStartAt, item.saleEndAt]);
 
   const handleBagDesign = async (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -422,7 +440,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           className={`absolute inset-x-0 px-3 pr-16 transition-opacity duration-300 ${
             metaRevealed ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
           }`}
-          style={{ bottom: META_BOTTOM }}
+          style={{ bottom: priceLabel ? `calc(${META_BOTTOM} + 2rem)` : META_BOTTOM }}
           aria-hidden={!metaRevealed}
         >
           {/*
@@ -518,11 +536,20 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
             ) : item.collectionTitle}
           </h3>
 
-          {priceLabel ? (
-            <p className="mt-1 w-fit max-w-full text-xs font-bold aru-price-on-media drop-shadow">{priceLabel}</p>
+          {item.collectionDescription ? (
+            <p className="mt-1 line-clamp-2 break-words text-xs leading-snug text-white/95 drop-shadow">{item.collectionDescription}</p>
+          ) : null}
+          {item.tags.length > 0 ? (
+            <p className="mt-1 truncate text-[11px] font-medium text-white/90 drop-shadow">{item.tags.map((tag) => `#${tag.replace(/^#/, '')}`).join(' ')}</p>
           ) : null}
         </div>
       </div>
+
+      {priceLabel ? (
+        <div className="runway-reel-chrome pointer-events-none absolute left-3 right-20 z-10" style={{ bottom: META_BOTTOM }}>
+          <p className="w-fit max-w-full break-words text-xs font-bold aru-price-on-media drop-shadow" data-testid="runway-always-price">{priceLabel}</p>
+        </div>
+      ) : null}
 
       {/* Transit scrim — LAST child and the highest layer, so it dims the chrome
           as well as the media (native RunwayFeedItem orders it the same way).

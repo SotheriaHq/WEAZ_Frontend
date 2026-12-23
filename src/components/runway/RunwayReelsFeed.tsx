@@ -8,6 +8,7 @@ export type RunwayReelsFeedProps = {
   isLoading?: boolean;
   hasNextPage?: boolean;
   isFetchingMore?: boolean;
+  scrollLocked?: boolean;
   onLoadMore?: () => void;
   onOpenView?: (item: MarketItem) => void;
   onOpenComments?: (item: MarketItem) => void;
@@ -30,6 +31,7 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
   isLoading = false,
   hasNextPage = false,
   isFetchingMore = false,
+  scrollLocked = false,
   onLoadMore,
   onOpenView,
   onOpenComments,
@@ -111,7 +113,7 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       const root = scrollerRef.current;
-      if (!root || items.length === 0) return;
+      if (!root || items.length === 0 || scrollLocked) return;
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'PageDown' && event.key !== 'PageUp') {
         return;
       }
@@ -126,7 +128,7 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     },
-    [items],
+    [items, scrollLocked],
   );
 
   if (isLoading && items.length === 0) {
@@ -167,9 +169,9 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
         onTouchCancel={scrollHandlers?.onTouchEnd}
         role="feed"
         aria-label="Runway reels"
-        tabIndex={0}
+        tabIndex={scrollLocked ? -1 : 0}
         onKeyDown={handleKeyDown}
-        className="runway-reels-scroller h-full w-full flex-1 overflow-y-auto overscroll-y-contain"
+        className={`runway-reels-scroller h-full w-full flex-1 overscroll-y-contain ${scrollLocked ? 'overflow-y-hidden' : 'overflow-y-auto'}`}
         style={{
           scrollSnapType: 'y mandatory',
           WebkitOverflowScrolling: 'touch',

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RunwayReelsFeed } from './RunwayReelsFeed';
 import type { MarketItem } from '@/types/market';
+import pageSource from '@/pages/Runway.tsx?raw';
 
 vi.mock('react-redux', () => ({ useSelector: () => null }));
 vi.mock('./RunwayExposure', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
@@ -20,6 +21,9 @@ const item: MarketItem = {
   entityType: 'DESIGN',
   collectionId: 'collection-1',
   collectionTitle: 'Adire wrap dress',
+  collectionDescription: 'Handwoven fabric',
+  minPrice: 10000,
+  maxPrice: 12000,
   brandId: 'brand-1',
   brandName: 'ARu Atelier',
   username: 'aruatelier',
@@ -40,7 +44,7 @@ describe('public Runway mobile-web reels', () => {
     else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
   });
 
-  it('reveals compact brand and title without tags or Clip, keeping existing actions', () => {
+  it('keeps price visible by default and reveals detail separately from Comments', () => {
     vi.stubGlobal('IntersectionObserver', class {
       observe() {}
       disconnect() {}
@@ -52,6 +56,10 @@ describe('public Runway mobile-web reels', () => {
     const patchBrand = vi.fn();
     render(<RunwayReelsFeed items={[item]} onViewBrand={openBrand} onOpenView={openDesign} onOpenComments={openComments} onTogglePatch={patchBrand} />);
 
+    const price = screen.getByTestId('runway-always-price');
+    expect(price).toHaveTextContent('10,000');
+    expect(price).toHaveTextContent('12,000');
+    expect(price.closest('[aria-hidden="true"]')).toBeNull();
     const slide = screen.getByRole('button', { name: 'Adire wrap dress — view 1 of 1' });
     fireEvent.click(slide);
     const title = screen.getByRole('heading', { level: 3 });
@@ -60,7 +68,9 @@ describe('public Runway mobile-web reels', () => {
     expect(openDesign).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Open details for Adire wrap dress' }));
     expect(openDesign).toHaveBeenCalledWith(item);
-    expect(screen.queryByText('#adire')).not.toBeInTheDocument();
+    expect(screen.getByText('#adire')).toBeVisible();
+    expect(screen.getByText('Handwoven fabric')).toBeVisible();
+    expect(screen.getByTestId('runway-always-price')).toBe(price);
     expect(screen.queryByRole('button', { name: /clip/i })).not.toBeInTheDocument();
     const bag = screen.getByRole('button', { name: 'Bag It' });
     expect(bag.querySelector('.runway-reel-bag')).toBeInTheDocument();
@@ -71,7 +81,29 @@ describe('public Runway mobile-web reels', () => {
     expect(openBrand).toHaveBeenCalledWith('brand-1', item);
     fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
     expect(openComments).toHaveBeenCalledWith(item);
+    expect(openDesign).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Patch brand' }));
     expect(patchBrand).toHaveBeenCalledWith('brand-1');
+  });
+  it('mounts an independent comments sheet and locks scrolling on both mobile feed branches', () => {
+    expect(pageSource.match(/<RunwayCommentsSheet/g)).toHaveLength(2);
+    expect(pageSource.match(/scrollLocked=\{Boolean\(commentsItem\)\}/g)).toHaveLength(2);
+  });
+
+  it.each([
+    { minPrice: 0, maxPrice: Number.NaN, expected: null },
+    { minPrice: 1000, maxPrice: 1000, expected: '1,000' },
+    { minPrice: 1000, maxPrice: null, expected: 'From' },
+    { minPrice: null, maxPrice: 9000, expected: 'Up to' },
+    { minPrice: 1000, maxPrice: 2000, saleMinPrice: 500, saleMaxPrice: 800, expected: '500' },
+    { minPrice: 2000, maxPrice: 1000, expected: null },
+    { minPrice: 1000, maxPrice: 1000, saleMinPrice: 500, saleMaxPrice: 800, saleEndAt: '2000-01-01T00:00:00Z', expected: '1,000' },
+  ])('renders only safe quoted prices: %j', ({ expected, ...prices }) => {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
+    render(<RunwayReelsFeed items={[{ ...item, ...prices }]} />);
+    const price = screen.queryByTestId('runway-always-price');
+    if (expected === null) expect(price).toBeNull();
+    else expect(price).toHaveTextContent(expected);
   });
 });

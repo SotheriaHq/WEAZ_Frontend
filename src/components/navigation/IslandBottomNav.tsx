@@ -16,7 +16,14 @@ export type IslandBottomNavItem = {
   active?: boolean;
   disabled?: boolean;
   badge?: number;
+  badgeKind?: 'items' | 'unread';
 };
+
+export function getIslandItemAccessibleLabel(item: Pick<IslandBottomNavItem, 'label' | 'disabled' | 'badge' | 'badgeKind'>): string {
+  const count = item.disabled ? 0 : (item.badge ?? 0);
+  if (count <= 0) return item.label;
+  return item.badgeKind === 'items' ? `${item.label}, ${count} ${count === 1 ? 'item' : 'items'}` : `${item.label}, ${count} unread`;
+}
 
 type IslandBottomNavProps = {
   items: IslandBottomNavItem[];
@@ -421,6 +428,7 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
                   disabled={item.disabled}
                   onClick={item.disabled ? undefined : () => chooseItem(item)}
                   aria-current={isSelected ? 'page' : undefined}
+                  aria-label={getIslandItemAccessibleLabel(item)}
                   className={clsx(
                     'flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[13px] font-semibold',
                     '[-webkit-tap-highlight-color:transparent] touch-manipulation',
@@ -481,9 +489,7 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
                   onPointerDown={item.disabled ? undefined : (event) => beginPress(item, event)}
                   onClick={item.disabled ? undefined : () => chooseItem(item)}
                   aria-current={isSelected ? 'page' : undefined}
-                  aria-label={
-                    showBadge ? `${item.label}, ${item.badge} unread` : item.label
-                  }
+                  aria-label={getIslandItemAccessibleLabel(item)}
                   title={item.disabled ? `${item.label} is locked` : item.label}
                   className={clsx(
                     ITEM_BASE_CLASS,

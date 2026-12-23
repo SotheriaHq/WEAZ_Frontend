@@ -524,15 +524,16 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {!isAdmin && !hasBrandAccess ? (
+          {!isAdmin && !hasBrandAccess && !isMobileViewport ? (
             <button
               type="button"
-              onClick={() => dispatch(isCartOpen ? closeCartDrawer() : openCartDrawer())}
+              onClick={() => {if (location.pathname !== '/bag') dispatch(isCartOpen ? closeCartDrawer() : openCartDrawer());}}
               className="relative hidden h-10 w-10 items-center justify-center rounded-xl text-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)] sm:flex"
               aria-label={MY_BAG_LABEL}
+              aria-current={location.pathname === '/bag' ? 'page' : undefined}
             >
               <span aria-hidden="true" className="inline-flex items-center">
-                <AruIconGlyph def={bagIconDef} size={20} active={isCartOpen} />
+                <AruIconGlyph def={bagIconDef} size={20} active={isCartOpen || location.pathname === '/bag'} />
               </span>
               {cartQuantity > 0 ? (
                 <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-xs font-bold text-[color:var(--brand-primary)]">

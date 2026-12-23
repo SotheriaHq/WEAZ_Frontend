@@ -10,8 +10,6 @@ const CLOSE_DRAG_THRESHOLD_RATIO = 0.3;
 
 const CLOSE_VELOCITY_PX_PER_MS = 0.5;
 
-const SETTLE_TRANSITION = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
-
 export type RunwayCommentsSheetProps = {
   open: boolean;
   onClose: () => void;
@@ -28,6 +26,7 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
   commentCount = 0,
 }) => {
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dragStartYRef = useRef<number | null>(null);
   const dragStartAtRef = useRef(0);
   const [dragOffset, setDragOffset] = useState(0);
@@ -44,11 +43,16 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      previousFocus?.focus({ preventScroll: true });
+    };
   }, [open, onClose]);
 
   const endDrag = useCallback(
@@ -100,7 +104,7 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
         on. It only covers the area ABOVE the sheet, so a tap there closes.
       */}
       <div
-        className={`fixed inset-0 z-30 bg-black/30 transition-opacity duration-200 sm:hidden ${
+        className={`fixed inset-0 z-30 bg-black/30 transition-opacity duration-200 motion-reduce:transition-none ${
           open ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
         onClick={onClose}
@@ -111,12 +115,14 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
+        aria-hidden={!open}
         aria-label="Comments"
-        className="fixed inset-x-0 bottom-0 z-40 flex flex-col rounded-t-2xl bg-[color:var(--surface-base)] shadow-2xl sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex flex-col rounded-t-2xl bg-[color:var(--surface-base)] shadow-2xl transition-[transform,visibility] duration-[260ms] ease-out motion-reduce:transition-none"
         style={{
           height: `${Math.round(RUNWAY_COMMENTS_SHEET_HEIGHT_RATIO * 100)}dvh`,
           transform: `translate3d(0, ${translateY}px, 0)`,
-          transition: dragging ? 'none' : SETTLE_TRANSITION,
+          transition: dragging ? 'none' : undefined,
+          pointerEvents: open ? 'auto' : 'none',
           willChange: 'transform',
           visibility: open || dragOffset > 0 ? 'visible' : 'hidden',
         }}
@@ -139,7 +145,9 @@ export const RunwayCommentsSheet: React.FC<RunwayCommentsSheetProps> = ({
               {commentCount > 0 ? `${commentCount} comments` : 'Comments'}
             </span>
             <button
+              ref={closeButtonRef}
               type="button"
+              onPointerDown={(event) => event.stopPropagation()}
               onClick={onClose}
               className="rounded-full px-3 py-1 text-xs font-semibold text-theme-secondary"
               aria-label="Close comments"

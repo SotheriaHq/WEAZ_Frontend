@@ -1,12 +1,14 @@
 import { formatMoney } from '@/utils/moneyFormatting';
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Minus, Plus, Trash2, Lock, ArrowLeft, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useSmartBack } from '@/hooks/useSmartBack';
 import type { AppDispatch, RootState } from '@/store';
 import {
   closeCartDrawer,
+  fetchCart,
   updateCartItem,
   removeFromCart,
   setCustomBagCount,
@@ -56,29 +58,41 @@ const CartItemThumbnail: React.FC<{ src: string; alt: string }> = ({ src, alt })
   );
 };
 
-const CartDrawer: React.FC = () => {
+const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
 
-  const isOpen = useSelector(selectCartIsDrawerOpen);
+  const drawerOpen = useSelector(selectCartIsDrawerOpen);
+  const isOpen = pageMode || drawerOpen;
+  const goBack = useSmartBack('/market');
   const items = useSelector(selectCartItems) || []; // Defensive: default to empty array
   const subtotal = useSelector(selectCartSubtotal) || 0;
   const totalQuantity = useSelector(selectCartTotalQuantity) || 0;
   const currency = useSelector(selectCartCurrency);
   const isLoading = useSelector(selectCartIsLoading);
+  const cartError = useSelector((state: RootState) => state.cart.error);
   const removedItemNotices = useSelector(selectCartRemovedItemNotices);
   const priceChangeNotices = useSelector(selectCartPriceChangeNotices);
   const user = useSelector((state: RootState) => state.user.profile);
   const isAuthenticated = !!user;
+  const userId = user?.id ?? null;
 
-  const [customBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
-  const [customBagLoading, setCustomBagLoading] = useState(false);
+  const [loadedCustomBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
+  const [customBagOwner, setCustomBagOwner] = useState<string | null>(null);
+  const customBagItems = customBagOwner === userId && userId ? loadedCustomBagItems : [];
+  const [customBagLoading, setCustomBagLoading] = useState(pageMode);
+  const [customBagError, setCustomBagError] = useState(false);
+  const bagRequestGeneration = useRef(0);
   const [updatingCustomLineId, setUpdatingCustomLineId] = useState<string | null>(null);
   const [drawerView, setDrawerView] = useState<'bag' | 'checkout'>('bag');
 
   const refreshCustomBag = useCallback(async () => {
-    if (!isAuthenticated) {
+    const generation = ++bagRequestGeneration.current;
+    const isCurrent = () => bagRequestGeneration.current === generation;
+    setCustomBagError(false);
+    if (!userId) {
       setCustomBagItems([]);
+      setCustomBagOwner(null);
       dispatch(setCustomBagCount(0));
       return;
     }
@@ -86,16 +100,20 @@ const CartDrawer: React.FC = () => {
     setCustomBagLoading(true);
     try {
       const response = await customOrdersBuyerApi.listCheckoutBag();
+      if (!isCurrent()) return;
       const nextItems = response.items || [];
       setCustomBagItems(nextItems);
+      setCustomBagOwner(userId);
       dispatch(setCustomBagCount(nextItems.length));
     } catch {
+      if (!isCurrent()) return;
       setCustomBagItems([]);
+      setCustomBagError(true);
       dispatch(setCustomBagCount(0));
     } finally {
-      setCustomBagLoading(false);
+      if (isCurrent()) setCustomBagLoading(false);
     }
-  }, [dispatch, isAuthenticated]);
+  }, [dispatch, userId]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -108,6 +126,7 @@ const CartDrawer: React.FC = () => {
     if (isOpen && isAuthenticated) {
       void refreshCustomBag();
     }
+    return () => { bagRequestGeneration.current += 1; };
   }, [isAuthenticated, isOpen, refreshCustomBag]);
 
   const formatPrice = (price: number, preferredCurrency?: string) => {
@@ -122,6 +141,7 @@ const CartDrawer: React.FC = () => {
   const total = combinedSubtotal;
   const combinedQuantity = totalQuantity + customBagItems.length;
   const hasBagItems = combinedQuantity > 0;
+  const pageLoadFailed = pageMode && Boolean(cartError || customBagError);
   const blockedCustomCount = customBagItems.filter(
     (item) => !item.canProceedToPayment,
   ).length;
@@ -228,11 +248,13 @@ const CartDrawer: React.FC = () => {
   );
 
   const handleCheckout = () => {
-    setDrawerView('checkout');
+    if (pageMode) navigate('/checkout');
+    else setDrawerView('checkout');
   };
 
   const handleContinueShopping = () => {
     dispatch(closeCartDrawer());
+    if (pageMode) goBack();
   };
 
   const isCheckoutView = drawerView === 'checkout';
@@ -249,50 +271,8 @@ const CartDrawer: React.FC = () => {
     );
   }
 
-  return (
-    <OverlayPortal>
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            {/* Backdrop with gradient blur - matching the design */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-layer-overlay"
-              onClick={() => dispatch(closeCartDrawer())}
-            >
-              {isCheckoutView ? (
-                <>
-                  <div className="absolute inset-0 backdrop-blur-md wiez-lg-backdrop" />
-                  <div className="absolute inset-0 bg-slate-900/30 dark:bg-black/45" />
-                </>
-              ) : (
-                <>
-                  <div className="absolute inset-0 bg-gradient-to-br from-purple-900/40 via-indigo-900/50 to-blue-900/40" />
-                  <div className="absolute inset-0 bg-gradient-to-tr from-violet-600/20 via-transparent to-cyan-600/20" />
-                  <div className="absolute inset-0 backdrop-blur-xl wiez-lg-backdrop" />
-                  <div className="absolute inset-0 bg-black/30" />
-                </>
-              )}
-            </motion.div>
-
-            {/* Drawer */}
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className={`fixed right-0 top-0 bottom-0 z-layer-drawer w-full flex flex-col ${
-                drawerView === 'checkout' ? '' : 'max-w-md'
-              }`}
-              role="dialog"
-              aria-modal="true"
-              aria-label="My Bag"
-            >
-              {/* Glass panel */}
-              <div className="h-full bg-white/[0.98] dark:bg-gray-950/[0.98] backdrop-blur-2xl wiez-lg-backdrop border-l border-white/30 dark:border-white/10 shadow-2xl flex flex-col">
+  const panel = (
+              <div className={pageMode ? "rounded-xl border border-theme bg-[color:var(--surface-base)] min-h-[55vh] flex flex-col" : "h-full bg-white/[0.98] dark:bg-gray-950/[0.98] backdrop-blur-2xl wiez-lg-backdrop border-l border-white/30 dark:border-white/10 shadow-2xl flex flex-col"}>
               {drawerView === 'checkout' ? (
                 <div className="h-full overflow-y-auto">
                   <Suspense
@@ -324,11 +304,11 @@ const CartDrawer: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => dispatch(closeCartDrawer())}
-                  aria-label="Close bag"
+                  onClick={handleContinueShopping}
+                  aria-label={pageMode ? "Back from bag" : "Close bag"}
                   className="wiez-lg-surface wiez-lg-subtle wiez-lg-interactive flex h-8 w-8 items-center justify-center rounded-full"
                 >
-                  <span className="text-sm leading-none select-none font-bold">✖️</span>
+                  <span className="text-sm leading-none select-none font-bold">{pageMode ? "↩️" : "✖️"}</span>
                 </button>
               </div>
 
@@ -380,7 +360,10 @@ const CartDrawer: React.FC = () => {
                     </div>
                   </div>
                 )}
-                {!hasBagItems ? (
+                {pageLoadFailed && <div role="alert" className="m-3 rounded-lg border border-theme px-3 py-2 text-sm">Unable to load all bag items. <button type="button" className="font-semibold underline" onClick={() => {void dispatch(fetchCart({force:true})); void refreshCustomBag();}}>Retry</button></div>}
+                {pageMode && !hasBagItems && (isLoading || customBagLoading) ? (
+                  <p role="status" className="p-6 text-center text-sm text-theme-secondary">Loading your bag…</p>
+                ) : pageLoadFailed && !hasBagItems ? null : !hasBagItems ? (
                   <div className="flex flex-col items-center justify-center h-full text-center p-6">
                     <div className="relative mb-6">
                       <div className="w-28 h-28 rounded-full bg-gradient-to-br from-purple-100 to-indigo-100 dark:from-purple-900/30 dark:to-indigo-900/30 flex items-center justify-center">
@@ -393,7 +376,7 @@ const CartDrawer: React.FC = () => {
                     <p className="text-gray-500 dark:text-gray-400 mb-8 max-w-xs leading-relaxed">
                       Discover amazing fashion from African designers and add items to your bag
                     </p>
-                    <FrostedButton variant="primary" onClick={handleContinueShopping}>
+                    <FrostedButton variant="primary" onClick={pageMode ? () => navigate('/market') : handleContinueShopping}>
                       Start Shopping
                     </FrostedButton>
                   </div>
@@ -679,7 +662,7 @@ const CartDrawer: React.FC = () => {
                     </button>
                     <button
                       onClick={handleCheckout}
-                      disabled={isLoading}
+                      disabled={isLoading || (pageMode && customBagLoading) || pageLoadFailed}
                       className="flex-1 h-8 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-semibold text-[11px] flex items-center justify-center gap-1 shadow-md shadow-purple-500/25 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Lock size={12} />
@@ -707,6 +690,53 @@ const CartDrawer: React.FC = () => {
             </>
             )}
             </div>
+  );
+
+  if (pageMode) return <section aria-label="My Bag" className="mx-auto w-full max-w-2xl px-3 py-3">{panel}</section>;
+
+  return (
+    <OverlayPortal>
+      <AnimatePresence>
+        {isOpen && (
+          <>
+            {/* Backdrop with gradient blur - matching the design */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-layer-overlay"
+              onClick={() => dispatch(closeCartDrawer())}
+            >
+              {isCheckoutView ? (
+                <>
+                  <div className="absolute inset-0 backdrop-blur-md wiez-lg-backdrop" />
+                  <div className="absolute inset-0 bg-slate-900/30 dark:bg-black/45" />
+                </>
+              ) : (
+                <>
+                  <div className="absolute inset-0 bg-gradient-to-br from-purple-900/40 via-indigo-900/50 to-blue-900/40" />
+                  <div className="absolute inset-0 bg-gradient-to-tr from-violet-600/20 via-transparent to-cyan-600/20" />
+                  <div className="absolute inset-0 backdrop-blur-xl wiez-lg-backdrop" />
+                  <div className="absolute inset-0 bg-black/30" />
+                </>
+              )}
+            </motion.div>
+
+            {/* Drawer */}
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+              className={`fixed right-0 top-0 bottom-0 z-layer-drawer w-full flex flex-col ${
+                drawerView === 'checkout' ? '' : 'max-w-md'
+              }`}
+              role="dialog"
+              aria-modal="true"
+              aria-label="My Bag"
+            >
+              {panel}
             </motion.div>
           </>
         )}
