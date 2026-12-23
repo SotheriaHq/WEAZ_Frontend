@@ -1,5 +1,6 @@
 import Switch from '@/components/ui/Switch';
 import { useId, useState } from 'react';
+import NotificationInfo from './NotificationInfo';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -48,16 +49,18 @@ function OwnerPreference({ accountId, brandId }: { accountId: string; brandId: s
     }
   };
   const enabled = preference.data === true && !preference.isError;
-  return <section data-settings-section aria-labelledby={id} className="mb-6 space-y-2">
-    <div className="flex items-start justify-between gap-4">
+  return <section data-settings-section aria-label="Brand launch alerts" className="min-w-0">
+    <SettingsSectionHeading className="!text-xs !font-semibold text-gray-600 dark:text-gray-300">Brand launch alerts</SettingsSectionHeading>
+    <div className="flex min-w-0 items-center justify-between gap-3 border-b border-theme">
       <div className="min-w-0">
-        <SettingsSectionHeading id={id}>Notify patched shoppers about launches</SettingsSectionHeading>
-        <p id={id + '-description'} className="mt-1 text-sm text-gray-500 dark:text-gray-400">Send launch alerts only to patched shoppers who opted in.</p>
+        <p id={id} className="break-words py-2 text-sm font-medium leading-snug">Notify patched shoppers about launches</p>
+        <p id={id + '-description'} className="sr-only">Send launch alerts only to patched shoppers who opted in.</p>
       </div>
-      <Switch checked={enabled} labelledBy={id} describedBy={id + '-description'} showState
+      <Switch checked={enabled} labelledBy={id} describedBy={id + '-description'} className="min-h-11"
         busy={saving || preference.isFetching} unavailable={preference.isError || preference.data === undefined}
         onChange={() => void toggle()} />
     </div>
+    <NotificationInfo label="Who gets launch alerts?">Only patched shoppers who opted in receive launch alerts.</NotificationInfo>
     {saveError && <p role="alert" className="text-sm">The save wasn’t confirmed. Check the current setting before trying again.</p>}
     {preference.isError && <div role="alert" className="text-sm">Unable to load the launch setting. <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => { setSaveError(false); void preference.refetch(); }}>Retry</button></div>}
   </section>;

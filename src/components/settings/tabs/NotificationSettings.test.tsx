@@ -10,7 +10,7 @@ vi.mock('@/notifications/useNotificationSettings', () => ({ useNotificationSetti
   failed: mock.failed, loading: mock.loading, loadError: mock.loadError, reload: vi.fn(), isPending: () => false,
 }) }));
 function Location() { return <output aria-label="Location">{useLocation().search}</output>; }
-function mount(section = '') { return render(<MemoryRouter initialEntries={['/settings?tab=notifications' + (section ? '&notificationSection=' + section : '')]}><NotificationSettings /><Location /></MemoryRouter>); }
+function mount(section = '', brandAlerts = false) { return render(<MemoryRouter initialEntries={['/settings?tab=notifications' + (section ? '&notificationSection=' + section : '')]}><NotificationSettings brandAlerts={brandAlerts ? <button>Store launch consent</button> : undefined} /><Location /></MemoryRouter>); }
 function defaults(): Settings {
   return {
     security: { login: true, logout: true },
@@ -38,12 +38,37 @@ describe('notification section navigation and controls', () => {
     fireEvent.click(screen.getByRole('button', { name: /Notification settings/ }));
     expect(screen.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeInTheDocument();
   });
+  it('keeps the Store launch preference on the overview and avoids duplicating it on category pages', () => {
+    mount('', true);
+    expect(screen.getByRole('button', { name: 'Store launch consent' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Security alerts/ }));
+    expect(screen.queryByRole('button', { name: 'Store launch consent' })).toBeNull();
+    expect(screen.getAllByRole('heading', { name: 'Security alerts' })).toHaveLength(1);
+    const securityHelp = screen.getByText(/Security emails are separate/);
+    expect(securityHelp).not.toBeVisible();
+    fireEvent.click(screen.getByText('About this section'));
+    expect(securityHelp).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Sign-in alerts' })).toBeVisible();
+  });
+
+  it('keeps owner launch settings reachable when personal notification preferences are unavailable', () => {
+    mock.settings = null!;
+    mock.loadError = 'Personal preferences unavailable';
+    mount('', true);
+    expect(screen.getByRole('alert')).toHaveTextContent('Personal preferences unavailable');
+    expect(screen.getByRole('button', { name: 'Store launch consent' })).toBeVisible();
+  });
+
   it('hides push-only sections while keeping inbox topics and receipt choices', () => {
     mock.settings.push.enabled = false; mount();
     expect(screen.queryByRole('button', { name: /Quiet hours/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Messages/ }));
     expect(screen.getByRole('switch', { name: 'Read receipts' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Delivery receipts' })).toBeInTheDocument();
+    const info = screen.getByText(/Browser alerts require browser permission/);
+    expect(info).not.toBeVisible();
+    fireEvent.click(screen.getByText('Permissions and receipts'));
+    expect(info).toBeVisible();
   });
   it('hides quiet-hour fields until enabled, preserving stored times', () => {
     const view = mount('quiet-hours'); expect(screen.queryByLabelText('Starts (UTC)')).toBeNull();

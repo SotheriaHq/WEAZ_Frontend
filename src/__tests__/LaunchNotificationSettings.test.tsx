@@ -3,7 +3,7 @@ import { determineNotificationRoute, hasNavigableTarget, resolveNotificationClic
 import { NotificationRegistry } from '@/types/notificationTypes';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StoreLaunchNotificationSettings from '@/components/settings/tabs/StoreLaunchNotificationSettings';
 import { readToggle, getNotificationSection } from '@/notifications/notificationSections';
 import { applyNotificationSettingsPatch, buildNotificationSettingsPatch, type NotificationSettings } from '@/notifications/notificationSettings';
@@ -20,6 +20,13 @@ const open = () => render(
 );
 
 describe('launch notification preferences', () => {
+  beforeEach(() => {
+    setup.get.mockReset();
+    setup.patch.mockReset();
+    setup.scope = 1;
+    setup.identity = 'owner-session';
+    setup.role = 'OWNER';
+  });
   it('keeps launch opt-in off unless true and preserves unrelated settings', () => {
     const toggle = getNotificationSection('commerce')!.items.find(item => item.key === 'followedBrandLaunches')!;
     const settings = { collections: { lifecycle: true, access: false } } as NotificationSettings;
@@ -42,13 +49,11 @@ describe('launch notification preferences', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     expect(toggle).toHaveAccessibleName('Notify patched shoppers about launches');
     expect(toggle.querySelector('[data-state="off"]')?.firstElementChild).not.toBeNull();
-    expect(toggle).toHaveTextContent('Off');
     toggle.focus();
     expect(toggle).toHaveFocus();
     fireEvent.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
     expect(toggle.querySelector('[data-state="on"]')?.firstElementChild).not.toBeNull();
-    expect(toggle).toHaveTextContent('On');
     expect(setup.patch).toHaveBeenLastCalledWith('/brands/brand-1/launch-notifications', { enabled: true }, { _authScope: 1, _securityIdentity: 'owner-session' });
     mounted.unmount();
     setup.get.mockResolvedValueOnce({ data: { enabled: true } });
