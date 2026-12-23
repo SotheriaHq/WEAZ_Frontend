@@ -62,8 +62,8 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
         minimal={false}
         profileMenuContext="studio"
         studioCustomerHeader={customerHeader}
-        secondaryPageTitle={active === 'finance' ? 'Finance' : undefined}
-        secondaryPageLogo={active === 'finance'}
+        secondaryPageTitle={active === 'finance' ? 'Finance' : active === 'reviews' ? 'Reviews' : undefined}
+        secondaryPageLogo={active === 'finance' || active === 'reviews'}
       /> : null}
       {!isEmbeddedMobile ? <Sidebar overlayOnly /> : null}
       {/* Fixed studio sidebar (desktop) — stays put and never grows with the
