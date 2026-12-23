@@ -60,8 +60,9 @@ async function installMocks(page:Page) {
         createdAt:new Date(Date.UTC(2026,0,1,0,59-start-i)).toISOString(),
         user:{id:'fixture-author',username:'fixture'},updatedAt:'2026-01-01T00:00:00Z',threadCount:0,replyCount:0
       }));
-      return ok(cursor ? {items:comments(20,4),hasNextPage:false,endCursor:null} :
-        {items:comments(0,20),hasNextPage:true,endCursor:'fixture-next'});
+      const start=Number(cursor ?? 0), count=Math.min(20,104-start);
+      const next=start+count;
+      return ok({items:comments(start,count),hasNextPage:next<104,endCursor:next<104?String(next):null});
     }
     if(path.includes('/comments'))return ok({items:[],data:[],hasMore:false,hasNextPage:false,nextCursor:null,total:0});
     if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
@@ -185,7 +186,18 @@ test('contains portrait, landscape and square, and keeps paging inside the comme
   const bounds=await composer.boundingBox();
   await expect(meta.getByText('Fixture comment 0',{exact:true})).toBeVisible();
   await meta.getByRole('button',{name:'Load more comments'}).click();
-  await expect(meta.getByText('Fixture comment 23',{exact:true})).toBeVisible();
+  await expect(meta.getByText('Fixture comment 23',{exact:true})).toHaveCount(1);
+  for(const index of [59,79,99]){
+    await meta.getByRole('button',{name:'Load more comments'}).click();
+    await expect(meta.getByText(`Fixture comment ${index}`,{exact:true})).toHaveCount(1);
+  }
+  await meta.getByRole('button',{name:'Load more comments'}).click();
+  await expect(meta.getByRole('button',{name:'Older comments'})).toBeEnabled();
+  expect(await meta.getByText(/^Fixture comment \d+$/).count()).toBeLessThanOrEqual(100);
+  await meta.getByRole('button',{name:'Older comments'}).click();
+  await expect(meta.getByText('Fixture comment 103',{exact:true})).toBeVisible();
+  await meta.getByRole('button',{name:'Newer comments'}).click();
+  await expect(meta.getByText('Fixture comment 0',{exact:true})).toHaveCount(1);
   expect((await composer.boundingBox())?.y).toBeCloseTo(bounds!.y,0);
   expect(await stage.evaluate(el=>el.scrollTop)).toBe(0);
   for(const [i,title] of titles.entries()){
