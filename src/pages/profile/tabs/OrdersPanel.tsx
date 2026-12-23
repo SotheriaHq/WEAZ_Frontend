@@ -1,6 +1,7 @@
 import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
-import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
+import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
+import { hasOrderReceipt, OrderDetailRows, OrderReceiptView } from '@/components/orders/OrderReceiptView';
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
@@ -38,8 +39,6 @@ import {
 import ImageWithFallback from '@/components/ImageWithFallback';
 import {
   CustomOrderBadge,
-  CustomOrderDataTable,
-  CustomOrderMeasurementTiles,
   formatDateTime,
   getRelativeDeadlineText,
 } from '@/components/custom-orders/CustomOrderUi';
@@ -113,29 +112,6 @@ const BUYER_STAGE_FLOW: Array<{ value: CustomOrderProgressStage; label: string }
   { value: 'FINAL_TOUCHES_AND_PACKAGING', label: 'Final touches and packaging' },
   { value: 'READY_FOR_DELIVERY', label: 'Ready for delivery' },
 ];
-
-const BUYER_TIMELINE_TAB_TONES = [
-  {
-    completed: 'border-emerald-300/80 bg-emerald-50/80 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-100',
-    current: 'border-sky-300/80 bg-sky-50/80 text-sky-900 ring-2 ring-sky-200/70 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-100 dark:ring-sky-500/30',
-  },
-  {
-    completed: 'border-cyan-300/80 bg-cyan-50/80 text-cyan-900 dark:border-cyan-500/30 dark:bg-cyan-500/15 dark:text-cyan-100',
-    current: 'border-cyan-300/80 bg-cyan-50/80 text-cyan-900 ring-2 ring-cyan-200/70 dark:border-cyan-500/30 dark:bg-cyan-500/15 dark:text-cyan-100 dark:ring-cyan-500/30',
-  },
-  {
-    completed: 'border-indigo-300/80 bg-indigo-50/80 text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-100',
-    current: 'border-indigo-300/80 bg-indigo-50/80 text-indigo-900 ring-2 ring-indigo-200/70 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-100 dark:ring-indigo-500/30',
-  },
-  {
-    completed: 'border-amber-300/80 bg-amber-50/80 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-100',
-    current: 'border-amber-300/80 bg-amber-50/80 text-amber-900 ring-2 ring-amber-200/70 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-100 dark:ring-amber-500/30',
-  },
-  {
-    completed: 'border-violet-300/80 bg-violet-50/80 text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-100',
-    current: 'border-violet-300/80 bg-violet-50/80 text-violet-900 ring-2 ring-violet-200/70 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-100 dark:ring-violet-500/30',
-  },
-] as const;
 
 const normalizeStatus = (value: string | undefined): string => {
   if (!value) return 'UNKNOWN';
@@ -434,19 +410,6 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
     (order.status === 'SHIPPED' || order.status === 'DELIVERED') &&
     order.paymentStatus === 'PAID' &&
     !order.buyerConfirmedDeliveryAt;
-  const receiptSubtotal =
-    order.financeBreakdown?.itemSubtotal ??
-    (order.items ?? []).reduce(
-      (sum, item) => sum + Number(item.price ?? item.unitPrice ?? 0) * item.quantity,
-      0,
-    );
-  const receiptShipping =
-    order.financeBreakdown?.shippingAmount ?? Number(order.shippingCost || 0);
-  const receiptDiscount =
-    order.financeBreakdown?.discountAmount ?? Number(order.discountAmount || 0);
-  const receiptTotal =
-    order.financeBreakdown?.grossAmount ?? Number(order.totalAmount || 0);
-
   return (
     <div className="space-y-6">
       {/* One row. See the custom-order header for why the pill went. */}
@@ -513,7 +476,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
       <StandardOrderProgress order={order} />
 
       <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white">Order items and receipt</h3>
+        <h3 className="text-lg font-bold text-gray-900 dark:text-white">Order items</h3>
         <div className="mt-4 space-y-2">
           {order.items.map((item) => (
             <div
@@ -559,30 +522,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
           ))}
         </div>
 
-        <div className="mt-4 space-y-2 rounded-2xl border border-gray-200/70 bg-gray-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
-          <ReceiptRow
-            label="Items subtotal" monetary
-            value={formatCurrency(receiptSubtotal, order.currency || 'NGN')}
-          />
-          <ReceiptRow
-            label="Shipping" monetary
-            value={formatCurrency(receiptShipping, order.currency || 'NGN')}
-          />
-          <ReceiptRow
-            label="Discount" monetary
-            value={
-              receiptDiscount > 0
-                ? `- ${formatCurrency(receiptDiscount, order.currency || 'NGN')}`
-                : formatCurrency(receiptDiscount, order.currency || 'NGN')
-            }
-          />
-          <ReceiptRow
-            label="Grand total" monetary
-            value={formatCurrency(receiptTotal, order.currency || 'NGN')}
-            strong
-          />
-        </div>
-        {order.paymentStatus === 'PAID' && (order.financeBreakdown?.paymentReference || order.paymentReference) && <OrderCheckoutReceipt reference={order.financeBreakdown?.paymentReference || order.paymentReference} />}
+        <div className="mt-2"><StandardOrderReceipt order={order} /></div>
       </section>
     </div>
   );
@@ -1048,7 +988,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
     BUYER_STAGE_FLOW.findIndex((step) => step.value === effectiveStage),
     0,
   );
-  const timelineReceiptEntries = useMemo(() => {
+  const activityEntries = useMemo(() => {
     if (!order) return [];
 
     const progressRows = order.progressEvents.map((event) => ({
@@ -1071,7 +1011,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
       (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
     );
   }, [order]);
-  const hasTimelineEntries = timelineReceiptEntries.length > 0;
   const mediaUrl = order?.source.primaryMediaUrl ?? previewOrder?.sourcePrimaryMediaUrl ?? null;
   const sourceMediaUrls = (order?.source.mediaUrls && order.source.mediaUrls.length > 0)
     ? order.source.mediaUrls
@@ -1178,8 +1117,20 @@ export const BuyerCustomOrderDetailView: React.FC<{
     value: formatMeasurementValue(value),
   }));
 
+  const receiptReference = order.payment?.reference || order.paymentReference;
+  const showReceipt = hasOrderReceipt(order.paymentStatus, receiptReference, order.payment?.confirmedAt);
+  const receiptAmount = order.payment?.amount;
+  const receiptCurrency = order.payment?.currency;
+  const receiptRows = [
+    ...(receiptReference ? [{ label: 'Payment reference', value: receiptReference }] : []),
+    ...(order.payment?.confirmedAt ? [{ label: 'Confirmed', value: formatDateTime(order.payment.confirmedAt) }] : []),
+    ...(typeof receiptAmount === 'number' && Number.isFinite(receiptAmount) && receiptCurrency
+      ? [{ label: 'Recorded payment amount', value: formatCurrency(receiptAmount, receiptCurrency), monetary: true }]
+      : []),
+  ];
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       {ConfirmDialog}
       <QueueFacts queue={order.queue} />
       <QueueOrderActions orderId={order.id} queue={order.queue} audience="buyer" onChanged={async () => { setOrder(await customOrdersBuyerApi.getById(orderId)); }} />
@@ -1415,165 +1366,75 @@ export const BuyerCustomOrderDetailView: React.FC<{
         </section>
       ) : null}
 
-      {profile?.id && <CustomOrderPaymentHistory orderId={orderId} ownerId={profile.id} />}
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Customer and delivery details</h3>
-          <div className="mt-4 space-y-4">
-            <CustomOrderDataTable
-              rows={[
-                { label: 'Customer', value: textValue(contactInfo.customerName) },
-                { label: 'Email', value: textValue(contactInfo.email) },
-                { label: 'Phone', value: textValue(contactInfo.phone) },
-              ]}
-            />
-            <CustomOrderDataTable
-              rows={[
-                { label: 'Street', value: textValue(shippingAddress.street) },
-                { label: 'City', value: textValue(shippingAddress.city) },
-                { label: 'State', value: textValue(shippingAddress.state) },
-                { label: 'Country', value: textValue(shippingAddress.country) },
-              ]}
-            />
+      <section className="min-w-0 rounded-2xl border border-theme p-3 sm:p-4" aria-label="Order progress and details">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <div className="min-w-0 py-1">
+            <h3 className="text-base font-semibold">Order progress</h3>
+            <p className="text-sm font-semibold text-primary">{BUYER_STAGE_FLOW[timelineStageIndex].label}</p>
           </div>
-        </section>
-
-        <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Measurements</h3>
-          {/* Tiles, not a table — the same rendering the native order screen
-              uses, so the responsive web is not a different product at the
-              same width. */}
-          <div className="mt-4">
-            <CustomOrderMeasurementTiles rows={measurementRows} />
-          </div>
-
-          {/*
-            The delivery promise with a verdict on it, as native shows it. A date
-            on its own makes the reader do the arithmetic, and "on track" that
-            keeps saying "on track" after the date has passed is worse than
-            saying nothing.
-          */}
-          <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-black/[0.06] bg-black/[0.02] px-4 py-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
-            <div className="min-w-0">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-                Delivery promise
-              </div>
-              <div className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
-                {formatDateTime(order.promisedDeliveryAt)}
-              </div>
-              {order.originalPromisedDeliveryAt ? (
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Originally {formatDateTime(order.originalPromisedDeliveryAt)}
-                </div>
-              ) : null}
-            </div>
-            <span
-              className={`shrink-0 text-[11px] font-bold ${
-                deliveryTrack.tone === 'danger'
-                  ? 'text-rose-600 dark:text-rose-300'
-                  : deliveryTrack.tone === 'success'
-                    ? 'text-emerald-600 dark:text-emerald-300'
-                    : deliveryTrack.tone === 'muted'
-                      ? 'text-slate-500 dark:text-slate-400'
-                      : 'text-indigo-600 dark:text-indigo-300'
-              }`}
-            >
-              {deliveryTrack.label}
-            </span>
-          </div>
-        </section>
-      </div>
-
-      <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white">Timeline</h3>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Filled tabs show completed work, while the highlighted tab is the current phase.
-        </p>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-          {BUYER_STAGE_FLOW.map((step, index) => {
-            const tone = BUYER_TIMELINE_TAB_TONES[index % BUYER_TIMELINE_TAB_TONES.length];
-            const isComplete = index < timelineStageIndex;
-            const isCurrent = index === timelineStageIndex;
-            const stateLabel = isCurrent ? 'Current' : isComplete ? 'Completed' : 'Upcoming';
-            const badgeEmoji = isCurrent ? '🟡' : isComplete ? '✅' : '⚪';
-
-            return (
-              <div
-                key={step.value}
-                className={`rounded-2xl border px-3 py-3 transition ${
-                  isCurrent
-                    ? tone.current
-                    : isComplete
-                      ? tone.completed
-                      : 'border-gray-200/80 bg-white/80 text-gray-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-400'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs font-semibold uppercase tracking-[0.14em]">{stateLabel}</div>
-                  <span className="text-sm" aria-hidden="true">{badgeEmoji}</span>
-                </div>
-                <div className="mt-2 text-sm font-semibold leading-5">{step.label}</div>
-              </div>
-            );
-          })}
+          {showReceipt && <OrderReceiptView orderCode={formatCustomOrderCode(order.id)}>
+            <p className="text-sm font-semibold">{order.paymentStatus === 'REFUNDED' ? 'Payment refunded' : 'Payment confirmed'}</p>
+            <OrderDetailRows rows={receiptRows} />
+            {profile?.id && <CustomOrderPaymentHistory orderId={orderId} ownerId={profile.id} verifiedOnly />}
+          </OrderReceiptView>}
         </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200/90 dark:bg-white/10">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-500 to-violet-500 transition-all duration-500"
-            style={{ width: `${((timelineStageIndex + 1) / BUYER_STAGE_FLOW.length) * 100}%` }}
-          />
+        <ol aria-label="Production stages" className="my-3 grid grid-cols-5 gap-1.5">
+          {BUYER_STAGE_FLOW.map((step, index) => <li
+            key={step.value}
+            aria-current={timelineStageIndex === index ? 'step' : undefined}
+            className={`h-1.5 rounded-full ${index <= timelineStageIndex ? 'bg-primary' : 'bg-black/10 dark:bg-white/15'}`}
+          ><span className="sr-only">{step.label}{index < timelineStageIndex ? ', complete' : ''}</span></li>)}
+        </ol>
+        <div className="min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-sm">
+          <span className="text-theme-secondary">Delivery promise</span>
+          <span className="min-w-0 font-semibold text-primary [overflow-wrap:anywhere]">{formatDateTime(order.promisedDeliveryAt)}</span>
+          <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">{deliveryTrack.label}</span>
+          {order.originalPromisedDeliveryAt && <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">Originally {formatDateTime(order.originalPromisedDeliveryAt)}</span>}
         </div>
-
-        <div className="mt-6 overflow-hidden rounded-2xl border border-gray-200/80 bg-white/85 text-gray-900 shadow-sm dark:border-white/10 dark:bg-white/[0.03] dark:text-white">
-          <div className="flex items-center justify-between border-b border-gray-200/80 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-gray-600 dark:border-white/10 dark:text-gray-300">
-            <span>Activity receipt</span>
-            <span>{formatCustomOrderCode(order.id)}</span>
-          </div>
-
-          {!hasTimelineEntries ? (
-            <div className="px-4 py-5 text-sm text-gray-500 dark:text-gray-400">No custom-order activity has been recorded yet.</div>
-          ) : (
-            <div className="divide-y divide-gray-200/80 dark:divide-white/10">
-              {timelineReceiptEntries.map((entry, index) => (
-                <div key={entry.id} className="px-4 py-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400">
-                          {String(index + 1).padStart(2, '0')}
-                        </span>
-                        <span className="text-sm font-semibold text-gray-900 dark:text-white">{entry.label}</span>
-                      </div>
-                      {entry.detail ? (
-                        <div className="mt-1 pl-8 text-xs leading-5 text-gray-600 dark:text-gray-300">{entry.detail}</div>
-                      ) : null}
-                    </div>
-                    <div className="font-mono text-[11px] text-gray-500 dark:text-gray-400">{formatDateTime(entry.occurredAt)}</div>
-                  </div>
+        <details className="min-w-0 border-t border-theme">
+          <summary className="cursor-pointer py-3 text-sm font-semibold text-theme-primary">Customer and delivery details</summary>
+          <OrderDetailRows rows={[
+            { label: 'Customer', value: textValue(contactInfo.customerName) },
+            { label: 'Email', value: textValue(contactInfo.email) },
+            { label: 'Phone', value: textValue(contactInfo.phone) },
+            { label: 'Street', value: textValue(shippingAddress.street) },
+            { label: 'City', value: textValue(shippingAddress.city) },
+            { label: 'State', value: textValue(shippingAddress.state) },
+            { label: 'Country', value: textValue(shippingAddress.country) },
+          ]} />
+        </details>
+        <details className="min-w-0 border-t border-theme">
+          <summary className="cursor-pointer py-3 text-sm font-semibold text-theme-primary">Measurements <span className="ml-1 font-bold text-primary">{measurementRows.length}</span></summary>
+          {measurementRows.length > 0 ? <OrderDetailRows rows={measurementRows} /> : <p className="pb-3 text-sm text-theme-secondary">No measurements recorded.</p>}
+        </details>
+        <details className="min-w-0 border-t border-theme">
+          <summary className="cursor-pointer py-3 text-sm font-semibold text-theme-primary">Order activity</summary>
+          {activityEntries.length === 0 ? <p className="pb-3 text-sm text-theme-secondary">No order activity recorded yet.</p> : (
+            <ol className="min-w-0 divide-y divide-gray-200/60 dark:divide-white/10">
+              {activityEntries.map((entry) => <li key={entry.id} className="min-w-0 py-2">
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                  <span className="text-sm font-semibold [overflow-wrap:anywhere]">{entry.label}</span>
+                  <time dateTime={entry.occurredAt} className="text-xs text-theme-secondary">{formatDateTime(entry.occurredAt)}</time>
                 </div>
-              ))}
-            </div>
+                {entry.detail && <p className="pt-1 text-xs text-theme-secondary [overflow-wrap:anywhere]">{entry.detail}</p>}
+              </li>)}
+            </ol>
           )}
-        </div>
+        </details>
+        {profile?.id && <CustomPaymentActivity key={orderId} orderId={orderId} ownerId={profile.id} />}
       </section>
 
-      <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
+      <section className="min-w-0 rounded-2xl border border-theme p-3 sm:p-4">
         <h3 className="text-lg font-bold text-gray-900 dark:text-white">Support and actions</h3>
-        <div className="mt-4 grid gap-6 xl:grid-cols-2">
+        <div className="mt-2 grid min-w-0 gap-3 xl:grid-cols-2">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="text-sm font-semibold text-gray-900 dark:text-white">Conversation and extension</div>
               <OrderConversationButton order={{ customOrderId: order.id }} brandName={brandName} size="sm" />
             </div>
-            {/*
-              The decision itself is a banner at the top of the order, not here.
-              What belongs in this card is the record: what was asked, what was
-              granted, and what either side said about it.
-            */}
-            <div className="mt-4">
+            <details className="mt-1 min-w-0 border-t border-theme">
+              <summary className="cursor-pointer py-3 text-sm font-semibold">Extension history and policy</summary>
               <ExtensionHistoryList requests={order.extensionRequests} />
-            </div>
             {order.extensionPolicy ? (
               <p className="mt-3 text-[12px] text-gray-500 dark:text-gray-400">
                 {order.extensionPolicy.rushBlocked
@@ -1581,8 +1442,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
                   : `A maker may ask for up to ${order.extensionPolicy.maxDaysPerRequest} extra days at a time, ${order.extensionPolicy.maxApprovedExtensions} times, and no more than ${order.extensionPolicy.maxTotalDays} days in total.`}
               </p>
             ) : null}
+            </details>
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-sm font-semibold text-gray-900 dark:text-white">Issues and buyer actions</div>
             {activeDispute ? (
               <div className="mt-4 rounded-2xl border border-rose-300/60 bg-rose-50 px-4 py-4 text-sm text-rose-900 dark:border-rose-700/40 dark:bg-rose-500/10 dark:text-rose-100">
@@ -1592,9 +1454,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
             ) : (
               <div className="mt-4 text-sm text-gray-500 dark:text-gray-400">No active dispute on this order.</div>
             )}
-            <div className="mt-4 grid gap-4">
-              <div className="rounded-2xl border border-gray-200/80 bg-white/80 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="text-sm font-semibold text-gray-900 dark:text-white">Confirm delivery</div>
+            <div className="mt-2 grid min-w-0 gap-1">
+              <details className="min-w-0 border-t border-theme">
+                <summary className="cursor-pointer py-3 text-sm font-semibold">Confirm delivery</summary>
                 <textarea
                   value={deliveryNote}
                   onChange={(event) => setDeliveryNote(event.target.value)}
@@ -1610,9 +1472,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
                 >
                   Confirm delivery
                 </button>
-              </div>
-              <div className="rounded-2xl border border-gray-200/80 bg-white/80 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="text-sm font-semibold text-gray-900 dark:text-white">Report issue</div>
+              </details>
+              <details className="min-w-0 border-t border-theme">
+                <summary className="cursor-pointer py-3 text-sm font-semibold">Report issue</summary>
                 <div className="mt-3">
                   <UniversalSelect
                     value={issueType}
@@ -1648,7 +1510,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
                     Delivery issues can only be reported while the buyer acceptance window is still open.
                   </div>
                 ) : null}
-              </div>
+              </details>
             </div>
           </div>
         </div>
@@ -2255,16 +2117,13 @@ const EmptyOrdersState: React.FC<{
   </div>
 );
 
-const ReceiptRow: React.FC<{ label: string; value: string; strong?: boolean; monetary?: boolean }> = ({
-  label,
-  value,
-  strong = false,
-  monetary = false,
-}) => (
-  <div className="flex items-center justify-between gap-4 border-b border-dashed border-gray-200/80 pb-2 last:border-b-0 last:pb-0 dark:border-white/10">
-    <span className="text-gray-500 dark:text-gray-400">{label}</span>
-    <span className={`text-right ${monetary ? 'font-bold text-[color:var(--wiez-action-brand)]' : strong ? 'font-bold text-gray-900 dark:text-white' : 'font-medium text-gray-900 dark:text-white'}`}>
-      {value}
-    </span>
-  </div>
-);
+const CustomPaymentActivity = ({ orderId, ownerId }: { orderId: string; ownerId: string }) => {
+  const [expanded, setExpanded] = useState(false);
+  return <details className="min-w-0 border-t border-theme" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+    <summary className="cursor-pointer py-3 text-sm font-semibold text-theme-primary">Payment activity</summary>
+    {expanded && <CustomOrderPaymentHistory orderId={orderId} ownerId={ownerId} />}
+  </details>;
+};
+
+
+
