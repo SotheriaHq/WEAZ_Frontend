@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SecurityMfaApi, mfaErrorMessage, type MfaStatus } from '@/api/SecurityMfaApi';
 import { getStoredAccessToken } from '@/api/httpClient';
 import { securityChallenges, securityIdentityFromToken, type SecurityPrompt } from '@/auth/securityChallenge';
+import { deferDashboardReadPrompt } from '@/auth/dashboardReadPromptDeferral';
 import { clearMfaEnrollmentDeferral, deferMfaEnrollmentPrompt } from '@/auth/mfaEnrollmentDeferral';
 import { useMfaJourney, type MfaJourneyMode } from '@/auth/useMfaJourney';
 import { useMfaVerification } from '@/auth/useMfaVerification';
@@ -195,7 +196,13 @@ export function MfaVerificationDialog() {
   useEffect(() => { if (previousRoute.current !== route) { previousRoute.current = route; securityChallenges.cancel(); } }, [route]);
   const [prompt, setPrompt] = useState<SecurityPrompt | null>(null);
   useEffect(() => securityChallenges.register(value => { setPrompt(value); return () => setPrompt(null); }), []);
-  const close = () => prompt?.cancel();
+  const close = () => {
+    if (!prompt) return;
+    if ((location.pathname === '/admin' || location.pathname === '/admin/dashboard') &&
+        prompt.challenge.sensitivity === 'SENSITIVE_READ' && prompt.challenge.code === 'STEP_UP_REQUIRED')
+      deferDashboardReadPrompt(prompt.identity);
+    prompt.cancel();
+  };
   useOverlayBackClose(Boolean(prompt) && prompt?.challenge.code !== 'MFA_ENROLLMENT_REQUIRED', close);
   if (prompt?.challenge.code === 'MFA_ENROLLMENT_REQUIRED') return <MfaEnrollmentContent key={prompt.identity} prompt={prompt} />;
   return <Modal open={Boolean(prompt)} onClose={close} title="Verify your identity" size="sm">

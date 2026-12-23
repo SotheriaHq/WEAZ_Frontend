@@ -1,8 +1,10 @@
 import { parseSecurityChallenge, securityChallenges, SecurityVerificationCancelled, SecurityVerificationError } from './securityChallenge';
+import { dashboardReadPromptDeferred } from './dashboardReadPromptDeferral';
 import { mfaEnrollmentPromptDeferred } from './mfaEnrollmentDeferral';
 
 export type SecurityRequestState = {
   method?: string;
+  url?: string;
   _securityIdentity?: string;
   _securityStartedAt?: number;
   _securityEnrollmentRetried?: boolean;
@@ -17,8 +19,13 @@ export async function verifyChallengedRequest(state: SecurityRequestState, paylo
   if (!challenge) return null;
   if (!sentIdentity || currentIdentity() !== sentIdentity)
     throw new SecurityVerificationCancelled('Your sign-in session changed. Start this action again.');
+  const method = String(state.method ?? 'GET').toUpperCase();
+  if (challenge.sensitivity === 'SENSITIVE_READ' &&
+      (method === 'GET' || method === 'HEAD') &&
+      (state.url === '/admin/dashboard/stats' || state.url === '/admin/dashboard/badges') &&
+      dashboardReadPromptDeferred(sentIdentity))
+    throw new SecurityVerificationCancelled();
   if (challenge.code === 'MFA_ENROLLMENT_REQUIRED') {
-    const method = String(state.method ?? 'GET').toUpperCase();
     const startedByTheReader = method !== 'GET' && method !== 'HEAD';
     if (!startedByTheReader && mfaEnrollmentPromptDeferred(sentIdentity)) return null;
   }

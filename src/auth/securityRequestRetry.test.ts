@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { apiClient, dropStoredAccessToken, persistAccessToken } from '../api/httpClient';
 import { securityChallenges, securityIdentityFromToken, type SecurityPrompt } from './securityChallenge';
+import { deferDashboardReadPrompt, clearDashboardReadPromptDeferral } from './dashboardReadPromptDeferral';
 import { MFA_ENROLLMENT_DEFER_MS, clearMfaEnrollmentDeferral, deferMfaEnrollmentPrompt } from './mfaEnrollmentDeferral';
 
 const id = '11111111-1111-4111-8111-111111111111';
@@ -146,5 +147,44 @@ describe('deferred verification enrollment prompt', () => {
     apiClient.defaults.adapter = (async config => { throw challenge(config, true); }) as AxiosAdapter;
     await expect(apiClient.get('/store/wallet')).rejects.toBeTruthy();
     expect(present).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Dashboard protected reads after explicit verification cancellation', () => {
+  it('does not reopen for late Dashboard reads, while critical changes and explicit retry can still prompt', async () => {
+    const identity = securityIdentityFromToken(token(), value => atob(value))!;
+    const prompts: SecurityPrompt[] = [];
+    unregister = securityChallenges.register(prompt => { prompts.push(prompt); });
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      const error = challenge(config);
+      if (config.method === 'get') {
+        error.response!.data = { ...error.response!.data, sensitivity: 'SENSITIVE_READ' };
+      }
+      throw error;
+    });
+    apiClient.defaults.adapter = adapter as AxiosAdapter;
+    try {
+      const first = apiClient.get('/admin/dashboard/stats');
+      const rejected = expect(first).rejects.toThrow('Verification cancelled.');
+      await vi.waitFor(() => expect(prompts).toHaveLength(1));
+      deferDashboardReadPrompt(identity);
+      prompts[0].cancel();
+      await rejected;
+      await expect(apiClient.get('/admin/dashboard/badges')).rejects.toThrow('Verification cancelled.');
+      await expect(apiClient.get('/admin/dashboard/stats')).rejects.toThrow('Verification cancelled.');
+      expect(prompts).toHaveLength(1);
+      expect(adapter).toHaveBeenCalledTimes(3);
+      const write = apiClient.post('/admin/synthetic-action', {});
+      const writeRejected = expect(write).rejects.toThrow('Verification cancelled.');
+      await vi.waitFor(() => expect(prompts).toHaveLength(2));
+      prompts[1].cancel();
+      await writeRejected;
+      clearDashboardReadPromptDeferral(identity);
+      const retry = apiClient.get('/admin/dashboard/stats');
+      const retryRejected = expect(retry).rejects.toThrow('Verification cancelled.');
+      await vi.waitFor(() => expect(prompts).toHaveLength(3));
+      prompts[2].cancel();
+      await retryRejected;
+    } finally { clearDashboardReadPromptDeferral(identity); }
   });
 });

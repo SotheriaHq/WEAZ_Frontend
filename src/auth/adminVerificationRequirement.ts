@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios';
 import { SecurityVerificationCancelled, SecurityVerificationError } from '@/auth/securityChallenge';
 import { clearMfaEnrollmentDeferral } from '@/auth/mfaEnrollmentDeferral';
+import { clearDashboardReadPromptDeferral } from '@/auth/dashboardReadPromptDeferral';
 import { getApiSecurityIdentity } from '@/api/httpClient';
 
 export function adminVerificationRequirement(error: unknown): string | null {
@@ -20,5 +21,6 @@ export function retryAdminVerification(retry: () => unknown) {
   const identity = getApiSecurityIdentity();
   if (!identity) return;
   clearMfaEnrollmentDeferral(identity);
+  clearDashboardReadPromptDeferral(identity);
   void retry();
 }
