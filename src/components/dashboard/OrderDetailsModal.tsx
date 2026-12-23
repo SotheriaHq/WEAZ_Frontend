@@ -72,7 +72,7 @@ const OrderStatusStepper: React.FC<{ status: string }> = ({ status }) => {
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/45 dark:text-emerald-200'
                   : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
             }`}>
-            <span aria-hidden="true" className="text-sm">{state === 'complete' ? '✓' : step.icon}</span>
+            <span aria-hidden="true" className="text-sm">{state === 'complete' ? '✓' : state === 'current' ? step.icon : '○'}</span>
             <span className="max-w-full break-words">{step.label}</span>
             {state !== 'current' ? <span className="sr-only">{state === 'complete' ? ', completed' : ', not reached'}</span> : null}
           </li>
