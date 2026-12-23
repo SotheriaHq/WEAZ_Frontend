@@ -1,3 +1,4 @@
+import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/query/queryKeys';
@@ -389,25 +390,19 @@ const StoreGeneralSettingsContent: React.FC = () => {
               className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
             />
 
-            <label className="flex items-start gap-3 pt-1 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={contactEmailPublic}
-                onChange={(e) => setContactEmailPublic(e.target.checked)}
-                disabled={isLoading || !contactEmail.trim()}
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-white/20 text-purple-600 focus:ring-purple-500 disabled:opacity-50"
-              />
-              <span className="text-sm">
-                <span className="font-medium text-gray-900 dark:text-white">
+            <div className="flex items-start justify-between gap-3 pt-1">
+              <span className="min-w-0 text-sm">
+                <span id="store-contact-email-public-label" className="font-medium text-gray-900 dark:text-white">
                   Show this email on my public profile
                 </span>
-                <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                <span id="store-contact-email-public-hint" className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
                   {contactEmail.trim()
                     ? 'Shoppers browsing your catalog will be able to email you directly. Your account sign-in email is never shown.'
                     : 'Add a contact email above to make it public.'}
                 </span>
               </span>
-            </label>
+              <Switch checked={contactEmailPublic} onChange={setContactEmailPublic} disabled={isLoading || !contactEmail.trim()} labelledBy="store-contact-email-public-label" describedBy="store-contact-email-public-hint" showState />
+            </div>
           </div>
         </div>
       </section>

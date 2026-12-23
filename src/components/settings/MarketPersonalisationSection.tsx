@@ -65,7 +65,7 @@ function SettingRow({
           {description}
         </p>
       </div>
-      <Switch
+      <Switch showState
         checked={checked}
         onChange={onChange}
         labelledBy={`${id}-title`}

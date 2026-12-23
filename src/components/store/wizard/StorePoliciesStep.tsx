@@ -1,5 +1,6 @@
+import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -145,6 +146,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
   primaryActionLabel,
   customOrderLeadTimeNotice,
 }) => {
+  const switchId = useId();
   const isSettingsMode = mode === 'settings';
   const actionLabel = primaryActionLabel || (isSettingsMode ? 'Save Policies' : 'Continue');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -388,27 +390,12 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                       <div className="w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center text-orange-600 dark:text-orange-400">
                         <RotateCcw className="w-5 h-5" />
                       </div>
-                      <PolicySectionHeading mode={mode} className="text-lg font-semibold text-[color:var(--text-primary)] dark:text-white">
+                      <PolicySectionHeading mode={mode} id={switchId + '-returns'} className="text-lg font-semibold text-[color:var(--text-primary)] dark:text-white">
                         Returns & Exchanges
                       </PolicySectionHeading>
                     </div>
-                    {/* Returns Toggle */}
-                    <button
-                      onClick={() =>
-                        onChange({ returnsAccepted: !data.returnsAccepted })
-                      }
-                      className={`relative w-12 h-6 rounded-full transition-colors ${
-                        data.returnsAccepted
-                          ? 'bg-purple-600'
-                          : 'bg-gray-300 dark:bg-gray-700'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-1 w-4 h-4 rounded-full bg-[color:var(--surface-secondary)] shadow transition-all ${
-                          data.returnsAccepted ? 'left-7' : 'left-1'
-                        }`}
-                      />
-                    </button>
+                    <Switch checked={data.returnsAccepted} onChange={(next) => onChange({ returnsAccepted: next })}
+                      labelledBy={switchId + '-returns'} showState />
                   </div>
 
                   {data.returnsAccepted ? (
@@ -511,38 +498,22 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     />
                   </div>
 
-                  <label className="flex items-start gap-3 p-3 rounded-lg bg-[color:var(--surface-secondary)] dark:bg-black/20 border border-[color:var(--border-default)] dark:border-white/5 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={data.allowOrderNotes}
-                      onChange={(e) => onChange({ allowOrderNotes: e.target.checked })}
-                      className="w-4 h-4 mt-0.5 rounded border-[color:var(--field-border)] text-purple-600 focus:ring-purple-500"
-                    />
-                    <div>
-                      <div className="text-sm text-[color:var(--text-primary)] dark:text-gray-300 font-medium">Allow buyer order notes</div>
-                      <div className="text-xs text-[color:var(--text-secondary)]">Buyers can include fit/delivery notes at checkout.</div>
+                  <div className="flex items-start justify-between gap-3 rounded-lg border border-[color:var(--border-default)] bg-[color:var(--surface-secondary)] p-3 dark:border-white/5 dark:bg-black/20">
+                    <div className="min-w-0">
+                      <div id={switchId + '-notes'} className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">Allow buyer order notes</div>
+                      <div id={switchId + '-notes-hint'} className="text-xs text-[color:var(--text-secondary)]">Buyers can include fit/delivery notes at checkout.</div>
                     </div>
-                  </label>
+                    <Switch checked={data.allowOrderNotes} onChange={(next) => onChange({ allowOrderNotes: next })}
+                      labelledBy={switchId + '-notes'} describedBy={switchId + '-notes-hint'} showState />
+                  </div>
 
                   <div className="pt-1 border-t border-[color:var(--border-default)]/70 dark:border-white/10 space-y-2" data-settings-section={isSettingsMode ? true : undefined}>
                     <div className="flex items-center justify-between">
-                      <label className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">
-                        Accept custom orders
-                      </label>
-                      <button
-                        onClick={() => onChange({ customOrdersEnabled: !data.customOrdersEnabled })}
-                        className={`relative w-12 h-6 rounded-full transition-colors ${
-                          data.customOrdersEnabled ? 'bg-purple-600' : 'bg-gray-300 dark:bg-gray-700'
-                        }`}
-                      >
-                        <span
-                          className={`absolute top-1 w-4 h-4 rounded-full bg-[color:var(--surface-secondary)] shadow transition-all ${
-                            data.customOrdersEnabled ? 'left-7' : 'left-1'
-                          }`}
-                        />
-                      </button>
+                      <span id={switchId + '-custom'} className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">Accept custom orders</span>
+                      <Switch checked={data.customOrdersEnabled} onChange={(next) => onChange({ customOrdersEnabled: next })}
+                        labelledBy={switchId + '-custom'} describedBy={switchId + '-custom-hint'} showState />
                     </div>
-                    <p className="text-xs text-[color:var(--text-secondary)]">
+                    <p id={switchId + '-custom-hint'} className="text-xs text-[color:var(--text-secondary)]">
                       Enables custom-order entry points on eligible products and designs.
                     </p>
                   </div>
@@ -566,18 +537,14 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                         {customOrderLeadTimeNotice}
                       </div>
 
-                      <label className="flex items-start gap-3 p-3 rounded-lg bg-[color:var(--surface-secondary)] dark:bg-black/20 border border-[color:var(--border-default)] dark:border-white/5 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={data.customOrderRushSupported}
-                          onChange={(e) => onChange({ customOrderRushSupported: e.target.checked })}
-                          className="w-4 h-4 mt-0.5 rounded border-[color:var(--field-border)] text-purple-600 focus:ring-purple-500"
-                        />
-                        <div>
-                          <div className="text-sm text-[color:var(--text-primary)] dark:text-gray-300 font-medium">Enable rush custom orders</div>
-                          <div className="text-xs text-[color:var(--text-secondary)]">Use this only if your team can handle expedited timelines.</div>
+                      <div className="flex items-start justify-between gap-3 rounded-lg border border-[color:var(--border-default)] bg-[color:var(--surface-secondary)] p-3 dark:border-white/5 dark:bg-black/20">
+                        <div className="min-w-0">
+                          <div id={switchId + '-rush'} className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">Enable rush custom orders</div>
+                          <div id={switchId + '-rush-hint'} className="text-xs text-[color:var(--text-secondary)]">Use this only if your team can handle expedited timelines.</div>
                         </div>
-                      </label>
+                        <Switch checked={data.customOrderRushSupported} onChange={(next) => onChange({ customOrderRushSupported: next })}
+                          labelledBy={switchId + '-rush'} describedBy={switchId + '-rush-hint'} showState />
+                      </div>
                     </>
                   ) : null}
                 </div>

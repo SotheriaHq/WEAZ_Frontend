@@ -1,3 +1,4 @@
+import Switch from '@/components/ui/Switch';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
@@ -432,25 +433,16 @@ const AdminSettingsPage: React.FC = () => {
                     className="flex items-center justify-between gap-4 rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]"
                   >
                     <div>
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">{info.label}</div>
+                      <div id={'admin-setting-' + flag.id} className="text-sm font-medium text-gray-900 dark:text-white">{info.label}</div>
                       {(info.hint || flag.description) && (
                         <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
                           {info.hint || flag.description}
                         </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleFlag(flag)}
-                      className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                        flag.enabled
-                          ? 'bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-500/20 dark:text-green-400'
-                          : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-400'
-                      }`}
-                    >
-                      {flag.enabled ? 'Enabled' : 'Disabled'}
-                    </button>
-                  </div>
+                    <Switch checked={flag.enabled} onChange={() => void handleToggleFlag(flag)}
+                      labelledBy={'admin-setting-' + flag.id} showState />
+                 </div>
                 );
               })}
             </div>
@@ -467,24 +459,13 @@ const AdminSettingsPage: React.FC = () => {
           <div className="rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-medium text-gray-900 dark:text-white">Daily signup count</div>
+                <div id="admin-daily-signup-count" className="text-sm font-medium text-gray-900 dark:text-white">Daily signup count</div>
                 <div className="text-xs text-gray-500 dark:text-gray-400">
                   {showDailySignupCount ? 'Visible on admin dashboard' : 'Hidden from admin dashboard'}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => void handleToggleDailySignupCount()}
-                disabled={saving}
-                className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                  showDailySignupCount
-                    ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/10 dark:text-gray-300'
-                } disabled:opacity-60`}
-              >
-                {saving ? 'Saving...' : showDailySignupCount ? 'Visible' : 'Hidden'}
-              </button>
-            </div>
+              <Switch checked={showDailySignupCount} onChange={() => void handleToggleDailySignupCount()}
+                busy={saving} labelledBy="admin-daily-signup-count" showState />            </div>
           </div>
         </div>
       ) : tab === 'messaging' ? (
@@ -614,7 +595,7 @@ const AdminSettingsPage: React.FC = () => {
                     className="flex items-center justify-between gap-4 rounded-xl border border-gray-200/60 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]"
                   >
                     <div>
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">{info.label}</div>
+                      <div id={'admin-setting-' + flag.id} className="text-sm font-medium text-gray-900 dark:text-white">{info.label}</div>
                       <div className="text-[11px] text-gray-500 dark:text-gray-400">{info.hint}</div>
                       {isCollectionOrDesign && (
                         <div className="mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-300">
@@ -622,18 +603,9 @@ const AdminSettingsPage: React.FC = () => {
                         </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleFlag(flag)}
-                      className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                        flag.enabled
-                          ? 'bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-500/20 dark:text-green-400'
-                          : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-400'
-                      }`}
-                    >
-                      {flag.enabled ? 'Enabled' : 'Disabled'}
-                    </button>
-                  </div>
+                    <Switch checked={flag.enabled} onChange={() => void handleToggleFlag(flag)}
+                      labelledBy={'admin-setting-' + flag.id} showState />
+                 </div>
                 );
               })
             )}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -232,7 +232,7 @@ const sidebarGroups: SidebarGroup[] = [
 
 interface SettingsSidebarProps {
   active: string;
-  onSelect: (key: string) => void;
+  onSelect?: (key: string) => void;
 }
 
 export function getGroupForKey(key: string): SidebarGroup | undefined {
@@ -313,51 +313,6 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   active,
   onSelect,
 }) => {
-  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem('wiez_settings_sidebar_width');
-      return saved ? Math.min(360, Math.max(170, parseInt(saved, 10))) : 240;
-    } catch {
-      return 240;
-    }
-  });
-
-  const isDraggingRef = useRef(false);
-  const [isDragging, setIsDragging] = useState(false);
-
-  useEffect(() => {
-    document.documentElement.style.setProperty('--settings-sidebar-width', `${sidebarWidth}px`);
-  }, [sidebarWidth]);
-
-  const handleDragStart = (e: React.MouseEvent) => {
-    e.preventDefault();
-    isDraggingRef.current = true;
-    setIsDragging(true);
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      if (!isDraggingRef.current) return;
-      const newWidth = Math.min(360, Math.max(170, moveEvent.clientX));
-      setSidebarWidth(newWidth);
-      document.documentElement.style.setProperty('--settings-sidebar-width', `${newWidth}px`);
-      try {
-        localStorage.setItem('wiez_settings_sidebar_width', String(newWidth));
-      } catch {}
-    };
-
-    const handleMouseUp = () => {
-      isDraggingRef.current = false;
-      setIsDragging(false);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-  };
   const navigate = useNavigate();
   const me = useSelector((state: RootState) => state.user.profile);
   const isBrandUser = isBrandAccount(me);
@@ -373,13 +328,20 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
     return initial;
   });
 
+  useEffect(() => {
+    const group = getGroupForKey(active);
+    if (group?.collapsible) {
+      setExpanded((previous) => previous[group.id] ? previous : { ...previous, [group.id]: true });
+    }
+  }, [active]);
+
   const toggleGroup = (id: string) => {
     setExpanded((previous) => ({ ...previous, [id]: !previous[id] }));
   };
 
   const handleSelect = (key: string, path: string) => {
-    onSelect(key);
-    navigate(path);
+    if (!path.startsWith('/settings?') || active !== key) navigate(path);
+    onSelect?.(key);
   };
 
   const visibleGroups = getVisibleSettingsGroups({
@@ -398,6 +360,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
           <button
             type="button"
             onClick={() => toggleGroup(group.id)}
+            aria-expanded={isExpanded}
             className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider transition-colors rounded-lg ${
               isGroupActive
                 ? 'text-primary font-bold'
@@ -427,6 +390,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                 <button
                   type="button"
                   key={key}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleSelect(key, path)}
                   className={`flex w-full items-center gap-2.5 rounded-xl py-2 text-left text-[11px] leading-snug transition-all duration-150 md:text-sm ${
                     group.collapsible
@@ -446,13 +410,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                   >
                     {icon}
                   </span>
-                  <span className={`min-w-0 font-medium whitespace-nowrap leading-tight transition-all ${
-                    label.length > 18 || sidebarWidth < 210
-                      ? 'text-[10px] sm:text-[11px]'
-                      : label.length > 14 || sidebarWidth < 250
-                        ? 'text-[11px] sm:text-xs'
-                        : 'text-xs sm:text-sm'
-                  }`}>{label}</span>
+                  <span className="min-w-0 break-words text-sm font-medium leading-snug">{label}</span>
                 </button>
               );
             })}
@@ -462,38 +420,15 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
     );
   };
 
-  const sidebarContent = (
-    <div className="py-4">
-      <h2 className="mb-2 px-3 text-sm font-bold text-theme md:mb-4 md:px-4 md:text-xl">
-        Settings
-      </h2>
-      <nav className="space-y-1">
-        {visibleGroups.map((group, index) => (
-          <React.Fragment key={group.id}>
-            {index > 0 ? (
-              <div className="mx-3 my-2.5 border-t border-[color:var(--border-default)]/40" />
-            ) : null}
-            {renderGroup(group)}
-          </React.Fragment>
-        ))}
-      </nav>
-    </div>
-  );
-
   return (
-    <aside
-      style={{ width: `var(--settings-sidebar-width, ${sidebarWidth}px)` }}
-      className={`fixed left-0 top-16 z-20 block h-[calc(100vh-64px)] overflow-y-auto border-r border-border/40 bg-surface-primary text-theme scrollbar-hide px-1 md:px-2 ${isDragging ? 'transition-none select-none' : 'transition-[width] duration-75'}`}
-    >
-      {sidebarContent}
-      {/* Resizable right-border drag handle — invisible touch area, zero purple activator */}
-      <div
-        onMouseDown={handleDragStart}
-        className="absolute -right-1 top-0 bottom-0 w-2.5 cursor-col-resize z-30 bg-transparent select-none"
-        title="Drag to resize sidebar width"
-        aria-label="Drag to resize sidebar width"
-      />
-    </aside>
+    <nav aria-label="Settings sections" className="space-y-1 p-2">
+      {visibleGroups.filter((group) => group.items.length > 0).map((group, index) => (
+        <React.Fragment key={group.id}>
+          {index > 0 ? <div className="mx-3 my-2.5 border-t border-[color:var(--border-default)]/40" /> : null}
+          {renderGroup(group)}
+        </React.Fragment>
+      ))}
+    </nav>
   );
 };
 

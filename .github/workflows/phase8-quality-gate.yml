@@ -107,16 +107,22 @@ jobs:
         run: npx vitest run --maxWorkers=3 src/pages/redirects/BrandCanonicalPage.test.tsx src/lib/__tests__/navigationTrail.test.ts src/hooks/__tests__/useSmartBack.test.tsx src/utils/__tests__/studioReadySignal.test.ts src/components/forms/PhoneNumberField.test.tsx src/components/studio/store/__tests__/StoreFilterDrawer.test.tsx src/components/tags/HashtagPickerModal.test.tsx src/components/navigation/__tests__/MobileExitGuard.test.tsx src/query/queryPersistor.test.ts src/components/messaging/pendingAttachments.test.ts src/pages/messages/conversationReceipts.test.ts src/components/messaging/useThreadScroll.test.tsx src/features/products/productPublishJob.test.ts src/features/designs/designPublishRecovery.test.ts src/pages/studio/products/productVariantSize.test.ts src/pages/studio/products/productPublishValidation.test.ts src/features/products/collectionCreateRecovery.test.ts
 
       - name: H I J private cache regressions
-        run: npx vitest run --maxWorkers=3 src/auth/sessionCleanup.test.ts src/api/DesignApi.cache.test.ts src/__tests__/dashboard/OrderManagement.test.tsx src/__tests__/OrderDetail.test.tsx
+        run: npx vitest run --maxWorkers=3 src/auth/sessionCleanup.test.ts src/api/DesignApi.cache.test.ts src/__tests__/dashboard/OrderManagement.test.tsx src/pages/dashboard/dashboardMetrics.test.ts src/pages/dashboard/DashboardHome.test.tsx src/__tests__/OrderDetail.test.tsx
 
       - name: Mobile shopper Bag navigation
         run: npx vitest run src/pages/bag/BagPage.test.tsx src/components/designs/CartDrawer.page.test.tsx src/__tests__/SettingsNavigation.test.ts
+
+      - name: Desktop fixed-stage Runway and mobile reel regressions
+        run: npx vitest run src/components/runway/DesktopRunwayFeed.test.tsx src/components/runway/RunwayReelsFeed.test.tsx
+
+      - name: Mobile owner catalogue and About presentation
+        run: npx vitest run src/pages/catalog/Catalog.phase3.test.ts src/components/profile/tabs/AboutTab.test.tsx
 
       - name: Composed Market URL state, page merging, Island navigation & Liquid Glass optics
         run: npx vitest run src/features/market-v2/marketV2.test.ts src/features/market-v2/marketPhase1.test.tsx src/__tests__/marketComposedPageLayout.test.tsx src/__tests__/marketSectionComposedPage.test.tsx src/__tests__/searchSuggestions.test.ts src/features/search/useCommittedSearch.test.tsx src/pages/SearchResultsPage.test.tsx src/lib/searchRouting.test.ts src/lib/runwayDesignFocus.test.ts src/components/search/SearchProductRefine.test.tsx src/components/navigation/islandBottomNav.test.ts src/components/ui/__tests__/liquidGlassOptics.test.ts
 
       - name: Stable measurement selection slots
-        run: npx vitest run src/components/sizing/StableMeasurementOptions.test.tsx src/__tests__/CustomOrderConfigurationEditor.test.tsx src/pages/catalog/ProductDetailsPage.test.ts
+        run: npx vitest run src/components/sizing/StableMeasurementOptions.test.tsx src/components/sizing/MeasurementGuideWorkspace.test.tsx src/__tests__/CustomOrderConfigurationEditor.test.tsx src/pages/catalog/ProductDetailsPage.test.ts
 
       - name: Contextual placement privacy and access controls
         run: npx vitest run src/components/market/composed/SponsoredCategoryPlacement.test.tsx src/api/SponsoredPlacementApi.test.ts src/pages/admin/AdminSponsoredPlacementsPage.test.tsx
@@ -147,11 +153,19 @@ jobs:
       - name: Settings section headings and bare-container contract
         run: npm run test:settings-sections
 
+      - name: Responsive Settings workspace
+        run: npx vitest run src/components/settings/SettingsWorkspace.test.tsx
+
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
 
       - name: Studio Orders navigation and pagination
         run: npx vitest run src/components/studio/StudioOrdersHeader.test.tsx
+
+      - name: Store and owner Settings switches
+        run: npx vitest run src/__tests__/LaunchNotificationSettings.test.tsx src/components/store/WorkingHoursEditor.test.tsx
+      - name: Order receipt evidence and accessibility
+        run: npx vitest run src/components/orders/OrderCheckoutReceipt.test.tsx src/components/orders/OrderReceiptView.test.tsx
 
       - name: ARU custom icon architecture & unit tests
         run: |
@@ -188,3 +202,4 @@ jobs:
 
       - name: Standard order progress semantics
         run: npx vitest run src/components/orders/StandardOrderProgress.test.tsx
+

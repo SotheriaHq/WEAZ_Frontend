@@ -25,6 +25,7 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
   const embeddedSurface = useEmbeddedSurface();
   const isEmbeddedMobile = embeddedSurface === 'mobile-app';
   const viewportLocked = useShellViewportLocked();
+  const storeNavbarInFlow = location.pathname === '/studio/store';
   const isProductFormRoute =
     location.pathname.startsWith('/studio/store/products/new') ||
     /^\/studio\/store\/products\/[^/]+\/edit/.test(location.pathname);
@@ -80,7 +81,7 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
               }`
             : viewportLocked
               ? 'bg-[color:var(--surface-primary)] px-3 pt-[4.25rem] sm:pt-20 sm:px-4 lg:pl-[236px]'
-              : 'min-h-dvh bg-[color:var(--surface-primary)] px-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[4.25rem] sm:pt-20 sm:px-4 lg:pb-10 lg:pl-[236px]'
+              : `min-h-dvh bg-[color:var(--surface-primary)] px-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] sm:px-4 lg:pb-10 lg:pl-[236px] ${storeNavbarInFlow ? 'pt-1 lg:pt-20' : 'pt-[4.25rem] sm:pt-20'}`
         }
       >
         <div className="mx-auto max-w-6xl min-w-0">

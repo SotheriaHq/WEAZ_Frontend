@@ -20,7 +20,7 @@ import { useProfileRouteId } from '@/context/ProfileRouteContext';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ISLAND_BOTTOM_NAV_CLEARANCE_CLASS } from '@/components/navigation/IslandBottomNav';
-import { isBrandAccount } from '@/lib/brandAccess';
+import { isBrandAccount, canManageCatalog, getActiveBrandId } from '@/lib/brandAccess';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { patchUser } from '@/features/userSlice';
 import { EMAIL_VERIFICATION_SYNC_EVENT, refreshEmailVerification } from '@/utils/emailVerificationSync';
@@ -108,6 +108,9 @@ export const ProfileLayout: React.FC = () => {
   const isVisitorProfileIndex = isVisitorRoute && Boolean(
     matchPath('/profile/:id', location.pathname) || matchPath('/brand/:slug', location.pathname),
   );
+  const ownerBrandId = getActiveBrandId(user) ?? user?.storeId ?? user?.id;
+  const ownerCatalogHeader = Boolean(canManageCatalog(user) && (matchPath('/profile', location.pathname) ||
+    (isVisitorProfileIndex && (routeBrandId === ownerBrandId || routeBrandId === user?.id))));
   const [isResendingVerification, setIsResendingVerification] = useState(false);
   const [isCheckingVerification, setIsCheckingVerification] = useState(false);
   const visitorProfileQuery = usePublicUserProfileQuery(routeBrandId, {
@@ -443,7 +446,7 @@ export const ProfileLayout: React.FC = () => {
   return (
       <div className="min-h-screen bg-[color:var(--surface-primary)] text-gray-900 dark:text-white">
         {!isRouteSidebarHidden && (computedSidebarMode !== 'HIDDEN' || isSidebarOpen || isMobile) && <Sidebar />}
-        <Navbar />
+        <Navbar collapseNotificationsIntoProfile={ownerCatalogHeader} />
         <main
           className={PROFILE_MAIN_CLASS}
           style={{ marginLeft: mainMarginLeft }}

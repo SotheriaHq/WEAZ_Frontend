@@ -6,6 +6,7 @@ import BrandOutboundLinks, { getBrandOutboundLinks } from '@/components/profile/
 import MediaRenderer from '@/components/media/MediaRenderer';
 
 interface AboutTabProps {
+  compact?: boolean;
   brandData: {
     brandName: string;
     description: string;
@@ -29,12 +30,46 @@ interface AboutTabProps {
   };
 }
 
-const AboutTab: React.FC<AboutTabProps> = ({ brandData }) => {
+const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
   const location = [brandData.city, brandData.state, brandData.country]
     .filter(Boolean)
     .join(', ');
 
   const socialLinks = getBrandOutboundLinks(brandData.socialLinks);
+
+  if (compact) return (
+    <article data-mobile-about className="mx-auto w-full min-w-0 max-w-2xl divide-y divide-[color:var(--border-default)] rounded-xl border border-theme bg-[color:var(--surface-base)]">
+      <header className="space-y-0.5 p-3">
+        <h2 className="break-words text-base font-bold text-theme">{brandData.brandName}</h2>
+        <p className="break-words text-xs text-theme-secondary">{brandData.businessType || 'Fashion Brand'}</p>
+      </header>
+      <section className="space-y-2 p-3">
+        <h3 className="text-sm font-semibold text-theme">Our Story</h3>
+        <p className="break-words whitespace-pre-wrap text-sm leading-relaxed text-theme">{brandData.description || 'No story added yet'}</p>
+      </section>
+      <details className="p-3">
+        <summary className="cursor-pointer text-sm font-semibold text-theme">Brand details</summary>
+        <dl className="mt-3 grid gap-2 text-sm">
+          <div className="grid min-w-0 grid-cols-[minmax(80px,auto)_1fr] gap-2"><dt className="text-xs text-theme-secondary">Business type</dt><dd className="min-w-0 break-words text-right">{brandData.businessType || 'Fashion Brand'}</dd></div>
+          {brandData.established && <div className="grid min-w-0 grid-cols-[minmax(80px,auto)_1fr] gap-2"><dt className="text-xs text-theme-secondary">Established</dt><dd className="min-w-0 break-words text-right">{brandData.established}</dd></div>}
+          <div className="grid min-w-0 grid-cols-[minmax(80px,auto)_1fr] gap-2"><dt className="text-xs text-theme-secondary">Location</dt><dd className="min-w-0 break-words text-right">{location || 'Not specified'}</dd></div>
+        </dl>
+        <div className="mt-3 space-y-1">
+          <h4 className="text-xs font-semibold text-theme-secondary">Specialties</h4>
+          {brandData.tags.length > 0 ? <div className="flex min-w-0 flex-wrap gap-1">{brandData.tags.map(tag=><span key={tag} className="max-w-full break-all rounded-full bg-[color:var(--surface-muted)] px-2 py-1 text-xs font-medium text-theme">{tag}</span>)}</div> : <p className="text-xs text-theme-secondary">No tags yet</p>}
+        </div>
+      </details>
+      {socialLinks.length > 0 && <section className="space-y-2 p-3">
+        <h3 className="text-sm font-semibold text-theme">Connect with us</h3>
+        <BrandOutboundLinks links={socialLinks}/>
+      </section>}
+      {(brandData.contactInfo.email || brandData.contactInfo.phone) && <section className="space-y-2 p-3">
+        <h3 className="text-sm font-semibold text-theme">Contact</h3>
+        {brandData.contactInfo.email && <div className="min-w-0"><p className="text-xs text-theme-secondary">Email</p><a href={`mailto:${brandData.contactInfo.email}`} className="break-all text-sm text-theme">{brandData.contactInfo.email}</a></div>}
+        {brandData.contactInfo.phone && <div className="min-w-0"><p className="text-xs text-theme-secondary">Phone</p><a href={`tel:${brandData.contactInfo.phone}`} className="break-all text-sm text-theme">{brandData.contactInfo.phone}</a></div>}
+      </section>}
+    </article>
+  );
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
@@ -70,7 +105,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData }) => {
         </h2>
         <div className="prose prose-lg max-w-none dark:prose-invert">
           <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
-            {brandData.description}
+            {brandData.description || 'No story added yet'}
           </p>
         </div>
       </section>
