@@ -16,7 +16,7 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page) {
+async function installMocks(page:Page, longDescription = false) {
   await page.addInitScript(() => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
@@ -45,7 +45,8 @@ async function installMocks(page:Page) {
       const pinned=url.searchParams.get('feedMode')==='searchPinned';
       const tag=url.searchParams.get('tag');
       const items=pinned&&anchor ? raw.filter(item=>item.collectionId===anchor) : tag==='adire' ? raw.slice(0,1) : raw;
-      return ok({items,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
+      const visible=longDescription ? items.map(item => item.designId === 'col-1' ? {...item,collection:{...item.collection,description:'A detailed construction note. '.repeat(70)+'The final full sentence.'}} : item) : items;
+      return ok({items:visible,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
     }
     const detail=path.match(/\/(?:designs|collections)\/(col-\d+)$/);
     if(detail){
@@ -118,7 +119,7 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await stage.focus();
     await stage.press('ArrowDown');
     await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
-    const description=meta.getByText(/A longer detailed description/);
+    const description=meta.locator('p:visible').filter({hasText:/A longer detailed description/});
     await expect(description).toHaveCSS('overflow','visible');
     const discoveryImage=rail.locator('img').first();
     await expect(discoveryImage).toHaveCSS('object-fit','contain');
@@ -213,4 +214,23 @@ test('contains portrait, landscape and square, and keeps paging inside the comme
     await page.screenshot({path:info.outputPath(`media-shape-${i+1}.png`),animations:'disabled'});
     if(i<titles.length-1){await stage.focus();await stage.press('ArrowDown');}
   }
+});
+
+test('the rare long description opens in a layer without displacing comments or actions',async({page})=>{
+  await page.setViewportSize({width:1024,height:768});
+  await installMocks(page,true);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  await page.getByRole('button',{name:'Got it'}).click();
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await expect(meta.getByRole('button',{name:'Read full description'})).toBeVisible();
+  await expect(meta.getByRole('button',{name:'Store',exact:true})).toBeVisible();
+  await expect(meta.getByRole('button',{name:'Post comment'})).toBeVisible();
+  await meta.getByRole('button',{name:'Read full description'}).click();
+  const dialog=page.getByRole('dialog',{name:'Adire Coat'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/The final full sentence/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(meta.getByRole('button',{name:'Read full description'})).toBeFocused();
 });
