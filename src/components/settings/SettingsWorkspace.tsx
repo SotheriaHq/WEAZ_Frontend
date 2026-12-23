@@ -1,13 +1,15 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import './SettingsWorkspace.css';
+import { SettingsSectionHeading } from './SettingsSectionHeading';
 
 type SettingsWorkspaceProps = {
   children: React.ReactNode;
   navigation: (close?: () => void) => React.ReactNode;
   onBack: () => void;
+  className?: string;
 };
 
-export default function SettingsWorkspace({ children, navigation, onBack }: SettingsWorkspaceProps) {
+export default function SettingsWorkspace({ children, navigation, onBack, className = '' }: SettingsWorkspaceProps) {
   const [railOpen, setRailOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerRef = useRef<HTMLDialogElement>(null);
@@ -36,7 +38,7 @@ export default function SettingsWorkspace({ children, navigation, onBack }: Sett
   const closeDrawer = () => drawerRef.current?.close();
 
   return (
-    <div className="wiez-settings-screen min-w-0 bg-surface-primary text-theme">
+    <div className={`min-w-0 bg-surface-primary text-theme ${className}`}>
       <div className="mx-auto w-full max-w-[92rem] px-3 pb-20 pt-3 sm:px-6 lg:px-8">
         <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4">
@@ -69,7 +71,7 @@ export default function SettingsWorkspace({ children, navigation, onBack }: Sett
           if (launcherRef.current?.getClientRects().length) launcherRef.current.focus();
         }}>
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border/40 bg-surface-primary px-3 py-2">
-          <h2 id={headingId} className="text-base font-bold">Settings menu</h2>
+          <SettingsSectionHeading id={headingId} className="text-base font-bold">Settings menu</SettingsSectionHeading>
           <button type="button" className="settings-navigation-button" onClick={closeDrawer}>Close</button>
         </div>
         {drawerOpen ? navigation(closeDrawer) : null}
