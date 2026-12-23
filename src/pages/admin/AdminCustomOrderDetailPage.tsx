@@ -1,6 +1,7 @@
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { toast } from 'sonner';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import ImageWithFallback from '@/components/ImageWithFallback';
@@ -184,6 +185,7 @@ const renderFlag = (value: unknown) => (value === true ? 'Yes' : value === false
 
 const AdminCustomOrderDetailPage: React.FC = () => {
   const navigate = useNavigate();
+  const { hasPermission } = useAdminPermissions();
   const { orderId } = useParams<{ orderId: string }>();
   const backTarget = useReturnTo(BACK_TO_TABLE, 'Back to custom orders');
 
@@ -580,15 +582,15 @@ const AdminCustomOrderDetailPage: React.FC = () => {
 
           <CustomOrderSection
             title="Transaction"
-            description="The payment behind this order: what was charged, when it was posted, and whether it cleared."
+            description="This order’s recorded amount and payment status. The original payment may cover multiple orders."
             defaultOpen
             summary={
               <span className="inline-flex items-center gap-2">
                 <CustomOrderBadge value={payment?.status ?? selected.paymentStatus} type="payment" />
                 <span className="tabular-nums">
                   {formatCurrency(
-                    payment?.amount ?? selected.buyerPriceSummary?.grandTotal,
-                    payment?.currency || currency,
+                    selected.buyerPriceSummary?.grandTotal,
+                    currency,
                   )}
                 </span>
               </span>
@@ -598,12 +600,13 @@ const AdminCustomOrderDetailPage: React.FC = () => {
               <CustomOrderKeyValueList
                 items={[
                   {
-                    label: 'Amount charged',
-                    value: formatCurrency(
-                      payment?.amount ?? selected.buyerPriceSummary?.grandTotal,
-                      payment?.currency || currency,
-                    ),
+                    label: 'Order amount before payment processing fee',
+                    value: selected.buyerPriceSummary?.grandTotal != null
+                      ? formatCurrency(selected.buyerPriceSummary.grandTotal, currency)
+                      : NOT_RECORDED,
                   },
+                  { label: 'Payment processing fee', value: 'See original payment' },
+                  { label: 'Total charged', value: 'Not verified in this order' },
                   {
                     label: 'Status',
                     value: <CustomOrderBadge value={payment?.status ?? selected.paymentStatus} type="payment" />,
@@ -633,6 +636,14 @@ const AdminCustomOrderDetailPage: React.FC = () => {
                 ]}
               />
             </div>
+
+            {hasPermission('PAYOUTS_READ') && selected.paymentReference ? (
+              <p className="mt-3 text-sm">
+                <Link className="font-semibold text-primary underline" to={`/admin/finance/payments/${encodeURIComponent(selected.paymentReference)}`}>
+                  View original payment and verified fee breakdown
+                </Link>
+              </p>
+            ) : null}
 
             {payment?.failureMessage ? (
               <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-medium text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-200">
