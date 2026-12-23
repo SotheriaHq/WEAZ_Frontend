@@ -35,29 +35,46 @@ function SignedInPaymentHistory() {
     window.addEventListener('focus', focus);
     return () => { requestRef.current?.abort(); window.removeEventListener('focus', focus); };
   }, []);
-  return <main className="mx-auto max-w-2xl space-y-4 px-4 py-8">
-    <Link className="text-sm text-primary hover:underline" to="/profile?tab=orders">Back to my orders</Link>
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-2xl font-bold">Payment history</h1>
+  return <main className="mx-auto min-w-0 max-w-3xl space-y-3 px-3 py-4 sm:px-5 sm:py-6">
+    <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline" to="/profile?tab=orders"><span aria-hidden="true">👈</span> Back to my orders</Link>
+    <div className="flex items-center justify-between gap-2">
+      <h1 className="min-w-0 text-xl font-bold sm:text-2xl">Payment history</h1>
       <Button variant="secondary" disabled={loading} onClick={() => void read()}>Refresh</Button>
     </div>
-    <p className="text-sm text-on-surface-variant">Find every checkout payment, even before an order exists. Do not pay again while a payment is processing or under review.</p>
-    {loading && <p role="status">Checking payment history…</p>}
+    <p className="text-xs text-on-surface-variant sm:text-sm">Please don’t pay again while a payment is processing or under review.</p>
+    {loading && <p role="status" className="text-sm">Checking payment history…</p>}
     {error && <div role="alert" className="space-y-2"><p>Payment history could not be loaded.</p><Button variant="secondary" onClick={() => void read()}>Retry</Button></div>}
     {!loading && !error && !items.length && <p>No payment attempts yet.</p>}
-    <ul className="space-y-3">
-      {items.map(item => <li key={item.reference} className="rounded-2xl bg-surface-container-low p-4 space-y-2">
-        <div className="flex flex-wrap justify-between gap-2">
-          <p className="font-semibold">{PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable'}</p>
- 
-        </div>
-        <BuyerPaymentFigures item={item} />
-        <p className="text-xs break-all text-on-surface-variant">Reference: {item.reference}</p>
-        <p className="text-xs text-on-surface-variant">{new Date(item.createdAt).toLocaleString()}</p>
-        {item.state === 'REVIEW' && <p className="text-sm text-on-surface-variant">{PAYMENT_REVIEW_GUIDANCE}</p>}
-        {item.orderCount > 0 && <p className="text-xs">{item.orderCount} committed order(s)</p>}
-        <Link className="inline-block text-sm font-bold text-primary hover:underline" to={paymentHistoryReturnPath(item.reference, item.gateway)}>View payment status</Link>
-      </li>)}
+    <ul className="min-w-0 divide-y divide-gray-200/70 rounded-2xl bg-surface-container-low dark:divide-white/10">
+      {items.map(item => {
+        const recordedTotal = (item.state === 'ORDER_READY' || item.state === 'REFUNDED' || item.state === 'CAPTURED_AWAITING_ORDER')
+          && typeof item.totalCharged === 'number' && Number.isFinite(item.totalCharged);
+        const amount = new Intl.NumberFormat('en-NG', { style: 'currency', currency: item.currency }).format(recordedTotal ? item.totalCharged! : item.amount);
+        return <li key={item.reference} className="min-w-0 px-3 py-2.5 sm:px-4">
+          <div className="grid min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2 sm:items-center">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold [overflow-wrap:anywhere]">{PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable'}</p>
+              <time className="text-xs text-on-surface-variant" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
+            </div>
+            <div className="min-w-0 text-right">
+              <p className="text-sm font-bold tabular-nums text-primary [overflow-wrap:anywhere]">{amount}</p>
+              <p className="text-xs text-on-surface-variant">{recordedTotal ? item.state === 'REFUNDED' ? 'Originally charged' : 'Total charged' : 'Requested'}</p>
+            </div>
+          </div>
+          {item.state === 'REVIEW' && <p className="pb-1 text-xs text-on-surface-variant">{PAYMENT_REVIEW_GUIDANCE}</p>}
+          <div className="relative min-w-0">
+          <details className="min-w-0">
+            <summary className="min-h-11 cursor-pointer py-3 pr-32 text-xs font-semibold text-primary">Payment breakdown</summary>
+            <div className="min-w-0 space-y-2 pb-2">
+              <BuyerPaymentFigures item={item} />
+              <p className="text-xs text-on-surface-variant [overflow-wrap:anywhere]">Reference: {item.reference}</p>
+              {item.orderCount > 0 && <p className="text-xs"><strong className="font-bold text-primary">{item.orderCount}</strong> {item.orderCount === 1 ? 'order' : 'orders'}</p>}
+            </div>
+          </details>
+          <Link className="absolute right-0 top-0 inline-flex min-h-11 items-center text-xs font-bold text-primary hover:underline" to={paymentHistoryReturnPath(item.reference, item.gateway)}>View payment status</Link>
+          </div>
+        </li>;
+      })}
     </ul>
     {cursor && <Button variant="secondary" disabled={loading} onClick={() => void read(cursor)}>Load more</Button>}
   </main>;

@@ -50,12 +50,16 @@ interface ProfileHeaderProps {
   onEditProfile?: () => void;
   onShareProfile?: () => void;
   onShowQrCode?: () => void;
-  isStoreOpen?: boolean;
   storeStatus?: StoreStatusInput;
+  isStoreOpen?: boolean;
+  showStoreStatus?: boolean;
 }
 
 const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
   profile,
+  storeStatus,
+  isStoreOpen,
+  showStoreStatus = false,
   onEditAvatar,
   onEditBanner,
   onViewAvatar,
@@ -71,8 +75,6 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
   onEditProfile,
   onShareProfile,
   onShowQrCode,
-  isStoreOpen,
-  storeStatus,
 }) => {
   const hasBannerImage = showBanner && Boolean(profile.bannerImage || profile.bannerImageFileId);
   const profileName = `${profile.firstName} ${profile.lastName}`.trim();
@@ -255,13 +257,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                   size={23}
                 />
               ) : null}
-              <StoreStatusBadge
-                storeStatus={profile.storeStatus ?? storeStatus}
-                isStoreOpen={isStoreOpen}
-                active={profile.isVerifiedBrand === true}
-                neutralWhenInactive
-                size={23}
-              />
+              {showStoreStatus && <StoreStatusBadge storeStatus={profile.storeStatus ?? storeStatus} isStoreOpen={isStoreOpen} active={profile.isVerifiedBrand === true} neutralWhenInactive size={23} />}
               </span>
             </h1>
             {/* LOCATION + @username + tags — public identity (visitors + owners). */}

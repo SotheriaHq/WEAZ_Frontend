@@ -1,4 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import MyOrders from '@/pages/orders/MyOrders';
@@ -18,6 +20,9 @@ vi.mock('react-router-dom', async () => {
 vi.mock('@/api/StoreApi', () => ({
   getMyOrders: (...args: unknown[]) => getMyOrders(...args),
 }));
+
+vi.mock('@/api/CustomOrderApi', () => ({ customOrdersBuyerApi: { list: async () => ({ items: [] }) } }));
+vi.mock('@/api/MessagingApi', () => ({ messagingApi: { getBulkOrderSummaries: async () => ({ items: [] }) } }));
 
 vi.mock('@/components/reviews/ReviewComposerModal', () => ({
   default: () => null,
@@ -71,16 +76,35 @@ describe('MyOrders review CTA gating', () => {
     });
 
     render(
-      <MemoryRouter>
-        <MyOrders />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><MyOrders /></MemoryRouter>
+      </QueryClientProvider>,
     );
 
     await waitFor(() => {
       expect(getMyOrders).toHaveBeenCalled();
     });
 
+    expect(await screen.findByText('Total orders')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Orders' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveTextContent('👈');
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Standard Orders' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'All Orders' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Total orders').parentElement?.parentElement).toHaveClass('grid-cols-2');
     expect(screen.queryByRole('button', { name: '⭐ Write review' })).not.toBeInTheDocument();
-    expect(screen.getByText('Reviews are temporarily unavailable.')).toBeInTheDocument();
+    expect(screen.queryByText('Reviews waiting for you')).not.toBeInTheDocument();
+  });
+  it('shows a retry instead of an empty state on load failure, then renders a true empty result', async () => {
+    getMyOrders.mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce({ items: [], totalPages: 1 });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><MyOrders /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Could not load your orders.')).toBeInTheDocument();
+    expect(screen.queryByText('No orders yet')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No orders yet')).toBeInTheDocument();
   });
 });

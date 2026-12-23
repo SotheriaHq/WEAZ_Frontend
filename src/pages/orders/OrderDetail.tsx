@@ -1,7 +1,8 @@
+import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
-import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
+import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { confirmMyOrderDelivery, getMyOrder, resolveOrderAccess, type Order } from '@/api/StoreApi';
 import { toast } from 'sonner';
@@ -104,15 +105,6 @@ const getStatusDescription = (order: Order) => {
   }
 };
 
-type TimelineStep = {
-  key: string;
-  label: string;
-  detail: string;
-  complete: boolean;
-  current?: boolean;
-  time?: string | null;
-};
-
 const OrderDetail: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const location = useLocation();
@@ -167,72 +159,6 @@ const OrderDetail: React.FC = () => {
     !order.buyerConfirmedDeliveryAt;
 
   const firstItem = order?.items?.[0] ?? null;
-  const financeBreakdown = order?.financeBreakdown ?? null;
-  const buyerReceipt = order?.buyerReceipt ?? null;
-  const receiptSubtotal =
-    financeBreakdown?.itemSubtotal ??
-    (order?.items ?? []).reduce(
-      (sum, item) => sum + Number(item.price ?? item.unitPrice ?? 0) * item.quantity,
-      0,
-    );
-  const receiptShipping = financeBreakdown?.shippingAmount ?? Number(order?.shippingCost || 0);
-  const receiptDiscount = financeBreakdown?.discountAmount ?? Number(order?.discountAmount || 0);
-  const receiptTotal = financeBreakdown?.grossAmount ?? Number(order?.totalAmount || 0);
-
-  const timelineSteps = useMemo<TimelineStep[]>(() => {
-    if (!order) return [];
-
-    const isProcessingOrLater = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'RETURNED'].includes(order.status);
-    const isShippedOrLater = ['SHIPPED', 'DELIVERED', 'RETURNED'].includes(order.status);
-    const isDeliveredOrLater = ['DELIVERED', 'RETURNED'].includes(order.status);
-
-    return [
-      {
-        key: 'placed',
-        label: 'Order placed',
-        detail: 'Your purchase was created successfully.',
-        complete: true,
-        time: order.createdAt,
-      },
-      {
-        key: 'paid',
-        label: order.paymentStatus === 'PAID' ? 'Payment confirmed' : 'Payment pending',
-        detail:
-          order.paymentStatus === 'PAID'
-            ? 'Payment has been confirmed for this order.'
-            : 'Payment still needs to be completed before fulfillment continues.',
-        complete: order.paymentStatus === 'PAID',
-        current: order.paymentStatus !== 'PAID',
-        time: order.paidAt,
-      },
-      {
-        key: 'processing',
-        label: 'Brand preparing order',
-        detail: 'The brand is getting your order ready before dispatch.',
-        complete: isProcessingOrLater,
-        current: order.status === 'PROCESSING',
-        time: order.status === 'PROCESSING' ? order.updatedAt : null,
-      },
-      {
-        key: 'shipped',
-        label: 'Order shipped',
-        detail: 'Your package has been dispatched and is in transit.',
-        complete: isShippedOrLater,
-        current: order.status === 'SHIPPED' && !order.buyerConfirmedDeliveryAt,
-        time: order.status === 'SHIPPED' ? order.updatedAt : null,
-      },
-      {
-        key: 'confirmed',
-        label: 'Delivered & Confirmed',
-        detail: order.buyerConfirmedDeliveryAt
-          ? 'You confirmed receipt of this order.'
-          : 'Confirm delivery once you receive your package to complete the order.',
-        complete: Boolean(order.buyerConfirmedDeliveryAt) || isDeliveredOrLater,
-        current: order.status === 'SHIPPED' && !order.buyerConfirmedDeliveryAt,
-        time: order.buyerConfirmedDeliveryAt || order.deliveredAt,
-      },
-    ];
-  }, [order]);
 
   const handleConfirmDelivery = async () => {
     if (!orderId || !canConfirmDelivery || confirmingDelivery) return;
@@ -392,64 +318,23 @@ const OrderDetail: React.FC = () => {
             ) : null}
       </OrderHeroLayout>
 
-      <section className="relative rounded-[2rem] border border-white/40 bg-white/60 p-5 lg:p-6 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-black/20">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Order progress</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Every fulfillment stage appears here so you know exactly what is happening.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {timelineSteps.map((step) => {
-            const stateTone = step.complete
-              ? 'border-emerald-200/50 bg-gradient-to-br from-emerald-50 to-emerald-100/30 shadow-sm dark:border-emerald-500/20 dark:from-emerald-500/10 dark:to-transparent'
-              : step.current
-                ? 'scale-[1.02] border-indigo-300/60 bg-gradient-to-br from-indigo-50 to-purple-50/50 shadow-md ring-1 ring-inset ring-indigo-500/10 dark:border-indigo-500/30 dark:from-indigo-500/10 dark:to-purple-500/5 dark:ring-indigo-400/20'
-                : 'border-black/5 bg-white/40 opacity-70 dark:border-white/10 dark:bg-white/[0.03]';
-
-            const marker = step.complete ? '✅' : step.current ? '🟣' : '⚪';
-
-            return (
-              <div key={step.key} className={`rounded-2xl border p-4 ${stateTone}`}>
-                <div className="flex items-start gap-3">
-                  <div className="text-lg" aria-hidden="true">{marker}</div>
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{step.label}</p>
-                    <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">{step.detail}</p>
-                    {step.time ? (
-                      <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                        {formatDateTime(step.time)}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <StandardOrderProgress order={order} />
 
       <section className="relative rounded-[2rem] border border-white/40 bg-white/60 p-5 lg:p-6 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-black/20">
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Order items</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Product preview, quantity, and amount for each item in this order.
-            </p>
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2">
           {order.items.map((item) => (
             <div
               key={`${item.productId}-${item.name}`}
-              className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200/70 px-4 py-4 text-sm dark:border-gray-800/80"
+              className="flex items-center justify-between gap-2 rounded-xl border border-gray-200/70 px-2 py-2 sm:px-3 text-sm dark:border-gray-800/80"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-gray-100 dark:bg-white/10">
+                <div className="h-11 w-11 shrink-0 sm:h-12 sm:w-12 overflow-hidden rounded-2xl bg-gray-100 dark:bg-white/10">
                   {item.thumbnail ? (
                     <ImageWithFallback
                       src={item.thumbnail}
@@ -466,16 +351,16 @@ const OrderDetail: React.FC = () => {
                   )}
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <p className="font-semibold text-gray-900 dark:text-white">{item.name}</p>
+                  <p className="font-semibold [overflow-wrap:anywhere] text-gray-900 dark:text-white">{item.name}</p>
                   <div className="flex flex-wrap gap-2 text-gray-500">
                     {item.selectedSize ? <span>Size: {item.selectedSize}</span> : null}
                     {item.selectedColor ? <span>Color: {item.selectedColor}</span> : null}
                   </div>
                 </div>
               </div>
-              <div className="text-right">
+              <div className="max-w-[42%] shrink-0 break-words text-right">
                 <p className="text-gray-500">Qty {item.quantity}</p>
-                <p className="font-semibold text-gray-900 dark:text-white">
+                <p className="font-bold text-[color:var(--wiez-action-brand)]">
                   {formatCurrency(
                     Number(item.price ?? item.unitPrice ?? 0) * item.quantity,
                     order.currency || 'NGN',
@@ -488,7 +373,7 @@ const OrderDetail: React.FC = () => {
 
         <div className="mt-4 space-y-4 border-t border-gray-200 pt-4 dark:border-gray-800">
           {/* Brand receipt header */}
-          <div className="flex items-center gap-4 rounded-2xl border border-gray-200/70 bg-white px-4 py-4 dark:border-white/10 dark:bg-black/10">
+          <div className="flex items-center gap-4 rounded-2xl border border-gray-200/70 bg-white px-3 py-2 dark:border-white/10 dark:bg-black/10">
             <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-gray-100 dark:bg-white/10">
               {order.brand?.logo ? (
                 <ImageWithFallback
@@ -526,80 +411,13 @@ const OrderDetail: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-gray-200/70 bg-gray-50/80 px-4 py-4 dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">Receipt summary</p>
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Your purchase breakdown for this order.
-                </p>
-              </div>
-              <div className="text-right text-xs text-gray-500 dark:text-gray-400">
-                <div>{order.paymentStatus}</div>
-                {financeBreakdown?.paidAt ? <div>{formatDateTime(financeBreakdown.paidAt)}</div> : null}
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2 text-sm">
-              <ReceiptRow
-                label="Items subtotal"
-                value={formatCurrency(receiptSubtotal, order.currency || 'NGN')}
-              />
-              <ReceiptRow
-                label="Shipping"
-                value={formatCurrency(receiptShipping, order.currency || 'NGN')}
-              />
-              <ReceiptRow
-                label="Discount"
-                value={
-                  receiptDiscount > 0
-                    ? `- ${formatCurrency(receiptDiscount, order.currency || 'NGN')}`
-                    : formatCurrency(receiptDiscount, order.currency || 'NGN')
-                }
-              />
-              <ReceiptRow
-                label="Grand total"
-                value={formatCurrency(receiptTotal, order.currency || 'NGN')}
-                strong
-              />
-              <ReceiptRow
-                label="Payment reference"
-                value={financeBreakdown?.paymentReference || order.paymentReference || 'Not recorded'}
-              />
-            </div>
-          </div>
-
-          {buyerReceipt ? (
-            <div className="rounded-2xl border border-gray-200/70 bg-white px-4 py-4 text-sm dark:border-white/10 dark:bg-black/10">
-              <p className="font-semibold text-gray-900 dark:text-white">Receipt document</p>
-              <div className="mt-3 space-y-2">
-                <ReceiptRow label="Receipt number" value={buyerReceipt.documentNumber} />
-                <ReceiptRow
-                  label="Issued"
-                  value={formatDateTime(buyerReceipt.issuedAt) || 'Recorded'}
-                />
-                <ReceiptRow
-                  label="Recorded receipt settlement amount"
-                  value={
-                    buyerReceipt.settlementAmount != null
-                      ? formatCurrency(
-                          buyerReceipt.settlementAmount,
-                          buyerReceipt.settlementCurrency || buyerReceipt.currency,
-                        )
-                      : 'Recorded'
-                  }
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {order.paymentStatus === 'PAID' && (financeBreakdown?.paymentReference || order.paymentReference) && <OrderCheckoutReceipt reference={financeBreakdown?.paymentReference || order.paymentReference} />}
+          <StandardOrderReceipt order={order} />
 
           {/* Settlement release timeline hidden from buyer — brand-only financial data */}
         </div>
 
         {order.orderItems?.length ? (
-          <div className="mt-6 space-y-3 border-t border-gray-200 pt-4 dark:border-gray-800">
+          <div className="mt-6 space-y-2 border-t border-gray-200 pt-4 dark:border-gray-800">
             <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">Review status</div>
             {!reviewFlagsLoading && !flags.writeEnabled ? (
               <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
@@ -684,17 +502,7 @@ const OrderDetail: React.FC = () => {
   );
 };
 
-const ReceiptRow: React.FC<{ label: string; value: string; strong?: boolean }> = ({
-  label,
-  value,
-  strong = false,
-}) => (
-  <div className="flex items-center justify-between gap-4 border-b border-dashed border-gray-200/80 pb-2 last:border-b-0 last:pb-0 dark:border-white/10">
-    <span className="text-gray-500 dark:text-gray-400">{label}</span>
-    <span className={`text-right ${strong ? 'font-bold text-gray-900 dark:text-white' : 'font-medium text-gray-900 dark:text-white'}`}>
-      {value}
-    </span>
-  </div>
-);
+
 
 export default OrderDetail;
+

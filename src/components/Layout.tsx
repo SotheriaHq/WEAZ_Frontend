@@ -14,6 +14,7 @@ import { isRunwayStagePath } from '@/components/navigation/navbarChrome';
 
 interface LayoutProps {
   children?: React.ReactNode;
+  secondaryPageTitle?: string;
 }
 
 const computeSidebarMode = (pathname: string, isMobile: boolean) => {
@@ -26,7 +27,7 @@ const computeSidebarMode = (pathname: string, isMobile: boolean) => {
   return 'RAIL' as const;
 };
 
-export const Layout: React.FC<LayoutProps> = ({ children }) => {
+export const Layout: React.FC<LayoutProps> = ({ children, secondaryPageTitle }) => {
   const dispatch = useDispatch<AppDispatch>();
   const location = useLocation();
   const embeddedSurface = useEmbeddedSurface();
@@ -66,7 +67,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         
       {/* Navbar */}
       {!isEmbeddedMobile && !hidesNavbarForRunwayStage ? (
-        <Navbar immersive={isImmersiveNav} />
+        <Navbar immersive={isImmersiveNav} secondaryPageTitle={secondaryPageTitle} />
       ) : null}
 
       {/* Sidebar */}

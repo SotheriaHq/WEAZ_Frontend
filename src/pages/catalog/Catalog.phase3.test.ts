@@ -28,3 +28,35 @@ describe('Phase 3 catalog stability contracts', () => {
     expect(entitySource).not.toMatch(/collection=\{\{\s*\.\.\.collection/);
   });
 });
+
+describe('mobile public brand visitor', () => {
+  it('keeps verification separate from accessible Store availability', () => {
+    const catalog = readSource('src/pages/catalog/Catalog.tsx');
+    const header = readSource('src/components/catalog/ProfileHeader.tsx');
+    expect(header).toContain('<VerifiedBrandBadge');
+    expect(header).toContain('showStoreStatus = false');
+    expect(catalog).toContain('STORE_STATUS_DESCRIPTORS[visitorStoreAvailability].label');
+    expect(catalog).toContain('compactVisitor={isMobile && !isOwner}');
+  });
+
+  it('uses existing store categories in a compact filter and keeps duplicate search out', () => {
+    const shop = readSource('src/components/catalog/CatalogShopTab.tsx');
+    const start = shop.indexOf('{compactVisitor ? (');
+    const compact = shop.slice(start, shop.indexOf('<SearchField', start));
+    const panel = compact.slice(0, compact.indexOf(') : ('));
+    expect(panel).toContain('<details');
+    expect(panel).toContain('displayCategories.map');
+    expect(panel).toContain('setSelectedCategory(category)');
+    expect(panel).toContain('setSortBy(event.currentTarget.value)');
+    expect(panel).not.toContain('overflow-x-auto');
+    expect(panel).not.toContain('Open search');
+  });
+
+  it('routes only public mobile visitor designs to the reusable canonical entry with brand return', () => {
+    const catalog = readSource('src/pages/catalog/Catalog.tsx');
+    expect(catalog).toContain("isMobile && isVisitorView && visibilityFilter === 'Public'");
+    expect(catalog).toContain('navigate(buildDesignRoute({ legacyCollectionId: id }), {');
+    expect(catalog).toContain('state: { returnTo: location.pathname + location.search + location.hash }');
+    expect(catalog).toContain('setSelectedCollectionId(id)');
+  });
+});

@@ -198,6 +198,7 @@ export const deleteNotification = createAsyncThunk(
   'notifications/delete',
   async (id: string) => {
     const res = await NotificationsApi.delete(id);
+    if (!res.success) throw new Error('Notification deletion was not confirmed');
     return { id: res.id, success: res.success };
   },
 );
@@ -420,16 +421,20 @@ export const notificationsSlice = createSlice({
       })
       .addCase(markNotificationRead.fulfilled, (state, action) => {
         state.loadingMark = false;
+        if (!action.payload.success) return;
+        const changed = state.items.find((n) => n.id === action.payload.id);
         state.items = state.items.map((n) => (n.id === action.payload.id ? { ...n, isRead: true } : n));
-        state.unreadCount = state.items.filter((n) => !n.isRead).length;
+        if (changed && !changed.isRead) state.unreadCount = Math.max(0, state.unreadCount - 1);
       })
-      .addCase(markAllNotificationsRead.fulfilled, (state) => {
+      .addCase(markAllNotificationsRead.fulfilled, (state, action) => {
+        if (!action.payload.success) return;
         state.items = state.items.map((n) => ({ ...n, isRead: true }));
         state.unreadCount = 0;
       })
       .addCase(deleteNotification.fulfilled, (state, action) => {
+        const deleted = state.items.find((n) => n.id === action.payload.id);
         state.items = state.items.filter((n) => n.id !== action.payload.id);
-        state.unreadCount = state.items.filter((n) => !n.isRead).length;
+        if (deleted && !deleted.isRead) state.unreadCount = Math.max(0, state.unreadCount - 1);
       });
   },
 });

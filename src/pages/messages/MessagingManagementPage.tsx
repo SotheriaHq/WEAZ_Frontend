@@ -1,6 +1,6 @@
 import { getApiSessionScope } from '@/api/httpClient';
 import { uploadPendingAttachment, previewAttachments, releaseAttachmentPreviews, type PendingAttachment } from '@/components/messaging/pendingAttachments';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
@@ -27,6 +27,7 @@ import UniversalSelect from '@/components/forms/UniversalSelect';
 import MessageBubble, { formatDate } from '@/components/messaging/MessageBubble';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { menuIconDef } from '@/components/icons/definitions/menu';
+import { readThreadViewport, useThreadScroll } from '@/components/messaging/useThreadScroll';
 import ComposeArea, { type ReplyTo } from '@/components/messaging/ComposeArea';
 import ChatContactSidebar from '@/components/messaging/ChatContactSidebar';
 import { ConversationReceiptTick } from '@/components/messaging/ReceiptTicks';
@@ -150,6 +151,8 @@ const mapInboxItem = (item: InboxItem): ConversationItem => ({
   mutedUntil: item.mutedUntil ?? null,
   archivedAt: item.archivedAt ?? null,
 });
+
+const EMPTY_THREAD_MESSAGES: ThreadMessage[] = [];
 
 const synthesizeConversationFromRoute = (route: ResolvedThreadRoute): ConversationItem => ({
   id: route.threadId,
@@ -483,7 +486,8 @@ const MessagingManagementPage: React.FC = () => {
     toast.error((inboxError as any)?.response?.data?.message || 'Unable to load conversations');
   }, [inboxError]);
 
-  const [messages, setMessages] = useState<ThreadMessage[]>([]);
+  const [threadMessages, setThreadMessages] = useState<{ id: string; items: ThreadMessage[] } | null>(null);
+  const messages = threadMessages?.id === activeId ? threadMessages.items : EMPTY_THREAD_MESSAGES;
   const [messagesLoading, setMessagesLoading] = useState(false);
   const failedDraftsRef = useRef<Map<string, OutgoingDraft>>(new Map());
   const pendingPreviews = useRef(new Map<string, PendingAttachment[]>());
@@ -530,8 +534,6 @@ const MessagingManagementPage: React.FC = () => {
     };
   }, [surface]);
 
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const messageNodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const activeConversation = useMemo(
     () =>
@@ -706,11 +708,9 @@ const MessagingManagementPage: React.FC = () => {
     return rows;
   }, [conversations, filter, query]);
 
-  const scrollToBottom = useCallback(() => {
-    requestAnimationFrame(() => {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    });
-  }, []);
+  const messageIds = useMemo(() => messages.map((message) => message.id), [messages]);
+  const { ref: messagesScrollRef, contentRef: messagesContentRef, onScroll: onMessagesScroll, prepareUpdate: prepareMessageUpdate } =
+    useThreadScroll(activeConversation?.id ?? null, messageIds, highlightedMessageId, MESSAGE_JUMP_HIGHLIGHT_MS);
 
   const refreshInbox = useCallback(async () => {
     try {
@@ -811,11 +811,14 @@ const MessagingManagementPage: React.FC = () => {
   const updateConversationMessages = useCallback((id: string, update: (items: ThreadMessage[]) => ThreadMessage[]) => {
     const next = update(messagesCacheRef.current.get(id) ?? []);
     messagesCacheRef.current.set(id, next);
-    if (activeConversationRef.current?.id === id) setMessages(next);
-  }, []);
+    if (activeConversationRef.current?.id === id) {
+      prepareMessageUpdate();
+      setThreadMessages({ id, items: next });
+    }
+  }, [prepareMessageUpdate]);
   useEffect(() => {
     messagesCacheRef.current.clear();
-    setMessages([]);
+    setThreadMessages(null);
   }, [actorId]);
 
 
@@ -829,7 +832,7 @@ const MessagingManagementPage: React.FC = () => {
       !useThreadTransport;
 
     if (requiresBrandScope && !brandId) {
-      setMessages([]);
+      setThreadMessages(null);
       return;
     }
 
@@ -958,7 +961,6 @@ const MessagingManagementPage: React.FC = () => {
       }
     } finally {
       setMessagesLoading(false);
-      scrollToBottom();
     }
   }, [
     activeConversation,
@@ -966,19 +968,18 @@ const MessagingManagementPage: React.FC = () => {
     fetchMessages,
     fetchCustomOrderDetail,
     fetchThreadOrders,
-    scrollToBottom,
     surface,
     useThreadTransport,
   ]);
 
   useEffect(() => {
-    if (!activeConversation) { setMessages([]); return; }
+    if (!activeConversation) { setThreadMessages(null); return; }
     setActiveAction(null);
     setOrderFilter('all');
     setSelectedOrderKey('');
     setReplyToMessage(null);
 
-    setMessages(messagesCacheRef.current.get(activeConversation.id) ?? []);
+    setThreadMessages({ id: activeConversation.id, items: messagesCacheRef.current.get(activeConversation.id) ?? EMPTY_THREAD_MESSAGES });
     void refresh();
   }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -993,40 +994,43 @@ const MessagingManagementPage: React.FC = () => {
   const [designContextItem, setDesignContextItem] = useState<MarketItem | null>(null);
   const [designContextLoading, setDesignContextLoading] = useState(false);
 
-  const shellRef = useRef<HTMLDivElement | null>(null);
-  const [shellHeight, setShellHeight] = useState<number | null>(null);
+  const shellOriginRef = useRef<HTMLDivElement | null>(null);
+  const [shellFrame, setShellFrame] = useState<{ top: number | null; height: number } | null>(null);
 
   useLockShellViewport(true);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const measure = () => {
-      const node = shellRef.current;
-      if (!node) return;
-      const top = node.getBoundingClientRect().top;
-
-      const islandVisible =
-        !activeId && window.innerWidth < ISLAND_BOTTOM_NAV_BREAKPOINT_PX;
-      const bottomInset = islandVisible ? ISLAND_BOTTOM_NAV_RESERVED_PX : 12;
-      const next = Math.max(320, window.innerHeight - top - bottomInset);
-      setShellHeight((current) => (current === next ? current : next));
+      const origin = shellOriginRef.current;
+      if (!origin) return;
+      const top = origin.getBoundingClientRect().top;
+      const mobile = window.innerWidth < ISLAND_BOTTOM_NAV_BREAKPOINT_PX;
+      const fixedThread = Boolean(activeId) && mobile && location.pathname === '/messages';
+      const frame = fixedThread
+        ? readThreadViewport(window, top + window.scrollY)
+        : {
+          top: null,
+          height: Math.max(320, window.innerHeight - top - (!activeId && mobile ? ISLAND_BOTTOM_NAV_RESERVED_PX : 12)),
+        };
+      setShellFrame((current) => current?.height === frame.height && current?.top === frame.top ? current : frame);
     };
 
     measure();
+    const visual = window.visualViewport;
     window.addEventListener('resize', measure);
     window.addEventListener('orientationchange', measure);
-    const observer =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    if (observer && shellRef.current?.parentElement) {
-      observer.observe(shellRef.current.parentElement);
-    }
+    visual?.addEventListener('resize', measure);
+    visual?.addEventListener('scroll', measure);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (shellOriginRef.current) observer?.observe(shellOriginRef.current);
     return () => {
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
+      visual?.removeEventListener('resize', measure);
+      visual?.removeEventListener('scroll', measure);
       observer?.disconnect();
     };
-    // Opening or leaving a thread changes whether the island is on screen, and
-    // therefore how much room to leave for it.
-  }, [activeId]);
+  }, [activeId, location.pathname]);
 
   const refreshRef = useRef(refresh);
   const refreshInboxRef = useRef(refreshInbox);
@@ -1090,8 +1094,9 @@ const MessagingManagementPage: React.FC = () => {
     const pendingRead = pendingReadRef.current;
     if (deliveredIds.size === 0 && !pendingRead) return;
 
-    setMessages((items) => {
-      if (items.length === 0) return items;
+    setThreadMessages((currentMessages) => {
+      if (currentMessages?.id !== current.id || currentMessages.items.length === 0) return currentMessages;
+      const items = currentMessages.items;
 
       const readLimit =
         pendingRead && pendingRead.conversationId === current.id
@@ -1121,9 +1126,9 @@ const MessagingManagementPage: React.FC = () => {
         return message;
       });
 
-      if (!changed) return items;
+      if (!changed) return currentMessages;
       messagesCacheRef.current.set(current.id, next);
-      return next;
+      return { id: current.id, items: next };
     });
   }, [isOwnMessage]);
 
@@ -1200,25 +1205,6 @@ const MessagingManagementPage: React.FC = () => {
     // Same as above: one subscription, latest values read through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onNotification]);
-
-  useEffect(() => {
-    if (!highlightedMessageId) return;
-    const node = messageNodeRefs.current[highlightedMessageId];
-    if (!node) return;
-    node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-    node.classList.add('wiez-message-jump');
-    const t = window.setTimeout(
-      () => node.classList.remove('wiez-message-jump'),
-      MESSAGE_JUMP_HIGHLIGHT_MS,
-    );
-    return () => {
-      window.clearTimeout(t);
-      node.classList.remove('wiez-message-jump');
-    };
-  }, [highlightedMessageId, messages]);
-
-  useEffect(() => { if (messages.length > 0) scrollToBottom(); }, [messages.length, scrollToBottom]);
 
   const latestOpenExtensionRequest = useMemo(() => {
     if (!activeConversation) return null;
@@ -1362,6 +1348,7 @@ const MessagingManagementPage: React.FC = () => {
       ...(activeOrderContext ?? {}),
     };
 
+    prepareMessageUpdate(true);
     pendingPreviews.current.set(payload.clientMessageId, attachments);
     if (activeOrderContext && referenceArrivalKey) setSpentReferenceKey(referenceArrivalKey);
 
@@ -1392,7 +1379,7 @@ const MessagingManagementPage: React.FC = () => {
 
     setReplyToMessage(null);
     await dispatchSend({ conversation, payload, attachments, sessionScope: getApiSessionScope() });
-  }, [actorId, activeConversation, activeOrderContext, dispatchSend, referenceArrivalKey, replyToMessage, surface, updateConversationMessages]);
+  }, [actorId, activeConversation, activeOrderContext, dispatchSend, prepareMessageUpdate, referenceArrivalKey, replyToMessage, surface, updateConversationMessages]);
 
   const handleRetryMessage = useCallback((messageId: string) => {
     const draft = failedDraftsRef.current.get(messageId);
@@ -1546,14 +1533,15 @@ const MessagingManagementPage: React.FC = () => {
 
   return (
     <>
+    <div ref={shellOriginRef} aria-hidden="true" />
     <div
-      ref={shellRef}
       style={{
-        height: shellHeight
-          ? `${shellHeight}px`
-          : 'calc(var(--messages-viewport, 100vh) - 4rem)',
+        height: shellFrame ? `${shellFrame.height}px` : 'calc(100dvh - 4rem)',
+        top: shellFrame?.top ?? undefined,
       }}
-      className="flex overflow-hidden rounded-2xl border border-gray-200/60 dark:border-transparent bg-white/50 dark:bg-black/20 backdrop-blur-sm shadow-sm">
+      className={`flex overflow-hidden bg-white/50 dark:bg-black/20 backdrop-blur-sm shadow-sm ${
+        shellFrame?.top != null ? 'fixed inset-x-0' : 'rounded-2xl border border-gray-200/60 dark:border-transparent'
+      }`}>
 
       {/* ============================================================ */}
       {/*  LEFT PANEL — Conversation List                               */}
@@ -1910,7 +1898,8 @@ const MessagingManagementPage: React.FC = () => {
             </div>
 
             {/* Messages area */}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
+            <div ref={messagesScrollRef} onScroll={onMessagesScroll} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
+              <div ref={messagesContentRef} className="min-h-full">
               {messagesLoading && messages.length === 0 ? (
                 <div className="space-y-3 py-3">
                   {Array.from({ length: 5 }).map((_, index) => (
@@ -1938,7 +1927,7 @@ const MessagingManagementPage: React.FC = () => {
                       <div className="flex-1 h-px bg-gray-200/60 dark:bg-white/[0.08]" />
                     </div>
                     {group.msgs.map((msg) => (
-                      <div key={msg.id} ref={(node) => { messageNodeRefs.current[msg.id] = node; }}>
+                      <div key={msg.id} data-chat-message-id={msg.id}>
                         <MessageBubble
                           message={msg}
                           isOwn={isOwnMessage(msg)}
@@ -1957,7 +1946,7 @@ const MessagingManagementPage: React.FC = () => {
                   </div>
                 ))
               )}
-              <div ref={bottomRef} />
+              </div>
             </div>
 
             {/* Extension response panel (buyer side, when pending request) */}
