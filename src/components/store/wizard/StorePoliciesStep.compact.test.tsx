@@ -4,13 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StoreWizardData } from '@/types/storeWizard';
 import StorePoliciesStep from './StorePoliciesStep';
 
-const fixture = {
+const fixture: StoreWizardData = {
+  name:'Fixture',slug:'fixture',categories:[],tagline:'',description:'',instagram:'',tiktok:'',twitter:'',website:'',tags:[],domainVerificationStatus:'optional',freeShippingThreshold:null,
+  products:[],collections:[],looks:[],catalogActiveTab:'collections',mediaItems:[],termsAccepted:false,
   shippingRegions: [], processingTime:'', shippingMethods:[], returnsAccepted:true,
   returnWindow:'14', returnConditions:[], refundMethod:'original', responseTimeSla:'24h', contactEmail:'fixture@atelier.example',
   orderProcessingMode:'auto-confirm', orderCancellationWindow:'24h', allowOrderNotes:true,
   customOrdersEnabled:false, customOrderLeadTime:'2-4', customOrderRushSupported:false,
   shippingRates:[],shippingMethod:'standard',sizeChartPresetKey:null,sizeChartSystem:null,sizeChartFile:null,sizeChartUrl:null,
-} as StoreWizardData;
+};
 
 function Fixture({mode,onContinue}: {mode:'wizard'|'settings',onContinue:()=>void}) {
   const [data,setData]=useState(fixture);
@@ -31,7 +33,7 @@ describe('compact Store Policies settings scope',()=>{
     const save=vi.fn();
     const {container}=render(<Fixture mode="settings" onContinue={save}/>);
     expect(container.querySelector('.store-policy-settings-flow')).not.toBeNull();
-    expect(screen.getAllByRole('heading',{name:'Store Policies',exact:true})).toHaveLength(1);
+    expect(screen.getAllByRole('heading',{name:/^Store Policies$/})).toHaveLength(1);
     expect(screen.queryByRole('heading',{name:'Set Your Policies'})).not.toBeInTheDocument();
     expect(screen.getByRole('button',{name:'Save Policies'})).toBeDisabled();
     expect(screen.getByText(/Complete required fields/)).toBeVisible();
