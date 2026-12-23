@@ -16,6 +16,7 @@ import { queryKeys } from '@/query/queryKeys';
 interface CollectionsGridProps {
   collections: CollectionDto[];
   compactCards?: boolean;
+  ownerMobileTextBelow?: boolean;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
   onRestore?: (id: string) => void;
@@ -40,6 +41,7 @@ const areSavedMapsEqual = (left: Record<string, boolean>, right: Record<string, 
 const CollectionsGridComponent: React.FC<CollectionsGridProps> = ({
   collections,
   compactCards = false,
+  ownerMobileTextBelow = false,
   impliedStatus = null,
   impliedEntityLabel = null,
   onEdit,
@@ -181,6 +183,7 @@ const CollectionsGridComponent: React.FC<CollectionsGridProps> = ({
           <CatalogEntityCard
             collection={collection}
             compact={compactCards}
+            textBelow={ownerMobileTextBelow}
             impliedStatus={impliedStatus}
             impliedEntityLabel={impliedEntityLabel}
             onClick={onCollectionClick}
