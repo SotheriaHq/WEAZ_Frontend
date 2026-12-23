@@ -953,6 +953,10 @@ const router = createBrowserRouter([
         element: <Layout>{withRouteFallback(<ProductCanonicalPage />)}</Layout>,
       },
       {
+        path: '/admin/verify-email',
+        element: <EmailVerifyPage adminBrowser />,
+      },
+      {
         path: '/admin/reset-password',
         element: (
           <Suspense fallback={<div className="flex items-center justify-center min-h-screen text-gray-500 text-sm">Loading reset page...</div>}>

@@ -18,10 +18,10 @@ function CurrentLocation() {
   return <span data-testid="location">{location.pathname}{location.search}{location.hash}</span>;
 }
 
-function open(link: string) {
+function open(link: string, adminBrowser = false) {
   render(
     <MemoryRouter initialEntries={[link]}>
-      <EmailVerifyPage />
+      <EmailVerifyPage adminBrowser={adminBrowser} />
       <CurrentLocation />
     </MemoryRouter>,
   );
@@ -172,5 +172,41 @@ describe('web email confirmation', () => {
   it('preserves signup pending mode and rejects offsite redirect targets', () => {
     open('/verify-email?pending=1&next=%2F%2Felsewhere.invalid');
     expect(screen.getByRole('link', { name: 'I have verified' }).getAttribute('href')).toBe('/');
+  });
+});
+
+describe('browser-only Admin verification', () => {
+  it('confirms from a visible signed-out browser without handing off to the app or changing the session', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Android Chrome/140.0');
+    const send=vi.fn().mockResolvedValue(Response.json({verified:true,browserContinuation:'/admin'}));
+    vi.stubGlobal('fetch',send);
+    open('/admin/verify-email#token=synthetic-admin&next=https%3A%2F%2Fexample.test',true);
+    expect(await screen.findByRole('heading',{name:'Admin email verified'})).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/admin\/verify-email$/);
+    expect(screen.getByRole('link',{name:'Sign in to ARU Admin'})).toHaveAttribute('href','/login');
+    expect(send).toHaveBeenCalledExactlyOnceWith('https://api.aru.invalid/auth/verify-email/confirm',expect.objectContaining({
+      method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',body:'{"token":"synthetic-admin"}',
+    }));
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(profileGet).not.toHaveBeenCalled();
+  });
+
+  it('renders an expired Admin verification link separately and only accepts the fragment', async () => {
+    const send=vi.fn().mockResolvedValue(Response.json({message:'This verification link has expired'},{status:410}));
+    vi.stubGlobal('fetch',send);
+    open('/admin/verify-email?token=unsafe-query',true);
+    expect(await screen.findByRole('heading',{name:'Admin verification link unavailable'})).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    cleanup();
+    open('/admin/verify-email#token=expired-fixture',true);
+    expect(await screen.findByRole('heading',{name:'Admin verification link expired'})).toBeInTheDocument();
+  });
+
+  it('honors browser continuation on an older generic link only after confirmation', async () => {
+    const send=vi.fn().mockResolvedValue(Response.json({data:{verified:true,browserContinuation:'/admin'}}));
+    vi.stubGlobal('fetch',send);
+    open('/email/verify#token=synthetic');
+    expect(await screen.findByRole('heading',{name:'Admin email verified'})).toBeInTheDocument();
+    expect(screen.getByRole('link',{name:'Sign in to ARU Admin'})).toHaveAttribute('href','/login');
   });
 });

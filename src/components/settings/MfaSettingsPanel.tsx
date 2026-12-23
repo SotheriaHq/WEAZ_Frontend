@@ -23,6 +23,15 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
 }) {
   const [copyError, setCopyError] = useState('');
   const [downloadError, setDownloadError] = useState('');
+  const [sendingVerification, setSendingVerification] = useState(false);
+  const verificationRequest = useRef(false);
+  const sendVerification = async () => {
+    if (flow.busy || verificationRequest.current) return;
+    verificationRequest.current = true;
+    setSendingVerification(true);
+    try { await flow.requestAccountVerification(); }
+    finally { verificationRequest.current = false; setSendingVerification(false); }
+  };
   const blocked = flow.step === 'password' && (!flow.status?.setup?.hasPassword || !flow.status?.setup?.emailVerified);
   const submitDisabled = flow.busy || flow.expired || (mode.kind === 'passkey' && !flow.passkeySupport.available);
   const acceptsEnter = flow.step === 'email' || flow.step === 'authenticator' ||
@@ -71,10 +80,11 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
       {!flow.status?.setup?.emailVerified ? <div className="space-y-2">
         <p>Verify your account email before starting setup.</p>
         <div role="group" aria-label="Verify account email" className="grid grid-cols-1 items-stretch gap-2 min-[480px]:grid-cols-2">
-          <Button type="button" size="sm" className="min-h-11 min-w-0 whitespace-normal text-center [overflow-wrap:anywhere]" variant="brand" disabled={flow.busy} onClick={() => void flow.requestAccountVerification()}>Send verification link</Button>
+          <Button type="button" size="sm" className="min-h-11 min-w-0 whitespace-normal text-center [overflow-wrap:anywhere]" variant="brand" disabled={flow.busy || sendingVerification} loading={sendingVerification} onClick={() => void sendVerification()}>Send verification link</Button>
           <Button type="button" size="sm" className="min-h-11 min-w-0 whitespace-normal text-center [overflow-wrap:anywhere]" variant="link" disabled={flow.busy} onClick={() => void flow.reload()}>I verified my email — check again</Button>
         </div>
-        {flow.verificationEmailSent ? <p role="status" className="text-sm text-[var(--wiez-text-secondary)]">Check your inbox and open the verification link. Then return here and check again.</p> : null}
+        {sendingVerification ? <p role="status" className="text-sm">Sending verification link…</p> : null}
+        {!sendingVerification && flow.verificationEmailSent ? <p role="status" className="text-sm text-[var(--wiez-text-secondary)]">Check your inbox and open the verification link. Then return here and check again.</p> : null}
       </div> : null}
       {!blocked ? <TextField id="mfa-current-password" label="Current password" aria-label="Current password" autoComplete="current-password" type="password" value={flow.password} maxLength={1024} onChange={event => flow.setPassword(event.target.value)} /> : null}
     </> : null}
