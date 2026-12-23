@@ -283,6 +283,7 @@ const Runway: React.FC<RunwayProps> = () => {
   };
   const [viewItem, setViewItem] = useState<MarketItem | null>(null);
   const [commentsItem, setCommentsItem] = useState<MarketItem | null>(null);
+  const closeCommentsSheet = useCallback(() => setCommentsItem(null), []);
   const [error, setError] = useState<string | null>(null);
   useMarketSignals('Runway');
   const isMobileReels = useSelector(selectIsMobile);
@@ -738,7 +739,7 @@ const Runway: React.FC<RunwayProps> = () => {
               gone rather than transparent. Only the thin category-chip row
               floats, on its own scrim, exactly as native does. */}
           <div
-            className="fixed inset-x-0 z-10 bg-black"
+            className="fixed inset-x-0 z-10 bg-black transition-transform duration-[260ms] ease-out motion-reduce:transition-none"
             style={{
               top: 0,
               bottom: 0,
@@ -746,11 +747,11 @@ const Runway: React.FC<RunwayProps> = () => {
                 ? `scale(${1 - RUNWAY_COMMENTS_SHEET_HEIGHT_RATIO * 0.82})`
                 : 'scale(1)',
               transformOrigin: 'top center',
-              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
             <RunwayReelsFeed
               items={pinnedItems}
+              scrollLocked={Boolean(commentsItem)}
               isLoading={pinnedLoading}
               hasNextPage={hasMore}
               isFetchingMore={pinnedFeed.isFetching && pinnedItems.length > 0}
@@ -803,7 +804,7 @@ const Runway: React.FC<RunwayProps> = () => {
           */}
           <RunwayCommentsSheet
             open={Boolean(commentsItem)}
-            onClose={() => setCommentsItem(null)}
+            onClose={closeCommentsSheet}
             collectionId={commentsItem?.collectionId ?? commentsItem?.id ?? null}
             title={commentsItem?.collectionTitle ?? null}
             commentCount={commentsItem?.commentsCount ?? 0}
@@ -941,12 +942,14 @@ const Runway: React.FC<RunwayProps> = () => {
             stage, so they keep clearance for the chip row and add their own
             top padding below. */}
         <div
-          className={`fixed inset-x-0 z-10 ${
+          className={`fixed inset-x-0 z-10 transition-transform duration-[260ms] ease-out motion-reduce:transition-none ${
             showsReels ? 'bg-black' : 'bg-[color:var(--surface-base)]'
           }`}
           style={{
             top: showsReels ? 0 : `${RUNWAY_STAGE_CHROME_HEIGHT_PX}px`,
             bottom: 0,
+            transform: showsReels && commentsItem ? `scale(${1 - RUNWAY_COMMENTS_SHEET_HEIGHT_RATIO * 0.82})` : 'scale(1)',
+            transformOrigin: 'top center',
           }}
         >
           {showError ? (
@@ -972,6 +975,7 @@ const Runway: React.FC<RunwayProps> = () => {
           ) : (
             <RunwayReelsFeed
               items={runwayReelsItems}
+              scrollLocked={Boolean(commentsItem)}
               isLoading={isLoading && !feedData}
               hasNextPage={reelsHasMore}
               isFetchingMore={reelsFetchingMore}
@@ -996,6 +1000,13 @@ const Runway: React.FC<RunwayProps> = () => {
               handleCommentCountChange(viewItem.id, newCount);
             }
           }}
+        />
+        <RunwayCommentsSheet
+          open={Boolean(commentsItem)}
+          onClose={closeCommentsSheet}
+          collectionId={commentsItem?.collectionId ?? commentsItem?.id ?? null}
+          title={commentsItem?.collectionTitle ?? null}
+          commentCount={commentsItem?.commentsCount ?? 0}
         />
       </div>
     );
