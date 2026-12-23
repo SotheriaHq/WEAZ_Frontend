@@ -219,7 +219,7 @@ const sections: Record<string, React.ReactNode> = {
   'store-policies': <StorePoliciesSettings />,
   'store-payments': <StorePaymentsSettings />,
   'store-team': <Navigate to="/studio/staff" replace />,
-  'store-notifications': <><StoreLaunchNotificationSettings /><NotificationSettings /></>,
+  'store-notifications': <NotificationSettings brandAlerts={<StoreLaunchNotificationSettings />} />,
   'store-danger': <StoreDangerZone />,
 };
 
