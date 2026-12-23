@@ -23,6 +23,7 @@ function mount() {
 describe('Studio overview truthful compact presentation',()=>{
   beforeEach(()=>{
     vi.clearAllMocks();
+    Object.defineProperty(window,'matchMedia',{configurable:true,value:vi.fn().mockImplementation((query:string)=>({matches:false,media:query,addListener:vi.fn(),removeListener:vi.fn(),addEventListener:vi.fn(),removeEventListener:vi.fn(),dispatchEvent:vi.fn()}))});
     vi.mocked(brandApi.getDashboardOverview).mockImplementation(async (_brand,range)=>({range,currency:'NGN',kpis:{totalRevenue:300,totalOrders:6,paidOrders:3,paidAmountCount:3,avgOrderValue:100,patches:0,activeProducts:2},actionRequired:actions}));
   });
   it('retains every returned priority action in a bounded independent scroll region and removes sample trends',async()=>{
