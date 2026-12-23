@@ -10,6 +10,8 @@ import SettingsSidebar, {
   getItemForKey,
   resolveSettingsTab,
 } from '@/components/settings/SettingsSidebar';
+import SettingsWorkspace from '@/components/settings/SettingsWorkspace';
+import { useSmartBack } from '@/hooks/useSmartBack';
 import PatchesSettings from '@/components/settings/tabs/PatchesSettings';
 import AccountSecuritySettings from '@/components/settings/tabs/AccountSecuritySettings';
 import StoreLaunchNotificationSettings from '@/components/settings/tabs/StoreLaunchNotificationSettings';
@@ -264,6 +266,7 @@ const Breadcrumbs: React.FC<{
 
 const SettingsHome: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const goBack = useSmartBack('/');
   const me = useSelector((s: RootState) => s.user.profile);
   const isBrandUser = isBrandAccount(me);
   const storeStatusQuery = useStoreStatusQuery({ enabled: isBrandUser });
@@ -293,23 +296,14 @@ const SettingsHome: React.FC = () => {
   };
 
   return (
-    <div className="wiez-settings-screen min-h-screen bg-surface-primary text-theme">
-      <SettingsSidebar active={resolvedActive} onSelect={setActive} />
-
-      <div style={{ paddingLeft: "calc(var(--settings-sidebar-width, 240px) + 16px)" }} className="min-h-screen pb-10 pr-3 pt-4 text-[13px] md:pr-4 md:pt-6 md:text-base transition-[padding-left] duration-75">
-        <div className="max-w-4xl mx-auto [&_h1]:text-xl [&_h1]:md:text-2xl [&_h2]:text-base [&_h2]:md:text-lg">
-          <Breadcrumbs activeKey={resolvedActive} onNavigate={setActive} />
-          <div key={`${me?.id ?? "guest"}:${getActiveBrandId(me) ?? "none"}`}>
-          {resolvedSection ?? (
-            <ComingSoon
-              title="Not Found"
-              description="This settings section doesn't exist or has been moved."
-            />
-          )}
-          </div>
-        </div>
+    <SettingsWorkspace onBack={goBack} navigation={(close) => <SettingsSidebar active={resolvedActive} onSelect={close} />}>
+      <Breadcrumbs activeKey={resolvedActive} onNavigate={setActive} />
+      <div key={`${me?.id ?? 'guest'}:${getActiveBrandId(me) ?? 'none'}`}>
+        {resolvedSection ?? (
+          <ComingSoon title="Not Found" description="This settings section doesn't exist or has been moved." />
+        )}
       </div>
-    </div>
+    </SettingsWorkspace>
   );
 };
 
