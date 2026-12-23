@@ -243,6 +243,7 @@ const AdminDisputesPage: React.FC = () => {
         }}
       />
       <DisputeQueueDetailDrawer
+        key={selectedOrderDisputeId ?? 'closed'}
         disputeId={selectedOrderDisputeId}
         onClose={() => setSelectedOrderDisputeId(null)}
         onChanged={() => void reload()}

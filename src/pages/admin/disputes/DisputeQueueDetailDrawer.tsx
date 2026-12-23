@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -38,6 +38,8 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   const [detail, setDetail] = useState<DisputeQueueDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const pendingAction = useRef(false);
+  const [outcomeNeedsCheck, setOutcomeNeedsCheck] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [resolution, setResolution] = useState('');
@@ -95,6 +97,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
     setError(null);
     try {
       setDetail(await customOrdersAdminApi.getQueuedDispute(disputeId));
+      setOutcomeNeedsCheck(false);
     } catch (loadError: any) {
       setError(
         loadError?.response?.data?.message || 'This dispute could not be loaded.',
@@ -116,13 +119,24 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
     void load();
   }, [disputeId, load]);
 
-  const run = async (action: () => Promise<DisputeQueueDetail>) => {
+  const run = async (action: () => Promise<DisputeQueueDetail>, appliesOutcome = false) => {
+    if (pendingAction.current) return;
+    pendingAction.current = true;
     setBusy(true);
     setError(null);
     try {
-      setDetail(await action());
+      const updated = await action();
+      setDetail(updated);
+      if (appliesOutcome) {
+        setResolution('');
+        setNote('');
+        setExtraDays('');
+        setRefundAmount('');
+      }
       onChanged();
     } catch (actionError: any) {
+      const status = actionError?.response?.status;
+      if (appliesOutcome && (!status || status === 409 || status >= 500)) setOutcomeNeedsCheck(true);
       const payload = actionError?.response?.data;
       const message = payload?.message || (typeof payload === 'string' ? payload : null);
       setError(
@@ -130,6 +144,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
           'That could not be completed.',
       );
     } finally {
+      pendingAction.current = false;
       setBusy(false);
     }
   };
@@ -140,14 +155,17 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
     (option) => option.resolution === resolution,
   );
   const isMine = Boolean(actorId && detail?.claimedByAdminId === actorId);
-  const canClaim = hasPermission('DISPUTES_CLAIM') && !detail?.claimedByAdminId;
-  const canResolve = hasPermission('DISPUTES_RESOLVE') && isMine;
+  const closed = detail?.status === 'RESOLVED' || detail?.status === 'CLOSED';
+  const canClaim = !closed && hasPermission('DISPUTES_CLAIM') && !detail?.claimedByAdminId;
+  const canResolve = !closed && detail?.status !== 'AWAITING_PARTY_CONSENT' && hasPermission('DISPUTES_RESOLVE') && isMine;
+  const recordedRefund = detail?.resolution != null && ['FULL_REFUND', 'PARTIAL_REFUND'].includes(detail.resolution);
   const canApproveHandover = Boolean(actorId) && hasPermission('DISPUTES_HANDOVER_APPROVE');
   const refundOptionBlocked = Boolean(selectedOption?.movesMoney && !canRefund);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
       <aside
+        aria-busy={busy}
         className="h-full w-full max-w-xl overflow-y-auto bg-white p-6 shadow-xl dark:bg-gray-950"
         onClick={(event) => event.stopPropagation()}
         role="dialog"
@@ -167,6 +185,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
             ) : null}
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="rounded-lg px-2 py-1 text-sm text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
           >
@@ -235,8 +254,16 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
               </section>
             ) : null}
 
+            {closed ? (
+              <section aria-label="Recorded outcome" className="rounded-xl border border-gray-200 p-4 text-sm dark:border-gray-800">
+                <h3 className="font-semibold">{detail.resolution ? humanize(detail.resolution) : 'Dispute closed'}</h3>
+                {detail.resolvedAt ? <p>Recorded {formatWhen(detail.resolvedAt)}</p> : null}
+                {recordedRefund ? <p>The refund outcome is recorded. Check Finance for the refund processing status.</p> : null}
+              </section>
+            ) : null}
+
             {/* Ownership, before anything else. */}
-            <section className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+            {!closed ? <section className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
               <div className="text-sm font-semibold text-gray-900 dark:text-white">
                 Ownership
               </div>
@@ -406,7 +433,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                   </button>
                 </details>
               ) : null}
-            </section>
+            </section> : null}
 
             {/* An open proposal outranks the form to make a new one. */}
             {detail.proposal && detail.status === 'AWAITING_PARTY_CONSENT' ? (
@@ -528,10 +555,17 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                       />
                     </div>
 
+                    {outcomeNeedsCheck ? (
+                      <div className="mt-3 space-y-2 text-sm">
+                        <p role="status">The outcome was not confirmed. Check the current dispute status before applying it again.</p>
+                        <button type="button" disabled={busy || loading} onClick={() => void load()} className="underline">Check dispute status</button>
+                      </div>
+                    ) : null}
                     <button
-                      disabled={busy || refundOptionBlocked}
+                      type="button"
+                      disabled={busy || refundOptionBlocked || outcomeNeedsCheck}
                       onClick={() =>
-                        !refundOptionBlocked && void run(() =>
+                        !refundOptionBlocked && !outcomeNeedsCheck && void run(() =>
                           customOrdersAdminApi.proposeDisputeResolution(detail.id, {
                             resolution: String(selectedOption.resolution),
                             ...(note.trim() ? { note: note.trim() } : {}),
@@ -540,6 +574,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                               ? { refundAmount: Number(refundAmount) }
                               : {}),
                           }),
+                          true,
                         )
                       }
                       className="mt-4 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition hover:bg-primary/90 disabled:opacity-60"
