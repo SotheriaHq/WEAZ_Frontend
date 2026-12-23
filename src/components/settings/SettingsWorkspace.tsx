@@ -46,11 +46,11 @@ export default function SettingsWorkspace({ children, navigation, onBack }: Sett
             <span className="min-w-0 text-base font-bold sm:text-lg">Settings</span>
           </div>
           <button type="button" ref={launcherRef} aria-controls={drawerId} aria-expanded={drawerOpen}
-            aria-haspopup="dialog" onClick={openDrawer} className="settings-navigation-button inline-flex lg:hidden">
+            aria-haspopup="dialog" onClick={openDrawer} className="settings-navigation-button inline-flex xl:hidden">
             <span aria-hidden="true">☰</span> Menu
           </button>
           <button type="button" aria-controls={railId} aria-expanded={railOpen} onClick={() => setRailOpen((open) => !open)}
-            className="settings-navigation-button hidden lg:inline-flex">
+            className="settings-navigation-button hidden xl:inline-flex">
             <span aria-hidden="true">☰</span> {railOpen ? 'Hide menu' : 'Show menu'}
           </button>
         </div>
