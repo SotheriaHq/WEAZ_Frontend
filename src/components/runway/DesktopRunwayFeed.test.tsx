@@ -1,9 +1,17 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as mount, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MarketItem } from '@/types/market';
 import { createPortal } from 'react-dom';
 import DesktopRunwayFeed, { requiresRunwayDesignRestore, seededRunwayRank, uniqueRunwayDesigns } from './DesktopRunwayFeed';
 
+const mocks = vi.hoisted(() => ({ fetchDiscovery: vi.fn() }));
+vi.mock('@/api/MarketApi', () => ({ getDesktopRunwayDiscovery: mocks.fetchDiscovery }));
+vi.mock('react-redux', () => ({useSelector: () => 'fixture-viewer'}));
+const render = (child: React.ReactElement) => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return mount(child, {wrapper: ({children}) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>});
+};
 vi.mock('@/components/navigation/IslandBottomNav', () => ({useLockShellViewport: vi.fn()}));
 vi.mock('./RunwayExposure', () => ({ default: ({ children }: {children: React.ReactNode}) => <>{children}</> }));
 vi.mock('@/components/ImageWithFallback', () => ({ default: ({alt}: {alt: string}) => <span role="img" aria-label={alt}/> }));
@@ -27,7 +35,7 @@ afterEach(() => {
 });
 
 describe('desktop fixed-stage Runway', () => {
-  it('deduplicates repeated design media, filters discovery independently, and keeps panel stable when choosing a design', () => {
+  it('deduplicates repeated design media, excludes the active item, and keeps panel stable when choosing a design', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', {configurable: true, value: vi.fn()});
     expect(uniqueRunwayDesigns([a, duplicate, b])).toEqual([a,b]);
     const active = vi.fn();
@@ -35,8 +43,7 @@ describe('desktop fixed-stage Runway', () => {
     const meta = screen.getByRole('complementary', {name:'Design information'});
     const rail = screen.getByRole('complementary', {name:'Discover more designs'});
     expect(within(meta).getByText('Adire')).toBeVisible();
-    expect(within(rail).getAllByRole('button', {name: 'Adire'})).toHaveLength(1);
-    fireEvent.change(within(rail).getByRole('searchbox'), {target:{value:'Buba'}});
+    expect(within(rail).queryByRole('button', {name:'Adire'})).not.toBeInTheDocument();
     expect(within(rail).queryByRole('button', {name:'Adire'})).not.toBeInTheDocument();
     expect(within(meta).getByText('Adire')).toBeVisible();
     fireEvent.click(within(rail).getByRole('button', {name:'Buba'}));
@@ -47,9 +54,6 @@ describe('desktop fixed-stage Runway', () => {
     expect(within(meta).getByText('Details collapsed')).toBeVisible();
     fireEvent.keyDown(screen.getByRole('region', {name:'Scroll through designs'}), {key:'ArrowUp'});
     expect(active).toHaveBeenLastCalledWith('Adire');
-    fireEvent.change(within(rail).getByRole('searchbox'), {target:{value:''}});
-    fireEvent.change(within(rail).getByRole('combobox', {name:'Filter designs by tag'}), {target:{value:'adire'}});
-    expect(within(rail).queryByRole('button', {name:'Buba'})).not.toBeInTheDocument();
   });
 
   it('keeps a random rail stable per seed but shuffles order across seeds', () => {
@@ -70,7 +74,7 @@ describe('desktop fixed-stage Runway', () => {
     expect(report).not.toHaveBeenCalledWith('Adire');
   });
 
-  it('searches and pages external recommendations independently of a focused design', () => {
+  it('selects and pages external recommendations independently of a focused design', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', {configurable: true, value: vi.fn()});
     const select = vi.fn();
     const loadRail = vi.fn();
@@ -78,13 +82,30 @@ describe('desktop fixed-stage Runway', () => {
     render(<DesktopRunwayFeed items={[a]} discoveryItems={[duplicate, b]} discoveryHasMore onLoadMoreDiscovery={loadRail} onLoadMore={loadStage} onPickExternal={select}/>);
     const meta = screen.getByRole('complementary', {name:'Design information'});
     const rail = screen.getByRole('complementary', {name:'Discover more designs'});
-    expect(within(rail).getAllByRole('button', {name:'Adire'})).toHaveLength(1);
-    fireEvent.change(within(rail).getByRole('searchbox'), {target:{value:'Buba'}});
+    expect(within(rail).queryByRole('button', {name:'Adire'})).not.toBeInTheDocument();
     fireEvent.click(within(rail).getByRole('button', {name:'Buba'}));
     expect(select).toHaveBeenCalledWith(b);
     expect(within(meta).getByText('Adire')).toBeVisible();
     fireEvent.click(within(rail).getByRole('button', {name:'Load more'}));
     expect(loadRail).toHaveBeenCalledTimes(1);
     expect(loadStage).not.toHaveBeenCalled();
+  });
+  it('keeps the canvas attached across independent panel controls and sends discovery filters to the server', async () => {
+    mocks.fetchDiscovery.mockResolvedValue({items:[a,b],nextCursor:undefined});
+    render(<DesktopRunwayFeed items={[a]} remoteDiscovery/>);
+    const stage = screen.getByRole('region', {name:'Scroll through designs'});
+    await screen.findByRole('button', {name:'Buba'});
+    expect(screen.queryByRole('button', {name:'Adire'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name:'Hide details'}));
+    expect(screen.queryByRole('complementary', {name:'Design information'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name:'Hide discovery'}));
+    expect(screen.queryByRole('complementary', {name:'Discover more designs'})).not.toBeInTheDocument();
+    expect(screen.getByRole('region', {name:'Scroll through designs'})).toBe(stage);
+    fireEvent.click(screen.getByRole('button', {name:'Show discovery'}));
+    fireEvent.change(screen.getByRole('searchbox', {name:'Search discovery'}), {target:{value:'Lace'}});
+    fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
+    await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({query:'Lace',anchorDesignId:'Adire'}), expect.any(AbortSignal)));
+    fireEvent.click(screen.getByRole('button', {name:'Show details'}));
+    expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Adire')).toBeVisible();
   });
 });
