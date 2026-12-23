@@ -910,3 +910,23 @@ export const marketApi = {
 };
 
 export default marketApi;
+
+export async function getDesktopRunwayDiscovery(params: {
+  anchorDesignId: string;
+  query: string;
+  tag: string;
+  category?: string;
+  sort: 'recommended' | 'newest' | 'random';
+  cursor: string | null;
+}, signal?: AbortSignal) {
+  const response = await apiClient.get('/collections/runway-discovery', {
+    params: {...params,query:params.query || undefined, tag:params.tag || undefined, cursor:params.cursor ?? undefined, limit:6},
+    signal,
+  });
+  const body = unwrapApiResponse<{items?: RawMarketItem[];hasNextPage?: boolean;nextCursor?: string | null}>(response.data);
+  if (!Array.isArray(body?.items)) throw new Error('Discovery response is unavailable');
+  return {
+    items: body.items.map(toMarketItem),
+    nextCursor: body.hasNextPage && typeof body.nextCursor === 'string' && body.nextCursor ? body.nextCursor : undefined,
+  };
+}
