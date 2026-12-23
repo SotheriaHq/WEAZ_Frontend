@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  getIslandItemAccessibleLabel,
   islandPointerMovedPastSlop,
   resolveIslandCapacity,
   splitIslandItems,
@@ -107,5 +108,15 @@ describe('splitIslandItems', () => {
 
     expect(visibleItems).toHaveLength(1);
     expect(overflowItems).toHaveLength(2);
+  });
+});
+
+
+describe('island badge accessibility', () => {
+  it('announces bag item counts distinctly from unread messages', () => {
+    expect(getIslandItemAccessibleLabel({label:'Bag',badge:1,badgeKind:'items'})).toBe('Bag, 1 item');
+    expect(getIslandItemAccessibleLabel({label:'Bag',badge:3,badgeKind:'items'})).toBe('Bag, 3 items');
+    expect(getIslandItemAccessibleLabel({label:'Messages',badge:2})).toBe('Messages, 2 unread');
+    expect(getIslandItemAccessibleLabel({label:'Bag',badge:0,badgeKind:'items'})).toBe('Bag');
   });
 });
