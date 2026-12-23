@@ -58,17 +58,13 @@ const StoreHoursSettings: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-3">
       <div>
         <SettingsSectionHeading className="text-xl font-bold text-slate-900 dark:text-white">Working hours</SettingsSectionHeading>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Set the days and hours your store operates. Order fulfilment timers only
-          count during these hours, so you are measured fairly.
-        </p>
+
         {required && !configured ? (
-          <div className="mt-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-            Working hours are required to operate your store. Set them below to
-            continue.
+          <div className="mt-2 rounded-xl bg-amber-50/80 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+            Working hours are required to operate your store.
           </div>
         ) : null}
       </div>
@@ -83,7 +79,7 @@ const StoreHoursSettings: React.FC = () => {
         disabled={saving}
       />
 
-      <div className="flex justify-end">
+      <div className="flex justify-end pb-2">
         <Button onClick={() => void handleSave()} loading={saving} disabled={saving || !valid}>
           Save working hours
         </Button>
