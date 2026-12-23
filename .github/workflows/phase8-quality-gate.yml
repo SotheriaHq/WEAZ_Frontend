@@ -182,3 +182,6 @@ jobs:
 
       - name: Compact shopper Orders layout
         run: npx vitest run src/__tests__/MyOrders.test.tsx
+
+      - name: Standard order progress semantics
+        run: npx vitest run src/components/orders/StandardOrderProgress.test.tsx
