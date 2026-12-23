@@ -627,7 +627,8 @@ const OrderManagement: React.FC = () => {
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <input
             type="text"
-            placeholder="Search by order ID or customer"
+            placeholder="Search order ID or customer"
+            aria-label="Search order ID or customer"
             className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             value={searchQuery}
             onChange={(event) => {
