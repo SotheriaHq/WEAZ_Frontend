@@ -1,3 +1,4 @@
+import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
@@ -377,59 +378,6 @@ const getStandardOrderDescription = (order: Order) => {
   }
 };
 
-const getStandardTimelineSteps = (order: Order) => {
-  const isProcessingOrLater = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'RETURNED'].includes(order.status);
-  const isShippedOrLater = ['SHIPPED', 'DELIVERED', 'RETURNED'].includes(order.status);
-  const isDeliveredOrLater = ['DELIVERED', 'RETURNED'].includes(order.status);
-
-  return [
-    {
-      key: 'placed',
-      label: 'Order placed',
-      detail: 'Your purchase was created successfully.',
-      complete: true,
-      time: order.createdAt,
-    },
-    {
-      key: 'paid',
-      label: order.paymentStatus === 'PAID' ? 'Payment confirmed' : 'Payment pending',
-      detail:
-        order.paymentStatus === 'PAID'
-          ? 'Payment has been confirmed for this order.'
-          : 'Payment still needs to be completed before fulfillment continues.',
-      complete: order.paymentStatus === 'PAID',
-      current: order.paymentStatus !== 'PAID',
-      time: order.paidAt,
-    },
-    {
-      key: 'processing',
-      label: 'Brand preparing order',
-      detail: 'The brand is getting your order ready before dispatch.',
-      complete: isProcessingOrLater,
-      current: order.status === 'PROCESSING',
-      time: order.status === 'PROCESSING' ? order.updatedAt : null,
-    },
-    {
-      key: 'shipped',
-      label: 'Order shipped',
-      detail: 'Your package has been dispatched and is in transit.',
-      complete: isShippedOrLater,
-      current: order.status === 'SHIPPED' && !order.buyerConfirmedDeliveryAt,
-      time: order.status === 'SHIPPED' ? order.updatedAt : null,
-    },
-    {
-      key: 'confirmed',
-      label: 'Delivered and confirmed',
-      detail: order.buyerConfirmedDeliveryAt
-        ? 'You confirmed receipt of this order.'
-        : 'Confirm delivery once you receive your package to complete the order.',
-      complete: Boolean(order.buyerConfirmedDeliveryAt) || isDeliveredOrLater,
-      current: order.status === 'SHIPPED' && !order.buyerConfirmedDeliveryAt,
-      time: order.buyerConfirmedDeliveryAt || order.deliveredAt,
-    },
-  ];
-};
-
 const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }> = ({
   orderId,
   onBack,
@@ -486,7 +434,6 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
     (order.status === 'SHIPPED' || order.status === 'DELIVERED') &&
     order.paymentStatus === 'PAID' &&
     !order.buyerConfirmedDeliveryAt;
-  const timelineSteps = getStandardTimelineSteps(order);
   const receiptSubtotal =
     order.financeBreakdown?.itemSubtotal ??
     (order.items ?? []).reduce(
@@ -563,44 +510,18 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
             ) : null}
       </OrderHeroLayout>
 
-      <section className="rounded-[28px] bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white">Order progress</h3>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Every fulfillment stage appears here so you know exactly what is happening.
-        </p>
-        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {timelineSteps.map((step) => {
-            const stateTone = step.complete
-              ? 'border-emerald-300/70 bg-emerald-50/70 dark:border-emerald-500/20 dark:bg-emerald-500/10'
-              : step.current
-                ? 'border-blue-300/70 bg-blue-50/70 dark:border-blue-500/20 dark:bg-blue-500/10'
-                : 'border-gray-200 bg-gray-50/80 dark:border-white/10 dark:bg-white/[0.03]';
-
-            return (
-              <div key={step.key} className={`rounded-2xl border p-4 ${stateTone}`}>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">{step.label}</p>
-                <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{step.detail}</p>
-                {step.time ? (
-                  <p className="mt-2 text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                    {formatDateTimeValue(step.time)}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <StandardOrderProgress order={order} />
 
       <section className="rounded-[28px] border border-gray-200/80 bg-white/70 p-6 shadow-sm backdrop-blur-sm dark:border-gray-800/80 dark:bg-white/[0.03]">
         <h3 className="text-lg font-bold text-gray-900 dark:text-white">Order items and receipt</h3>
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-2">
           {order.items.map((item) => (
             <div
               key={`${item.productId}-${item.name}`}
-              className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200/70 px-4 py-4 text-sm dark:border-gray-800/80"
+              className="flex items-center justify-between gap-2 rounded-xl border border-gray-200/70 px-2 py-2 sm:px-3 text-sm dark:border-gray-800/80"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-gray-200/70 dark:border-white/10">
+                <div className="h-11 w-11 shrink-0 sm:h-12 sm:w-12 overflow-hidden rounded-2xl border border-gray-200/70 dark:border-white/10">
                   {item.thumbnail ? (
                     <ImageWithFallback
                       src={item.thumbnail}
@@ -618,16 +539,16 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
                   )}
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <p className="font-semibold text-gray-900 dark:text-white">{item.name}</p>
+                  <p className="font-semibold [overflow-wrap:anywhere] text-gray-900 dark:text-white">{item.name}</p>
                   <div className="flex flex-wrap gap-2 text-gray-500 dark:text-gray-400">
                     {item.selectedSize ? <span>Size: {item.selectedSize}</span> : null}
                     {item.selectedColor ? <span>Color: {item.selectedColor}</span> : null}
                   </div>
                 </div>
               </div>
-              <div className="text-right">
+              <div className="max-w-[42%] shrink-0 break-words text-right">
                 <p className="text-gray-500 dark:text-gray-400">Qty {item.quantity}</p>
-                <p className="font-semibold text-gray-900 dark:text-white">
+                <p className="font-bold text-[color:var(--wiez-action-brand)]">
                   {formatCurrency(
                     Number(item.price ?? item.unitPrice ?? 0) * item.quantity,
                     order.currency || 'NGN',
@@ -638,17 +559,17 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
           ))}
         </div>
 
-        <div className="mt-4 space-y-2 rounded-2xl border border-gray-200/70 bg-gray-50/80 px-4 py-4 dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="mt-4 space-y-2 rounded-2xl border border-gray-200/70 bg-gray-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
           <ReceiptRow
-            label="Items subtotal"
+            label="Items subtotal" monetary
             value={formatCurrency(receiptSubtotal, order.currency || 'NGN')}
           />
           <ReceiptRow
-            label="Shipping"
+            label="Shipping" monetary
             value={formatCurrency(receiptShipping, order.currency || 'NGN')}
           />
           <ReceiptRow
-            label="Discount"
+            label="Discount" monetary
             value={
               receiptDiscount > 0
                 ? `- ${formatCurrency(receiptDiscount, order.currency || 'NGN')}`
@@ -656,7 +577,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
             }
           />
           <ReceiptRow
-            label="Grand total"
+            label="Grand total" monetary
             value={formatCurrency(receiptTotal, order.currency || 'NGN')}
             strong
           />
@@ -744,6 +665,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
     data: order = null,
     loading,
     error: orderLoadError,
+    fetching: orderFetching,
+    refetch: retryOrder,
   } = useCachedResource<CustomOrderDetail | null>({
     queryKey: customOrderQueryKey,
     queryFn: () => customOrdersBuyerApi.getById(orderId),
@@ -1235,7 +1158,17 @@ export const BuyerCustomOrderDetailView: React.FC<{
   if (!order) {
     return (
       <div className="rounded-3xl border border-amber-200 bg-amber-50/80 p-6 text-sm text-amber-800 dark:border-amber-700/30 dark:bg-amber-900/20 dark:text-amber-300">
-        Unable to load this custom order inside the profile workspace.
+        <p role="status">
+          {Number((orderLoadError as { response?: { status?: number } } | null)?.response?.status) === 404
+            ? 'This custom order is not available to this account.'
+            : 'Unable to load this custom order inside the profile workspace.'}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="rounded-lg border border-current px-3 py-1.5" onClick={onBack}>Back to orders</button>
+          <button type="button" className="rounded-lg border border-current px-3 py-1.5 disabled:opacity-60" disabled={orderFetching} onClick={() => void retryOrder()}>
+            {orderFetching ? 'Retrying…' : 'Retry'}
+          </button>
+        </div>
       </div>
     );
   }
@@ -2322,14 +2255,15 @@ const EmptyOrdersState: React.FC<{
   </div>
 );
 
-const ReceiptRow: React.FC<{ label: string; value: string; strong?: boolean }> = ({
+const ReceiptRow: React.FC<{ label: string; value: string; strong?: boolean; monetary?: boolean }> = ({
   label,
   value,
   strong = false,
+  monetary = false,
 }) => (
   <div className="flex items-center justify-between gap-4 border-b border-dashed border-gray-200/80 pb-2 last:border-b-0 last:pb-0 dark:border-white/10">
     <span className="text-gray-500 dark:text-gray-400">{label}</span>
-    <span className={`text-right ${strong ? 'font-bold text-gray-900 dark:text-white' : 'font-medium text-gray-900 dark:text-white'}`}>
+    <span className={`text-right ${monetary ? 'font-bold text-[color:var(--wiez-action-brand)]' : strong ? 'font-bold text-gray-900 dark:text-white' : 'font-medium text-gray-900 dark:text-white'}`}>
       {value}
     </span>
   </div>

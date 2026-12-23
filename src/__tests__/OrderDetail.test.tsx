@@ -7,10 +7,11 @@ import { OrdersPanel } from '@/pages/profile/tabs/OrdersPanel';
 
 const resolveOrderAccess = vi.fn();
 const getMyOrder = vi.fn();
+const getBuyerCustomOrder = vi.fn();
 const confirmMyOrderDelivery = vi.fn();
 const getBuyerPaymentStatus = vi.fn();
 vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:'buyer'}}}),useDispatch:()=>vi.fn()}));
-vi.mock('@/api/PaymentApi',()=>({paymentApi:{getBuyerPaymentStatus:(...args:unknown[])=>getBuyerPaymentStatus(...args)}}));
+vi.mock('@/api/PaymentApi',()=>({paymentApi:{getPolicy:async()=>({paystack:{cardholderNameMatchMode:null}}),getBuyerPaymentStatus:(...args:unknown[])=>getBuyerPaymentStatus(...args)}}));
 const getMyOrders = vi.fn(async () => ({ items: [] as Array<Record<string, unknown>> }));
 const subscribe = () => () => undefined;
 
@@ -28,7 +29,7 @@ vi.mock('@/realtime/RealtimeProvider', () => ({
 
 vi.mock('@/api/CustomOrderApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/CustomOrderApi')>(),
-  customOrdersBuyerApi: { list: vi.fn(async () => ({ items: [] })) },
+  customOrdersBuyerApi: { list: vi.fn(async () => ({ items: [] })), getById: (...args:unknown[])=>getBuyerCustomOrder(...args) },
 }));
 
 vi.mock('@/api/MessagingApi', async (importOriginal) => ({
@@ -280,4 +281,24 @@ describe('OrderDetail', () => {
     expect(confirmMyOrderDelivery).not.toHaveBeenCalled();
   });
 
+});
+
+
+describe('buyer custom order detail', () => {
+  it('retries the authorized order read and distinguishes an unavailable order', async () => {
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ response: { status: 404 } });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom&orderId=custom-fixture']}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByText('Unable to load this custom order inside the profile workspace.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back to orders' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /^Retry$/ }));
+    expect(await screen.findByText('This custom order is not available to this account.')).toBeVisible();
+    expect(getBuyerCustomOrder.mock.calls).toEqual([['custom-fixture'], ['custom-fixture']]);
+  });
 });
