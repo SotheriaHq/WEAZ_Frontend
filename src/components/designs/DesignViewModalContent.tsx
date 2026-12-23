@@ -1253,8 +1253,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 {/* Six, not five: Message earned a place beside Bag It. The
                     tiles hold a fixed height so nothing reflows when a label
                     changes length. */}
-                <div className={embeddedPanel ? "grid grid-cols-4 gap-1.5" : "grid grid-cols-6 gap-1.5"}>
-                  {embeddedPanel && item?.id ? <div className="flex min-h-[36px] items-center justify-center text-primary">
+                <div className={embeddedPanel ? "desktop-runway-action-grid" : "grid grid-cols-6 gap-1.5"}>
+                  {embeddedPanel && item?.id ? <div className="desktop-runway-reaction">
                     <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
                       initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
                       ownerId={item.brandId} parentCollectionId={item.collectionId} size={19} />
