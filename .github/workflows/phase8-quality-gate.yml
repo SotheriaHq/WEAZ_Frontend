@@ -150,6 +150,9 @@ jobs:
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
 
+      - name: Store and owner Settings switches
+        run: npx vitest run src/__tests__/LaunchNotificationSettings.test.tsx src/components/store/WorkingHoursEditor.test.tsx
+
       - name: ARU custom icon architecture & unit tests
         run: |
           node scripts/test-aru-icon-architecture.cjs

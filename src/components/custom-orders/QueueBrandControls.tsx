@@ -1,6 +1,7 @@
+import Switch from '@/components/ui/Switch';
 import { getFriendlyErrorMessage } from '@/utils/errorMessage';
 import UniversalSelect from '@/components/forms/UniversalSelect';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
@@ -18,6 +19,7 @@ import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge'
 
 export function BrandQueueSettings({ brandId }: { brandId: string }) {
   const profile = useSelector((state: RootState) => state.user.profile);
+  const switchId = useId();
   const canManage = isBrandOwner(profile, brandId);
   const query = useQuery({
     queryKey: ['custom-order-queue-brand', brandId],
@@ -137,10 +139,10 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                 <div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">
+                  <div id={switchId} className="text-xs font-bold text-slate-900 dark:text-white">
                     Paid Priority Queue Jumps
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div id={switchId + '-hint'} className="text-[11px] text-slate-500 dark:text-slate-400">
                     {summary.queueJumpEnabled
                       ? 'Currently active. Clients can pay to jump the queue.'
                       : 'Currently disabled. All waiting orders progress strictly standard FIFO.'}
@@ -148,22 +150,8 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!canManage || busy || !summary.capacity.queueJumpAllowed}
-                    onClick={() => void toggle()}
-                    className={`rounded-xl px-4 py-2 text-xs font-bold transition-all shadow-sm ${
-                      summary.queueJumpEnabled
-                        ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300'
-                        : 'bg-violet-600 text-white hover:bg-violet-700 dark:bg-violet-500 dark:hover:bg-violet-600'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    {busy
-                      ? 'Saving…'
-                      : summary.queueJumpEnabled
-                        ? 'Disable paid jumps'
-                        : 'Enable paid jumps'}
-                  </button>
+                  <Switch checked={summary.queueJumpEnabled} disabled={!canManage || !summary.capacity.queueJumpAllowed}
+                    busy={busy} onChange={() => void toggle()} labelledBy={switchId} describedBy={switchId + '-hint'} showState />
                 </div>
               </div>
 
