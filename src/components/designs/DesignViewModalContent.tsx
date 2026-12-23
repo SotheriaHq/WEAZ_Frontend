@@ -1098,7 +1098,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
         const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
         if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.5) stepMedia(dx < 0 ? 1 : -1);
       } : undefined}>
-              <div className={embeddedPanel ? "h-full w-full overflow-hidden bg-[color:var(--surface-muted)]" : CONTENT_DISPLAY_FRAME_CLASS}>
+              <div className={embeddedPanel ? "h-full w-full overflow-hidden bg-transparent" : CONTENT_DISPLAY_FRAME_CLASS}>
                 <MediaRenderer
                   kind={activeMedia?.type === 'POST_VIDEO' ? 'video' : 'image'}
                   src={activeMedia?.url || ''}
