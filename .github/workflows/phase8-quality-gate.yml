@@ -150,6 +150,9 @@ jobs:
       - name: Store setup niche persistence, social validation, scroll and payout presentation
         run: npx vitest run src/pages/store/StoreEssentials.test.tsx src/components/store/wizard/StoreSocialStep.test.tsx src/hooks/useSetupStepScrollReset.test.tsx src/__tests__/storeSetup.test.ts src/__tests__/storePaymentDestination.test.tsx src/__tests__/storePolicyConstraints.test.ts src/components/store/wizard/StorePoliciesStep.compact.test.tsx
 
+      - name: Admin first-login password rotation handshake
+        run: npx vitest run src/__tests__/LoginPage.googleAuth.test.tsx -t 'first-login rotation|generic invalid-credential|temporary credential|post-rotation sign-in'
+
       - name: Admin temporary-password confirmation reference
         run: npx vitest run src/components/admin/AdminReissueIdentityReference.test.tsx
 

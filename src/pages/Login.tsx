@@ -550,6 +550,17 @@ const LoginPage = () => {
     }
   };
 
+  const clearForceReset = () => {
+    setShowForceResetModal(false);
+    setForceResetEmail('');
+    setForceResetCurrentPassword('');
+    setForceResetNewPassword('');
+    setForceResetConfirmPassword('');
+    setShowResetCurrent(false);
+    setShowResetNew(false);
+    setShowResetConfirm(false);
+  };
+
   const submitFirstLoginReset = async () => {
     if (!forceResetEmail || !forceResetCurrentPassword || !forceResetNewPassword || !forceResetConfirmPassword) {
       toast.error('All password reset fields are required.');
@@ -565,12 +576,15 @@ const LoginPage = () => {
     }
 
     setIsSubmittingForceReset(true);
+    let passwordUpdated = false;
     try {
       await AuthApi.completeAdminFirstLoginReset({
         email: forceResetEmail,
         currentPassword: forceResetCurrentPassword,
         newPassword: forceResetNewPassword,
       });
+      passwordUpdated = true;
+      setForceResetCurrentPassword('');
 
       const loginRes = await apiClient.post<ApiSuccessPayload<AuthTokensResponse>>('/auth/login', {
         email: forceResetEmail,
@@ -579,12 +593,14 @@ const LoginPage = () => {
       const payload = unwrapApiResponse(loginRes.data);
       completeLogin(payload, forceResetEmail);
 
-      setShowForceResetModal(false);
-      setForceResetCurrentPassword('');
-      setForceResetNewPassword('');
-      setForceResetConfirmPassword('');
+      clearForceReset();
       toast.success('Password set successfully. You are now signed in.');
     } catch (error: unknown) {
+      if (passwordUpdated) {
+        clearForceReset();
+        toast.success('Password updated. Sign in again with your new password.');
+        return;
+      }
       if (isAxiosError(error)) {
         const data = error.response?.data as Record<string, unknown> | undefined;
         const responseMessage =
@@ -614,10 +630,24 @@ const LoginPage = () => {
     } catch (error: unknown) {
       if (isAxiosError(error)) {
         const status = error.response?.status;
+        const responseData = error.response?.data as Record<string, unknown> | undefined;
+        // The server returns this exact 401 only after valid admin credentials.
+        // Recognize it before the generic error formatter hides all other 401s.
+        if (status === 401 && responseData?.message === 'Password reset required for this admin account before login') {
+          setForceResetEmail(normalizedEmail);
+          setForceResetCurrentPassword(data.password);
+          setForceResetNewPassword('');
+          setForceResetConfirmPassword('');
+          setShowResetCurrent(false);
+          setShowResetNew(false);
+          setShowResetConfirm(false);
+          setShowForceResetModal(true);
+          setValue('password', '', { shouldDirty: false });
+          setShowPassword(false);
+          return;
+        }
         const responseMessage = getFriendlyErrorMessage(error, 'Login failed. Please try again.');
-        const isForceResetRequired =
-          responseMessage.toLowerCase().includes('password reset required for this admin account before login');
-        if (!isForceResetRequired && (status === 401 || status === 403 || status === 423)) {
+        if (status === 401 || status === 403 || status === 423) {
           const message = 'Invalid credentials';
           setError('password', { type: 'server', message });
           toast.error(message);
@@ -637,13 +667,6 @@ const LoginPage = () => {
           toast.error(msg);
           setIsLoading(false);
           return;
-        }
-
-        const responseData = error.response?.data as Record<string, unknown> | undefined;
-        if (isForceResetRequired) {
-          setShowForceResetModal(true);
-          setForceResetEmail(normalizedEmail);
-          setForceResetCurrentPassword(data.password);
         }
 
         if (responseData && Array.isArray((responseData as { errors?: unknown }).errors)) {
@@ -1288,7 +1311,7 @@ const LoginPage = () => {
         open={showForceResetModal}
         onClose={() => {
           if (isSubmittingForceReset) return;
-          setShowForceResetModal(false);
+          clearForceReset();
         }}
         title="🔐 Set A New Password"
         size="sm"
@@ -1312,6 +1335,7 @@ const LoginPage = () => {
               Email
             </label>
             <input
+              aria-label="Admin email"
               value={forceResetEmail}
               onChange={(e) => setForceResetEmail(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
@@ -1325,6 +1349,8 @@ const LoginPage = () => {
             <div className="relative">
               <input
                 type={showResetCurrent ? 'text' : 'password'}
+                aria-label="Temporary password"
+                autoComplete="current-password"
                 value={forceResetCurrentPassword}
                 onChange={(e) => setForceResetCurrentPassword(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-10 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
@@ -1347,6 +1373,8 @@ const LoginPage = () => {
               <div className="relative">
                 <input
                   type={showResetNew ? 'text' : 'password'}
+                  aria-label="New admin password"
+                  autoComplete="new-password"
                   value={forceResetNewPassword}
                   onChange={(e) => setForceResetNewPassword(e.target.value)}
                   minLength={PASSWORD_POLICY_MIN_LENGTH}
@@ -1368,6 +1396,8 @@ const LoginPage = () => {
               <div className="relative">
                 <input
                   type={showResetConfirm ? 'text' : 'password'}
+                  aria-label="Confirm new admin password"
+                  autoComplete="new-password"
                   value={forceResetConfirmPassword}
                   onChange={(e) => setForceResetConfirmPassword(e.target.value)}
                   minLength={PASSWORD_POLICY_MIN_LENGTH}
@@ -1396,7 +1426,7 @@ const LoginPage = () => {
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setShowForceResetModal(false)}
+              onClick={clearForceReset}
               disabled={isSubmittingForceReset}
               className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
