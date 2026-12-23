@@ -10,9 +10,10 @@ import { preloadSearchPage } from '@/lib/preloadSearch';
 type StudioQuickMenuItemsProps = {
   onClose: () => void;
   onOpenStoreQr: () => void;
+  hideGlobalSearch?: boolean;
 };
 
-export const StudioQuickMenuItems: React.FC<StudioQuickMenuItemsProps> = ({ onClose, onOpenStoreQr }) => {
+export const StudioQuickMenuItems: React.FC<StudioQuickMenuItemsProps> = ({ onClose, onOpenStoreQr, hideGlobalSearch = false }) => {
   const navigate = useNavigate();
   const commerce = useBrandCommerceAccess();
 
@@ -28,14 +29,14 @@ export const StudioQuickMenuItems: React.FC<StudioQuickMenuItemsProps> = ({ onCl
           Upgrade
         </DropdownItem>
       ) : null}
-      <DropdownItem
+      {!hideGlobalSearch ? <DropdownItem
         leftIcon={<AruIconGlyph def={searchIconDef} size={18} />}
         onPointerEnter={preloadSearchPage}
         onFocus={preloadSearchPage}
         onClick={() => open('/search')}
       >
         Search
-      </DropdownItem>
+      </DropdownItem> : null}
       <DropdownItem
         leftIcon="🪪"
         onClick={() => {

@@ -1,4 +1,6 @@
 import SharedFittingsReader from './SharedFittingsReader';
+import { resolveCustomerDirectoryReturn } from '@/lib/customerDirectoryNavigation';
+import { useSmartBack } from '@/hooks/useSmartBack';
 import { isBrandAccount } from '@/lib/brandAccess';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -227,7 +229,10 @@ export const EndUserProfile: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
-  const profileEntryKey = useLocation().key;
+  const location = useLocation();
+  const profileEntryKey = location.key;
+  const customerReturnTo = resolveCustomerDirectoryReturn(location.state);
+  const returnToCustomers = useSmartBack(customerReturnTo ?? '/studio?tab=customers');
   const currentUser = useSelector((state: RootState) => state.user.profile);
   const queryClient = useQueryClient();
   const isOwner = !id || currentUser?.id === id;
@@ -1158,6 +1163,7 @@ export const EndUserProfile: React.FC = () => {
   return (
     <div className="relative min-h-screen">
       <div className="mx-auto w-full max-w-[1280px] px-3 pb-6 pt-4 sm:px-5 sm:pt-6 xl:pb-10">
+        {!isOwner && customerReturnTo ? <button type="button" onClick={returnToCustomers} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[color:var(--brand-primary)]"><span aria-hidden="true">🔙</span> Back to Customers</button> : null}
 
         {/* ── PROFILE HEADER ── */}
         <motion.section

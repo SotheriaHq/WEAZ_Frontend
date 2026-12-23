@@ -42,6 +42,7 @@ import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 const NotificationsDropdown = React.lazy(() => import('@/components/notifications/NotificationsDropdown'));
 import CountBadge from '@/components/navigation/CountBadge';
+import { StudioCustomerSearch, type StudioCustomerSearchProps } from '@/components/studio/StudioCustomerSearch';
 import StudioQuickMenuItems from '@/components/studio/StudioQuickMenuItems';
 import LazyEntityQrModal from '@/components/qr/LazyEntityQrModal';
 import { buildStorefrontUrl } from '@/utils/publicLinks';
@@ -70,6 +71,7 @@ interface NavbarProps {
   secondaryPageTitle?: string;
   collapseNotificationsIntoProfile?: boolean;
   profileMenuContext?: 'default' | 'studio';
+  studioCustomerHeader?: { title: string; search: StudioCustomerSearchProps; settingsHref?: string };
 }
 
 const THEME_MENU_OPTIONS = [
@@ -78,7 +80,7 @@ const THEME_MENU_OPTIONS = [
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, collapseNotificationsIntoProfile = false, profileMenuContext = 'default' }) => {
+export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader }) => {
   const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
@@ -302,8 +304,14 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             <StudioQuickMenuItems
               onClose={() => setShowProfileMenu(false)}
               onOpenStoreQr={() => setShowStoreQr(true)}
+              hideGlobalSearch={Boolean(studioCustomerHeader)}
             />
           ) : null}
+
+          {studioCustomerHeader?.settingsHref ? <DropdownItem leftIcon="⚙️" onClick={() => {
+            navigate(studioCustomerHeader.settingsHref!);
+            setShowProfileMenu(false);
+          }}>Customer settings</DropdownItem> : null}
 
           {showStudioMenuEntry ? (
             <DropdownItem
@@ -460,7 +468,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
         />
       ) : null}
 
-      <div className={`relative flex min-h-16 h-full items-center justify-between ${compactStoreHeader ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
+      <div className={`relative flex min-h-16 h-full items-center justify-between ${studioCustomerHeader ? "gap-1 sm:gap-4" : compactStoreHeader ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
         <div className={compactStoreHeader ? "flex min-w-0 flex-1 items-center lg:flex-none" : "flex shrink-0 items-center"}>
           {!minimal ? (
             <button
@@ -473,7 +481,14 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {secondaryPageTitle ? (
+          {studioCustomerHeader ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <button type="button" aria-label="ARU home" onClick={() => { dispatch(closeSidebar()); navigate('/'); }} className="shrink-0">
+                <BrandWordmark logoSize={30} showName={false}/>
+              </button>
+              <h1 className="whitespace-nowrap text-base font-extrabold text-theme sm:text-xl">{studioCustomerHeader.title}</h1>
+            </div>
+          ) : secondaryPageTitle ? (
             <span className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
           ) : isMarketHome ? (
             <h1 className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">Market</h1>
@@ -505,7 +520,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           )}
         </div>
 
-        {!minimal && !isNotificationsPage ? (
+        {!minimal && !isNotificationsPage && !studioCustomerHeader ? (
           <div className={`hidden flex-1 justify-center px-6 ${isStudioProfileMenu ? 'xl:flex' : 'sm:flex'}`}>
             <div className="flex w-full items-center gap-2">
               <SearchBarWithSuggestions
@@ -519,10 +534,11 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           </div>
         ) : null}
 
-        <div className={`flex shrink-0 items-center justify-end space-x-2 sm:space-x-3 ${compactStoreHeader ? "" : "min-w-[100px]"}`}>
+        <div className={`flex shrink-0 items-center justify-end ${studioCustomerHeader ? "gap-1 sm:gap-2" : `space-x-2 sm:space-x-3 ${compactStoreHeader ? "" : "min-w-[100px]"}`}`}>
           {/* Not on the search screen itself: a control whose only job is to
               take you where you already are is a dead tap target, and it sat
               directly above the page's own search field. */}
+          {studioCustomerHeader ? <StudioCustomerSearch {...studioCustomerHeader.search}/> : null}
           {!minimal && !isSearchRoute && !isStudioProfileMenu && !isNotificationsPage ? (
             <button
               type="button"
