@@ -246,6 +246,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
           active: link.active,
           disabled: link.disabled,
           badge: (link as { badge?: number }).badge,
+          badgeKind: link.path === '/bag' ? 'items' : 'unread',
         }))}
         onSelect={(item) =>
           navigate(item.path, { replace: `${location.pathname}${location.search}` === item.path })
