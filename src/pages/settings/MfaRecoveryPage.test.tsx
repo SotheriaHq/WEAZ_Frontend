@@ -27,6 +27,8 @@ describe('account-holder recovery screens', () => {
     const button = await screen.findByRole('button', { name: 'Continue recovery' });
     expect(screen.queryByText(/No automatic approval/)).not.toBeInTheDocument();
     fireEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('current password');
+    await waitFor(() => expect(button).toBeEnabled());
     expect(SecurityMfaApi.requestRecovery).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'local-only-password' } });
     fireEvent.click(button);
