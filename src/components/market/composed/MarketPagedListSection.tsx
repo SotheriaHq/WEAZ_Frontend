@@ -37,6 +37,7 @@ export interface MarketPagedListSectionProps {
   readonly emptyTitle?: string;
   readonly defaultOrderLabel?: string;
   readonly topControls?: boolean;
+  readonly hideHeading?: boolean;
   readonly showCatalog?: boolean;
   readonly beforeCatalog?: ReactNode;
 }
@@ -56,6 +57,7 @@ export function MarketPagedListSection({
   emptyTitle = 'No pieces yet',
   defaultOrderLabel,
   topControls = false,
+  hideHeading = false,
   showCatalog = true,
   beforeCatalog,
 }: MarketPagedListSectionProps) {
@@ -108,15 +110,16 @@ export function MarketPagedListSection({
 
   return (
     <section id={topControls ? undefined : id} aria-labelledby={headingId} className="space-y-5 scroll-mt-24">
-      {!topControls ? (      <h2
+      {!topControls ? (
+      <h2
         id={headingId}
         ref={titleRef}
         tabIndex={-1}
-        className="text-xl font-extrabold tracking-tight text-[color:var(--wiez-text-primary)] outline-none sm:text-2xl"
+        className={hideHeading ? "sr-only" : "text-xl font-extrabold tracking-tight text-[color:var(--wiez-text-primary)] outline-none sm:text-2xl"}
       >
         {heading}
       </h2>
-) : null}
+      ) : null}
       <MarketListToolbar
         filters={filters}
         facets={facets}
