@@ -1,12 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import type { RootState } from '@/store';
 import { brandApi } from '@/api/BrandApi';
 import { getDraftExpiryStats, type DraftExpiryStats } from '@/api/collectionUploads';
-import { getStoreStatus } from '@/api/StoreApi';
-import { Select } from '@/components/ui/Select';
+import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/Dropdown';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { DraftExpiryStats as DraftExpiryStatsComponent } from '@/components/collections/DraftExpiryComponents';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
@@ -16,6 +14,7 @@ import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { financeIconDef } from '@/components/icons/definitions/finance';
 import { ordersIconDef } from '@/components/icons/definitions/orders';
 import { analyticsIconDef } from '@/components/icons/definitions/analytics';
+import { DASHBOARD_RANGES, presentDashboardMetrics, type DashboardRange } from './dashboardMetrics';
 
 const normalizeBrandDashboardRoute = (route?: string | null) => {
   if (!route) return undefined;
@@ -43,87 +42,43 @@ const DashboardHome: React.FC = () => {
   const navigate = useNavigate();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
   const user = useSelector((state: RootState) => state.user.profile);
-  const [range, setRange] = useState<'7d' | '30d' | 'ytd'>('30d');
+  const [range, setRange] = useState<DashboardRange>('30d');
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const periodTrigger = useRef<HTMLButtonElement>(null);
 
   type DashboardHomeData = {
     overview: any;
     draftStats: DraftExpiryStats | null;
-    storeOpenStatus: boolean | null;
-    isFallback?: boolean;
   };
-  const queryClient = useQueryClient();
   const dashboardKey = ['dashboard', 'home', user?.id, range] as const;
 
-  const buildFallbackOverview = () => ({
-    kpis: {
-      totalRevenue: 0,
-      totalOrders: 0,
-      conversionRate: 0,
-      avgOrderValue: 0,
-      storeViews: 0,
-      patches: 0,
-      activeProducts: 0,
-      reviewScore: 0,
-      reviewCount: 0,
-    },
-    currency: 'NGN',
-    store: {
-      name: user?.brandFullName || 'Store',
-      slug: user?.username || 'your-store',
-      logoUrl: null,
-      isLive: false,
-    },
-    actionRequired: [],
-    recentOrders: [],
-    storeHealth: {
-      score: 0,
-      responseTime: 0,
-      inventory: 0,
-      reviews: 0,
-    },
-  });
-
-  const { data: dashboardData, loading } = useCachedResource<DashboardHomeData>({
+  const { data: dashboardData, loading, error, refetch } = useCachedResource<DashboardHomeData>({
     queryKey: dashboardKey,
     queryFn: async () => {
       if (!user?.id) throw new Error('No user ID');
-
-      try {
-        const [overviewData, , draftStatsData, statusData] = await Promise.all([
-          brandApi.getDashboardOverview(user.id),
-          brandApi.getDashboardAnalytics(user.id, range),
-          getDraftExpiryStats('STORE').catch(() => null),
-          getStoreStatus().catch(() => null),
-        ]);
-
-        return {
-          overview: overviewData,
-          draftStats: draftStatsData,
-          storeOpenStatus: statusData?.isStoreOpen ?? null,
-        };
-      } catch (error) {
-        const previous = queryClient.getQueryData<DashboardHomeData>(dashboardKey);
-        if (previous && !previous.isFallback) throw error;
-        console.warn('Failed to fetch dashboard data, showing empty overview', error);
-        return {
-          overview: buildFallbackOverview(),
-          draftStats: null,
-          storeOpenStatus: null,
-          isFallback: true,
-        };
-      }
+      const [overviewData, draftStatsData] = await Promise.all([
+        brandApi.getDashboardOverview(user.id, range),
+        getDraftExpiryStats('STORE').catch(() => null),
+      ]);
+      if (!overviewData) throw new Error('Overview unavailable');
+      return {
+        overview: overviewData,
+        draftStats: draftStatsData,
+      };
     },
     enabled: Boolean(user?.id),
+    retainPreviousData: false,
     refetchInterval: 20_000,
   });
 
   const overview = dashboardData?.overview ?? null;
   const draftStats = dashboardData?.draftStats ?? null;
 
-  const kpis = overview?.kpis || {};
-  const storeHealth = overview?.storeHealth || { score: 0, responseTime: 0, inventory: 0, reviews: 0 };
+  const metrics = presentDashboardMetrics(overview, range);
+  const storeHealth = overview?.storeHealth;
+  const hasStoreHealth = [storeHealth?.score, storeHealth?.responseTime, storeHealth?.inventory, storeHealth?.reviews].every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100);
   const actionRequired = useMemo(
-    () => overview?.actionRequired || [],
+    () => Array.isArray(overview?.actionRequired) ? overview.actionRequired : [],
     [overview?.actionRequired],
   );
 
@@ -134,16 +89,6 @@ const DashboardHome: React.FC = () => {
     }));
   }, [actionRequired]);
 
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(val);
-
-  const formatNumber = (val: number) => {
-    if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}K`;
-    return val.toString();
-  };
-
-
   if (loading && !overview) {
     return <StudioPageSkeleton variant="dashboard" />;
   }
@@ -152,88 +97,91 @@ const DashboardHome: React.FC = () => {
     <div className={`${isEmbeddedMobile ? 'space-y-4' : 'space-y-5 sm:space-y-8'} animate-in fade-in duration-500`}>
 
       <section>
-        <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Overview</h2>
-          <Select
-            variant="filter"
-            aria-label="Select date range"
-            value={range}
-            onChange={(event) => setRange(event.target.value as '7d' | '30d' | 'ytd')}
-            fullWidth={false}
-          >
-            <option value="30d">Last 30 Days</option>
-            <option value="7d">This Week</option>
-            <option value="ytd">Today</option>
-          </Select>
+        <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white sm:text-lg">Overview</h2>
+          <Dropdown open={periodOpen} onOpenChange={setPeriodOpen} placement="bottom-end">
+            <DropdownTrigger ref={periodTrigger} aria-label={`Choose overview period, ${DASHBOARD_RANGES[range]}`} className="!h-10 !gap-1.5 !rounded-lg !px-2 text-xs">
+              <span aria-hidden="true">📅</span><span>{DASHBOARD_RANGES[range]}</span>
+            </DropdownTrigger>
+            <DropdownMenu>
+              {(Object.keys(DASHBOARD_RANGES) as DashboardRange[]).map(option => (
+                <DropdownItem key={option} role="menuitemradio" aria-checked={range === option} selected={range === option} onClick={() => {
+                  setRange(option); setPeriodOpen(false); periodTrigger.current?.focus();
+                }}>{DASHBOARD_RANGES[option]}</DropdownItem>
+              ))}
+            </DropdownMenu>
+          </Dropdown>
         </div>
+        {!metrics.periodSupported || error ? (
+          <p role="status" className="mb-2 text-xs text-gray-600 dark:text-gray-300">
+            {error ? (overview ? 'Could not refresh. Showing last loaded information.' : 'Overview is unavailable.') : 'Period information is unavailable.'}
+            {error ? <button type="button" onClick={() => void refetch()} className="ml-2 font-semibold text-purple-600">Retry</button> : null}
+          </p>
+        ) : null}
 
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 lg:gap-4">
           <MetricCard
-            title="Total Revenue"
-            value={formatCurrency(kpis.totalRevenue || 0)}
+            title="Paid Order Value"
+            value={metrics.revenue}
             marker={<AruIconGlyph def={financeIconDef} size={18} active />}
             markerClassName="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-            trend="+12%"
-            trendUp
+            subtitle={metrics.revenue === "—" ? "Unavailable" : "Recorded paid orders"}
             shadeClass="wiez-shade-1"
           />
           <MetricCard
             title="Orders"
-            value={(kpis.totalOrders || 0).toString()}
+            value={metrics.orders}
             marker={<AruIconGlyph def={ordersIconDef} size={18} active />}
             markerClassName="bg-blue-500/20 text-blue-700 dark:text-blue-300"
-            subtitle="Avg. 5.2/day"
+            subtitle={metrics.orders === "—" ? "Unavailable" : "All order statuses"}
             shadeClass="wiez-shade-2"
           />
           <MetricCard
             title="Conversion Rate"
-            value={`${kpis.conversionRate || 0}%`}
+            value={metrics.conversion}
             marker={<AruIconGlyph def={analyticsIconDef} size={18} active />}
             markerClassName="bg-violet-500/20 text-violet-700 dark:text-violet-300"
-            trend="-0.4%"
-            trendUp={false}
+            subtitle={metrics.conversion === "—" ? "Unavailable" : undefined}
             shadeClass="wiez-shade-3"
           />
           <MetricCard
             title="Avg Order Value"
-            value={formatCurrency(kpis.avgOrderValue || 0)}
+            value={metrics.average}
             marker="🧾"
             markerClassName="bg-orange-500/20 text-orange-700 dark:text-orange-300"
-            trend="+5%"
-            trendUp
+            subtitle={metrics.averageSubtitle}
             shadeClass="wiez-shade-4"
           />
           <MetricCard
             title="Store Views"
-            value={formatNumber(kpis.storeViews || 0)}
+            value={metrics.views}
             marker="👀"
             markerClassName="bg-pink-500/20 text-pink-700 dark:text-pink-300"
-            subtitle="Unique visitors"
+            subtitle={metrics.views === "—" ? "Unavailable" : undefined}
             shadeClass="wiez-shade-5"
           />
           <MetricCard
             title="Patches"
-            value={formatNumber(kpis.patches || 0)}
+            value={metrics.patches}
             marker="🤝"
             markerClassName="bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
-            trend="+89 this week"
-            trendUp
+            subtitle={metrics.patches === "—" ? "Unavailable" : "Current accepted patches"}
             shadeClass="wiez-shade-6"
           />
           <MetricCard
             title="Active Products"
-            value={(kpis.activeProducts || 0).toString()}
+            value={metrics.products}
             marker="🪡"
             markerClassName="bg-cyan-500/20 text-cyan-700 dark:text-cyan-300"
-            subtitle={kpis.activeProducts > 0 ? '3 low stock' : 'Add products'}
+            subtitle={metrics.products === "—" ? "Unavailable" : "Current active records"}
             shadeClass="wiez-shade-7"
           />
           <MetricCard
             title="Reviews"
-            value={kpis.reviewScore ? `${kpis.reviewScore} / 5.0` : '0'}
+            value={metrics.reviews}
             marker="⭐"
             markerClassName="bg-amber-500/20 text-amber-700 dark:text-amber-300"
-            subtitle={kpis.reviewCount ? `Based on ${kpis.reviewCount} reviews` : 'No reviews yet'}
+            subtitle={metrics.reviewsSubtitle}
             shadeClass="wiez-shade-8"
           />
         </div>
@@ -297,20 +245,25 @@ const DashboardHome: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="space-y-4 lg:space-y-6">
           <div className="rounded-2xl p-4 sm:p-5 lg:p-6 wiez-card-base wiez-shade-11">
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-gray-900 dark:text-white lg:mb-4">
+            <h2 id="dashboard-action-required" className="mb-2 flex items-center gap-2 text-base font-bold text-gray-900 dark:text-white">
               <span aria-hidden="true">🔔</span>
               Action Required
             </h2>
 
-            {normalizedActionRequired.length === 0 ? (
+            {!Array.isArray(overview?.actionRequired) ? (
+              <p className="text-xs text-gray-500 dark:text-gray-400">Action summary unavailable.</p>
+            ) : normalizedActionRequired.length === 0 ? (
               <div className="py-3 text-center lg:py-6">
                 <p className="text-sm text-gray-500 dark:text-gray-400">No pending actions 🎉</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div>
+                <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">Priority list · {normalizedActionRequired.length} shown</p>
+                <div role="region" aria-labelledby="dashboard-action-required" tabIndex={0} className="max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-y-contain touch-pan-y space-y-1.5 pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500" style={{ WebkitOverflowScrolling: "touch" }}>
                 {normalizedActionRequired.map((action: any, index: number) => (
                   <AlertItem key={`${action?.title || action?.message || 'action'}-${index}`} {...action} />
                 ))}
+                </div>
               </div>
             )}
           </div>
@@ -320,15 +273,10 @@ const DashboardHome: React.FC = () => {
           <div className="rounded-2xl p-4 sm:p-5 lg:p-6 wiez-card-base wiez-shade-12">
             <div className="mb-3 flex items-center justify-between lg:mb-4">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">Store Health</h2>
-              <a
-                href="#"
-                className="text-xs text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300"
-              >
-                Improve Score
-              </a>
+              {hasStoreHealth ? <span className="text-xs text-gray-500">Score</span> : null}
             </div>
 
-            <div className="flex items-center gap-4 lg:gap-6">
+            {!hasStoreHealth ? <p className="text-xs text-gray-500 dark:text-gray-400">Store health information is unavailable.</p> : <div className="flex items-center gap-4 lg:gap-6">
               <div className="relative h-20 w-20 flex-shrink-0 lg:h-24 lg:w-24">
                 <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90 transform">
                   <circle cx="48" cy="48" r="40" stroke="rgba(128,128,128,0.1)" strokeWidth="8" fill="none" />
@@ -363,25 +311,17 @@ const DashboardHome: React.FC = () => {
                 <HealthBar label="Inventory" value={storeHealth.inventory || 0} color="yellow" />
                 <HealthBar label="Reviews" value={storeHealth.reviews || 0} color="blue" />
               </div>
-            </div>
+            </div>}
           </div>
 
-          {/*
-            Always render draft counts — a 0 is information, not absence
-            (client-requested: numbers should show even when zero). The `?? 0`
-            guards matter: the API omitted `expiringIn7Days`/`expiringToday`
-            entirely until 2026-08-15, so those two cells rendered blank while
-            "Total Drafts" showed a number, which is what made the card look
-            like it was reporting something it could not explain.
-          */}
-          <DraftExpiryStatsComponent
-            total={draftStats?.totalDrafts ?? 0}
-            expiringSoon={draftStats?.expiringIn7Days ?? 0}
-            expiringToday={draftStats?.expiringToday ?? 0}
+          {draftStats && [draftStats.totalDrafts, draftStats.expiringIn7Days, draftStats.expiringToday].every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0) ? <DraftExpiryStatsComponent
+            total={draftStats.totalDrafts}
+            expiringSoon={draftStats.expiringIn7Days}
+            expiringToday={draftStats.expiringToday}
             onViewAll={() =>
               navigate(`/studio/store?view=collections&collectionStatus=draft&${buildDashboardReturnQuery()}`)
             }
-          />
+          /> : <p className="rounded-2xl p-4 text-xs text-gray-500 dark:text-gray-400 wiez-card-base">Draft expiry information unavailable.</p>}
         </div>
       </div>
     </div>
@@ -393,12 +333,10 @@ const MetricCard: React.FC<{
   value: string;
   marker: React.ReactNode;
   markerClassName: string;
-  trend?: string;
-  trendUp?: boolean;
   subtitle?: string;
   shadeClass?: string;
   accentColor?: string;
-}> = ({ title, value, marker, markerClassName, trend, trendUp, subtitle, shadeClass = 'wiez-shade-1', accentColor }) => (
+}> = ({ title, value, marker, markerClassName, subtitle, shadeClass = 'wiez-shade-1', accentColor }) => (
   <div className={`cursor-pointer rounded-2xl p-3.5 sm:p-4 lg:p-5 wiez-card-base ${shadeClass}`}>
     <div className="mb-1.5 flex items-start justify-between gap-2 lg:mb-2">
       <p className={`min-w-0 text-xs font-bold leading-4 sm:text-sm ${accentColor || 'text-purple-700 dark:text-purple-300'}`}>{title}</p>
@@ -407,17 +345,6 @@ const MetricCard: React.FC<{
       </div>
     </div>
     <h3 className="mb-1 text-lg font-black leading-tight bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 dark:from-purple-400 dark:via-indigo-400 dark:to-pink-400 bg-clip-text text-transparent sm:text-xl lg:text-2xl break-words">{value}</h3>
-    {trend ? (
-      <p
-        className={`flex flex-wrap items-center gap-x-1 text-[11px] font-semibold leading-4 sm:text-xs ${
-          trendUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
-        }`}
-      >
-        <span aria-hidden="true">{trendUp ? '↗' : '↘'}</span>
-        {trend}
-        <span className={`${trendUp ? 'text-emerald-600/75 dark:text-emerald-400/75' : 'text-rose-500/75 dark:text-rose-400/75'} sm:ml-1 font-normal`}>vs last month</span>
-      </p>
-    ) : null}
     {subtitle ? (
       <p className={`text-[11px] leading-4 sm:text-xs font-semibold break-words ${accentColor ? `${accentColor} opacity-85` : 'text-purple-600/80 dark:text-purple-300/80'}`}>
         {subtitle}
@@ -478,13 +405,13 @@ const AlertItem: React.FC<{
   );
 
   const content = (
-    <div className={`${bg} flex items-start gap-3 rounded-xl p-3.5 transition-all shadow-[0_2px_8px_rgba(124,58,237,0.06)] ${link ? 'hover:scale-[1.01]' : ''}`}>
+    <div className={`${bg} flex items-start gap-3 rounded-lg px-2.5 py-2 transition-colors ${link ? 'hover:bg-purple-500/10' : ''}`}>
       <span className={`${color} mt-0.5`} aria-hidden="true">{icon}</span>
       <div>
-        <p className="text-sm font-medium text-gray-900 dark:text-white">{derivedTitle}</p>
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{derivedDescription}</p>
+        <p className="text-xs font-semibold text-gray-900 dark:text-white">{derivedTitle}</p>
+        <p className="mt-0.5 text-xs leading-4 text-gray-500 dark:text-gray-400">{derivedDescription}</p>
         {link ? (
-          <span className="mt-2 inline-flex text-xs font-medium text-purple-600 dark:text-purple-400">
+          <span className="mt-0.5 inline-flex text-xs font-medium text-purple-600 dark:text-purple-400">
             {actionLabel || 'Open'}
           </span>
         ) : null}
@@ -497,7 +424,7 @@ const AlertItem: React.FC<{
   }
 
   return (
-    <Link to={link} className="block">
+    <Link to={link} className="block rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500">
       {content}
     </Link>
   );

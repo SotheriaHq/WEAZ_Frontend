@@ -181,7 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           <DropdownTrigger
             type="button"
             className="relative flex h-10 w-10 !border-0 !bg-transparent !p-0 items-center justify-center overflow-visible rounded-xl !shadow-none !ring-0 transition-colors hover:!ring-0 focus:!ring-0 focus-visible:!ring-0"
-            aria-label="Profile menu"
+            aria-label={isStudioProfileMenu && unreadCount > 0 ? `Profile menu, ${unreadCount} unread notifications` : "Profile menu"}
           >
             <span className="block h-10 w-10 overflow-hidden rounded-xl">
               <ImageWithFallback
@@ -196,6 +196,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 keepPreviousOnReload
               />
             </span>
+            {isStudioProfileMenu ? <CountBadge count={unreadCount} /> : null}
         </DropdownTrigger>
 
         <DropdownMenu
@@ -547,19 +548,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {user && !secondaryPageTitle ? (
+          {user && !secondaryPageTitle && !isStudioProfileMenu ? (
             <div className="relative">
-              {/*
-                The bell is visible at EVERY width, unlike the wishlist and bag
-                buttons above it. Those two have a mobile home elsewhere;
-                notifications had none. The bell was `hidden sm:flex`, the island
-                dock has no entry, the profile menu had no entry, and there is no
-                /notifications route — so below 640px a user could not reach
-                their notifications by ANY path. That is why an admin's
-                change-request on a submitted product never surfaced to the brand
-                on a phone: the notification was created and pushed correctly,
-                there was simply nothing on screen able to show it.
-              */}
               <button
                 ref={notificationsButtonRef}
                 type="button"
