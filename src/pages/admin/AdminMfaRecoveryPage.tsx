@@ -10,6 +10,7 @@ import TextField from '@/components/forms/TextField';
 import TextAreaField from '@/components/forms/TextAreaField';
 
 const reviewerIdentity = () => securityIdentityFromToken(getStoredAccessToken(), value => atob(value));
+const actionClass = 'min-h-11 min-w-0 max-w-full whitespace-normal text-center [overflow-wrap:anywhere]';
 function ReviewRequest({ request, actorId, session, onDone, onConflict }: { request: AdminMfaRecoveryRequest; actorId: string; session: string | null; onDone: () => void; onConflict: () => void }) {
   const [decision, setDecision] = useState<MfaRecoveryReviewInput['decision']>('REQUEST_INFORMATION');
   const [reference, setReference] = useState(''), [message, setMessage] = useState('');
@@ -43,8 +44,8 @@ function ReviewRequest({ request, actorId, session, onDone, onConflict }: { requ
     {request.userId === actorId ? <p>You cannot review your own recovery request.</p> : null}
     {reviewed ? <p>You already reviewed this revision. A different authorised administrator must provide the other approval.</p> : null}
     {canReview ? <>
-      <div className="flex flex-wrap gap-3" role="group" aria-label="Review decision">
-        {(['REQUEST_INFORMATION', 'REJECT', 'APPROVE'] as const).map(value => <Button key={value} variant={decision === value ? 'brand' : 'secondary'} disabled={busy} onClick={() => { setDecision(value); setAttested(false); }}>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Review decision">
+        {(['REQUEST_INFORMATION', 'REJECT', 'APPROVE'] as const).map(value => <Button key={value} type="button" size="sm" className={actionClass} aria-pressed={decision === value} variant={decision === value ? 'brand' : 'secondary'} disabled={busy} onClick={() => { setDecision(value); setAttested(false); }}>
           {value === 'REQUEST_INFORMATION' ? 'Request information' : value === 'REJECT' ? 'Reject request' : 'Approve this review'}
         </Button>)}
       </div>
@@ -53,7 +54,9 @@ function ReviewRequest({ request, actorId, session, onDone, onConflict }: { requ
         <p>Use evidence independent of the current login/email. If ownership cannot be established, reject the request. Do not approve based on urgency, public profile details or email access alone.</p>
         <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={attested} onChange={event => setAttested(event.target.checked)} /><span>I independently verified the account holder and recorded the evidence in the referenced restricted case.</span></label>
       </> : <TextAreaField label="Message visible to the account holder" aria-label="Message visible to the account holder" rows={4} inputClassName="border-2" maxLength={1000} value={message} onChange={event => setMessage(event.target.value)} />}
-      <Button loading={busy} disabled={busy} onClick={() => void submit()}>Verify identity and submit this decision</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" variant="brand" className={actionClass} loading={busy} disabled={busy} onClick={() => void submit()}>Verify identity and submit this decision</Button>
+      </div>
       {error ? <p role="alert" className="text-rose-600 dark:text-rose-300">{error}</p> : null}
     </> : null}
   </section>;
@@ -86,10 +89,10 @@ function AdminRecoveryQueue({ actorId, session }: { actorId: string; session: st
     {page?.items.map(request => <ReviewRequest key={`${request.id}:${request.revision}:${request.status}`} request={request} actorId={actorId} session={session} onDone={() => { setNotice(''); setVersion(value => value + 1); }} onConflict={() => {
       setPage(null); setNotice('This request changed. Reloading the latest revision.'); setVersion(value => value + 1);
     }} />)}
-    <div className="flex flex-wrap gap-3">
-      <Button variant="secondary" onClick={() => setVersion(value => value + 1)}>Refresh requests</Button>
-      {page?.nextCursor ? <Button variant="secondary" onClick={() => setCursor(page.nextCursor!)}>More requests</Button> : null}
-      {cursor ? <Button variant="secondary" onClick={() => setCursor(undefined)}>Oldest open requests</Button> : null}
+    <div role="group" aria-label="Recovery review navigation" className="flex flex-wrap items-center gap-2">
+      <Button type="button" size="sm" className={actionClass} variant="secondary" onClick={() => setVersion(value => value + 1)}>Refresh requests</Button>
+      {page?.nextCursor ? <Button type="button" size="sm" className={actionClass} variant="secondary" onClick={() => setCursor(page.nextCursor!)}>More requests</Button> : null}
+      {cursor ? <Button type="button" size="sm" className={actionClass} variant="secondary" onClick={() => setCursor(undefined)}>Oldest open requests</Button> : null}
     </div>
   </main>;
 }

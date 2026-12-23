@@ -150,9 +150,9 @@ export function MfaSetupModal({ mode, isCurrent, onClose, onDone, onMethodChange
       <p>Save your recovery codes before closing. ARU cannot show them again. If you leave without saving, you can replace them later in security settings.</p>
       <div className="flex flex-wrap gap-3"><Button variant="secondary" onClick={() => setWarning(false)}>Keep codes open</Button><Button variant="danger" onClick={onClose}>Close without saving</Button></div>
     </div> : null}
-    <div className="mt-5 flex justify-end border-t border-[var(--border-default)] pt-3">
+    {flow.step !== 'codes' && flow.step !== 'complete' ? <div className="mt-5 flex justify-end border-t border-[var(--border-default)] pt-3">
       <Button type="button" size="sm" className="min-h-11" variant="secondary" onClick={close}>Close</Button>
-    </div>
+    </div> : null}
   </Modal>;
 }
 

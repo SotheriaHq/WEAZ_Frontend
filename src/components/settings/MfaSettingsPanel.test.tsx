@@ -2,20 +2,28 @@ import userEvent from '@testing-library/user-event';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import MfaRecoveryPage from '@/pages/settings/MfaRecoveryPage';
+import AdminMfaRecoveryPage from '@/pages/admin/AdminMfaRecoveryPage';
 import { MfaSetupModal, MfaVerificationDialog } from './MfaSettingsPanel';
 import { SecurityMfaApi, type MfaStatus } from '@/api/SecurityMfaApi';
 import { createPasskey, passkeyAvailability } from '@/auth/passkeys';
 import { securityChallenges, SecurityVerificationError } from '@/auth/securityChallenge';
 import { requestPhoneSessionVerification } from '@/auth/parentSessionBridge';
-vi.mock('@/api/httpClient', () => ({ apiClient: {}, getStoredAccessToken: () => null }));
+const routeSession = vi.hoisted(() => ({ token: null as string | null }));
+vi.mock('@/api/httpClient', () => ({ apiClient: {}, getStoredAccessToken: () => routeSession.token }));
+vi.mock('react-redux', () => ({
+  useSelector: (select: (state: { user: { profile: { id: string } } }) => unknown) =>
+    select({ user: { profile: { id: '11111111-1111-4111-8111-111111111111' } } }),
+}));
 vi.mock('@/api/SecurityMfaApi', async original => ({ ...await original<typeof import('@/api/SecurityMfaApi')>(),
-  SecurityMfaApi: { status: vi.fn(), requestAccountVerification: vi.fn(), requestEmail: vi.fn(), confirmEmail: vi.fn(), beginTotp: vi.fn(), confirmTotp: vi.fn(), regenerate: vi.fn(), beginPasskey: vi.fn(), confirmPasskey: vi.fn() } }));
+  SecurityMfaApi: { status: vi.fn(), recoveryStatus: vi.fn(), adminRecoveryQueue: vi.fn(), reviewRecovery: vi.fn(), requestRecovery: vi.fn(), requestAccountVerification: vi.fn(), requestEmail: vi.fn(), confirmEmail: vi.fn(), beginTotp: vi.fn(), confirmTotp: vi.fn(), regenerate: vi.fn(), beginPasskey: vi.fn(), confirmPasskey: vi.fn() } }));
 vi.mock('@/auth/passkeys', () => ({ createPasskey: vi.fn(), passkeyAvailability: vi.fn() }));
 vi.mock('@/auth/parentSessionBridge', () => ({ requestPhoneSessionVerification: vi.fn() }));
 const status: MfaStatus = { factors: [{ id: 'old', kind: 'TOTP', label: 'My app', verifiedAt: '', createdAt: '' }],
   recoveryCodesRemaining: 2, readVerificationSeconds: 300, setup: { hasPassword: true, emailVerified: true },
   passkeys: { webConfigured: true, androidConfigured: true } };
 beforeEach(() => {
+  routeSession.token = null;
   vi.resetAllMocks(); vi.mocked(SecurityMfaApi.status).mockResolvedValue(status);
   vi.mocked(passkeyAvailability).mockResolvedValue({ available: true, message: null });
   vi.mocked(SecurityMfaApi.beginPasskey).mockResolvedValue({ challengeId: 'setup', options: {} as never, expiresInSeconds: 300 });
@@ -68,7 +76,9 @@ describe('passkey setup screens', () => {
     await screen.findByText('PRIVATE-BACKUP');
     expect(createPasskey).toHaveBeenCalledOnce(); expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: /^Close$/ }));
+    expect(screen.queryByRole('button', { name: /^Close$/ })).not.toBeInTheDocument();
+    screen.getByRole('button', { name: 'Close modal' }).focus();
+    await userEvent.setup().keyboard('{Enter}');
     expect(await screen.findByRole('button', { name: 'Keep codes open' })).toBeVisible(); expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Keep codes open' }));
     fireEvent.click(screen.getByRole('checkbox'));
@@ -248,4 +258,81 @@ it('immediately shows a pending verification send, blocks repeat clicks and repo
   fireEvent.click(send);
   expect(await screen.findByRole('alert')).toBeVisible();
   expect(send).toBeEnabled();
+});
+
+describe('recovery actions layout and keyboard interaction', () => {
+  const signedIn = () => {
+    routeSession.token = 'fixture.' + btoa(JSON.stringify({
+      sub: '11111111-1111-4111-8111-111111111111', sid: '22222222-2222-4222-8222-222222222222',
+      authVersion: 0, role: 'Admin',
+    })).replace(/=+$/, '') + '.fixture';
+  };
+  it.each([320, 390, 1024])('groups request and refresh together without shifting the pending action at %i px', async width => {
+    vi.stubGlobal('innerWidth', width);
+    signedIn();
+    vi.mocked(SecurityMfaApi.recoveryStatus).mockResolvedValue({ request: null });
+    let finish!: () => void;
+    vi.mocked(SecurityMfaApi.requestRecovery).mockImplementation(() => new Promise(resolve => {
+      finish = () => resolve({ request: null });
+    }));
+    try {
+      render(<MemoryRouter><MfaRecoveryPage /></MemoryRouter>);
+      const request = await screen.findByRole('button', { name: 'Request support review' });
+      const refresh = screen.getByRole('button', { name: 'Refresh recovery status' });
+      const actions = screen.getByRole('group', { name: 'Recovery actions' });
+      expect(actions).toHaveClass('flex-wrap', 'items-center');
+      expect(actions).toContainElement(request);
+      expect(actions).toContainElement(refresh);
+      expect(request).toHaveClass('min-h-11', 'whitespace-normal');
+      fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'fixture-password' } });
+      const note = screen.getByLabelText('Recovery information');
+      fireEvent.change(note, { target: { value: 'Synthetic account recovery request' } });
+      const user = userEvent.setup();
+      note.focus();
+      await user.keyboard('{Enter}');
+      expect(SecurityMfaApi.requestRecovery).not.toHaveBeenCalled();
+      request.focus();
+      await user.keyboard('{Enter}');
+      expect(request).toHaveAttribute('aria-busy', 'true');
+      expect(refresh).toBeDisabled();
+      fireEvent.click(request);
+      expect(SecurityMfaApi.requestRecovery).toHaveBeenCalledOnce();
+      await act(async () => finish());
+      expect(refresh).toBeEnabled();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('puts refresh and cancel on the same action row for a pending request', async () => {
+    signedIn();
+    vi.mocked(SecurityMfaApi.recoveryStatus).mockResolvedValue({
+      request: { id: 'fixture-pending', status: 'PENDING_REVIEW', expiresAt: '2099-01-01T00:00:00Z',
+        reason: 'Synthetic recovery request', approvals: 0, requiredApprovals: 2 } as never,
+    });
+    render(<MemoryRouter><MfaRecoveryPage /></MemoryRouter>);
+    const cancel = await screen.findByRole('button', { name: 'Cancel recovery request' });
+    const row = screen.getByRole('group', { name: 'Recovery actions' });
+    expect(row).toContainElement(cancel);
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Refresh recovery status' }));
+    expect(screen.queryByRole('button', { name: 'Request support review' })).not.toBeInTheDocument();
+    expect(SecurityMfaApi.requestRecovery).not.toHaveBeenCalled();
+  });
+
+  it('keeps reviewer choices and navigation in compact wrapping rows without applying a decision', async () => {
+    signedIn();
+    vi.mocked(SecurityMfaApi.adminRecoveryQueue).mockResolvedValue({
+      items: [{ id: 'fixture-review', userId: 'synthetic-requester', status: 'PENDING_REVIEW', revision: 1,
+        user: { username: 'Fixture' }, reason: 'Synthetic account recovery request',
+        expiresAt: '2099-01-01T00:00:00Z', reviews: [] } as never], nextCursor: 'page2',
+    });
+    render(<MemoryRouter><AdminMfaRecoveryPage /></MemoryRouter>);
+    const decisions = await screen.findByRole('group', { name: 'Review decision' });
+    expect(decisions).toHaveClass('flex-wrap', 'items-center');
+    const approval = screen.getByRole('button', { name: 'Approve this review' });
+    approval.focus();
+    await userEvent.setup().keyboard('{Enter}');
+    expect(approval).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(SecurityMfaApi.reviewRecovery).not.toHaveBeenCalled();
+    expect(screen.getByRole('group', { name: 'Recovery review navigation' })).toHaveClass('flex-wrap', 'items-center');
+  });
 });

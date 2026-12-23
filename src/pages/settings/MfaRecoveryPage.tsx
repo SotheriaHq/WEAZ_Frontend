@@ -18,6 +18,17 @@ function RecoveryContent() {
   const current = () => Boolean(initial.current) && identity() === initial.current;
   const flow = useMfaRecovery(current);
   const [setup, setSetup] = useState(false);
+  const [pending, setPending] = useState<'submit' | 'continue' | 'refresh' | 'cancel' | null>(null);
+  const pendingAction = useRef(false);
+  const run = async (action: NonNullable<typeof pending>, work: () => Promise<unknown>) => {
+    if (pendingAction.current || flow.busy) return;
+    pendingAction.current = true;
+    setPending(action);
+    try { await work(); }
+    finally { pendingAction.current = false; setPending(null); }
+  };
+  const actionBusy = flow.busy || pending !== null;
+  const actionClass = 'min-h-11 min-w-0 max-w-full whitespace-normal text-center [overflow-wrap:anywhere]';
   const setupOpen = useRef(setup); setupOpen.current = setup;
   const close = () => { setupOpen.current = false; setSetup(false); void flow.reload(); };
   return <div className="space-y-5 break-words">
@@ -36,21 +47,19 @@ function RecoveryContent() {
       {flow.canEnroll ? <>
         <p>Approval expires: {flow.request.approvedUntil ? new Date(flow.request.approvedUntil).toLocaleString() : 'Check status again'}.</p>
         <p>Your old methods stay active until the replacement works. Completing recovery retires old methods, old recovery codes and other signed-in sessions.</p>
-        <Button disabled={flow.busy} onClick={() => setSetup(true)}>Set up replacement authenticator</Button>
       </> : null}
       {flow.request.status === 'PENDING_REVIEW' && !flow.canContinueWithoutReview ? <p>No automatic approval is available. Check back after the support review.</p> : null}
       {flow.request.status === 'COMPLETED' ? <p>Your replacement method is active. Use your newly saved recovery codes going forward.</p> : null}
       {['CANCELLED', 'EXPIRED', 'REJECTED'].includes(flow.request.status) ? <p>This request has ended. You may submit a new request with relevant information; request limits still apply.</p> : null}
     </> : null}
     {flow.loaded && (flow.canSubmit || flow.active) ? <TextField label="Current password" aria-label="Current password" type="password" autoComplete="current-password" value={flow.password} maxLength={1024} onChange={event => flow.setPassword(event.target.value)} /> : null}
-    {flow.canContinueWithoutReview ? <Button loading={flow.busy} disabled={flow.busy} onClick={() => void flow.continueRecovery()}>Continue recovery</Button> : null}
-    {flow.canSubmit ? <>
-      <TextAreaField label={flow.request?.status === 'NEEDS_INFORMATION' ? 'Additional information for support' : 'What happened?'} aria-label="Recovery information" inputClassName="border-2" maxLength={1000} rows={4} value={flow.reason} onChange={event => flow.setReason(event.target.value)} />
-      <Button loading={flow.busy} disabled={flow.busy} onClick={() => void flow.submit()}>{flow.request?.status === 'NEEDS_INFORMATION' ? 'Send information for a new review' : 'Request support review'}</Button>
-    </> : null}
-    <div className="flex flex-wrap gap-3">
-      <Button variant="secondary" disabled={flow.busy} onClick={() => void flow.reload()}>Refresh recovery status</Button>
-      {flow.active ? <Button variant="secondary" disabled={flow.busy} onClick={() => void flow.cancel()}>Cancel recovery request</Button> : null}
+    {flow.canSubmit ? <TextAreaField label={flow.request?.status === 'NEEDS_INFORMATION' ? 'Additional information for support' : 'What happened?'} aria-label="Recovery information" inputClassName="border-2" maxLength={1000} rows={4} value={flow.reason} onChange={event => flow.setReason(event.target.value)} /> : null}
+    <div role="group" aria-label="Recovery actions" className="flex flex-wrap items-center gap-2" aria-busy={actionBusy}>
+      {flow.canEnroll ? <Button type="button" size="sm" variant="brand" className={actionClass} disabled={actionBusy} onClick={() => setSetup(true)}>Set up replacement authenticator</Button> : null}
+      {flow.canContinueWithoutReview ? <Button type="button" size="sm" variant="brand" className={actionClass} loading={pending === 'continue'} disabled={actionBusy} onClick={() => void run('continue', flow.continueRecovery)}>Continue recovery</Button> : null}
+      {flow.canSubmit ? <Button type="button" size="sm" variant="brand" className={actionClass} loading={pending === 'submit'} disabled={actionBusy} onClick={() => void run('submit', flow.submit)}>{flow.request?.status === 'NEEDS_INFORMATION' ? 'Send information for a new review' : 'Request support review'}</Button> : null}
+      <Button type="button" size="sm" variant="secondary" className={actionClass} loading={pending === 'refresh'} disabled={actionBusy} onClick={() => void run('refresh', flow.reload)}>Refresh recovery status</Button>
+      {flow.active ? <Button type="button" size="sm" variant="link" className={actionClass} loading={pending === 'cancel'} disabled={actionBusy} onClick={() => void run('cancel', flow.cancel)}>Cancel recovery request</Button> : null}
     </div>
     {flow.error ? <p role="alert" className="text-rose-600 dark:text-rose-300">{flow.error}</p> : null}
     {setup && flow.request ? <MfaSetupModal mode={{ kind: 'recover', requestId: flow.request.id }} isCurrent={() => setupOpen.current && current()} onClose={close} /> : null}
