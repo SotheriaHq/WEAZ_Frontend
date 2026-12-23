@@ -1,7 +1,6 @@
-import { preloadSearchPage } from '@/lib/preloadSearch';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { AppDispatch, RootState } from '@/store';
 import type { MarketV2Section } from '@/api/MarketV2Api';
 import { fetchWishlist } from '@/features/wishlistSlice';
@@ -25,8 +24,6 @@ import { useMarketUrlState } from '@/features/market-v2/useMarketUrlState';
 import { useMarketHome } from '@/features/market-v2/useMarketHome';
 import { useMarketItemOpener } from '@/features/market-v2/useMarketItemOpener';
 import { useIsOnline, useStaleOnReturn } from '@/features/market-v2/useMarketFreshness';
-import { AruIconGlyph } from '@/components/icons/AruIcon';
-import { searchIconDef } from '@/components/icons/definitions/search';
 import { marketAudienceLabel } from '@/features/market-v2/appliedFilters';
 
 const SCROLL_KEY = 'MARKET_PLACE_COMPOSED';
@@ -73,7 +70,6 @@ function MarketComposedHome({
   home: ReturnType<typeof useMarketHome>;
 }) {
   const dispatch = useDispatch<AppDispatch>();
-  const navigate = useNavigate();
   const isAuth = useSelector((state: RootState) => state.user.isAuthenticated);
   const { filters, sort, commit, linkCorrected, dismissLinkCorrection } = url;
   const { trackMarketSignal, flushMarketSignals } = signals;
@@ -109,10 +105,6 @@ function MarketComposedHome({
   const setAudience = (value: MarketAudience | null) =>
     commitFilters({ ...filters, audience: value ? [value] : [] });
   const selectedAudience = filters.audience.length === 1 ? filters.audience[0] : null;
-  const openMarketSearch = useCallback(() => {
-    beforeNavigate();
-    navigate('/search?type=product');
-  }, [beforeNavigate, navigate]);
 
   const sections = page?.sections ?? [];
   const hero = sections[0]?.template === 'CURATED_LIST' && sections[0].items.length > 0 ? sections[0] : null;
@@ -127,25 +119,21 @@ function MarketComposedHome({
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 pb-4 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-12">
-      <div className="space-y-8 sm:space-y-10">
+      <MarketPagedListSection
+        id="market-all-pieces"
+        heading={filtered ? "Matching pieces" : "Market catalogue"}
+        headingRef={gridHeadingRef}
+        list={catalog}
+        filters={filters}
+        sort={sort}
+        commit={commit}
+        context={catalogContext}
+        onOpen={openCatalogItem}
+        onTrackSignal={trackMarketSignal}
+        topControls
+        showCatalog={!emptyMarket && sectionsSettled}
+        beforeCatalog={<div className="space-y-8 sm:space-y-10">
         <header className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <h1 className="text-3xl font-extrabold tracking-tight text-[color:var(--wiez-text-primary)] sm:text-4xl">Market</h1>
-            <button
-              type="button"
-              onClick={openMarketSearch}
-              onPointerDown={preloadSearchPage}
-              onPointerEnter={preloadSearchPage}
-              onFocus={preloadSearchPage}
-              className="wiez-lg-surface wiez-lg-subtle wiez-lg-interactive inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
-              aria-label="Search the Market"
-            >
-              <span aria-hidden="true" className="inline-flex items-center leading-none">
-                <AruIconGlyph def={searchIconDef} size={19} />
-              </span>
-            </button>
-          </div>
-
           <div role="group" aria-label="Audience" className="flex min-h-[40px] items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <MarketFilterChip label="All" pressed={filters.audience.length === 0} onToggle={() => setAudience(null)} />
             {AUDIENCES.map((value) => (
@@ -236,25 +224,8 @@ function MarketComposedHome({
           </div>
         ) : null}
 
-        {/* The grid mounts once the sections above settle. Their skeleton can
-            resolve to rails of another height, an error line or nothing, and
-            a grid already on screen would jump with it (CLS 0.33 on /market).
-            Both requests still start together; only the grid's mount waits. */}
-        {emptyMarket || !sectionsSettled ? null : (
-          <MarketPagedListSection
-            id="market-all-pieces"
-            heading={filtered ? 'Matching pieces' : 'All pieces'}
-            headingRef={gridHeadingRef}
-            list={catalog}
-            filters={filters}
-            sort={sort}
-            commit={commit}
-            context={catalogContext}
-            onOpen={openCatalogItem}
-            onTrackSignal={trackMarketSignal}
-          />
-        )}
-      </div>
+        </div>}
+      />
       {overlay}
     </div>
   );
