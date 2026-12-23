@@ -6,7 +6,10 @@ const SETTINGS_ROOT = '/settings';
 const INVALID_PATH = /^\/(?:auth|login|signup|sign-up|forgot-password|reset-password|verify-email)(?:\/|$)|^\/email\/verify(?:\/|$)/i;
 
 export function safeSettingsPath(value: unknown): string | null {
-  if (typeof value !== 'string' || !/^\/(?![\\/])/.test(value) || /[\\\u0000-\u0020\u007f]/.test(value)) return null;
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
+  for (const char of value) {
+    if (char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127) return null;
+  }
   try {
     const url = new URL(value, 'https://settings.invalid');
     if (url.origin !== 'https://settings.invalid' || INVALID_PATH.test(url.pathname) || /%2f|%5c/i.test(url.pathname)) return null;
