@@ -7,7 +7,6 @@ import { getDraftExpiryStats, type DraftExpiryStats } from '@/api/collectionUplo
 import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/Dropdown';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { DraftExpiryStats as DraftExpiryStatsComponent } from '@/components/collections/DraftExpiryComponents';
-import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import useCachedResource from '@/hooks/useCachedResource';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { financeIconDef } from '@/components/icons/definitions/finance';
@@ -88,10 +87,6 @@ const DashboardHome: React.FC = () => {
     }));
   }, [actionRequired]);
 
-  if (loading && !overview) {
-    return <StudioPageSkeleton variant="dashboard" />;
-  }
-
   return (
     <div className={`${isEmbeddedMobile ? 'space-y-4' : 'space-y-5 sm:space-y-8'} animate-in fade-in duration-500`}>
 
@@ -111,9 +106,9 @@ const DashboardHome: React.FC = () => {
             </DropdownMenu>
           </Dropdown>
         </div>
-        {!metrics.periodSupported || error ? (
+        {loading || !metrics.periodSupported || error ? (
           <p role="status" className="mb-2 text-xs text-gray-600 dark:text-gray-300">
-            {error ? (overview ? 'Could not refresh. Showing last loaded information.' : 'Overview is unavailable.') : 'Period information is unavailable.'}
+            {loading ? 'Loading selected period…' : error ? (overview ? 'Could not refresh. Showing last loaded information.' : 'Overview is unavailable.') : 'Period information is unavailable.'}
             {error ? <button type="button" onClick={() => void refetch()} className="ml-2 font-semibold text-purple-600">Retry</button> : null}
           </p>
         ) : null}
@@ -246,7 +241,7 @@ const DashboardHome: React.FC = () => {
               <p className="text-xs text-gray-500 dark:text-gray-400">Action summary unavailable.</p>
             ) : normalizedActionRequired.length === 0 ? (
               <div className="py-3 text-center lg:py-6">
-                <p className="text-sm text-gray-500 dark:text-gray-400">No pending actions 🎉</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">No priority actions in the current list.</p>
               </div>
             ) : (
               <div>
@@ -329,7 +324,7 @@ const MetricCard: React.FC<{
   shadeClass?: string;
   accentColor?: string;
 }> = ({ title, value, marker, markerClassName, subtitle, shadeClass = 'wiez-shade-1', accentColor }) => (
-  <div className={`cursor-pointer rounded-2xl p-3.5 sm:p-4 lg:p-5 wiez-card-base ${shadeClass}`}>
+  <div className={`rounded-2xl p-3.5 sm:p-4 lg:p-5 wiez-card-base ${shadeClass}`}>
     <div className="mb-1.5 flex items-start justify-between gap-2 lg:mb-2">
       <p className={`min-w-0 text-xs font-bold leading-4 sm:text-sm ${accentColor || 'text-purple-700 dark:text-purple-300'}`}>{title}</p>
       <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-xl text-sm shadow-[] sm:h-8 sm:w-8 sm:text-base ${markerClassName}`}>

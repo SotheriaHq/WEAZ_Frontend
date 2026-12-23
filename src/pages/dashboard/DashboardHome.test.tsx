@@ -59,6 +59,7 @@ describe('Studio overview truthful compact presentation',()=>{
     expect(screen.queryByText('Today')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitemradio',{name:'Year to date'}));
     await waitFor(()=>expect(brandApi.getDashboardOverview).toHaveBeenCalledWith('brand-id','ytd'));
-    expect(screen.getByRole('button',{name:'Choose overview period, Year to date'})).toBeVisible();
+    expect(await screen.findByRole('button',{name:'Choose overview period, Year to date'})).toBeVisible();
+    expect(await screen.findByText('₦300.00')).toBeVisible();
   });
 });
