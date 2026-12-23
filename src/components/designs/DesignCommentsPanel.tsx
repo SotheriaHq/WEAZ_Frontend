@@ -29,6 +29,7 @@ type Props = {
   onCommentAdded?: () => void;
   onCommentRemoved?: () => void;
   showComposer?: boolean;
+  boundedDesktopPaging?: boolean;
   contentOwnerId?: string; // brand/content owner for delete gating
   currentUserId?: string; // viewer id
   externalComment?: CommentV2Dto | null;
@@ -41,6 +42,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
   onCommentAdded,
   onCommentRemoved,
   showComposer = true,
+  boundedDesktopPaging = false,
   contentOwnerId,
   currentUserId,
   externalComment,
@@ -48,6 +50,11 @@ const DesignCommentsPanel: React.FC<Props> = ({
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
+  const windowSize = 100;
+  const [windowIndex, setWindowIndex] = React.useState(0);
+  const commentScroller = React.useRef<HTMLDivElement>(null);
+  const windowPositions = React.useRef<Record<number, number>>({});
+  const [pageFailed, setPageFailed] = React.useState(false);
   const [items, setItems] = React.useState<CommentV2Dto[]>([]);
   const [busy, setBusy] = React.useState(false);
   const [cursor, setCursor] = React.useState<string | null>(null);
@@ -64,7 +71,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
   const mergeAndSort = (a: CommentV2Dto[], b: CommentV2Dto[]) => {
     const merged = [...a, ...b];
     merged.sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime());
-    return merged.slice(0, 400);
+    return boundedDesktopPaging ? [...new Map(merged.map(item => [item.id, item])).values()] : merged.slice(0, 400);
   };
 
   React.useEffect(() => {
@@ -112,6 +119,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
   const loadMore = async () => {
     if (busy || !hasNext) return;
     setBusy(true);
+    setPageFailed(false);
     try {
       const res = await fetchUnifiedCollectionCommentsQuery(queryClient, collectionId, {
         cursor,
@@ -125,7 +133,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
       setCursor(res.endCursor);
       setHasNext(res.hasNextPage);
     } catch {
-      /* keep what we already have */
+      setPageFailed(true);
     } finally {
       setBusy(false);
     }
@@ -133,6 +141,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
 
   React.useEffect(() => {
     setItems([]); setCursor(null); setHasNext(false);
+    setWindowIndex(0); setPageFailed(false); windowPositions.current = {};
     void loadInitial();
     joinCollectionMedia(mediaId);
     joinCollection(collectionId);
@@ -254,12 +263,28 @@ const DesignCommentsPanel: React.FC<Props> = ({
     setShowEmojiPicker(false);
   }
 
+  const lastWindow = Math.max(0, Math.ceil(items.length / windowSize) - 1);
+  const activeWindow = Math.min(windowIndex,lastWindow);
+  const visibleItems = boundedDesktopPaging ? items.slice(activeWindow * windowSize, (activeWindow + 1) * windowSize) : items;
+  React.useLayoutEffect(() => {
+    if (boundedDesktopPaging && commentScroller.current) commentScroller.current.scrollTop = windowPositions.current[activeWindow] ?? 0;
+  }, [activeWindow,boundedDesktopPaging]);
+  const goToWindow = (destination: number) => {
+    if (commentScroller.current) windowPositions.current[activeWindow] = commentScroller.current.scrollTop;
+    setWindowIndex(destination);
+  };
+
   return (
     <div className={`flex h-full flex-col ${className ?? ''}`}>
+      {boundedDesktopPaging && lastWindow > 0 ? <nav className="mb-1 flex shrink-0 items-center justify-between gap-1 text-xs text-theme-secondary" aria-label="Comment pages">
+        <button type="button" disabled={activeWindow === 0} onClick={() => goToWindow(activeWindow - 1)}>Newer comments</button>
+        <span aria-live="polite">{activeWindow * windowSize + 1}–{Math.min((activeWindow + 1) * windowSize, items.length)}</span>
+        <button type="button" disabled={activeWindow === lastWindow} onClick={() => goToWindow(activeWindow + 1)}>Older comments</button>
+      </nav> : null}
       {/* List — scrolls inline, no frame of its own; the modal supplies the surface. */}
-      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-wiez overscroll-contain pr-1">
+      <div ref={commentScroller} className="min-h-0 flex-1 overflow-y-auto scrollbar-wiez overscroll-contain pr-1">
         <div className="space-y-1">
-          {items.map((c) => (
+          {visibleItems.map((c) => (
             <div
               key={c.id}
               ref={(node) => { commentNodeRefs.current[c.id] = node; }}
@@ -314,8 +339,9 @@ const DesignCommentsPanel: React.FC<Props> = ({
             </div>
           )}
         </div>
-        {hasNext && (
+        {hasNext && (!boundedDesktopPaging || activeWindow === lastWindow) && (
           <div className="pt-2">
+            {boundedDesktopPaging && pageFailed ? <p role="status" className="px-3 text-xs text-theme-secondary">Could not load older comments. Try again.</p> : null}
             <button
               type="button"
               className="w-full rounded-lg px-3 py-2 text-sm font-medium text-fuchsia-700 transition hover:bg-fuchsia-500/10 disabled:opacity-50 dark:text-fuchsia-300"
