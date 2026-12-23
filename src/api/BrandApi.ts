@@ -2089,9 +2089,9 @@ export const brandApi = {
   },
 
 
-  async getDashboardOverview(brandId: string) {
+  async getDashboardOverview(brandId: string, range: 'all' | '7d' | '30d' | 'ytd' = 'all') {
     try {
-      const response = await apiClient.get(`/brands/${brandId}/dashboard/overview`);
+      const response = await apiClient.get(`/brands/${brandId}/dashboard/overview`, { params: { range } });
       return unwrapApiResponse<any>(response.data);
     } catch (error) {
       console.error('Error fetching dashboard overview:', error);

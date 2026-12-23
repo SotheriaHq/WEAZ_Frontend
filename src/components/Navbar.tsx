@@ -109,7 +109,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const isMarketHome = location.pathname === '/market';
   const committedSearch = useCommittedSearch();
   const isMobileViewport = useSelector(selectIsMobile);
-  const hideStandaloneNotifications = isSettingsPage || (collapseNotificationsIntoProfile && isMobileViewport);
+  const isStudioProfileMenu = profileMenuContext === 'studio';
+  const hideStandaloneNotifications = isSettingsPage || (collapseNotificationsIntoProfile && isMobileViewport) || isStudioProfileMenu;
 
   const goToNotifications = React.useCallback(() => {
     if (location.pathname === '/notifications') return;
@@ -162,7 +163,6 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   };
   const profileHomeRoute = user ? getProfileOrHomeUrl(user) : '/profile';
   const savedRoute = hasBrandAccess ? '/profile?tab=Content' : profileHomeRoute;
-  const isStudioProfileMenu = profileMenuContext === 'studio';
   const showStudioMenuEntry =
     !isStudioProfileMenu && hasBrandAccess && storeSetupComplete === true;
 
