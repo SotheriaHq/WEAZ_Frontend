@@ -154,7 +154,7 @@ jobs:
         run: npx vitest run src/__tests__/LoginPage.googleAuth.test.tsx -t 'first-login rotation|generic invalid-credential|temporary credential|post-rotation sign-in'
 
       - name: Admin temporary-password confirmation reference
-        run: npx vitest run src/components/admin/AdminReissueIdentityReference.test.tsx
+        run: npx vitest run src/components/admin/AdminReissueIdentityReference.test.tsx src/__tests__/userUid.test.ts
 
       - name: Admin content review modes
         run: npx vitest run src/pages/admin/AdminContentReviewPage.test.tsx
