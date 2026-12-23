@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Navigate, useParams, useLocation } from 'react-router-dom';
 import { brandApi } from '@/api/BrandApi';
-import DesignApi from '@/api/DesignApi';
+import { buildRunwayDesignFocusHref, classifyCollectionRoute } from '@/lib/runwayDesignFocus';
 import { Layout } from '@/components/Layout';
 import InlineStoreCollectionView from '@/components/catalog/InlineStoreCollectionView';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
@@ -9,51 +9,36 @@ import InlineProductDetail from '@/components/catalog/InlineProductDetail';
 import useCachedResource from '@/hooks/useCachedResource';
 import { useSmartBack } from '@/hooks/useSmartBack';
 
-type CollectionRouteKind = 'store' | 'design-page' | 'design-modal';
+type CollectionRouteKind = 'store' | 'design' | 'unavailable';
 
 const CollectionRouter: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const smartBack = useSmartBack();
   const location = useLocation();
 
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
 
-  const { data: routeKind, loading } = useCachedResource<CollectionRouteKind | null>({
+  const { data: routeKind, loading, error, refetch } = useCachedResource<CollectionRouteKind | null>({
     queryKey: ['collection', 'router', id],
+    retainPreviousData: false,
     queryFn: async () => {
       if (!id) return null;
-
       try {
-        const design = await DesignApi.getDesignDetail(id);
-        if (design) return 'design-page';
-      } catch {
-        // Not an explicit design; continue with collection detection.
-      }
-
-      try {
-        const d = await brandApi.getCollectionDetail(id, { scope: 'all' });
-        if (d?.isAvailableInStore === true || d?.domain === 'STORE') {
-          return 'store';
-        }
-        return 'design-modal';
-      } catch {
-        return 'design-modal';
+        const detail = await brandApi.getCollectionDetail(id, { scope: 'all' });
+        if (!detail) throw new Error('Could not load this collection.');
+        return classifyCollectionRoute(detail);
+      } catch (failure: unknown) {
+        const status = (failure as { response?: { status?: number } })?.response?.status;
+        if (status === 403 || status === 404) return 'unavailable';
+        throw failure;
       }
     },
     enabled: Boolean(id),
   });
 
-  useEffect(() => {
-    if (!id || loading || !routeKind || routeKind === 'store') return;
-    navigate(`/designs/${encodeURIComponent(id)}${location.search}${location.hash}`, {
-      replace: true,
-    });
-  }, [id, loading, location.hash, location.search, navigate, routeKind]);
-
   if (!id) return null;
 
-  if (loading || routeKind !== 'store') {
+  if (loading) {
     return (
       <Layout>
         <div className="min-h-screen w-full bg-gray-50 dark:bg-black flex items-center justify-center">
@@ -66,6 +51,22 @@ const CollectionRouter: React.FC = () => {
               ))}
             </div>
           </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (routeKind === 'design') {
+    return <Navigate to={buildRunwayDesignFocusHref(id, location.search, location.hash)} state={location.state} replace />;
+  }
+
+  if (routeKind !== 'store') {
+    return (
+      <Layout>
+        <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center gap-4 px-4 text-center">
+          <h1 className="text-2xl font-bold text-theme">{error ? 'Could not load this collection' : 'Collection unavailable'}</h1>
+          {error ? <button type="button" onClick={() => void refetch()}>Try again</button> : null}
+          <button type="button" onClick={smartBack}>Go back</button>
         </div>
       </Layout>
     );

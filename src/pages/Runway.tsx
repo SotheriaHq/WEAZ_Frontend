@@ -3,7 +3,7 @@ import RunwayQueueNotices from '@/components/custom-orders/RunwayQueueNotices';
 import RunwayExposure from '@/components/runway/RunwayExposure';
 import { useMarketSignals } from '@/hooks/useMarketSignals';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { RefreshCcw, WifiOff, ServerCrash, SearchX, Sparkles, TrendingUp, Clock } from 'lucide-react';
 import '@/components/runway/runwayState.css';
@@ -33,6 +33,7 @@ import { useScrollRestore } from '@/components/ScrollRestoreProvider';
 import { useMarketSurfacePrefetch } from '@/hooks/useMarketSurfacePrefetch';
 import useRunwayFeed from '@/hooks/useRunwayFeed';
 import useRunwayPinnedFeed from '@/hooks/useRunwayPinnedFeed';
+import { getRunwayDesignReturnTo } from '@/lib/runwayDesignFocus';
 import { queryKeys } from '@/query/queryKeys';
 import {
   RUNWAY_CHIPS_HEIGHT_PX,
@@ -265,6 +266,7 @@ const Runway: React.FC<RunwayProps> = () => {
   const user = useSelector((s: RootState) => s.user.profile);
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const dispatch = useDispatch();
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -371,15 +373,30 @@ const Runway: React.FC<RunwayProps> = () => {
     return refetch();
   }, [refetch]);
 
-  const isPinnedMode = searchParams.get('feedMode') === 'searchPinned';
-  const pinnedQuery = searchParams.get('query') ?? '';
+  const isDesignFocus = searchParams.get('feedMode') === 'designFocus';
+  const isPinnedMode = searchParams.get('feedMode') === 'searchPinned' || isDesignFocus;
+  const pinnedQuery = isDesignFocus ? '' : searchParams.get('query') ?? '';
+  const focusMediaId = isDesignFocus ? searchParams.get('anchorMediaId') ?? undefined : undefined;
   const pinnedAnchorId = searchParams.get('anchorDesignId') ?? undefined;
   const [pinnedCursor, setPinnedCursor] = useState<string | undefined>(undefined);
   const [pinnedItems, setPinnedItems] = useState<MarketItem[]>([]);
   const pinnedFeed = useRunwayPinnedFeed(
-    { query: pinnedQuery, anchorDesignId: pinnedAnchorId, cursor: pinnedCursor, limit: 12 },
-    { enabled: isPinnedMode },
+    {
+      query: pinnedQuery,
+      anchorDesignId: pinnedAnchorId,
+      anchorMediaId: focusMediaId,
+      cursor: isDesignFocus ? undefined : pinnedCursor,
+      limit: isDesignFocus ? 1 : 12,
+    },
+    { enabled: isPinnedMode && (!isDesignFocus || Boolean(pinnedAnchorId)) },
   );
+  const presentationItems = useMemo(() => {
+    if (!isDesignFocus) return pinnedItems;
+    if (!pinnedAnchorId) return [];
+    return (pinnedFeed.data?.items ?? [])
+      .filter((item) => item.designId === pinnedAnchorId || item.collectionId === pinnedAnchorId)
+      .map((item) => focusMediaId && item.id === focusMediaId ? { ...item, initialMediaId: focusMediaId } : item);
+  }, [isDesignFocus, pinnedItems, pinnedFeed.data, pinnedAnchorId, focusMediaId]);
 
   useEffect(() => {
     setPinnedCursor(undefined);
@@ -388,7 +405,7 @@ const Runway: React.FC<RunwayProps> = () => {
 
   useEffect(() => {
     const data = pinnedFeed.data;
-    if (!isPinnedMode || !data) return;
+    if (!isPinnedMode || isDesignFocus || !data) return;
     setPinnedItems((prev) => {
       const base = pinnedCursor ? prev : [];
       const seen = new Set(base.map((entry) => entry.id));
@@ -401,15 +418,20 @@ const Runway: React.FC<RunwayProps> = () => {
       }
       return merged;
     });
-  }, [pinnedFeed.data, isPinnedMode, pinnedCursor]);
+  }, [pinnedFeed.data, isPinnedMode, isDesignFocus, pinnedCursor]);
 
   const exitPinnedToDefaultFeed = useCallback(() => {
+    if (isDesignFocus) {
+      navigate(getRunwayDesignReturnTo(location.state), { replace: true });
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.delete('feedMode');
     next.delete('query');
     next.delete('anchorDesignId');
+    next.delete('anchorMediaId');
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [isDesignFocus, location.state, navigate, searchParams, setSearchParams]);
 
   const broadenPinnedSearch = useCallback(() => {
     navigate(`/search?q=${encodeURIComponent(pinnedQuery)}`);
@@ -720,8 +742,11 @@ const Runway: React.FC<RunwayProps> = () => {
   );
 
   if (isPinnedMode) {
-    const pinnedLoading = pinnedFeed.isLoading && pinnedItems.length === 0;
-    const hasMore = Boolean(pinnedFeed.data?.hasMore);
+    const pinnedLoading = pinnedFeed.isLoading && presentationItems.length === 0;
+    const hasMore = !isDesignFocus && Boolean(pinnedFeed.data?.hasMore);
+    const focusUnavailable = isDesignFocus && !pinnedLoading && presentationItems.length === 0;
+    const focusTitle = presentationItems[0]?.collectionTitle ?? 'Design';
+    const focusMessage = pinnedFeed.isError ? 'Unable to load this design.' : 'This design is unavailable.';
     const exhausted = !pinnedLoading && !hasMore;
 
     if (isMobileReels) {
@@ -750,11 +775,11 @@ const Runway: React.FC<RunwayProps> = () => {
             }}
           >
             <RunwayReelsFeed
-              items={pinnedItems}
+              items={presentationItems}
               scrollLocked={Boolean(commentsItem)}
               isLoading={pinnedLoading}
               hasNextPage={hasMore}
-              isFetchingMore={pinnedFeed.isFetching && pinnedItems.length > 0}
+              isFetchingMore={pinnedFeed.isFetching && presentationItems.length > 0}
               onLoadMore={() => {
                 if (pinnedFeed.data?.nextCursor) {
                   setPinnedCursor(pinnedFeed.data.nextCursor);
@@ -770,22 +795,31 @@ const Runway: React.FC<RunwayProps> = () => {
                 <div className="flex items-center justify-between gap-2 bg-gradient-to-b from-black/75 to-transparent px-3 pb-2 pt-2">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/70">
-                      Pinned search
+                      {isDesignFocus ? 'Runway' : 'Pinned search'}
                     </p>
-                    <p className="text-sm font-bold text-white">“{pinnedQuery}”</p>
+                    <p className="text-sm font-bold text-white">{isDesignFocus ? focusTitle : <>“{pinnedQuery}”</>}</p>
                   </div>
                   <button
                     type="button"
                     onClick={exitPinnedToDefaultFeed}
                     className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage wiez-lg-interactive shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white"
                   >
-                    Exit pin
+                    {isDesignFocus ? 'Back' : 'Exit pin'}
                   </button>
                 </div>
               }
             />
           </div>
-          {exhausted && pinnedItems.length > 0 ? (
+          {focusUnavailable ? (
+            <div className="pointer-events-none fixed inset-0 z-20 grid place-items-center p-6 text-center text-white">
+              <div className="pointer-events-auto flex flex-col items-center gap-3">
+                <p>{focusMessage}</p>
+                {pinnedFeed.isError ? <button type="button" onClick={() => void pinnedFeed.refetch()}>Try again</button> : null}
+                <button type="button" onClick={exitPinnedToDefaultFeed}>Back</button>
+              </div>
+            </div>
+          ) : null}
+          {!isDesignFocus && exhausted && presentationItems.length > 0 ? (
             <div className="sr-only">End of pinned matches for {pinnedQuery}</div>
           ) : null}
           <DesignViewModal
@@ -820,16 +854,16 @@ const Runway: React.FC<RunwayProps> = () => {
         <div className="wiez-lg-surface wiez-lg-regular sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-theme-secondary">
-              Pinned to your search
+              {isDesignFocus ? 'Runway' : 'Pinned to your search'}
             </p>
-            <h2 className="truncate text-lg font-bold text-theme">“{pinnedQuery}”</h2>
+            <h2 className="truncate text-lg font-bold text-theme">{isDesignFocus ? focusTitle : <>“{pinnedQuery}”</>}</h2>
           </div>
           <button
             type="button"
             onClick={exitPinnedToDefaultFeed}
             className="wiez-lg-surface wiez-lg-subtle wiez-lg-active wiez-lg-interactive shrink-0 rounded-full px-4 py-2 text-xs font-semibold"
           >
-            Continue normal Runway feed
+            {isDesignFocus ? 'Back' : 'Continue normal Runway feed'}
           </button>
         </div>
 
@@ -844,13 +878,13 @@ const Runway: React.FC<RunwayProps> = () => {
                 <DesignSkeleton key={i} />
               ))}
             </Masonry>
-          ) : pinnedItems.length > 0 ? (
+          ) : presentationItems.length > 0 ? (
             <Masonry
               breakpointCols={MASONRY_BREAKPOINT_COLS}
               className="flex -ml-6 w-auto"
               columnClassName="pl-6 space-y-6 bg-clip-padding"
             >
-              {pinnedItems.map((item, index) => (
+              {presentationItems.map((item, index) => (
                 <div key={item.id} className="w-full">
                   <DesignCard
                     variant="runway"
@@ -865,7 +899,12 @@ const Runway: React.FC<RunwayProps> = () => {
             </Masonry>
           ) : (
             <div className="rounded-2xl border border-[color:var(--border-default)]/70 bg-[color:var(--surface-muted)]/50 p-10 text-center text-theme-secondary">
-              No matching designs for “{pinnedQuery}” yet.
+              {isDesignFocus ? focusMessage : <>No matching designs for “{pinnedQuery}” yet.</>}
+              {isDesignFocus && pinnedFeed.isError ? (
+                <button type="button" className="mt-3 block w-full font-semibold" onClick={() => void pinnedFeed.refetch()}>
+                  Try again
+                </button>
+              ) : null}
             </div>
           )}
 
@@ -882,7 +921,7 @@ const Runway: React.FC<RunwayProps> = () => {
             </div>
           ) : null}
 
-          {exhausted ? (
+          {!isDesignFocus && exhausted ? (
             <div className="mt-6 rounded-2xl border border-[color:var(--border-default)]/70 bg-[color:var(--surface-muted)]/60 p-6 text-center">
               <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
                 <button

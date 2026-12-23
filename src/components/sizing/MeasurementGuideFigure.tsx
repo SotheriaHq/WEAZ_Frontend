@@ -551,7 +551,7 @@ export function MeasurementGuideFigure({ label, pointKey, view }: { label: strin
     }
   }
   return (
-    <svg viewBox="0 0 400 620" role="img" aria-label={`${label}, ${view} view${!shown && mark ? `, tape guide shown in ${mark.v} view` : ''}`} className="aru-guide-svg">
+    <svg viewBox="65 16 270 590" role="img" aria-label={`${label}, ${view} view${!shown && mark ? `, tape guide shown in ${mark.v} view` : ''}`} className="aru-guide-svg">
       <GuideFigure view={view} bent={Boolean(shown && mark.pose === 'bent')} />
       {shown && mark.guide?.map(([x1,y1,x2,y2]) => <line key={`${x1},${y1},${x2},${y2}`} x1={x1} y1={y1} x2={x2} y2={y2} className="aru-guide-projection" />)}
       {path}

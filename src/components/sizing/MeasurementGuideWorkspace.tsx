@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { MEASUREMENT_GUIDES, type MeasurementGuideItem } from '@/lib/measurementGuideData';
 import { GUIDE_MEASUREMENT_MARKS, MeasurementGuideFigure, type GuideBodyView } from './MeasurementGuideFigure';
-import './DesktopMeasurementGuide.css';
+import './MeasurementGuideWorkspace.css';
 
 export const GUIDE_REGIONS = [
   ['ALL', 'All points'], ['UPPER', 'Upper body'], ['MID', 'Mid-body / torso'],
@@ -28,16 +28,17 @@ export function getVisibleGuides(region: GuideRegion, query: string) {
 const regionName = (region: GuideRegion) => GUIDE_REGIONS.find(([key]) => key === region)?.[1] ?? region;
 const BODY_VIEWS: GuideBodyView[] = ['front', 'side', 'back'];
 
-interface DesktopMeasurementGuideProps {
+interface MeasurementGuideWorkspaceProps {
   unit: 'cm' | 'in';
   onUnitChange: (unit: 'cm' | 'in') => void;
 }
 
-export default function DesktopMeasurementGuide({ unit, onUnitChange }: DesktopMeasurementGuideProps) {
+export default function MeasurementGuideWorkspace({ unit, onUnitChange }: MeasurementGuideWorkspaceProps) {
   const [category, setCategory] = useState<GuideRegion>('ALL');
   const [query, setQuery] = useState('');
   const [activeKey, setActiveKey] = useState('CHEST_BUST');
   const [view, setView] = useState<GuideBodyView>('front');
+  const [phonePane, setPhonePane] = useState<'finder' | 'guide'>('finder');
   const pointList = useRef<HTMLDivElement>(null);
   const instructionScroll = useRef<HTMLDivElement>(null);
   const visible = useMemo(() => getVisibleGuides(category, query), [category, query]);
@@ -84,12 +85,16 @@ export default function DesktopMeasurementGuide({ unit, onUnitChange }: DesktopM
         <div><h1>Find the right measurement.</h1><p>Select a region and point. The body view, measurement line and instructions update together.</p></div>
         <a href="#size-chart-preferences">Size charts &amp; preferences</a>
       </header>
-      <div className="aru-guide-grid">
-        <aside className="aru-guide-panel aru-guide-rail">
+      <div className="aru-guide-grid" data-phone-pane={phonePane}>
+        <div className="aru-guide-phone-tabs" role="tablist" aria-label="Measurement details">
+          <button type="button" role="tab" id="aru-guide-finder-tab" aria-selected={phonePane === 'finder'} aria-controls="aru-guide-finder" onClick={() => setPhonePane('finder')}>Find point</button>
+          <button type="button" role="tab" id="aru-guide-instructions-tab" aria-selected={phonePane === 'guide'} aria-controls="aru-guide-instructions" onClick={() => setPhonePane('guide')}>Instructions</button>
+        </div>
+        <aside id="aru-guide-finder" className="aru-guide-panel aru-guide-rail">
           <input type="search" value={query} onChange={(e) => search(e.target.value)} placeholder="Search measurement points" aria-label="Search measurement points" className="aru-guide-search" />
           <section className="aru-guide-section">
             <div className="aru-guide-section-title"><strong>Body regions</strong><span>Categories</span></div>
-            <div className="aru-guide-scroll aru-guide-category-list" role="group" aria-label="Body region categories">
+            <div className="aru-guide-scroll aru-guide-category-list" tabIndex={0} role="group" aria-label="Body region categories">
               {GUIDE_REGIONS.map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={category === key} className="aru-guide-category" onClick={() => selectRegion(key)}>
                   <i aria-hidden="true" /><span>{label}</span><small>{MEASUREMENT_GUIDES.filter((p) => key === 'ALL' || guideRegion(p) === key).length}</small>
@@ -99,7 +104,7 @@ export default function DesktopMeasurementGuide({ unit, onUnitChange }: DesktopM
           </section>
           <section className="aru-guide-section">
             <div className="aru-guide-section-title"><strong>Measurement points</strong><span>{visible.length} of {MEASUREMENT_GUIDES.length}</span></div>
-            <div ref={pointList} className="aru-guide-scroll aru-guide-point-list" role="listbox" aria-label="Measurement points" onKeyDown={onListKey}>
+            <div ref={pointList} className="aru-guide-scroll aru-guide-point-list" tabIndex={0} role="listbox" aria-label="Measurement points" onKeyDown={onListKey}>
               {!visible.length && <p className="aru-guide-empty">No matching point. Try another word.</p>}
               {visible.map((p, index) => {
                 const group = guideRegion(p);
@@ -125,7 +130,7 @@ export default function DesktopMeasurementGuide({ unit, onUnitChange }: DesktopM
           <div className="aru-guide-caption" aria-live="polite"><strong>{active.label}</strong>{mark && <small>{view === mark.v ? mark.note : `Tape guide shown in ${mark.v} view`}</small>}</div>
           <div className="aru-guide-legend"><span><i className="aru-guide-legend-line" />Tape path</span><span><i className="aru-guide-legend-around" />Around body</span><span><i className="aru-guide-legend-point" />Landmark</span></div>
         </section>
-        <article className="aru-guide-panel aru-guide-instructions">
+        <article id="aru-guide-instructions" className="aru-guide-panel aru-guide-instructions">
           <header className="aru-guide-inspector-heading" aria-live="polite">
             <div className="aru-guide-eyebrow">{regionName(region)}</div><h2>{active.label}</h2>
             <div className="aru-guide-range"><span>Reference range <strong>{unit === 'cm' ? `${active.minCm} – ${active.maxCm} cm` : `${active.minInches} – ${active.maxInches} in`}</strong></span>

@@ -21,6 +21,7 @@ export interface MarketItem {
   legacyCollectionId?: string | null;
   collectionId: string;
   coverMediaId?: string | null;
+  initialMediaId?: string;
   collectionTitle: string;
   collectionDescription?: string | null;
   brandId: string;

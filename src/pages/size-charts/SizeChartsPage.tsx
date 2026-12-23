@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Sparkles, CheckCircle2, AlertCircle, ArrowRight, BookOpen, Layers } from 'lucide-react';
+import { Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
 import { customOrdersBuyerApi, type CustomOrderChartFamily } from '@/api/CustomOrderApi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import {
@@ -11,11 +11,7 @@ import {
   WOMEN_ALPHA_ROWS,
   type AlphaDisplayRow,
 } from '@/lib/sizeCharts';
-import {
-  MEASUREMENT_GUIDES,
-} from '@/lib/measurementGuideData';
-import MeasurementSilhouetteVisualizer from '@/components/sizing/MeasurementSilhouetteVisualizer';
-import DesktopMeasurementGuide from '@/components/sizing/DesktopMeasurementGuide';
+import MeasurementGuideWorkspace from '@/components/sizing/MeasurementGuideWorkspace';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
 
@@ -36,15 +32,6 @@ const ACTIVE_CHART_EXPLANATION: Record<CustomOrderChartFamily, string> = {
   HYBRID_US_NIGERIA: 'US-Nigeria hybrid keeps US-facing labels, while the stricter US or Nigeria fit band drives bespoke sizing.',
   ASIA: 'Asia display keeps alpha sizing as the visible reference while body measurements remain the authoritative source of truth.',
 };
-
-const CATEGORIES = [
-  { key: 'ALL', label: 'All Points (38)' },
-  { key: 'UPPER_BODY', label: 'Upper Body & Torso' },
-  { key: 'ARMS', label: 'Arms & Sleeves' },
-  { key: 'LOWER_BODY', label: 'Lower Body & Legs' },
-  { key: 'LENGTH', label: 'Garment Lengths' },
-  { key: 'ACCESSORIES', label: 'Head & Accessories' },
-] as const;
 
 const SizeTable: React.FC<{
   title: string;
@@ -128,9 +115,6 @@ const SizeTable: React.FC<{
 const SizeChartsPage: React.FC = () => {
   const navigate = useNavigate();
   const [displayChartFamily, setDisplayChartFamily] = useState<CustomOrderChartFamily>('UK');
-  const [activeCategory, setActiveCategory] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activePointKey, setActivePointKey] = useState<string | null>('CHEST_BUST');
   const [unit, setUnit] = useState<'cm' | 'in'>('cm');
 
   useEffect(() => {
@@ -166,31 +150,10 @@ const SizeChartsPage: React.FC = () => {
     });
   };
 
-  const filteredGuides = useMemo(() => {
-    return MEASUREMENT_GUIDES.filter((guide) => {
-      const matchesCategory = activeCategory === 'ALL' || guide.category === activeCategory;
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch =
-        !q ||
-        guide.label.toLowerCase().includes(q) ||
-        guide.summary.toLowerCase().includes(q) ||
-        guide.key.toLowerCase().includes(q) ||
-        guide.categoryLabel.toLowerCase().includes(q);
-      return matchesCategory && matchesSearch;
-    });
-  }, [activeCategory, searchQuery]);
-
-  const activeGuide = useMemo(() => {
-    if (!activePointKey) return filteredGuides[0] || MEASUREMENT_GUIDES[0];
-    return MEASUREMENT_GUIDES.find((g) => g.key === activePointKey) || filteredGuides[0] || MEASUREMENT_GUIDES[0];
-  }, [activePointKey, filteredGuides]);
-
   return (
     <div className="min-h-screen bg-background-light text-slate-900 dark:bg-background-dark dark:text-slate-100">
-      <main className="mx-auto w-full max-w-7xl px-4 py-8 md:px-8 space-y-8">
-        <div className="hidden lg:block">
-          <DesktopMeasurementGuide unit={unit} onUnitChange={setUnit} />
-        </div>
+      <main className="mx-auto w-full max-w-7xl px-2 py-2 sm:px-4 lg:px-8 lg:py-8 space-y-8">
+        <MeasurementGuideWorkspace unit={unit} onUnitChange={setUnit} />
 
         {/* Hero Header */}
         <header id="size-chart-preferences" className="scroll-mt-24 relative overflow-hidden rounded-[2.5rem] border border-black/10 bg-gradient-to-br from-white via-purple-50/20 to-pink-50/30 p-6 sm:p-8 dark:border-white/10 dark:from-[#151020] dark:via-[#110d18] dark:to-[#1a1228] shadow-sm">
@@ -306,180 +269,6 @@ const SizeChartsPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Interactive Silhouette Visualizer & Active Point Inspector */}
-        <section className="space-y-6 lg:hidden">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            {/* Category Filter Pills */}
-            <div className="flex flex-wrap gap-2">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat.key}
-                  type="button"
-                  onClick={() => setActiveCategory(cat.key)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                    activeCategory === cat.key
-                      ? 'bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
-                      : 'border border-black/10 bg-white/70 text-slate-700 hover:border-[var(--wiez-action-brand,#9333ea)] dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-[var(--wiez-brand-mark-on-dark,#af87f4)]'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Search Input */}
-            <div className="relative w-full md:w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search measurement points..."
-                className="w-full rounded-full border border-black/10 bg-white/80 pl-9 pr-4 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[var(--wiez-action-brand,#9333ea)] focus:outline-none focus:ring-1 focus:ring-[var(--wiez-focus-ring,rgba(147,51,234,0.35))] dark:border-white/10 dark:bg-white/5 dark:text-white"
-              />
-            </div>
-          </div>
-
-          {/* Interactive Silhouette Visualizer Grid */}
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] items-start">
-            {/* Minimal SVG Visualizer */}
-            <MeasurementSilhouetteVisualizer
-              activePointKey={activePointKey}
-              onSelectPoint={(key) => setActivePointKey(key)}
-              selectedCategory={activeCategory}
-            />
-
-            {/* Active Landmark Spotlight Card */}
-            {activeGuide ? (
-              <div className="rounded-3xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-gradient-to-br from-purple-50/40 via-white to-pink-50/20 p-6 dark:border-[var(--wiez-border-subtle,#e5e7eb)] dark:from-[#16121f] dark:via-[#110d18] dark:to-[#1a1228] shadow-sm space-y-5">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--wiez-border-subtle,#e5e7eb)] pb-4">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
-                      {activeGuide.categoryLabel}
-                    </span>
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
-                      {activeGuide.label}
-                    </h2>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                      {activeGuide.summary}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-brand-subtle,rgba(147,51,234,0.1))] px-3 py-1.5 text-right dark:border-[var(--wiez-border-subtle,#e5e7eb)]">
-                    <span className="block text-[10px] font-semibold text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)] uppercase">
-                      Typical Range
-                    </span>
-                    <span className="text-sm font-bold text-[var(--wiez-text-primary,#111827)] dark:text-white">
-                      {unit === 'cm'
-                        ? `${activeGuide.minCm} – ${activeGuide.maxCm} cm`
-                        : `${activeGuide.minInches} – ${activeGuide.maxInches} in`}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Step-by-Step Instructions */}
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5 mb-2.5">
-                    <BookOpen className="h-3.5 w-3.5 text-[var(--wiez-action-brand,#9333ea)]" />
-                    <span>How to Measure Step-by-Step</span>
-                  </h3>
-                  <ol className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
-                    {activeGuide.howToMeasure.map((step, idx) => (
-                      <li key={step} className="flex items-start gap-2.5">
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--wiez-action-brand,#9333ea)] text-[10px] font-bold text-white">
-                          {idx + 1}
-                        </span>
-                        <span className="leading-relaxed">{step}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-
-                {/* Pro Tip & Common Mistake Banner */}
-                <div className="grid gap-3 sm:grid-cols-2 pt-2">
-                  <div className="rounded-2xl border border-emerald-500/20 bg-emerald-50/50 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>Pro Tailor Tip</span>
-                    </div>
-                    <p className="mt-1 text-xs text-emerald-900 dark:text-emerald-200">
-                      {activeGuide.proTip}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-amber-500/20 bg-amber-50/50 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/10">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>Common Mistake</span>
-                    </div>
-                    <p className="mt-1 text-xs text-amber-900 dark:text-amber-200">
-                      {activeGuide.commonMistake}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </section>
-
-        {/* Full Measurement Points Catalog Cards */}
-        <section className="space-y-4 lg:hidden">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Layers className="h-5 w-5 text-[var(--wiez-action-brand,#9333ea)]" />
-              <span>Full Measurement Points Directory ({filteredGuides.length})</span>
-            </h2>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Click any card to inspect on the silhouette
-            </span>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredGuides.map((guide) => {
-              const isSelected = activePointKey === guide.key;
-              return (
-                <div
-                  key={guide.key}
-                  onClick={() => setActivePointKey(guide.key)}
-                  className={`cursor-pointer rounded-2xl border p-4 transition-all ${
-                    isSelected
-                      ? 'border-purple-500 ring-2 ring-purple-500/30 bg-[var(--wiez-brand-subtle,rgba(147,51,234,0.05))] shadow-md dark:border-purple-400'
-                      : 'border-black/5 bg-white/80 hover:border-[var(--wiez-action-brand,#9333ea)] hover:bg-white dark:border-white/5 dark:bg-white/[0.03] dark:hover:border-[var(--wiez-border-subtle,#e5e7eb)]'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
-                        {guide.categoryLabel}
-                      </span>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        {guide.label}
-                      </h3>
-                    </div>
-                    <span className="shrink-0 rounded-lg bg-black/5 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-300">
-                      {unit === 'cm'
-                        ? `${guide.minCm}–${guide.maxCm} cm`
-                        : `${guide.minInches}–${guide.maxInches} in`}
-                    </span>
-                  </div>
-
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300 line-clamp-2">
-                    {guide.summary}
-                  </p>
-
-                  <div className="mt-3 flex items-center justify-between border-t border-black/5 pt-2.5 text-[11px] dark:border-white/5">
-                    <span className="text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)] font-semibold flex items-center gap-1">
-                      <span>View Steps</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </span>
-                    <span className="text-slate-400 text-[10px]">
-                      {guide.howToMeasure.length} step guide
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
 
         {/* International Conversion Tables */}
         <div className="grid gap-6">
