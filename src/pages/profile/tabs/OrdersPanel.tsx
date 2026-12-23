@@ -361,11 +361,13 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
   const navigate = useNavigate();
   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
 
-  const orderQueryKey = useMemo(() => ['orders', 'detail', orderId] as const, [orderId]);
+  const buyerId = useSelector((state: RootState) => state.user.profile?.id);
+  const orderQueryKey = useMemo(() => ['orders', 'detail', orderId, buyerId] as const, [orderId, buyerId]);
   const { data: order = null, loading } = useCachedResource<Order | null>({
     queryKey: orderQueryKey,
     queryFn: async () => (await getMyOrder(orderId)) as Order,
-    enabled: Boolean(orderId),
+    enabled: Boolean(orderId && buyerId),
+    retainPreviousData: false,
   });
 
   const handleConfirmDelivery = async () => {
@@ -598,8 +600,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
   }, [location.state]);
 
   const customOrderQueryKey = useMemo(
-    () => ['orders', 'customDetail', orderId] as const,
-    [orderId],
+    () => ['orders', 'customDetail', orderId, profile?.id] as const,
+    [orderId, profile?.id],
   );
   const {
     data: order = null,
@@ -610,7 +612,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
   } = useCachedResource<CustomOrderDetail | null>({
     queryKey: customOrderQueryKey,
     queryFn: () => customOrdersBuyerApi.getById(orderId),
-    enabled: Boolean(orderId),
+    enabled: Boolean(orderId && profile?.id),
+    retainPreviousData: false,
   });
   const setOrder = useCallback(
     (next: CustomOrderDetail) => {
@@ -1119,13 +1122,13 @@ export const BuyerCustomOrderDetailView: React.FC<{
 
   const receiptReference = order.payment?.reference || order.paymentReference;
   const showReceipt = hasOrderReceipt(order.paymentStatus, receiptReference, order.payment?.confirmedAt);
-  const receiptAmount = order.payment?.amount;
-  const receiptCurrency = order.payment?.currency;
+  const receiptAmount = order.buyerPriceSummary?.grandTotal;
+  const receiptCurrency = order.buyerPriceSummary?.currency;
   const receiptRows = [
     ...(receiptReference ? [{ label: 'Payment reference', value: receiptReference }] : []),
     ...(order.payment?.confirmedAt ? [{ label: 'Confirmed', value: formatDateTime(order.payment.confirmedAt) }] : []),
     ...(typeof receiptAmount === 'number' && Number.isFinite(receiptAmount) && receiptCurrency
-      ? [{ label: 'Recorded payment amount', value: formatCurrency(receiptAmount, receiptCurrency), monetary: true }]
+      ? [{ label: 'This order’s total', value: formatCurrency(receiptAmount, receiptCurrency), monetary: true }]
       : []),
   ];
 

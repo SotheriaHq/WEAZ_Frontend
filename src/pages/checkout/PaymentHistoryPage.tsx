@@ -1,4 +1,4 @@
-import { BuyerPaymentFigures } from './BuyerPaymentFigures';
+import { BuyerPaymentFigures, buyerPaymentListAmount } from './BuyerPaymentFigures';
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
@@ -47,9 +47,7 @@ function SignedInPaymentHistory() {
     {!loading && !error && !items.length && <p>No payment attempts yet.</p>}
     <ul className="min-w-0 divide-y divide-gray-200/70 rounded-2xl bg-surface-container-low dark:divide-white/10">
       {items.map(item => {
-        const recordedTotal = (item.state === 'ORDER_READY' || item.state === 'REFUNDED' || item.state === 'CAPTURED_AWAITING_ORDER')
-          && typeof item.totalCharged === 'number' && Number.isFinite(item.totalCharged);
-        const amount = new Intl.NumberFormat('en-NG', { style: 'currency', currency: item.currency }).format(recordedTotal ? item.totalCharged! : item.amount);
+        const amount = buyerPaymentListAmount(item);
         return <li key={item.reference} className="min-w-0 px-3 py-2.5 sm:px-4">
           <div className="grid min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2 sm:items-center">
             <div className="min-w-0">
@@ -57,8 +55,8 @@ function SignedInPaymentHistory() {
               <time className="text-xs text-on-surface-variant" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
             </div>
             <div className="min-w-0 text-right">
-              <p className="text-sm font-bold tabular-nums text-primary [overflow-wrap:anywhere]">{amount}</p>
-              <p className="text-xs text-on-surface-variant">{recordedTotal ? item.state === 'REFUNDED' ? 'Originally charged' : 'Total charged' : 'Requested'}</p>
+              <p className="text-sm font-bold tabular-nums text-primary [overflow-wrap:anywhere]">{amount.value}</p>
+              <p className="text-xs text-on-surface-variant">{amount.label}</p>
             </div>
           </div>
           {item.state === 'REVIEW' && <p className="pb-1 text-xs text-on-surface-variant">{PAYMENT_REVIEW_GUIDANCE}</p>}

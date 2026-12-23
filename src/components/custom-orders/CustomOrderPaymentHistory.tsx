@@ -1,10 +1,7 @@
 import { customOrdersBuyerApi, type CustomOrderPaymentAttempt } from '@/api/CustomOrderApi';
+import { BuyerPaymentFigures } from '@/pages/checkout/BuyerPaymentFigures';
 import { useCachedResource } from '@/hooks/useCachedResource';
 import { formatDateTime } from './CustomOrderUi';
-
-function formatMoney(value: number, currency: string) {
-  return new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value);
-}
 
 function paymentLabel(attempt: CustomOrderPaymentAttempt) {
   if (attempt.underReview) return 'Payment under review';
@@ -29,7 +26,9 @@ export function CustomOrderPaymentHistory({ orderId, ownerId, verifiedOnly = fal
   });
 
   const verified = (attempt: CustomOrderPaymentAttempt) => !attempt.underReview && (attempt.status === 'PAID' || attempt.status === 'REFUNDED');
-  const visibleAttempts = verifiedOnly ? attempts?.filter(verified) : attempts;
+  const visibleAttempts = verifiedOnly
+    ? attempts?.filter((attempt, index) => verified(attempt) && attempts.findIndex(other => verified(other) && other.reference === attempt.reference) === index)
+    : attempts;
   return (
     <section className="min-w-0 rounded-xl border border-gray-200/80 p-3 dark:border-gray-800/80 dark:bg-white/[0.03]">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -46,14 +45,15 @@ export function CustomOrderPaymentHistory({ orderId, ownerId, verifiedOnly = fal
           <p className="font-semibold">{paymentLabel(attempt)}</p>
           <p className="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">{attempt.reference}</p>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{verified(attempt) && attempt.confirmedAt ? `Confirmed ${formatDateTime(attempt.confirmedAt)}` : `Created ${formatDateTime(attempt.createdAt)}`}</p>
-          <dl className="mt-3 grid min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2 text-sm [&_dd]:min-w-0 [&_dd]:text-right [&_dd]:[overflow-wrap:anywhere]">
-            <dt>{attempt.scope === 'CHECKOUT' ? 'Checkout total before processing fee' : 'Payment amount'}</dt>
-            <dd className="font-semibold tabular-nums text-primary">{formatMoney(attempt.amount, attempt.currency)}</dd>
-            {typeof attempt.processingFee === 'number' && typeof attempt.totalCharged === 'number' && <>
-              <dt>Payment processing fee</dt><dd className="font-semibold tabular-nums text-primary">{formatMoney(attempt.processingFee, attempt.currency)}</dd>
-              <dt className="font-semibold">{!verified(attempt) ? 'Quoted total' : attempt.status === 'REFUNDED' ? 'Original total charged' : 'Total charged'}</dt><dd className="font-bold tabular-nums text-primary">{formatMoney(attempt.totalCharged, attempt.currency)}</dd>
-            </>}
-          </dl>
+          <div className="mt-3"><BuyerPaymentFigures
+            item={{
+              amount: attempt.amount,
+              currency: attempt.currency,
+              paymentBreakdown: attempt.paymentBreakdown,
+              state: attempt.underReview ? 'REVIEW' : attempt.status === 'REFUNDED' ? 'REFUNDED' : attempt.status === 'PAID' ? 'ORDER_READY' : 'CHECKING',
+            }}
+            amountScope={attempt.scope === 'CHECKOUT' ? 'Checkout' : 'Order payment'}
+          /></div>
           {attempt.scope === 'CHECKOUT' && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">These figures cover the entire checkout, including any other orders paid together.</p>}
           {attempt.underReview && <p className="mt-2 text-sm">We’re confirming your payment. You don’t need to do anything right now. We’ll notify you when the status changes. Please don’t pay again.</p>}
         </article>

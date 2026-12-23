@@ -10,7 +10,8 @@ const getMyOrder = vi.fn();
 const getBuyerCustomOrder = vi.fn();
 const confirmMyOrderDelivery = vi.fn();
 const getBuyerPaymentStatus = vi.fn();
-vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:'buyer'}}}),useDispatch:()=>vi.fn()}));
+const auth = vi.hoisted(() => ({ buyerId: 'buyer' }));
+vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:auth.buyerId}}}),useDispatch:()=>vi.fn()}));
 vi.mock('@/api/PaymentApi',()=>({paymentApi:{getPolicy:async()=>({paystack:{cardholderNameMatchMode:null}}),getBuyerPaymentStatus:(...args:unknown[])=>getBuyerPaymentStatus(...args)}}));
 const getMyOrders = vi.fn(async () => ({ items: [] as Array<Record<string, unknown>> }));
 const subscribe = () => () => undefined;
@@ -98,6 +99,7 @@ function showOrder() {
 describe('OrderDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.buyerId = 'buyer';
     resolveOrderAccess.mockResolvedValue({ destination: '/orders/order-1' });
     getMyOrder.mockResolvedValue({
       id: 'order-1',
@@ -156,7 +158,7 @@ describe('OrderDetail', () => {
   });
   it('shows the whole checkout confirmed fee without replacing the individual standard order total',async()=>{
     getMyOrder.mockResolvedValue({id:'order-1',status:'PAID',paymentStatus:'PAID',totalAmount:25000,currency:'NGN',paymentReference:'TH-UC-test',items:[],orderItems:[],createdAt:'2026-10-28T10:00:00Z'});
-    getBuyerPaymentStatus.mockResolvedValue({reference:'TH-UC-test',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,processingFee:1586.30,totalCharged:99086.30,currency:'NGN',orderCount:2});
+    getBuyerPaymentStatus.mockResolvedValue({reference:'TH-UC-test',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:9750000,processingFeeMinor:158630,totalDebitedMinor:9908630,differenceMinor:0,evidence:'VERIFIED'},currency:'NGN',orderCount:2});
     showOrder();
     const trigger = await screen.findByRole('button', { name: 'View receipt' });
     expect(getBuyerPaymentStatus).not.toHaveBeenCalled();
@@ -168,6 +170,54 @@ describe('OrderDetail', () => {
     expect(screen.getByText(/whole checkout, not just this order/)).toBeInTheDocument();
     expect(getBuyerPaymentStatus).toHaveBeenCalledWith('TH-UC-test',expect.any(AbortSignal));
   });
+  it('uses confirmed buyer-order evidence and preserves an unknown fee without a second status read', async () => {
+    getMyOrder.mockResolvedValue({
+      ...shippedOrder, buyerId:'buyer', paymentReference:'ORDER-verified', totalAmount:25000,
+      paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:2500000,processingFeeMinor:null,totalDebitedMinor:2540000,differenceMinor:null,evidence:'VERIFIED'},
+    });
+    showOrder();
+    const button = await screen.findByRole('button', { name:'View receipt' });
+    const dialog = document.querySelector('dialog')!;
+    Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+    fireEvent.click(button);
+    const pane = within(screen.getByRole('dialog', { name:'Receipt' }));
+    expect(pane.getByText(/25,400.00/)).toBeInTheDocument();
+    expect(pane.getByText('Not recorded')).toBeInTheDocument();
+    expect(getBuyerPaymentStatus).not.toHaveBeenCalled();
+  });
+
+  it('keeps another buyer’s cached standard order evidence out of the receipt control', async () => {
+    getMyOrder.mockResolvedValue({
+      ...shippedOrder, buyerId:'another-buyer', paymentReference:'other-owner-reference',
+      paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:2500000,processingFeeMinor:0,totalDebitedMinor:2500000,differenceMinor:0,evidence:'VERIFIED'},
+    });
+    showOrder();
+    await screen.findByRole('region', { name:'Order status' });
+    expect(screen.queryByRole('button', { name:'View receipt' })).toBeNull();
+    expect(getBuyerPaymentStatus).not.toHaveBeenCalled();
+  });
+
+  it('does not carry public-facing receipt figures across a buyer account switch on the same direct URL', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    getMyOrder.mockResolvedValueOnce({
+      ...shippedOrder, buyerId:'buyer', paymentReference:'original-owner-ref',
+      paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:2500000,processingFeeMinor:null,totalDebitedMinor:2540000,differenceMinor:null,evidence:'VERIFIED'},
+    }).mockImplementationOnce(() => new Promise(() => {}));
+    const page = () => <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/orders/order-1']}><Routes><Route path="/orders/:orderId" element={<OrderDetail />} /></Routes></MemoryRouter>
+    </QueryClientProvider>;
+    const view = render(page());
+    const trigger = await screen.findByRole('button', { name:'View receipt' });
+    const dialog = document.querySelector('dialog')!;
+    Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+    fireEvent.click(trigger);
+    expect(screen.getByText(/25,400.00/)).toBeVisible();
+    auth.buyerId = 'second-buyer';
+    view.rerender(page());
+    expect(screen.queryByText(/25,400.00/)).toBeNull();
+    expect(screen.queryByText('original-owner-ref')).toBeNull();
+  });
+
   it.each([
     ['PROCESSING', 'Refund processing', 'Bank credit is not yet confirmed'],
     ['SETTLED', 'Refund processed by the payment provider', 'additional time'],

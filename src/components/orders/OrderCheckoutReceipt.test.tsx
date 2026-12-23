@@ -8,7 +8,7 @@ import { OrderCheckoutReceipt } from './OrderCheckoutReceipt';
 const mocks=vi.hoisted(()=>({owner:'buyer',get:vi.fn()}));
 vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:mocks.owner}}})}));
 vi.mock('@/api/PaymentApi',()=>({paymentApi:{getBuyerPaymentStatus:mocks.get}}));
-const proof={reference:'checkout',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,processingFee:1586.30,totalCharged:99086.30,currency:'NGN',orderCount:2};
+const proof={reference:'checkout',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:9750000,processingFeeMinor:158630,totalDebitedMinor:9908630,differenceMinor:0,evidence:'VERIFIED'},currency:'NGN',orderCount:2};
 function mount(reference='checkout'){
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
   const element=()=> <QueryClientProvider client={client}><MemoryRouter><OrderCheckoutReceipt reference={reference}/></MemoryRouter></QueryClientProvider>;
@@ -25,13 +25,13 @@ describe('order checkout receipt',()=>{
     expect(screen.getByRole('link',{name:'View payment status'}).getAttribute('href')).toContain('statusOnly=1');
   });
   it('never shows a pending or mismatched checkout as a receipt', async () => {
-    mocks.get.mockResolvedValue({ ...proof, state: 'REVIEW' });
+    mocks.get.mockResolvedValue({ ...proof, state: 'REVIEW', paymentBreakdown: { ...proof.paymentBreakdown, evidence: 'REVIEW', totalDebitedMinor: null, processingFeeMinor: null } });
     mount();
-    expect(await screen.findByText('Verified checkout totals aren’t available yet.')).toBeInTheDocument();
+    expect(await screen.findByText('Not verified')).toBeInTheDocument();
     expect(screen.queryByText(/99,086.30/)).not.toBeInTheDocument();
   });
   it('does not use prior account data, and retries a failed read without manufacturing a fee',async()=>{
-    mocks.get.mockResolvedValueOnce(proof).mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce({...proof,processingFee:undefined,totalCharged:undefined});
+    mocks.get.mockResolvedValueOnce(proof).mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce({...proof,paymentBreakdown:undefined});
     const view=mount();
     expect(await screen.findByText(/99,086.30/)).toBeInTheDocument();
     mocks.owner='other';view.update();

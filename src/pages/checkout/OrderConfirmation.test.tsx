@@ -21,7 +21,7 @@ const base={reference,subjectType:'UNIFIED_CHECKOUT',paymentMethod:'PAYSTACK',ga
 function mount(attempt: typeof base | Record<string, unknown>) {
   mocks.getAttempt.mockResolvedValue(attempt);
   const count = (Array.isArray(attempt.orderIds) ? attempt.orderIds.length : 0) + (Array.isArray(attempt.customOrderIds) ? attempt.customOrderIds.length : 0);
-  mocks.getBuyerPaymentStatus.mockResolvedValue({ reference, state:attempt.status === 'PAID' ? count ? 'ORDER_READY' : 'CAPTURED_AWAITING_ORDER' : attempt.status === 'REQUIRES_ACTION' ? 'ACTION_REQUIRED' : 'CHECKING',orderCount:count });
+  mocks.getBuyerPaymentStatus.mockResolvedValue({ reference, state:attempt.status === 'PAID' ? count ? 'ORDER_READY' : 'CAPTURED_AWAITING_ORDER' : attempt.status === 'REQUIRES_ACTION' ? 'ACTION_REQUIRED' : 'CHECKING',orderCount:count,currency:'NGN',amount:97500,paymentBreakdown:attempt.status === 'PAID' ? {scope:'PAYMENT',currency:'NGN',transactionNetMinor:9750000,processingFeeMinor:158630,totalDebitedMinor:9908630,differenceMinor:0,evidence:'VERIFIED'} : undefined });
   return render(<MemoryRouter initialEntries={['/bag/confirmation?reference='+reference]}><OrderConfirmation /></MemoryRouter>);
 }
 

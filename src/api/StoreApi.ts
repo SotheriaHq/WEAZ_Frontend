@@ -1,3 +1,4 @@
+import type { PaymentBreakdown } from './PaymentApi';
 import { apiClient, getStoredAccessToken } from './httpClient';
 import type { LegalAcceptancePayload } from '@/api/LegalApi';
 import type { AxiosResponse } from 'axios';
@@ -299,6 +300,7 @@ export interface OrderBuyerReceipt {
   paymentReference?: string | null;
   settlementCurrency?: string | null;
   settlementAmount?: number | null;
+  paymentBreakdown?: PaymentBreakdown | null;
   issuedToName?: string | null;
   lineItems?: Array<{ label: string; amount: number }>;
 }
@@ -326,6 +328,7 @@ export interface Order {
   buyerConfirmedDeliveryAt?: string | null;
   financeBreakdown?: OrderFinanceBreakdown | null;
   buyerReceipt?: OrderBuyerReceipt | null;
+  paymentBreakdown?: PaymentBreakdown | null;
   createdAt: string;
   updatedAt: string;
   orderItems?: OrderItem[];

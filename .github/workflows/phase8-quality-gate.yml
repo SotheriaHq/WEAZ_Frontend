@@ -229,3 +229,6 @@ jobs:
 
       - name: Store collection picker layout and action contract
         run: npx vitest run src/pages/studio/store/StoreCollectionCreate.picker.test.ts
+
+      - name: Authoritative buyer and Finance payment breakdowns
+        run: npx vitest run src/pages/checkout/OrderConfirmation.test.tsx src/components/custom-orders/CustomOrderPaymentHistory.test.tsx src/components/custom-orders/SubscriptionHistory.test.tsx src/__tests__/AdminFinancePage.settlement.test.tsx

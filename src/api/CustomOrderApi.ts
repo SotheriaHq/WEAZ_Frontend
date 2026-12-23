@@ -1,3 +1,4 @@
+import type { PaymentBreakdown } from './PaymentApi';
 import { registerQueuePayload } from '@/features/orders/queueClock';
 import type { QueuePresenter, QueueLane } from './CustomOrderQueueApi';
 import { apiClient } from './httpClient';
@@ -855,6 +856,7 @@ export interface CustomOrderPaymentAttempt {
   underReview?: boolean;
   processingFee?: number;
   totalCharged?: number;
+  paymentBreakdown?: PaymentBreakdown | null;
   createdAt: string;
   confirmedAt?: string | null;
   finalizedAt?: string | null;
