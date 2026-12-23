@@ -23,6 +23,20 @@ const CollectionRouter: React.FC = () => {
     retainPreviousData: false,
     queryFn: async () => {
       if (!id) return null;
+      try {
+        const detail = await brandApi.getCollectionDetail(id, { scope: 'all' });
+        if (!detail) throw new Error('Could not load this collection.');
+        return classifyCollectionRoute(detail);
+      } catch (failure: unknown) {
+        const status = (failure as { response?: { status?: number } })?.response?.status;
+        if (status === 403 || status === 404) return 'unavailable';
+        throw failure;
+      }
+    },
+    enabled: Boolean(id),
+  });
+
+  if (!id) return null;
 
   if (loading) {
     return (
