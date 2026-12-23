@@ -109,6 +109,17 @@ jobs:
           path: test-results/mobile-studio-collection-builder
           if-no-files-found: ignore
 
+      - name: Collections Management states at 320, 360 and 390px
+        run: npx playwright test --config playwright.studio-collections-management.config.ts
+
+      - name: Preserve Collections Management screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-collections-management-visuals
+          path: test-results/mobile-studio-collections-management
+          if-no-files-found: ignore
+
       - name: Run Lighthouse CI
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.cjs
 

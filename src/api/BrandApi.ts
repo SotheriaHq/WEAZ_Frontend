@@ -939,6 +939,7 @@ export const brandApi = {
       onlyDeleted?: boolean;
       forceRefresh?: boolean;
       includeStudioCounts?: boolean;
+      failOnError?: boolean;
     },
   ): Promise<CollectionDto[]> {
     try {
@@ -955,6 +956,7 @@ export const brandApi = {
       const cacheKey = JSON.stringify({
         ownerId,
         includeStudioCounts: opts?.includeStudioCounts === true,
+        failOnError: opts?.failOnError === true,
         scope: resolvedScope,
         visibility: opts?.visibility ?? null,
         includeDeleted: Boolean(opts?.includeDeleted),
@@ -994,6 +996,7 @@ export const brandApi = {
         );
       const data = unwrapApiResponse<{ items: unknown[]; hasNextPage: boolean; endCursor?: string }>(response.data);
 
+      if (opts?.failOnError && !Array.isArray(data?.items)) throw new Error('Invalid collections response');
       const items = Array.isArray(data?.items) ? data.items : [];
       const mapped = items.map((item: unknown) => {
         const backendItem = item as Record<string, unknown>;
@@ -1247,6 +1250,7 @@ export const brandApi = {
         collectionListPending.delete(cacheKey);
       });
     } catch (error) {
+      if (opts?.failOnError) throw error;
       console.error('Error fetching collections:', error);
       return [];
     }
