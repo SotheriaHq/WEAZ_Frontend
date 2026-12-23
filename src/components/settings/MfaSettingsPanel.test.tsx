@@ -226,3 +226,26 @@ describe('keyboard submission and recovery code download', () => {
     }
   });
 });
+
+it('immediately shows a pending verification send, blocks repeat clicks and reports success or failure', async () => {
+  vi.mocked(SecurityMfaApi.status).mockResolvedValue({...status, setup:{hasPassword:true,emailVerified:false}});
+  let finish = () => {};
+  vi.mocked(SecurityMfaApi.requestAccountVerification).mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve(undefined as never);
+  }));
+  open();
+  const send=await screen.findByRole('button',{name:'Send verification link'});
+  fireEvent.click(send);
+  expect(screen.getByText('Sending verification link…')).toBeVisible();
+  expect(send).toHaveAttribute('aria-busy','true');
+  expect(send).toBeDisabled();
+  fireEvent.click(send);
+  expect(SecurityMfaApi.requestAccountVerification).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  expect(await screen.findByText(/Check your inbox/)).toBeVisible();
+  expect(send).toBeEnabled();
+  vi.mocked(SecurityMfaApi.requestAccountVerification).mockRejectedValueOnce(new Error('offline'));
+  fireEvent.click(send);
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(send).toBeEnabled();
+});
