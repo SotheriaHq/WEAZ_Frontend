@@ -91,6 +91,7 @@ describe('desktop fixed-stage Runway', () => {
   });
   it('keeps the rail stable across focal movement and sends discovery filters to the server', async () => {
     mocks.fetchDiscovery.mockResolvedValue({items:[a,b],nextCursor:undefined});
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {configurable: true, value: vi.fn()});
     mocks.fetchDiscovery.mockClear();
     render(<DesktopRunwayFeed items={[a,b]} remoteDiscovery/>);
     const stage = screen.getByRole('region', {name:'Scroll through designs'});
