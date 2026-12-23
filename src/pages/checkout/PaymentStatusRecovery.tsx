@@ -1,3 +1,4 @@
+import CapturedPaymentRecovery from './CapturedPaymentRecovery';
 import { BuyerPaymentFigures } from './BuyerPaymentFigures';
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -9,6 +10,7 @@ import { customOrdersBuyerApi } from '@/api/CustomOrderApi';
 import { PAYMENT_HISTORY_LABELS, PAYMENT_REVIEW_GUIDANCE } from './paymentHistoryPresentation';
 
 function RecoveryContent({ reference }: { reference: string }) {
+  const navigate = useNavigate();
   const [item, setItem] = useState<BuyerPaymentHistoryItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -49,6 +51,9 @@ function RecoveryContent({ reference }: { reference: string }) {
     } catch { /* A failed verification request is not a failed payment. Read durable state. */ }
     finally { busy.current = false; if (active.current) await read(); }
   }
+  const canCheckCapturedPayment = !error && item?.reference === reference && item.gateway === 'PAYSTACK'
+    && item.subjectType === 'UNIFIED_CHECKOUT' && item.orderCount === 0
+    && (item.state === 'REVIEW' || item.state === 'CAPTURED_AWAITING_ORDER');
   return <main className="mx-auto max-w-xl space-y-4 p-6">
     <h1 className="text-2xl font-bold">{item ? PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable' : 'Payment status'}</h1>
     {loading && <p role="status">Checking latest payment status…</p>}
@@ -64,6 +69,8 @@ function RecoveryContent({ reference }: { reference: string }) {
       <p className="text-xs text-on-surface-variant">Last updated: {new Date(item.updatedAt).toLocaleString()}</p>
       {lastCheckedAt !== null && <p className="text-xs text-on-surface-variant">Last checked: {new Date(lastCheckedAt).toLocaleString()}</p>}
     </>}
+    {canCheckCapturedPayment && <CapturedPaymentRecovery key={reference} reference={reference}
+      onFulfilled={() => navigate(`/bag/confirmation?reference=${encodeURIComponent(reference)}`, { replace: true })} />}
     {refreshFeedback && !loading && <p role="status" className="text-sm font-semibold text-on-surface-variant">{refreshFeedback}</p>}
     <div className="flex flex-wrap gap-2">
       <Link className="inline-flex items-center rounded-xl bg-primary px-4 py-2 font-semibold text-on-primary" to="/bag/payment-history">Back to payment history</Link>
