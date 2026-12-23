@@ -869,7 +869,7 @@ const Runway: React.FC<RunwayProps> = () => {
           <div className="flex items-center gap-3 text-sm"><button type="button" onClick={exitPinnedToDefaultFeed}>{isDesignFocus ? '↩️ Back' : 'Exit pin'}</button>{!isDesignFocus && <button type="button" onClick={broadenPinnedSearch}>Broaden search</button>}<button type="button" onClick={toggleDesktopGallery}>Gallery view</button></div>
         </div>
         <div className="min-h-0 flex-1">
-          <DesktopRunwayFeed key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}
+          <DesktopRunwayFeed remoteDiscovery key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}
             discoveryItems={isDesignFocus ? runwayReelsItems : undefined} discoveryHasMore={isDesignFocus ? !feedQuery.isPlaceholderData && reelsHasMore : undefined} discoveryLoadingMore={isDesignFocus ? reelsFetchingMore : undefined} onLoadMoreDiscovery={isDesignFocus ? () => void handleReelsLoadMore() : undefined}
             onPickExternal={isDesignFocus ? entry => navigate(buildRunwayDesignFocusHref(runwayIdentity(entry), new URLSearchParams({openMedia:entry.id}).toString()), {state:{returnTo:location.pathname+location.search}}) : undefined} />
         </div>
@@ -1088,7 +1088,7 @@ const Runway: React.FC<RunwayProps> = () => {
         <button type="button" className="shrink-0 rounded-full border border-[color:var(--border-default)] px-3 py-1.5 text-xs font-semibold" onClick={toggleDesktopGallery}>Gallery view</button>
       </div>
       <div className="min-h-0 flex-1">
-        <DesktopRunwayFeed key={selectedCategory + ':' + (activeFeedTag ?? '')} items={desktopStageItems} initialDesignId={desktopDesign} onActiveDesignChange={feedQuery.isPlaceholderData ? undefined : rememberDesktopDesign} hasMore={!feedQuery.isPlaceholderData && reelsHasMore} loadingMore={reelsFetchingMore} onLoadMore={() => void handleReelsLoadMore()} onCommentCountChange={handleCommentCountChange}/>
+        <DesktopRunwayFeed remoteDiscovery key={selectedCategory + ':' + (activeFeedTag ?? '')} items={desktopStageItems} initialDesignId={desktopDesign} onActiveDesignChange={feedQuery.isPlaceholderData ? undefined : rememberDesktopDesign} hasMore={!feedQuery.isPlaceholderData && reelsHasMore} loadingMore={reelsFetchingMore} onLoadMore={() => void handleReelsLoadMore()} onCommentCountChange={handleCommentCountChange}/>
       </div>
         <DesignViewModal open={Boolean(viewItem)} item={viewItem} onClose={closeViewModal} onCommentCountChange={count => {if (viewItem) handleCommentCountChange(viewItem.id, count);}} />
     </div>

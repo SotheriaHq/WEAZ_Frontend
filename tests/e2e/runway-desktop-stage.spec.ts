@@ -4,13 +4,14 @@ const origin = 'http://127.0.0.1:4179';
 const covers = ['#59352f','#426766','#78395d'];
 const titles = ['Adire Coat','Buba Set','Kaftan'];
 const tags = ['adire','lace','linen'];
+const shapes = [{width:560,height:800},{width:780,height:480},{width:560,height:560}];
 const image = (index:number) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="800"><rect width="560" height="800" fill="${covers[index]}"/><path d="M90 190 L220 120 L280 205 L340 120 L470 190 L410 570 L150 570 Z" fill="#efe4d6"/><text x="280" y="720" text-anchor="middle" font-size="32" fill="#ffffff">${titles[index]}</text></svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${shapes[index].width}" height="${shapes[index].height}" viewBox="0 0 560 800" preserveAspectRatio="none"><defs><linearGradient id="wall" x2="1" y2="1"><stop stop-color="#eee5d8"/><stop offset="1" stop-color="#b9a999"/></linearGradient><linearGradient id="fabric" x2="1" y2="0.7"><stop stop-color="#201f28"/><stop offset=".48" stop-color="${covers[index]}"/><stop offset=".66" stop-color="${covers[index]}"/><stop offset="1" stop-color="#322529"/></linearGradient><pattern id="motif" width="22" height="26" patternUnits="userSpaceOnUse"><path d="M2 13L11 3L20 13L11 23Z" fill="none" stroke="#eddaab" stroke-opacity=".36"/></pattern><path id="coat" d="M199 206 Q227 177 255 171 L280 195 L305 171 Q342 181 365 205 L442 357 L398 380 L356 308 L394 644 Q281 684 166 645 L205 311 L161 387 L118 358Z"/></defs><rect width="560" height="800" fill="url(#wall)"/><path d="M0 682H560V800H0Z" fill="#ad9b89"/><ellipse cx="280" cy="704" rx="160" ry="23" fill="#46382d" opacity=".23"/><ellipse cx="280" cy="134" rx="25" ry="45" fill="#a89076"/><path d="M269 160H291L306 199H253Z" fill="#bba38b"/><use href="#coat" fill="url(#fabric)"/><use href="#coat" fill="url(#motif)"/><path d="M255 174L282 225L307 174M282 224V653M216 325L198 583M344 321L359 583" stroke="#e7c88a" opacity=".8" stroke-width="3" fill="none"/><path d="M161 384L180 352M398 380L378 350M176 630Q275 665 382 630" stroke="#f0dec2" opacity=".6" stroke-width="6" fill="none"/><text x="280" y="720" text-anchor="middle" font-size="32" fill="#ffffff">${titles[index]}</text></svg>`
 );
 const raw = titles.map((title,index) => ({
   id:'media-'+(index+1), collectionId:'col-'+(index+1), designId:'col-'+(index+1), legacyCollectionId:'col-'+(index+1),
   entityType:'DESIGN', coverMediaId:'media-'+(index+1), mediaType:'POST_IMAGE',
-  mediaUrl:image(index), width:560,height:800,createdAt:`2026-11-0${index+1}T12:00:00Z`,
+  mediaUrl:image(index), ...shapes[index],createdAt:`2026-11-0${index+1}T12:00:00Z`,
   collection:{id:'col-'+(index+1),title,description:index===1?'A longer detailed description of the handwoven textile and tailoring, shown without shifting the stage.':'Editorial fixture.',tags:[tags[index]],minPrice:75000+index*10000,owner:{id:'brand-1',brandName:'Fixture Atelier',username:'fixtureatelier'}},
   commentsCount:index,threadsCount:0,
 }));
@@ -33,6 +34,12 @@ async function installMocks(page:Page) {
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')) return route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
     if(path.endsWith('/feed/categories')) return ok({categories:[{key:'explore',label:'Explore'},{key:'discover',label:'Discover'},{key:'adire',label:'Adire'}],defaults:{guest:'explore',authenticatedReturningUser:'discover'}});
+    if(path.endsWith('/collections/runway-discovery')){
+      const anchor=url.searchParams.get('anchorDesignId'), query=url.searchParams.get('query')?.toLowerCase(), tag=url.searchParams.get('tag');
+      const items=raw.filter(item => item.designId!==anchor && (!query || item.collection.title.toLowerCase().includes(query)) && (!tag || item.collection.tags.includes(tag)));
+      if(url.searchParams.get('sort')==='newest')items.reverse();
+      return ok({items,hasNextPage:false,nextCursor:null,metadata:{ranking:'runway-discovery-v1',sort:url.searchParams.get('sort'),anchorDesignId:anchor}});
+    }
     if(path.endsWith('/collections/market')){
       const anchor=url.searchParams.get('anchorDesignId');
       const pinned=url.searchParams.get('feedMode')==='searchPinned';
@@ -44,6 +51,18 @@ async function installMocks(page:Page) {
     if(detail){
       const index=raw.findIndex(item=>item.collectionId===detail[1]);
       if(index>=0)return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:image(index)}}]});
+    }
+    if(path.endsWith('/comments-unified')){
+      const cursor=url.searchParams.get('cursor');
+      const comments=(start:number,count:number)=>Array.from({length:count},(_,i)=>({
+        id:`comment-${start+i}`, targetType:'COLLECTION', targetId:'col-1', userId:'fixture-author', depth:0,
+        contentSanitized:`Fixture comment ${start+i}`,
+        createdAt:new Date(Date.UTC(2026,0,1,0,59-start-i)).toISOString(),
+        user:{id:'fixture-author',username:'fixture'},updatedAt:'2026-01-01T00:00:00Z',threadCount:0,replyCount:0
+      }));
+      const start=Number(cursor ?? 0), count=Math.min(20,104-start);
+      const next=start+count;
+      return ok({items:comments(start,count),hasNextPage:next<104,endCursor:next<104?String(next):null});
     }
     if(path.includes('/comments'))return ok({items:[],data:[],hasMore:false,hasNextPage:false,nextCursor:null,total:0});
     if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
@@ -57,7 +76,7 @@ async function dismissFixtureConsent(page:Page) {
   await expect(reject).not.toBeVisible();
 }
 
-for (const viewport of [{width:1024,height:720},{width:1280,height:800},{width:1536,height:900}]) {
+for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1440,height:900}]) {
   test(`fixed desktop stage is stable at ${viewport.width}×${viewport.height}`,async({page},info)=>{
     await page.setViewportSize(viewport);
     await installMocks(page);
@@ -68,11 +87,13 @@ for (const viewport of [{width:1024,height:720},{width:1280,height:800},{width:1
     await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
     await dismissFixtureConsent(page);
     await expect(stage).toBeVisible();
+    await expect(page.getByRole('region',{name:'How to browse Runway'})).toBeVisible();
+    await page.getByRole('button',{name:'Got it'}).click();
     const before=await meta.boundingBox();
     const stageBefore=await stage.boundingBox();
     expect(before).not.toBeNull();
     expect(stageBefore).not.toBeNull();
-    expect(before!.x - (stageBefore!.x + stageBefore!.width)).toBeLessThanOrEqual(18);
+    expect(before!.x + before!.width).toBeLessThan((stageBefore?.x ?? 0) + 2);
     const post=await meta.getByRole('button',{name:'Post comment'}).boundingBox();
     expect(post).not.toBeNull();
     expect(post!.x + post!.width).toBeLessThanOrEqual(before!.x + before!.width - 2);
@@ -94,6 +115,10 @@ for (const viewport of [{width:1024,height:720},{width:1280,height:800},{width:1
     await stage.focus();
     await stage.press('ArrowDown');
     await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+    const description=meta.getByText(/A longer detailed description/);
+    await expect(description).toHaveCSS('overflow','visible');
+    const discoveryImage=rail.locator('img').first();
+    await expect(discoveryImage).toHaveCSS('object-fit','contain');
     const after=await meta.boundingBox();
     const stageAfter=await stage.boundingBox();
     for(const key of ['x','y','width','height'] as const){
@@ -101,23 +126,34 @@ for (const viewport of [{width:1024,height:720},{width:1280,height:800},{width:1
       expect(Math.abs(stageAfter![key]-stageBefore![key])).toBeLessThanOrEqual(2);
     }
     await rail.getByRole('searchbox').fill('Kaftan');
+    await rail.getByRole('button',{name:'Apply filters'}).click();
     await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(0);
     await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
     await rail.getByRole('button',{name:'Kaftan'}).click();
     await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
     await rail.getByRole('searchbox').clear();
-    await rail.getByRole('combobox',{name:'Filter designs by tag'}).selectOption('adire');
+    await rail.getByRole('textbox',{name:'Filter discovery by tag'}).fill('adire');
+    await rail.getByRole('button',{name:'Apply filters'}).click();
     await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(1);
     await expect(rail.getByRole('button',{name:'Buba Set'})).toHaveCount(0);
-    await rail.getByRole('combobox',{name:'Filter designs by tag'}).selectOption('');
-    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('random');
-    await expect(rail.getByRole('button',{name:'Shuffle'})).toBeVisible();
-    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('recommended');
+    await rail.getByRole('textbox',{name:'Filter discovery by tag'}).clear();
+    await rail.getByRole('button',{name:'Apply filters'}).click();
+    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('newest');
     await page.screenshot({path:info.outputPath(`stage-${viewport.width}.png`),animations:'disabled'});
-    await meta.getByRole('button',{name:/collapse/i}).click();
-    await expect(meta.getByRole('button',{name:/expand/i})).toBeVisible();
-    await meta.getByRole('button',{name:/expand/i}).click();
+    await page.getByRole('button',{name:'Hide details'}).click();
+    await expect(meta).toHaveCount(0);
+    await expect(rail).toBeVisible();
+    await page.screenshot({path:info.outputPath(`details-collapsed-${viewport.width}.png`),animations:'disabled'});
+    await page.getByRole('button',{name:'Hide discovery'}).click();
+    await expect(rail).toHaveCount(0);
+    await expect(stage).toBeVisible();
+    await page.screenshot({path:info.outputPath(`both-collapsed-${viewport.width}.png`),animations:'disabled'});
+    await page.getByRole('button',{name:'Show details'}).click();
     await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
+    expect((await meta.boundingBox())!.x).toBeLessThan((await stage.boundingBox())!.x);
+    expect((await meta.boundingBox())!.x).toBeCloseTo(before!.x,0);
+    await page.screenshot({path:info.outputPath(`discovery-collapsed-${viewport.width}.png`),animations:'disabled'});
+    await page.getByRole('button',{name:'Show discovery'}).click();
     await page.getByRole('button',{name:'Gallery view'}).click();
     await expect(meta).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Stage view'})).toBeVisible();
@@ -140,4 +176,45 @@ test('exact public focus opens a recommendation and Back restores the original d
   await page.screenshot({path:info.outputPath('focused-recommendation.png'),animations:'disabled'});
   await page.goBack();
   await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+});
+
+test('contains portrait, landscape and square, and keeps paging inside the comment rail', async ({page},info) => {
+  await page.setViewportSize({width:1024,height:768});
+  await installMocks(page);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  await page.getByRole('button',{name:'Got it'}).click();
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const composer=meta.getByRole('button',{name:'Post comment'});
+  const bounds=await composer.boundingBox();
+  await expect(meta.getByText('Fixture comment 0',{exact:true})).toBeVisible();
+  await meta.getByRole('button',{name:'Load more comments'}).click();
+  await expect(meta.getByText('Fixture comment 23',{exact:true})).toHaveCount(1);
+  for(const index of [59,79,99]){
+    await meta.getByRole('button',{name:'Load more comments'}).click();
+    await expect(meta.getByText(`Fixture comment ${index}`,{exact:true})).toHaveCount(1);
+  }
+  await meta.getByRole('button',{name:'Load more comments'}).click();
+  await expect(meta.getByRole('button',{name:'Older comments'})).toBeEnabled();
+  expect(await meta.getByText(/^Fixture comment \d+$/).count()).toBeLessThanOrEqual(100);
+  await meta.getByRole('button',{name:'Older comments'}).click();
+  await expect(meta.getByText('Fixture comment 103',{exact:true})).toBeVisible();
+  await meta.getByRole('button',{name:'Newer comments'}).click();
+  await expect(meta.getByText('Fixture comment 0',{exact:true})).toHaveCount(1);
+  expect((await composer.boundingBox())?.y).toBeCloseTo(bounds!.y,0);
+  expect(await stage.evaluate(el=>el.scrollTop)).toBe(0);
+  for(const [i,title] of titles.entries()){
+    await expect(meta.getByRole('heading',{name:title})).toBeVisible();
+    const image=stage.locator('[data-runway-content] img').first();
+    await expect.poll(()=>image.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[i].width);
+    const style=await image.evaluate(el=>({
+      fit:getComputedStyle(el).objectFit,
+      natural:(el as HTMLImageElement).naturalWidth/(el as HTMLImageElement).naturalHeight
+    }));
+    expect(style.natural).toBeCloseTo(shapes[i].width/shapes[i].height,4);
+    expect(style.fit).toBe('contain');
+    await page.screenshot({path:info.outputPath(`media-shape-${i+1}.png`),animations:'disabled'});
+    if(i<titles.length-1){await stage.focus();await stage.press('ArrowDown');}
+  }
 });

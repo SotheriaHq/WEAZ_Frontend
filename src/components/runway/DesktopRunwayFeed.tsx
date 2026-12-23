@@ -1,4 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { getDesktopRunwayDiscovery } from '@/api/MarketApi';
 import type { MarketItem } from '@/types/market';
 import DesignViewModalContent from '@/components/designs/DesignViewModalContent';
 import ImageWithFallback from '@/components/ImageWithFallback';
@@ -19,7 +23,6 @@ export const uniqueRunwayDesigns = (items: MarketItem[]) => {
   });
 };
 
-type Sort = 'recommended' | 'random' | 'newest';
 export const seededRunwayRank = (seed: string, identity: string) => {
   let hash = 2166136261;
   for (const char of seed + ':' + identity) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
@@ -33,8 +36,8 @@ const Poster = ({item, lazy = true}: {item: MarketItem; lazy?: boolean}) => (
     src={item.media.previewUrl || (!item.media.type.toUpperCase().includes('VIDEO') ? item.media.url : null)}
     fileId={!item.media.type.toUpperCase().includes('VIDEO') ? item.media.fileId : null}
     alt={item.collectionTitle}
-    fit="cover"
-    className="h-full w-full object-cover"
+    fit="contain"
+    className="h-full w-full object-contain"
     containerClassName="h-full w-full"
     maxHeightClassName="max-h-full"
     loading={lazy ? 'lazy' : 'eager'}
@@ -55,34 +58,54 @@ type Props = {
   discoveryLoadingMore?: boolean;
   onLoadMoreDiscovery?: () => void;
   onPickExternal?: (item: MarketItem) => void;
+  remoteDiscovery?: boolean;
+  discoveryCategory?: string;
 };
 
-export default function DesktopRunwayFeed({items, initialDesignId, hasMore, loadingMore, onLoadMore, onActiveDesignChange, onCommentCountChange, discoveryItems, discoveryHasMore, discoveryLoadingMore, onLoadMoreDiscovery, onPickExternal}: Props) {
+export default function DesktopRunwayFeed({items, initialDesignId, hasMore, loadingMore, onLoadMore, onActiveDesignChange, onCommentCountChange, discoveryItems, discoveryHasMore, discoveryLoadingMore, onLoadMoreDiscovery, onPickExternal, remoteDiscovery = false, discoveryCategory}: Props) {
   useScrollLock(true, false);
   useLockShellViewport(true);
-  const source = useMemo(() => uniqueRunwayDesigns(items), [items]);
+  const [picked, setPicked] = useState<MarketItem[]>([]);
+  const source = useMemo(() => uniqueRunwayDesigns([...items, ...picked]), [items,picked]);
   const [activeId, setActiveId] = useState(() => source.find(item => runwayIdentity(item) === initialDesignId) ? initialDesignId : source[0] ? runwayIdentity(source[0]) : null);
   const index = Math.max(0, source.findIndex(item => runwayIdentity(item) === activeId));
   const active = source[index];
   const viewport = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [discoveryCollapsed, setDiscoveryCollapsed] = useState(false);
+  const [guide, setGuide] = useState(false);
+  useEffect(() => {
+    try { setGuide(localStorage.getItem('aru-desktop-runway-guide-v1') !== 'seen'); }
+    catch { setGuide(true); }
+  }, []);
+  const dismissGuide = () => {
+    setGuide(false);
+    try { localStorage.setItem('aru-desktop-runway-guide-v1', 'seen'); } catch {}
+  };
   const [detailsExpanded, setDetailsExpanded] = useState(true);
   const [actionsExpanded, setActionsExpanded] = useState(true);
   const [commentsExpanded, setCommentsExpanded] = useState(true);
-  const [query, setQuery] = useState('');
-  const [tag, setTag] = useState('');
-  const [sort, setSort] = useState<Sort>('recommended');
-  const [seed, setSeed] = useState(() => Math.random().toString(36));
+
+
+
+
   const railSource = useMemo(() => uniqueRunwayDesigns(discoveryItems ? [...source, ...discoveryItems] : source), [source, discoveryItems]);
-  const tags = useMemo(() => [...new Set(railSource.flatMap(item => item.tags ?? []))].sort(), [railSource]);
-  const candidates = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase();
-    const result = railSource.filter(item => (!tag || item.tags?.includes(tag)) && (!term || [item.collectionTitle, item.brandName, item.username, ...(item.tags ?? [])].join(' ').toLocaleLowerCase().includes(term)));
-    if (sort === 'newest') result.sort((a,b) => (Date.parse(b.media.createdAt ?? '') || 0) - (Date.parse(a.media.createdAt ?? '') || 0));
-    if (sort === 'random') result.sort((a,b) => seededRunwayRank(seed, runwayIdentity(a)) - seededRunwayRank(seed, runwayIdentity(b)));
-    return result;
-  }, [railSource, query, tag, sort, seed]);
+  const accountId = useSelector((state: RootState) => state.user.profile?.id);
+  const anchorDesignId = active ? runwayIdentity(active) : '';
+  const [form, setForm] = useState({query: '', tag: ''});
+  const [filter, setFilter] = useState(form);
+  const [sort, setSort] = useState<'recommended' | 'newest' | 'random'>('recommended');
+  const discovery = useInfiniteQuery({
+    queryKey: ['standard-runway-discovery', accountId ?? 'guest', anchorDesignId, filter, sort, discoveryCategory],
+    initialPageParam: null as string | null,
+    enabled: remoteDiscovery && !discoveryCollapsed && Boolean(anchorDesignId),
+    queryFn: ({pageParam,signal}) => getDesktopRunwayDiscovery({anchorDesignId, ...filter, category:discoveryCategory, sort, cursor:pageParam},signal),
+    getNextPageParam: page => page.nextCursor,
+    retry: false,
+  });
+  const remoteItems = uniqueRunwayDesigns(discovery.data?.pages.flatMap(page => page.items) ?? []);
+  const candidates = (remoteDiscovery ? remoteItems : railSource).filter(item => runwayIdentity(item) !== anchorDesignId);
   const move = (next: number) => {
     const item = source[next];
     if (!item) return;
@@ -130,11 +153,20 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
   }, [index, source.length, hasMore, loadingMore, onLoadMore]);
   if (!active) return null;
   return (
-    <div className={`desktop-runway-stage ${collapsed ? 'desktop-runway-collapsed' : ''}`}>
+    <div className={`desktop-runway-stage ${collapsed ? 'desktop-runway-collapsed' : ''} ${discoveryCollapsed ? 'desktop-runway-discovery-collapsed' : ''}`}>
+      <div className="desktop-runway-layout-controls">
+        <button type="button" aria-expanded={!collapsed} aria-controls="desktop-runway-information" onClick={() => setCollapsed(v => !v)}>{collapsed ? 'Show details' : 'Hide details'}</button>
+        <button type="button" aria-expanded={!discoveryCollapsed} aria-controls="desktop-runway-discovery" onClick={() => setDiscoveryCollapsed(v => !v)}>{discoveryCollapsed ? 'Show discovery' : 'Hide discovery'}</button>
+        <button type="button" aria-expanded={guide} aria-controls="desktop-runway-guide" onClick={() => guide ? dismissGuide() : setGuide(true)}>How to browse</button>
+      </div>
+      {guide ? <section id="desktop-runway-guide" className="desktop-runway-guide" aria-label="How to browse Runway">
+        <p><strong>Browse looks:</strong> Scroll inside the canvas or focus it and press ↑ or ↓. Use ← or →, or swipe sideways, for photos in a look. Use Details for discussion and actions, or Discover to jump to another design.</p>
+        <button type="button" onClick={dismissGuide}>Got it</button>
+      </section> : null}
       <section className="desktop-runway-center" aria-label="Runway stage">
         <div className="desktop-runway-stage-controls">
           <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous design">↑</button>
-          <span aria-live="polite">{index + 1} / {source.length}</span>
+          <span aria-live="polite">{index + 1} / {source.length} · Scroll for looks</span>
           <button type="button" onClick={() => move(index + 1)} disabled={index === source.length - 1} aria-label="Next design">↓</button>
         </div>
         <div ref={viewport} className="desktop-runway-viewport" role="region" aria-label="Scroll through designs" tabIndex={0}
@@ -160,11 +192,8 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
           </div>)}
         </div>
       </section>
-      <aside className="desktop-runway-metadata" aria-label="Design information">
-        <div className="desktop-runway-panel-header">
-          <button type="button" aria-expanded={!collapsed} aria-controls="desktop-runway-information" onClick={() => setCollapsed(v=>!v)}>{collapsed ? '↗' : '↙'} <span>{collapsed ? 'Expand' : 'Collapse'}</span></button>
-        </div>
-        <div id="desktop-runway-information" className={collapsed ? 'hidden' : 'desktop-runway-information'}>
+      <aside className="desktop-runway-metadata" aria-label="Design information" hidden={collapsed}>
+        <div id="desktop-runway-information" className="desktop-runway-information">
           <div className="desktop-runway-section-controls">
             <button type="button" aria-expanded={detailsExpanded} onClick={() => setDetailsExpanded(v=>!v)}>Details</button>
             <button type="button" aria-expanded={actionsExpanded} onClick={() => setActionsExpanded(v=>!v)}>Actions</button>
@@ -173,19 +202,32 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
           <div ref={setTarget} className="desktop-runway-portal" />
         </div>
       </aside>
-      <aside className="desktop-runway-discovery" aria-label="Discover more designs">
-        <label className="desktop-runway-rail-heading" htmlFor="desktop-runway-search">Discover</label>
-        <input id="desktop-runway-search" placeholder="Search" type="search" value={query} onChange={e=>setQuery(e.target.value)} />
-        <select aria-label="Filter designs by tag" value={tag} onChange={e=>setTag(e.target.value)}><option value="">All tags</option>{tags.map(t=><option key={t} value={t}>{t}</option>)}</select>
-        <select aria-label="Sort discovery" value={sort} onChange={e=>setSort(e.target.value as Sort)}><option value="recommended">For you</option><option value="random">Random</option><option value="newest">Newest</option></select>
-        {sort === 'random' && <button type="button" onClick={()=>setSeed(Math.random().toString(36))}>Shuffle</button>}
+      <aside id="desktop-runway-discovery" hidden={discoveryCollapsed} className="desktop-runway-discovery" aria-label="Discover more designs">
+        <h2 className="desktop-runway-rail-heading">Discover</h2>
+        {remoteDiscovery ? <form className="desktop-runway-filter" onSubmit={event => {event.preventDefault();setFilter({query:form.query.trim(),tag:form.tag.trim()});}}>
+          <input type="search" aria-label="Search discovery" placeholder="Search designs" value={form.query} onChange={event => setForm({...form,query:event.target.value})}/>
+          <input aria-label="Filter discovery by tag" placeholder="Tag" value={form.tag} onChange={event => setForm({...form,tag:event.target.value})}/>
+          <button type="submit">Apply filters</button>
+          <select aria-label="Sort discovery" value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
+            <option value="recommended">Recommended</option><option value="newest">Newest</option><option value="random">Random</option>
+          </select>
+        </form> : null}
         <div className="desktop-runway-rail-list">
           {candidates.map(item => <button type="button" key={runwayIdentity(item)} className="desktop-runway-rail-card" aria-label={item.collectionTitle} aria-current={runwayIdentity(item) === runwayIdentity(active) ? 'true' : undefined} onClick={() => {
             const next = source.findIndex(entry => runwayIdentity(entry) === runwayIdentity(item));
-            if (next >= 0) move(next); else onPickExternal?.(item);
+            if (next >= 0) move(next);
+            else if (onPickExternal) onPickExternal(item);
+            else {
+              setPicked(previous => [...previous,item]);
+              setActiveId(runwayIdentity(item));
+            }
           }}><span className="desktop-runway-thumbnail"><Poster item={item}/></span><span title={item.collectionTitle}>{item.collectionTitle}</span></button>)}
-          {!candidates.length && <p>No matching designs</p>}
-          {(discoveryHasMore ?? hasMore) && <button type="button" disabled={discoveryLoadingMore ?? loadingMore} onClick={onLoadMoreDiscovery ?? onLoadMore}>{(discoveryLoadingMore ?? loadingMore) ? 'Loading…' : 'Load more'}</button>}
+          {remoteDiscovery && discovery.isError ? <div><p>Could not load discovery.</p><button type="button" onClick={() => void discovery.refetch()}>Retry</button></div> : null}
+          {remoteDiscovery && discovery.isPending ? <p>Loading discovery…</p> : null}
+          {!candidates.length && (!remoteDiscovery || (!discovery.isPending && !discovery.isError)) && <p>No other designs to show yet.</p>}
+          {(remoteDiscovery ? discovery.hasNextPage : (discoveryHasMore ?? hasMore)) && <button type="button"
+            disabled={remoteDiscovery ? discovery.isFetchingNextPage : (discoveryLoadingMore ?? loadingMore)}
+            onClick={remoteDiscovery ? () => void discovery.fetchNextPage() : (onLoadMoreDiscovery ?? onLoadMore)}>Load more</button>}
         </div>
       </aside>
     </div>
