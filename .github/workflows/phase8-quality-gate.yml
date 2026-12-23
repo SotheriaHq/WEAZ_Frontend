@@ -171,6 +171,9 @@ jobs:
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
 
+      - name: Dispute control grants and case ownership
+        run: npx vitest run src/pages/admin/disputes/DisputeQueueDetailDrawer.test.tsx
+
       - name: Custom order measurement snapshot
         run: npx vitest run src/components/custom-orders/customOrderFormatting.test.ts
 
