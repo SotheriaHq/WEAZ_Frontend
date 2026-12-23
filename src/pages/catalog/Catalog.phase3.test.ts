@@ -35,13 +35,13 @@ describe('mobile public brand visitor', () => {
     const header = readSource('src/components/catalog/ProfileHeader.tsx');
     expect(header).toContain('<VerifiedBrandBadge');
     expect(header).toContain('showStoreStatus = false');
-    expect(catalog).toContain('STORE_STATUS_DESCRIPTORS[visitorStoreAvailability].label');
-    expect(catalog).toContain('compactVisitor={isMobile && !isOwner}');
+    expect(catalog).toContain('STORE_STATUS_DESCRIPTORS[storeTabAvailability].label');
+    expect(catalog).toContain('compactMobile={isMobile}');
   });
 
   it('uses existing store categories in a compact filter and keeps duplicate search out', () => {
     const shop = readSource('src/components/catalog/CatalogShopTab.tsx');
-    const start = shop.indexOf('{compactVisitor ? (');
+    const start = shop.indexOf('{compactMobile ? (');
     const compact = shop.slice(start, shop.indexOf('<SearchField', start));
     const panel = compact.slice(0, compact.indexOf(') : ('));
     expect(panel).toContain('<details');
@@ -58,5 +58,58 @@ describe('mobile public brand visitor', () => {
     expect(catalog).toContain('navigate(buildDesignRoute({ legacyCollectionId: id }), {');
     expect(catalog).toContain('state: { returnTo: location.pathname + location.search + location.hash }');
     expect(catalog).toContain('setSelectedCollectionId(id)');
+  });
+});
+
+
+describe('mobile owner brand catalog', () => {
+  it('uses the same accessible Store indicator and preserves verification in the header', () => {
+    const catalog = readSource('src/pages/catalog/Catalog.tsx');
+    const ownerHeader = readSource('src/components/catalog/OwnerCatalogMediaHeader.tsx');
+    expect(catalog).toContain('const storeTabAvailability = isOwner');
+    expect(catalog).toContain('STORE_STATUS_DESCRIPTORS[storeTabAvailability].label');
+    expect(ownerHeader).not.toContain('showStoreStatus');
+    expect(readSource('src/components/catalog/ProfileHeader.tsx')).toContain('<VerifiedBrandBadge');
+  });
+
+  it('keeps owner filters accessible without a second visible mobile search or oversize featured placeholder', () => {
+    const shop = readSource('src/components/catalog/CatalogShopTab.tsx');
+    expect(shop).toContain('data-owner-featured-row');
+    expect(shop).toContain("navigate('/studio/store/collections/new')");
+    expect(shop).toContain('compact={compactMobile && isOwner}');
+    expect(shop).toContain('Search this store');
+    expect(shop).toContain('setSelectedCategory(category)');
+    expect(shop).toContain('Clear all');
+    expect(shop).toContain('isOwnerView={isOwner}');
+  });
+
+  it('places owner mobile metadata below the photograph while preserving desktop and menu behavior', () => {
+    const catalog = readSource('src/pages/catalog/Catalog.tsx');
+    const card = readSource('src/components/profile/CollectionCard.tsx');
+    expect(catalog).toContain('ownerMobileTextBelow={isMobile && isOwner}');
+    expect(catalog).not.toContain('contact@brand.com');
+    expect(catalog).not.toContain('is a Lagos-based fashion brand');
+    const brandHook = readSource('src/hooks/UseBrandHook.ts');
+    expect(brandHook).not.toContain('contact@brand.com');
+    expect(brandHook).not.toContain('+234 800 0000 000');
+    expect(brandHook).not.toContain('https://example.com');
+    expect(brandHook).toContain('email: brandProfile?.contactInfo?.email ?? null');
+    expect(card).toContain('data-owner-card-metadata');
+    expect(card).toContain("data-card-layout={textBelow ? 'image-text' : 'overlay'}");
+    expect(card).toContain('onDelete(collection.id)');
+    expect(card).toContain('onEdit(collection.id)');
+    expect(card).toContain('aru-price-current');
+    expect(readSource('src/components/designs/StoreProductCard.tsx')).toContain('isOwnerView && isPublishedCatalogProduct(product) && !ordersOff');
+  });
+
+  it('keeps notifications accessible through the owner menu and outlines light-banner text', () => {
+    const navbar = readSource('src/components/Navbar.tsx');
+    expect(navbar).toContain('collapseNotificationsIntoProfile && isMobileViewport');
+    expect(navbar).toContain('Profile menu, ${unreadCount} unread notifications');
+    expect(navbar).toContain('hideStandaloneNotifications && <CountBadge');
+    expect(readSource('src/components/catalog/ProfileLayout.tsx')).toContain('collapseNotificationsIntoProfile={ownerCatalogHeader}');
+    const header = readSource('src/components/catalog/ProfileHeader.tsx');
+    expect(header).toContain('hasBannerImage && profile.isOwner');
+    expect(header).toContain('flex-wrap gap-1');
   });
 });
