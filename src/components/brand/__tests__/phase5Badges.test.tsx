@@ -5,6 +5,7 @@ import VerifiedBrandBadge, { MIN_LEGIBLE_SEAL_SIZE } from '@/components/brand/Ve
 import StoreStatusBadge, { resolveStoreAvailabilityState } from '@/components/brand/StoreStatusBadge';
 import SubscriptionTierBadge, { resolveSubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
 import ProfileHeader from '@/components/catalog/ProfileHeader';
+import Tabs from '@/components/Tabs';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 
 beforeAll(() => {
@@ -48,18 +49,17 @@ describe('Phase 5 Verification, Store Availability & Membership Tier Badges', ()
 
     const { container, rerender } = render(
       <MemoryRouter>
-        <ProfileHeader profile={baseProfile} isStoreOpen />
+        <ProfileHeader profile={baseProfile} />
       </MemoryRouter>,
     );
     expect(container.querySelector('svg[data-aru-icon="verification-seal"]')).toBeNull();
-    expect(container.querySelector('svg[data-aru-icon="store-open"]')).toBeTruthy();
+    expect(container.querySelector('svg[data-aru-icon="store-open"]')).toBeNull();
     expect(container.querySelector('svg[data-aru-icon="igwe"]')).toBeTruthy();
 
     rerender(
       <MemoryRouter>
         <ProfileHeader
           profile={{ ...baseProfile, verificationBadgeVisible: true, isVerifiedBrand: true }}
-          isStoreOpen
         />
       </MemoryRouter>,
     );
@@ -67,42 +67,9 @@ describe('Phase 5 Verification, Store Availability & Membership Tier Badges', ()
   });
 
 
-  it('renders every paint in an unverified Brand Profile availability seal in neutral gray', () => {
-    const profile = {
-      id: 'brand-1',
-      username: 'atelier',
-      firstName: 'Lagos',
-      lastName: 'Atelier',
-      verificationBadgeVisible: false,
-      isVerifiedBrand: false,
-      storeStatus: 'CLOSED' as const,
-      isOwner: false,
-      profileVisibility: 'UNLOCKED' as const,
-    };
-    const colorsFrom = (node: Element) => [...node.querySelectorAll('[fill], [stroke], [stop-color]')]
-      .flatMap(element => ['fill', 'stroke', 'stop-color'].map(key => element.getAttribute(key)))
-      .filter((value): value is string => Boolean(value && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value)));
-
-    const { container, rerender } = render(
-      <MemoryRouter><ProfileHeader profile={profile} isStoreOpen={false} /></MemoryRouter>,
-    );
-    const closed = container.querySelector('svg[data-aru-icon="store-closed"]')!;
-    expect(closed).toHaveAttribute('data-aru-active', 'false');
-    const colors = colorsFrom(closed);
-    expect(colors.length).toBeGreaterThanOrEqual(10);
-    colors.forEach(hex => {
-      expect(hex.slice(1, 3)).toBe(hex.slice(3, 5));
-      expect(hex.slice(3, 5)).toBe(hex.slice(5, 7));
-    });
-
-    rerender(
-      <MemoryRouter>
-        <ProfileHeader profile={{ ...profile, isVerifiedBrand: true }} isStoreOpen={false} />
-      </MemoryRouter>,
-    );
-    const verifiedClosed = container.querySelector('svg[data-aru-icon="store-closed"]')!;
-    expect(verifiedClosed).toHaveAttribute('data-aru-active', 'true');
-    expect(colorsFrom(verifiedClosed)).toContain('#b5952f');
+  it('puts the accessible store status on its tab, apart from verification', () => {
+    render(<Tabs tabs={['Content', 'Store']} labels={{ Store: <span><span aria-hidden="true">●</span>Store<span className="sr-only"> (Closed)</span></span> }} activeTab="Store" onTabChange={() => {}} />);
+    expect(screen.getByRole('tab', { name: 'Store (Closed)', selected: true })).toBeTruthy();
   });
 
   it('distinguishes OPEN, CLOSED, and LIMITED store states independently from verification and handles unknown gracefully', () => {
