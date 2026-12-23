@@ -10,14 +10,22 @@
 }
 
 .settings-navigation-button {
+  display: inline-flex;
   align-items: center;
-  gap: .4rem;
-  min-height: 2.75rem;
-  padding-inline: .75rem;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
   border: 1px solid var(--border-default);
   border-radius: .75rem;
-  font-size: .875rem;
+  font-size: 1.375rem;
   font-weight: 600;
+}
+@media (max-width: 63.999rem) {
+  .settings-navigation-button.settings-desktop-launcher { display: none; }
+}
+@media (min-width: 64rem) {
+  .settings-navigation-button.settings-mobile-launcher { display: none; }
 }
 
 .settings-navigation-button:focus-visible {
@@ -29,22 +37,35 @@
   position: fixed;
   inset: 0 0 0 auto;
   margin: 0;
-  width: min(100vw, 23rem);
+  width: 72vw;
   max-width: none;
   height: 100dvh;
   max-height: none;
   overflow: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
+  transform: translateX(var(--settings-drawer-offset, 0px));
+  transition: transform 170ms ease-out;
   border: 0;
   border-inline-start: 1px solid var(--border-default);
 }
 
 .settings-workspace-drawer[open] {
-  animation: settings-drawer-in 180ms ease-out both;
+  animation: settings-drawer-in 170ms ease-out;
+}
+
+.settings-workspace-drawer[data-dragging="true"] {
+  transition: none;
+}
+
+.settings-workspace-drawer[data-closing="true"] {
+  transform: translateX(100%);
+  transition: transform 170ms ease-out;
 }
 
 .settings-workspace-drawer::backdrop {
-  background-color: rgb(15 10 23 / 56%);
+  background-color: rgb(15 10 23 / 45%);
+  backdrop-filter: blur(5px);
 }
 
 @keyframes settings-drawer-in {
@@ -70,5 +91,6 @@
 @media (prefers-reduced-motion: reduce) {
   .settings-workspace-drawer[open] {
     animation: none;
+    transition: none;
   }
 }

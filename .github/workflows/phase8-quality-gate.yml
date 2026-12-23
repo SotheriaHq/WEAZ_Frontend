@@ -154,7 +154,7 @@ jobs:
         run: npm run test:settings-sections
 
       - name: Responsive Settings workspace
-        run: npx vitest run src/components/settings/SettingsWorkspace.test.tsx
+        run: npx vitest run src/components/settings/SettingsWorkspace.test.tsx src/lib/settingsNavigation.test.ts
 
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings

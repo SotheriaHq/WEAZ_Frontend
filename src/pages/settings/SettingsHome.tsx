@@ -1,17 +1,15 @@
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import CategorySuggestionsSettings from './CategorySuggestionsSettings';
 import SubscriptionBillingSettings from './SubscriptionBillingSettings';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import SettingsSidebar, {
-  getGroupForKey,
-  getItemForKey,
   resolveSettingsTab,
 } from '@/components/settings/SettingsSidebar';
 import SettingsWorkspace from '@/components/settings/SettingsWorkspace';
-import { useSmartBack } from '@/hooks/useSmartBack';
+import { useSettingsNavigation } from '@/lib/settingsNavigation';
 import PatchesSettings from '@/components/settings/tabs/PatchesSettings';
 import AccountSecuritySettings from '@/components/settings/tabs/AccountSecuritySettings';
 import StoreLaunchNotificationSettings from '@/components/settings/tabs/StoreLaunchNotificationSettings';
@@ -225,48 +223,11 @@ const sections: Record<string, React.ReactNode> = {
   'store-danger': <StoreDangerZone />,
 };
 
-const Breadcrumbs: React.FC<{
-  activeKey: string;
-  onNavigate: (key: string) => void;
-}> = ({ activeKey, onNavigate }) => {
-  const group = getGroupForKey(activeKey);
-  const item = getItemForKey(activeKey);
-
-  return (
-    <nav className="flex items-center gap-1.5 text-sm mb-6 flex-wrap">
-      <button
-        onClick={() => onNavigate('account-security')}
-        className="text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
-      >
-        Settings
-      </button>
-      {group && (
-        <>
-          <span className="text-gray-300 dark:text-gray-600" aria-hidden="true">
-            ›
-          </span>
-          <span className="text-gray-400 dark:text-gray-500">
-            {group.label}
-          </span>
-        </>
-      )}
-      {item && (
-        <>
-          <span className="text-gray-300 dark:text-gray-600" aria-hidden="true">
-            ›
-          </span>
-          <span className="text-gray-900 dark:text-white font-medium">
-            {item.label}
-          </span>
-        </>
-      )}
-    </nav>
-  );
-};
-
 const SettingsHome: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const goBack = useSmartBack('/');
+  const location = useLocation();
+  const [menuRequest, setMenuRequest] = useState(0);
+  const nav = useSettingsNavigation(() => setMenuRequest((value) => value + 1));
   const me = useSelector((s: RootState) => s.user.profile);
   const isBrandUser = isBrandAccount(me);
   const storeStatusQuery = useStoreStatusQuery({ enabled: isBrandUser });
@@ -287,17 +248,15 @@ const SettingsHome: React.FC = () => {
 
   useEffect(() => {
     if (isBrandUser && active === 'store-payments' && resolvedActive === 'billing') {
-      setSearchParams({ tab: 'billing' }, { replace: true });
+      setSearchParams({ tab: 'billing' }, { replace: true, state: location.state });
     }
-  }, [active, isBrandUser, resolvedActive, setSearchParams]);
-
-  const setActive = (key: string) => {
-    setSearchParams({ tab: key }, { replace: true });
-  };
+  }, [active, isBrandUser, location.state, resolvedActive, setSearchParams]);
 
   return (
-    <SettingsWorkspace className="wiez-settings-screen" onBack={goBack} navigation={(close) => <SettingsSidebar active={resolvedActive} onSelect={close} />}>
-      <Breadcrumbs activeKey={resolvedActive} onNavigate={setActive} />
+    <SettingsWorkspace className="wiez-settings-screen" onBack={nav.back} menuRequest={menuRequest}
+      openMenuOnEntry={nav.openMenuOnEntry} navigation={(close) => (
+        <SettingsSidebar active={resolvedActive} onNavigate={nav.navigateTo} onSelect={() => close?.()} />
+      )}>
       <div key={`${me?.id ?? 'guest'}:${getActiveBrandId(me) ?? 'none'}`}>
         {resolvedSection ?? (
           <ComingSoon title="Not Found" description="This settings section doesn't exist or has been moved." />

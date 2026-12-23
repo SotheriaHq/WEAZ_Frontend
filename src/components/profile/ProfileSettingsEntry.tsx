@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { settingsEntryState } from '@/lib/settingsNavigation';
+import { Link, useLocation } from 'react-router-dom';
 
 interface ProfileSettingsEntryProps {
   to: string;
@@ -16,9 +17,11 @@ const ProfileSettingsEntry: React.FC<ProfileSettingsEntryProps> = ({
   icon = '⚙️',
   className = '',
 }) => {
+  const location = useLocation();
   return (
     <Link
       to={to}
+      state={settingsEntryState(`${location.pathname}${location.search}${location.hash}`)}
       className={`group flex items-center justify-between gap-4 rounded-2xl border border-gray-200/80 bg-white/80 px-4 py-3 text-left shadow-sm transition-colors hover:border-[color:var(--brand-primary)]/30 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:border-[color:var(--brand-primary)]/35 dark:hover:bg-white/10 ${className}`}
     >
       <span className="flex min-w-0 items-center gap-3">
