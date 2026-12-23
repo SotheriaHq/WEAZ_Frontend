@@ -26,6 +26,7 @@ export interface InitializeUnifiedCheckoutRequest {
   idempotencyKey?: string;
   validationSessionId?: string;
   expectedTotalMinor?: number;
+  standardDeliveryAcceptance?: { quoteId: string; accepted: true };
   expectedCurrency?: string;
   acceptPaystackProviderFee?: boolean;
 }
@@ -45,7 +46,24 @@ export interface UnifiedCheckoutQuoteLine {
   lineTotal: number;
 }
 
+export type StandardDeliverySelection = { addressId: string; destinationId: string; sellers: { sellerId: string; methodId: string }[] };
+export type StandardDeliveryWindow = {
+  sellerId: string; methodId: string; calendar: 'CALENDAR_DAYS'; timeZone: string; rateMinor: number;
+  dispatchEarliestDate: string; dispatchLatestDate: string; deliveryEarliestDate: string; deliveryLatestDate: string;
+};
+export type StandardDeliveryQuote = {
+  status: 'AVAILABLE'; quoteId: string; expiresAt: string; currency: string; shippingMinor: number; windows: StandardDeliveryWindow[];
+  netMinor: number; feeMinor: number; grossMinor: number; feeEstimated: true;
+  feePolicyVersion: string; checkoutTermsVersion: string; fittingTerms: 'STANDARD_NO_FITTING_V1';
+  sellerTerms: { sellerId: string; returns: { accepted: boolean; window?: string | null; conditions: string[]; method?: string | null }; cancellation: string; returnsPolicyVersion: string; cancellationPolicyVersion: string }[];
+} | { status: 'UNAVAILABLE'; reason?: string };
+export type StandardDeliveryOptions = {
+  status: 'AVAILABLE'; sellers: { sellerId: string; methods: { methodId: string; label: string }[] }[];
+} | { status: 'UNAVAILABLE'; reason?: string; destinations?: { destinationId: string; countryLabel: string; subdivisionLabel: string }[] };
+export const STANDARD_DELIVERY_REQUOTE_REQUIRED = 'STANDARD_DELIVERY_REQUOTE_REQUIRED';
+
 export interface UnifiedCheckoutQuote {
+  standardDelivery?: StandardDeliveryQuote;
   currency: string;
   payable: boolean;
   items: UnifiedCheckoutQuoteLine[];
@@ -353,13 +371,24 @@ export const paymentApi = {
   async quoteUnified(
     shippingState: string,
     signal?: AbortSignal,
+    standardDeliverySelection?: StandardDeliverySelection,
   ): Promise<UnifiedCheckoutQuote> {
     const res = await apiClient.post(
       '/payment/quote-unified',
-      { shippingState },
+      { shippingState, ...(standardDeliverySelection ? { standardDeliverySelection } : {}) },
       { signal },
     );
     return extract<UnifiedCheckoutQuote>(res);
+  },
+
+  async getStandardDeliveryOptions(addressId: string, signal: AbortSignal, destinationId?: string): Promise<StandardDeliveryOptions> {
+    try {
+      const res = await apiClient.post('/payment/standard-delivery-options', { addressId, ...(destinationId ? { destinationId } : {}) }, { signal });
+      return extract<StandardDeliveryOptions>(res);
+    } catch (error) {
+      if ((error as { response?: { status?: number } })?.response?.status === 404) return { status: 'UNAVAILABLE' };
+      throw error;
+    }
   },
 
   async verify(
