@@ -82,7 +82,11 @@ for(const width of [320,360,390]){
       await tab.click();
       await expect(tab).toHaveAttribute('aria-pressed','true');
       if(label==='Notices') await expect(page.getByText('Disputes',{exact:true})).toBeVisible();
-      if(label==='Measurements') await expect(page.getByText('42 cm',{exact:true})).toBeVisible();
+      if(label==='Measurements'){
+        await expect(page.getByText('42',{exact:true})).toBeVisible();
+        await expect(page.getByText('42 cm',{exact:true})).toHaveCount(0);
+        await expect(page.getByText(/Units were not recorded for this order/)).toBeVisible();
+      }
       if(label==='Operations'){
         await expect(page.getByText(/Updates are locked/)).toBeVisible();
         await expect(page.getByRole('button',{name:'Production status',exact:true})).toBeDisabled();
