@@ -8,7 +8,7 @@ import type { QueueLane } from '@/api/CustomOrderQueueApi';
 import { BrandQueueSettings } from '@/components/custom-orders/QueueBrandControls';
 import { useQuery } from '@tanstack/react-query';
 import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getStoreStatus } from '@/api/StoreApi';
 import { useCachedQuery, cachePolicies } from '@/cache';
@@ -45,50 +45,6 @@ const cardTone = (status: CustomOrderStatus) => {
   }
 
   return 'border-black/5 bg-white/95 shadow-sm dark:border-white/10 dark:bg-[#160e28]';
-};
-
-const collapseVisibleQueueOrders = (items: CustomOrderListItem[]) => {
-  const preAcceptanceStatuses = new Set<CustomOrderStatus>([
-    'DRAFT',
-    'PENDING_PAYMENT',
-    'PENDING_BRAND_ACCEPTANCE',
-  ]);
-  const grouped = new Map<string, CustomOrderListItem>();
-
-  for (const item of items) {
-    const dedupeKey = preAcceptanceStatuses.has(item.status)
-      ? [
-          item.sourceType,
-          item.sourceId,
-          item.sourceTitle,
-          item.buyer?.email ?? '',
-          item.buyer?.phone ?? '',
-          item.buyerPriceSummary.grandTotal,
-          item.delivery?.city ?? '',
-          item.delivery?.state ?? '',
-          item.measurementCount ?? 0,
-        ].join('::')
-      : item.id;
-
-    const existing = grouped.get(dedupeKey);
-    if (!existing) {
-      grouped.set(dedupeKey, item);
-      continue;
-    }
-
-    const existingScore =
-      (existing.sourcePrimaryMediaUrl ? 5 : 0) +
-      (existing.updatedAt ? new Date(existing.updatedAt).getTime() : new Date(existing.createdAt).getTime());
-    const incomingScore =
-      (item.sourcePrimaryMediaUrl ? 5 : 0) +
-      (item.updatedAt ? new Date(item.updatedAt).getTime() : new Date(item.createdAt).getTime());
-
-    if (incomingScore >= existingScore) {
-      grouped.set(dedupeKey, item);
-    }
-  }
-
-  return Array.from(grouped.values());
 };
 
 const StudioCustomOrderCard: React.FC<{
@@ -139,7 +95,6 @@ type CustomOrdersData = {
   brandId: string | null;
   orders: CustomOrderListItem[];
   total: number;
-  grouped: boolean;
   criteria: string;
   summaryByOrderId: Record<string, ThreadSummaryResponse | null>;
 };
@@ -152,6 +107,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
   const statusFilter = params.get('customFilter') ?? '';
   const searchQuery = params.get('customQ') ?? '';
   const [isSearchExpanded, setIsSearchExpanded] = useState(Boolean(searchQuery));
+  const searchLauncherRef = useRef<HTMLButtonElement>(null);
   const page = parseStudioPage(params.get('customPage'));
   const sort = params.get('customSort') ?? 'queue';
   const updateParam = (key: string, value: string) => { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); if (key !== 'customPage') next.delete('customPage'); setParams(next, { replace: true }); };
@@ -173,7 +129,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
         page,
         sort: sort as 'queue' | 'newest' | 'oldest',
       });
-      const visibleOrders = collapseVisibleQueueOrders(response.items);
+      const visibleOrders = response.items;
       const orderIds = visibleOrders.map((entry) => entry.id);
       let summaryByOrderId: Record<string, ThreadSummaryResponse | null> = {};
       if (orderIds.length > 0) {
@@ -190,7 +146,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
           {},
         );
       }
-      return { brandId: status.brandId, orders: visibleOrders, total: response.total, criteria, grouped: visibleOrders.length !== response.items.length, summaryByOrderId };
+      return { brandId: status.brandId, orders: visibleOrders, total: response.total, criteria, summaryByOrderId };
     },
     policy: cachePolicies.defaultQuery,
   });
@@ -292,7 +248,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
       <section className="rounded-2xl border-0 bg-white/90 p-3 shadow-sm dark:bg-[#0c0617] sm:rounded-[2rem] sm:p-6">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <h2 className="min-w-0 break-words text-base font-bold text-theme">Studio queue</h2>
-          <button type="button" onClick={() => setIsSearchExpanded((open) => !open)}
+          <button type="button" ref={searchLauncherRef} onClick={() => setIsSearchExpanded((open) => !open)}
             aria-label="Search and sort custom orders" aria-expanded={isSearchExpanded} aria-controls="studio-queue-search"
             className={`grid size-11 shrink-0 place-items-center rounded-full border border-border/40 text-primary hover:bg-black/5 dark:hover:bg-white/10 ${searchQuery ? 'ring-1 ring-primary' : ''}`}>
             <AruIconGlyph def={searchIconDef} size={17} />
@@ -316,7 +272,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
         {isSearchExpanded ? (
           <div id="studio-queue-search" role="region" aria-label="Queue search and sort" className="mb-2 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border/40 p-2">
             <input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
-              onKeyDown={(event) => { if (event.key === 'Escape') setIsSearchExpanded(false); }}
+              onKeyDown={(event) => { if (event.key === 'Escape') { setIsSearchExpanded(false); searchLauncherRef.current?.focus(); } }}
               aria-label="Search orders" placeholder="Search orders"
               className="min-h-10 min-w-0 flex-1 basis-36 rounded-lg border border-border/40 bg-surface-primary px-2 text-sm" />
             {searchQuery ? <button type="button" onClick={() => setSearchQuery('')} className="min-h-10 rounded-lg px-2 text-xs font-semibold text-primary">Clear</button> : null}
@@ -357,7 +313,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
           ))}
         </div>
         <StudioListPagination page={page} pageSize={30} total={knownTotal} visible={orders.length}
-          grouped={customOrdersQuery.data?.grouped} pending={pagingPending} unavailable={Boolean(customOrdersQuery.error)}
+          pending={pagingPending} unavailable={Boolean(customOrdersQuery.error)}
           label="order" plural="orders" onPage={(target) => updateParam('customPage', target > 1 ? String(target) : '')} />
       </section>
 
