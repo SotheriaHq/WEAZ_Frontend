@@ -38,7 +38,7 @@ export const BagPulseIcon = memo(function BagPulseIcon({
 }: BagPulseIconProps) {
   const resolvedStatus = disabled ? 'disabled' : status;
   const active = resolvedStatus === 'currently_bagged' || resolvedStatus === 'bagging';
-  const glyphSize = Math.max(14, Math.round(size * 0.64));
+  const glyphSize = Math.max(14, Math.round(size * 0.78));
 
   return (
     <span
@@ -49,7 +49,6 @@ export const BagPulseIcon = memo(function BagPulseIcon({
       }}
       aria-hidden="true"
     >
-      <span className="bag-pulse-ring" />
       <span className="bag-pulse-core">
         <AruIcon name="bag-it" size={glyphSize} active={active} />
       </span>
