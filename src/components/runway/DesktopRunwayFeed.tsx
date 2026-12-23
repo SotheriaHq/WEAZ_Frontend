@@ -19,11 +19,13 @@ export default function DesktopRunwayFeed({
   onCommentCountChange: (id: string, count: number) => void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
+  const requestedLength = useRef(0);
   const [active, setActive] = useState(0);
   const safeActive = Math.min(active, Math.max(0, items.length - 1));
 
   useEffect(() => {
-    if (items.length > 0 && safeActive >= items.length - 2 && hasMore && !loadingMore) {
+    if (items.length > 0 && safeActive >= items.length - 2 && hasMore && !loadingMore && requestedLength.current !== items.length) {
+      requestedLength.current = items.length;
       onLoadMore();
     }
   }, [safeActive, items.length, hasMore, loadingMore, onLoadMore]);
@@ -39,6 +41,7 @@ export default function DesktopRunwayFeed({
         <span className="text-sm" aria-live="polite">{safeActive + 1} / {items.length}</span>
         <button type="button" disabled={safeActive === 0} onClick={() => move(safeActive - 1)} className="rounded-md border px-3 py-1 disabled:opacity-50">Previous design</button>
         <button type="button" disabled={safeActive >= items.length - 1} onClick={() => move(safeActive + 1)} className="rounded-md border px-3 py-1 disabled:opacity-50">Next design</button>
+        {hasMore && safeActive >= items.length - 1 && <button type="button" disabled={loadingMore} onClick={onLoadMore} className="rounded-md border px-3 py-1">{loadingMore ? 'Loading…' : 'Load more'}</button>}
       </div>
       <div
         ref={viewport}
