@@ -33,6 +33,12 @@ async function installMocks(page:Page) {
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')) return route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
     if(path.endsWith('/feed/categories')) return ok({categories:[{key:'explore',label:'Explore'},{key:'discover',label:'Discover'},{key:'adire',label:'Adire'}],defaults:{guest:'explore',authenticatedReturningUser:'discover'}});
+    if(path.endsWith('/collections/runway-discovery')){
+      const anchor=url.searchParams.get('anchorDesignId'), query=url.searchParams.get('query')?.toLowerCase(), tag=url.searchParams.get('tag');
+      const items=raw.filter(item => item.designId!==anchor && (!query || item.collection.title.toLowerCase().includes(query)) && (!tag || item.collection.tags.includes(tag)));
+      if(url.searchParams.get('sort')==='newest')items.reverse();
+      return ok({items,hasNextPage:false,nextCursor:null,metadata:{ranking:'runway-discovery-v1',sort:url.searchParams.get('sort'),anchorDesignId:anchor}});
+    }
     if(path.endsWith('/collections/market')){
       const anchor=url.searchParams.get('anchorDesignId');
       const pinned=url.searchParams.get('feedMode')==='searchPinned';
@@ -57,7 +63,7 @@ async function dismissFixtureConsent(page:Page) {
   await expect(reject).not.toBeVisible();
 }
 
-for (const viewport of [{width:1024,height:720},{width:1280,height:800},{width:1536,height:900}]) {
+for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1440,height:900}]) {
   test(`fixed desktop stage is stable at ${viewport.width}×${viewport.height}`,async({page},info)=>{
     await page.setViewportSize(viewport);
     await installMocks(page);
@@ -68,6 +74,8 @@ for (const viewport of [{width:1024,height:720},{width:1280,height:800},{width:1
     await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
     await dismissFixtureConsent(page);
     await expect(stage).toBeVisible();
+    await expect(page.getByRole('region',{name:'How to browse Runway'})).toBeVisible();
+    await page.getByRole('button',{name:'Got it'}).click();
     const before=await meta.boundingBox();
     const stageBefore=await stage.boundingBox();
     expect(before).not.toBeNull();
@@ -101,23 +109,33 @@ for (const viewport of [{width:1024,height:720},{width:1280,height:800},{width:1
       expect(Math.abs(stageAfter![key]-stageBefore![key])).toBeLessThanOrEqual(2);
     }
     await rail.getByRole('searchbox').fill('Kaftan');
+    await rail.getByRole('button',{name:'Apply filters'}).click();
     await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(0);
     await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
     await rail.getByRole('button',{name:'Kaftan'}).click();
     await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
     await rail.getByRole('searchbox').clear();
-    await rail.getByRole('combobox',{name:'Filter designs by tag'}).selectOption('adire');
+    await rail.getByRole('textbox',{name:'Filter discovery by tag'}).fill('adire');
+    await rail.getByRole('button',{name:'Apply filters'}).click();
     await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(1);
     await expect(rail.getByRole('button',{name:'Buba Set'})).toHaveCount(0);
-    await rail.getByRole('combobox',{name:'Filter designs by tag'}).selectOption('');
-    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('random');
-    await expect(rail.getByRole('button',{name:'Shuffle'})).toBeVisible();
-    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('recommended');
+    await rail.getByRole('textbox',{name:'Filter discovery by tag'}).clear();
+    await rail.getByRole('button',{name:'Apply filters'}).click();
+    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('newest');
     await page.screenshot({path:info.outputPath(`stage-${viewport.width}.png`),animations:'disabled'});
-    await meta.getByRole('button',{name:/collapse/i}).click();
-    await expect(meta.getByRole('button',{name:/expand/i})).toBeVisible();
-    await meta.getByRole('button',{name:/expand/i}).click();
+    await page.getByRole('button',{name:'Hide details'}).click();
+    await expect(meta).toHaveCount(0);
+    await expect(rail).toBeVisible();
+    await page.screenshot({path:info.outputPath(`details-collapsed-${viewport.width}.png`),animations:'disabled'});
+    await page.getByRole('button',{name:'Hide discovery'}).click();
+    await expect(rail).toHaveCount(0);
+    await expect(stage).toBeVisible();
+    await page.screenshot({path:info.outputPath(`both-collapsed-${viewport.width}.png`),animations:'disabled'});
+    await page.getByRole('button',{name:'Show details'}).click();
     await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
+    expect((await meta.boundingBox())!.x).toBeLessThan((await stage.boundingBox())!.x);
+    await page.screenshot({path:info.outputPath(`discovery-collapsed-${viewport.width}.png`),animations:'disabled'});
+    await page.getByRole('button',{name:'Show discovery'}).click();
     await page.getByRole('button',{name:'Gallery view'}).click();
     await expect(meta).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Stage view'})).toBeVisible();
