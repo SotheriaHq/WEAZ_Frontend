@@ -83,3 +83,6 @@
 .desktop-runway-actions .desktop-runway-reaction .thread-button-root button {min-height:17px;height:auto;line-height:1;padding:0;color:var(--text-primary);font-size:10px;}
 .desktop-runway-actions .desktop-runway-action-grid > button:has(.bag-pulse-icon) {background:transparent!important;box-shadow:none!important;color:var(--color-primary,#6c34b7);}
 .desktop-runway-actions .bag-pulse-core {background:transparent!important;box-shadow:none!important;border:0!important;color:inherit;}
+
+.desktop-runway-details .truncate {white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
+.desktop-runway-details .line-clamp-2 {display:block;overflow:visible;-webkit-line-clamp:unset;overflow-wrap:anywhere;}
