@@ -65,6 +65,7 @@ interface NavbarProps {
   minimal?: boolean;
   immersive?: boolean;
   secondaryPageTitle?: string;
+  collapseNotificationsIntoProfile?: boolean;
   profileMenuContext?: 'default' | 'studio';
 }
 
@@ -74,7 +75,7 @@ const THEME_MENU_OPTIONS = [
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, profileMenuContext = 'default' }) => {
+export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, collapseNotificationsIntoProfile = false, profileMenuContext = 'default' }) => {
   const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
@@ -106,6 +107,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const isMarketHome = location.pathname === '/market';
   const committedSearch = useCommittedSearch();
   const isMobileViewport = useSelector(selectIsMobile);
+  const isStudioProfileMenu = profileMenuContext === 'studio';
+  const hideStandaloneNotifications = (collapseNotificationsIntoProfile && isMobileViewport) || isStudioProfileMenu;
 
   const goToNotifications = React.useCallback(() => {
     if (location.pathname === '/notifications') return;
@@ -158,7 +161,6 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   };
   const profileHomeRoute = user ? getProfileOrHomeUrl(user) : '/profile';
   const savedRoute = hasBrandAccess ? '/profile?tab=Content' : profileHomeRoute;
-  const isStudioProfileMenu = profileMenuContext === 'studio';
   const showStudioMenuEntry =
     !isStudioProfileMenu && hasBrandAccess && storeSetupComplete === true;
 
@@ -181,7 +183,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           <DropdownTrigger
             type="button"
             className="relative flex h-10 w-10 !border-0 !bg-transparent !p-0 items-center justify-center overflow-visible rounded-xl !shadow-none !ring-0 transition-colors hover:!ring-0 focus:!ring-0 focus-visible:!ring-0"
-            aria-label={isStudioProfileMenu && unreadCount > 0 ? `Profile menu, ${unreadCount} unread notifications` : "Profile menu"}
+            aria-label={hideStandaloneNotifications && unreadCount > 0 ? `Profile menu, ${unreadCount} unread notifications` : "Profile menu"}
           >
             <span className="block h-10 w-10 overflow-hidden rounded-xl">
               <ImageWithFallback
@@ -196,7 +198,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 keepPreviousOnReload
               />
             </span>
-            {isStudioProfileMenu ? <CountBadge count={unreadCount} /> : null}
+            {hideStandaloneNotifications && <CountBadge count={unreadCount} />}
         </DropdownTrigger>
 
         <DropdownMenu
@@ -548,7 +550,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {user && !secondaryPageTitle && !isStudioProfileMenu ? (
+          {user && !secondaryPageTitle && !hideStandaloneNotifications ? (
             <div className="relative">
               <button
                 ref={notificationsButtonRef}

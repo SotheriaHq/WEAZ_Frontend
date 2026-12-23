@@ -1,3 +1,4 @@
+import Switch from '@/components/ui/Switch';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
@@ -17,11 +18,9 @@ function Toggle({ item, settings, pending, onToggle }: {
       <p id={item.id + '-label'} className="font-medium">{item.label}</p>
       {item.description && <p id={item.id + '-description'} className="mt-1 text-sm text-gray-500 dark:text-gray-400">{item.description}</p>}
     </div>
-    <button type="button" role="switch" aria-checked={value} aria-labelledby={item.id + '-label'}
-      aria-describedby={item.description ? item.id + '-description' : undefined} aria-busy={pending} disabled={pending}
-      onClick={() => onToggle(item, !value)} className="min-h-11 min-w-16 shrink-0 rounded-lg border-2 border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 dark:border-gray-600">
-      {pending ? 'Saving…' : value ? 'On' : 'Off'}
-    </button>
+    <Switch checked={value} labelledBy={item.id + '-label'}
+      describedBy={item.description ? item.id + '-description' : undefined} busy={pending}
+      showState onChange={(next) => onToggle(item, next)} />
   </div>;
 }
 

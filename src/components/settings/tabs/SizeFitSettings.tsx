@@ -1,3 +1,4 @@
+import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -184,17 +185,11 @@ const SizeFitSettings: React.FC = () => {
           />
         </label>
 
-        <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <input
-            type="checkbox"
-            checked={profile.notifyOnShare}
-            onChange={(e) =>
-              setProfile((prev) => (prev ? { ...prev, notifyOnShare: e.target.checked } : prev))
-            }
-            className="rounded border-gray-300 text-indigo-600"
-          />
-          Notify me whenever my size fittings are shared.
-        </label>
+        <div className="flex items-center justify-between gap-3 text-sm text-gray-700 dark:text-gray-300">
+          <span id="size-fit-share-notification-label">Notify me whenever my size fittings are shared.</span>
+          <Switch checked={profile.notifyOnShare} onChange={(next) => setProfile((prev) => prev ? { ...prev, notifyOnShare: next } : prev)}
+            labelledBy="size-fit-share-notification-label" showState />
+        </div>
 
         <div className="flex flex-wrap gap-2 pt-2">
           <button

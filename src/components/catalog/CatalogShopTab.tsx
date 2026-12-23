@@ -78,13 +78,14 @@ interface CatalogShopTabProps {
   isStoreOpen?: boolean;
   isOwner?: boolean;
   ownerHasStoreProfile?: boolean;
-  compactVisitor?: boolean;
+  compactMobile?: boolean;
 }
 
 interface CollectionCardMiniProps {
   collection: CollectionDto;
   isSaved: boolean;
   saveBusy: boolean;
+  compact?: boolean;
   onOpen: (collectionId: string) => void;
   onToggleSave: (event: React.MouseEvent, collectionId: string, isSaved: boolean) => void;
 }
@@ -93,12 +94,29 @@ const CollectionCardMini = memo(function CollectionCardMini({
   collection,
   isSaved,
   saveBusy,
+  compact = false,
   onOpen,
   onToggleSave,
 }: CollectionCardMiniProps) {
   const title = collection.title || collection.name || 'Collection';
   const cover = collection.coverImage || undefined;
   const itemCount = collection.itemCount ?? collection.postsCount ?? 0;
+
+  if (compact) return (
+    <div role="button" tabIndex={0} onClick={() => onOpen(collection.id)} onKeyDown={(event) => {
+      if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id);}
+    }} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-theme bg-[color:var(--surface-base)] p-2 text-left">
+      <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="cover" rounded="lg" containerClassName="size-14 shrink-0" className="size-14 object-cover" fallbackName={title}/>
+      <div className="min-w-0 flex-1">
+        <div className="line-clamp-2 text-sm font-semibold text-theme">{title}</div>
+        <div className="text-xs text-theme-secondary">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>
+      </div>
+      <button type="button" onClick={(event) => onToggleSave(event, collection.id, isSaved)} disabled={saveBusy} aria-label={isSaved ? 'Unsave collection' : 'Save collection'} className="shrink-0 rounded-lg p-2 text-theme">
+        <AruIcon name="clip" size={18} active={isSaved}/>
+      </button>
+      <span aria-hidden="true" className="text-theme-secondary">›</span>
+    </div>
+  );
 
   return (
     <div
@@ -147,7 +165,7 @@ export default function CatalogShopTab({
   isStoreOpen,
   isOwner = false,
   ownerHasStoreProfile,
-  compactVisitor = false,
+  compactMobile = false,
 }: CatalogShopTabProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -715,23 +733,23 @@ export default function CatalogShopTab({
   return (
     <div className="w-full">
       {collectionsLoading ? (
-        <section className="mb-8">
+        <section className={compactMobile && isOwner ? 'mb-4' : 'mb-8'}>
           <div className="mb-4">
             <div className="h-7 w-56 animate-pulse rounded bg-gray-200/70 dark:bg-white/10" />
             <div className="mt-2 h-4 w-64 animate-pulse rounded bg-gray-200/60 dark:bg-white/10" />
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className={compactMobile && isOwner ? "grid gap-2" : "grid grid-cols-1 gap-4 md:grid-cols-3"}>
             {Array.from({ length: 3 }).map((_, idx) => (
-              <div key={idx} className="h-56 animate-pulse rounded-2xl bg-gray-200/70 dark:bg-white/10" />
+              <div key={idx} className={`${compactMobile && isOwner ? "h-16" : "h-56"} animate-pulse rounded-2xl bg-gray-200/70 dark:bg-white/10`} />
             ))}
           </div>
         </section>
       ) : featuredCollections.length > 0 && (
-        <section className="mb-8">
-          <div className="mb-4 flex items-end justify-between">
+        <section className={compactMobile && isOwner ? "mb-4" : "mb-8"}>
+          <div className="mb-3 flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Featured Collections</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Curated highlights from this store</p>
+              <h3 className={`${compactMobile && isOwner ? "text-sm" : "text-xl"} font-semibold text-gray-900 dark:text-white`}>Featured Collections</h3>
+              {!(compactMobile && isOwner) && <p className="text-sm text-gray-500 dark:text-gray-400">Curated highlights from this store</p>}
             </div>
             <button
               type="button"
@@ -741,11 +759,12 @@ export default function CatalogShopTab({
               View all
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className={compactMobile && isOwner ? "grid gap-2" : "grid grid-cols-1 md:grid-cols-3 gap-4"}>
             {featuredCollections.map((collection) => (
               <CollectionCardMini
                 key={collection.id}
                 collection={collection}
+                compact={compactMobile && isOwner}
                 isSaved={Boolean(savedMap[collection.id])}
                 saveBusy={savingIds.has(collection.id)}
                 onOpen={handleOpenCollection}
@@ -760,6 +779,16 @@ export default function CatalogShopTab({
           <StoreEmptyState type="no-collections" isOwner={isOwner} />
         </section>
       ) : !collectionsLoading && featuredCollections.length === 0 && products.length > 0 && (
+        compactMobile && isOwner ? (
+          <section data-owner-featured-row className="mb-4 flex min-w-0 items-center gap-2 rounded-xl border border-theme bg-[color:var(--surface-base)] p-3">
+            <span aria-hidden="true" className="shrink-0 text-lg">✨</span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold text-theme">Featured Collections</h3>
+              <span className="text-xs text-theme-secondary">Coming Soon</span>
+            </div>
+            <button type="button" onClick={() => navigate('/studio/store/collections/new')} className="shrink-0 rounded-xl bg-[color:var(--wiez-action-brand)] px-3 py-2 text-xs font-semibold text-white">Create Collection</button>
+          </section>
+        ) : (
         <section className="mb-8">
           <div className="relative overflow-hidden rounded-2xl border border-gray-200/60 dark:border-white/10 bg-gradient-to-br from-purple-50 via-white to-fuchsia-50 dark:from-purple-950/30 dark:via-black dark:to-fuchsia-950/20 p-6">
             {/* Background decoration */}
@@ -796,11 +825,13 @@ export default function CatalogShopTab({
             </div>
           </div>
         </section>
+        )
       )}
 
-      {compactVisitor ? (
+      {compactMobile ? (
         <details className="mb-4 rounded-xl border border-gray-200/80 p-3 dark:border-white/10">
           <summary className="cursor-pointer text-sm font-semibold">Filter and sort · {displayCategories.find((cat) => cat.slug === selectedCategory)?.label ?? 'All Items'}</summary>
+          {isOwner && <label className="mt-3 grid gap-1 text-xs">Search this store<input type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} className="min-w-0 rounded-md border bg-transparent p-2 text-sm" placeholder="Search products"/></label>}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="grid min-w-0 gap-1 text-xs">Category
               <select className="min-w-0 rounded-md border bg-transparent p-2 text-sm" value={selectedCategory} onChange={(event) => { const category = event.currentTarget.value; startTransition(() => setSelectedCategory(category)); }}>
@@ -813,6 +844,17 @@ export default function CatalogShopTab({
               </select>
             </label>
           </div>
+          {isOwner && <div className="mt-3 space-y-2 border-t border-theme pt-2">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="grid min-w-0 gap-1 text-xs">Minimum price<input type="number" min={0} value={minPrice ?? ''} onChange={(event)=>setMinPrice(event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value))} className="min-w-0 rounded-md border bg-transparent p-2"/></label>
+              <label className="grid min-w-0 gap-1 text-xs">Maximum price<input type="number" min={0} value={maxPrice ?? ''} onChange={(event)=>setMaxPrice(event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value))} className="min-w-0 rounded-md border bg-transparent p-2"/></label>
+            </div>
+            <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={onSale} onChange={(event)=>setOnSale(event.currentTarget.checked)}/> On sale only</label>
+            <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={inStockOnly} onChange={(event)=>setInStockOnly(event.currentTarget.checked)}/> In stock only</label>
+            {availableColors.length > 0 && <fieldset><legend className="text-xs font-semibold">Colors</legend><div className="flex flex-wrap gap-1">{availableColors.map(color=><button key={color} type="button" aria-pressed={selectedColors.includes(color)} onClick={()=>setSelectedColors(previous=>previous.includes(color)?previous.filter(value=>value!==color):[...previous,color])} className={`rounded-md border px-2 py-1 text-xs ${selectedColors.includes(color) ? "bg-purple-600 text-white" : "bg-transparent"}`}>{color}</button>)}</div></fieldset>}
+            {availableSizes.length > 0 && <fieldset><legend className="text-xs font-semibold">Sizes</legend><div className="flex flex-wrap gap-1">{availableSizes.map(size=><button key={size} type="button" aria-pressed={selectedSizes.includes(size)} onClick={()=>setSelectedSizes(previous=>previous.includes(size)?previous.filter(value=>value!==size):[...previous,size])} className={`rounded-md border px-2 py-1 text-xs ${selectedSizes.includes(size) ? "bg-purple-600 text-white" : "bg-transparent"}`}>{size}</button>)}</div></fieldset>}
+            <button type="button" className="text-xs font-semibold text-purple-600" onClick={()=>{clearFilters();setSearch('');setSortBy('newest');}}>Clear all</button>
+          </div>}
         </details>
       ) : (
       <div className="sticky top-0 z-30 bg-transparent py-4 -mx-4 px-6 mb-8 space-y-3 transition-all duration-300">

@@ -39,6 +39,7 @@ export interface CollectionCardProps {
   onToggleSave?: (id: string) => void;
   saveBusy?: boolean;
   compact?: boolean;
+  textBelow?: boolean;
   impliedStatus?: string | null;
   impliedEntityLabel?: string | null;
 }
@@ -60,6 +61,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   onToggleSave,
   saveBusy: saveBusyProp,
   compact = false,
+  textBelow = false,
   impliedStatus = null,
   impliedEntityLabel = null,
 }) => {
@@ -339,7 +341,8 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
     <div 
       data-entity-type={entityType}
       data-card-branch={cardBranch}
-      className={`relative group w-full overflow-hidden shadow-md transition-transform duration-200 rounded-xl ${
+      data-card-layout={textBelow ? 'image-text' : 'overlay'}
+      className={`relative group w-full overflow-hidden shadow-md transition-transform duration-200 rounded-xl ${textBelow ? 'border border-theme bg-[color:var(--surface-base)]' : ''} ${
         canOpenCard ? 'cursor-pointer md:hover:scale-[1.02]' : 'cursor-default'
       }`}
       onClick={canOpenCard ? () => onClick?.(collection.id) : undefined}
@@ -350,7 +353,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           4:5 → 4:5.5 is exactly +10% height. At two cards per row the width is
           fixed by the grid, so height is the only dimension that can give the
           artwork more room. */}
-      <div className="relative aspect-[4/5.5] w-full overflow-hidden bg-transparent">
+      <div className={`relative w-full overflow-hidden bg-transparent ${textBelow ? "aspect-[4/5]" : "aspect-[4/5.5]"}`}>
         {(isPublishing || publishFailed) && (
           <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-center text-white backdrop-blur-sm">
             {isPublishing ? (
@@ -507,7 +510,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             40% — deep enough to read as a separate dark panel laid on top of
             the photo. It only has to carry the title and price, so it is now
             shallower and lighter, and stops well short of the midpoint. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/55 via-black/20 to-transparent" />
+        {!textBelow && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/55 via-black/20 to-transparent" />}
         
         {/* Entity badge (top left).
             Same rule as the review chip: a label that only restates where the
@@ -524,11 +527,15 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         ) : null}
 
         {/* Mobile status badges (top left) */}
-        <div className="md:hidden absolute top-2 left-2 z-20 flex flex-col gap-1">
+        <div className={`${textBelow ? "" : "md:hidden"} absolute top-2 left-2 z-20 flex flex-col gap-1`}>
           {reviewStatusLabel && (
-            <div className={`px-2 py-0.5 rounded-full text-[12px] font-bold border backdrop-blur-sm shadow-sm ${reviewStatusClassName}`}>
-              {reviewStatusLabel === 'In Review' ? 'Review' : reviewStatusLabel}
-            </div>
+            textBelow && needsReviewDecision ? (
+              <button type="button" onClick={(event) => {event.stopPropagation(); setReviewDecisionOpen(true);}} aria-label={`View ${reviewStatusLabel} feedback`} className={`px-2 py-0.5 rounded-full text-[11px] font-bold border shadow-sm ${reviewStatusClassName}`}>{reviewStatusLabel}</button>
+            ) : (
+              <div className={`px-2 py-0.5 rounded-full text-[12px] font-bold border backdrop-blur-sm shadow-sm ${reviewStatusClassName}`}>
+                {reviewStatusLabel === 'In Review' ? 'Review' : reviewStatusLabel}
+              </div>
+            )
           )}
           {isDraft && (
             <div className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-amber-500/80 text-white border border-amber-400/30 backdrop-blur-sm shadow-sm">
@@ -618,7 +625,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         )}
 
         {/* Desktop Bottom Info */}
-        <div className={`hidden md:block absolute bottom-0 left-0 right-0 text-white z-10 ${compact ? 'p-2' : 'p-3'}`}>
+        {!textBelow && <div className={`hidden md:block absolute bottom-0 left-0 right-0 text-white z-10 ${compact ? 'p-2' : 'p-3'}`}>
           {/* Brand Info with Avatar */}
           <div className="flex items-center gap-2 mb-2">
             <div className="w-7 h-7 flex-shrink-0 ring-1 ring-white/30 rounded-sm overflow-hidden">
@@ -755,7 +762,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
               </>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* Mobile bottom info.
             This was `bg-black/45 backdrop-blur-md` with its own top border —
@@ -764,7 +771,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             does the readability work, so the bar now contributes no surface of
             its own: no fill, no blur, no border. Title and price simply sit in
             the card's bottom margin, over its own artwork. */}
-        <div className="md:hidden absolute bottom-0 left-0 right-0 px-2.5 pb-2 pt-1 z-10 flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
+        {!textBelow && <div className="md:hidden absolute bottom-0 left-0 right-0 px-2.5 pb-2 pt-1 z-10 flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
           <div className="flex-1 min-w-0 flex flex-col justify-center">
             <h3
               className="font-bold text-white truncate leading-tight uppercase tracking-wide drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]"
@@ -778,8 +785,22 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
               </span>
             )}
           </div>
-        </div>
+        </div>}
       </div>
+      {textBelow && (
+        <div data-owner-card-metadata className="min-w-0 space-y-1 p-2.5 text-theme">
+          <h3 className="line-clamp-2 text-sm font-bold leading-tight">{displayTitle}</h3>
+          <div className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
+            {(baseBand || saleBand) && (
+              <div className="min-w-0">
+                {showStacked && baseBand && <div className="text-[10px] aru-price-former" aria-label="Original price">{baseBand}</div>}
+                <div className="break-words text-xs font-bold aru-price-current" aria-label={saleBand ? "Sale price" : "Price band"}>{singleBand}</div>
+              </div>
+            )}
+            <span className="shrink-0 text-[10px] text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
+          </div>
+        </div>
+      )}
     </div>
     {!isDeleted && (
       <ManageAccessModal open={accessOpen} collectionId={collection.id} onClose={() => setAccessOpen(false)} />

@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import Switch from '@/components/ui/Switch';
+import React, { useId, useMemo } from 'react';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import type {
   DaySchedule,
@@ -89,6 +90,7 @@ const WorkingHoursEditor: React.FC<WorkingHoursEditorProps> = ({
   onChange,
   disabled,
 }) => {
+  const daySwitchId = useId();
   const tzOptions = useMemo(() => timezoneOptions(timezone), [timezone]);
 
   const setDay = (key: WeekdayKey, patch: Partial<DaySchedule>) => {
@@ -130,16 +132,9 @@ const WorkingHoursEditor: React.FC<WorkingHoursEditorProps> = ({
               <span className="w-24 text-sm font-semibold text-slate-800 dark:text-slate-100">
                 {label}
               </span>
-              <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={!day.closed}
-                  disabled={disabled}
-                  onChange={(e) => setDay(key, { closed: !e.target.checked })}
-                  className="h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
-                />
-                Open
-              </label>
+              <span id={daySwitchId + '-' + key} className="sr-only">{label} open</span>
+              <Switch checked={!day.closed} disabled={disabled} onChange={(next) => setDay(key, { closed: !next })}
+                labelledBy={daySwitchId + '-' + key} showState />
               {!day.closed ? (
                 <div className="flex items-center gap-2">
                   <input

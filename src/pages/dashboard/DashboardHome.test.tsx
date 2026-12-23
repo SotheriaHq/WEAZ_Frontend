@@ -45,8 +45,9 @@ describe('Studio overview truthful compact presentation',()=>{
     expect(screen.getByText('Draft expiry information unavailable.')).toBeVisible();
   });
   it('collapses standalone notifications only in Studio with an accessible unread route',()=>{
-    expect(navbarSource).toContain('user && !secondaryPageTitle && !isStudioProfileMenu');
-    expect(navbarSource).toContain('isStudioProfileMenu ? <CountBadge count={unreadCount}');
+    expect(navbarSource).toContain('user && !secondaryPageTitle && !hideStandaloneNotifications');
+    expect(navbarSource).toContain('(collapseNotificationsIntoProfile && isMobileViewport) || isStudioProfileMenu');
+    expect(navbarSource).toContain('hideStandaloneNotifications && <CountBadge count={unreadCount}');
     expect(navbarSource).toMatch(/meta=\{unreadCount > 0 \? <CountBadge count=\{unreadCount\} placement="inline"/);
     expect(navbarSource).toContain('goToNotifications();');
   });

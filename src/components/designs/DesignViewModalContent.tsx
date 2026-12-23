@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import EmojiPicker, { EmojiStyle, Theme } from 'emoji-picker-react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -73,6 +74,7 @@ export type DesignViewModalProps = {
   onClose: () => void;
   onCommentCountChange?: (newCount: number) => void;
   backLabel?: string | null;
+  embeddedPanel?: { target: HTMLElement; detailsExpanded: boolean; actionsExpanded: boolean; commentsExpanded: boolean };
 };
 
 type ModalMedia = {
@@ -96,8 +98,10 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   onClose,
   onCommentCountChange,
   backLabel = null,
+  embeddedPanel,
 }) => {
-  const [commentCount, setCommentCount] = React.useState<number>(0);
+  const isEmbedded = Boolean(embeddedPanel);
+  const [commentCount, setCommentCount] = React.useState<number>(item?.commentsCount ?? 0);
   const [commentText, setCommentText] = React.useState('');
   const [showCommentEmojiPicker, setShowCommentEmojiPicker] = React.useState(false);
   const [postingComment, setPostingComment] = React.useState(false);
@@ -212,7 +216,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
   useFocusTrap({
     containerRef: dialogRef,
-    active: open,
+    active: open && !isEmbedded,
     onEscape: onClose,
   });
 
@@ -262,7 +266,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
             const rawType = String(m?.mediaType ?? file?.mimeType ?? '').toUpperCase();
             const mediaType: 'POST_IMAGE' | 'POST_VIDEO' = rawType.includes('VIDEO') ? 'POST_VIDEO' : 'POST_IMAGE';
             const fileId = typeof file?.id === 'string' ? file.id : null;
-            const url = fileId ? '' : String(file?.s3Url ?? file?.url ?? '');
+            const url = fileId ? (isEmbedded && mediaId === itemId ? itemMediaUrl || '' : '') : String(file?.s3Url ?? file?.url ?? '');
             return { id: mediaId, type: mediaType, url, fileId };
           })
           .filter((m: ModalMedia | null): m is ModalMedia => Boolean(m));
@@ -329,7 +333,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     return () => {
       mounted = false;
     };
-  }, [open, itemCollectionId, itemId, fallbackMedia, queryClient]);
+  }, [open, itemCollectionId, itemId, fallbackMedia, queryClient, isEmbedded, itemMediaUrl]);
 
   React.useEffect(() => {
     let mounted = true;
@@ -383,7 +387,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   }, [open, itemId]);
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || isEmbedded) return;
     const originalBodyOverflow = document.body.style.overflow;
     const originalHtmlOverflow = document.documentElement.style.overflow;
 
@@ -394,7 +398,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       document.body.style.overflow = originalBodyOverflow;
       document.documentElement.style.overflow = originalHtmlOverflow;
     };
-  }, [open]);
+  }, [open, isEmbedded]);
 
   React.useEffect(() => {
     if (!open || !activeMediaId || !isAuth) {
@@ -452,7 +456,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   );
 
   React.useEffect(() => {
-    if (!open || mediaItems.length < 2) return;
+    if (!open || isEmbedded || mediaItems.length < 2) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -467,7 +471,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, mediaItems.length, stepMedia]);
+  }, [open, isEmbedded, mediaItems.length, stepMedia]);
 
   if (!open || !item) return null;
 
@@ -666,7 +670,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       </OverlayPortal>
     ) : null;
 
-  if (isMobile) {
+  if (isMobile && !embeddedPanel) {
     const mobileActionBtn =
       'neu-pressed-button inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200';
     const mobileActionBtnActive =
@@ -1070,77 +1074,22 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     );
   }
 
-  return (
-    <OverlayPortal>
-      <div
-        className="fixed inset-0 z-layer-modal flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div
-          ref={dialogRef}
-          className="relative w-[98vw] md:w-[88vw] max-w-[1360px] neu-modal-surface rounded-[28px] overflow-hidden shadow-2xl border border-white/20"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={onClose}
-            className={`wiez-lg-surface wiez-lg-regular wiez-lg-interactive absolute top-3 right-3 z-50 inline-flex h-9 items-center justify-center gap-1 rounded-full ${
-              backLabel ? 'px-3' : 'w-9'
-            }`}
-            aria-label={backLabel ? `Back to ${backLabel}` : 'Close'}
-          >
-            <span aria-hidden="true" className="text-lg leading-none text-[color:var(--neu-text-muted)]">
-              {backLabel ? '←' : '×'}
-            </span>
-            {backLabel ? (
-              <span className="text-xs font-semibold text-[color:var(--neu-text-muted)]">{backLabel}</span>
-            ) : null}
-          </button>
-
-          <div className="grid md:grid-cols-[minmax(0,58%)_minmax(0,42%)] h-[min(92vh,860px)]">
-            {/*
-              The controls sit OUTSIDE the scroller, over it.
-
-              They used to be absolute children of the frame itself — and that
-              frame is `overflow-y-auto` holding an `object-cover` image at
-              `h-auto min-h-full`, so its content is routinely taller than the
-              box. An absolute child of a scroll container is positioned
-              against the CONTENT, not the visible window: `top-1/2` put the
-              arrows halfway down an image you can only see the top of, and
-              `bottom-3` put the counter below the fold. The controls were
-              real, and reachable only by scrolling to them.
-
-              So the scroller keeps the media, and this wrapper — which does
-              not scroll — carries the overlay.
-
-              `min-h-0` is load-bearing, and its absence is what stopped the
-              media scrolling at all when this wrapper was introduced. A grid
-              item's automatic minimum size is its CONTENT, and only a scroll
-              container gets that minimum reduced to zero. The frame used to be
-              the grid item, so it did; this wrapper is not a scroll container,
-              so the row grew to the full height of an `object-cover` image at
-              `min-h-full` — the frame, at 100% of a parent now as tall as its
-              own content, had nothing left to scroll. `overflow-hidden` keeps
-              the media clipped to the wrapper rather than to the dialog.
-            */}
-            <div className="relative h-full min-h-0 min-w-0 overflow-hidden">
-              <div className={CONTENT_DISPLAY_FRAME_CLASS}>
+  const desktopMedia = (
+    <div className="relative h-full min-h-0 min-w-0 overflow-hidden" data-runway-content={embeddedPanel ? "true" : undefined}>
+              <div className={embeddedPanel ? "h-full w-full overflow-hidden bg-black" : CONTENT_DISPLAY_FRAME_CLASS}>
                 <MediaRenderer
                   kind={activeMedia?.type === 'POST_VIDEO' ? 'video' : 'image'}
                   src={activeMedia?.url || ''}
                   fit="contain" // Override MediaRenderer's default cover constraints
-                  className={CONTENT_DISPLAY_RENDERER_CLASS}
-                  mediaClassName={CONTENT_DISPLAY_MEDIA_CLASS}
-                  maxHeightClassName="" // remove max-h
-                  allowScroll={true}
+                  className={embeddedPanel ? "h-full w-full flex items-center justify-center" : CONTENT_DISPLAY_RENDERER_CLASS}
+                  mediaClassName={embeddedPanel ? "h-full w-full object-contain" : CONTENT_DISPLAY_MEDIA_CLASS}
+                  maxHeightClassName={embeddedPanel ? "max-h-full" : ""}
+                  allowScroll={!embeddedPanel}
                   controls={true}
                 />
               </div>
 
-              {loadingMedia ? (
+              {loadingMedia && (!embeddedPanel || !activeMedia?.url) ? (
                 <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/25">
                   <MuseLoader size={30} />
                 </div>
@@ -1176,10 +1125,12 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 </>
               ) : null}
             </div>
-
-            <div className="flex h-full min-w-0 flex-col overflow-hidden bg-white/65 text-slate-900 dark:bg-[#0f0b11]/70 dark:text-white">
+  );
+  const desktopMetadata = (
+    <div className={embeddedPanel ? "desktop-runway-meta-body flex h-full min-h-0 min-w-0 flex-col overflow-hidden text-theme" : "flex h-full min-w-0 flex-col overflow-hidden bg-white/65 text-slate-900 dark:bg-[#0f0b11]/70 dark:text-white"}>
               {/* Fixed metadata header — never scrolls; only the comments feed below does. */}
-              <div className="shrink-0 space-y-2.5 p-3.5 md:p-4">
+              <div className={embeddedPanel ? "shrink-0 space-y-2 px-2 pb-2" : "shrink-0 space-y-2.5 p-3.5 md:p-4"}>
+                <div className={embeddedPanel ? (embeddedPanel.detailsExpanded ? "desktop-runway-details" : "hidden") : "contents"}>
                 {/* Brand row */}
                 <div className="flex items-center justify-between gap-2 pr-8">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -1269,6 +1220,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   ) : null}
                 </div>
 
+                </div>
+                <div className={embeddedPanel ? (embeddedPanel.actionsExpanded ? "desktop-runway-actions" : "hidden") : "contents"}>
                 {/* Action tiles — fixed 5-up grid.
                     Every tile is the same height and the labels sit under the
                     glyph, so nothing reflows when a label changes length
@@ -1278,7 +1231,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 {/* Six, not five: Message earned a place beside Bag It. The
                     tiles hold a fixed height so nothing reflows when a label
                     changes length. */}
-                <div className="grid grid-cols-6 gap-1.5">
+                <div className={embeddedPanel ? "grid grid-cols-3 gap-1.5" : "grid grid-cols-6 gap-1.5"}>
                   <button
                     type="button"
                     disabled={
@@ -1426,12 +1379,13 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     </button>
                   </div>
                 ) : null}
+                </div>
               </div>
 
               {/* Comments sit directly on the panel surface: no card, no border,
                   no tinted inner box — the list scrolls inline against the modal
                   background so the text reads as part of the content. */}
-              <div className="min-h-0 flex-1 overflow-hidden px-3.5 py-3 md:px-4">
+              <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "min-h-0 flex-1 overflow-hidden px-2 py-2" : "hidden") : "min-h-0 flex-1 overflow-hidden px-3.5 py-3 md:px-4"}>
                 <DesignCommentsPanel
                   mediaId={activeMediaId ?? item.id}
                   collectionId={item.collectionId}
@@ -1446,7 +1400,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
               </div>
 
               {/* Sticky composer — pinned below the scrolling feed. */}
-              <div className="relative shrink-0 p-3" onClick={(e) => e.stopPropagation()}>
+              <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "relative shrink-0 p-2" : "hidden") : "relative shrink-0 p-3"} onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center gap-1.5 rounded-xl bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/10">
                   <input
                     type="text"
@@ -1494,7 +1448,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   </button>
                 </div>
                 {showCommentEmojiPicker && (
-                  <div className="absolute bottom-full right-0 z-50 mb-2">
+                  <div className={embeddedPanel ? "absolute bottom-full inset-x-2 z-50 mb-2" : "absolute bottom-full right-0 z-50 mb-2"}>
                     <EmojiPicker
                       onEmojiClick={(emojiData) => {
                         setCommentText((prev) => `${prev}${emojiData.emoji}`);
@@ -1505,13 +1459,51 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       searchDisabled
                       skinTonesDisabled
                       lazyLoadEmojis
-                      width={300}
-                      height={360}
+                      width={embeddedPanel ? "100%" : 300}
+                      height={embeddedPanel ? "min(360px, 42dvh)" : 360}
                     />
                   </div>
                 )}
               </div>
             </div>
+  );
+  if (embeddedPanel) {
+    return <>{desktopMedia}{createPortal(desktopMetadata, embeddedPanel.target)}{customComposerOverlay}</>;
+  }
+
+  return (
+    <OverlayPortal>
+      <div
+        className="fixed inset-0 z-layer-modal flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          ref={dialogRef}
+          className="relative w-[98vw] md:w-[88vw] max-w-[1360px] neu-modal-surface rounded-[28px] overflow-hidden shadow-2xl border border-white/20"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            onClick={onClose}
+            className={`wiez-lg-surface wiez-lg-regular wiez-lg-interactive absolute top-3 right-3 z-50 inline-flex h-9 items-center justify-center gap-1 rounded-full ${
+              backLabel ? 'px-3' : 'w-9'
+            }`}
+            aria-label={backLabel ? `Back to ${backLabel}` : 'Close'}
+          >
+            <span aria-hidden="true" className="text-lg leading-none text-[color:var(--neu-text-muted)]">
+              {backLabel ? '←' : '×'}
+            </span>
+            {backLabel ? (
+              <span className="text-xs font-semibold text-[color:var(--neu-text-muted)]">{backLabel}</span>
+            ) : null}
+          </button>
+
+          <div className="grid md:grid-cols-[minmax(0,58%)_minmax(0,42%)] h-[min(92vh,860px)]">
+            {desktopMedia}
+            {desktopMetadata}
           </div>
 
           {/* The floating share button that used to live here is gone.

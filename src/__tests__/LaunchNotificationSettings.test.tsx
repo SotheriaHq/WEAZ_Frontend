@@ -40,8 +40,15 @@ describe('launch notification preferences', () => {
     expect(toggle).toBeDisabled();
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(toggle).toHaveAccessibleName('Notify patched shoppers about launches');
+    expect(toggle.querySelector('[data-state="off"]')?.firstElementChild).not.toBeNull();
+    expect(toggle).toHaveTextContent('Off');
+    toggle.focus();
+    expect(toggle).toHaveFocus();
     fireEvent.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    expect(toggle.querySelector('[data-state="on"]')?.firstElementChild).not.toBeNull();
+    expect(toggle).toHaveTextContent('On');
     expect(setup.patch).toHaveBeenLastCalledWith('/brands/brand-1/launch-notifications', { enabled: true }, { _authScope: 1, _securityIdentity: 'owner-session' });
     mounted.unmount();
     setup.get.mockResolvedValueOnce({ data: { enabled: true } });
