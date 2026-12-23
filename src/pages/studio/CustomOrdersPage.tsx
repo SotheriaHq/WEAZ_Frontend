@@ -58,7 +58,7 @@ const StudioCustomOrderCard: React.FC<{
   return (
     <article className={`flex min-w-0 items-center gap-0.5 border-b border-border/40 py-0.5 last:border-b-0 ${cardTone(order.status)}`}>
       <button type="button" onClick={onOpenOrder} aria-label={`Open order ${order.sourceTitle}`}
-        className="grid min-h-14 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_minmax(3.5rem,auto)] items-center gap-2 rounded-lg px-1 py-1 text-left transition hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary dark:hover:bg-white/5 sm:px-2">
+        className="grid min-h-14 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-lg px-1 py-1 text-left transition hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary dark:hover:bg-white/5 sm:px-2">
         {order.sourcePrimaryMediaUrl ? (
           <ImageWithFallback src={order.sourcePrimaryMediaUrl} alt="" fallbackName={order.sourceTitle} fit="cover"
             rounded="lg" containerClassName="size-8 shrink-0 overflow-hidden" className="size-8" maxHeightClassName="max-h-8" />
@@ -67,8 +67,11 @@ const StudioCustomOrderCard: React.FC<{
         )}
         <span className="min-w-0">
           <span className="block break-words text-xs font-bold leading-snug text-theme [overflow-wrap:anywhere]">{order.sourceTitle}</span>
-          <span className="block break-words text-[11px] leading-snug text-theme-secondary [overflow-wrap:anywhere]">
-            {formatCustomOrderCode(order.id)} · {order.buyer?.name || 'Buyer'}
+          <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-1.5 text-[11px] leading-snug text-theme-secondary">
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{formatCustomOrderCode(order.id)} · {order.buyer?.name || 'Buyer'}</span>
+            <span className="min-w-0 break-words text-xs font-black text-primary [overflow-wrap:anywhere]">
+              {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
+            </span>
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] text-theme-secondary">
             {lane ? <span className="font-semibold">{humanizeCustomOrderToken(lane)} · </span> : null}
@@ -76,9 +79,6 @@ const StudioCustomOrderCard: React.FC<{
             <CustomOrderBadge value={order.paymentStatus} type="payment" />
             {order.hasUnreadAdminNotice ? <span className="font-semibold text-rose-700 dark:text-rose-300">Admin notice</span> : null}
           </span>
-        </span>
-        <span className="max-w-[6.75rem] min-w-0 break-words text-right text-xs font-black leading-tight text-primary [overflow-wrap:anywhere]">
-          {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
         </span>
       </button>
       <button type="button" onClick={onOpenMessages}
@@ -263,7 +263,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             { id: 'queue:IN_DELIVERY', label: 'Delivery', count: queueSummary?.counts?.IN_DELIVERY },
             { id: 'COMPLETED', label: 'Completed', count: statusFilter === 'COMPLETED' ? knownTotal : undefined },
           ].map((tab) => (
-            <button key={tab.id} type="button" aria-pressed={statusFilter === tab.id} onClick={() => setStatusFilter(tab.id)}
+            <button key={tab.id} type="button" aria-pressed={statusFilter === tab.id} aria-label={tab.count == null ? tab.label : `${tab.label}, ${tab.count}`} onClick={() => setStatusFilter(tab.id)}
               className={`min-h-9 rounded-xl px-2.5 text-xs font-semibold ${statusFilter === tab.id ? 'bg-primary text-white' : 'bg-black/5 text-theme-secondary dark:bg-white/5'}`}>
               {tab.label}{tab.count != null ? <span className="ml-1 font-bold tabular-nums">{tab.count}</span> : null}
             </button>
