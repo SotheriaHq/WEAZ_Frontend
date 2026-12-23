@@ -30,59 +30,55 @@ const getPaymentTone = (status?: string | null) =>
     ? 'bg-emerald-500/[0.12] text-emerald-700 dark:text-emerald-300 border border-emerald-500/20'
     : 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border border-slate-500/20';
 
-const ORDER_STEPS = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED'] as const;
-const STEP_META: Record<string, { label: string; icon: string }> = {
-  PENDING: { label: 'Pending', icon: '🕐' },
-  PROCESSING: { label: 'Processing', icon: '🧵' },
-  SHIPPED: { label: 'Shipped', icon: '🚚' },
-  DELIVERED: { label: 'Delivered', icon: '✅' },
+const ORDER_STEPS = [
+  { status: 'PENDING', label: 'Pending', icon: '🕐' },
+  { status: 'PROCESSING', label: 'Processing', icon: '🧵' },
+  { status: 'SHIPPED', label: 'Shipped', icon: '🚚' },
+  { status: 'DELIVERED', label: 'Delivered', icon: '✅' },
+] as const;
+
+const EXCEPTION_STATES: Readonly<Record<string, { label: string; icon: string; tone: string }>> = {
+  CANCELLED: { label: 'Order cancelled', icon: '✖', tone: 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-600 dark:bg-rose-950/50 dark:text-rose-200' },
+  RETURNED: { label: 'Order returned', icon: '↩', tone: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950/50 dark:text-amber-200' },
+  DISPUTED: { label: 'Order disputed', icon: '⚠', tone: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950/50 dark:text-amber-200' },
 };
 
-const OrderStatusStepper: React.FC<{ status: string }> = ({ status }) => {
-  const upperStatus = String(status || '').toUpperCase();
-  const isCancelled = upperStatus === 'CANCELLED';
-  const activeIndex = ORDER_STEPS.indexOf(upperStatus as any);
+const UNKNOWN_STATE = { label: 'Order status unavailable', icon: 'ℹ', tone: 'border-slate-200 bg-slate-100 text-slate-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-300' };
 
-  if (isCancelled) {
+const OrderStatusStepper: React.FC<{ status: string }> = ({ status }) => {
+  const activeStatus = String(status ?? '').trim().toUpperCase();
+  const activeIndex = ORDER_STEPS.findIndex((step) => step.status === activeStatus);
+
+  if (activeIndex < 0) {
+    const exception = Object.prototype.hasOwnProperty.call(EXCEPTION_STATES, activeStatus) ? EXCEPTION_STATES[activeStatus] : UNKNOWN_STATE;
     return (
-      <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50/80 px-4 py-3 dark:border-rose-500/20 dark:bg-rose-500/10">
-        <span className="text-lg">✖</span>
-        <span className="text-sm font-bold text-rose-700 dark:text-rose-300">Order Cancelled</span>
-      </div>
+      <p role="status" className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold ${exception.tone}`}>
+        <span aria-hidden="true">{exception.icon}</span>
+        {exception.label}
+      </p>
     );
   }
 
   return (
-    <div className="flex items-center gap-0">
+    <ol aria-label="Order progress" className="grid min-w-0 grid-cols-4 gap-1.5">
       {ORDER_STEPS.map((step, idx) => {
-        const isCompleted = activeIndex >= 0 && idx < activeIndex;
-        const isCurrent = idx === activeIndex;
-        const meta = STEP_META[step];
+        const state = idx === activeIndex ? 'current' : idx < activeIndex ? 'complete' : 'upcoming';
         return (
-          <React.Fragment key={step}>
-            {idx > 0 && (
-              <div className={`h-0.5 flex-1 min-w-[20px] transition-colors duration-500 ${isCompleted || isCurrent ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-white/10'}`} />
-            )}
-            <div className="flex flex-col items-center gap-1">
-              <div
-                className={`flex h-9 w-9 items-center justify-center rounded-full text-sm transition-all duration-500 ${
-                  isCompleted
-                    ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30'
-                    : isCurrent
-                      ? 'bg-orange-500 text-white shadow-md shadow-orange-500/30 ring-4 ring-orange-500/20'
-                      : 'border border-slate-200 bg-slate-50 text-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-500'
-                }`}
-              >
-                {isCompleted ? '✓' : meta.icon}
-              </div>
-              <span className={`text-[10px] font-semibold whitespace-nowrap ${
-                isCurrent ? 'text-orange-600 dark:text-orange-400' : isCompleted ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
-              }`}>{meta.label}</span>
-            </div>
-          </React.Fragment>
+          <li key={step.status} aria-current={state === 'current' ? 'step' : undefined} data-state={state}
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-0.5 py-1.5 text-center text-[10px] font-bold leading-tight sm:px-1 sm:text-xs ${
+              state === 'current'
+                ? 'border-orange-700 bg-orange-700 text-white dark:border-orange-500 dark:bg-orange-500 dark:text-slate-950'
+                : state === 'complete'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/45 dark:text-emerald-200'
+                  : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+            }`}>
+            <span aria-hidden="true" className="text-sm">{state === 'complete' ? '✓' : step.icon}</span>
+            <span className="max-w-full break-words">{step.label}</span>
+            {state !== 'current' ? <span className="sr-only">{state === 'complete' ? ', completed' : ', not reached'}</span> : null}
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 };
 
@@ -237,7 +233,7 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
 
           {/* Order status progression */}
           {order && (
-            <div className="border-b border-slate-200/80 bg-slate-50/50 px-6 py-4 dark:border-white/10 dark:bg-white/[0.02]">
+            <div className="border-b border-slate-200/80 bg-slate-50/50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.02] sm:px-6">
               <OrderStatusStepper status={order.status} />
             </div>
           )}
