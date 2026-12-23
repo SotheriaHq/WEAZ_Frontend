@@ -123,7 +123,7 @@
 
 .thread-button-root--runway .thread-count-btn {
   display: grid;
-  place-items: start center;
+  place-items: center;
   inline-size: 4rem;
   min-block-size: 24px;
   margin-top: 2px;
@@ -136,19 +136,13 @@
 }
 
 .thread-runway-count {
-  display: grid;
-  grid-template-columns: 4ch 5ch;
-  column-gap: 0.4ch;
+  display: inline-flex;
+  justify-content: center;
   align-items: baseline;
+  gap: 0.35ch;
+  text-shadow: 0 1px 3px #000, 0 0 4px rgb(0 0 0 / 85%);
 }
 
-.thread-runway-count__number {
-  text-align: end;
-}
-
-.thread-runway-count__word {
-  text-align: start;
-}
 
 @media (max-width: 360px) {
   .thread-button-root--runway .thread-count-btn {
