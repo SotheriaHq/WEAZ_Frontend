@@ -94,6 +94,15 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     const stageBefore=await stage.boundingBox();
     expect(before).not.toBeNull();
     expect(stageBefore).not.toBeNull();
+    if(viewport.width >= 1600){
+      expect(before!.width).toBeGreaterThanOrEqual(360);
+      const railBounds=await rail.boundingBox();
+      expect(railBounds!.width).toBeGreaterThanOrEqual(260);
+      expect(railBounds!.width).toBeLessThanOrEqual(321);
+      const columns=await rail.locator('.desktop-runway-rail-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+      expect(columns).toBe(2);
+    }
+
     expect(before!.x + before!.width).toBeLessThan((stageBefore?.x ?? 0) + 2);
     const post=await meta.getByRole('button',{name:'Post comment'}).boundingBox();
     expect(post).not.toBeNull();
