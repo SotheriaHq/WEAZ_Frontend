@@ -1,4 +1,5 @@
 import Switch from '@/components/ui/Switch';
+import './StorePoliciesStep.css';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
@@ -238,12 +239,12 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
   const canContinue = stepValidation.valid && !isSaving;
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)]">
+    <div className={isSettingsMode ? "store-policy-settings-flow min-w-0 w-full" : "flex flex-col min-h-[calc(100vh-4rem)]"}>
       {/* Main Content - Centered Card */}
-      <div className="flex-1 flex items-start justify-center p-3 sm:p-6 lg:p-12 overflow-y-auto">
-        <div className="w-full max-w-[900px]">
+      <div className={isSettingsMode ? "w-full min-w-0" : "flex-1 flex items-start justify-center p-3 sm:p-6 lg:p-12 overflow-y-auto"}>
+        <div className={isSettingsMode ? "w-full min-w-0" : "w-full max-w-[900px]"}>
           {/* Glass Card Container */}
-          <div className="rounded-2xl overflow-hidden bg-white/80 dark:bg-white/[0.03] backdrop-blur-xl border border-[color:var(--border-default)]/50 dark:border-purple-500/10 shadow-xl" data-settings-section={isSettingsMode ? true : undefined}>
+          <div className={isSettingsMode ? "w-full min-w-0" : "rounded-2xl overflow-hidden bg-white/80 dark:bg-white/[0.03] backdrop-blur-xl border border-[color:var(--border-default)]/50 dark:border-purple-500/10 shadow-xl"} data-settings-section={isSettingsMode ? true : undefined}>
             {!isSettingsMode && (
               <div className="px-8 pt-8 pb-4 border-b border-[color:var(--border-default)]/50 dark:border-white/5" data-settings-section={isSettingsMode ? true : undefined}>
                 <div className="flex items-center gap-3">
@@ -258,20 +259,21 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
             )}
 
             {/* Content Area */}
-            <div className={`origin-top ${isSettingsMode ? '' : 'scale-[0.92] sm:scale-100'} p-4 space-y-5 sm:p-8 sm:space-y-8`}>
+            <div className={isSettingsMode ? "store-policy-settings-body min-w-0" : "origin-top scale-[0.92] sm:scale-100 p-4 space-y-5 sm:p-8 sm:space-y-8"}>
               {/* Header */}
-              <div className="flex flex-row items-start justify-between gap-2 sm:gap-4">
+              <div className="store-policy-title-row flex flex-row items-start justify-between gap-2 sm:gap-4">
                 <div className="min-w-0 flex-1 space-y-1">
                   <h1 className="text-xl font-bold tracking-tight text-[color:var(--text-primary)] dark:text-white sm:text-3xl">
-                    Set Your Policies
+                    {isSettingsMode ? 'Store Policies' : 'Set Your Policies'}
                   </h1>
-                  <p className="text-xs text-[color:var(--text-secondary)] dark:text-gray-400 sm:text-base">
+                  {!isSettingsMode ? <p className="text-xs text-[color:var(--text-secondary)] dark:text-gray-400 sm:text-base">
                     Define how you handle shipping, returns, and customer inquiries.
-                  </p>
+                  </p> : null}
                 </div>
                 <button
+                  type="button"
                   onClick={applyDefaults}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-gray-200 dark:border-white/10 bg-purple-600/10 px-2 py-1.5 text-[10px] font-medium text-purple-600 transition-colors hover:bg-purple-600/20 dark:text-purple-400 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
+                  className="store-policy-recommend inline-flex shrink-0 items-center gap-1 rounded-lg border border-gray-200 dark:border-white/10 bg-purple-600/10 px-2 py-1.5 text-[10px] font-medium text-purple-600 transition-colors hover:bg-purple-600/20 dark:text-purple-400 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
                 >
                   <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   <span className="whitespace-nowrap">Apply Recommended</span>
@@ -279,11 +281,11 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
               </div>
 
               {/* Policy Cards Grid */}
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+              <div className="store-policy-settings-grid grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
                 {/* Shipping Policy Card */}
-                <div className="space-y-4 rounded-xl border border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-white/[0.02] sm:space-y-5 sm:p-6" data-settings-section={isSettingsMode ? true : undefined}>
+                <div className="store-policy-section space-y-4 rounded-xl border border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-white/[0.02] sm:space-y-5 sm:p-6" data-settings-section={isSettingsMode ? true : undefined}>
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                    <div className="store-policy-section-icon w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400">
                       <Package className="w-5 h-5" />
                     </div>
                     <PolicySectionHeading mode={mode} className="text-lg font-semibold text-[color:var(--text-primary)] dark:text-white">
@@ -296,22 +298,24 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     <label className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">
                       Shipping Regions
                     </label>
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                    <div className="store-policy-country-grid grid grid-cols-2 gap-2 sm:gap-3">
                       {SHIPPING_COUNTRIES.map((region) => {
                         const isSelected = data.shippingRegions.includes(region.value);
                         const isAfrican = ['nigeria', 'ghana', 'kenya', 'south-africa', 'rwanda', 'egypt'].includes(region.value);
                         return (
                           <button
                             key={region.value}
+                            type="button"
+                            aria-pressed={isSelected}
                             onClick={() => toggleRegion(region.value)}
-                            className={`flex items-center justify-between rounded-xl border bg-gradient-to-r px-2 py-2 text-left transition-all duration-200 sm:px-4 sm:py-3 ${region.accent} ${
+                            className={`store-policy-country flex items-center justify-between rounded-xl border bg-gradient-to-r px-2 py-2 text-left transition-all duration-200 sm:px-4 sm:py-3 ${region.accent} ${
                               isSelected
                                 ? 'border-purple-500/50 shadow-lg shadow-purple-500/10'
                                 : 'border-[color:var(--border-default)] dark:border-white/10 hover:border-purple-400/60'
                             }`}
                           >
                             <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-                              <span className="text-base sm:text-xl" aria-hidden="true">{region.flag}</span>
+                              <span className="shrink-0 text-base sm:text-xl" aria-hidden="true">{region.flag}</span>
                               <div className="flex min-w-0 flex-col">
                                 <span className="text-[11px] font-semibold leading-tight text-[color:var(--text-primary)] dark:text-white sm:text-sm">
                                   {region.label}
@@ -356,7 +360,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     <label className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">
                       Shipping Methods
                     </label>
-                    <div className="space-y-2">
+                    <div className="store-policy-choice-grid space-y-2">
                       {SHIPPING_METHODS.map((method) => {
                         const isSelected = data.shippingMethods.includes(
                           method.value
@@ -364,13 +368,13 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                         return (
                           <label
                             key={method.value}
-                            className="flex items-center gap-3 p-3 rounded-lg bg-[color:var(--surface-secondary)] dark:bg-black/20 border border-[color:var(--border-default)] dark:border-white/5 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
+                            className="store-policy-choice flex items-center gap-3 p-3 rounded-lg bg-[color:var(--surface-secondary)] dark:bg-black/20 border border-[color:var(--border-default)] dark:border-white/5 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
                           >
                             <input
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => toggleShippingMethod(method.value)}
-                              className="w-4 h-4 rounded border-[color:var(--field-border)] text-purple-600 focus:ring-purple-500"
+                              className="w-4 h-4 shrink-0 rounded border-[color:var(--field-border)] text-purple-600 focus:ring-purple-500"
                             />
                             <span className="text-sm text-[color:var(--text-primary)] dark:text-gray-300">
                               {method.label}
@@ -384,10 +388,10 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                 </div>
 
                 {/* Returns Policy Card */}
-                <div className="space-y-4 rounded-xl border border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-white/[0.02] sm:space-y-5 sm:p-6" data-settings-section={isSettingsMode ? true : undefined}>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center text-orange-600 dark:text-orange-400">
+                <div className="store-policy-section space-y-4 rounded-xl border border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-white/[0.02] sm:space-y-5 sm:p-6" data-settings-section={isSettingsMode ? true : undefined}>
+                  <div className="store-policy-header-row flex items-center justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="store-policy-section-icon w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center text-orange-600 dark:text-orange-400">
                         <RotateCcw className="w-5 h-5" />
                       </div>
                       <PolicySectionHeading mode={mode} id={switchId + '-returns'} className="text-lg font-semibold text-[color:var(--text-primary)] dark:text-white">
@@ -417,7 +421,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                         <label className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">
                           Conditions
                         </label>
-                        <div className="space-y-2">
+                        <div className="store-policy-choice-grid space-y-2">
                           {RETURN_CONDITIONS.map((condition) => {
                             const isSelected = data.returnConditions.includes(
                               condition.value
@@ -425,7 +429,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                             return (
                               <label
                                 key={condition.value}
-                                className="flex items-center gap-3 p-3 rounded-lg bg-[color:var(--surface-secondary)] dark:bg-black/20 border border-[color:var(--border-default)] dark:border-white/5 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
+                                className="store-policy-choice flex items-center gap-3 p-3 rounded-lg bg-[color:var(--surface-secondary)] dark:bg-black/20 border border-[color:var(--border-default)] dark:border-white/5 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
                               >
                                 <input
                                   type="checkbox"
@@ -433,7 +437,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                   onChange={() =>
                                     toggleReturnCondition(condition.value)
                                   }
-                                  className="w-4 h-4 rounded border-[color:var(--field-border)] text-purple-600 focus:ring-purple-500"
+                                  className="w-4 h-4 shrink-0 rounded border-[color:var(--field-border)] text-purple-600 focus:ring-purple-500"
                                 />
                                 <span className="text-sm text-[color:var(--text-primary)] dark:text-gray-300">
                                   {condition.label}
@@ -466,9 +470,9 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                 </div>
 
                 {/* Orders Card */}
-                <div className="space-y-4 rounded-xl border border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-white/[0.02] sm:space-y-5 sm:p-6" data-settings-section={isSettingsMode ? true : undefined}>
+                <div className="store-policy-section space-y-4 rounded-xl border border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-white/[0.02] sm:space-y-5 sm:p-6" data-settings-section={isSettingsMode ? true : undefined}>
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-lg">
+                    <div className="store-policy-section-icon w-10 h-10 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-lg">
                       🧾
                     </div>
                     <PolicySectionHeading mode={mode} className="text-lg font-semibold text-[color:var(--text-primary)] dark:text-white">
@@ -498,7 +502,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     />
                   </div>
 
-                  <div className="flex items-start justify-between gap-3 rounded-lg border border-[color:var(--border-default)] bg-[color:var(--surface-secondary)] p-3 dark:border-white/5 dark:bg-black/20">
+                  <div className="store-policy-toggle-row flex items-start justify-between gap-3 rounded-lg border border-[color:var(--border-default)] bg-[color:var(--surface-secondary)] p-3 dark:border-white/5 dark:bg-black/20">
                     <div className="min-w-0">
                       <div id={switchId + '-notes'} className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">Allow buyer order notes</div>
                       <div id={switchId + '-notes-hint'} className="text-xs text-[color:var(--text-secondary)]">Buyers can include fit/delivery notes at checkout.</div>
@@ -508,7 +512,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                   </div>
 
                   <div className="pt-1 border-t border-[color:var(--border-default)]/70 dark:border-white/10 space-y-2" data-settings-section={isSettingsMode ? true : undefined}>
-                    <div className="flex items-center justify-between">
+                    <div className="store-policy-header-row flex items-center justify-between">
                       <span id={switchId + '-custom'} className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">Accept custom orders</span>
                       <Switch checked={data.customOrdersEnabled} onChange={(next) => onChange({ customOrdersEnabled: next })}
                         labelledBy={switchId + '-custom'} describedBy={switchId + '-custom-hint'} showState />
@@ -537,7 +541,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                         {customOrderLeadTimeNotice}
                       </div>
 
-                      <div className="flex items-start justify-between gap-3 rounded-lg border border-[color:var(--border-default)] bg-[color:var(--surface-secondary)] p-3 dark:border-white/5 dark:bg-black/20">
+                      <div className="store-policy-toggle-row flex items-start justify-between gap-3 rounded-lg border border-[color:var(--border-default)] bg-[color:var(--surface-secondary)] p-3 dark:border-white/5 dark:bg-black/20">
                         <div className="min-w-0">
                           <div id={switchId + '-rush'} className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">Enable rush custom orders</div>
                           <div id={switchId + '-rush-hint'} className="text-xs text-[color:var(--text-secondary)]">Use this only if your team can handle expedited timelines.</div>
@@ -557,7 +561,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     className="w-full flex items-center justify-between"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center text-green-600 dark:text-green-400">
+                      <div className="store-policy-section-icon w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center text-green-600 dark:text-green-400">
                         <Ruler className="w-5 h-5" />
                       </div>
                       <div className="text-left">
@@ -722,21 +726,22 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                 
 
 {/* Size Chart Card - Collapsible - lg:col-span-2 for wide modern layout */}
-                <div data-settings-section={isSettingsMode ? true : undefined} className="lg:col-span-2 rounded-2xl bg-gradient-to-br from-gray-50/80 to-white/50 dark:from-white/[0.02] dark:to-white/[0.01] border border-[color:var(--border-default)]/80 dark:border-white/10 p-3 sm:p-6 space-y-4 sm:space-y-6 shadow-sm overflow-hidden relative">
+                <div data-settings-section={isSettingsMode ? true : undefined} className="store-policy-section store-policy-size-chart lg:col-span-2 rounded-2xl bg-gradient-to-br from-gray-50/80 to-white/50 dark:from-white/[0.02] dark:to-white/[0.01] border border-[color:var(--border-default)]/80 dark:border-white/10 p-3 sm:p-6 space-y-4 sm:space-y-6 shadow-sm overflow-hidden relative">
                   {/* Decorative modern background element */}
                   {!isSettingsMode ? <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-emerald-400/5 dark:bg-emerald-500/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" /> : null}
                   
                   <button
                     type="button"
                     onClick={() => toggleSection('sizeChart')}
-                    className="w-full flex items-center justify-between group relative z-10"
+                    aria-expanded={expandedSections.sizeChart}
+                    className="store-policy-chart-header w-full flex items-center justify-between group relative z-10"
                   >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-inner border border-emerald-500/20 group-hover:scale-105 transition-transform duration-300">
+                    <div className="flex min-w-0 items-center gap-4">
+                      <div className="store-policy-section-icon w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-inner border border-emerald-500/20 group-hover:scale-105 transition-transform duration-300">
                         <Ruler className="w-6 h-6" />
                       </div>
                       <div className="text-left">
-                        <PolicySectionHeading mode={mode} className="text-xl font-bold text-[color:var(--text-primary)] dark:text-white tracking-tight flex items-center gap-2">
+                        <PolicySectionHeading mode={mode} className="store-policy-chart-title text-xl font-bold text-[color:var(--text-primary)] dark:text-white tracking-tight flex items-center gap-2">
                           Size Chart Configurator
                           {(data.sizeChartPresetKey || data.sizeChartUrl) ? (
                             <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
@@ -755,7 +760,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                   </button>
 
                   {expandedSections.sizeChart && (
-                  <div className="flex flex-col gap-8 pt-6 border-t border-[color:var(--border-default)] dark:border-white/5 relative z-10 animate-in fade-in slide-in-from-top-4 duration-500">
+                  <div className="store-policy-chart-content flex flex-col gap-8 pt-6 border-t border-[color:var(--border-default)] dark:border-white/5 relative z-10 animate-in fade-in slide-in-from-top-4 duration-500">
                     
                     {/* Top Section: Presets Grid */}
                     <div className="space-y-4">
@@ -768,7 +773,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                         </div>
                       </div>
                       
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="store-policy-preset-grid grid grid-cols-1 md:grid-cols-3 gap-4">
                         {SIZE_CHARTS.map((chart, index) => {
                           const isActive = data.sizeChartPresetKey === chart.id;
                           const isAfrica = chart.id === 'africa-west-south';
@@ -783,14 +788,15 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                   sizeChartUrl: null,
                                 })
                               }
-                              className={`p-5 rounded-2xl border text-left transition-all duration-300 group relative overflow-hidden flex flex-col h-full ${
+                              aria-pressed={isActive}
+                              className={`store-policy-preset p-5 rounded-2xl border text-left transition-all duration-300 group relative overflow-hidden flex flex-col h-full ${
                                 isActive
                                   ? 'bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:from-emerald-500/10 dark:to-emerald-500/5 border-emerald-400/50 shadow-[0_8px_24px_-8px_rgba(16,185,129,0.25)] ring-1 ring-emerald-500/20 md:-translate-y-1'
                                   : 'bg-[color:var(--surface-secondary)] dark:bg-black/20 border-[color:var(--border-default)] dark:border-white/10 hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:bg-emerald-50/30 hover:shadow-md'
                               }`}
                             >
                               {isAfrica && (
-                                <div className="absolute top-0 right-0 bg-emerald-500 text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-bl-lg shadow-sm">
+                                <div className="store-policy-preset-recommendation absolute top-0 right-0 bg-emerald-500 text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-bl-lg shadow-sm">
                                   Recommended
                                 </div>
                               )}
@@ -825,7 +831,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="w-full flex items-center justify-center gap-3 p-4 border-2 border-dashed border-[color:var(--border-default)] dark:border-white/10 rounded-xl bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.01] hover:border-purple-400 hover:bg-purple-50/50 dark:hover:bg-purple-900/20 transition-all duration-300 group"
+                          className="store-policy-upload w-full flex items-center justify-center gap-3 p-4 border-2 border-dashed border-[color:var(--border-default)] dark:border-white/10 rounded-xl bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.01] hover:border-purple-400 hover:bg-purple-50/50 dark:hover:bg-purple-900/20 transition-all duration-300 group"
                         >
                           <div className="w-10 h-10 rounded-full bg-[color:var(--surface-secondary)] dark:bg-black shadow-sm border border-[color:var(--border-default)] dark:border-white/5 flex items-center justify-center group-hover:scale-110 transition-transform">
                             <Upload className="w-4 h-4 text-[color:var(--text-secondary)] group-hover:text-purple-600" />
@@ -864,7 +870,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                       
                       <div className="p-1">
                         {data.sizeChartUrl ? (
-                          <div className="relative group w-full flex items-center justify-center bg-[color:var(--surface-secondary)]/80 dark:bg-black/40 rounded-xl p-6 min-h-[300px]">
+                          <div className="store-policy-image-preview relative group w-full flex items-center justify-center bg-[color:var(--surface-secondary)]/80 dark:bg-black/40 rounded-xl p-6 min-h-[300px]">
                             <MediaRenderer
                               kind="image"
                               src={data.sizeChartUrl}
@@ -875,7 +881,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                               onClick={() =>
                                 onChange({ sizeChartFile: null, sizeChartUrl: null })
                               }
-                              className="absolute top-4 right-4 p-2.5 rounded-full bg-white/90 dark:bg-black/60 shadow-lg backdrop-blur border border-[color:var(--border-default)] dark:border-white/10 text-red-500 hover:bg-red-500 hover:text-white transition-all transform opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100"
+                              className="store-policy-remove-chart absolute top-4 right-4 p-2.5 rounded-full bg-white/90 dark:bg-black/60 shadow-lg backdrop-blur border border-[color:var(--border-default)] dark:border-white/10 text-red-500 hover:bg-red-500 hover:text-white transition-all transform opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100"
                               title="Remove custom chart"
                             >
                               <X className="w-5 h-5" />
@@ -883,7 +889,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                           </div>
                         ) : selectedPreset ? (
                           <div className="flex flex-col w-full h-full bg-transparent overflow-hidden">
-                            <div className="min-w-0 overflow-x-auto p-2 sm:p-4">
+                            <div className="store-policy-table-scroll min-w-0 overflow-x-auto p-2 sm:p-4" tabIndex={isSettingsMode ? 0 : undefined} role={isSettingsMode ? "region" : undefined} aria-label={isSettingsMode ? "Size chart table" : undefined}>
                               <table className="w-full text-xs sm:text-sm text-left">
                                 <thead>
                                   <tr className="border-b border-[color:var(--border-default)] dark:border-white/10 text-[color:var(--text-secondary)] dark:text-gray-400">
@@ -911,7 +917,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                             </div>
                           </div>
                         ) : (
-                          <div className="flex flex-col items-center justify-center text-center p-12 bg-[color:var(--surface-secondary)]/30 dark:bg-black/10 rounded-xl m-2 border border-dashed border-[color:var(--border-default)] dark:border-white/10">
+                          <div className="store-policy-empty-chart flex flex-col items-center justify-center text-center p-12 bg-[color:var(--surface-secondary)]/30 dark:bg-black/10 rounded-xl m-2 border border-dashed border-[color:var(--border-default)] dark:border-white/10">
                             <div className="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center mb-4 relative">
                               <Sparkles className="w-8 h-8 text-emerald-400 dark:text-emerald-500" />
                               <div className="absolute inset-0 bg-emerald-400 blur-xl opacity-20 rounded-full animate-pulse" />
@@ -934,7 +940,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     className="w-full flex items-center justify-between"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center text-green-600 dark:text-green-400">
+                      <div className="store-policy-section-icon w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center text-green-600 dark:text-green-400">
                         <Ruler className="w-5 h-5" />
                       </div>
                       <div className="text-left">
@@ -1097,9 +1103,9 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                 </div>
 
                 {/* Customer Contact Card */}
-                <div data-settings-section={isSettingsMode ? true : undefined} className="rounded-xl bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.02] border border-[color:var(--border-default)]/50 dark:border-white/5 p-6 space-y-4">
+                <div data-settings-section={isSettingsMode ? true : undefined} className="store-policy-section rounded-xl bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.02] border border-[color:var(--border-default)]/50 dark:border-white/5 p-6 space-y-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400">
+                    <div className="store-policy-section-icon w-10 h-10 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400">
                       <Clock className="w-5 h-5" />
                     </div>
                     <PolicySectionHeading mode={mode} className="text-lg font-semibold text-[color:var(--text-primary)] dark:text-white">
@@ -1136,8 +1142,8 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
 
                   {/* Contact Email */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <label className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">
+                    <div className="store-policy-header-row flex items-center justify-between gap-3">
+                      <label htmlFor={switchId + '-contact-email'} className="text-sm font-medium text-[color:var(--text-primary)] dark:text-gray-300">
                         Contact Email
                       </label>
                       {isSettingsMode ? (
@@ -1151,6 +1157,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                       )}
                     </div>
                     <input
+                      id={switchId + '-contact-email'}
                       type="email"
                       value={data.contactEmail}
                       onChange={isSettingsMode ? (e) => onChange({ contactEmail: e.target.value }) : undefined}
@@ -1173,8 +1180,8 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
               </div>
             </div>
 
-            <div className="border-t border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-black/20 sm:p-6">
-              {!isSettingsMode && !stepValidation.valid ? (
+            <div className={isSettingsMode ? "store-policy-settings-footer" : "border-t border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-black/20 sm:p-6"}>
+              {!stepValidation.valid ? (
                 <p className="mb-3 text-xs text-amber-700 dark:text-amber-300">
                   Complete required fields: {stepValidation.missing.join(', ')}
                 </p>
@@ -1191,9 +1198,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                     Back
                   </button>
-                ) : (
-                  <span />
-                )}
+                ) : null}
                 <button
                   type="button"
                   onClick={onContinue}

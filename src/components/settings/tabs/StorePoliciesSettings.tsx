@@ -86,8 +86,8 @@ function LeadTimeImpactNotice({ impact }: { impact: CustomOrderLeadTimeImpact })
       </p>
       <ul className="mt-2 space-y-1">
         {impact.affected.map((item) => (
-          <li key={item.id} className="flex justify-between gap-3">
-            <span className="min-w-0 truncate">{item.title}</span>
+          <li key={item.id} className="flex flex-wrap justify-between gap-2">
+            <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{item.title}</span>
             <span className="shrink-0 tabular-nums">{item.productionLeadDays} → {impact.maxDays} days</span>
           </li>
         ))}
@@ -265,15 +265,7 @@ const StorePoliciesSettingsContent: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white mb-2">
-          Store Policies
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400">
-          Configure shipping, returns, size charts, and response commitments.
-        </p>
-      </div>
+    <div className="w-full min-w-0">
       <StorePoliciesStep
         data={data}
         onChange={handleChange}

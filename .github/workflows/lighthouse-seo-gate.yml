@@ -120,6 +120,17 @@ jobs:
           path: test-results/mobile-studio-collections-management
           if-no-files-found: ignore
 
+      - name: Store Policies settings built-app responsive checks
+        run: npx playwright test --config playwright.mobile-store-policies.config.ts
+
+      - name: Preserve Store Policies responsive screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-policies-responsive-visuals
+          path: test-results/mobile-store-policies
+          if-no-files-found: ignore
+
       - name: Run Lighthouse CI
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.cjs
 

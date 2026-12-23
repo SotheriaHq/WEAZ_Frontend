@@ -145,7 +145,7 @@ jobs:
         run: npm run test:studio-access
 
       - name: Store setup niche persistence, social validation, scroll and payout presentation
-        run: npx vitest run src/pages/store/StoreEssentials.test.tsx src/components/store/wizard/StoreSocialStep.test.tsx src/hooks/useSetupStepScrollReset.test.tsx src/__tests__/storeSetup.test.ts src/__tests__/storePaymentDestination.test.tsx
+        run: npx vitest run src/pages/store/StoreEssentials.test.tsx src/components/store/wizard/StoreSocialStep.test.tsx src/hooks/useSetupStepScrollReset.test.tsx src/__tests__/storeSetup.test.ts src/__tests__/storePaymentDestination.test.tsx src/__tests__/storePolicyConstraints.test.ts src/components/store/wizard/StorePoliciesStep.compact.test.tsx
 
       - name: Admin temporary-password confirmation reference
         run: npx vitest run src/components/admin/AdminReissueIdentityReference.test.tsx
