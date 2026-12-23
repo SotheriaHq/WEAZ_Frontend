@@ -1,3 +1,4 @@
+import { resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
 import { catalogTaskAliases, collectionListChanged, filterCatalogTaskPlaceholders, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -833,6 +834,7 @@ const ProfilePage: React.FC = () => {
     if (isVisitorView) return Boolean(visitorProfile?.isStoreOpen);
     return Boolean(storeStatus?.isStoreOpen);
   }, [isVisitorView, visitorProfile?.isStoreOpen, storeStatus?.isStoreOpen]);
+  const visitorStoreAvailability = resolveStoreAvailabilityState({ storeStatus: visitorProfile?.storeStatus, isStoreOpen: visitorProfile?.isStoreOpen });
 
   const shopBrandId = routeBrandId ?? ownerBrandId ?? '';
   
@@ -1290,13 +1292,19 @@ const ProfilePage: React.FC = () => {
       return;
     }
     if (visibilityFilter === 'Deleted') return;
+    if (isMobile && isVisitorView && visibilityFilter === 'Public') {
+      navigate(buildDesignRoute({ legacyCollectionId: id }), {
+        state: { returnTo: location.pathname + location.search + location.hash },
+      });
+      return;
+    }
     setSelectedCollectionId(id);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set('collectionId', id);
       return next;
     });
-  }, [handleEditCollection, setSearchParams, visibilityFilter]);
+  }, [handleEditCollection, isMobile, isVisitorView, location.pathname, location.search, location.hash, navigate, setSearchParams, visibilityFilter]);
   
   let displayCollections: CollectionDto[] = [];
   if (visibilityFilter === 'Drafts') {
@@ -2325,8 +2333,6 @@ const ProfilePage: React.FC = () => {
       ) : (
         <ProfileHeader
           profile={visitorHeaderProfile}
-          isStoreOpen={visitorProfile ? viewIsStoreOpen : undefined}
-          storeStatus={visitorProfile?.storeStatus ?? null}
           onViewAvatar={handleViewVisitorAvatar}
           onShareProfile={handleShareProfile}
           onShowQrCode={() => setIsBrandQrOpen(true)}
@@ -2343,6 +2349,12 @@ const ProfilePage: React.FC = () => {
             tabs={['Content', 'Store', 'Reviews', 'Us']}
             labels={{
               Content: isOwner ? 'My Content' : 'Content',
+              Store: !isOwner && visitorStoreAvailability !== 'UNKNOWN' ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className={`size-2 rounded-full ${visitorStoreAvailability === 'OPEN' ? 'bg-emerald-500' : visitorStoreAvailability === 'CLOSED' ? 'bg-rose-500' : 'bg-amber-500'}`} />
+                  Store<span className="sr-only"> ({STORE_STATUS_DESCRIPTORS[visitorStoreAvailability].label})</span>
+                </span>
+              ) : 'Store',
             }}
             activeTab={activeTab}
             compact={isMobile}
@@ -2363,6 +2375,7 @@ const ProfilePage: React.FC = () => {
                 isStoreOpen={viewIsStoreOpen}
                 isOwner={isOwner}
                 ownerHasStoreProfile={ownerHasStoreProfile}
+                compactVisitor={isMobile && !isOwner}
               />
             ) : null}
 

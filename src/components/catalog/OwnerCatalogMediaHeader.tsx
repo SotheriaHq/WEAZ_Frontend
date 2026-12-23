@@ -474,6 +474,7 @@ const OwnerCatalogMediaHeaderComponent: React.FC<OwnerCatalogMediaHeaderProps> =
 
       <ProfileHeader
         profile={headerProfile}
+        showStoreStatus
         isStoreOpen={isStoreOpen}
         storeStatus={storeStatus}
         canEdit
