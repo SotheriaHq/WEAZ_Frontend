@@ -165,7 +165,8 @@ export default function MarketSectionComposedPage() {
       ) : null}
       <MarketPagedListSection
         id="market-section-pieces"
-        heading={section ? 'All pieces' : 'Pieces'}
+        heading="Catalogue"
+        hideHeading
         list={list}
         facets={stableFacets}
         filters={filters}
