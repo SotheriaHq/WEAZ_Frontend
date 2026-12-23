@@ -214,3 +214,6 @@ jobs:
 
       - name: Studio custom-order detail workspace
         run: npx vitest run src/__tests__/StudioCustomOrderDetail.test.tsx
+
+      - name: Store collection picker layout and action contract
+        run: npx vitest run src/pages/studio/store/StoreCollectionCreate.picker.test.ts
