@@ -70,6 +70,7 @@ const ShopSetupEssentialsPage = lazy(() => import('./pages/studio/shop/ShopSetup
 const VerifiedBadgeMeaningPage = lazy(() => import('./pages/ui/VerifiedBadgeMeaningPage'));
 const Runway = lazy(() => import('./pages/Runway'));
 const CartDrawer = lazy(() => import('./components/designs/CartDrawer'));
+const BagPage = lazy(() => import('./pages/bag/BagPage'));
 const WishlistDrawer = lazy(() => import('./components/designs/WishlistDrawer'));
 const GlobalModalRouter = lazy(() =>
   import('./components/modals/GlobalModalRouter').then((module) => ({
@@ -379,7 +380,7 @@ const RootLayout: React.FC = () => {
         {!isEmbeddedMobile ? <MobileExitGuard /> : null}
         {!isEmbeddedMobile ? (
           <Suspense fallback={null}>
-            <DeferredOverlay open={bagOpen}><CartDrawer /></DeferredOverlay>
+            {location.pathname !== '/bag' && <DeferredOverlay open={bagOpen}><CartDrawer /></DeferredOverlay>}
             <DeferredOverlay open={wishlistOpen}><WishlistDrawer /></DeferredOverlay>
             <GlobalModalRouter />
           </Suspense>
@@ -872,7 +873,7 @@ const router = createBrowserRouter([
       {
         element: <ProtectedRoute />,
         children: [
-          { path: '/bag', element: <Navigate to="/" replace /> },
+          { path: '/bag', element: <Layout>{withRouteFallback(<BagPage />)}</Layout> },
           { path: '/checkout', element: <Layout>{withRouteFallback(<CheckoutPage />)}</Layout> },
           { path: '/bag/payment-return', element: <Layout><PaymentReturnPage /></Layout> },
           { path: '/bag/payment-history', element: <Layout><PaymentHistoryPage /></Layout> },

@@ -45,6 +45,8 @@ describe('Settings navigation consolidation', () => {
   it('keeps Business away from shoppers', () => {
     expect(itemKeys(false, true, 'studio')).toEqual([]);
     expect(itemKeys(false, true, 'personal')).toContain('billing');
+    expect(itemKeys(false, true, 'brand')).not.toContain('subscriptions');
+    expect(itemKeys(true, true, 'brand')).toContain('subscriptions');
   });
 
   it.each([null, false])(
