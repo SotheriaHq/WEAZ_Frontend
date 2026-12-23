@@ -68,13 +68,13 @@ export const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-start gap-4 rounded-3xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/5"
+      className="flex w-full min-h-14 min-w-0 items-center gap-2.5 rounded-xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 px-2.5 py-2 text-left transition-colors hover:border-current focus-visible:outline focus-visible:outline-2 sm:px-3 dark:border-white/10 dark:bg-white/5"
     >
-      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gray-100 text-2xl dark:bg-white/10">
+      <div className="flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 text-base dark:bg-white/10">
         {item.imageUrl ? (
           <ImageWithFallback
             src={item.imageUrl}
-            alt={item.title}
+            alt=""
             fallbackName={item.title}
             fit="cover"
             className="h-full w-full object-cover"
@@ -84,20 +84,20 @@ export const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }
         ) : item.type === 'profile' ? '@' : item.type === 'product' ? '🧵' : item.type === 'brand' ? '🏷️' : item.type === 'design' ? '🎨' : item.type === 'collection' ? '🗂️' : '🔖'}
       </div>
 
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex rounded-full bg-gray-100 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600 dark:bg-white/10 dark:text-gray-300">
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-600 dark:text-gray-300">
             {item.type}
           </span>
-          {item.subtitle ? <span className="text-xs text-gray-500 dark:text-gray-400">{item.subtitle}</span> : null}
+          {item.subtitle ? <span className="max-w-full truncate text-xs text-gray-500 dark:text-gray-400">{item.subtitle}</span> : null}
         </div>
 
-        <div className="text-lg font-semibold text-gray-900 dark:text-white break-words">
+        <div className="line-clamp-2 [overflow-wrap:anywhere] text-sm font-semibold leading-snug text-gray-900 dark:text-white">
           {renderHighlightedText(item.title, item.highlights?.title)}
         </div>
 
         {item.description ? (
-          <p className="line-clamp-2 text-sm text-gray-600 dark:text-gray-300 break-words">
+          <p className="line-clamp-1 [overflow-wrap:anywhere] text-xs text-gray-600 dark:text-gray-300">
             {renderHighlightedText(item.description, item.highlights?.description)}
           </p>
         ) : null}
@@ -105,7 +105,7 @@ export const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }
 
       {typeof currentPrice === 'number' && Number.isFinite(currentPrice) ? (
         <ProductTile.Price
-          className="max-w-[40%] shrink-0 justify-end text-right"
+          className="max-w-[38%] shrink-0 justify-end break-words text-right"
           price={formatMoney(currentPrice, currency)}
           compareAt={hasSale && typeof item.price === 'number' ? formatMoney(item.price, currency) : undefined}
         />
@@ -205,7 +205,7 @@ const SearchResultsPage: React.FC = () => {
         {isLoading ? (
           <div className="grid gap-4">
             {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="h-28 animate-pulse rounded-[2rem] bg-white/60 dark:bg-white/[0.06]" />
+              <div key={index} className="h-16 animate-pulse rounded-xl bg-white/60 dark:bg-white/[0.06]" />
             ))}
           </div>
         ) : null}
@@ -240,7 +240,7 @@ const SearchResultsPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid gap-4">
+            <div className="grid min-w-0 gap-2 lg:grid-cols-2">
               {results.items.map((item) => {
                 const route = resolveSearchResultRoute(item, query);
                 return (
