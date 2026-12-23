@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import page from './ProductDetailsPage.tsx?raw';
+
+describe('mobile product detail metadata panel', () => {
+  it('bounds the page and keeps unchanged gallery controls outside the independently scrolling panel', () => {
+    expect(page).toContain('max-lg:h-[calc(100dvh-10rem-env(safe-area-inset-bottom))]');
+    expect(page).toContain('max-lg:overflow-y-auto max-lg:overscroll-contain');
+    expect(page).toContain('max-lg:motion-reduce:transition-none');
+    expect(page.indexOf('setSelectedMediaIndex(idx)')).toBeLessThan(page.indexOf('id="product-metadata-panel"'));
+    expect(page).toContain('max-lg:pb-14');
+  });
+
+  it('uses tap, swipe, and keyboard affordances without changing commerce callbacks', () => {
+    expect(page).toContain('aria-expanded={detailsExpanded}');
+    expect(page).toContain('Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(event.clientX - start.x)');
+    expect(page).toContain("event.key === 'ArrowUp' || event.key === 'ArrowDown'");
+    expect(page).toContain("event.key === 'Escape' && detailsExpanded");
+    expect(page).toContain('detailsHandleRef.current?.focus()');
+    expect(page).toContain('max-lg:invisible');
+    for (const handler of ['handleAddToCart', 'handleStartCustomOrder', 'setSelectedColor(color)', 'setSelectedSize(size)']) {
+      expect(page).toContain(handler);
+    }
+  });
+
+  it('retains reviews, recommendations, and title once on the mobile product route', () => {
+    expect(page).toContain('<h1 className="min-w-0 text-lg font-semibold leading-tight line-clamp-2">');
+    expect(page).toContain("isStudioStoreView ? '' : 'max-lg:hidden'");
+    expect(page.indexOf('<ProductReviewSection')).toBeGreaterThan(page.indexOf('id="product-metadata-panel"'));
+    expect(page.indexOf('<MarketSuggestionBlocks')).toBeGreaterThan(page.indexOf('id="product-metadata-panel"'));
+  });
+});
