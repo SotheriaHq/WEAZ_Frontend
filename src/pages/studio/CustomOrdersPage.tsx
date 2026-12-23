@@ -1,3 +1,5 @@
+import StudioOrdersHeader from '@/components/studio/StudioOrdersHeader';
+import StudioListPagination, { parseStudioPage } from '@/components/studio/StudioListPagination';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { canUpdateOrders } from '@/lib/brandAccess';
@@ -7,7 +9,7 @@ import { BrandQueueSettings } from '@/components/custom-orders/QueueBrandControl
 import { QueueFacts } from '@/components/custom-orders/CustomOrderQueue';
 import { useQuery } from '@tanstack/react-query';
 import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
-import React, { useDeferredValue, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getStoreStatus } from '@/api/StoreApi';
 import { useCachedQuery, cachePolicies } from '@/cache';
@@ -135,11 +137,11 @@ const StudioCustomOrderCard: React.FC<{
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">
                 {formatCustomOrderCode(order.id)}
               </span>
-              <span className="text-xs font-bold text-slate-900 dark:text-white">
+              <span className="max-w-[7.5rem] break-words text-right text-xs font-black text-primary [overflow-wrap:anywhere]">
                 {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
               </span>
             </div>
-            <div className="text-xs font-bold text-slate-900 dark:text-white break-words">{order.sourceTitle}</div>
+            <div className="break-words text-xs font-bold text-theme [overflow-wrap:anywhere]">{order.sourceTitle}</div>
             <div className="text-[11px] text-slate-500 break-words">
               {order.buyer?.name || 'Buyer'} • {[order.delivery?.city, order.delivery?.state].filter(Boolean).join(', ') || 'No address'}
             </div>
@@ -186,7 +188,7 @@ const StudioCustomOrderCard: React.FC<{
         {/* Desktop Total + placed */}
         <div className="hidden border-l border-black/[0.06] px-4 py-3 dark:border-white/[0.06] lg:block">
           <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Total</div>
-          <div className="mt-0.5 text-sm font-black bg-gradient-to-r from-purple-600 to-indigo-600 dark:from-purple-400 dark:to-indigo-400 bg-clip-text text-transparent">
+          <div className="mt-0.5 text-sm font-black bg-gradient-to-r from-purple-600 to-indigo-600 dark:from-purple-400 dark:to-indigo-400 bg-clip-text text-transparent text-primary font-black">
             {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
           </div>
           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{formatDateTime(order.createdAt)}</div>
@@ -232,10 +234,12 @@ type CustomOrdersData = {
   brandId: string | null;
   orders: CustomOrderListItem[];
   total: number;
+  grouped: boolean;
+  criteria: string;
   summaryByOrderId: Record<string, ThreadSummaryResponse | null>;
 };
 
-const CustomOrdersPage: React.FC = () => {
+const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigate = useNavigate();
   const profile = useSelector((state: RootState) => state.user.profile);
   const [chatTarget, setChatTarget] = useState<CustomOrderListItem | null>(null);
@@ -243,12 +247,13 @@ const CustomOrdersPage: React.FC = () => {
   const statusFilter = params.get('customFilter') ?? '';
   const searchQuery = params.get('customQ') ?? '';
   const [isSearchExpanded, setIsSearchExpanded] = useState(Boolean(searchQuery));
-  const page = Math.max(1, Number(params.get('customPage')) || 1);
+  const page = parseStudioPage(params.get('customPage'));
   const sort = params.get('customSort') ?? 'queue';
   const updateParam = (key: string, value: string) => { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); if (key !== 'customPage') next.delete('customPage'); setParams(next, { replace: true }); };
   const setStatusFilter = (value: string) => updateParam('customFilter', value);
   const setSearchQuery = (value: string) => updateParam('customQ', value);
   const deferredSearchQuery = useDeferredValue(searchQuery);
+  const criteria = JSON.stringify([page, statusFilter, sort, deferredSearchQuery]);
 
   const customOrdersQuery = useCachedQuery<CustomOrdersData>({
     key: queryKeys.customOrders.brandQueue({ status: statusFilter, search: deferredSearchQuery, page, sort }),
@@ -280,14 +285,26 @@ const CustomOrdersPage: React.FC = () => {
           {},
         );
       }
-      return { brandId: status.brandId, orders: visibleOrders, total: response.total, summaryByOrderId };
+      return { brandId: status.brandId, orders: visibleOrders, total: response.total, criteria, grouped: visibleOrders.length !== response.items.length, summaryByOrderId };
     },
     policy: cachePolicies.defaultQuery,
   });
   const brandId = customOrdersQuery.data?.brandId ?? null;
   const orders = useMemo(() => customOrdersQuery.data?.orders ?? [], [customOrdersQuery.data?.orders]);
   const summaryByOrderId = customOrdersQuery.data?.summaryByOrderId ?? {};
-  const loading = customOrdersQuery.isLoading;
+  const resultsAreCurrent = customOrdersQuery.data?.criteria === criteria;
+  const loading = customOrdersQuery.isLoading || (!resultsAreCurrent && !customOrdersQuery.error);
+  const pagingPending = loading || customOrdersQuery.isRefreshing || searchQuery !== deferredSearchQuery;
+  const knownTotal = resultsAreCurrent ? customOrdersQuery.data?.total ?? null : null;
+  useEffect(() => {
+    if (pagingPending || customOrdersQuery.error || knownTotal === null) return;
+    const last = Math.max(1, Math.ceil(knownTotal / 30));
+    if (page <= last) return;
+    const next = new URLSearchParams(params);
+    if (last === 1) next.delete('customPage');
+    else next.set('customPage', String(last));
+    setParams(next, { replace: true });
+  }, [customOrdersQuery.error, knownTotal, page, pagingPending, params, setParams]);
 
   const queueSummaryQuery = useQuery({
     queryKey: ['custom-order-queue-brand', brandId],
@@ -314,40 +331,16 @@ const CustomOrdersPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-        <button type="button" onClick={() => navigate('/studio')} className="font-semibold text-slate-800 dark:text-white">
-          Studio
-        </button>
-        <span>/</span>
-        <button type="button" onClick={() => navigate('/studio?tab=orders')} className="font-semibold text-slate-800 dark:text-white">
-          Orders
-        </button>
-        <span>/</span>
-        <span className="font-medium">Custom orders</span>
-      </div>
-
-      <section className="rounded-2xl bg-gradient-to-br from-black via-[#0d0716] to-[#1a102f] border border-white/10 px-3 py-4 text-white shadow-md sm:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold">Custom orders</h1>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('/studio/messages')}
-              className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
-            >
-              Open studio messages
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/studio?tab=orders')}
-              className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-950 dark:bg-white/5"
-            >
-              Standard orders
-            </button>
-          </div>
+    <div className="min-w-0 space-y-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] lg:pb-6">
+      {!embedded ? (
+        <StudioOrdersHeader kind="custom" standardHref="/studio?tab=orders" customHref={`?${params.toString()}`} />
+      ) : null}
+      <section className="min-w-0 rounded-2xl border border-white/10 bg-gradient-to-br from-black via-[#0d0716] to-[#1a102f] px-3 py-2 text-white shadow-md sm:px-5">
+        <div className="flex justify-end">
+          <button type="button" onClick={() => navigate('/studio/messages')}
+            className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10">
+            Studio messages
+          </button>
         </div>
 
         {/*
@@ -368,7 +361,7 @@ const CustomOrdersPage: React.FC = () => {
           Number over label rather than beside it, so the label has the full
           column width and does not have to compete with the figure for it.
         */}
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="min-w-0 rounded-xl bg-white/10 px-2 py-2 sm:px-3.5">
             <div className="text-base font-bold leading-tight sm:text-lg">{metrics.total}</div>
             <div className="text-[10px] leading-tight text-slate-300 sm:text-xs">in view</div>
@@ -494,7 +487,7 @@ const CustomOrdersPage: React.FC = () => {
                     autoFocus
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Search orders..."
+                    placeholder="Search orders"
                     className="w-36 sm:w-52 transition-all duration-200 rounded-full border-0 bg-white dark:bg-slate-900 pl-7 pr-6 py-1.5 text-xs text-slate-800 dark:text-slate-100 shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/30"
                   />
                   <button
@@ -541,7 +534,9 @@ const CustomOrdersPage: React.FC = () => {
             />
           ))}
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"><span>Page {page} of {Math.max(1, Math.ceil((customOrdersQuery.data?.total ?? 0) / 30))} | {customOrdersQuery.data?.total ?? 0} orders</span><div className="flex flex-wrap gap-2"><button className="queue-button" disabled={loading || page <= 1} onClick={() => updateParam('customPage', String(page - 1))}>Previous</button><button className="queue-button" disabled={loading || page * 30 >= (customOrdersQuery.data?.total ?? 0)} onClick={() => updateParam('customPage', String(page + 1))}>Next</button></div></div>
+        <StudioListPagination page={page} pageSize={30} total={knownTotal} visible={orders.length}
+          grouped={customOrdersQuery.data?.grouped} pending={pagingPending} unavailable={Boolean(customOrdersQuery.error)}
+          label="order" plural="orders" onPage={(target) => updateParam('customPage', target > 1 ? String(target) : '')} />
       </section>
 
       <OrderChatDrawer

@@ -150,6 +150,9 @@ jobs:
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
 
+      - name: Studio Orders navigation and pagination
+        run: npx vitest run src/components/studio/StudioOrdersHeader.test.tsx
+
       - name: ARU custom icon architecture & unit tests
         run: |
           node scripts/test-aru-icon-architecture.cjs
