@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from 'react';
 import type { MarketSignalEvent } from '@/api/MarketApi';
 import type { MarketFacets } from '@/api/MarketV2Api';
 import Button from '@/components/ui/Button';
@@ -8,7 +8,7 @@ import { MarketFilterControls } from './MarketFilterControls';
 import { MarketFilterSheet } from './MarketFilterSheet';
 import { MarketNotice } from './MarketNotice';
 import type { MarketCardOpen } from './MarketCardCell';
-import { MARKET_SORT_LABELS, marketErrorCopy, marketPiecesLabel } from './marketCopy';
+import { MARKET_SORT_LABELS, marketErrorCopy } from './marketCopy';
 import { prefersReducedMotion } from './marketMotion';
 import {
   EMPTY_MARKET_FILTERS,
@@ -36,6 +36,9 @@ export interface MarketPagedListSectionProps {
   readonly onTrackSignal: (event: MarketSignalEvent) => void;
   readonly emptyTitle?: string;
   readonly defaultOrderLabel?: string;
+  readonly topControls?: boolean;
+  readonly showCatalog?: boolean;
+  readonly beforeCatalog?: ReactNode;
 }
 
 export function MarketPagedListSection({
@@ -52,6 +55,9 @@ export function MarketPagedListSection({
   onTrackSignal,
   emptyTitle = 'No pieces yet',
   defaultOrderLabel,
+  topControls = false,
+  showCatalog = true,
+  beforeCatalog,
 }: MarketPagedListSectionProps) {
   const ownHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const titleRef = headingRef ?? ownHeadingRef;
@@ -101,8 +107,8 @@ export function MarketPagedListSection({
   const headingId = `${id}-heading`;
 
   return (
-    <section id={id} aria-labelledby={headingId} className="space-y-5 scroll-mt-24">
-      <h2
+    <section id={topControls ? undefined : id} aria-labelledby={headingId} className="space-y-5 scroll-mt-24">
+      {!topControls ? (      <h2
         id={headingId}
         ref={titleRef}
         tabIndex={-1}
@@ -110,6 +116,23 @@ export function MarketPagedListSection({
       >
         {heading}
       </h2>
+) : null}
+      <MarketListToolbar
+        filters={filters}
+        facets={facets}
+        availableSorts={availableSorts}
+        defaultOrderLabel={orderLabel}
+        sort={sort}
+        sortEffective={list.sortEffective}
+        total={list.total}
+        updating={list.isUpdating}
+        onFilters={commitFilters}
+        onClearAll={clearAll}
+        onSort={commitSort}
+        onOpenFilters={() => setSheetOpen(true)}
+        sheetAtAllWidths={topControls}
+      />
+
       <div aria-live="polite" className="space-y-2">
         {list.notice ? (
           <MarketNotice emoji="✨" onDismiss={list.dismissNotice}>
@@ -131,23 +154,10 @@ export function MarketPagedListSection({
         ) : null}
       </div>
 
-      <MarketListToolbar
-        filters={filters}
-        facets={facets}
-        availableSorts={availableSorts}
-        defaultOrderLabel={orderLabel}
-        sort={sort}
-        sortEffective={list.sortEffective}
-        total={list.total}
-        updating={list.isUpdating}
-        onFilters={commitFilters}
-        onClearAll={clearAll}
-        onSort={commitSort}
-        onOpenFilters={() => setSheetOpen(true)}
-      />
-
-      <div className="flex gap-8">
-        <aside aria-label="Filters" className="hidden w-64 shrink-0 md:block">
+      {beforeCatalog}
+      {topControls ? <h2 id={headingId} ref={titleRef} tabIndex={-1} className="sr-only">{heading}</h2> : null}
+      {showCatalog ? <div id={topControls ? id : undefined} className="flex gap-8 scroll-mt-24">
+        {!topControls ? <aside aria-label="Filters" className="hidden w-64 shrink-0 md:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain pb-6 pr-1">
             <MarketFilterControls
               filters={panelFilters}
@@ -156,7 +166,7 @@ export function MarketPagedListSection({
               showAudience={Boolean(facets?.audience.length)}
             />
           </div>
-        </aside>
+        </aside> : null}
         <div className={`min-w-0 flex-1 transition-opacity motion-reduce:transition-none ${list.isUpdating ? 'opacity-70' : ''}`}>
           {list.errorKind && !list.firstPage ? (
             <div className="space-y-4 rounded-3xl bg-black/[0.04] p-8 text-center dark:bg-white/[0.06]" role="alert">
@@ -191,7 +201,7 @@ export function MarketPagedListSection({
               context={context}
               onTrackSignal={onTrackSignal}
               onOpen={onOpen}
-              columnsClassName={GRID_COLUMNS_WITH_PANEL}
+              columnsClassName={topControls ? undefined : GRID_COLUMNS_WITH_PANEL}
               empty={
                 <div className="space-y-3 rounded-3xl bg-black/[0.04] p-10 text-center dark:bg-white/[0.06]">
                   <p className="text-base font-bold text-[color:var(--wiez-text-primary)]">
@@ -204,15 +214,11 @@ export function MarketPagedListSection({
                   ) : null}
                 </div>
               }
-              exhausted={
-                <p className="text-xs font-bold uppercase tracking-widest text-[color:var(--wiez-text-secondary)]">
-                  {list.total !== null ? `You have seen all ${marketPiecesLabel(list.total)}` : 'You have seen everything here'}
-                </p>
-              }
+              exhausted={null}
             />
           )}
         </div>
-      </div>
+      </div> : null}
 
       <MarketFilterSheet
         open={sheetOpen}
