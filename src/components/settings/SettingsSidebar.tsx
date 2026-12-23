@@ -24,6 +24,7 @@ interface SidebarItem {
   description?: string;
   requiresStoreSetup?: boolean;
   nonAdmin?: boolean;
+  brandOnly?: boolean;
   endUserOnly?: boolean; // hidden for brand accounts (shopper-only settings)
 }
 
@@ -146,6 +147,7 @@ const sidebarGroups: SidebarGroup[] = [
         path: '/settings?tab=subscriptions',
         icon: <AruIconGlyph def={customersStaffIconDef} size={18} />,
         description: 'Your subscribers',
+        brandOnly: true,
       },
     ],
   },
@@ -264,6 +266,7 @@ export function getVisibleSettingsGroups({
         (item) =>
           (!isAdmin || !item.nonAdmin) &&
           (!isBrandUser || !item.endUserOnly) &&
+          (isBrandUser || !item.brandOnly) &&
           (!item.requiresStoreSetup || !isBrandUser || storeSetupComplete === true),
       ),
     }));
