@@ -158,7 +158,12 @@ describe('OrderDetail', () => {
     getMyOrder.mockResolvedValue({id:'order-1',status:'PAID',paymentStatus:'PAID',totalAmount:25000,currency:'NGN',paymentReference:'TH-UC-test',items:[],orderItems:[],createdAt:'2026-10-28T10:00:00Z'});
     getBuyerPaymentStatus.mockResolvedValue({reference:'TH-UC-test',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,processingFee:1586.30,totalCharged:99086.30,currency:'NGN',orderCount:2});
     showOrder();
-    expect(await screen.findByText(/99,086.30/)).toBeInTheDocument();
+    const trigger = await screen.findByRole('button', { name: 'View receipt' });
+    expect(getBuyerPaymentStatus).not.toHaveBeenCalled();
+    const dialog = document.querySelector('dialog')!;
+    Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+    fireEvent.click(trigger);
+    expect(await within(screen.getByRole('dialog', { name: 'Receipt' })).findByText(/99,086.30/)).toBeInTheDocument();
     expect(screen.getAllByText(/25,000/).length).toBeGreaterThan(0);
     expect(screen.getByText(/whole checkout, not just this order/)).toBeInTheDocument();
     expect(getBuyerPaymentStatus).toHaveBeenCalledWith('TH-UC-test',expect.any(AbortSignal));
@@ -302,3 +307,4 @@ describe('buyer custom order detail', () => {
     expect(getBuyerCustomOrder.mock.calls).toEqual([['custom-fixture'], ['custom-fixture']]);
   });
 });
+

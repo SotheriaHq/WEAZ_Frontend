@@ -11,6 +11,7 @@ import type { SizingMode } from '@/types/sizing';
 import type { CatalogEntityType } from '@/constants/catalogDomain';
 import { PriceEstimate } from '@/currency/PriceEstimate';
 import { useBagging } from '@/hooks/useBagging';
+import { isPublishedCatalogProduct } from '@/utils/isPublishedCatalogProduct';
 import { BRAND_ORDERS_OFF_MESSAGE, areBrandOrdersOff } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import { AruIcon } from '@/components/icons/AruIcon';
@@ -225,7 +226,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
       publicationStatus === 'FAILED'
     ) {
       return {
-        emoji: publicationStatus === 'CHANGES_REQUESTED' ? '!' : publicationStatus === 'REJECTED' ? 'X' : 'R',
+        emoji: publicationStatus === 'CHANGES_REQUESTED' ? '🛠️' : publicationStatus === 'REJECTED' ? '❌' : publicationStatus === 'FAILED' ? '⚠️' : '⏳',
         label: getContentStatusLabel(publicationStatus),
         className: getContentStatusTone(publicationStatus),
       };
@@ -249,6 +250,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
     (productReviewStatus === 'CHANGES_REQUESTED' ||
       productReviewStatus === 'REJECTED');
 
+  const ownerCanShowBag = isOwnerView && isPublishedCatalogProduct(product) && !ordersOff && !isStrictlyOutOfStock;
   const isProductWishlisted = wishlistedIds.has(product.id);
 
   const formatPrice = useCallback((price: number, currency: string = 'NGN') => {
@@ -636,6 +638,11 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
               <span className="pointer-events-none absolute left-full top-1/2 ml-1.5 -translate-y-1/2 whitespace-nowrap rounded bg-gray-900/90 px-2 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover/badge:opacity-100">
                 Low Stock
               </span>
+            </span>
+          ) : null}
+          {ownerCanShowBag ? (
+            <span role="img" aria-label={isCustomOrderOnly ? 'Available for custom orders' : 'Available for shoppers'} title={isCustomOrderOnly ? 'Available for custom orders' : 'Available for shoppers'} className="inline-flex items-center drop-shadow-md">
+              <AruIcon name="bag" size={18} active />
             </span>
           ) : null}
           {isOwnerView && stockState !== 'OUT_OF_STOCK' ? (

@@ -49,8 +49,8 @@ export default function BrandSwitcher() {
         aria-expanded={open}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{selected.brandName || 'Brand workspace'}</span>
-          <span className="block truncate text-xs capitalize text-[color:var(--text-secondary)]">
+          <span className="block [overflow-wrap:anywhere] font-semibold">{selected.brandName || 'Brand workspace'}</span>
+          <span className="block [overflow-wrap:anywhere] text-xs capitalize text-[color:var(--text-secondary)]">
             {roleLabel(selected.role)}
           </span>
         </span>
@@ -62,7 +62,7 @@ export default function BrandSwitcher() {
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-lg border border-[color:var(--border-primary)] bg-[color:var(--surface-primary)] shadow-xl"
+          className="absolute right-0 z-40 mt-2 w-[min(18rem,calc(100vw-1rem))] overflow-hidden rounded-lg border border-[color:var(--border-primary)] bg-[color:var(--surface-primary)] shadow-xl"
         >
           {activeMemberships.map((membership) => {
             const isSelected = membership.brandId === selected.brandId;
@@ -75,7 +75,7 @@ export default function BrandSwitcher() {
                 className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left text-sm transition hover:bg-[color:var(--surface-secondary)]"
               >
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold text-[color:var(--text-primary)]">
+                  <span className="block [overflow-wrap:anywhere] font-semibold text-[color:var(--text-primary)]">
                     {membership.brandName || 'Brand workspace'}
                   </span>
                   <span className="block text-xs capitalize text-[color:var(--text-secondary)]">

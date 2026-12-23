@@ -1,3 +1,4 @@
+import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import { SecurityDevicesPanel } from '@/components/settings/SecurityDevicesPanel';
 import { MfaSettingsPanel } from '@/components/settings/MfaSettingsPanel';
@@ -92,30 +93,7 @@ const strengthLabel = (password: string) => {
   return { label: 'Very Strong', progress: 100 };
 };
 
-const Toggle: React.FC<{
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (next: boolean) => void;
-}> = ({ checked, disabled = false, onChange }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    disabled={disabled}
-    onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-7 w-12 items-center rounded-full border transition ${
-      checked
-        ? 'border-primary bg-primary'
-        : 'border-gray-300 bg-gray-200 dark:border-white/10 dark:bg-white/10'
-    } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-  >
-    <span
-      className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-        checked ? 'translate-x-6' : 'translate-x-1'
-      }`}
-    />
-  </button>
-);
+
 
 
 type AdminEmailStep = 'request' | 'otp' | 'pending';
@@ -830,10 +808,10 @@ const AccountSecuritySettings: React.FC = () => {
                   key={item.key}
                   className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4 dark:border-white/10"
                 >
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">{item.label}</p>
-                  <Toggle
+                  <p id={`security-alert-${item.key}`} className="text-sm font-medium text-gray-900 dark:text-white">{item.label}</p>
+                  <Switch labelledBy={`security-alert-${item.key}`} showState
                     checked={checked}
-                    disabled={emailSettingsBusyKey === item.key}
+                    busy={emailSettingsBusyKey === item.key}
                     onChange={(next) => void toggleSecurityAlert(item.key, next)}
                   />
                 </div>

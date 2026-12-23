@@ -545,18 +545,13 @@ export const useBrandProfile = () => {
     void fetchReviews(ownerBrandId);
   }, [ownerBrandId, hasBrandMembership, fetchReviews, reviewFlags.readEnabled, reviewFlagsLoading]);
 
-  const defaultFallbackTags =
-    user?.brandTags && user.brandTags.length > 0
-      ? user.brandTags
-      : user?.type === 'BRAND'
-        ? ['Fashion', 'Clothing', 'Accessories']
-        : [];
+  const defaultFallbackTags = user?.brandTags ?? [];
 
   const socialFallback = {
-    instagram: user?.socialInstagram ?? 'https://instagram.com',
-    facebook: user?.socialFacebook ?? 'https://facebook.com',
-    twitter: user?.socialTwitter ?? 'https://twitter.com',
-    website: user?.socialWebsite ?? 'https://example.com',
+    instagram: user?.socialInstagram ?? undefined,
+    facebook: user?.socialFacebook ?? undefined,
+    twitter: user?.socialTwitter ?? undefined,
+    website: user?.socialWebsite ?? undefined,
   };
 
   const profileUsername =
@@ -597,8 +592,8 @@ export const useBrandProfile = () => {
       website: brandProfile?.socialLinks?.website ?? socialFallback.website,
     },
     contactInfo: {
-      email: brandProfile?.contactInfo?.email || user?.email || 'contact@brand.com',
-      phone: brandProfile?.contactInfo?.phone || user?.phoneNumber || '+234 800 0000 000',
+      email: brandProfile?.contactInfo?.email ?? null,
+      phone: brandProfile?.contactInfo?.phone ?? null,
       businessType:
         brandProfile?.contactInfo?.businessType ||
         user?.brandBusinessType ||

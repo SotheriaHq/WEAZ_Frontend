@@ -24,6 +24,12 @@ describe('order checkout receipt',()=>{
     expect(screen.getByText(/whole checkout, not just this order/)).toBeInTheDocument();
     expect(screen.getByRole('link',{name:'View payment status'}).getAttribute('href')).toContain('statusOnly=1');
   });
+  it('never shows a pending or mismatched checkout as a receipt', async () => {
+    mocks.get.mockResolvedValue({ ...proof, state: 'REVIEW' });
+    mount();
+    expect(await screen.findByText('Verified checkout totals aren’t available yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/99,086.30/)).not.toBeInTheDocument();
+  });
   it('does not use prior account data, and retries a failed read without manufacturing a fee',async()=>{
     mocks.get.mockResolvedValueOnce(proof).mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce({...proof,processingFee:undefined,totalCharged:undefined});
     const view=mount();

@@ -1,6 +1,7 @@
+import Switch from '@/components/ui/Switch';
 import { getFriendlyErrorMessage } from '@/utils/errorMessage';
 import UniversalSelect from '@/components/forms/UniversalSelect';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
@@ -18,6 +19,7 @@ import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge'
 
 export function BrandQueueSettings({ brandId }: { brandId: string }) {
   const profile = useSelector((state: RootState) => state.user.profile);
+  const switchId = useId();
   const canManage = isBrandOwner(profile, brandId);
   const query = useQuery({
     queryKey: ['custom-order-queue-brand', brandId],
@@ -65,11 +67,11 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
       <button
         type="button"
         onClick={() => setIsExpanded((prev) => !prev)}
-        className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors"
+        className="flex w-full min-w-0 items-center justify-between gap-2 p-2.5 sm:p-3 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors"
         aria-expanded={isExpanded}
         aria-label={isExpanded ? 'Collapse queue priority settings' : 'Expand queue priority settings'}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600/15 text-sm dark:bg-violet-400/20 shrink-0">
             <SubscriptionTierBadge
               tierKey={summary?.capacity.tierKey || 'FREE'}
@@ -78,10 +80,10 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
             />
           </span>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate">
-              Custom-Order Priority & Jumps
+            <div className="break-words text-xs font-bold leading-snug tracking-tight text-slate-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm">
+              Custom-order priority and queue jumps
             </div>
-            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-slate-500 dark:text-slate-400">
               {summary ? (
                 <>
                   <SubscriptionTierBadge
@@ -105,7 +107,7 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
 
         <div className="flex items-center gap-2 shrink-0">
           <span className="rounded-lg bg-black/[0.04] px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-white/[0.08] dark:text-slate-200">
-            {isExpanded ? 'Collapse ⌃' : 'Configure ⌄'}
+            {isExpanded ? 'Close ⌃' : 'Configure ⌄'}
           </span>
         </div>
       </button>
@@ -137,10 +139,10 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                 <div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">
+                  <div id={switchId} className="text-xs font-bold text-slate-900 dark:text-white">
                     Paid Priority Queue Jumps
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <div id={switchId + '-hint'} className="text-[11px] text-slate-500 dark:text-slate-400">
                     {summary.queueJumpEnabled
                       ? 'Currently active. Clients can pay to jump the queue.'
                       : 'Currently disabled. All waiting orders progress strictly standard FIFO.'}
@@ -148,22 +150,8 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!canManage || busy || !summary.capacity.queueJumpAllowed}
-                    onClick={() => void toggle()}
-                    className={`rounded-xl px-4 py-2 text-xs font-bold transition-all shadow-sm ${
-                      summary.queueJumpEnabled
-                        ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300'
-                        : 'bg-violet-600 text-white hover:bg-violet-700 dark:bg-violet-500 dark:hover:bg-violet-600'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    {busy
-                      ? 'Saving…'
-                      : summary.queueJumpEnabled
-                        ? 'Disable paid jumps'
-                        : 'Enable paid jumps'}
-                  </button>
+                  <Switch checked={summary.queueJumpEnabled} disabled={!canManage || !summary.capacity.queueJumpAllowed}
+                    busy={busy} onChange={() => void toggle()} labelledBy={switchId} describedBy={switchId + '-hint'} showState />
                 </div>
               </div>
 

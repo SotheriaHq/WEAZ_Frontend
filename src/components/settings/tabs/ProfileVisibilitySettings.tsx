@@ -1,5 +1,6 @@
+import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { apiClient } from '@/api/httpClient';
@@ -27,30 +28,16 @@ function PrivacyToggleRow({
   disabled: boolean;
   onToggle: (next: boolean) => void;
 }) {
+  const id = useId();
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white">
+        <h3 id={id} className="text-lg font-medium text-gray-900 dark:text-white">
           {emoji} {title}
         </h3>
-        <p className="text-sm text-gray-500">{hint}</p>
+        <p id={id + '-hint'} className="text-sm text-gray-500">{hint}</p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={value}
-        disabled={disabled}
-        onClick={() => onToggle(!value)}
-        className={`relative inline-flex h-7 w-12 flex-shrink-0 items-center rounded-full transition ${
-          value ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-gray-700'
-        } ${disabled ? 'opacity-70 cursor-not-allowed' : ''}`}
-      >
-        <span
-          className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
-            value ? 'translate-x-6' : 'translate-x-1'
-          }`}
-        />
-      </button>
+      <Switch checked={value} disabled={disabled} onChange={onToggle} labelledBy={id} describedBy={id + '-hint'} showState />
     </div>
   );
 }

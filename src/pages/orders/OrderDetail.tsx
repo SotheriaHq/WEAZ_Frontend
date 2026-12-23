@@ -1,6 +1,6 @@
 import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
-import { OrderCheckoutReceipt } from '@/components/orders/OrderCheckoutReceipt';
+import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -159,17 +159,6 @@ const OrderDetail: React.FC = () => {
     !order.buyerConfirmedDeliveryAt;
 
   const firstItem = order?.items?.[0] ?? null;
-  const financeBreakdown = order?.financeBreakdown ?? null;
-  const buyerReceipt = order?.buyerReceipt ?? null;
-  const receiptSubtotal =
-    financeBreakdown?.itemSubtotal ??
-    (order?.items ?? []).reduce(
-      (sum, item) => sum + Number(item.price ?? item.unitPrice ?? 0) * item.quantity,
-      0,
-    );
-  const receiptShipping = financeBreakdown?.shippingAmount ?? Number(order?.shippingCost || 0);
-  const receiptDiscount = financeBreakdown?.discountAmount ?? Number(order?.discountAmount || 0);
-  const receiptTotal = financeBreakdown?.grossAmount ?? Number(order?.totalAmount || 0);
 
   const handleConfirmDelivery = async () => {
     if (!orderId || !canConfirmDelivery || confirmingDelivery) return;
@@ -422,74 +411,7 @@ const OrderDetail: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-gray-200/70 bg-gray-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">Receipt summary</p>
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Your purchase breakdown for this order.
-                </p>
-              </div>
-              <div className="text-right text-xs text-gray-500 dark:text-gray-400">
-                <div>{order.paymentStatus}</div>
-                {financeBreakdown?.paidAt ? <div>{formatDateTime(financeBreakdown.paidAt)}</div> : null}
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2 text-sm">
-              <ReceiptRow
-                label="Items subtotal" monetary
-                value={formatCurrency(receiptSubtotal, order.currency || 'NGN')}
-              />
-              <ReceiptRow
-                label="Shipping" monetary
-                value={formatCurrency(receiptShipping, order.currency || 'NGN')}
-              />
-              <ReceiptRow
-                label="Discount" monetary
-                value={
-                  receiptDiscount > 0
-                    ? `- ${formatCurrency(receiptDiscount, order.currency || 'NGN')}`
-                    : formatCurrency(receiptDiscount, order.currency || 'NGN')
-                }
-              />
-              <ReceiptRow
-                label="Grand total" monetary
-                value={formatCurrency(receiptTotal, order.currency || 'NGN')}
-                strong
-              />
-              <ReceiptRow
-                label="Payment reference"
-                value={financeBreakdown?.paymentReference || order.paymentReference || 'Not recorded'}
-              />
-            </div>
-          </div>
-
-          {buyerReceipt ? (
-            <div className="rounded-2xl border border-gray-200/70 bg-white px-4 py-4 text-sm dark:border-white/10 dark:bg-black/10">
-              <p className="font-bold text-[color:var(--wiez-action-brand)]">Receipt document</p>
-              <div className="mt-3 space-y-2">
-                <ReceiptRow label="Receipt number" value={buyerReceipt.documentNumber} />
-                <ReceiptRow
-                  label="Issued"
-                  value={formatDateTime(buyerReceipt.issuedAt) || 'Recorded'}
-                />
-                <ReceiptRow
-                  label="Recorded receipt settlement amount" monetary
-                  value={
-                    buyerReceipt.settlementAmount != null
-                      ? formatCurrency(
-                          buyerReceipt.settlementAmount,
-                          buyerReceipt.settlementCurrency || buyerReceipt.currency,
-                        )
-                      : 'Recorded'
-                  }
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {order.paymentStatus === 'PAID' && (financeBreakdown?.paymentReference || order.paymentReference) && <OrderCheckoutReceipt reference={financeBreakdown?.paymentReference || order.paymentReference} />}
+          <StandardOrderReceipt order={order} />
 
           {/* Settlement release timeline hidden from buyer — brand-only financial data */}
         </div>
@@ -580,18 +502,7 @@ const OrderDetail: React.FC = () => {
   );
 };
 
-const ReceiptRow: React.FC<{ label: string; value: string; strong?: boolean; monetary?: boolean }> = ({
-  label,
-  value,
-  strong = false,
-  monetary = false,
-}) => (
-  <div className="flex items-center justify-between gap-4 border-b border-dashed border-gray-200/80 pb-2 last:border-b-0 last:pb-0 dark:border-white/10">
-    <span className="text-gray-500 dark:text-gray-400">{label}</span>
-    <span className={`text-right ${monetary ? 'font-bold text-[color:var(--wiez-action-brand)]' : strong ? 'font-bold text-gray-900 dark:text-white' : 'font-medium text-gray-900 dark:text-white'}`}>
-      {value}
-    </span>
-  </div>
-);
+
 
 export default OrderDetail;
+
