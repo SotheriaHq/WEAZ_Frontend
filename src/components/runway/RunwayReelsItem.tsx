@@ -341,7 +341,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
         {isCustomAvailable ? (
           <button
             type="button"
-            className="flex flex-col items-center text-white transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-16 flex-col items-center text-white disabled:cursor-not-allowed disabled:opacity-60"
             onClick={handleBagDesign}
             disabled={bagBusy || ordersOff}
             aria-label={BAG_IT_LABEL}
@@ -358,7 +358,8 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
             <BagPulseIcon
               status={bagBusy ? 'bagging' : bagDisabled ? 'disabled' : 'not_bagged'}
               context="rail"
-              size={36}
+              className="runway-reel-bag"
+              size={40}
               disabled={bagDisabled}
             />
             <span className="mt-0.5 text-[10px] font-bold drop-shadow">{BAG_IT_LABEL}</span>
@@ -380,7 +381,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
 
         <button
           type="button"
-          className="flex flex-col items-center text-white transition-transform active:scale-95"
+          className="flex w-16 flex-col items-center text-white transition-transform active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
           onClick={(e) => {
             e.stopPropagation();
             commentsMotion.trigger();
@@ -396,8 +397,8 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           >
             <AruIcon name="comments-chat" size={20} theme="dark" />
           </span>
-          <span className="mt-0.5 text-[10px] font-bold text-purple-200 drop-shadow">
-            {commentCount > 0 ? commentCount : '·'}
+          <span className="runway-reel-rail-label mt-0.5 whitespace-nowrap text-center text-[10px] font-bold leading-tight text-white">
+            {commentCount} {commentCount === 1 ? 'Comment' : 'Comments'}
           </span>
         </button>
 
