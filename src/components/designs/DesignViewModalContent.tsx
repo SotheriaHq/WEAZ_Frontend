@@ -127,6 +127,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const currentUserId = authProfile?.id;
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const [mobileDetailsOpen, setMobileDetailsOpen] = React.useState(false);
+  const runwaySwipe = React.useRef<{x: number; y: number} | null>(null);
   const metaSwipeStartYRef = React.useRef<number | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -1075,8 +1076,28 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   }
 
   const desktopMedia = (
-    <div className="relative h-full min-h-0 min-w-0 overflow-hidden" data-runway-content={embeddedPanel ? "true" : undefined}>
-              <div className={embeddedPanel ? "h-full w-full overflow-hidden bg-black" : CONTENT_DISPLAY_FRAME_CLASS}>
+    <div className="relative h-full min-h-0 min-w-0 overflow-hidden" data-runway-content={embeddedPanel ? "true" : undefined}
+      tabIndex={embeddedPanel && showMediaNav ? 0 : undefined}
+      aria-label={embeddedPanel && showMediaNav ? 'Design photos, use left and right arrows' : undefined}
+      onKeyDown={embeddedPanel && showMediaNav ? (event) => {
+        if (event.target !== event.currentTarget || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        stepMedia(event.key === 'ArrowLeft' ? -1 : 1);
+      } : undefined}
+      onTouchStart={embeddedPanel ? (event) => {
+        const touch = event.touches[0];
+        runwaySwipe.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+      } : undefined}
+      onTouchCancel={embeddedPanel ? () => { runwaySwipe.current = null; } : undefined}
+      onTouchEnd={embeddedPanel ? (event) => {
+        const start = runwaySwipe.current;
+        runwaySwipe.current = null;
+        const touch = event.changedTouches[0];
+        if (!start || !touch || !showMediaNav) return;
+        const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+        if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.5) stepMedia(dx < 0 ? 1 : -1);
+      } : undefined}>
+              <div className={embeddedPanel ? "h-full w-full overflow-hidden bg-[color:var(--surface-muted)]" : CONTENT_DISPLAY_FRAME_CLASS}>
                 <MediaRenderer
                   kind={activeMedia?.type === 'POST_VIDEO' ? 'video' : 'image'}
                   src={activeMedia?.url || ''}
@@ -1240,7 +1261,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       isOwnBrandContent ||
                       brandBagBlocked
                     }
-                    className={`${ACTION_TILE_CLASS} bg-indigo-600 text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
+                    className={`${ACTION_TILE_CLASS} ${embeddedPanel ? "text-primary hover:bg-[color:var(--surface-muted)]" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
                     onClick={() => {
                       void handleOpenDesignCustomOrder();
                     }}
@@ -1276,9 +1297,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         brandBagBlocked
                       }
                     />
-                    <span className={ACTION_TILE_LABEL_CLASS}>
+                    {embeddedPanel ? null : <span className={ACTION_TILE_LABEL_CLASS}>
                       {openingCustomComposer ? 'Loading' : BAG_IT_LABEL}
-                    </span>
+                    </span>}
                   </button>
                   <button
                     type="button"
