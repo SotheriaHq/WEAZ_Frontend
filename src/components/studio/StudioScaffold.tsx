@@ -40,7 +40,9 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
     settingsHref: customerSettings ? '/settings?tab=store-customers' : undefined,
   } : undefined;
   const webCustomerSearchSpace = active === 'customers' && customerSearchExpanded ? 'pt-32 sm:pt-[8.75rem]' : 'pt-[4.25rem] sm:pt-20';
-  const storeNavbarInFlow = location.pathname === '/studio/store';
+  const isCollectionsManagementRoute = location.pathname.replace(/\/$/, "") === "/studio/store" && new URLSearchParams(location.search).get("view") === "collections";
+  const hasLocalCollectionNavbar = isCollectionEditorRoute || isCollectionsManagementRoute;
+  const storeNavbarInFlow = location.pathname === '/studio/store' && !isCollectionsManagementRoute;
   const isProductFormRoute =
     location.pathname.startsWith('/studio/store/products/new') ||
     /^\/studio\/store\/products\/[^/]+\/edit/.test(location.pathname);
@@ -55,11 +57,11 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
   }, [isEmbeddedMobile]);
 
   const planNotice =
-    viewportLocked || isProductFormRoute || isCollectionEditorRoute ? null : <StudioPlanNotice />;
+    viewportLocked || isProductFormRoute || hasLocalCollectionNavbar ? null : <StudioPlanNotice />;
 
   return (
     <div className="studio-shell min-h-dvh bg-[color:var(--surface-primary)] text-[color:var(--text-primary)]">
-      {!isEmbeddedMobile && !isCollectionEditorRoute ? <Navbar
+      {!isEmbeddedMobile && !hasLocalCollectionNavbar ? <Navbar
         minimal={false}
         profileMenuContext="studio"
         studioCustomerHeader={customerHeader}
@@ -102,7 +104,7 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
               }`
             : viewportLocked
               ? 'bg-[color:var(--surface-primary)] px-3 pt-[4.25rem] sm:pt-20 sm:px-4 lg:pl-[236px]'
-              : `min-h-dvh bg-[color:var(--surface-primary)] px-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] sm:px-4 lg:pb-10 lg:pl-[236px] ${isCollectionEditorRoute ? 'pt-0' : storeNavbarInFlow ? 'pt-1 lg:pt-20' : webCustomerSearchSpace}`
+              : `min-h-dvh bg-[color:var(--surface-primary)] px-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] sm:px-4 lg:pb-10 lg:pl-[236px] ${hasLocalCollectionNavbar ? 'pt-0' : storeNavbarInFlow ? 'pt-1 lg:pt-20' : webCustomerSearchSpace}`
         }
       >
         <div className="mx-auto max-w-6xl min-w-0">
@@ -115,7 +117,7 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
           ) : (
             <>
               <div className="empty:hidden [&:not(:empty)]:mb-2.5 flex justify-end">
-                {!isCollectionEditorRoute && <BrandSwitcher />}
+                {!hasLocalCollectionNavbar && <BrandSwitcher />}
               </div>
               {planNotice}
               {children}

@@ -1,4 +1,4 @@
-import StudioCollectionBack from '@/components/studio/store/StudioCollectionBack';
+import BrandWordmark from '@/components/brand/BrandWordmark';
 import { studioCollectionCardUrl, studioCollectionEditorUrl } from '@/utils/studioCollectionLifecycle';
 import useDebounce from '@/hooks/useDebounce';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
@@ -13,9 +13,7 @@ import { apiClient } from '@/api/httpClient';
 import { brandApi } from '@/api/BrandApi';
 import { productApi } from '@/api/ProductApi';
 import { toast } from 'sonner';
-import SearchField from '@/components/SearchField';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
-import { searchIconDef } from '@/components/icons/definitions/search';
 import { moreOptionsIconDef } from '@/components/icons/definitions/more-options';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { StoreFilterDrawer, type StoreFilterGroup } from '@/components/studio/store/StoreFilterDrawer';
@@ -246,6 +244,7 @@ interface CollectionOption {
 interface StoreProductsPanelProps {
   layoutMode?: boolean;
   toolbarActions?: React.ReactNode;
+  collectionHeaderVerification?: React.ReactNode;
   draftCollections?: any[];
   draftCollectionsLoading?: boolean;
 }
@@ -399,6 +398,7 @@ const getCollectionPreviewSources = (
 const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   layoutMode = false,
   toolbarActions,
+  collectionHeaderVerification,
   draftCollections = [],
   draftCollectionsLoading = false,
 }) => {
@@ -507,15 +507,12 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     Record<string, HTMLButtonElement | null>
   >({});
 
-  const [collectionSearchCollapsed, setCollectionSearchCollapsed] = useState(true);
-  const collectionSearchContainerRef = useRef<HTMLDivElement>(null);
 
   const [showFiltersMenu, setShowFiltersMenu] = useState(false);
   const [showQuickActions, setShowQuickActions] = useState(false);
   const quickActionsTrigger = useRef<HTMLButtonElement>(null);
   const [showDrafts, setShowDrafts] = useState(false);
   const isCompactLayout = useMediaQuery('(max-width: 1023px)');
-  const usesCollectionFilterDrawer = useMediaQuery('(max-width: 1279px)');
   const [outletView, setOutletView] = useState<OutletView>(
     new URLSearchParams(location.search).get('view') === 'collections' ? 'collections' : 'products',
   );
@@ -855,7 +852,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     [user?.id],
   );
 
-  const { data: cachedStoreCollections, loading: collectionsQueryLoading } =
+  const { data: cachedStoreCollections, loading: collectionsQueryLoading, error: collectionsError, refetch: reloadCollections } =
     useCachedResource<CollectionOption[]>({
       queryKey: storeCollectionsQueryKey,
       enabled: Boolean(user?.id),
@@ -868,6 +865,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           scope: 'store',
           forceRefresh: true,
           includeStudioCounts: true,
+          failOnError: true,
         });
         const mappedCollections: CollectionOption[] = (collectionsRes || [])
           .map((c: CollectionDto) => ({
@@ -1118,21 +1116,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     if (height > 0) setListMinHeight(height);
   }, [loading, outletView]);
 
-  useEffect(() => {
-    if (collectionSearchCollapsed) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        collectionSearchContainerRef.current &&
-        !collectionSearchContainerRef.current.contains(e.target as Node)
-      ) {
-        if (!collectionSearch.trim()) {
-          setCollectionSearchCollapsed(true);
-        }
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [collectionSearch, collectionSearchCollapsed]);
+
 
   useEffect(() => {
     if (!dropdownManager.openId?.startsWith('collection-menu-')) return;
@@ -2299,161 +2283,49 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       ) : null}
 
       {outletView === 'collections' && !inlineProduct && (
-        <div className="overflow-hidden rounded-2xl">
-          <div className="border-b border-gray-200/80 dark:border-white/10 p-4 sm:p-6">
-            <StudioCollectionBack onClick={activeCollection ? handleCloseActiveCollectionView : () => navigate('/studio/store')}
-              label={activeCollection ? 'Back to collections' : 'Back to Store'} />
-            <div className="mb-4 mt-3 flex items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-                <button
-                  type="button"
-                  onClick={() => navigate('/studio/store')}
-                  className="rounded-md px-2 py-1 hover:bg-gray-100 dark:hover:bg-white/10"
-                >
-                  Store
+        <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+          <header aria-label="Collections management" className="sticky top-0 z-30 border-b border-theme bg-[color:var(--surface-primary)]">
+            <div className="flex min-h-14 min-w-0 items-center gap-1.5">
+              <button type="button" onClick={activeCollection ? handleCloseActiveCollectionView : () => navigate('/studio/store')}
+                aria-label={activeCollection ? 'Back to collections' : 'Back to Store'}
+                className="grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2">
+                <span aria-hidden="true">←</span>
+              </button>
+              <div aria-hidden="true" className="shrink-0"><BrandWordmark logoSize={23} /></div>
+              <h1 className="min-w-0 flex-1 text-base font-bold leading-tight text-theme sm:text-lg">
+                {activeCollection?.name || 'Collections Management'}
+              </h1>
+              {!activeCollection && (
+                <StoreFilterTrigger groups={collectionFilterGroups} hasSearch={Boolean(collectionSearch.trim())}
+                  open={showFiltersMenu} onOpen={() => setShowFiltersMenu(true)} emoji="🎚️" />
+              )}
+            </div>
+          </header>
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {activeCollection ? (
+              <>
+                <button type="button" onClick={() => void handleOpenCollectionGallery(activeCollection)} disabled={collectionGalleryLoading}
+                  className="surface-control surface-interactive-hover min-h-11 rounded-lg px-3 text-xs font-semibold disabled:opacity-50">
+                  {collectionGalleryLoading ? 'Opening gallery...' : 'Open gallery'}
                 </button>
-                <span>/</span>
-                {activeCollection ? (
-                  <button
-                    type="button"
-                    onClick={handleCloseActiveCollectionView}
-                    className="rounded-md px-2 py-1 hover:bg-gray-100 dark:hover:bg-white/10"
-                  >
-                    Collections
-                  </button>
-                ) : (
-                  <span className="text-gray-900 dark:text-white">Collections</span>
-                )}
-                {activeCollection && (
-                  <>
-                    <span>/</span>
-                    <span className="text-gray-900 dark:text-white break-words max-w-[200px]">
-                      {activeCollection.name}
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-1">{toolbarActions}</div>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  {activeCollection ? activeCollection.name : 'Collections Management'}
-                </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {activeCollection
-                    ? activeCollection.description?.trim() || 'Products in this collection. Open gallery to browse all collection images.'
-                    : 'Edit, archive, unarchive, and view each collection in this store layout.'}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {activeCollection ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenCollectionGallery(activeCollection)}
-                      disabled={collectionGalleryLoading}
-                      className="rounded-lg border border-gray-200 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-700 disabled:opacity-50 dark:border-white/10 dark:bg-purple-500/10 dark:text-purple-300"
-                    >
-                      {collectionGalleryLoading ? 'Opening gallery...' : 'Open gallery'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        openCollectionEditor(activeCollection);
-                      }}
-                      className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-200"
-                    >
-                      Edit collection
-                    </button>
-
-                  </>
-                ) : (
-                  <>
-                    
-                    <button
-                      type="button"
-                      onClick={() => navigate('/studio/store/collections/new')}
-                      className="rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"
-                    >
-                      Create Collection
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {!activeCollection && (
-              <div className="mt-4 flex items-center gap-2 xl:grid xl:grid-cols-4">
-                <div
-                  ref={collectionSearchContainerRef}
-                  className={`hidden xl:block transition-all duration-300 ease-out ${collectionSearchCollapsed ? 'w-11' : 'w-full'}`}
-                >
-                  {collectionSearchCollapsed ? (
-                    <button
-                      type="button"
-                      onClick={() => setCollectionSearchCollapsed(false)}
-                      className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl border-0 bg-white/90 text-gray-700 shadow-md transition-all hover:scale-105 active:scale-95 dark:bg-white/10 dark:text-gray-200 flex items-center justify-center"
-                      aria-label="Open collection search"
-                    >
-                      <AruIconGlyph def={searchIconDef} size={16} />
-                    </button>
-                  ) : (
-                    <div className="relative flex items-center w-full">
-                      <SearchField
-                        value={collectionSearch}
-                        onChange={setCollectionSearch}
-                        placeholder="Search collections..."
-                        showFilter={false}
-                        collapsible={false}
-                        className="!max-w-none w-full shadow-md border-0 animate-in fade-in slide-in-from-left-2 duration-200 text-xs sm:text-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCollectionSearchCollapsed(true);
-                          setCollectionSearch('');
-                        }}
-                        className="absolute right-2.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"
-                        aria-label="Close search"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-                </div>
-                {usesCollectionFilterDrawer ? (
-                  <StoreFilterTrigger
-                    groups={collectionFilterGroups}
-                    hasSearch={Boolean(collectionSearch.trim())}
-                    open={showFiltersMenu}
-                    onOpen={() => setShowFiltersMenu(true)}
-                  />
-                ) : (
-                  <>
-                    <FilterDropdown
-                      value={collectionStatusFilter}
-                      onChange={(value) => setCollectionStatusFilter(value as CollectionStatusFilter)}
-                      options={COLLECTION_STATUS_OPTIONS}
-                    />
-                    <FilterDropdown
-                      value={collectionSortBy}
-                      onChange={(value) => setCollectionSortBy(value as CollectionSortBy)}
-                      options={COLLECTION_SORT_OPTIONS}
-                    />
-                    <FilterDropdown
-                      value={String(collectionLimit)}
-                      onChange={(value) => setCollectionLimit(Number(value))}
-                      options={COLLECTION_LIMIT_OPTIONS}
-                    />
-                  </>
-                )}
-              </div>
+                <button type="button" onClick={() => openCollectionEditor(activeCollection)}
+                  className="surface-control surface-interactive-hover min-h-11 rounded-lg px-3 text-xs font-semibold">Edit collection</button>
+              </>
+            ) : (
+              <>
+                {collectionHeaderVerification}
+                <button type="button" onClick={() => navigate('/studio/store/collections/new')}
+                  className="min-h-11 rounded-lg bg-purple-600 px-3 text-xs font-semibold text-white hover:bg-purple-700">+ New collection</button>
+              </>
             )}
-            {!activeCollection ? <StoreActiveFilters groups={collectionFilterGroups} /> : null}
           </div>
+          {activeCollection && activeCollection.description?.trim() && <p className="text-sm text-theme-secondary">{activeCollection.description.trim()}</p>}
+          {!activeCollection ? <StoreActiveFilters groups={collectionFilterGroups} /> : null}
+          {!activeCollection && collectionsError && cachedStoreCollections && (
+            <p role="status" className="text-xs text-theme-secondary">Showing saved results. Refresh failed. <button type="button" onClick={() => void reloadCollections()} className="min-h-11 px-2 font-semibold text-purple-700 dark:text-purple-300">Retry</button></p>
+          )}
 
-          <div className="space-y-3 p-4 sm:p-6">
+          <div className="min-w-0 space-y-2">
             {activeCollection && (
               <StudioCollectionMedia
                 images={[
@@ -2465,9 +2337,20 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               />
             )}
             {!activeCollection ? (
-              managedCollectionsTotal === 0 ? (
-                <div className="rounded-2xl p-6 text-sm text-gray-600 dark:text-gray-300">
-                  No collections match your current filters.
+              collectionsLoading ? (
+                <p role="status" className="py-2 text-sm text-theme-secondary">Loading collections…</p>
+              ) : collectionsError && !cachedStoreCollections ? (
+                <div role="alert" className="space-y-1 rounded-xl border border-theme p-3 text-sm text-theme">
+                  <p>Couldn’t load collections.</p>
+                  <button type="button" onClick={() => void reloadCollections()} className="min-h-11 rounded-lg px-2 font-semibold text-purple-700 dark:text-purple-300">Retry</button>
+                </div>
+              ) : managedCollectionsTotal === 0 ? (
+                <div className="space-y-1 rounded-xl border border-theme p-3 text-sm text-theme-secondary">
+                  <p>{visibleCollections.length === 0 ? 'No collections yet.' : 'No collections match your current filters.'}</p>
+                  {visibleCollections.length > 0 && <button type="button" onClick={() => {
+                    setCollectionSearch('');
+                    collectionFilterGroups.forEach((group) => group.onChange(group.defaultValue));
+                  }} className="min-h-11 rounded-lg px-2 font-semibold text-purple-700 dark:text-purple-300">Clear filters</button>}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -2482,28 +2365,28 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
                     return (
                       <article key={collection.id} className="relative min-w-0 rounded-xl border border-gray-200/70 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900/70">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <h4 className="[overflow-wrap:anywhere] text-sm font-bold text-theme">{collection.name}</h4>
+                            <h4 className="break-words text-sm font-bold text-theme">{collection.name}</h4>
                             <p className="text-xs text-theme-secondary">
                               {collection.linkedProductCount === undefined
                                 ? `${collection.itemCount ?? 0} items`
                                 : `${collection.linkedProductCount} linked${collection.catalogEligibleProductCount === undefined ? '' : ` · ${collection.catalogEligibleProductCount} catalog-ready`}`}
                               {collection.visibility === 'PRIVATE' ? ' · Private' : ''}
                             </p>
-                          </div>
-                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
                             status === 'DRAFT' || status === 'IN_REVIEW' ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
                             : isArchived ? 'surface-control text-theme-secondary'
                             : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
                           }`}>{status === 'IN_REVIEW' ? 'In Review' : status}</span>
+                          </div>
                           <div className="collection-menu-host relative shrink-0">
                             <button
                               type="button"
                               onClick={() => dropdownManager.setOpenId(isMenuOpen ? null : collectionMenuId)}
                               aria-label={`Collection actions for ${collection.name}`}
                               aria-expanded={isMenuOpen}
-                              className="flex h-10 w-10 items-center justify-center rounded-lg surface-control surface-interactive-hover focus-visible:outline focus-visible:outline-2"
+                              className="flex h-11 w-11 items-center justify-center rounded-lg surface-control surface-interactive-hover focus-visible:outline focus-visible:outline-2"
                             >
                               <span aria-hidden="true">•••</span>
                             </button>
@@ -2608,11 +2491,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             )}
           </div>
 
-          <div className="border-t border-gray-200/80 dark:border-white/10 p-4">
+          <div hidden={!activeCollection && managedCollectionsTotal === 0} className="border-t border-gray-200/80 py-2 dark:border-white/10">
             {!activeCollection ? (
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-400">
                 <div>
-                  Showing {managedCollectionsTotal === 0 ? 0 : (collectionPage - 1) * collectionLimit + 1}-
+                  Showing {(collectionPage - 1) * collectionLimit + 1}-
                   {Math.min(collectionPage * collectionLimit, managedCollectionsTotal)} of {managedCollectionsTotal}
                 </div>
                 <div className="flex items-center gap-2">
