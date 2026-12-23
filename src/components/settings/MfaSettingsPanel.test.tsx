@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ import { securityChallenges, SecurityVerificationError } from '@/auth/securityCh
 import { requestPhoneSessionVerification } from '@/auth/parentSessionBridge';
 vi.mock('@/api/httpClient', () => ({ apiClient: {}, getStoredAccessToken: () => null }));
 vi.mock('@/api/SecurityMfaApi', async original => ({ ...await original<typeof import('@/api/SecurityMfaApi')>(),
-  SecurityMfaApi: { status: vi.fn(), beginPasskey: vi.fn(), confirmPasskey: vi.fn() } }));
+  SecurityMfaApi: { status: vi.fn(), requestAccountVerification: vi.fn(), requestEmail: vi.fn(), confirmEmail: vi.fn(), beginTotp: vi.fn(), confirmTotp: vi.fn(), regenerate: vi.fn(), beginPasskey: vi.fn(), confirmPasskey: vi.fn() } }));
 vi.mock('@/auth/passkeys', () => ({ createPasskey: vi.fn(), passkeyAvailability: vi.fn() }));
 vi.mock('@/auth/parentSessionBridge', () => ({ requestPhoneSessionVerification: vi.fn() }));
 const status: MfaStatus = { factors: [{ id: 'old', kind: 'TOTP', label: 'My app', verifiedAt: '', createdAt: '' }],
@@ -108,5 +109,120 @@ describe('phone-first Studio verification screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Verify on this phone' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel verification' }));
     await cancelled; await waitFor(() => expect(signal.aborted).toBe(true));
+  });
+});
+
+describe('manage verification modal layout and keyboard', () => {
+  it.each([320, 390, 1024])('keeps the method and email controls responsive and keyboard-operable at %i px', async (width) => {
+    const oldWidth=window.innerWidth;
+    Object.defineProperty(window,'innerWidth',{configurable:true,value:width});
+    vi.mocked(SecurityMfaApi.status).mockResolvedValue({...status,setup:{hasPassword:true,emailVerified:false}});
+    vi.mocked(SecurityMfaApi.requestAccountVerification).mockResolvedValue(undefined as never);
+    const user=userEvent.setup();
+    const change=vi.fn(), close=vi.fn();
+    const mounted=render(<MemoryRouter><MfaSetupModal mode={{kind:'add'}} isCurrent={() => true} onClose={close} onMethodChange={change} /></MemoryRouter>);
+    try {
+      const method=await screen.findByRole('group',{name:'Set up verification'});
+      const actions=screen.getByRole('group',{name:'Verify account email'});
+      expect(method).toHaveClass('grid','grid-cols-2');
+      expect(actions).toHaveClass('grid-cols-1','min-[480px]:grid-cols-2');
+      const app=screen.getByRole('button',{name:'Authenticator app'});
+      const passkey=screen.getByRole('button',{name:'Passkey'});
+      const send=screen.getByRole('button',{name:'Send verification link'});
+      const check=screen.getByRole('button',{name:/I verified my email/});
+      expect(app).toHaveAttribute('aria-pressed','true');
+      expect(passkey).toHaveAttribute('aria-pressed','false');
+      for (const action of [app,passkey,send,check]) expect(action).toHaveClass('min-w-0','whitespace-normal');
+      await waitFor(() => expect(passkey).toBeEnabled());
+      app.focus();
+      await user.tab();
+      expect(passkey).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(change).toHaveBeenCalledWith('passkey');
+      send.focus();
+      await user.keyboard('{Enter}');
+      expect(await screen.findByText(/Check your inbox/)).toBeInTheDocument();
+      expect(SecurityMfaApi.requestAccountVerification).toHaveBeenCalledTimes(1);
+      check.focus();
+      await user.keyboard('{Enter}');
+      expect(SecurityMfaApi.status).toHaveBeenCalledTimes(2);
+      const closeButton=screen.getByRole('button',{name:/^Close$/});
+      expect(closeButton.parentElement).toHaveClass('justify-end');
+      closeButton.focus();
+      await user.keyboard('{Enter}');
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      mounted.unmount();
+      Object.defineProperty(window,'innerWidth',{configurable:true,value:oldWidth});
+    }
+  });
+});
+
+describe('keyboard submission and recovery code download', () => {
+  it('submits password, email code and authenticator code by Enter once per stage', async () => {
+    const user = userEvent.setup();
+    vi.mocked(SecurityMfaApi.status).mockResolvedValue({ ...status, factors: [] });
+    let completeEmailRequest!: (value: Awaited<ReturnType<typeof SecurityMfaApi.requestEmail>>) => void;
+    vi.mocked(SecurityMfaApi.requestEmail).mockImplementation(() => new Promise(resolve => { completeEmailRequest = resolve; }));
+    vi.mocked(SecurityMfaApi.confirmEmail).mockResolvedValue({ enrollmentProof: 'synthetic-proof' });
+    vi.mocked(SecurityMfaApi.beginTotp).mockResolvedValue({ factorId: 'fixture', secret: 'SYNTHETIC', uri: 'otpauth://totp/fixture', expiresInSeconds: 300 });
+    vi.mocked(SecurityMfaApi.confirmTotp).mockResolvedValue({ recoveryCodes: ['SYNTHETIC-A'] });
+    render(<MemoryRouter><MfaSetupModal mode={{ kind: 'add' }} isCurrent={() => true} onClose={vi.fn()} /></MemoryRouter>);
+    const password = await screen.findByLabelText('Current password');
+    await user.type(password, 'fixture-password{Enter}{Enter}');
+    expect(SecurityMfaApi.requestEmail).toHaveBeenCalledOnce();
+    await act(async () => completeEmailRequest({ challengeId: 'email-fixture', expiresInSeconds: 300 }));
+    const email = await screen.findByLabelText('Email code');
+    expect(email.closest('form')?.querySelector('button[type="submit"]')).toHaveTextContent('Confirm code');
+    await user.type(email, '12345678{Enter}');
+    expect(SecurityMfaApi.confirmEmail).toHaveBeenCalledOnce();
+    expect(SecurityMfaApi.beginTotp).toHaveBeenCalledOnce();
+    await user.type(await screen.findByLabelText('Authenticator code'), '123456{Enter}');
+    expect(SecurityMfaApi.confirmTotp).toHaveBeenCalledOnce();
+    await screen.findByRole('button', { name: 'Download recovery codes' });
+    const acknowledgement = screen.getByRole('checkbox');
+    acknowledgement.focus();
+    await user.keyboard('{Enter}');
+    expect(acknowledgement).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
+    expect(SecurityMfaApi.regenerate).not.toHaveBeenCalled();
+  });
+
+  it('does not replace recovery codes on implicit password Enter', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><MfaSetupModal mode={{ kind: 'regenerate' }} isCurrent={() => true} onClose={vi.fn()} /></MemoryRouter>);
+    await user.type(await screen.findByLabelText('Current password'), 'fixture-password{Enter}');
+    expect(SecurityMfaApi.regenerate).not.toHaveBeenCalled();
+  });
+
+  it('downloads one private text file only on demand and does not acknowledge it', async () => {
+    const { onDone } = open();
+    await prepare();
+    fireEvent.click(screen.getByRole('button', { name: 'Create passkey' }));
+    const button = await screen.findByRole('button', { name: 'Download recovery codes' });
+    class DownloadURL extends URL {
+      static createObjectURL = vi.fn(() => 'blob:fixture');
+      static revokeObjectURL = vi.fn();
+    }
+    vi.stubGlobal('URL', DownloadURL);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe('ARU Recovery Codes.txt');
+      expect(this.getAttribute('href')).toBe('blob:fixture');
+    });
+    try {
+      expect(DownloadURL.createObjectURL).not.toHaveBeenCalled();
+      vi.useFakeTimers();
+      fireEvent.click(button);
+      expect(DownloadURL.createObjectURL).toHaveBeenCalledOnce();
+      expect(click).toHaveBeenCalledOnce();
+      vi.advanceTimersByTime(1000);
+      expect(DownloadURL.revokeObjectURL).toHaveBeenCalledWith('blob:fixture');
+      expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
+      expect(onDone).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

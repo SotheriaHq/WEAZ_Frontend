@@ -22,14 +22,39 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
   onMethodChange?: (kind: 'add' | 'passkey') => void;
 }) {
   const [copyError, setCopyError] = useState('');
+  const [downloadError, setDownloadError] = useState('');
   const blocked = flow.step === 'password' && (!flow.status?.setup?.hasPassword || !flow.status?.setup?.emailVerified);
-  return <div className="space-y-4 break-words" aria-busy={flow.busy}>
+  const submitDisabled = flow.busy || flow.expired || (mode.kind === 'passkey' && !flow.passkeySupport.available);
+  const acceptsEnter = flow.step === 'email' || flow.step === 'authenticator' ||
+    (flow.step === 'password' && mode.kind !== 'regenerate' && mode.kind !== 'remove');
+  const downloadCodes = () => {
+    if (flow.step !== 'codes' || flow.codes.length === 0) return;
+    try {
+      const url = URL.createObjectURL(new Blob([flow.codes.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' }));
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'ARU Recovery Codes.txt';
+        document.body.appendChild(link);
+        try { link.click(); } finally { link.remove(); }
+        setDownloadError('');
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch {
+      setDownloadError('Download is unavailable. Copy the codes or save them manually.');
+    }
+  };
+  return <form className="space-y-4 break-words" aria-busy={flow.busy} onSubmit={event => {
+    event.preventDefault();
+    if (acceptsEnter && !blocked && !submitDisabled) void flow.submit();
+  }}>
     <p>MFA means multi-factor authentication: an extra proof of identity beyond your password.</p>
-    {flow.step === 'loading' ? <><p role="status">Loading your verification methods…</p>{flow.error && <Button onClick={() => void flow.reload()}>Retry loading</Button>}</> : null}
+    {flow.step === 'loading' ? <><p role="status">Loading your verification methods…</p>{flow.error && <Button type="button" onClick={() => void flow.reload()}>Retry loading</Button>}</> : null}
     {flow.step === 'password' ? <>
-      {onMethodChange ? <div role="group" aria-label="Set up verification" className="flex flex-wrap gap-3">
-        <Button variant={mode.kind === 'add' ? 'brand' : 'secondary'} disabled={flow.busy} onClick={() => onMethodChange('add')}>Authenticator app</Button>
-        <Button variant={mode.kind === 'passkey' ? 'brand' : 'secondary'} disabled={flow.busy || !flow.passkeySupport.available} onClick={() => onMethodChange('passkey')}>Passkey</Button>
+      {onMethodChange ? <div role="group" aria-label="Set up verification" className="grid grid-cols-2 items-stretch gap-2">
+        <Button type="button" size="sm" aria-pressed={mode.kind === 'add'} className="min-h-11 min-w-0 whitespace-normal text-center [overflow-wrap:anywhere]" variant={mode.kind === 'add' ? 'brand' : 'secondary'} disabled={flow.busy} onClick={() => onMethodChange('add')}>Authenticator app</Button>
+        <Button type="button" size="sm" aria-pressed={mode.kind === 'passkey'} className="min-h-11 min-w-0 whitespace-normal text-center [overflow-wrap:anywhere]" variant={mode.kind === 'passkey' ? 'brand' : 'secondary'} disabled={flow.busy || !flow.passkeySupport.available} onClick={() => onMethodChange('passkey')}>Passkey</Button>
       </div> : null}
       {mode.kind === 'passkey' || onMethodChange ? <p role="status">{flow.passkeySupport.checking ? 'Checking passkey support…' : flow.passkeySupport.message}</p> : null}
       {mode.kind === 'passkey' ? <>
@@ -43,18 +68,20 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
         <p>Set a password before managing verification. If you joined with Google and never set a password, the password-reset form cannot set your first password.</p>
         <p>Close this dialog and sign out when you’re ready. On Sign in, enter your account email, choose <strong>Email me a sign-in code instead</strong>, then choose <strong>Create a password with email code</strong>. Set your password, sign in again, and return here to set up verification.</p>
       </div> : null}
-      {!flow.status?.setup?.emailVerified ? <>
+      {!flow.status?.setup?.emailVerified ? <div className="space-y-2">
         <p>Verify your account email before starting setup.</p>
-        <Button variant="secondary" disabled={flow.busy} onClick={() => void flow.requestAccountVerification()}>Send verification link</Button>
-        {flow.verificationEmailSent ? <p role="status">Check your inbox and open the verification link. Then return here and check again.</p> : null}
-        <Button variant="secondary" disabled={flow.busy} onClick={() => void flow.reload()}>I verified my email — check again</Button>
-      </> : null}
+        <div role="group" aria-label="Verify account email" className="grid grid-cols-1 items-stretch gap-2 min-[480px]:grid-cols-2">
+          <Button type="button" size="sm" className="min-h-11 min-w-0 whitespace-normal text-center [overflow-wrap:anywhere]" variant="brand" disabled={flow.busy} onClick={() => void flow.requestAccountVerification()}>Send verification link</Button>
+          <Button type="button" size="sm" className="min-h-11 min-w-0 whitespace-normal text-center [overflow-wrap:anywhere]" variant="link" disabled={flow.busy} onClick={() => void flow.reload()}>I verified my email — check again</Button>
+        </div>
+        {flow.verificationEmailSent ? <p role="status" className="text-sm text-[var(--wiez-text-secondary)]">Check your inbox and open the verification link. Then return here and check again.</p> : null}
+      </div> : null}
       {!blocked ? <TextField id="mfa-current-password" label="Current password" aria-label="Current password" autoComplete="current-password" type="password" value={flow.password} maxLength={1024} onChange={event => flow.setPassword(event.target.value)} /> : null}
     </> : null}
     {flow.step === 'email' ? <>
       <p>Enter the eight-digit code sent to your verified account email. Delivery can take a moment.</p>
       <TextField id="mfa-email-code" label="Email code" aria-label="Email code" inputMode="numeric" autoComplete="one-time-code" value={flow.code} maxLength={8} onChange={event => flow.setCode(event.target.value.replace(/\D/g, ''))} />
-      <Button variant="secondary" disabled={flow.busy || flow.expired} onClick={() => void flow.resend()}>Request another email code</Button>
+      <Button type="button" variant="secondary" disabled={flow.busy || flow.expired} onClick={() => void flow.resend()}>Request another email code</Button>
     </> : null}
     {flow.step === 'authenticator' && flow.setup ? <>
       <p>Scan this QR code in an authenticator app, or enter the setup key manually. Keep this key private.</p>
@@ -70,10 +97,14 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
     {flow.step === 'codes' ? <>
       <p>Save these codes somewhere private before continuing. Each works once. ARU cannot show them again.</p>
       <div className="select-text space-y-2 font-mono">{flow.codes.map(code => <p className="break-all" key={code}>{code}</p>)}</div>
-      <Button variant="secondary" onClick={async () => {
-        try { await navigator.clipboard.writeText(flow.codes.join('\n')); setCopyError(''); }
-        catch { setCopyError('Copy is unavailable. Select and save the codes manually.'); }
-      }}>Copy recovery codes</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="brand" className="min-h-11" onClick={downloadCodes}>Download recovery codes</Button>
+        <Button type="button" variant="secondary" className="min-h-11" onClick={async () => {
+          try { await navigator.clipboard.writeText(flow.codes.join('\n')); setCopyError(''); }
+          catch { setCopyError('Copy is unavailable. Select and save the codes manually.'); }
+        }}>Copy recovery codes</Button>
+      </div>
+      {downloadError ? <p role="alert">{downloadError}</p> : null}
       {copyError ? <p role="alert">{copyError}</p> : null}
       <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={flow.saved} onChange={event => flow.setSaved(event.target.checked)} /><span>I saved my recovery codes somewhere private.</span></label>
     </> : null}
@@ -81,10 +112,10 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
     {flow.step === 'recovery-status' ? <p role="status">The confirmation response was interrupted. Check the recovery status without sending another code.</p> : null}
     {flow.recoveryCodesUnavailable ? <p role="status">Your replacement is active. The one-time codes cannot be shown again. In Account Security, choose Replace recovery codes, verify with the new authenticator, and save the new codes privately.</p> : null}
     {flow.error ? <p role="alert" className="text-rose-600 dark:text-rose-300">{flow.error}</p> : null}
-    {flow.step === 'codes' || flow.step === 'complete' ? <Button disabled={flow.step === 'codes' && !flow.saved} onClick={onDone}>Done</Button> :
-      flow.step === 'recovery-status' ? <Button disabled={flow.busy} onClick={() => void flow.checkRecoveryStatus()}>Check recovery status</Button> :
-      flow.step !== 'loading' && !blocked ? <Button loading={flow.busy} disabled={flow.busy || flow.expired || (mode.kind === 'passkey' && !flow.passkeySupport.available)} onClick={() => void flow.submit()}>{flow.step === 'password' ? 'Continue securely' : flow.step === 'passkey' ? flow.passkeyResponse ? 'Retry passkey confirmation' : 'Create passkey' : 'Confirm code'}</Button> : null}
-  </div>;
+    {flow.step === 'codes' || flow.step === 'complete' ? <Button type="button" disabled={flow.step === 'codes' && !flow.saved} onClick={onDone}>Done</Button> :
+      flow.step === 'recovery-status' ? <Button type="button" disabled={flow.busy} onClick={() => void flow.checkRecoveryStatus()}>Check recovery status</Button> :
+      flow.step !== 'loading' && !blocked ? <Button type={acceptsEnter ? 'submit' : 'button'} className="min-h-11" loading={flow.busy} disabled={submitDisabled} onClick={acceptsEnter ? undefined : () => void flow.submit()}>{flow.step === 'password' ? 'Continue securely' : flow.step === 'passkey' ? flow.passkeyResponse ? 'Retry passkey confirmation' : 'Create passkey' : 'Confirm code'}</Button> : null}
+  </form>;
 }
 
 export function MfaSetupModal({ mode, isCurrent, onClose, onDone, onMethodChange }: {
@@ -109,7 +140,9 @@ export function MfaSetupModal({ mode, isCurrent, onClose, onDone, onMethodChange
       <p>Save your recovery codes before closing. ARU cannot show them again. If you leave without saving, you can replace them later in security settings.</p>
       <div className="flex flex-wrap gap-3"><Button variant="secondary" onClick={() => setWarning(false)}>Keep codes open</Button><Button variant="danger" onClick={onClose}>Close without saving</Button></div>
     </div> : null}
-    <Button className="mt-4" variant="secondary" onClick={close}>Close</Button>
+    <div className="mt-5 flex justify-end border-t border-[var(--border-default)] pt-3">
+      <Button type="button" size="sm" className="min-h-11" variant="secondary" onClick={close}>Close</Button>
+    </div>
   </Modal>;
 }
 
@@ -117,28 +150,32 @@ function MfaVerifyContent({ prompt }: { prompt: SecurityPrompt }) {
   const navigate = useNavigate();
   const flow = useMfaVerification(prompt);
   const review = prompt.challenge.review;
-  return <div className="space-y-4 break-words" aria-busy={flow.busy}>
+  const submitDisabled = flow.busy || (flow.method === 'passkey' ? !flow.passkeyOptions || !flow.passkeySupport.available : !flow.code);
+  return <form className="space-y-4 break-words" aria-busy={flow.busy} onSubmit={event => {
+    event.preventDefault();
+    if (flow.method !== 'passkey' && !submitDisabled) void flow.submit();
+  }}>
     <p>{review.title}</p>
     {review.plan ? <p>Plan: {review.plan.replaceAll('_', ' ')}</p> : null}
     {review.amountNgn ? <p>Approved amount: NGN {review.amountNgn}{review.paymentTiming === 'renewal' ? ' at renewal' : ' now'}</p> : null}
     {review.monthlyPriceNgn ? <p>Monthly price: NGN {review.monthlyPriceNgn}</p> : null}
     {review.accountEnding ? <p>Bank account ending {review.accountEnding}</p> : null}
     <p>{prompt.challenge.sensitivity === 'CRITICAL_CHANGE' ? 'This verification approves only this exact action once.' : 'Verification allows sensitive viewing for five minutes.'}</p>
-    {!flow.status ? <><p role="status">Loading your methods…</p>{flow.error ? <Button onClick={() => void flow.reload()}>Retry loading</Button> : null}</> : <>
+    {!flow.status ? <><p role="status">Loading your methods…</p>{flow.error ? <Button type="button" onClick={() => void flow.reload()}>Retry loading</Button> : null}</> : <>
       <div className="flex flex-wrap gap-3" role="group" aria-label="Verification method">
-        {flow.status.factors.some(factor => factor.kind === 'TOTP') ? <Button variant={flow.method === 'totp' ? 'brand' : 'secondary'} disabled={flow.busy} onClick={() => flow.setMethod('totp')}>Authenticator app</Button> : null}
-        {flow.status.recoveryCodesRemaining > 0 ? <Button variant={flow.method === 'recovery' ? 'brand' : 'secondary'} disabled={flow.busy} onClick={() => flow.setMethod('recovery')}>Recovery code</Button> : null}
-        {flow.status.factors.some(factor => factor.kind === 'PASSKEY') ? <Button variant={flow.method === 'passkey' ? 'brand' : 'secondary'} disabled={flow.busy || !flow.passkeySupport.available} onClick={() => void flow.preparePasskey()}>Prepare passkey</Button> : null}
+        {flow.status.factors.some(factor => factor.kind === 'TOTP') ? <Button type="button" variant={flow.method === 'totp' ? 'brand' : 'secondary'} disabled={flow.busy} onClick={() => flow.setMethod('totp')}>Authenticator app</Button> : null}
+        {flow.status.recoveryCodesRemaining > 0 ? <Button type="button" variant={flow.method === 'recovery' ? 'brand' : 'secondary'} disabled={flow.busy} onClick={() => flow.setMethod('recovery')}>Recovery code</Button> : null}
+        {flow.status.factors.some(factor => factor.kind === 'PASSKEY') ? <Button type="button" variant={flow.method === 'passkey' ? 'brand' : 'secondary'} disabled={flow.busy || !flow.passkeySupport.available} onClick={() => void flow.preparePasskey()}>Prepare passkey</Button> : null}
       </div>
       {flow.status.factors.some(factor => factor.kind === 'PASSKEY') ? <p role="status">{flow.passkeySupport.checking ? 'Checking passkey support…' : flow.passkeySupport.message}</p> : null}
       {flow.method === 'passkey' ? <p>{flow.passkeyOptions ? 'Press Use passkey to open the secure system prompt. You can cancel and choose another method.' : 'Prepare your passkey above, or choose another available method.'}</p> :
         <TextField id="mfa-verification-code" label={flow.method === 'totp' ? 'Authenticator code' : 'Unused recovery code'} aria-label={flow.method === 'totp' ? 'Authenticator code' : 'Unused recovery code'} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} value={flow.code} maxLength={flow.method === 'totp' ? 6 : 64} onChange={event => flow.setCode(event.target.value)} />}
-      <Button loading={flow.busy} disabled={flow.busy || (flow.method === 'passkey' ? !flow.passkeyOptions || !flow.passkeySupport.available : !flow.code)} onClick={() => void flow.submit()}>{flow.method === 'passkey' ? 'Use passkey' : 'Verify and continue'}</Button>
+      <Button type={flow.method === 'passkey' ? 'button' : 'submit'} className="min-h-11" loading={flow.busy} disabled={submitDisabled} onClick={flow.method === 'passkey' ? () => void flow.submit() : undefined}>{flow.method === 'passkey' ? 'Use passkey' : 'Verify and continue'}</Button>
       <p>Lost every method and recovery code? Account recovery requires support review. Email access alone cannot remove verification.</p>
-      <Button variant="secondary" onClick={() => { prompt.cancel(); navigate('/settings/mfa-recovery'); }}>Review sign-in security recovery</Button>
+      <Button type="button" variant="secondary" onClick={() => { prompt.cancel(); navigate('/settings/mfa-recovery'); }}>Review sign-in security recovery</Button>
     </>}
     {flow.error ? <p role="alert" className="text-rose-600 dark:text-rose-300">{flow.error}</p> : null}
-  </div>;
+  </form>;
 }
 
 export function MfaVerificationDialog() {
