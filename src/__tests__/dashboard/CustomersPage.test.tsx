@@ -7,6 +7,15 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import userReducer from '@/features/userSlice';
 import CustomersPage from '@/pages/dashboard/CustomersPage';
+import { StudioCustomerSearch } from '@/components/studio/StudioCustomerSearch';
+import { useCustomerDirectoryCriteria } from '@/hooks/useCustomerDirectoryCriteria';
+
+const surface = vi.hoisted(() => ({ embedded: false }));
+vi.mock('@/hooks/useEmbeddedSurface', () => ({ useEmbeddedSurface: () => surface.embedded ? 'mobile-app' : 'web' }));
+function CustomerHarness() {
+  const criteria = useCustomerDirectoryCriteria();
+  return <>{!surface.embedded ? <StudioCustomerSearch value={criteria.search} onChange={criteria.setSearch}/> : null}<CustomersPage /></>;
+}
 
 const list = vi.hoisted(() => vi.fn());
 vi.mock('@/api/BrandCustomersApi', () => ({ brandCustomersApi: { list } }));
@@ -30,16 +39,17 @@ const renderPage = () => {
         reducer: combineReducers({ user: userReducer }),
         preloadedState: { user: { profile: { id: 'user-1', type: 'BRAND', storeId: 'brand-1' }, isAuthenticated: true } } as never,
       })}>
-        <MemoryRouter><CustomersPage /></MemoryRouter>
+        <MemoryRouter initialEntries={['/studio?tab=customers']}><CustomerHarness /></MemoryRouter>
       </Provider>
     </QueryClientProvider>,
   );
   return client;
 };
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); surface.embedded = false; });
 
-it('renders one compact empty state and leaves customer settings accessible', async () => {
+it('retains one compact empty state and owner settings access on the embedded surface', async () => {
+  surface.embedded = true;
   list.mockResolvedValue({ ...directory, total: 0, items: [] });
   renderPage();
   expect(await screen.findByRole('heading', { name: 'No customers yet' })).toBeInTheDocument();
@@ -47,10 +57,12 @@ it('renders one compact empty state and leaves customer settings accessible', as
   expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
 });
 
-it('keeps the search focus and the same scroll container after data updates', async () => {
+it('keeps the local navbar search focus and same scroll container on Web data updates', async () => {
   list.mockResolvedValue(directory);
   const client = renderPage();
   const region = await screen.findByRole('region', { name: 'Customer list' });
+  expect(screen.queryByRole('link', { name: 'Customer settings' })).not.toBeInTheDocument();
+  act(() => screen.getByRole('button', { name: 'Search customers' }).click());
   const search = screen.getByLabelText('Search customers by name or username');
   search.focus();
   region.scrollTop = 42;
