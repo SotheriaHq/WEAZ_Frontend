@@ -71,7 +71,7 @@
 .desktop-runway-slide [data-runway-content] {touch-action:pan-y;}
 
 .desktop-runway-actions .desktop-runway-action-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;}
-.desktop-runway-actions .desktop-runway-action-grid > button, .desktop-runway-actions .desktop-runway-reaction button {height:36px;min-height:36px;min-width:0;border:0;box-shadow:none;background:transparent;text-shadow:none;color:var(--text-primary);}
+.desktop-runway-actions .desktop-runway-action-grid > button, .desktop-runway-actions .desktop-runway-reaction button {height:36px;min-height:36px;min-width:0;font-size:11px;line-height:1.1;border:0;box-shadow:none;background:transparent;text-shadow:none;color:var(--text-primary);}
 .desktop-runway-actions .desktop-runway-action-grid > button:hover {background:var(--surface-muted);}
 .desktop-runway-actions .desktop-runway-action-grid > button[aria-label="Bag It"] {background:transparent;color:var(--color-primary,var(--text-primary));}
 .desktop-runway-actions .desktop-runway-reaction {min-height:36px;display:grid;place-items:center;color:var(--text-primary);}
