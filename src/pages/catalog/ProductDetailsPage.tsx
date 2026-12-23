@@ -47,6 +47,7 @@ import {
 import { resolveVariantColorPresentation } from '@/utils/variantColors';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { resolveMetadataSwipe } from './productMetadataSwipe';
 
 const findMappedColorValue = (
   map: Record<string, string> | undefined,
@@ -129,7 +130,7 @@ function SignedMediaItem({
       alt={alt}
       fit="contain"
       className={className}
-      mediaClassName="block w-full h-auto"
+      mediaClassName="block w-full h-auto max-lg:max-h-full max-lg:object-contain"
       maxHeightClassName="max-h-[85vh]"
       maxWidthClassName="max-w-full"
     />
@@ -201,7 +202,13 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   });
   const error = fetchError ? 'Failed to load product' : null;
 
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const detailsHandleRef = useRef<HTMLButtonElement>(null);
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef(false);
   const [selectedMediaIndex, setSelectedMediaIndex] = useState(0);
+
+  useEffect(() => setDetailsExpanded(false), [id]);
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [measurementValues, setMeasurementValues] = useState<Record<string, string>>({});
@@ -609,7 +616,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   });
 
   return (
-    <div className={`bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 ${isStudioStoreView ? 'min-h-0 pb-0' : 'min-h-screen pb-10'}`}>
+    <div className={`bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 ${isStudioStoreView ? 'min-h-0 pb-0' : 'min-h-0 lg:min-h-screen lg:pb-10'}`}>
       {/* Measurement Modal */}
       <AnimatePresence>
         {showMeasurementModal && (
@@ -721,7 +728,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         )}
       </AnimatePresence>
 
-      <main className={`flex-grow w-full max-w-[1440px] mx-auto px-4 md:px-8 lg:px-12 py-8 lg:py-10 ${isStudioStoreView ? 'rounded-2xl border border-gray-200 dark:border-white/10 bg-white/90 dark:bg-white/5 shadow-lg' : ''}`}>
+      <main className={`flex-grow w-full max-w-[1440px] mx-auto px-4 md:px-8 lg:px-12 py-2 lg:py-10 ${!isStudioStoreView ? 'max-lg:flex max-lg:flex-col max-lg:h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] max-lg:overflow-hidden' : ''} ${isStudioStoreView ? 'rounded-2xl border border-gray-200 dark:border-white/10 bg-white/90 dark:bg-white/5 shadow-lg' : ''}`}>
         {/* Shown only when something sent the reader here (a notification, for
             instance) — otherwise every visitor would get a way "back" to a
             screen they never came from. */}
@@ -735,7 +742,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
           </button>
         ) : null}
 
-        <nav className="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <nav className={`mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400 ${isStudioStoreView ? '' : 'max-lg:hidden'}`}>
           {isStudioStoreView ? (
             <>
               <Link to="/studio" className="hover:text-slate-900 dark:hover:text-white transition-colors">Studio</Link>
@@ -798,14 +805,20 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
           )}
         </nav>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 flex flex-col gap-6">
-            <div className="w-full overflow-hidden rounded-2xl">
+        {!isStudioStoreView && (
+          <div className="lg:hidden flex shrink-0 items-center gap-3 py-2">
+            <button type="button" onClick={() => smartBack()} aria-label="Back" className="shrink-0 min-h-10 min-w-10 rounded-full focus-visible:ring-2 focus-visible:ring-violet-500">←</button>
+            <h1 className="min-w-0 text-lg font-semibold leading-tight line-clamp-2">{product.title}</h1>
+          </div>
+        )}
+        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 ${isStudioStoreView ? '' : 'max-lg:relative max-lg:flex max-lg:flex-1 max-lg:min-h-0 max-lg:overflow-hidden max-lg:gap-0'}`}>
+          <div className={`lg:col-span-8 flex flex-col gap-6 ${isStudioStoreView ? '' : 'max-lg:w-full max-lg:min-h-0 max-lg:gap-2 max-lg:pb-14'}`}>
+            <div className={`w-full overflow-hidden rounded-2xl ${isStudioStoreView ? '' : 'max-lg:flex-1 max-lg:min-h-0 max-lg:flex max-lg:items-center max-lg:justify-center max-lg:[&>div]:h-full max-lg:[&>div]:max-h-full max-lg:[&_img]:max-h-full max-lg:[&_video]:max-h-full'}`}>
               {activeMedia ? (
                 <SignedMediaItem
                   media={activeMedia}
                   alt={product.title}
-                  className="w-full"
+                  className={isStudioStoreView ? "w-full" : "w-full max-lg:h-full"}
                 />
               ) : (
                 <div className="w-full min-h-[220px] flex items-center justify-center text-slate-500 dark:text-slate-400">
@@ -815,7 +828,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
             </div>
 
             {mediaList.length > 1 ? (
-              <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
+              <div className="flex shrink-0 gap-4 overflow-x-auto pb-2 no-scrollbar max-lg:[&_button]:h-12 max-lg:[&_button]:w-12">
                 {mediaList.map((m: any, idx: number) => (
                   <SignedMediaItem
                     key={m.id || idx}
@@ -830,8 +843,56 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
             ) : null}
           </div>
 
+          <div className={isStudioStoreView ? 'contents' : `lg:contents max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:flex max-lg:flex-col max-lg:max-h-full max-lg:rounded-t-2xl max-lg:bg-background-light dark:max-lg:bg-background-dark max-lg:shadow-lg max-lg:transition-[height] max-lg:duration-200 max-lg:motion-reduce:transition-none ${detailsExpanded ? 'max-lg:h-[65%]' : 'max-lg:h-14'}`}>
+            {!isStudioStoreView && (
+              <button
+                ref={detailsHandleRef}
+                type="button"
+                aria-expanded={detailsExpanded}
+                aria-controls="product-metadata-panel"
+                className="lg:hidden shrink-0 h-14 w-full touch-none flex flex-col items-center justify-center gap-1 rounded-t-2xl focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500"
+                onClick={event => {
+                  if (dragged.current && event.detail > 0) { dragged.current = false; return; }
+                  dragged.current = false;
+                  setDetailsExpanded(value => !value);
+                }}
+                onPointerDown={event => {
+                  dragged.current = false;
+                  dragStart.current = { x: event.clientX, y: event.clientY };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerUp={event => {
+                  const start = dragStart.current;
+                  dragStart.current = null;
+                  if (!start) return;
+                  const dy = event.clientY - start.y;
+                  const expanded = resolveMetadataSwipe(event.clientX - start.x, dy);
+                  if (expanded !== null) {
+                    dragged.current = true;
+                    setDetailsExpanded(expanded);
+                  }
+                }}
+                onPointerCancel={() => { dragStart.current = null; dragged.current = false; }}
+                onKeyDown={event => {
+                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    setDetailsExpanded(event.key === 'ArrowUp');
+                  }
+                }}
+              >
+                <span aria-hidden="true" className="w-9 h-1 rounded-full bg-slate-400"/>
+                <span className="text-sm font-semibold">{detailsExpanded ? 'Collapse details' : 'View details'} · {formatPrice(currentPrice)}</span>
+              </button>
+            )}
+            <div id="product-metadata-panel" onKeyDown={event => {
+              if (!isStudioStoreView && event.key === 'Escape' && detailsExpanded) {
+                event.stopPropagation();
+                setDetailsExpanded(false);
+                detailsHandleRef.current?.focus();
+              }
+            }} className={isStudioStoreView ? 'contents' : `lg:contents max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:min-h-0 max-lg:flex-1 max-lg:space-y-3 max-lg:pb-3 ${detailsExpanded ? '' : 'max-lg:invisible'}`}>
           <div className="lg:col-span-4">
-            <div className="sticky top-24 flex flex-col gap-4">
+            <div className="lg:sticky lg:top-24 flex flex-col gap-4">
               <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur p-6 flex flex-col gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -840,7 +901,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                         {product.category.name}
                       </span>
                     ) : null}
-                    <h1 className="text-2xl md:text-3xl font-bold leading-tight text-slate-900 dark:text-white">{product.title}</h1>
+                    <h1 className={`text-2xl md:text-3xl font-bold leading-tight text-slate-900 dark:text-white ${isStudioStoreView ? '' : 'max-lg:hidden'}`}>{product.title}</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                       {product.brand?.name ? `${product.brand.name} drop` : 'Limited release'}
                     </p>
@@ -1130,9 +1191,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
               </div>
             </div>
           </div>
-        </div>
 
-        <div className="mt-10 rounded-2xl border border-black/10 dark:border-white/10 bg-white/50 dark:bg-white/5 p-6">
+        <div className="lg:col-span-12 lg:mt-2 rounded-2xl border border-black/10 dark:border-white/10 bg-white/50 dark:bg-white/5 p-6">
           <div className="space-y-0 divide-y divide-black/10 dark:divide-white/10">
             {product.description ? (
               <details className="group py-4 cursor-pointer" open>
@@ -1162,6 +1222,18 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                 </div>
               </div>
             </details>
+          </div>
+        </div>
+      <div className="lg:col-span-12 w-full lg:pb-10">
+        <ProductReviewSection productId={product.id} />
+      </div>
+      <MarketSuggestionBlocks
+        context="PRODUCT_DETAIL"
+        targetType="PRODUCT"
+        targetId={product.id}
+        className="lg:col-span-12 w-full lg:pb-12"
+      />
+            </div>
           </div>
         </div>
       </main>
@@ -1196,15 +1268,6 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         </OverlayPortal>
       ) : null}
 
-      <div className="mx-auto w-full max-w-[1440px] px-4 pb-10 md:px-8 lg:px-12">
-        <ProductReviewSection productId={product.id} />
-      </div>
-      <MarketSuggestionBlocks
-        context="PRODUCT_DETAIL"
-        targetType="PRODUCT"
-        targetId={product.id}
-        className="mx-auto w-full max-w-[1440px] px-4 pb-12 md:px-8 lg:px-12"
-      />
       {/* Product QR modal disabled — only brand profile QR codes active */}
     </div>
   );
