@@ -54,7 +54,7 @@ const OrderStatusStepper: React.FC<{ status: string }> = ({ status }) => {
     return (
       <p role="status" className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold ${exception.tone}`}>
         <span aria-hidden="true">{exception.icon}</span>
-        {exception.label}
+        <span>{exception.label}</span>
       </p>
     );
   }
