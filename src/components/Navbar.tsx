@@ -69,6 +69,7 @@ interface NavbarProps {
   minimal?: boolean;
   immersive?: boolean;
   secondaryPageTitle?: string;
+  secondaryPageLogo?: boolean;
   collapseNotificationsIntoProfile?: boolean;
   profileMenuContext?: 'default' | 'studio';
   studioCustomerHeader?: { title: string; search: StudioCustomerSearchProps; settingsHref?: string };
@@ -80,7 +81,7 @@ const THEME_MENU_OPTIONS = [
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader }) => {
+export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, secondaryPageLogo = false, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader }) => {
   const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
@@ -489,7 +490,19 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
               <h1 className="whitespace-nowrap text-base font-extrabold text-theme sm:text-xl">{studioCustomerHeader.title}</h1>
             </div>
           ) : secondaryPageTitle ? (
-            <span className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              {secondaryPageLogo ? (
+                <button
+                  type="button"
+                  aria-label={`${PRODUCT_NAME} home`}
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2"
+                  onClick={() => { dispatch(closeSidebar()); navigate('/'); }}
+                >
+                  <BrandWordmark logoSize={27} showName={false} />
+                </button>
+              ) : null}
+              <span aria-hidden={secondaryPageLogo || undefined} className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
+            </div>
           ) : isMarketHome ? (
             <h1 className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">Market</h1>
           ) : compactStoreHeader ? (

@@ -58,7 +58,13 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
 
   return (
     <div className="studio-shell min-h-dvh bg-[color:var(--surface-primary)] text-[color:var(--text-primary)]">
-      {!isEmbeddedMobile ? <Navbar minimal={false} profileMenuContext="studio" studioCustomerHeader={customerHeader} /> : null}
+      {!isEmbeddedMobile ? <Navbar
+        minimal={false}
+        profileMenuContext="studio"
+        studioCustomerHeader={customerHeader}
+        secondaryPageTitle={active === 'finance' ? 'Finance' : undefined}
+        secondaryPageLogo={active === 'finance'}
+      /> : null}
       {!isEmbeddedMobile ? <Sidebar overlayOnly /> : null}
       {/* Fixed studio sidebar (desktop) — stays put and never grows with the
           page; the mobile island dock lives inside it and self-shows on < lg. */}

@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import {
@@ -208,6 +209,9 @@ const toArrayOrItems = <T,>(value: any): T[] =>
 
 const FinancePage: React.FC = () => {
   const navigate = useNavigate();
+  const embedded = useEmbeddedSurface() === 'mobile-app';
+  const [balanceInfoOpen, setBalanceInfoOpen] = useState(false);
+  const [heldInfoOpen, setHeldInfoOpen] = useState(false);
   const user = useSelector((state: RootState) => state.user.profile);
   const [requesting, setRequesting] = useState(false);
   const [payoutChallenge, setPayoutChallenge] = useState<PayoutChallenge | null>(null);
@@ -672,16 +676,7 @@ const FinancePage: React.FC = () => {
 
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-            {user?.brandFullName?.trim() || (user?.username ? `@${user.username.replace(/^@/, '')}` : 'Store')} Finance
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Released balances, incoming credits, and payout history.
-          </p>
-        </div>
-      </div>
+      <h1 className={embedded ? 'text-lg font-bold tracking-tight' : 'sr-only'}>Finance</h1>
 
       {store.error ? <FinanceRetry label="store" retry={store.refetch} /> : null}
 
@@ -693,6 +688,7 @@ const FinancePage: React.FC = () => {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-purple-800 dark:text-purple-200">Available balance</h2>
+              <FinanceInfoButton label="About available balance" controls="finance-balance-info" open={balanceInfoOpen} onToggle={() => setBalanceInfoOpen((open) => !open)} />
               <span
                 className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                   availableBalance >= 5000 ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-purple-500/10 text-purple-800 dark:text-purple-200'
@@ -720,6 +716,11 @@ const FinancePage: React.FC = () => {
           </button>
         </div>
 
+        <div id="finance-balance-info" hidden={!balanceInfoOpen} className="mt-2 space-y-1 rounded-lg bg-white/65 px-3 py-2 text-xs leading-5 text-slate-700 dark:bg-black/20 dark:text-white/80">
+          <p>Money for waiting custom orders, including queue-jump fees, cannot be withdrawn until the order is Active.</p>
+          <p>A refund that is processing has not reached the shopper yet.</p>
+        </div>
+
         <div className="mt-2">
           <div className="flex flex-wrap justify-between gap-x-2 text-xs text-slate-600 dark:text-white/70">
             <span>{overview ? `Payout threshold (${Math.round(Math.min(100, Math.max(0, availableBalance / 50)))}%)` : 'Payout threshold'}</span>
@@ -745,20 +746,15 @@ const FinancePage: React.FC = () => {
         </dl>
 
         {balanceResource.error ? <FinanceRetry label="balance" retry={balanceResource.refetch} /> : null}
-        <p className="mt-2 text-xs leading-4 text-slate-600 dark:text-white/70">
-          Money for waiting custom orders, including queue-jump fees, cannot be withdrawn until the order is Active.
-          A refund that is processing has not reached the shopper yet.
-        </p>
+
       </section>
 
       <section aria-labelledby="heldResource-heading" className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-11">
         <div className="border-b border-gray-100 px-3 py-2 sm:px-4 dark:border-gray-800">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <div className="flex items-center gap-1">
               <h2 className="text-sm font-semibold" id="heldResource-heading">Held Funds</h2>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Escrowed funds that are still waiting on delivery confirmation, release milestones, or admin action.
-              </p>
+              <FinanceInfoButton label="About held funds" controls="finance-held-info" open={heldInfoOpen} onToggle={() => setHeldInfoOpen((open) => !open)} />
             </div>
             <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-200">
               <span className="inline-flex items-center" aria-hidden="true">
@@ -768,9 +764,36 @@ const FinancePage: React.FC = () => {
             </div>
           </div>
         </div>
+        <p id="finance-held-info" hidden={!heldInfoOpen} className="border-b border-gray-100 px-3 py-2 text-xs leading-5 text-gray-600 dark:border-gray-800 dark:text-gray-300">
+          Escrowed funds that are still waiting on delivery confirmation, release milestones, or admin action.
+        </p>
         {heldResource.error && displayHeldFunds.length > 0 ? <FinanceRetry label="held funds" retry={heldResource.refetch} /> : null}
-        {displayHeldFunds.length > 0 ? <div role="region" aria-label="Held Funds list" tabIndex={0} className="max-h-[min(22rem,55dvh)] overflow-auto overscroll-contain">
-
+        {displayHeldFunds.length > 0 ? <>
+          <ul aria-label="Held funds on mobile" className="max-h-[min(24rem,60dvh)] min-w-0 divide-y divide-gray-100 overflow-y-auto overscroll-contain dark:divide-gray-800 xl:hidden">
+            {displayHeldFunds.map((hold) => (
+              <li key={hold.id} className="min-w-0">
+                <button type="button" onClick={() => void openHeldFundDetail(hold)} className="block w-full min-w-0 px-3 py-2.5 text-left hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 dark:hover:bg-gray-800/40" aria-label={`View held funds: ${hold.title}`}>
+                  <span className="block text-sm font-semibold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white">{hold.title}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-gray-600 [overflow-wrap:anywhere] dark:text-gray-300">
+                    {[formatHoldTypeLabel(hold.holdType), formatReferenceCode(hold.referenceId), hold.counterparty || 'Buyer'].filter(Boolean).join(' · ')}
+                  </span>
+                  <span className="mt-2 flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+                    <span className="min-w-0 text-gray-600 [overflow-wrap:anywhere] dark:text-gray-300">
+                      Still held <strong className="font-bold tabular-nums text-[color:var(--wiez-action-brand)]">{formatCurrency(Number(hold.heldNetAmount || 0), hold.currency || currency)}</strong>
+                    </span>
+                    <span className={`font-semibold ${hold.status === 'FROZEN' ? 'text-rose-700 dark:text-rose-200' : 'text-amber-700 dark:text-amber-200'}`}>
+                      {String(hold.status || 'HELD').replaceAll('_', ' ')}
+                    </span>
+                  </span>
+                  {hold.queueLane ? <span className="mt-1 block text-xs text-violet-700 [overflow-wrap:anywhere] dark:text-violet-200">
+                    Queue lane: {hold.queueLane.replaceAll('_', ' ')} · Priority fee held: {formatCurrency(Number(hold.queueJumpHeldAmount ?? 0), hold.currency || currency)}
+                  </span> : null}
+                  {hold.frozenReason ? <span className="mt-1 block text-xs text-rose-600 [overflow-wrap:anywhere] dark:text-rose-300">{hold.frozenReason}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div role="region" aria-label="Held Funds list" tabIndex={0} className="hidden max-h-[min(22rem,55dvh)] overflow-auto overscroll-contain xl:block">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="sticky top-0 z-10 bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
               <tr>
@@ -860,7 +883,8 @@ const FinancePage: React.FC = () => {
                 ))}
             </tbody>
           </table>
-        </div> : <FinanceEmpty
+          </div>
+        </> : <FinanceEmpty
           busy={store.loading || heldResource.loading}
           failed={Boolean(store.error || heldResource.error)}
           label="held funds"
@@ -1306,6 +1330,22 @@ const FinancePage: React.FC = () => {
     </div>
   );
 };
+
+const FinanceInfoButton = ({ label, controls, open, onToggle }: {
+  label: string;
+  controls: string;
+  open: boolean;
+  onToggle: () => void;
+}) => (
+  <button
+    type="button"
+    aria-label={label}
+    aria-expanded={open}
+    aria-controls={controls}
+    onClick={onToggle}
+    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-base leading-none text-[color:var(--wiez-action-brand)] focus-visible:outline focus-visible:outline-2"
+  ><span aria-hidden="true">ⓘ</span></button>
+);
 
 const FinanceRetry = ({ label, retry }: { label: string; retry: () => Promise<void> }) => (
   <div role="status" className="flex flex-wrap items-center gap-x-2 px-3 text-xs text-theme-secondary">
