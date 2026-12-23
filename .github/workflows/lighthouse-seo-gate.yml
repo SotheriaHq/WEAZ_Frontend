@@ -32,6 +32,17 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Desktop Runway built-app viewport and interaction checks
+        run: npx playwright test --config playwright.runway.config.ts
+
+      - name: Preserve desktop Runway viewport screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runway-desktop-visuals
+          path: test-results/runway-desktop-stage
+          if-no-files-found: ignore
+
       - name: Run Lighthouse CI
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.cjs
 
