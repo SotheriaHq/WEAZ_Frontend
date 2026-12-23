@@ -1,0 +1,105 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Drawer from './DisputeQueueDetailDrawer';
+
+const m = vi.hoisted(() => ({
+  actor: { id: 'owner', role: 'SuperAdmin' },
+  grants: [] as string[],
+  get: vi.fn(),
+  apply: vi.fn(),
+  reassign: vi.fn(),
+  requestHandover: vi.fn(),
+  decide: vi.fn(),
+}));
+
+vi.mock('react-redux', () => ({
+  useSelector: (select: (state: { user: { profile: typeof m.actor } }) => unknown) =>
+    select({ user: { profile: m.actor } }),
+}));
+vi.mock('@/api/httpClient', () => ({
+  getStoredAccessToken: () => 'fixture.' + btoa(JSON.stringify({ permissions: m.grants })) + '.fixture',
+}));
+vi.mock('@/api/AdminApi', () => ({
+  adminUsersApi: { list: async () => ({ data: { items: [{ id: 'limited', role: 'Admin', firstName: 'Refund admin' }] } }) },
+}));
+vi.mock('@/api/CustomOrderApi', () => ({
+  customOrdersAdminApi: { getQueuedDispute: m.get, proposeDisputeResolution: m.apply,
+    reassignDispute: m.reassign, requestDisputeHandover: m.requestHandover, decideDisputeHandover: m.decide },
+}));
+vi.mock('@/components/forms/UniversalSelect', () => ({
+  default: ({ label, value, onChange, options }: {
+    label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[];
+  }) => (
+    <label>{label}<select value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">Choose</option>
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select></label>
+  ),
+}));
+
+const detail = {
+  id: 'case-1', status: 'ADMIN_REVIEW', reasonType: 'NON_DELIVERY', claimedByAdminId: 'owner',
+  resolutionOptions: [
+    { resolution: 'FULL_REFUND', movesMoney: true, label: 'Full refund' },
+    { resolution: 'NO_REFUND', movesMoney: false, label: 'No refund' },
+  ],
+};
+const show = () => render(<Drawer disputeId="case-1" onClose={vi.fn()} onChanged={vi.fn()} />);
+const selectRefund = async () => fireEvent.change(await screen.findByLabelText('Outcome'), { target: { value: 'FULL_REFUND' } });
+
+describe('dispute refund and ownership controls', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.actor = { id: 'owner', role: 'SuperAdmin' };
+    m.grants = [];
+    m.get.mockResolvedValue(detail);
+    m.apply.mockResolvedValue(detail);
+    m.reassign.mockResolvedValue({ ...detail, claimedByAdminId: 'limited' });
+  });
+  afterEach(cleanup);
+
+  it('blocks role-only money movement without taking away direct supervisor reassignment', async () => {
+    show();
+    await selectRefund();
+    expect(screen.getByRole('option', { name: 'Full refund (refund permission required)' })).toBeInTheDocument();
+    expect(screen.getByText(/Refund outcomes require the dispute refund permission/)).toBeInTheDocument();
+    const apply = screen.getByRole('button', { name: 'Apply outcome' });
+    expect(apply).toBeDisabled();
+    fireEvent.click(apply);
+    expect(m.apply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Reassign this dispute'));
+    fireEvent.change(await screen.findByLabelText('Reassign to'), { target: { value: 'limited' } });
+    fireEvent.change(screen.getByPlaceholderText('Why is this being reassigned?'), { target: { value: 'Requires a refund-authorized owner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reassign' }));
+    await waitFor(() => expect(m.reassign).toHaveBeenCalledWith('case-1', { successorAdminId: 'limited', reason: 'Requires a refund-authorized owner' }));
+    await waitFor(() => expect(screen.queryByLabelText('Outcome')).not.toBeInTheDocument());
+  });
+
+  it('allows an explicitly granted active owner to reach the existing server decision', async () => {
+    m.actor = { id: 'owner', role: 'Admin' };
+    m.grants = ['disputes.resolve', 'disputes.refund'];
+    show();
+    await selectRefund();
+    const apply = screen.getByRole('button', { name: 'Apply outcome' });
+    expect(apply).toBeEnabled();
+    fireEvent.click(apply);
+    await waitFor(() => expect(m.apply).toHaveBeenCalledWith('case-1', { resolution: 'FULL_REFUND' }));
+  });
+
+  it('allows normal non-refund outcomes and keeps owner self-approval unavailable', async () => {
+    show();
+    const select = await screen.findByLabelText('Outcome');
+    fireEvent.change(select, { target: { value: 'NO_REFUND' } });
+    expect(screen.getByRole('button', { name: 'Apply outcome' })).toBeEnabled();
+    cleanup();
+    m.get.mockResolvedValue({ ...detail, handover: { pending: true } });
+    show();
+    await screen.findByText(/Handover waiting on a SuperAdmin/);
+    expect(screen.queryByRole('button', { name: 'Approve handover' })).not.toBeInTheDocument();
+    cleanup();
+    m.actor = { id: 'other', role: 'SuperAdmin' };
+    show();
+    expect(await screen.findByRole('button', { name: 'Approve handover' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Outcome')).not.toBeInTheDocument();
+  });
+});

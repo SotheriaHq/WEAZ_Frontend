@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { ADMIN_PERMISSION_CODE_BY_KEY } from '@/constants/adminPermissions';
+
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { adminUsersApi } from '@/api/AdminApi';
 import { customOrdersAdminApi, type DisputeQueueDetail } from '@/api/CustomOrderApi';
@@ -27,7 +31,10 @@ function formatWhen(iso: string | null): string {
 }
 
 const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChanged }) => {
-  const { hasPermission } = useAdminPermissions();
+  const { isAdmin, permissions, hasPermission } = useAdminPermissions();
+  const actorId = useSelector((state: RootState) => state.user.profile?.id);
+  const canRefund = isAdmin && permissions.includes(ADMIN_PERMISSION_CODE_BY_KEY.DISPUTES_REFUND);
+  const refundPermissionMessage = 'Refund outcomes require the dispute refund permission. Reassign this case to an authorized refund admin, or request a handover if you cannot reassign it.';
   const [detail, setDetail] = useState<DisputeQueueDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -117,9 +124,9 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
       onChanged();
     } catch (actionError: any) {
       const payload = actionError?.response?.data;
+      const message = payload?.message || (typeof payload === 'string' ? payload : null);
       setError(
-        payload?.message ||
-          (typeof payload === 'string' ? payload : null) ||
+        message === 'MISSING_PERMISSION_DISPUTES_REFUND' ? refundPermissionMessage : message ||
           'That could not be completed.',
       );
     } finally {
@@ -132,10 +139,11 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   const selectedOption = detail?.resolutionOptions.find(
     (option) => option.resolution === resolution,
   );
-  const isMine = Boolean(detail?.claimedByAdminId);
+  const isMine = Boolean(actorId && detail?.claimedByAdminId === actorId);
   const canClaim = hasPermission('DISPUTES_CLAIM') && !detail?.claimedByAdminId;
   const canResolve = hasPermission('DISPUTES_RESOLVE') && isMine;
-  const canApproveHandover = hasPermission('DISPUTES_HANDOVER_APPROVE');
+  const canApproveHandover = Boolean(actorId) && hasPermission('DISPUTES_HANDOVER_APPROVE');
+  const refundOptionBlocked = Boolean(selectedOption?.movesMoney && !canRefund);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
@@ -269,7 +277,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                       “{detail.handover.reason}”
                     </p>
                   ) : null}
-                  {canApproveHandover ? (
+                  {canApproveHandover && !isMine ? (
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button
                         disabled={busy}
@@ -354,7 +362,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
 
               {/* Taking it off someone, for a SuperAdmin. */}
               {detail.claimedByAdminId &&
-              !isMine &&
+              (!isMine || !canRefund) &&
               !detail.handover?.pending &&
               canApproveHandover ? (
                 <details className="mt-3 rounded-lg border border-gray-200 p-3 dark:border-gray-800">
@@ -362,8 +370,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                     Reassign this dispute
                   </summary>
                   <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                    For a case whose owner has gone quiet. It moves straight to
-                    the person you name — it is never returned to the pool.
+                    Transfer ownership directly to the admin you choose. The case does not return to the pool.
                   </p>
                   <div className="mt-3">
                     <UniversalSelect
@@ -435,7 +442,9 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                       value: String(option.resolution),
                       label: option.blockedReason
                         ? `${option.label} (unavailable)`
-                        : option.label,
+                        : option.movesMoney && !canRefund
+                          ? `${option.label} (refund permission required)`
+                          : option.label,
                     }))}
                     placeholder="Choose an outcome"
                   />
@@ -497,12 +506,9 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                       </div>
                     ) : null}
 
-                    {selectedOption.movesMoney &&
-                    !hasPermission('DISPUTES_REFUND') ? (
+                    {refundOptionBlocked ? (
                       <p className="mt-3 rounded-lg bg-gray-100 p-3 text-sm text-gray-700 dark:bg-gray-900 dark:text-gray-300">
-                        🔒 This outcome moves money, which needs the dispute refund
-                        permission. Ask a SuperAdmin, or pick an outcome that does
-                        not.
+                        🔒 {refundPermissionMessage}
                       </p>
                     ) : null}
 
@@ -523,12 +529,9 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                     </div>
 
                     <button
-                      disabled={
-                        busy ||
-                        (selectedOption.movesMoney && !hasPermission('DISPUTES_REFUND'))
-                      }
+                      disabled={busy || refundOptionBlocked}
                       onClick={() =>
-                        void run(() =>
+                        !refundOptionBlocked && void run(() =>
                           customOrdersAdminApi.proposeDisputeResolution(detail.id, {
                             resolution: String(selectedOption.resolution),
                             ...(note.trim() ? { note: note.trim() } : {}),
