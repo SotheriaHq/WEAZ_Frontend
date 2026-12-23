@@ -4,13 +4,14 @@ const origin = 'http://127.0.0.1:4179';
 const covers = ['#59352f','#426766','#78395d'];
 const titles = ['Adire Coat','Buba Set','Kaftan'];
 const tags = ['adire','lace','linen'];
+const shapes = [{width:560,height:800},{width:780,height:480},{width:560,height:560}];
 const image = (index:number) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="800"><rect width="560" height="800" fill="${covers[index]}"/><path d="M90 190 L220 120 L280 205 L340 120 L470 190 L410 570 L150 570 Z" fill="#efe4d6"/><text x="280" y="720" text-anchor="middle" font-size="32" fill="#ffffff">${titles[index]}</text></svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${shapes[index].width}" height="${shapes[index].height}" viewBox="0 0 560 800" preserveAspectRatio="none"><rect width="560" height="800" fill="${covers[index]}"/><path d="M90 190 L220 120 L280 205 L340 120 L470 190 L410 570 L150 570 Z" fill="#efe4d6"/><text x="280" y="720" text-anchor="middle" font-size="32" fill="#ffffff">${titles[index]}</text></svg>`
 );
 const raw = titles.map((title,index) => ({
   id:'media-'+(index+1), collectionId:'col-'+(index+1), designId:'col-'+(index+1), legacyCollectionId:'col-'+(index+1),
   entityType:'DESIGN', coverMediaId:'media-'+(index+1), mediaType:'POST_IMAGE',
-  mediaUrl:image(index), width:560,height:800,createdAt:`2026-11-0${index+1}T12:00:00Z`,
+  mediaUrl:image(index), ...shapes[index],createdAt:`2026-11-0${index+1}T12:00:00Z`,
   collection:{id:'col-'+(index+1),title,description:index===1?'A longer detailed description of the handwoven textile and tailoring, shown without shifting the stage.':'Editorial fixture.',tags:[tags[index]],minPrice:75000+index*10000,owner:{id:'brand-1',brandName:'Fixture Atelier',username:'fixtureatelier'}},
   commentsCount:index,threadsCount:0,
 }));
@@ -50,6 +51,16 @@ async function installMocks(page:Page) {
     if(detail){
       const index=raw.findIndex(item=>item.collectionId===detail[1]);
       if(index>=0)return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:image(index)}}]});
+    }
+    if(path.endsWith('/comments-unified')){
+      const cursor=url.searchParams.get('cursor');
+      const comments=(start:number,count:number)=>Array.from({length:count},(_,i)=>({
+        id:`comment-${start+i}`, content:`Fixture comment ${start+i}`,
+        createdAt:new Date(Date.UTC(2026,0,1,0,59-start-i)).toISOString(),
+        author:{id:'fixture-author',username:'fixture'},threadCount:0,replyCount:0
+      }));
+      return ok(cursor ? {items:comments(20,4),hasNextPage:false,endCursor:null} :
+        {items:comments(0,20),hasNextPage:true,endCursor:'fixture-next'});
     }
     if(path.includes('/comments'))return ok({items:[],data:[],hasMore:false,hasNextPage:false,nextCursor:null,total:0});
     if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
@@ -158,4 +169,34 @@ test('exact public focus opens a recommendation and Back restores the original d
   await page.screenshot({path:info.outputPath('focused-recommendation.png'),animations:'disabled'});
   await page.goBack();
   await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+});
+
+test('contains portrait, landscape and square, and keeps paging inside the comment rail', async ({page},info) => {
+  await page.setViewportSize({width:1024,height:768});
+  await installMocks(page);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  await page.getByRole('button',{name:'Got it'}).click();
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const composer=meta.getByRole('button',{name:'Post comment'});
+  const bounds=await composer.boundingBox();
+  await expect(meta.getByText('Fixture comment 0',{exact:true})).toBeVisible();
+  await meta.getByRole('button',{name:'Load more comments'}).click();
+  await expect(meta.getByText('Fixture comment 23',{exact:true})).toBeVisible();
+  expect((await composer.boundingBox())?.y).toBeCloseTo(bounds!.y,0);
+  expect(await stage.evaluate(el=>el.scrollTop)).toBe(0);
+  for(const [i,title] of titles.entries()){
+    await expect(meta.getByRole('heading',{name:title})).toBeVisible();
+    const image=stage.locator('[data-runway-content] img').first();
+    await expect.poll(()=>image.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[i].width);
+    const style=await image.evaluate(el=>({
+      fit:getComputedStyle(el).objectFit,
+      natural:(el as HTMLImageElement).naturalWidth/(el as HTMLImageElement).naturalHeight
+    }));
+    expect(style.natural).toBeCloseTo(shapes[i].width/shapes[i].height,4);
+    expect(style.fit).toBe('contain');
+    await page.screenshot({path:info.outputPath(`media-shape-${i+1}.png`),animations:'disabled'});
+    if(i<titles.length-1){await stage.focus();await stage.press('ArrowDown');}
+  }
 });
