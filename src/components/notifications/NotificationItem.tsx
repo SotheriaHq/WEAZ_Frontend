@@ -34,11 +34,12 @@ export interface NotificationItemProps {
   onBodyClick: (notification: NormalizedNotification) => void;
   onMarkRead: (id: string) => void;
   onDelete?: (id: string) => void;
+  fullPage?: boolean;
   onOpenEntity?: (to: string, label: string) => void;
 }
 
 export const NotificationItem = React.memo<NotificationItemProps>(
-  ({ notification, onAvatarClick, onUsernameClick, onBodyClick, onMarkRead, onDelete, onOpenEntity }) => {
+  ({ notification, onAvatarClick, onUsernameClick, onBodyClick, onMarkRead, onDelete, onOpenEntity, fullPage = false }) => {
     const { id, type, isRead, actor, target, message } = notification;
     const displayName = getActorDisplayName(notification);
     const isQueueNotice = /CUSTOM_ORDER|QUEUE|RETAIN/.test(String(type));
@@ -123,17 +124,18 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       ? `${isRead ? 'Read' : 'Unread'} notification: ${serverSentence} ${timeAgo(notification.createdAt)}`
       : `${isRead ? 'Read' : 'Unread'} notification from ${displayName}: ${message}. ${timeAgo(notification.createdAt)}`;
 
+    const Row = fullPage ? 'div' : 'li';
     return (
-      <li
-        className={`notification-item ${isRead ? 'read' : 'unread'}`}
+      <Row
+        className={`notification-item ${isRead ? 'read' : 'unread'}${fullPage ? ' notification-item--compact' : ''}`}
         onClick={handleBodyClick}
         onKeyDown={handleKeyDown}
-        role="listitem"
+        role={fullPage ? "group" : "listitem"}
         tabIndex={0}
         aria-label={ariaLabel}
         aria-current={!isRead ? 'true' : undefined}
         data-testid="notification-item"
-        style={{ touchAction: 'manipulation' }}
+        style={{ touchAction: fullPage ? 'pan-y' : 'manipulation' }}
       >
         {/* Avatar Section */}
         <div
@@ -157,7 +159,7 @@ export const NotificationItem = React.memo<NotificationItemProps>(
           ) : (
             <>
               {/* Header with username and action */}
-              <div className="notification-header">
+              <div className={fullPage ? "notification-sentence" : "notification-header"}>
                 {hasActor ? (
                   <span
                     className="username"
@@ -178,10 +180,11 @@ export const NotificationItem = React.memo<NotificationItemProps>(
                 {target?.preview && !isRouteyPreview(target.preview) && (
                   <span className="target-preview"> {target.preview}</span>
                 )}
+                {fullPage && !actionText && message ? <span> {message}</span> : null}
               </div>
 
               {/* Preview text if no action text */}
-              {!actionText && message && (
+              {!fullPage && !actionText && message && (
                 <>
                 <p className="preview-text">{message}</p>
                 {isQueueNotice ? <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Open the order for its current deadline, refund status and available actions. Notification delivery does not extend cancellation.</p> : null}
@@ -255,14 +258,14 @@ export const NotificationItem = React.memo<NotificationItemProps>(
             <span aria-hidden="true">✕</span>
           </button>
         ) : null}
-      </li>
+      </Row>
     );
   },
   (prevProps, nextProps) => {
     return (
       prevProps.notification.id === nextProps.notification.id &&
       prevProps.notification.isRead === nextProps.notification.isRead &&
-      Boolean(prevProps.onDelete) === Boolean(nextProps.onDelete)
+      Boolean(prevProps.onDelete) === Boolean(nextProps.onDelete) && prevProps.fullPage === nextProps.fullPage
     );
   }
 );
