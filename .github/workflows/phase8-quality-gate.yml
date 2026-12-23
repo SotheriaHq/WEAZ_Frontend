@@ -152,6 +152,8 @@ jobs:
 
       - name: Notification section navigation and session-bound saves
         run: npm run test:notification-settings
+      - name: Order receipt evidence and accessibility
+        run: npx vitest run src/components/orders/OrderCheckoutReceipt.test.tsx src/components/orders/OrderReceiptView.test.tsx
 
       - name: ARU custom icon architecture & unit tests
         run: |
@@ -188,3 +190,4 @@ jobs:
 
       - name: Standard order progress semantics
         run: npx vitest run src/components/orders/StandardOrderProgress.test.tsx
+
