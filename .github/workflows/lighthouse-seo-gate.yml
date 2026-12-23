@@ -131,6 +131,17 @@ jobs:
           path: test-results/mobile-store-policies
           if-no-files-found: ignore
 
+      - name: Working hours built-app mobile and desktop checks
+        run: npx playwright test --config playwright.working-hours.config.ts
+
+      - name: Preserve working hours viewport screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: working-hours-visuals
+          path: test-results/working-hours
+          if-no-files-found: ignore
+
       - name: Run Lighthouse CI
         run: npx --yes @lhci/cli@0.15.1 autorun --config=./lighthouserc.cjs
 

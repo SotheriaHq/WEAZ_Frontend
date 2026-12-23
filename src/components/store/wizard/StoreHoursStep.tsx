@@ -108,9 +108,7 @@ const StoreHoursStep: React.FC<StoreHoursStepProps> = ({
                   Your Working Hours
                 </h1>
                 <p className="text-[color:var(--text-secondary)] dark:text-gray-400 text-sm md:text-base">
-                  Buyers see when you are open, and fulfilment timers only count
-                  during these hours — so you are never measured on time your
-                  store was closed.
+                  Buyers see when your store is open.
                 </p>
               </div>
 
@@ -135,12 +133,6 @@ const StoreHoursStep: React.FC<StoreHoursStepProps> = ({
                 />
               )}
 
-              {!isLoading && !valid ? (
-                <p className="text-sm font-medium text-rose-600 dark:text-rose-400">
-                  Keep at least one day open, and make each closing time later
-                  than its opening time.
-                </p>
-              ) : null}
             </div>
 
             <div className="flex flex-row items-center justify-end gap-2 border-t border-[color:var(--border-default)]/50 bg-[color:var(--surface-secondary)]/50 p-4 dark:border-white/5 dark:bg-black/20 sm:gap-4 sm:p-6">

@@ -48,6 +48,9 @@ jobs:
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx
 
+      - name: Compact working hours editor
+        run: npx vitest run src/components/store/WorkingHoursEditor.compact.test.tsx
+
       - name: Compact notification preview
         run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx src/components/notifications/NotificationSwipeRow.test.tsx
 
