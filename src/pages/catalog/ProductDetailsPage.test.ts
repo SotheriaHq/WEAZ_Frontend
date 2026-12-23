@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import page from './ProductDetailsPage.tsx?raw';
+import { resolveMetadataSwipe } from './productMetadataSwipe';
 
 describe('mobile product detail metadata panel', () => {
   it('bounds the page and keeps unchanged gallery controls outside the independently scrolling panel', () => {
@@ -10,9 +11,19 @@ describe('mobile product detail metadata panel', () => {
     expect(page).toContain('max-lg:pb-14');
   });
 
+  it('settles only deliberate vertical swipes', () => {
+    expect(resolveMetadataSwipe(2, -24)).toBe(true);
+    expect(resolveMetadataSwipe(2, 24)).toBe(false);
+    expect(resolveMetadataSwipe(0, -23)).toBeNull();
+    expect(resolveMetadataSwipe(100, 25)).toBeNull();
+    expect(resolveMetadataSwipe(24, 24)).toBeNull();
+    expect(resolveMetadataSwipe(Number.NaN, 30)).toBeNull();
+  });
+
   it('uses tap, swipe, and keyboard affordances without changing commerce callbacks', () => {
     expect(page).toContain('aria-expanded={detailsExpanded}');
-    expect(page).toContain('Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(event.clientX - start.x)');
+    expect(page).toContain('resolveMetadataSwipe(event.clientX - start.x, dy)');
+    expect(page).toContain('dragged.current && event.detail > 0');
     expect(page).toContain("event.key === 'ArrowUp' || event.key === 'ArrowDown'");
     expect(page).toContain("event.key === 'Escape' && detailsExpanded");
     expect(page).toContain('detailsHandleRef.current?.focus()');

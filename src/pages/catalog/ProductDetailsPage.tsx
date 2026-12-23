@@ -47,6 +47,7 @@ import {
 import { resolveVariantColorPresentation } from '@/utils/variantColors';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { resolveMetadataSwipe } from './productMetadataSwipe';
 
 const findMappedColorValue = (
   map: Record<string, string> | undefined,
@@ -850,8 +851,9 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                 aria-expanded={detailsExpanded}
                 aria-controls="product-metadata-panel"
                 className="lg:hidden shrink-0 h-14 w-full touch-none flex flex-col items-center justify-center gap-1 rounded-t-2xl focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500"
-                onClick={() => {
-                  if (dragged.current) { dragged.current = false; return; }
+                onClick={event => {
+                  if (dragged.current && event.detail > 0) { dragged.current = false; return; }
+                  dragged.current = false;
                   setDetailsExpanded(value => !value);
                 }}
                 onPointerDown={event => {
@@ -864,9 +866,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                   dragStart.current = null;
                   if (!start) return;
                   const dy = event.clientY - start.y;
-                  if (Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(event.clientX - start.x)) {
+                  const expanded = resolveMetadataSwipe(event.clientX - start.x, dy);
+                  if (expanded !== null) {
                     dragged.current = true;
-                    setDetailsExpanded(dy < 0);
+                    setDetailsExpanded(expanded);
                   }
                 }}
                 onPointerCancel={() => { dragStart.current = null; dragged.current = false; }}

@@ -27,7 +27,13 @@ describe('minimal unified search surface', () => {
     const input = screen.getByRole('combobox', { name: 'Global search' });
     expect(input).toBeVisible();
     expect(input).toHaveAttribute('placeholder', 'Search');
-    expect(screen.getByRole('search')).toBeInTheDocument();
+    const search = screen.getByRole('search');
+    const categories = screen.getByRole('group', { name: 'Search categories' });
+    expect(categories.parentElement).toContainElement(search);
+    expect(Array.from(categories.parentElement!.children).find((child) => child.contains(search))).toHaveClass('relative');
+    expect(categories).toHaveClass('flex-wrap', 'min-w-0');
+    expect(categories.parentElement?.className).not.toMatch(/bg-|border|shadow|rounded/);
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
     for (const label of ['All','Profiles','Products','Brands','Designs','Collections','Tags']) {
       expect(screen.getByRole('button', { name: label })).toBeVisible();
     }
@@ -36,5 +42,6 @@ describe('minimal unified search surface', () => {
     await waitFor(() => expect(useSearch).toHaveBeenLastCalledWith(expect.objectContaining({ query:'adire', enabled:true })));
     fireEvent.click(screen.getByRole('button', { name: 'Products' }));
     await waitFor(() => expect(useSearch).toHaveBeenLastCalledWith(expect.objectContaining({ query:'adire', type:'product', includeFacets:true })));
+    expect(screen.getByRole('button', { name: 'Products' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
