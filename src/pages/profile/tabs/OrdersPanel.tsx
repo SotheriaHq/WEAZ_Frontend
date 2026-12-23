@@ -744,6 +744,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
     data: order = null,
     loading,
     error: orderLoadError,
+    fetching: orderFetching,
+    refetch: retryOrder,
   } = useCachedResource<CustomOrderDetail | null>({
     queryKey: customOrderQueryKey,
     queryFn: () => customOrdersBuyerApi.getById(orderId),
@@ -1235,7 +1237,17 @@ export const BuyerCustomOrderDetailView: React.FC<{
   if (!order) {
     return (
       <div className="rounded-3xl border border-amber-200 bg-amber-50/80 p-6 text-sm text-amber-800 dark:border-amber-700/30 dark:bg-amber-900/20 dark:text-amber-300">
-        Unable to load this custom order inside the profile workspace.
+        <p role="status">
+          {Number((orderLoadError as { response?: { status?: number } } | null)?.response?.status) === 404
+            ? 'This custom order is not available to this account.'
+            : 'Unable to load this custom order inside the profile workspace.'}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="rounded-lg border border-current px-3 py-1.5" onClick={onBack}>Back to orders</button>
+          <button type="button" className="rounded-lg border border-current px-3 py-1.5 disabled:opacity-60" disabled={orderFetching} onClick={() => void retryOrder()}>
+            {orderFetching ? 'Retrying…' : 'Retry'}
+          </button>
+        </div>
       </div>
     );
   }
