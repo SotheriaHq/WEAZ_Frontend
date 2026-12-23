@@ -491,3 +491,17 @@
     background-color: transparent;
   }
 }
+/* Full notification page: the track is the only moving surface; vertical scrolling remains native. */
+.notification-swipe-shell { position: relative; list-style: none; overflow: hidden; touch-action: pan-y; }
+.notification-swipe-hint { position: absolute; inset: 0; display: flex; align-items: center; padding-inline: 1rem; background: #991b1b; color: white; font-size: .8125rem; font-weight: 700; }
+.notification-swipe-hint.end { justify-content: flex-end; }
+.notification-swipe-track { position: relative; background: var(--wiez-surface-base, var(--surface-primary, #fff)); transition: transform 180ms ease-out; }
+.notification-swipe-track.dragging { transition: none; user-select: none; }
+.notification-item--compact { padding-block: .5rem; }
+.notification-item--compact .notification-sentence { -webkit-line-clamp: 2; line-clamp: 2; }
+.notification-swipe-delete { position: absolute; inset-inline-end: .5rem; inset-block-end: .25rem; z-index: 1; opacity: 0; pointer-events: none; background: var(--wiez-surface-card, #fff); color: #b91c1c; border: 0; border-radius: .5rem; padding: .35rem .6rem; font-size: .75rem; font-weight: 700; cursor: pointer; }
+.notification-swipe-shell:focus-within .notification-swipe-delete, .notification-swipe-delete:focus-visible { opacity: 1; pointer-events: auto; }
+.notification-swipe-delete:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+.dark .notification-swipe-delete { color: #fca5a5; background: var(--wiez-surface-card, #201632); }
+@media (hover: hover) { .notification-swipe-shell:hover .notification-swipe-delete { opacity: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .notification-swipe-track { transition: none; } }
