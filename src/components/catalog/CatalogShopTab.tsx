@@ -78,6 +78,7 @@ interface CatalogShopTabProps {
   isStoreOpen?: boolean;
   isOwner?: boolean;
   ownerHasStoreProfile?: boolean;
+  compactVisitor?: boolean;
 }
 
 interface CollectionCardMiniProps {
@@ -146,6 +147,7 @@ export default function CatalogShopTab({
   isStoreOpen,
   isOwner = false,
   ownerHasStoreProfile,
+  compactVisitor = false,
 }: CatalogShopTabProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -796,7 +798,23 @@ export default function CatalogShopTab({
         </section>
       )}
 
-      {/* Search and Filter Row - Premium Glass Header */}
+      {compactVisitor ? (
+        <details className="mb-4 rounded-xl border border-gray-200/80 p-3 dark:border-white/10">
+          <summary className="cursor-pointer text-sm font-semibold">Filter and sort · {displayCategories.find((cat) => cat.slug === selectedCategory)?.label ?? 'All Items'}</summary>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="grid min-w-0 gap-1 text-xs">Category
+              <select className="min-w-0 rounded-md border bg-transparent p-2 text-sm" value={selectedCategory} onChange={(event) => { const category = event.currentTarget.value; startTransition(() => setSelectedCategory(category)); }}>
+                {displayCategories.map((cat) => <option key={cat.slug} value={cat.slug}>{cat.label}</option>)}
+              </select>
+            </label>
+            <label className="grid min-w-0 gap-1 text-xs">Sort by
+              <select className="min-w-0 rounded-md border bg-transparent p-2 text-sm" value={sortBy} onChange={(event) => setSortBy(event.currentTarget.value)}>
+                {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+          </div>
+        </details>
+      ) : (
       <div className="sticky top-0 z-30 bg-transparent py-4 -mx-4 px-6 mb-8 space-y-3 transition-all duration-300">
         <div className="flex gap-3 items-center">
           {/* Search Input with click-outside detection */}
@@ -888,6 +906,8 @@ export default function CatalogShopTab({
           </div>
         </div>
       </div>
+
+      )}
 
       <div className="flex gap-6 items-start">
         {/* Desktop Filters Sidebar - Collapses horizontally to the side */}

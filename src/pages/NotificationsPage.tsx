@@ -10,6 +10,8 @@ import {
   markNotificationRead,
 } from '@/features/notificationsSlice';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
+import { NotificationSwipeRow } from '@/components/notifications/NotificationSwipeRow';
+import { toast } from 'sonner';
 import { normalizeNotification } from '@/utils/notificationAdapter';
 import type { NormalizedNotification } from '@/utils/notificationAdapter';
 import {
@@ -129,8 +131,13 @@ const NotificationsPage: React.FC = () => {
   );
 
   const handleDelete = useCallback(
-    (id: string) => {
-      void dispatch(deleteNotification(id));
+    async (id: string) => {
+      try {
+        await dispatch(deleteNotification(id)).unwrap();
+        void dispatch(fetchUnreadCount());
+      } catch {
+        toast.error('Could not delete this notification. Please try again.');
+      }
     },
     [dispatch],
   );
@@ -138,7 +145,7 @@ const NotificationsPage: React.FC = () => {
   const showBlockingLoader = loadingList && normalizedItems.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-2 pb-24 pt-4 sm:px-4 sm:pt-6">
+    <div className="mx-auto w-full max-w-2xl px-2 pb-24 pt-1 sm:px-4 sm:pt-3">
       {/*
         The back control and the unread badge used to live INSIDE the h1, in a
         row that was `justify-between` with the actions. The heading could not
@@ -147,7 +154,7 @@ const NotificationsPage: React.FC = () => {
         is now the only thing that flexes, and the actions drop to their own
         right-aligned line until there is room for them beside it.
       */}
-      <header className="mb-3 flex items-center justify-between gap-2 px-1 sm:px-0">
+      <header className="mb-1 flex items-center justify-between gap-2 px-1 sm:px-0">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -157,7 +164,7 @@ const NotificationsPage: React.FC = () => {
           >
             <span aria-hidden="true">👈</span>
           </button>
-          <h1 className="min-w-0 break-words text-base font-bold text-theme sm:text-2xl">
+          <h1 className="sr-only">
             Notifications
           </h1>
         </div>
@@ -227,16 +234,17 @@ const NotificationsPage: React.FC = () => {
                 <h2 className="notification-section-heading">{section.label}</h2>
                 <ul>
                   {visible.map((notification) => (
-                    <NotificationItem
-                      key={notification.id}
-                      notification={notification}
-                      onAvatarClick={handleActorClick}
-                      onUsernameClick={handleActorClick}
-                      onBodyClick={handleBodyClick}
-                      onMarkRead={handleMarkRead}
-                      onDelete={handleDelete}
-                      onOpenEntity={handleOpenEntity}
-                    />
+                    <NotificationSwipeRow key={notification.id} onDelete={() => handleDelete(notification.id)}>
+                      <NotificationItem
+                        fullPage
+                        notification={notification}
+                        onAvatarClick={handleActorClick}
+                        onUsernameClick={handleActorClick}
+                        onBodyClick={handleBodyClick}
+                        onMarkRead={handleMarkRead}
+                        onOpenEntity={handleOpenEntity}
+                      />
+                    </NotificationSwipeRow>
                   ))}
                 </ul>
               </section>

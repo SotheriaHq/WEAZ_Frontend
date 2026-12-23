@@ -1,5 +1,6 @@
 import { RUNWAY_CATEGORIES } from '@/constants/runwayCategories';
 import RunwayQueueNotices from '@/components/custom-orders/RunwayQueueNotices';
+import DesktopRunwayFeed, { requiresRunwayDesignRestore, runwayIdentity } from '@/components/runway/DesktopRunwayFeed';
 import RunwayExposure from '@/components/runway/RunwayExposure';
 import { useMarketSignals } from '@/hooks/useMarketSignals';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
@@ -33,7 +34,7 @@ import { useScrollRestore } from '@/components/ScrollRestoreProvider';
 import { useMarketSurfacePrefetch } from '@/hooks/useMarketSurfacePrefetch';
 import useRunwayFeed from '@/hooks/useRunwayFeed';
 import useRunwayPinnedFeed from '@/hooks/useRunwayPinnedFeed';
-import { getRunwayDesignReturnTo } from '@/lib/runwayDesignFocus';
+import { buildRunwayDesignFocusHref, getRunwayDesignReturnTo } from '@/lib/runwayDesignFocus';
 import { queryKeys } from '@/query/queryKeys';
 import {
   RUNWAY_CHIPS_HEIGHT_PX,
@@ -268,6 +269,10 @@ const Runway: React.FC<RunwayProps> = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const desktopGallery = searchParams.get('runwayView') === 'gallery';
+  const desktopDesign = searchParams.get('runwayDesign');
+  const toggleDesktopGallery = () => setSearchParams(prev => {const next = new URLSearchParams(prev); if (desktopGallery) next.delete('runwayView'); else next.set('runwayView', 'gallery'); return next;}, {state: location.state});
+  const rememberDesktopDesign = useCallback((id: string) => {if (desktopDesign === id) return; setSearchParams(prev => {const next = new URLSearchParams(prev); next.set('runwayDesign', id); return next;}, {replace: true,state:location.state});}, [desktopDesign, setSearchParams, location.state]);
   const dispatch = useDispatch();
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>(() => isAuth ? 'discover' : 'explore');
@@ -278,6 +283,7 @@ const Runway: React.FC<RunwayProps> = () => {
   }, [selectedCategory]);
 
   const handleSelectCategory = (catKey: string) => {
+    if (desktopDesign) setSearchParams(prev => {const next = new URLSearchParams(prev); next.delete('runwayDesign'); return next;}, {replace:true,state:location.state});
     setActiveCategory(catKey);
     startTransition(() => {
       setSelectedCategory(catKey);
@@ -579,8 +585,13 @@ const Runway: React.FC<RunwayProps> = () => {
     return merged;
   }, [filteredItems, reelsExtraItems]);
 
+  const desktopRestoreNeeded = !isMobileReels && !desktopGallery && !isPinnedMode && requiresRunwayDesignRestore(desktopDesign, runwayReelsItems, !feedQuery.isPlaceholderData && !isLoading);
+  const desktopRestore = useRunwayPinnedFeed({query:'',anchorDesignId:desktopDesign ?? undefined,limit:1},{enabled:desktopRestoreNeeded});
+  const restoredDesign = desktopRestoreNeeded ? desktopRestore.data?.items?.find(item => runwayIdentity(item) === desktopDesign) : undefined;
+  const desktopStageItems = restoredDesign ? [restoredDesign,...runwayReelsItems] : runwayReelsItems;
+
   const handleReelsLoadMore = useCallback(async () => {
-    if (!isMobileReels || !reelsHasMore || !reelsNextCursor || reelsFetchInFlightRef.current) {
+    if ((!isMobileReels && (desktopGallery || feedQuery.isPlaceholderData)) || !reelsHasMore || !reelsNextCursor || reelsFetchInFlightRef.current) {
       return;
     }
     reelsFetchInFlightRef.current = true;
@@ -616,6 +627,8 @@ const Runway: React.FC<RunwayProps> = () => {
     activeFeedTag,
     selectedCategory,
     isMobileReels,
+    desktopGallery,
+    feedQuery.isPlaceholderData,
     reelsExtraItems.length,
     reelsHasMore,
     reelsNextCursor,
@@ -848,9 +861,25 @@ const Runway: React.FC<RunwayProps> = () => {
       );
     }
 
+    if (!desktopGallery && presentationItems.length > 0) return (
+      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-screen-2xl flex-col gap-2 overflow-hidden px-3 pb-3">
+        <RunwayQueueNotices />
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+          <h2 className="truncate text-sm font-semibold">{isDesignFocus ? focusTitle : <>Pinned to “{pinnedQuery}”</>}</h2>
+          <div className="flex items-center gap-3 text-sm"><button type="button" onClick={exitPinnedToDefaultFeed}>{isDesignFocus ? '↩️ Back' : 'Exit pin'}</button>{!isDesignFocus && <button type="button" onClick={broadenPinnedSearch}>Broaden search</button>}<button type="button" onClick={toggleDesktopGallery}>Gallery view</button></div>
+        </div>
+        <div className="min-h-0 flex-1">
+          <DesktopRunwayFeed key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}
+            discoveryItems={isDesignFocus ? runwayReelsItems : undefined} discoveryHasMore={isDesignFocus ? !feedQuery.isPlaceholderData && reelsHasMore : undefined} discoveryLoadingMore={isDesignFocus ? reelsFetchingMore : undefined} onLoadMoreDiscovery={isDesignFocus ? () => void handleReelsLoadMore() : undefined}
+            onPickExternal={isDesignFocus ? entry => navigate(buildRunwayDesignFocusHref(runwayIdentity(entry), new URLSearchParams({openMedia:entry.id}).toString()), {state:{returnTo:location.pathname+location.search}}) : undefined} />
+        </div>
+        <DesignViewModal open={Boolean(viewItem)} item={viewItem} onClose={closeViewModal} onCommentCountChange={count => {if (viewItem) handleCommentCountChange(viewItem.id, count);}} />
+      </div>
+    );
     return (
       <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 px-4">
       <RunwayQueueNotices />
+        {presentationItems.length > 0 && <button type="button" onClick={toggleDesktopGallery} className="self-end text-sm">Stage view</button>}
         <div className="wiez-lg-surface wiez-lg-regular sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-theme-secondary">
@@ -1051,8 +1080,23 @@ const Runway: React.FC<RunwayProps> = () => {
     );
   }
 
+  if (desktopRestoreNeeded && desktopRestore.isLoading) return <div className="flex h-[calc(100dvh-4rem)] items-center justify-center text-sm text-theme-secondary">Loading your design…</div>;
+  if (!desktopGallery && !error && desktopStageItems.length > 0) return (
+    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-screen-2xl flex-col gap-2 overflow-hidden px-3 pb-3">
+      <div className="flex shrink-0 items-center gap-3">
+        <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar px-2 py-1">{categoryChips}</div>
+        <button type="button" className="shrink-0 rounded-full border border-[color:var(--border-default)] px-3 py-1.5 text-xs font-semibold" onClick={toggleDesktopGallery}>Gallery view</button>
+      </div>
+      <div className="min-h-0 flex-1">
+        <DesktopRunwayFeed key={selectedCategory + ':' + (activeFeedTag ?? '')} items={desktopStageItems} initialDesignId={desktopDesign} onActiveDesignChange={feedQuery.isPlaceholderData ? undefined : rememberDesktopDesign} hasMore={!feedQuery.isPlaceholderData && reelsHasMore} loadingMore={reelsFetchingMore} onLoadMore={() => void handleReelsLoadMore()} onCommentCountChange={handleCommentCountChange}/>
+      </div>
+        <DesignViewModal open={Boolean(viewItem)} item={viewItem} onClose={closeViewModal} onCommentCountChange={count => {if (viewItem) handleCommentCountChange(viewItem.id, count);}} />
+    </div>
+  );
+
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 px-4">
+      <button type="button" onClick={toggleDesktopGallery} className="self-end text-sm">{desktopGallery ? 'Stage view' : 'Gallery view'}</button>
       <div className="sticky top-16 z-20 mb-1 overflow-x-auto no-scrollbar px-2 py-1">
         {categoryChips}
       </div>

@@ -64,6 +64,7 @@ import {
 interface NavbarProps {
   minimal?: boolean;
   immersive?: boolean;
+  secondaryPageTitle?: string;
   profileMenuContext?: 'default' | 'studio';
 }
 
@@ -73,7 +74,7 @@ const THEME_MENU_OPTIONS = [
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, profileMenuContext = 'default' }) => {
+export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, profileMenuContext = 'default' }) => {
   const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
@@ -101,6 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const navigate = useNavigate();
   const location = useLocation();
   const isSearchRoute = location.pathname === '/search';
+  const isNotificationsPage = location.pathname === '/notifications';
   const isMarketHome = location.pathname === '/market';
   const committedSearch = useCommittedSearch();
   const isMobileViewport = useSelector(selectIsMobile);
@@ -456,7 +458,9 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {isMarketHome ? (
+          {secondaryPageTitle ? (
+            <span className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
+          ) : isMarketHome ? (
             <h1 className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">Market</h1>
           ) : !isSidebarOpen && (
             <div
@@ -475,7 +479,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           )}
         </div>
 
-        {!minimal ? (
+        {!minimal && !isNotificationsPage ? (
           <div className={`hidden flex-1 justify-center px-6 ${isStudioProfileMenu ? 'xl:flex' : 'sm:flex'}`}>
             <div className="flex w-full items-center gap-2">
               <SearchBarWithSuggestions
@@ -493,7 +497,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           {/* Not on the search screen itself: a control whose only job is to
               take you where you already are is a dead tap target, and it sat
               directly above the page's own search field. */}
-          {!minimal && !isSearchRoute && !isStudioProfileMenu ? (
+          {!minimal && !isSearchRoute && !isStudioProfileMenu && !isNotificationsPage ? (
             <button
               type="button"
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)] sm:hidden"
@@ -543,7 +547,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {user ? (
+          {user && !secondaryPageTitle ? (
             <div className="relative">
               {/*
                 The bell is visible at EVERY width, unlike the wishlist and bag

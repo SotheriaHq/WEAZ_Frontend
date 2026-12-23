@@ -1,0 +1,143 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const origin = 'http://127.0.0.1:4179';
+const covers = ['#59352f','#426766','#78395d'];
+const titles = ['Adire Coat','Buba Set','Kaftan'];
+const tags = ['adire','lace','linen'];
+const image = (index:number) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="800"><rect width="560" height="800" fill="${covers[index]}"/><path d="M90 190 L220 120 L280 205 L340 120 L470 190 L410 570 L150 570 Z" fill="#efe4d6"/><text x="280" y="720" text-anchor="middle" font-size="32" fill="#ffffff">${titles[index]}</text></svg>`
+);
+const raw = titles.map((title,index) => ({
+  id:'media-'+(index+1), collectionId:'col-'+(index+1), designId:'col-'+(index+1), legacyCollectionId:'col-'+(index+1),
+  entityType:'DESIGN', coverMediaId:'media-'+(index+1), mediaType:'POST_IMAGE',
+  mediaUrl:image(index), width:560,height:800,createdAt:`2026-11-0${index+1}T12:00:00Z`,
+  collection:{id:'col-'+(index+1),title,description:index===1?'A longer detailed description of the handwoven textile and tailoring, shown without shifting the stage.':'Editorial fixture.',tags:[tags[index]],minPrice:75000+index*10000,owner:{id:'brand-1',brandName:'Fixture Atelier',username:'fixtureatelier'}},
+  commentsCount:index,threadsCount:0,
+}));
+
+async function installMocks(page:Page) {
+  await page.addInitScript(() => {
+    const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
+    localStorage.setItem('aru.consent.v1',consent);
+    localStorage.setItem('wiez.consent',consent);
+    localStorage.setItem('theme','light');
+    localStorage.setItem('wiez.theme','light');
+  });
+  await page.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    if (url.protocol === 'data:' || (url.origin === origin && ['document','script','stylesheet','font','image','media'].includes(req.resourceType()))) return route.continue();
+    const headers = {'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers'] ?? 'authorization,content-type'};
+    const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
+    if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
+    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')) return route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    if(path.endsWith('/feed/categories')) return ok({categories:[{key:'explore',label:'Explore'},{key:'discover',label:'Discover'},{key:'adire',label:'Adire'}],defaults:{guest:'explore',authenticatedReturningUser:'discover'}});
+    if(path.endsWith('/collections/market')){
+      const anchor=url.searchParams.get('anchorDesignId');
+      const pinned=url.searchParams.get('feedMode')==='searchPinned';
+      const tag=url.searchParams.get('tag');
+      const items=pinned&&anchor ? raw.filter(item=>item.collectionId===anchor) : tag==='adire' ? raw.slice(0,1) : raw;
+      return ok({items,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
+    }
+    const detail=path.match(/\/(?:designs|collections)\/(col-\d+)$/);
+    if(detail){
+      const index=raw.findIndex(item=>item.collectionId===detail[1]);
+      if(index>=0)return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:image(index)}}]});
+    }
+    if(path.includes('/comments'))return ok({items:[],data:[],hasMore:false,hasNextPage:false,nextCursor:null,total:0});
+    if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
+    return ok({});
+  });
+}
+
+async function dismissFixtureConsent(page:Page) {
+  const reject=page.getByRole('button',{name:'Reject optional'});
+  if(await reject.isVisible()) await reject.click();
+  await expect(reject).not.toBeVisible();
+}
+
+for (const viewport of [{width:1024,height:720},{width:1280,height:800},{width:1536,height:900}]) {
+  test(`fixed desktop stage is stable at ${viewport.width}×${viewport.height}`,async({page},info)=>{
+    await page.setViewportSize(viewport);
+    await installMocks(page);
+    await page.goto('/runway');
+    const meta=page.getByRole('complementary',{name:'Design information'});
+    const rail=page.getByRole('complementary',{name:'Discover more designs'});
+    const stage=page.getByRole('region',{name:'Scroll through designs'});
+    await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+    await dismissFixtureConsent(page);
+    await expect(stage).toBeVisible();
+    const before=await meta.boundingBox();
+    const stageBefore=await stage.boundingBox();
+    expect(before).not.toBeNull();
+    expect(stageBefore).not.toBeNull();
+    expect(before!.x - (stageBefore!.x + stageBefore!.width)).toBeLessThanOrEqual(18);
+    const post=await meta.getByRole('button',{name:'Post comment'}).boundingBox();
+    expect(post).not.toBeNull();
+    expect(post!.x + post!.width).toBeLessThanOrEqual(before!.x + before!.width - 2);
+    const reportSize=await meta.getByRole('button',{name:'Report'}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+    expect(reportSize).toBeLessThanOrEqual(11);
+    const emoji=meta.getByRole('button',{name:'Insert emoji'});
+    await emoji.click();
+    const picker=meta.locator('.EmojiPickerReact');
+    await expect(picker).toBeVisible();
+    const pickerBounds=await picker.boundingBox();
+    expect(pickerBounds).not.toBeNull();
+    expect(pickerBounds!.x).toBeGreaterThanOrEqual(before!.x);
+    expect(pickerBounds!.x+pickerBounds!.width).toBeLessThanOrEqual(before!.x+before!.width);
+    await emoji.click();
+    await expect(picker).toHaveCount(0);
+    const docHeight=await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight);
+    expect(docHeight).toBeLessThanOrEqual(3);
+    expect((await stage.evaluate(el=>el.scrollHeight-el.clientHeight))).toBeGreaterThan(200);
+    await stage.focus();
+    await stage.press('ArrowDown');
+    await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+    const after=await meta.boundingBox();
+    const stageAfter=await stage.boundingBox();
+    for(const key of ['x','y','width','height'] as const){
+      expect(Math.abs(after![key]-before![key])).toBeLessThanOrEqual(2);
+      expect(Math.abs(stageAfter![key]-stageBefore![key])).toBeLessThanOrEqual(2);
+    }
+    await rail.getByRole('searchbox').fill('Kaftan');
+    await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(0);
+    await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+    await rail.getByRole('button',{name:'Kaftan'}).click();
+    await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
+    await rail.getByRole('searchbox').clear();
+    await rail.getByRole('combobox',{name:'Filter designs by tag'}).selectOption('adire');
+    await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(1);
+    await expect(rail.getByRole('button',{name:'Buba Set'})).toHaveCount(0);
+    await rail.getByRole('combobox',{name:'Filter designs by tag'}).selectOption('');
+    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('random');
+    await expect(rail.getByRole('button',{name:'Shuffle'})).toBeVisible();
+    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('recommended');
+    await page.screenshot({path:info.outputPath(`stage-${viewport.width}.png`),animations:'disabled'});
+    await meta.getByRole('button',{name:/collapse/i}).click();
+    await expect(meta.getByRole('button',{name:/expand/i})).toBeVisible();
+    await meta.getByRole('button',{name:/expand/i}).click();
+    await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
+    await page.getByRole('button',{name:'Gallery view'}).click();
+    await expect(meta).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Stage view'})).toBeVisible();
+    await page.screenshot({path:info.outputPath(`gallery-${viewport.width}.png`),animations:'disabled'});
+    await page.goBack();
+    await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
+  });
+}
+test('exact public focus opens a recommendation and Back restores the original design',async({page},info)=>{
+  await page.setViewportSize({width:1280,height:800});
+  await installMocks(page);
+  await page.goto('/runway?feedMode=designFocus&anchorDesignId=col-1&anchorMediaId=media-1');
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const rail=page.getByRole('complementary',{name:'Discover more designs'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  await dismissFixtureConsent(page);
+  await rail.getByRole('button',{name:'Buba Set'}).click();
+  await expect(page).toHaveURL(/anchorDesignId=col-2/);
+  await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await page.screenshot({path:info.outputPath('focused-recommendation.png'),animations:'disabled'});
+  await page.goBack();
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+});
