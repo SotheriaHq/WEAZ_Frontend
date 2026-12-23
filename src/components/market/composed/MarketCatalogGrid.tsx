@@ -103,7 +103,7 @@ export function MarketCatalogGrid({
 
       <div ref={sentinelRef} aria-hidden="true" className="h-px" />
 
-      <div className="flex flex-col items-center gap-3 pb-10 text-center" role="status" aria-live="polite">
+      {nextPageErrorKind || hasNextPage || exhausted ? <div className="flex flex-col items-center gap-3 pb-10 text-center" role="status" aria-live="polite">
         {nextPageErrorKind ? (
           <>
             <p className="text-sm font-semibold text-[color:var(--wiez-text-secondary)]">
@@ -124,7 +124,7 @@ export function MarketCatalogGrid({
         ) : (
           exhausted
         )}
-      </div>
+      </div> : null}
     </div>
   );
 }
