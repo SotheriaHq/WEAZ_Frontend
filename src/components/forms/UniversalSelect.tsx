@@ -32,6 +32,7 @@ interface UniversalSelectProps {
   optionCompact?: boolean;
   optionAllowWrap?: boolean;
   selectedAllowWrap?: boolean;
+  showSelectionMark?: boolean;
   menuLayer?: 'dropdown' | 'modal';
   size?: 'sm' | 'md' | 'lg';
   compact?: boolean;
@@ -69,6 +70,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
   optionCompact = false,
   optionAllowWrap = true,
   selectedAllowWrap = true,
+  showSelectionMark = false,
   menuLayer = 'dropdown',
   size = 'md',
   compact = false,
@@ -462,8 +464,8 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
           aria-expanded={isOpen}
           className={`
             relative cursor-pointer text-left transition-all duration-200
-            flex items-center ${fitContent ? 'w-auto gap-2' : 'w-full justify-between gap-3'}
-            ${isSmall ? 'rounded-xl px-3 py-2 text-xs font-semibold' : 'rounded-xl px-4 py-2.5 text-sm'}
+            flex items-center ${fitContent ? 'w-auto gap-2' : showSelectionMark ? 'min-h-11 w-full justify-between gap-1 px-2' : 'w-full justify-between gap-3'}
+            ${isSmall ? 'rounded-xl px-3 py-2 text-xs font-semibold' : showSelectionMark ? 'rounded-xl py-2 text-sm' : 'rounded-xl px-4 py-2.5 text-sm'}
             ${disabled ? 'cursor-not-allowed opacity-60 bg-[color:var(--surface-muted)]' : 'wiez-field-input'}
             ${isOpen ? 'wiez-field-input-active' : ''}
             ${
@@ -474,10 +476,11 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
           `}
         >
           <span
-            className={`flex min-w-0 ${fitContent ? '' : 'flex-1'} ${selectedAllowWrap ? 'items-start pr-4' : 'items-center'} ${!selectedOption ? 'text-[color:var(--text-secondary)]' : 'text-[color:var(--text-primary)]'}`}
+            className={`flex min-w-0 ${fitContent ? '' : 'flex-1'} ${selectedAllowWrap ? showSelectionMark ? 'items-start' : 'items-start pr-4' : 'items-center'} ${!selectedOption ? 'text-[color:var(--text-secondary)]' : 'text-[color:var(--text-primary)]'}`}
           >
             {selectedOption ? (
-              <span className={`flex min-w-0 ${fitContent ? '' : 'flex-1'} gap-2 items-center`}>
+              <span className={`flex min-w-0 ${fitContent ? '' : 'flex-1'} gap-1.5 items-center ${showSelectionMark ? 'font-semibold' : ''}`}>
+                {showSelectionMark && <span aria-hidden="true" className="shrink-0 text-[color:var(--menu-selected-text)]">✓</span>}
                 {selectedOption.icon && (
                   <span className="flex-shrink-0 text-[color:var(--text-secondary)]">
                     {selectedOption.icon}
@@ -505,7 +508,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
               </span>
             )}
           </span>
-          <span className="pointer-events-none flex items-center justify-center shrink-0 w-6 h-6 rounded-lg bg-purple-500/10 dark:bg-white/10 text-purple-600 dark:text-purple-300 ml-2">
+          <span aria-hidden="true" className={`pointer-events-none flex items-center justify-center shrink-0 w-6 h-6 rounded-lg bg-purple-500/10 dark:bg-white/10 text-purple-600 dark:text-purple-300 ${showSelectionMark ? '' : 'ml-2'}`}>
             <svg
               className={`w-3.5 h-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
               fill="none"

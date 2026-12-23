@@ -36,19 +36,21 @@ interface TargetRect {
 interface TooltipPos {
   top: number;
   left: number;
+  width: number;
   arrowLeft: number;
   placement: 'top' | 'bottom';
 }
 
 const SPOTLIGHT_PAD = 10;
 const TOOLTIP_WIDTH = 340;
-const TOOLTIP_EST_HEIGHT = 210;
+const TOOLTIP_EST_HEIGHT = 264;
 const TOOLTIP_GAP = 14;
 
 
 function computeTooltipPos(rect: TargetRect): TooltipPos {
   const vpW = window.innerWidth;
   const vpH = window.innerHeight;
+  const width = Math.min(TOOLTIP_WIDTH, vpW - 24);
 
   const spotBottom = rect.top + rect.height + SPOTLIGHT_PAD;
   const spotTop = rect.top - SPOTLIGHT_PAD;
@@ -66,13 +68,13 @@ function computeTooltipPos(rect: TargetRect): TooltipPos {
   top = Math.max(12, Math.min(top, vpH - TOOLTIP_EST_HEIGHT - 12));
 
   const targetCenterX = rect.left + rect.width / 2;
-  let left = targetCenterX - TOOLTIP_WIDTH / 2;
-  left = Math.max(12, Math.min(left, vpW - TOOLTIP_WIDTH - 12));
+  let left = targetCenterX - width / 2;
+  left = Math.max(12, Math.min(left, vpW - width - 12));
 
   let arrowLeft = targetCenterX - left - 8; // 8 = half of the 16px rotated square
-  arrowLeft = Math.max(16, Math.min(arrowLeft, TOOLTIP_WIDTH - 32));
+  arrowLeft = Math.max(16, Math.min(arrowLeft, width - 32));
 
-  return { top, left, arrowLeft, placement };
+  return { top, left, width, arrowLeft, placement };
 }
 
 
@@ -191,6 +193,15 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
     return computeTooltipPos(targetRect);
   }, [targetRect, isLocating]);
 
+  useEffect(() => {
+    if (!isActive) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isActive, onClose]);
+
   if (!isActive) return null;
 
   return (
@@ -272,55 +283,59 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
 
             {/* ── Tooltip card ─────────────────────────────────────────── */}
             <AnimatePresence mode="wait">
-              {tooltipPos && currentStep && (
+              {!isLocating && currentStep && (
                 <motion.div
                   key={`tour-tooltip-${stepIndex}`}
+                  role="dialog"
+                  aria-label={`Guide: ${currentStep.title}`}
                   initial={{
                     opacity: 0,
                     scale: 0.92,
-                    y: tooltipPos.placement === 'bottom' ? -8 : 8,
+                    y: tooltipPos?.placement === 'bottom' ? -8 : 8,
                   }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{
                     opacity: 0,
                     scale: 0.92,
-                    y: tooltipPos.placement === 'bottom' ? -8 : 8,
+                    y: tooltipPos?.placement === 'bottom' ? -8 : 8,
                   }}
                   transition={{ duration: 0.22, ease: 'easeOut' }}
                   style={{
                     position: 'fixed',
-                    top: tooltipPos.top,
-                    left: tooltipPos.left,
-                    width: TOOLTIP_WIDTH,
+                    top: tooltipPos?.top,
+                    bottom: tooltipPos ? undefined : 12,
+                    left: tooltipPos?.left ?? 12,
+                    width: tooltipPos?.width ?? 'min(340px, calc(100vw - 24px))',
+                    maxHeight: tooltipPos ? `calc(100dvh - ${tooltipPos.top + 12}px)` : 'calc(100dvh - 24px)',
                     zIndex: 10000,
                     pointerEvents: 'auto',
                   }}
                   className="rounded-2xl bg-white dark:bg-slate-900 shadow-[0_12px_50px_rgba(0,0,0,0.45)] border border-slate-200 dark:border-white/10"
                 >
                   {/* Arrow pointer (rotated square) */}
-                  <div
+                  {tooltipPos && <div
+                    aria-hidden="true"
                     className={clsx(
                       'absolute w-4 h-4 rotate-45 bg-white dark:bg-slate-900',
-                      tooltipPos.placement === 'bottom'
+                      tooltipPos?.placement === 'bottom'
                         ? 'border-t border-l border-slate-200 dark:border-white/10 -top-2'
                         : 'border-b border-r border-slate-200 dark:border-white/10 -bottom-2',
                     )}
                     style={{ left: tooltipPos.arrowLeft }}
-                  />
+                  />}
 
-                  <div className="p-5">
+                  <div className="relative max-h-[inherit] overflow-y-auto overscroll-contain p-3 sm:p-5">
                     {/* Header row: step counter + close */}
-                    <div className="flex items-center justify-between mb-3">
+                    <div className="mb-1 flex items-center justify-between gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-sky-600 dark:text-sky-400">
                         Step {stepIndex + 1} of {steps.length}
                       </span>
                       <button
                         type="button"
                         onClick={onClose}
-                        aria-label="Close tour"
-                        className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors text-sm leading-none p-1 rounded"
+                        className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-slate-100 dark:hover:bg-slate-800"
                       >
-                        ✕
+                        Skip tour
                       </button>
                     </div>
 
@@ -342,7 +357,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
                     </div>
 
                     {/* Footer: dots + navigation */}
-                    <div className="mt-4 flex items-center justify-between">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
                       {/* Progress dots */}
                       <div className="flex items-center gap-1.5">
                         {steps.map((_, i) => (
@@ -366,7 +381,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
                           <button
                             type="button"
                             onClick={handlePrev}
-                            className="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            className="min-h-11 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                           >
                             ← Back
                           </button>
@@ -374,7 +389,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
                         <button
                           type="button"
                           onClick={handleNext}
-                          className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 active:bg-sky-800 transition-colors shadow-sm"
+                          className="min-h-11 px-3 text-xs font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 active:bg-sky-800 transition-colors shadow-sm"
                         >
                           {isLastStep ? 'Done ✓' : 'Next →'}
                         </button>
@@ -385,21 +400,16 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
               )}
             </AnimatePresence>
 
-            {/* ── Skip button (top-right corner) ───────────────────────── */}
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                position: 'fixed',
-                top: 20,
-                right: 20,
-                zIndex: 10001,
-                pointerEvents: 'auto',
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full bg-white/15 backdrop-blur-sm border border-white/25 text-white hover:bg-white/25 transition-colors shadow-lg"
-            >
-              Skip tour ✕
-            </button>
+            {isLocating && (
+              <button
+                type="button"
+                onClick={onClose}
+                style={{ position: 'fixed', top: 12, right: 12, zIndex: 10001, pointerEvents: 'auto' }}
+                className="min-h-11 rounded-full bg-slate-950 px-4 text-sm font-semibold text-white shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                Skip tour
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
