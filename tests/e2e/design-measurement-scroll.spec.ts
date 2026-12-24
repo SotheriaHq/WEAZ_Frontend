@@ -20,6 +20,9 @@ async function installOwnerMocks(page:Page){
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
     localStorage.setItem('theme','light');
     localStorage.setItem('wiez.theme','light');
+    // Returning creator: the one-time tour is already dismissed. Otherwise its
+    // delayed 800ms auto-start intentionally scrolls the document independently.
+    localStorage.setItem('wiez_tour_design_create:'+profile.id,'1');
   },{profile:user,tokenValue:token});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
@@ -75,8 +78,7 @@ for(const width of [390,1440]){
     await installOwnerMocks(page);
     await page.goto('/designs/create');
     await dismissConsent(page);
-    const guide=page.getByRole('button',{name:'Skip tour'});
-    if(await guide.isVisible({timeout:3000})) await guide.click();
+    await expect(page.getByRole('dialog',{name:/^Guide:/})).toHaveCount(0);
     await page.getByRole('button',{name:/2\. Commercial & Sizing/}).click();
     const group=page.getByRole('group',{name:'Measurement points',exact:true});
     const region=group.getByRole('region',{name:'Available measurement points'});
