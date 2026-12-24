@@ -1,0 +1,23 @@
+name: Store General Settings status regression
+on:
+  pull_request:
+    paths:
+      - 'src/components/settings/tabs/StoreGeneralSettings.tsx'
+      - 'src/components/settings/tabs/StoreGeneralSettings.test.tsx'
+      - '.github/workflows/store-general-settings-status.yml'
+permissions:
+  contents: read
+jobs:
+  general-settings-status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Mounted Settings status and response-time truthfulness
+        run: npx vitest run src/components/settings/tabs/StoreGeneralSettings.test.tsx
