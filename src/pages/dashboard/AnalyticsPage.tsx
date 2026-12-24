@@ -37,18 +37,16 @@ const AnalyticsPage: React.FC = () => {
   const currency = data?.currency || 'NGN';
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm">Detailed insights into your store's performance.</p>
-        </div>
-        <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-900 p-1 rounded-lg">
+    <div className="min-w-0 space-y-3 sm:space-y-4 animate-in fade-in duration-500">
+      <div className="flex min-w-0 items-center justify-end">
+        <h1 className="sr-only">Analytics</h1>
+        <div role="group" aria-label="Analytics period" className="flex min-w-0 items-center gap-1 bg-surface-secondary p-1 rounded-lg">
           {(['7d', '30d', 'ytd'] as const).map((r) => (
             <button
               key={r}
               onClick={() => setRange(r)}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
+              aria-pressed={range === r}
+              className={`min-h-11 px-2.5 text-xs font-medium sm:text-sm rounded-md transition-all ${
                 range === r 
                   ? 'bg-white dark:bg-gray-800 shadow-sm text-black dark:text-white' 
                   : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-200'

@@ -21,6 +21,16 @@ export function validateTestFeeRefundPreview(value: TestFeeRefundPermitPreview |
     BigInt(value.grossMinor) === BigInt(value.netMinor) + BigInt(value.feeMinor) &&
     value.expectedRefundMinor === value.netMinor;
 }
+function guardDenialMessage(code: unknown): string {
+  switch (code) {
+    case 'SIT_TEST_REFUND_GUARD_ENVIRONMENT': return 'Global TEST guard: sandbox environment not admitted.';
+    case 'SIT_TEST_REFUND_GUARD_EXECUTION_SUSPENDED': return 'Global TEST guard: payment execution is suspended.';
+    case 'SIT_TEST_REFUND_GUARD_REFUND_DISABLED': return 'Global TEST guard: refund execution is not admitted.';
+    case 'SIT_TEST_REFUND_GUARD_SHOPPER_NOT_ADMITTED': return 'Global TEST guard: this shopper is not admitted.';
+    case 'SIT_TEST_REFUND_GUARD_MERCHANT_UNAVAILABLE': return 'Global TEST guard: sandbox merchant configuration is unavailable.';
+    default: return 'Global TEST guard: admission unavailable.';
+  }
+}
 function naira(minor: string) {
   const digits = minor.padStart(3,'0');
   return '₦' + digits.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,',') + '.' + digits.slice(-2);
@@ -57,8 +67,9 @@ export default function TestFeeRefundPermitPanel(binding: Binding) {
       setPreview(response);
     } catch (error) {
       if (controller.signal.aborted || scope!==getApiSessionScope()) return;
-      const status=(error as {response?:{status?:number}})?.response?.status;
-      setMessage(status===403 ? 'Global TEST guard: admission unavailable.' : status===409 ? 'This reference requires reconciliation. No permit can be issued.' : 'Could not verify TEST admission. Check again before proceeding.');
+      const response=(error as {response?:{status?:number;data?:{code?:unknown}}})?.response;
+      const status=response?.status;
+      setMessage(status===403 ? guardDenialMessage(response?.data?.code) : status===409 ? 'This reference requires reconciliation. No permit can be issued.' : 'Could not verify TEST admission. Check again before proceeding.');
     } finally {
       if (request.current===controller) { request.current=null; setBusy(false); }
     }

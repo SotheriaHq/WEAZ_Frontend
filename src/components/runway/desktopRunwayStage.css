@@ -3,13 +3,11 @@
   --discovery-width: clamp(118px, 12vw, 192px);
   display:grid;
   grid-template-columns: var(--details-width) minmax(0,1fr) var(--discovery-width);
-  grid-template-rows: auto minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
   gap:0 10px;
-  height:100%;min-height:0;min-width:0;overflow:hidden;color:var(--text-primary,inherit);
+  height:100%;min-height:0;min-width:0;overflow:hidden;color:var(--text-primary,inherit);background:var(--surface-primary);
 }
-.desktop-runway-guide {grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 10px;font-size:12px;}
-.desktop-runway-guide button {border-radius:8px;padding:5px 8px;font-size:12px;flex-shrink:0;}
-.desktop-runway-center,.desktop-runway-metadata,.desktop-runway-discovery {grid-row:2;}
+.desktop-runway-center,.desktop-runway-metadata,.desktop-runway-discovery {grid-row:1;}
 .desktop-runway-center {grid-column:2;}
 .desktop-runway-metadata {grid-column:1;}
 .desktop-runway-discovery {grid-column:3;}
@@ -20,10 +18,10 @@
 }
 .desktop-runway-stage-controls button:disabled,.desktop-runway-discovery button:disabled {opacity:.45;cursor:not-allowed;}
 .desktop-runway-stage-controls span {font-size:12px;min-width:55px;text-align:center;font-variant-numeric:tabular-nums;}
-.desktop-runway-viewport {width:100%;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;border-radius:0;background:transparent;}
+.desktop-runway-viewport {width:100%;flex:1;min-height:0;overflow:hidden;overscroll-behavior:contain;scrollbar-width:none;border-radius:0;background:transparent;touch-action:pinch-zoom;}
 .desktop-runway-viewport::-webkit-scrollbar {display:none;}
-.desktop-runway-slide {height:100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;}
-.desktop-runway-metadata,.desktop-runway-discovery {min-width:0;min-height:0;overflow:hidden;border:0;border-radius:0;display:flex;flex-direction:column;background:var(--surface-base);}
+.desktop-runway-slide {height:100%;width:100%;overflow:hidden;animation:desktop-runway-reveal 150ms ease-out both;}
+.desktop-runway-metadata,.desktop-runway-discovery {min-width:0;min-height:0;overflow:hidden;border:0;border-radius:0;display:flex;flex-direction:column;background:transparent;}
 .desktop-runway-information {display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden;}
 .desktop-runway-section-controls {gap:4px;padding:0 6px 6px;}
 .desktop-runway-section-controls button {padding:5px 6px;flex:1;min-width:0;font-size:11px;}
@@ -52,7 +50,9 @@
 
 .desktop-runway-filter {display:grid;gap:4px;}
 .desktop-runway-filter select {min-height:27px;}
-.desktop-runway-slide [data-runway-content] {touch-action:pan-y;}
+.desktop-runway-slide [data-runway-content] {touch-action:pinch-zoom;}
+@keyframes desktop-runway-reveal {from {opacity:.65;} to {opacity:1;}}
+@media(prefers-reduced-motion:reduce) {.desktop-runway-slide {animation:none;}}
 
 .desktop-runway-actions .desktop-runway-action-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;}
 .desktop-runway-actions .desktop-runway-action-grid > button, .desktop-runway-actions .desktop-runway-reaction button {height:36px;min-height:36px;min-width:0;font-size:11px;line-height:1.1;border:0;box-shadow:none;background:transparent;text-shadow:none;color:var(--text-primary);}

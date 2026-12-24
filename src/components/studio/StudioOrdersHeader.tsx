@@ -1,7 +1,9 @@
-import { useId, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { searchIconDef } from '@/components/icons/definitions/search';
+import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
+import { isStudioOrdersList, STUDIO_ORDERS_INFO_EVENT } from './studioPageChrome';
 
 type OrderKind = 'standard' | 'custom';
 type StudioOrdersHeaderProps = {
@@ -14,6 +16,15 @@ export default function StudioOrdersHeader({ kind, standardHref, customHref }: S
   const infoRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const embedded = useEmbeddedSurface() === 'mobile-app';
+  useEffect(() => {
+    if (!isStudioOrdersList(location.pathname, location.search)) return;
+    const open = () => { if (infoRef.current && !infoRef.current.open) infoRef.current.showModal(); };
+    window.addEventListener(STUDIO_ORDERS_INFO_EVENT, open);
+    return () => window.removeEventListener(STUDIO_ORDERS_INFO_EVENT, open);
+  }, [location.pathname, location.search]);
+
   const searchQuery = params.get('customQ') ?? '';
   const sort = params.get('customSort') ?? 'queue';
   const [searchExpanded, setSearchExpanded] = useState(Boolean(searchQuery));
@@ -29,20 +40,20 @@ export default function StudioOrdersHeader({ kind, standardHref, customHref }: S
     }, { replace: true });
   };
   return (
-    <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <div className="flex min-w-0 items-center gap-1">
-        <h1 className="text-lg font-bold text-theme sm:text-xl">Orders</h1>
-        <button type="button" onClick={() => infoRef.current?.showModal()} aria-label="About orders"
-          className="inline-grid size-10 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-primary">
+    <header data-studio-orders-info-ready className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <h1 className="sr-only">Orders</h1>
+      <div className="order-2 flex min-w-0 items-center gap-1 empty:hidden">
+        {embedded ? <button type="button" onClick={() => infoRef.current?.showModal()} aria-label="About orders"
+          className="inline-grid size-11 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-primary [html[data-native-orders-info=true]_&]:hidden">
           <span aria-hidden="true">ℹ️</span>
-        </button>
+        </button> : null}
         {kind === 'custom' ? <button type="button" ref={searchLauncher} onClick={() => setSearchExpanded(open => !open)}
           aria-label="Search and sort custom orders" aria-expanded={searchExpanded} aria-controls={searchExpanded ? searchPanelId : undefined}
           className={`grid size-11 shrink-0 place-items-center rounded-full text-primary focus-visible:ring-2 focus-visible:ring-primary ${searchQuery ? 'ring-1 ring-primary' : ''}`}>
           <AruIconGlyph def={searchIconDef} size={17} />
         </button> : null}
       </div>
-      <nav aria-label="Order types" className="relative isolate grid min-w-0 grid-cols-2 rounded-full border border-border/40 bg-black/5 p-0.5 text-xs dark:bg-white/10">
+      <nav aria-label="Order types" className="order-1 relative isolate grid min-w-0 grid-cols-2 rounded-full border border-border/40 bg-black/5 p-0.5 text-xs dark:bg-white/10">
         <span aria-hidden="true" className={`absolute inset-y-0.5 left-0.5 -z-10 w-[calc(50%-0.125rem)] rounded-full bg-surface-primary shadow-sm transition-transform duration-200 motion-reduce:transition-none ${kind === 'custom' ? 'translate-x-full' : ''}`} />
         {[{ key: 'standard', label: 'Standard', href: standardHref }, { key: 'custom', label: 'Custom', href: customHref }].map((item) => (
           <Link key={item.key} to={item.href} replace aria-current={kind === item.key ? 'page' : undefined}

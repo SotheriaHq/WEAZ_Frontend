@@ -95,8 +95,8 @@ const DashboardHome: React.FC = () => {
     <div className={`${isEmbeddedMobile ? 'space-y-4' : 'space-y-5 sm:space-y-8'} animate-in fade-in duration-500`}>
 
       <section>
-        <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-white sm:text-lg">Overview</h2>
+        <div className="mb-2 flex items-center justify-end gap-2 sm:mb-3">
+          <h1 className="sr-only">Dashboard overview</h1>
           <Dropdown open={periodOpen} onOpenChange={setPeriodOpen} placement="bottom-end">
             <DropdownTrigger ref={periodTrigger} aria-label={`Choose overview period, ${DASHBOARD_RANGES[range]}`} className="!h-10 !gap-1.5 !rounded-lg !px-2 text-xs">
               <span aria-hidden="true">📅</span><span>{DASHBOARD_RANGES[range]}</span>
