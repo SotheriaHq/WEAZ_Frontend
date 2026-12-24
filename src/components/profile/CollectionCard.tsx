@@ -338,7 +338,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   const canOpenCard = !isPublishing && !publishFailed && !isDeleted && hasPersistedCollectionId && Boolean(onClick);
   const publicTextBelow = !onEdit && !isDraft && !isDeleted && !clientStatus;
   const ownerTextBelow = textBelow || Boolean(onEdit || onRestore || onPermanentDelete);
-  const richTextBelow = publicTextBelow || (ownerTextBelow && !isDraft && !isDeleted && !clientStatus && !reviewStatusLabel);
+  const richTextBelow = publicTextBelow || (ownerTextBelow && !isDraft && !isDeleted && !clientStatus && backendStatus === "PUBLISHED");
   const layoutTextBelow = ownerTextBelow || richTextBelow;
   const canSharePublicCard = String(collection.visibility ?? "").toUpperCase() === "PUBLIC" && backendStatus === "PUBLISHED";
   const openPublicCard = (event: React.MouseEvent) => {
@@ -505,7 +505,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         {showActions && hasPersistedCollectionId && (onEdit || onDelete || onRestore || onPermanentDelete) && (
           <div className="absolute top-3 right-3 z-50" onClick={(e) => e.stopPropagation()}>
             <Dropdown>
-              <DropdownTrigger className="btn-tight-xs">
+              <DropdownTrigger className="btn-tight-xs" aria-label={`Manage ${displayTitle}`}>
                 <MoreVertical className="w-4 h-4" />
               </DropdownTrigger>
               <DropdownMenu className="w-[min(13rem,calc(100vw-1rem))]">
@@ -814,7 +814,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
       {ownerTextBelow && !richTextBelow && (
         <div data-owner-card-metadata className="min-w-0 space-y-1 p-2.5 text-theme">
           <h3 className="text-sm font-bold leading-tight [overflow-wrap:anywhere]">{displayTitle}</h3>
-          {isDeleted ? <p className="text-xs text-theme-secondary">Deleted</p> : isDraft ? <p className="text-xs text-theme-secondary">Draft</p> : reviewStatusLabel ? <p className="text-xs text-theme-secondary">{reviewStatusLabel}</p> : null}
+          {isDeleted ? <p className="text-xs text-theme-secondary">Deleted</p> : isDraft ? <p className="text-xs text-theme-secondary">Draft</p> : reviewStatusLabel || ['IN_REVIEW','CHANGES_REQUESTED','REJECTED','FAILED'].includes(backendStatus) ? <p className="text-xs text-theme-secondary">{reviewStatusLabel || getContentStatusLabel(backendStatus)}</p> : null}
           <div className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
             {(baseBand || saleBand) && (
               <div className="min-w-0">
