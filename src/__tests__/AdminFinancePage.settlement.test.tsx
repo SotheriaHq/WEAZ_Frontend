@@ -1,9 +1,10 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminFinancePage from '@/pages/admin/AdminFinancePage';
+import { adminFinanceApi } from '@/api/AdminApi';
 import * as http from '@/api/httpClient';
 const adminRole = vi.hoisted(()=>({superAdmin:false}));
 
@@ -230,4 +231,29 @@ describe('AdminFinancePage settlement additions', () => {
     expect(view.container.querySelector('pre')).toBeNull();
     expect(view.container.textContent).not.toMatch(/unsafe-card|unsafe-access|unsafe.example|unsafe-account|unsafe-token/);
   });
+  it('renders exact paired fee movements in the actual Finance transaction row and Activity modal, never a doubled payment total', async () => {
+    const common = {referenceType:'PaymentAttempt',referenceId:'synthetic-attempt',currency:'NGN',totalAmount:'2000.00',createdAt:'2026-12-24T15:30:02Z',entries:[]};
+    const items = [
+      {...common,id:'fee-collected',type:'PAYMENT_RECEIVED',description:'Buyer-funded processor fee collected for SIT-fixture-reference'},
+      {...common,id:'fee-retained',type:'PROVIDER_FEE',description:'Buyer-funded processor fee retained for SIT-fixture-reference'},
+    ];
+    vi.mocked(adminFinanceApi.listTransactions).mockResolvedValueOnce({data:{items}} as Awaited<ReturnType<typeof adminFinanceApi.listTransactions>>);
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/admin/finance']}><Routes><Route path="/admin/finance" element={<AdminFinancePage/>}/></Routes></MemoryRouter></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button',{name:/Transactions/}));
+    expect(await screen.findByRole('columnheader',{name:'Movement amounts'})).toBeVisible();
+    const row = screen.getByRole('row',{name:/Buyer-funded processor fee collected/});
+    const summary = within(row).getByLabelText('Ledger movement amounts');
+    expect(within(summary).getByText('Fee collected')).toBeVisible();
+    expect(within(summary).getByText('Processor fee retained')).toBeVisible();
+    expect(within(summary).getAllByText('₦2,000.00')).toHaveLength(2);
+    expect(within(summary).queryByText('₦4,000.00')).not.toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('button',{name:'Activity'}));
+    expect(await screen.findByText('Order activity')).toBeVisible();
+    expect(screen.getAllByLabelText('Ledger movement amounts')).toHaveLength(2);
+    expect(screen.queryByText('₦4,000.00')).not.toBeInTheDocument();
+    expect(screen.getByText('Buyer-funded processor fee retained for SIT-fixture-reference')).toBeVisible();
+    expect(adminFinanceApi.releaseEscrowHold).not.toHaveBeenCalled();
+  });
+
 });
