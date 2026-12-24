@@ -303,7 +303,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       await expect(fresh).toBeVisible({ timeout: 30_000 });
       await expect(title).toHaveCount(1);
       await expect(filter).toHaveCount(1);
-      await expect(audience.getByRole('checkbox')).toHaveCount(4);
+      await expect(audience.getByRole('button')).toHaveCount(4);
       const [t, a, f, r] = await Promise.all([title.boundingBox(), audience.boundingBox(), filter.boundingBox(), fresh.boundingBox()]);
       expect(t && a && f && r).toBeTruthy();
       expect(f!.x).toBeGreaterThanOrEqual(a!.x + a!.width - 2);
