@@ -16,7 +16,7 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page) {
+async function installMocks(page:Page, longDescription = false) {
   await page.addInitScript(() => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
@@ -45,7 +45,8 @@ async function installMocks(page:Page) {
       const pinned=url.searchParams.get('feedMode')==='searchPinned';
       const tag=url.searchParams.get('tag');
       const items=pinned&&anchor ? raw.filter(item=>item.collectionId===anchor) : tag==='adire' ? raw.slice(0,1) : raw;
-      return ok({items,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
+      const visible=longDescription ? items.map(item => item.designId === 'col-1' ? {...item,collection:{...item.collection,description:'A detailed construction note. '.repeat(70)+'The final full sentence.'}} : item) : items;
+      return ok({items:visible,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
     }
     const detail=path.match(/\/(?:designs|collections)\/(col-\d+)$/);
     if(detail){
@@ -76,7 +77,7 @@ async function dismissFixtureConsent(page:Page) {
   await expect(reject).not.toBeVisible();
 }
 
-for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1440,height:900}]) {
+for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1440,height:900},{width:1906,height:841}]) {
   test(`fixed desktop stage is stable at ${viewport.width}×${viewport.height}`,async({page},info)=>{
     await page.setViewportSize(viewport);
     await installMocks(page);
@@ -93,6 +94,15 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     const stageBefore=await stage.boundingBox();
     expect(before).not.toBeNull();
     expect(stageBefore).not.toBeNull();
+    if(viewport.width >= 1600){
+      expect(before!.width).toBeGreaterThanOrEqual(360);
+      const railBounds=await rail.boundingBox();
+      expect(railBounds!.width).toBeGreaterThanOrEqual(260);
+      expect(railBounds!.width).toBeLessThanOrEqual(321);
+      const columns=await rail.locator('.desktop-runway-rail-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+      expect(columns).toBe(2);
+    }
+
     expect(before!.x + before!.width).toBeLessThan((stageBefore?.x ?? 0) + 2);
     const post=await meta.getByRole('button',{name:'Post comment'}).boundingBox();
     expect(post).not.toBeNull();
@@ -112,13 +122,18 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     const docHeight=await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight);
     expect(docHeight).toBeLessThanOrEqual(3);
     expect((await stage.evaluate(el=>el.scrollHeight-el.clientHeight))).toBeGreaterThan(200);
+    const priorRail=await rail.locator('.desktop-runway-rail-card').allTextContents();
+    let nextRailRequests=0;
+    page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/collections/runway-discovery'))nextRailRequests++;});
     await stage.focus();
     await stage.press('ArrowDown');
     await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
-    const description=meta.getByText(/A longer detailed description/);
+    const description=meta.locator('p:visible').filter({hasText:/A longer detailed description/});
     await expect(description).toHaveCSS('overflow','visible');
     const discoveryImage=rail.locator('img').first();
     await expect(discoveryImage).toHaveCSS('object-fit','contain');
+    expect(await rail.locator('.desktop-runway-rail-card').allTextContents()).toEqual(priorRail);
+    expect(nextRailRequests).toBe(0);
     const after=await meta.boundingBox();
     const stageAfter=await stage.boundingBox();
     for(const key of ['x','y','width','height'] as const){
@@ -134,26 +149,17 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await rail.getByRole('searchbox').clear();
     await rail.getByRole('textbox',{name:'Filter discovery by tag'}).fill('adire');
     await rail.getByRole('button',{name:'Apply filters'}).click();
-    await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(1);
+    await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(0);
     await expect(rail.getByRole('button',{name:'Buba Set'})).toHaveCount(0);
     await rail.getByRole('textbox',{name:'Filter discovery by tag'}).clear();
     await rail.getByRole('button',{name:'Apply filters'}).click();
     await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('newest');
     await page.screenshot({path:info.outputPath(`stage-${viewport.width}.png`),animations:'disabled'});
-    await page.getByRole('button',{name:'Hide details'}).click();
-    await expect(meta).toHaveCount(0);
-    await expect(rail).toBeVisible();
-    await page.screenshot({path:info.outputPath(`details-collapsed-${viewport.width}.png`),animations:'disabled'});
-    await page.getByRole('button',{name:'Hide discovery'}).click();
-    await expect(rail).toHaveCount(0);
-    await expect(stage).toBeVisible();
-    await page.screenshot({path:info.outputPath(`both-collapsed-${viewport.width}.png`),animations:'disabled'});
-    await page.getByRole('button',{name:'Show details'}).click();
-    await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
-    expect((await meta.boundingBox())!.x).toBeLessThan((await stage.boundingBox())!.x);
-    expect((await meta.boundingBox())!.x).toBeCloseTo(before!.x,0);
-    await page.screenshot({path:info.outputPath(`discovery-collapsed-${viewport.width}.png`),animations:'disabled'});
-    await page.getByRole('button',{name:'Show discovery'}).click();
+    await expect(page.getByRole('button',{name:'Hide details'})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Hide discovery'})).toHaveCount(0);
+    await expect(meta.getByRole('button',{name:'Details',exact:true})).toHaveCount(0);
+    await expect(meta.locator('.desktop-runway-details')).toHaveCSS('overflow','visible');
+    await expect(page.locator('nav').getByRole('button',{name:'Gallery view'})).toBeVisible();
     await page.getByRole('button',{name:'Gallery view'}).click();
     await expect(meta).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Stage view'})).toBeVisible();
@@ -217,4 +223,23 @@ test('contains portrait, landscape and square, and keeps paging inside the comme
     await page.screenshot({path:info.outputPath(`media-shape-${i+1}.png`),animations:'disabled'});
     if(i<titles.length-1){await stage.focus();await stage.press('ArrowDown');}
   }
+});
+
+test('the rare long description opens in a layer without displacing comments or actions',async({page})=>{
+  await page.setViewportSize({width:1024,height:768});
+  await installMocks(page,true);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  await page.getByRole('button',{name:'Got it'}).click();
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await expect(meta.getByRole('button',{name:'Read full description'})).toBeVisible();
+  await expect(meta.getByRole('button',{name:'Store',exact:true})).toBeVisible();
+  await expect(meta.getByRole('button',{name:'Post comment'})).toBeVisible();
+  await meta.getByRole('button',{name:'Read full description'}).click();
+  const dialog=page.getByRole('dialog',{name:'Adire Coat'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/The final full sentence/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(meta.getByRole('button',{name:'Read full description'})).toBeFocused();
 });

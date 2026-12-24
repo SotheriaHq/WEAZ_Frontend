@@ -43,6 +43,21 @@ jobs:
           path: test-results/runway-desktop-stage
           if-no-files-found: ignore
 
+      - name: Market compact top controls at 390, 1069 and 1440px
+        env:
+          MARKET_EVIDENCE_DIR: test-results/market-compact-visuals
+        run: npx playwright test --config playwright.market-compact.config.ts
+
+      - name: Preserve Market layout screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-compact-visuals
+          path: |
+            test-results/market-compact
+            test-results/market-compact-visuals
+          if-no-files-found: ignore
+
       - name: Mobile owner catalogue browser fixture
         run: npx playwright test --config=playwright.owner-catalog.config.ts
 
@@ -129,6 +144,17 @@ jobs:
         with:
           name: store-policies-responsive-visuals
           path: test-results/mobile-store-policies
+          if-no-files-found: ignore
+
+      - name: Checkout and Bag compact summary built-app checks
+        run: npx playwright test --config playwright.checkout-summary.config.ts
+
+      - name: Preserve checkout summary screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkout-summary-responsive-visuals
+          path: test-results/checkout-summary
           if-no-files-found: ignore
 
       - name: Working hours built-app mobile and desktop checks

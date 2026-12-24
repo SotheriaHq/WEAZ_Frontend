@@ -23,8 +23,6 @@ import {
   CustomOrderBadge,
 } from '@/components/custom-orders/CustomOrderUi';
 import OrderChatDrawer from '@/components/messaging/OrderChatDrawer';
-import { AruIconGlyph } from '@/components/icons/AruIcon';
-import { searchIconDef } from '@/components/icons/definitions/search';
 import {
   formatCustomOrderCode,
   humanizeCustomOrderToken,
@@ -106,18 +104,15 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
   const [params, setParams] = useSearchParams();
   const statusFilter = params.get('customFilter') ?? '';
   const searchQuery = params.get('customQ') ?? '';
-  const [isSearchExpanded, setIsSearchExpanded] = useState(Boolean(searchQuery));
-  const searchLauncherRef = useRef<HTMLButtonElement>(null);
   const queueListRef = useRef<HTMLDivElement>(null);
   const page = parseStudioPage(params.get('customPage'));
   const sort = params.get('customSort') ?? 'queue';
   const updateParam = (key: string, value: string) => { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); if (key !== 'customPage') next.delete('customPage'); setParams(next, { replace: true }); };
   const setStatusFilter = (value: string) => updateParam('customFilter', value);
-  const setSearchQuery = (value: string) => updateParam('customQ', value);
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const criteria = JSON.stringify([page, statusFilter, sort, deferredSearchQuery]);
   useEffect(() => {
-    queueListRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+    if (queueListRef.current) queueListRef.current.scrollTop = 0;
   }, [criteria]);
 
   const customOrdersQuery = useCachedQuery<CustomOrdersData>({
@@ -252,11 +247,6 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
       <section className="rounded-2xl border-0 bg-white/90 p-3 shadow-sm dark:bg-[#0c0617] sm:rounded-[2rem] sm:p-6">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <h2 className="min-w-0 break-words text-base font-bold text-theme">Studio queue</h2>
-          <button type="button" ref={searchLauncherRef} onClick={() => setIsSearchExpanded((open) => !open)}
-            aria-label="Search and sort custom orders" aria-expanded={isSearchExpanded} aria-controls="studio-queue-search"
-            className={`grid size-11 shrink-0 place-items-center rounded-full border border-border/40 text-primary hover:bg-black/5 dark:hover:bg-white/10 ${searchQuery ? 'ring-1 ring-primary' : ''}`}>
-            <AruIconGlyph def={searchIconDef} size={17} />
-          </button>
         </div>
         <nav aria-label="Queue categories" className="mb-2 flex flex-wrap items-center gap-1">
           {[
@@ -273,21 +263,6 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             </button>
           ))}
         </nav>
-        {isSearchExpanded ? (
-          <div id="studio-queue-search" role="region" aria-label="Queue search and sort" className="mb-2 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border/40 p-2">
-            <input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
-              onKeyDown={(event) => { if (event.key === 'Escape') { setIsSearchExpanded(false); searchLauncherRef.current?.focus(); } }}
-              aria-label="Search orders" placeholder="Search orders"
-              className="min-h-10 min-w-0 flex-1 basis-36 rounded-lg border border-border/40 bg-surface-primary px-2 text-sm" />
-            {searchQuery ? <button type="button" onClick={() => setSearchQuery('')} className="min-h-10 rounded-lg px-2 text-xs font-semibold text-primary">Clear</button> : null}
-            <div className="flex flex-wrap items-center gap-1">
-              <button type="button" aria-pressed={sort === 'queue'} onClick={() => updateParam('customSort', 'queue')}
-                className={`min-h-10 rounded-lg px-2 text-xs font-semibold ${sort === 'queue' ? 'bg-primary text-white' : 'text-theme-secondary'}`}>Sequence</button>
-              <button type="button" aria-pressed={sort !== 'queue'} onClick={() => updateParam('customSort', 'newest')}
-                className={`min-h-10 rounded-lg px-2 text-xs font-semibold ${sort !== 'queue' ? 'bg-primary text-white' : 'text-theme-secondary'}`}>Newest</button>
-            </div>
-          </div>
-        ) : null}
         {customOrdersQuery.error ? <p className="mt-3 text-sm text-rose-700 dark:text-rose-200" role="alert">Unable to refresh this queue. <button className="queue-button" onClick={() => void customOrdersQuery.refetch()}>Retry</button></p> : null}
         <div ref={queueListRef} role="region" tabIndex={0} aria-label="Custom order list" className="max-h-[min(54dvh,25rem)] min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-primary">
           {loading && orders.length === 0 ? (

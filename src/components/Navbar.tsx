@@ -652,6 +652,13 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </FrostedButton>
           ) : null}
 
+          {location.pathname === '/runway' && !isMobileViewport ? <button type="button"
+            className="shrink-0 rounded-full border border-theme px-3 py-1.5 text-xs font-semibold"
+            onClick={() => {
+              const params = new URLSearchParams(location.search);
+              if (params.get('runwayView') === 'gallery') params.delete('runwayView'); else params.set('runwayView','gallery');
+              navigate({pathname: location.pathname, search: params.toString(), hash: location.hash}, {state: location.state});
+            }}>{new URLSearchParams(location.search).get('runwayView') === 'gallery' ? 'Stage view' : 'Gallery view'}</button> : null}
           {isSettingsPage ? <div id="settings-navbar-controls" className="flex shrink-0 items-center" /> : null}
           {user ? renderProfileMenu() : null}
         </div>

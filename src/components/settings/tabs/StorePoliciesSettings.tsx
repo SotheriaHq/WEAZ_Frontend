@@ -5,6 +5,7 @@ import { getActiveBrandId } from '@/lib/brandAccess';
 import { queryKeys } from '@/query/queryKeys';
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import StandardDeliverySettings from './StandardDeliverySettings';
 import StorePoliciesStep from '@/components/store/wizard/StorePoliciesStep';
 import type { StoreWizardData } from '@/types/storeWizard';
 import {
@@ -276,6 +277,7 @@ const StorePoliciesSettingsContent: React.FC = () => {
         primaryActionLabel={isSaving ? 'Saving...' : 'Save Policies'}
         customOrderLeadTimeNotice={pendingImpact ? <LeadTimeImpactNotice impact={pendingImpact} /> : null}
       />
+      <StandardDeliverySettings />
     </div>
   );
 };

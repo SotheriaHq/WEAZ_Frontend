@@ -18,7 +18,7 @@ export default function UnifiedOrdersPage() {
   };
   return (
     <div className="min-w-0 space-y-3">
-      <StudioOrdersHeader kind={active} standardHref={href('standard')} customHref={href('custom')} />
+      <StudioOrdersHeader key={active} kind={active} standardHref={href('standard')} customHref={href('custom')} />
       {active === 'standard' ? <OrderManagement /> : <CustomOrdersPage embedded />}
     </div>
   );

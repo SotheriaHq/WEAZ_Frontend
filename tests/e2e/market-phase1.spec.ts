@@ -79,7 +79,7 @@ const BASE_FACETS = {
   price: { min: 35000, max: 145000, count: 3, bands: [{ min: 30000, max: 100000, count: 2 }] },
 };
 
-async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean } = {}) {
+async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean } = {}) {
   let errorNextCatalog = Boolean(options.catalogErrorOnce);
   const catalogRequests: string[] = [];
   const facetsRequests: string[] = [];
@@ -269,6 +269,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
         }),
       });
     }
+    if (options.localOnly && url.hostname !== '127.0.0.1') return route.abort();
     return route.continue();
   });
 
@@ -289,6 +290,34 @@ async function dismissCookieBanner(page: Page) {
 }
 
 test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
+  for (const width of [390, 1069, 1440]) {
+    test(`compact Market top controls at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await installMarketMocks(page, { localOnly: true });
+      await page.goto('/market', { waitUntil: 'domcontentloaded' });
+      await dismissCookieBanner(page);
+      const title = page.getByRole('heading', { level: 1, name: 'Market' });
+      const audience = page.getByRole('group', { name: 'Audience' });
+      const filter = page.getByRole('button', { name: /Sort & filter/i });
+      const fresh = page.getByRole('heading', { name: 'Fresh Drops' });
+      await expect(fresh).toBeVisible({ timeout: 30_000 });
+      await expect(title).toHaveCount(1);
+      await expect(filter).toHaveCount(1);
+      await expect(audience.getByRole('button')).toHaveCount(4);
+      const [t, a, f, r] = await Promise.all([title.boundingBox(), audience.boundingBox(), filter.boundingBox(), fresh.boundingBox()]);
+      expect(t && a && f && r).toBeTruthy();
+      expect(f!.x).toBeGreaterThanOrEqual(a!.x + a!.width - 2);
+      expect(f!.y).toBeLessThan(a!.y + a!.height);
+      expect(a!.y).toBeLessThan(f!.y + f!.height);
+      expect(a!.y - (t!.y + t!.height)).toBeLessThan(65);
+      expect(r!.y - Math.max(a!.y + a!.height, f!.y + f!.height)).toBeLessThan(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await captureEvidence(page, `market-compact-${width}.png`);
+      await filter.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    });
+  }
+
   test('Desktop: removes inline search & redundant category bar, routes to /search?type=product, keeps icon clear of placeholder, and preserves stable categories on empty results', async ({
     page,
   }) => {
