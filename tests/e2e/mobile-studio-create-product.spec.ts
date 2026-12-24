@@ -12,14 +12,14 @@ const garment='Embroidered festival outerwear with layered sleeves';
 const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
-async function installOwnerMocks(page:Page){
+async function installOwnerMocks(page:Page,theme:'light'|'dark'='light'){
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue})=>{
+  await page.addInitScript(({profile,tokenValue,themeValue})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  },{profile:user,tokenValue:token});
+    localStorage.setItem('theme',themeValue);
+    localStorage.setItem('wiez.theme',themeValue);
+  },{profile:user,tokenValue:token,themeValue:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -77,6 +77,15 @@ for(const width of [320,360,390]){
     await expect(page.getByRole('dialog',{name:/^Guide:/})).toHaveCount(0);
     const footer=page.locator('footer[aria-label="Product form actions"]');
     await expect(footer.getByRole('button',{name:/Continue to Review/})).toBeVisible();
+    const surface=await footer.evaluate(element=>{
+      const computed=getComputedStyle(element);
+      return {background:computed.backgroundColor,image:computed.backgroundImage,shadow:computed.boxShadow,border:computed.borderTopWidth,blur:computed.backdropFilter};
+    });
+    expect(surface.background).toBe('rgba(0, 0, 0, 0)');
+    expect(surface.image).toContain('rgb(248, 250, 252)');
+    expect(surface.shadow).toBe('none');
+    expect(surface.border).toBe('0px');
+    expect(surface.blur).toBe('none');
     const cancel=footer.getByRole('button',{name:'Cancel'});
     await cancel.click({trial:true});
     const box=(await cancel.boundingBox())!;
@@ -113,5 +122,48 @@ for(const width of [320,360,390]){
     await expect(group).toContainText('✓');
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath(`selected-${width}.png`),animations:'disabled'});
+  });
+}
+
+for(const {width,theme,embedded} of [{width:390,theme:'light' as const,embedded:false},{width:390,theme:'dark' as const,embedded:false},{width:1440,theme:'light' as const,embedded:false},{width:1440,theme:'dark' as const,embedded:false},{width:390,theme:'light' as const,embedded:true}]){
+  test(`product action footer blends with ${theme} page at ${width}px embedded=${embedded}`,async({page},info)=>{
+    await page.setViewportSize({width,height:820});
+    await page.emulateMedia({colorScheme:theme});
+    await installOwnerMocks(page,theme);
+    await page.goto(embedded ? path+'?surface=mobile-app' : path);
+    await dismissConsent(page);
+    const guide=page.getByRole('dialog',{name:/^Guide:/});
+    await expect(guide).toBeVisible({timeout:20000});
+    await guide.getByRole('button',{name:'Skip tour'}).click();
+    const footer=page.locator('footer[aria-label="Product form actions"]');
+    await expect(footer).toBeVisible();
+    await footer.scrollIntoViewIfNeeded();
+    const css=await footer.evaluate(element=>{
+      const style=getComputedStyle(element);
+      const token=style.getPropertyValue('--surface-primary').trim();
+      const sample=document.createElement('span');sample.style.backgroundColor=token;element.append(sample);
+      const surface=getComputedStyle(sample).backgroundColor;sample.remove();
+      return {background:style.backgroundColor,image:style.backgroundImage,shadow:style.boxShadow,border:style.borderTopWidth,blur:style.backdropFilter,surface};
+    });
+    expect(css.background).toBe('rgba(0, 0, 0, 0)');
+    expect(css.surface).toBe(theme==='dark'?'rgb(0, 0, 0)':'rgb(248, 250, 252)');
+    expect(css.image).toContain(css.surface);
+    expect(css.shadow).toBe('none');
+    expect(css.border).toBe('0px');
+    expect(css.blur).toBe('none');
+    const cancel=footer.getByRole('button',{name:'Cancel'});
+    await cancel.click({trial:true});
+    await cancel.focus();
+    await expect(cancel).toBeFocused();
+    const controls=await footer.getByRole('button').all();
+    for(const control of controls){
+      const geometry=await control.evaluate(el=>({contentFits:el.scrollWidth<=el.clientWidth+1,box:el.getBoundingClientRect().toJSON(),textOverflow:getComputedStyle(el).textOverflow}));
+      expect(geometry.contentFits).toBeTruthy();
+      expect(geometry.box.x).toBeGreaterThanOrEqual(0);
+      expect(geometry.box.x+geometry.box.width).toBeLessThanOrEqual(width+1);
+      expect(geometry.textOverflow).not.toBe('ellipsis');
+    }
+    await noHorizontalOverflow(page);
+    await page.screenshot({path:info.outputPath(`blended-footer-${theme}-${width}.png`),animations:'disabled'});
   });
 }

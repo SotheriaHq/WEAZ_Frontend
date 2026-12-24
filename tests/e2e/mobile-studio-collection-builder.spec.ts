@@ -90,6 +90,11 @@ for(const width of [320,360,390]){
     await expect(page.getByLabel('Title',{exact:true})).toBeVisible();
     await page.getByLabel('Title',{exact:true}).fill('Fixture collection title');
     const actions=page.locator('footer[aria-label="Collection editor actions"]');
+    const surface=await actions.evaluate(element=>{const css=getComputedStyle(element);return {background:css.backgroundColor,image:css.backgroundImage,border:css.borderTopWidth,shadow:css.boxShadow};});
+    expect(surface.background).toBe('rgba(0, 0, 0, 0)');
+    expect(surface.image).toContain('rgb(248, 250, 252)');
+    expect(surface.border).toBe('0px');
+    expect(surface.shadow).toBe('none');
     const save=actions.getByRole('button',{name:'Save Draft',exact:true});
     await save.click({trial:true});
     const box=(await save.boundingBox())!;

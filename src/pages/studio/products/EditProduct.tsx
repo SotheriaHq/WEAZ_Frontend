@@ -4960,7 +4960,7 @@ const EditProduct: React.FC = () => {
       )}
       <footer aria-label="Product form actions"
         style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
-        className={`z-40 px-2 pt-2 backdrop-blur-[24px] backdrop-saturate-[200%] bg-white/80 dark:bg-[#140d21]/80 border-0 shadow-[0_-4px_24px_rgba(168,85,247,0.08)] sm:px-6 ${
+        className={`studio-form-actions z-40 px-2 pt-2 sm:px-6 ${
           isEmbeddedMobile
             ? 'sticky bottom-0 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] -mx-3 w-[calc(100%+1.5rem)] sm:-mx-4 sm:w-[calc(100%+2rem)]'
             : 'fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] pb-2 sm:inset-x-4 lg:sticky lg:inset-x-auto lg:bottom-0 lg:w-full'
@@ -4977,7 +4977,7 @@ const EditProduct: React.FC = () => {
           has to say that something upstream is unfinished.
         */}
         {blockingPublishFields.length > 0 && !isDraftOnlySubmit && (
-          <div className="mx-auto mb-2 max-w-7xl">
+          <div className="mx-auto mb-1 max-w-7xl">
             <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
               {blockingPublishFields.length === 1
                 ? '1 required field is still empty — look for the * marks.'

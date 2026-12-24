@@ -2879,7 +2879,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         <p className="pt-2 text-xs text-theme-secondary">{collectionReviewHint}</p>
       )}
       <footer aria-label="Collection editor actions" style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
-        className={`z-40 min-w-0 border-t border-theme bg-[color:var(--surface-primary)] py-1.5 ${isEmbeddedMobile ? "sticky bottom-0" : "fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] sm:inset-x-4 lg:sticky lg:inset-x-auto lg:bottom-0"}`}>
+        className={`studio-form-actions z-40 min-w-0 pt-2 pb-1.5 ${isEmbeddedMobile ? "sticky bottom-0" : "fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] sm:inset-x-4 lg:sticky lg:inset-x-auto lg:bottom-0"}`}>
         {mobileStep === "products" && (
           <button type="button" onClick={() => setMobileStep("details")}
             className="flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-[color:var(--wiez-action-brand)] px-3 text-xs font-semibold text-white lg:hidden">
