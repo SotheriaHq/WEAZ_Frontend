@@ -32,6 +32,7 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { formatPaymentMinor, readPaymentBreakdown } from '@/pages/checkout/paymentAmounts';
 import { describeReconciliationCoverage } from './reconciliationCoverage';
 import ProviderFeeEvidencePreview from './ProviderFeeEvidencePreview';
+import StandardDeliveryPilot from './StandardDeliveryPilot';
 
 type FinanceTab =
   | 'overview'
@@ -275,7 +276,7 @@ const orderStatusTone = (value?: string | null) => {
 const AdminFinancePage: React.FC = () => {
   const navigate = useNavigate();
   const { reference: routePaymentReference } = useParams<{ reference?: string }>();
-  const { hasPermission } = useAdminPermissions();
+  const { hasPermission, isSuperAdmin } = useAdminPermissions();
   const canProcess = hasPermission('PAYOUTS_PROCESS');
   const mountedRef = useRef(true);
   const requestRef = useRef<Record<string, number>>({});
@@ -965,6 +966,7 @@ const AdminFinancePage: React.FC = () => {
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Finance' }]} />
+      {isSuperAdmin && canProcess && <StandardDeliveryPilot />}
       <QueueRefundAttention />
       <SubscriptionCompensations />
       <section className="space-y-3 rounded-2xl border border-violet-200 p-4 dark:border-violet-900">

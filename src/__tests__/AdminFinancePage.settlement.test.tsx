@@ -4,6 +4,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminFinancePage from '@/pages/admin/AdminFinancePage';
+import * as http from '@/api/httpClient';
+const adminRole = vi.hoisted(()=>({superAdmin:false}));
 
 const mockGetOverview = vi.fn();
 const mockGetPayment = vi.fn();
@@ -48,7 +50,7 @@ vi.mock('@/hooks/useAdminPermissions', () => ({
   useAdminPermissions: () => ({
     hasPermission: (permission: string) =>
       permission === 'PAYOUTS_READ' || permission === 'PAYOUTS_PROCESS',
-    isSuperAdmin: false,
+    isSuperAdmin: adminRole.superAdmin,
     isAdmin: true,
     permissions: [],
   }),
@@ -81,6 +83,7 @@ vi.mock('sonner', () => ({
 describe('AdminFinancePage settlement additions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    adminRole.superAdmin=false;
     mockGetOverview.mockResolvedValue({
       data: {
         currency: 'NGN',
@@ -153,6 +156,24 @@ describe('AdminFinancePage settlement additions', () => {
         events: [],
       },
     });
+  });
+
+  it('mounts the scoped pilot only on the actual SuperAdmin Finance route with authoritative capability',async()=>{
+    adminRole.superAdmin=true;
+    const identity=vi.spyOn(http,'getApiSecurityIdentity').mockReturnValue('fixture-admin');
+    const read=vi.spyOn(http.apiClient,'get').mockImplementation(async path=>{
+      if(path==='/admin/finance/standard-delivery-pilot/capability')return {data:{standardDeliveryPilotAvailable:true,activePermit:null}};
+      throw Error('Unexpected live read');
+    });
+    try {
+      const view=render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/admin/finance']}><Routes><Route path="/admin/finance" element={<AdminFinancePage/>}/></Routes></MemoryRouter></QueryClientProvider>);
+      expect(await screen.findByText('Standard delivery recovery pilot (SIT only)')).toBeVisible();
+      expect(read).toHaveBeenCalledWith('/admin/finance/standard-delivery-pilot/capability',expect.anything());
+      view.unmount();adminRole.superAdmin=false;read.mockClear();
+      render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/admin/finance']}><Routes><Route path="/admin/finance" element={<AdminFinancePage/>}/></Routes></MemoryRouter></QueryClientProvider>);
+      expect(screen.queryByText('Standard delivery recovery pilot (SIT only)')).not.toBeInTheDocument();
+      expect(read).not.toHaveBeenCalledWith('/admin/finance/standard-delivery-pilot/capability',expect.anything());
+    } finally {identity.mockRestore();read.mockRestore();}
   });
 
   it('renders overview settlement state and payment settlement details', async () => {
