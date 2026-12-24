@@ -36,7 +36,6 @@ jobs:
           p.write_text(s)
           PY
           env -u SENTRY_AUTH_TOKEN -u SENTRY_ORG -u SENTRY_PROJECT -u SENTRY_RELEASE npm run build
-      - run: npx playwright install --with-deps chromium
       - name: Inspect 31 synthetic desktop screen surfaces at three sizes
         run: npx playwright test --config=playwright.desktop-audit.config.ts --workers=3
       - uses: actions/upload-artifact@v4
