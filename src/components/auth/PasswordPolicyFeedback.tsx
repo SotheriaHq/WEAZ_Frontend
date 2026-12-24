@@ -14,6 +14,7 @@ type PasswordPolicyFeedbackProps = {
   id?: string;
   className?: string;
   tone?: FeedbackTone;
+  compact?: boolean;
 };
 
 type PasswordMatchFeedbackProps = {
@@ -91,6 +92,7 @@ export const PasswordPolicyFeedback: React.FC<PasswordPolicyFeedbackProps> = ({
   id,
   className = '',
   tone = 'auto',
+  compact = false,
 }) => {
   const length = getPasswordLength(password);
   const meetsLength = isPasswordLengthValid(password);
@@ -109,6 +111,18 @@ export const PasswordPolicyFeedback: React.FC<PasswordPolicyFeedbackProps> = ({
       : `${length}/${PASSWORD_POLICY_MIN_LENGTH} characters. Minimum length not met.`;
   const statusClass = meetsLength ? styles.success : length > 0 ? styles.danger : styles.muted;
   const fillClass = meetsLength ? meta.fillClass : styles.fill;
+
+  if (compact) {
+    return (
+      <div id={id} className={`grid grid-cols-[minmax(0,1fr)_minmax(2.5rem,4rem)] items-center gap-2 ${className}`}>
+        <p className={`min-w-0 break-words text-xs leading-4 ${statusClass}`}>{label}</p>
+        <div className={`h-1.5 overflow-hidden rounded-full ${styles.track}`} aria-hidden="true">
+          <div className={`h-full rounded-full transition-[width,background-color] ${fillClass}`} style={{ width: `${progress}%` }} />
+        </div>
+        <span className="sr-only">Longer passphrases are better.</span>
+      </div>
+    );
+  }
 
   return (
     <div id={id} className={`space-y-1.5 ${className}`}>

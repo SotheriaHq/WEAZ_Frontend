@@ -1,5 +1,5 @@
 import IdentityReviewHistory from '@/components/admin/IdentityReviewHistory';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FC, ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -12,6 +12,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/Textarea';
+import Modal from '@/components/ui/Modal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { unwrapApiResponse } from '@/types/auth';
 import MediaRenderer from '@/components/media/MediaRenderer';
@@ -170,6 +171,21 @@ const HintedAction: FC<{
 
 export default function AdminBrandVerificationReviewPage() {
   const { id = '' } = useParams();
+  const location = useLocation();
+  return <VerificationReview key={location.key} id={id} />;
+}
+
+function VerificationReview({ id }: { id: string }) {
+  const [visitPath, setVisitPath] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const activeReview = useRef(false);
+  useEffect(() => {
+    activeReview.current = true;
+    return () => {
+      activeReview.current = false;
+    };
+  }, []);
+
   const location = useLocation();
   const navigate = useNavigate();
   const { isSuperAdmin, hasPermission } = useAdminPermissions();
@@ -449,32 +465,43 @@ export default function AdminBrandVerificationReviewPage() {
     }
   };
 
+  const finishReview = () => {
+    navigate(returnTo, { replace: true, state: { verificationActionCompleted: true } });
+  };
+
   const handleReview = async (decision: 'APPROVED' | 'REJECTED') => {
-    if (!id) return;
+    if (!id || saving || submitting.current || !assignment.canDecide) return;
     if (decision === 'REJECTED' && selectedReasons.length === 0) {
       toast.error('Select at least one rejection reason');
       return;
     }
     try {
+      submitting.current = true;
       setSaving(true);
       const response = await adminBrandsApi.reviewVerification(id, {
         decision,
         rejectionReasons: decision === 'REJECTED' ? selectedReasons : undefined,
         expectedUpdatedAt: details?.updatedAt,
       });
-      const result = unwrapApiResponse<{ verificationStatus?: string }>(response.data);
+      if (!activeReview.current) return;
+      const result = unwrapApiResponse<{ verificationStatus?: string; physicalVerificationId?: unknown }>(response.data);
       if (decision === 'APPROVED') {
-        const visitPending = result?.verificationStatus === 'PHYSICAL_PENDING';
-        toast.success(visitPending
-          ? 'Documents approved. The verification visit or video call is next.'
-          : 'Documents approved.', visitPending && canReadVisits ? {
-          action: { label: 'Open verification visits', onClick: () => navigate('/admin/verification/visits') },
-        } : undefined);
+        if (result?.verificationStatus === 'PHYSICAL_PENDING') {
+          const visitId = result.physicalVerificationId;
+          const visits = '/admin/verification/visits';
+          setVisitPath(typeof visitId === 'string' && /^[A-Za-z0-9_-]+$/.test(visitId)
+            ? `${visits}/${visitId}`
+            : visits);
+          return;
+        }
+        toast.success('Documents approved.');
       } else {
         toast.success('Verification rejected');
       }
-      navigate(returnTo, { replace: true, state: { verificationActionCompleted: true } });
+      finishReview();
     } catch (error: any) {
+      if (!activeReview.current) return;
+      submitting.current = false;
       toast.error(error?.response?.data?.message || 'Unable to submit review decision');
     } finally {
       setSaving(false);
@@ -495,6 +522,24 @@ export default function AdminBrandVerificationReviewPage() {
       setSaving(false);
     }
   };
+
+  if (visitPath) {
+    return (
+      <Modal open size="sm" title="Documents approved" onClose={finishReview}>
+        <p>The verification visit or video call is next.</p>
+        <div className="mt-6 flex flex-col gap-3">
+          {canReadVisits && (
+            <Button onClick={() => navigate(visitPath, { replace: true })}>
+              Open verification visits
+            </Button>
+          )}
+          <Button variant={canReadVisits ? 'secondary' : 'brand'} onClick={finishReview}>
+            Close
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
 
   if (!details) {
     return (
