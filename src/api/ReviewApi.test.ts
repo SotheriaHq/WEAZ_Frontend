@@ -77,6 +77,14 @@ describe('reviewApi lifecycle client', () => {
     expect(prompts[0]).toMatchObject({ id: 'prompt-1', status: 'PENDING', targetType: 'PRODUCT' });
   });
 
+  it('requests only the selected standard or custom order prompts', async () => {
+    get.mockResolvedValue({ data: { data: [] } });
+    await reviewApi.listReviewPrompts({ orderId: 'standard-fixture' });
+    await reviewApi.listReviewPrompts({ customOrderId: 'custom-fixture' });
+    expect(get).toHaveBeenCalledWith('/reviews/prompts', { params: { orderId: 'standard-fixture' } });
+    expect(get).toHaveBeenCalledWith('/reviews/prompts', { params: { customOrderId: 'custom-fixture' } });
+  });
+
   it('sends idempotency headers for submit, edit, delete, and skip', async () => {
     post.mockResolvedValue({ data: { data: reviewPayload } });
     patch.mockResolvedValue({ data: { data: reviewPayload } });
@@ -120,6 +128,19 @@ describe('reviewApi lifecycle client', () => {
     expect(result.summary.reviewCount).toBe(1);
     expect(result.items[0].canEdit).toBe(true);
     expect(result.items[0].satisfaction).toBe('HAPPY');
+  });
+
+  it('rejects missing public list and summary rather than inventing an empty rating', async () => {
+    get.mockResolvedValueOnce({ data: { data: { items: [] } } });
+    await expect(reviewApi.getProductReviews('product-1')).rejects.toThrow('Unable to load product reviews');
+  });
+
+  it('does not invent verified purchase status when proof is absent', async () => {
+    const { verifiedPurchase, ...withoutProof } = reviewPayload;
+    get.mockResolvedValueOnce({ data: { data: { items: [withoutProof], summary: { averageRating: 5, reviewCount: 1 } } } });
+    const result = await reviewApi.getProductReviews('product-1');
+    expect(result.items[0].verifiedPurchase).toBe(false);
+    expect(verifiedPurchase).toBe(true);
   });
 
   it('loads the buyer My Reviews lifecycle endpoint', async () => {

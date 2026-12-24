@@ -38,3 +38,12 @@
     display: block;
   }
 }
+
+/* A list is a viewport, not a clickable card. Keep its geometry unchanged
+   while pointer/focus moves between filter buttons and rows. */
+.aru-studio-order-list.wiez-card-base {
+  transition: box-shadow 0.25s ease;
+}
+.aru-studio-order-list.wiez-card-base:is(:hover, :focus, :active) {
+  transform: none;
+}

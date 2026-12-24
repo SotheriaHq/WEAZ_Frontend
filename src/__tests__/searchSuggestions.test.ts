@@ -17,6 +17,7 @@ vi.mock('@/hooks/useSearchSuggestions', () => ({
   default: useSearchSuggestionsMock,
 }));
 
+vi.mock('@/hooks/useSearchAudienceScope', () => ({ useSearchAudienceScope: () => 'actor:fixture' }));
 vi.mock('@/lib/searchHistory', () => ({
   getRecentSearches: vi.fn(() => []),
   storeRecentSearch: storeRecentSearchMock,

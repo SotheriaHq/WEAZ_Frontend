@@ -1,0 +1,19 @@
+name: Public review disclosure
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - '.github/workflows/public-target-review-disclosure.yml'
+      - 'src/**'
+jobs:
+  review-disclosure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/api/ReviewApi.test.ts src/components/reviews/PublicTargetReviewDisclosure.test.tsx

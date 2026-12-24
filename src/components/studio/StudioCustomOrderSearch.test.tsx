@@ -7,7 +7,7 @@ import CustomOrdersPage from '@/pages/studio/CustomOrdersPage';
 import { queryClient } from '@/query/queryClient';
 
 const { list } = vi.hoisted(() => ({ list: vi.fn() }));
-vi.mock('react-redux', () => ({ useSelector: () => null }));
+vi.mock('react-redux', () => ({ useSelector: (select: (state: unknown) => unknown) => select({ user: { profile: { id: 'fixture-actor' } } }) }));
 vi.mock('@/api/StoreApi', () => ({ getStoreStatus: async () => ({ brandId: 'fixture-brand' }) }));
 vi.mock('@/api/CustomOrderApi', () => ({ customOrdersBrandApi: { list } }));
 vi.mock('@/api/CustomOrderQueueApi', () => ({ customOrderQueueApi: { brand: async () => ({ counts: {} }) } }));

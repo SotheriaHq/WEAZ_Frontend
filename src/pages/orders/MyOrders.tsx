@@ -1,5 +1,7 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import { toast } from 'sonner';
 import { getMyOrders, type Order } from '@/api/StoreApi';
 import { customOrdersBuyerApi, type CustomOrderListItem } from '@/api/CustomOrderApi';
@@ -109,6 +111,11 @@ const MyOrders: React.FC = () => {
   const [customStatusFilter, setCustomStatusFilter] = useState('ALL');
   const [customSearchQuery, setCustomSearchQuery] = useState('');
   const deferredCustomSearchQuery = useDeferredValue(customSearchQuery);
+  const buyerId = useSelector((state: RootState) => state.user.profile?.id ?? null);
+  const listViewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (listViewport.current) listViewport.current.scrollTop = 0;
+  }, [page, ordersView, activeTab, statusFilter, searchQuery, customStatusFilter, deferredCustomSearchQuery]);
   const [activeReviewItem, setActiveReviewItem] = useState<any | null>(null);
   const [reviewPrompts, setReviewPrompts] = useState<ReviewPromptDto[]>([]);
   const [activeReviewPrompt, setActiveReviewPrompt] = useState<ReviewPromptDto | null>(null);
@@ -133,7 +140,9 @@ const MyOrders: React.FC = () => {
     error: ordersError,
     refetch: loadOrders,
   } = useCachedResource<MyOrdersData>({
-    queryKey: ['orders', 'me', page],
+    queryKey: ['orders', 'me', buyerId, page],
+    enabled: Boolean(buyerId),
+    retainPreviousData: false,
     queryFn: async () => {
       const [standardResult, customResult] = await Promise.allSettled([
         getMyOrders(page, 10),
@@ -180,7 +189,7 @@ const MyOrders: React.FC = () => {
   const hasVisibleOrders = (ordersView === 'standard' ? orders.length : customOrders.length) > 0;
 
   const loadReviewPrompts = useCallback(async () => {
-    if (!flags.writeEnabled) {
+    if (flags.captureEnabled !== true) {
       setReviewPrompts([]);
       return;
     }
@@ -194,7 +203,7 @@ const MyOrders: React.FC = () => {
         toast.error(error instanceof Error ? error.message : 'Failed to load review prompts');
       }
     }
-  }, [flags.writeEnabled]);
+  }, [flags.captureEnabled]);
 
   useEffect(() => {
     void loadReviewPrompts();
@@ -294,6 +303,7 @@ const MyOrders: React.FC = () => {
               These prompts are optional and only appear after completed purchases.
             </p>
           </div>
+          <div className="max-h-[22rem] space-y-2 overflow-y-auto overscroll-contain">
           {reviewPrompts.map((prompt) => (
             <ReviewPromptCard
               key={prompt.id}
@@ -303,6 +313,7 @@ const MyOrders: React.FC = () => {
               skipping={skippingPromptId === prompt.id}
             />
           ))}
+          </div>
         </section>
       ) : null}
 
@@ -378,8 +389,10 @@ const MyOrders: React.FC = () => {
         </section>
       ) : null}
 
+      <div ref={listViewport} role="region" aria-label="Shopper order results" tabIndex={0} aria-busy={loading || undefined}
+        className="h-[min(48dvh,24rem)] min-h-36 space-y-3 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [overflow-anchor:none] focus-visible:outline focus-visible:outline-primary">
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20">
+        <div className="flex flex-col items-center justify-center py-12">
           <MuseLoader size={48} />
           <p className="mt-4 text-sm text-gray-500">Loading orders...</p>
         </div>
@@ -502,10 +515,10 @@ const MyOrders: React.FC = () => {
                   </div>
                 </div>
 
-                {order.orderItems?.some((item) => item.reviewState === 'CAN_CREATE' || item.reviewState === 'ALREADY_REVIEWED') && flags.writeEnabled ? (
+                {order.orderItems?.some((item) => (item.reviewState === 'CAN_CREATE' && flags.captureEnabled !== true) || item.reviewState === 'ALREADY_REVIEWED') && flags.writeEnabled ? (
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-white/5">
                     {order.orderItems
-                      .filter((item) => item.reviewState === 'CAN_CREATE' || item.reviewState === 'ALREADY_REVIEWED')
+                      .filter((item) => (item.reviewState === 'CAN_CREATE' && flags.captureEnabled !== true) || item.reviewState === 'ALREADY_REVIEWED')
                       .map((item) => (
                         <button
                           key={item.orderItemId || item.id || item.productId}
@@ -602,6 +615,7 @@ const MyOrders: React.FC = () => {
         </div>
       ) : null}
 
+      </div>
       {!loading && ordersView === 'standard' && totalPages > 1 ? (
         <div className="flex items-center justify-between text-sm text-gray-500">
           <span>Page {page} of {totalPages}</span>

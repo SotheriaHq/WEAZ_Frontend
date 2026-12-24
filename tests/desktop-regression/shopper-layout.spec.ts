@@ -93,6 +93,18 @@ for(const viewport of sizes) test('password toggle labels and shopper totals at 
     const e=document.createElement('span');e.style.color='var(--wiez-action-brand)';document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c;
   });
   expect(await standard.evaluate(e=>getComputedStyle(e).color)).toEqual(await brandColor());
+  const resultList=page.getByRole('region',{name:'Shopper order results'});
+  const progress=page.getByRole('group',{name:'Order progress'});
+  await progress.scrollIntoViewIfNeeded();
+  const initialHeight=(await resultList.boundingBox())!.height;
+  await resultList.evaluate(el=>{el.scrollTop=100;});
+  await progress.getByRole('button',{name:'Cancelled',exact:true}).click();
+  await expect(resultList.getByText('No orders match your current filters.')).toBeVisible();
+  expect(Math.abs((await resultList.boundingBox())!.height-initialHeight)).toBeLessThanOrEqual(1);
+  expect(await resultList.evaluate(el=>el.scrollTop)).toBe(0);
+  await progress.getByRole('button',{name:'All Orders',exact:true}).click();
+  await expect(resultList.getByText('₦17,000.00',{exact:true}).first()).toBeVisible();
+  expect(Math.abs((await resultList.boundingBox())!.height-initialHeight)).toBeLessThanOrEqual(1);
   await page.getByRole('button',{name:/Custom Orders/i}).first().click();
   const custom=page.getByText('₦105,000.00',{exact:true}).first();
   await expect(custom).toBeVisible({timeout:15000});

@@ -1,6 +1,7 @@
-const STORAGE_KEY = 'wiez:search:recent';
+const LEGACY_STORAGE_KEY = 'wiez:search:recent';
+const STORAGE_KEY = 'aru:search:recent:session:v2';
 const MAX_ITEMS = 10;
-const TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface StoredRecentSearch {
   query: string;
@@ -11,56 +12,45 @@ function normalize(query: string) {
   return query.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export function getRecentSearches(): string[] {
-  if (typeof window === 'undefined') {
-    return [];
-  }
+export function clearRecentSearches() {
+  if (typeof window === 'undefined') return;
+  try { window.localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* blocked storage */ }
+  try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* blocked storage */ }
+}
 
+function readScopedSearches(scope: string | null): StoredRecentSearch[] {
+  if (typeof window === 'undefined' || !scope) return [];
+  // The legacy keys have no provenance; never migrate them into any account.
+  try { window.localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* blocked storage */ }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { scope?: unknown; entries?: unknown };
+    if (parsed?.scope !== scope || !Array.isArray(parsed.entries)) {
+      window.sessionStorage.removeItem(STORAGE_KEY);
       return [];
     }
-    const parsed = JSON.parse(raw);
     const now = Date.now();
-    const normalized = Array.isArray(parsed)
-      ? parsed
-          .map((item): StoredRecentSearch | null => {
-            if (typeof item === 'string') {
-              return { query: item, storedAt: now };
-            }
-            if (
-              item &&
-              typeof item === 'object' &&
-              typeof item.query === 'string' &&
-              typeof item.storedAt === 'number'
-            ) {
-              return item as StoredRecentSearch;
-            }
-            return null;
-          })
-          .filter((item): item is StoredRecentSearch => Boolean(item))
-          .filter((item) => now - item.storedAt <= TTL_MS)
-          .slice(0, MAX_ITEMS)
-      : [];
-
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-    return normalized.map((item) => item.query);
+    return parsed.entries.filter((item): item is StoredRecentSearch =>
+      item !== null && typeof item === 'object' && typeof item.query === 'string' &&
+      typeof item.storedAt === 'number' && Number.isFinite(item.storedAt) &&
+      item.storedAt <= now && now - item.storedAt <= TTL_MS && Boolean(normalize(item.query)),
+    ).slice(0, MAX_ITEMS);
   } catch {
     return [];
   }
 }
 
-export function storeRecentSearch(query: string) {
-  const normalized = normalize(query);
-  if (!normalized || typeof window === 'undefined') {
-    return;
-  }
+export function getRecentSearches(scope: string | null): string[] {
+  return readScopedSearches(scope).map(item => item.query);
+}
 
-  const current = getRecentSearches().filter((item) => normalize(item) !== normalized);
-  const next: StoredRecentSearch[] = [
-    { query: normalized, storedAt: Date.now() },
-    ...current.map((item) => ({ query: item, storedAt: Date.now() })),
-  ].slice(0, MAX_ITEMS);
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+export function storeRecentSearch(query: string, scope: string | null) {
+  const normalized = normalize(query);
+  if (!normalized || !scope || typeof window === 'undefined') return;
+  const current = readScopedSearches(scope).filter(item => normalize(item.query) !== normalized);
+  const entries = [{ query: normalized, storedAt: Date.now() }, ...current].slice(0, MAX_ITEMS);
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ scope, entries }));
+  } catch { /* storage is optional, server history remains authoritative */ }
 }

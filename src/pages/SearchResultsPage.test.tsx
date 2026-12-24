@@ -8,6 +8,7 @@ const { useSearch } = vi.hoisted(() => ({ useSearch: vi.fn(() => ({
   results: null, isLoading: false, isLoadingMore: false, error: null, loadMore: vi.fn(),
 })) }));
 vi.mock('@/hooks/useSearch', () => ({ default: useSearch }));
+vi.mock('@/hooks/useSearchAudienceScope', () => ({ useSearchAudienceScope: () => 'guest' }));
 vi.mock('@/hooks/useSearchSuggestions', () => ({
   default: () => ({ suggestions: null, isLoading: false, error: null }),
 }));

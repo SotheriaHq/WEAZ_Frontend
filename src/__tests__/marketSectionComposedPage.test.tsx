@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import type { MarketPagedListSectionProps } from '@/components/market/composed/M
 const getSectionPage = vi.fn<(key: string, request: unknown) => Promise<MarketSectionPageResult>>();
 const getSectionFacets = vi.fn<(key: string, request: unknown) => Promise<MarketFacets | null>>();
 const listProps: MarketPagedListSectionProps[] = [];
+const scope = vi.hoisted(() => ({ viewer: 'guest', ready: true, anonymousSessionId: 'anon-1' }));
 
 vi.mock('@/api/MarketV2Api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/MarketV2Api')>()),
@@ -22,9 +23,9 @@ vi.mock('react-redux', () => ({
 vi.mock('@/features/wishlistSlice', () => ({ fetchWishlist: vi.fn() }));
 vi.mock('@/components/ScrollRestoreProvider', () => ({ useScrollRestore: () => ({ saveScrollPosition: vi.fn() }) }));
 vi.mock('@/hooks/useMarketSignals', () => ({
-  useMarketSignals: () => ({ trackMarketSignal: vi.fn(), flushMarketSignals: vi.fn(), anonymousSessionId: 'anon-1' }),
+  useMarketSignals: () => ({ trackMarketSignal: vi.fn(), flushMarketSignals: vi.fn(), anonymousSessionId: scope.anonymousSessionId }),
 }));
-vi.mock('@/features/market-v2/useMarketHome', () => ({ useMarketViewerScope: () => ({ viewer: 'guest', ready: true }) }));
+vi.mock('@/features/market-v2/useMarketHome', () => ({ useMarketViewerScope: () => ({ viewer: scope.viewer, ready: scope.ready }) }));
 vi.mock('@/features/market-v2/useMarketItemOpener', () => ({
   useMarketItemOpener: () => ({ openFor: () => vi.fn(), overlay: null }),
 }));
@@ -88,6 +89,7 @@ beforeEach(() => {
   getSectionPage.mockReset();
   getSectionFacets.mockReset();
   listProps.length = 0;
+  Object.assign(scope, { viewer: 'guest', ready: true, anonymousSessionId: 'anon-1' });
 });
 
 describe('Market See All (composed)', () => {
@@ -137,6 +139,28 @@ describe('Market See All (composed)', () => {
     expect(getSectionFacets.mock.calls[0][0]).toBe('new-in');
     expect(listProps.at(-1)?.context).toMatchObject({ surface: 'MARKET_SECTION_DETAIL', sectionKey: 'new-in' });
     expect(listProps.at(-1)?.defaultOrderLabel).toBe('Section order');
+  });
+
+  it('fences section metadata, rows, and facets when a guest session changes', async () => {
+    getSectionPage.mockResolvedValueOnce(v2Page());
+    getSectionFacets.mockResolvedValueOnce(FACETS);
+    let resolvePage!: (value: MarketSectionPageResult) => void;
+    getSectionPage.mockImplementation(() => new Promise((resolve) => { resolvePage = resolve; }));
+    getSectionFacets.mockResolvedValue(null);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const route = () => <QueryClientProvider client={client}><MemoryRouter initialEntries={['/market/sections/new-in']}>
+      <Routes><Route path="/market/sections/:sectionKey" element={<MarketSectionComposedPage />} /></Routes>
+    </MemoryRouter></QueryClientProvider>;
+    const { rerender } = render(route());
+    expect(await screen.findByText('2 pieces; facets on')).toBeInTheDocument();
+    expect(screen.getByText('Fresh this week')).toBeInTheDocument();
+    scope.anonymousSessionId = 'anon-2';
+    rerender(route());
+    expect(screen.getByText('0 pieces; facets off')).toBeInTheDocument();
+    expect(screen.queryByText('Fresh this week')).not.toBeInTheDocument();
+    await waitFor(() => expect(getSectionPage).toHaveBeenLastCalledWith('new-in', expect.objectContaining({ anonymousSessionId: 'anon-2' }), expect.anything()));
+    act(() => resolvePage(v2Page()));
+    await waitFor(() => expect(screen.getByText('2 pieces; facets off')).toBeInTheDocument());
   });
 
   it('shows that an old-shape section has moved and asks for no facets', async () => {
