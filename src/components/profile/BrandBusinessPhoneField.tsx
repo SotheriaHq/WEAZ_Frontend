@@ -11,14 +11,31 @@ export default function BrandBusinessPhoneField({brandId,savedNumber,savedPublic
   const [isPublic,setPublic]=useState(Boolean(savedNumber && savedPublic));
   const [confirmed,setConfirmed]=useState({number:savedNumber ?? '',isPublic:Boolean(savedNumber && savedPublic)});
   const [busy,setBusy]=useState(false);
+  const [loaded,setLoaded]=useState(false);
+  const [retry,setRetry]=useState(0);
   const [message,setMessage]=useState('');
   const pending=useRef<AbortController|null>(null);
   useEffect(()=>()=>pending.current?.abort(),[]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    const scope=getApiSessionScope();
+    setLoaded(false);setMessage('');
+    const config:SessionRequestConfig={signal:controller.signal,_authScope:scope};
+    void apiClient.get(`/brands/${encodeURIComponent(brandId)}/business-contact-phone`,config).then(response=>{
+      if(controller.signal.aborted || scope!==getApiSessionScope()) return;
+      const actual=unwrapApiResponse<{businessContactPhone:string|null;businessContactPhonePublic:boolean}>(response.data);
+      if(!actual || !(actual.businessContactPhone===null || typeof actual.businessContactPhone==='string') || typeof actual.businessContactPhonePublic!=='boolean') throw Error('Invalid owner contact');
+      const numberValue=actual.businessContactPhone ?? '';
+      const visibility=Boolean(numberValue && actual.businessContactPhonePublic);
+      setNumber(numberValue);setPublic(visibility);setConfirmed({number:numberValue,isPublic:visibility});setLoaded(true);
+    }).catch(()=>{if(!controller.signal.aborted && scope===getApiSessionScope()) setMessage('Business contact unavailable.');});
+    return ()=>controller.abort();
+  },[brandId,retry]);
   const canonical=number ? normalizePhoneToE164(number) : null;
   const valid=!number || canonical===number;
   const dirty=number!==confirmed.number || isPublic!==confirmed.isPublic;
   async function save() {
-    if(pending.current || !valid || !dirty) return;
+    if(!loaded || pending.current || !valid || !dirty) return;
     const controller=new AbortController();pending.current=controller;
     const scope=getApiSessionScope();setBusy(true);setMessage('');
     const payload={businessContactPhone:canonical,businessContactPhonePublic:Boolean(canonical && isPublic)};
@@ -34,6 +51,7 @@ export default function BrandBusinessPhoneField({brandId,savedNumber,savedPublic
       if(!controller.signal.aborted && scope===getApiSessionScope()) setMessage('Business contact could not be confirmed. Reload before sharing.');
     } finally {if(pending.current===controller){pending.current=null;setBusy(false);}}
   }
+  if(!loaded) return <section aria-label="Optional business contact" className="space-y-2 md:col-span-2"><p role="status">{message || 'Loading business contact…'}</p>{message && <button type="button" onClick={()=>setRetry(v=>v+1)}>Try again</button>}</section>;
   return <section className="space-y-2 md:col-span-2" aria-label="Optional business contact">
     <PhoneNumberField label="Business phone (optional)" inputId="brand-business-phone" value={number}
       onChange={next=>{if(next!==number){setNumber(next);setPublic(false);setMessage('');}}} disabled={busy} alignedRow
