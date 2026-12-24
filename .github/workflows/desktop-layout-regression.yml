@@ -37,7 +37,7 @@ jobs:
           PY
           env -u SENTRY_AUTH_TOKEN -u SENTRY_ORG -u SENTRY_PROJECT -u SENTRY_RELEASE npm run build
       - name: Verify loaded order and account actions at phone and three desktop sizes
-        run: npx playwright test --config=playwright.desktop-audit.config.ts --workers=2
+        run: npx playwright test --config=playwright.desktop-regression.config.ts --workers=2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
