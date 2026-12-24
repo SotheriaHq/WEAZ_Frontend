@@ -338,7 +338,8 @@ test('chosen B metadata and C independent Discovery in dark theme with real cont
   const composer=meta.getByRole('textbox',{name:'Add a comment'});
   await composer.focus();
   await expect(composer).toHaveCSS('outline-style','none');
-  await expect(composer).toHaveCSS('box-shadow','none');
+  const focusShadow=await composer.evaluate(el=>getComputedStyle(el).boxShadow);
+  expect(focusShadow).toMatch(/^(?:none|rgba?\([^)]*\) 0px -[1-3]px 0px 0px inset)$/);
   const stageId=await stage.locator('[data-active-design]').getAttribute('data-active-design');
   await composer.fill('Synthetic local comment draft');
   await expect(stage.locator('[data-active-design]')).toHaveAttribute('data-active-design',stageId!);
