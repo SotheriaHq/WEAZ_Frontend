@@ -63,6 +63,8 @@ describe('clearWebPrivateSessionState', () => {
     localStorage.setItem('WIEZ_USER', JSON.stringify({ id: 'previous-user' }));
     localStorage.setItem('WIEZ_QUERY_CACHE_V1', JSON.stringify({ private: true }));
     localStorage.setItem('wiez.activeBrandId', 'brand-1');
+    localStorage.setItem('wiez:search:recent', JSON.stringify(['legacy-private']));
+    sessionStorage.setItem('aru:search:recent:session:v2', JSON.stringify({scope:'actor:previous-user',entries:[{query:'private term',storedAt:Date.now()}]}));
     sessionStorage.setItem('wiez_signed_url_cache', JSON.stringify({ file: 'signed-url' }));
     sessionStorage.setItem('wiez.pendingBagAction.v1', JSON.stringify({ productId: 'product-1' }));
     sessionStorage.setItem('wiez.unifiedCheckout.queue.v1', JSON.stringify({ lines: [] }));
@@ -88,6 +90,8 @@ describe('clearWebPrivateSessionState', () => {
     expect(localStorage.getItem('WIEZ_USER')).toBeNull();
     expect(localStorage.getItem('WIEZ_QUERY_CACHE_V1')).toBeNull();
     expect(localStorage.getItem('wiez.activeBrandId')).toBeNull();
+    expect(localStorage.getItem('wiez:search:recent')).toBeNull();
+    expect(sessionStorage.getItem('aru:search:recent:session:v2')).toBeNull();
     expect(sessionStorage.getItem('wiez_signed_url_cache')).toBeNull();
     expect(sessionStorage.getItem('wiez.pendingBagAction.v1')).toBeNull();
     expect(sessionStorage.getItem('wiez.unifiedCheckout.queue.v1')).toBeNull();

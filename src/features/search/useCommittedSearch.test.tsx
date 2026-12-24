@@ -16,6 +16,7 @@ vi.mock('@/hooks/useSearch', () => ({
 }));
 
 const history = vi.hoisted(() => ({ store: vi.fn() }));
+vi.mock('@/hooks/useSearchAudienceScope', () => ({ useSearchAudienceScope: () => 'actor:fixture' }));
 vi.mock('@/lib/searchHistory', () => ({ getRecentSearches: () => [], storeRecentSearch: history.store }));
 vi.mock('@/hooks/useSearchSuggestions', () => ({ default: () => ({ suggestions: null, isLoading: false }) }));
 afterEach(() => { cleanup(); history.store.mockClear(); });
@@ -62,7 +63,7 @@ it('keeps direct URL, both inputs, browser Back and clear in sync', async () => 
   expect(screen.getByText('/search?type=design')).toBeInTheDocument();
   expect(bar().value).toBe('');
   expect(headerBar().value).toBe('');
-  expect(history.store.mock.calls).toEqual([['Emerald']]);
+  expect(history.store.mock.calls).toEqual([['Emerald','actor:fixture']]);
 
   fireEvent.change(headerBar(), { target: { value: 'Indigo' } });
   fireEvent.keyDown(headerBar(), { key: 'Enter' });

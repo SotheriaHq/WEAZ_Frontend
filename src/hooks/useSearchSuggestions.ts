@@ -5,20 +5,23 @@ import type { SearchSuggestionResponse } from '@/types/search';
 interface UseSearchSuggestionsOptions {
   enabled?: boolean;
   brandId?: string;
+  audience?: string | null;
 }
 
 export default function useSearchSuggestions(
   query: string,
   options: UseSearchSuggestionsOptions = {},
 ) {
-  const [suggestions, setSuggestions] = useState<SearchSuggestionResponse | null>(null);
+  const [state, setState] = useState<{ key: string; data: SearchSuggestionResponse | null; error: string | null } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
   const requestIdRef = useRef(0);
+  const key = options.enabled === false || !options.audience ? null : JSON.stringify([options.audience, options.brandId ?? null, query]);
 
   useEffect(() => {
-    if (options.enabled === false) {
-      setSuggestions(null);
+    if (key === null) {
+      requestIdRef.current += 1;
+      setState(null);
       setIsLoading(false);
       return;
     }
@@ -27,20 +30,20 @@ export default function useSearchSuggestions(
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
     setIsLoading(true);
-    setError(null);
+    setState(null);
 
     SearchApi.suggest({ q: query || undefined, brandId: options.brandId }, controller.signal)
       .then((result) => {
-        if (requestIdRef.current === requestId) {
-          setSuggestions(result);
+        if (!controller.signal.aborted && requestIdRef.current === requestId) {
+          setState({ key, data: result, error: null });
         }
       })
       .catch((err: any) => {
         if (err?.name === 'CanceledError' || err?.name === 'AbortError') {
           return;
         }
-        if (requestIdRef.current === requestId) {
-          setError(err?.message || 'Failed to load search suggestions');
+        if (!controller.signal.aborted && requestIdRef.current === requestId) {
+          setState({ key, data: null, error: err?.message || 'Failed to load search suggestions' });
         }
       })
       .finally(() => {
@@ -50,7 +53,8 @@ export default function useSearchSuggestions(
       });
 
     return () => controller.abort();
-  }, [options.brandId, options.enabled, query]);
+  }, [key, options.brandId, query]);
 
-  return { suggestions, isLoading, error };
+  const current = key !== null && state?.key === key ? state : null;
+  return { suggestions: current?.data ?? null, isLoading: key !== null && (isLoading || !current), error: current?.error ?? null };
 }

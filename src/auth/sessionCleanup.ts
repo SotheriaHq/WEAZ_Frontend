@@ -11,6 +11,7 @@ import { disconnectSocket } from '@/lib/ws';
 import { purgeWebPersistedQueryCache, ARU_QUERY_CACHE_STORAGE_KEY, WIEZ_QUERY_CACHE_STORAGE_KEY } from '@/query/queryPersistor';
 import { PRIVATE_QUERY_ROOTS } from '@/query/queryKeys';
 import { clearWebMarketSignalQueue } from '@/services/marketSignalQueue';
+import { clearRecentSearches } from '@/lib/searchHistory';
 import { WebSessionStorageAdapter } from '@/auth/sessionAdapter';
 
 const SIGNED_URL_SESSION_STORAGE_KEY = 'wiez_signed_url_cache';
@@ -67,6 +68,7 @@ export const clearWebPrivateCaches = (client?: QueryClient) => {
   brandApi.invalidateSignedUrlCache();
   clearSignedFileUrlSessionCache();
   clearWebMarketSignalQueue();
+  clearRecentSearches();
 
   removeLocalStorageKeys([
     ARU_ACTIVE_BRAND_STORAGE_KEY,
