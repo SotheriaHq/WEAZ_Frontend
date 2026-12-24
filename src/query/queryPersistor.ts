@@ -71,8 +71,19 @@ function containsRestrictedUrl(value: unknown, seen = new WeakSet<object>()): bo
 const isFallbackData = (data: unknown) =>
   typeof data === 'object' && data !== null && (data as { isFallback?: unknown }).isFallback === true;
 
-const isDurablePublicData = (key: readonly unknown[], data: unknown) =>
-  isPersistableWiezQueryKey(key) && !isFallbackData(data) && !containsRestrictedUrl(data);
+const isDurablePublicData = (key: readonly unknown[], data: unknown) => {
+  if (!isPersistableWiezQueryKey(key) || isFallbackData(data) || containsRestrictedUrl(data)) return false;
+  // Public URL resolvers may still return short-lived signed capabilities.
+  // Only a stable HTTPS URL without query or credentials is eligible.
+  if (key[0] === 'media') {
+    if (typeof data !== 'string') return false;
+    try {
+      const url = new URL(data);
+      return url.protocol === 'https:' && !url.search && !url.username && !url.password;
+    } catch { return false; }
+  }
+  return true;
+};
 
 export function sanitizePersistedPublicClient(client: PersistedClient): PersistedClient {
   return {

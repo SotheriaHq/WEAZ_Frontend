@@ -128,7 +128,16 @@ describe('shouldDehydrateWiezQuery', () => {
     expect(shouldDehydrateWiezQuery(query)).toBe(false);
   });
 
-  it('never writes Studio orders', () => {
+  it('retains only stable public URL metadata, never opaque queried URLs', () => {
+    const client = new QueryClient();
+    const key = ['media', 'publicUrl', 'a'];
+    client.setQueryData(key, 'https://cdn.example.com/public.png');
+    expect(shouldDehydrateWiezQuery(client.getQueryCache().find({queryKey:key})!)).toBe(true);
+    client.setQueryData(key, 'https://cdn.example.com/public.png?opaque=possible-capability');
+    expect(shouldDehydrateWiezQuery(client.getQueryCache().find({queryKey:key})!)).toBe(false);
+  });
+
+  it('never writes Studio orders' , () => {
     const client = new QueryClient();
     const key = ['studio', 'orders', 'brand_1', 1, 'all', ''];
     client.setQueryData(key, { items: [] });
