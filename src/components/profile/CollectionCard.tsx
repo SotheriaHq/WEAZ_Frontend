@@ -338,12 +338,14 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   const canOpenCard = !isPublishing && !publishFailed && !isDeleted && hasPersistedCollectionId && Boolean(onClick);
   const publicTextBelow = !onEdit && !isDraft && !isDeleted && !clientStatus;
   const layoutTextBelow = textBelow || publicTextBelow;
+  const canSharePublicCard = String(collection.visibility ?? "").toUpperCase() === "PUBLIC" && backendStatus === "PUBLISHED";
   const openPublicCard = (event: React.MouseEvent) => {
     event.stopPropagation();
     if (canOpenCard) onClick?.(collection.id);
   };
   const sharePublicCard = async (event: React.MouseEvent) => {
     event.stopPropagation();
+    if (!canSharePublicCard) return;
     const url = cardBranch === 'design' ? buildDesignUrl({ legacyCollectionId: collection.id }) : buildCollectionUrl(collection.id);
     try {
       if (navigator.share) await navigator.share({ title: displayTitle, url });
@@ -852,7 +854,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
                 <span ref={commentsMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="comments-chat" size={20} /></span>
                 <span className="text-xs">{commentsCount}</span>
               </button>
-              <button type="button" className="inline-flex min-h-9 items-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>
+              {canSharePublicCard && <button type="button" className="inline-flex min-h-9 items-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>}
             </div>
           )}
           {canOpenCard && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)] text-left" onClick={openPublicCard}>{copy.viewLabel}</button>}
