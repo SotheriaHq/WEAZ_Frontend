@@ -72,8 +72,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
   const active = source[index];
   const viewport = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
-  const [discoveryCollapsed, setDiscoveryCollapsed] = useState(false);
+
   const [guide, setGuide] = useState(false);
   useEffect(() => {
     try { setGuide(localStorage.getItem('aru-desktop-runway-guide-v1') !== 'seen'); }
@@ -83,23 +82,20 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
     setGuide(false);
     try { localStorage.setItem('aru-desktop-runway-guide-v1', 'seen'); } catch {}
   };
-  const [detailsExpanded, setDetailsExpanded] = useState(true);
-  const [actionsExpanded, setActionsExpanded] = useState(true);
-  const [commentsExpanded, setCommentsExpanded] = useState(true);
-
-
-
-
   const railSource = useMemo(() => uniqueRunwayDesigns(discoveryItems ? [...source, ...discoveryItems] : source), [source, discoveryItems]);
   const accountId = useSelector((state: RootState) => state.user.profile?.id);
-  const anchorDesignId = active ? runwayIdentity(active) : '';
+  const [anchorDesignId, setAnchorDesignId] = useState(() => active ? runwayIdentity(active) : '');
+  useEffect(() => { if (!anchorDesignId && active) setAnchorDesignId(runwayIdentity(active)); }, [anchorDesignId, active]);
   const [form, setForm] = useState({query: '', tag: ''});
   const [filter, setFilter] = useState(form);
   const [sort, setSort] = useState<'recommended' | 'newest' | 'random'>('recommended');
   const discovery = useInfiniteQuery({
     queryKey: ['standard-runway-discovery', accountId ?? 'guest', anchorDesignId, filter, sort, discoveryCategory],
     initialPageParam: null as string | null,
-    enabled: remoteDiscovery && !discoveryCollapsed && Boolean(anchorDesignId),
+    enabled: remoteDiscovery && Boolean(anchorDesignId),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: ({pageParam,signal}) => getDesktopRunwayDiscovery({anchorDesignId, ...filter, category:discoveryCategory, sort, cursor:pageParam},signal),
     getNextPageParam: page => page.nextCursor,
     retry: false,
@@ -153,12 +149,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
   }, [index, source.length, hasMore, loadingMore, onLoadMore]);
   if (!active) return null;
   return (
-    <div className={`desktop-runway-stage ${collapsed ? 'desktop-runway-collapsed' : ''} ${discoveryCollapsed ? 'desktop-runway-discovery-collapsed' : ''}`}>
-      <div className="desktop-runway-layout-controls">
-        <button type="button" aria-expanded={!collapsed} aria-controls="desktop-runway-information" onClick={() => setCollapsed(v => !v)}>{collapsed ? 'Show details' : 'Hide details'}</button>
-        <button type="button" aria-expanded={!discoveryCollapsed} aria-controls="desktop-runway-discovery" onClick={() => setDiscoveryCollapsed(v => !v)}>{discoveryCollapsed ? 'Show discovery' : 'Hide discovery'}</button>
-        <button type="button" aria-expanded={guide} aria-controls="desktop-runway-guide" onClick={() => guide ? dismissGuide() : setGuide(true)}>How to browse</button>
-      </div>
+    <div className="desktop-runway-stage">
       {guide ? <section id="desktop-runway-guide" className="desktop-runway-guide" aria-label="How to browse Runway">
         <p><strong>Browse looks:</strong> Scroll inside the canvas or focus it and press ↑ or ↓. Use ← or →, or swipe sideways, for photos in a look. Use Details for discussion and actions, or Discover to jump to another design.</p>
         <button type="button" onClick={dismissGuide}>Got it</button>
@@ -184,26 +175,25 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
           {source.map((item, i) => <div key={runwayIdentity(item)} className="desktop-runway-slide">
             {i === index && target ? (
               <RunwayExposure designId={runwayIdentity(item)} className="h-full min-h-0 w-full">
-                <DesignViewModalContent open item={item} onClose={() => setCollapsed(true)}
+                <DesignViewModalContent open item={item} onClose={() => {}}
                   onCommentCountChange={count => onCommentCountChange?.(item.id, count)}
-                  embeddedPanel={{target, detailsExpanded, actionsExpanded, commentsExpanded}} />
+                  embeddedPanel={{target, detailsExpanded:true, actionsExpanded:true, commentsExpanded:true}} />
               </RunwayExposure>
             ) : Math.abs(i-index) <= 1 ? <Poster item={item} lazy={false}/> : null}
           </div>)}
         </div>
       </section>
-      <aside className="desktop-runway-metadata" aria-label="Design information" hidden={collapsed}>
+      <aside className="desktop-runway-metadata" aria-label="Design information">
         <div id="desktop-runway-information" className="desktop-runway-information">
-          <div className="desktop-runway-section-controls">
-            <button type="button" aria-expanded={detailsExpanded} onClick={() => setDetailsExpanded(v=>!v)}>Details</button>
-            <button type="button" aria-expanded={actionsExpanded} onClick={() => setActionsExpanded(v=>!v)}>Actions</button>
-            <button type="button" aria-expanded={commentsExpanded} onClick={() => setCommentsExpanded(v=>!v)}>Comments</button>
-          </div>
           <div ref={setTarget} className="desktop-runway-portal" />
         </div>
       </aside>
-      <aside id="desktop-runway-discovery" hidden={discoveryCollapsed} className="desktop-runway-discovery" aria-label="Discover more designs">
-        <h2 className="desktop-runway-rail-heading">Discover</h2>
+      <aside id="desktop-runway-discovery" className="desktop-runway-discovery" aria-label="Discover more designs">
+        <div className="desktop-runway-discovery-heading"><h2 className="desktop-runway-rail-heading">Discover</h2>{remoteDiscovery ? <button type="button" aria-label="Refresh discovery" onClick={() => {
+          const nextAnchor = active ? runwayIdentity(active) : anchorDesignId;
+          if (nextAnchor !== anchorDesignId) setAnchorDesignId(nextAnchor);
+          else void discovery.refetch();
+        }}>↻</button> : null}</div>
         {remoteDiscovery ? <form className="desktop-runway-filter" onSubmit={event => {event.preventDefault();setFilter({query:form.query.trim(),tag:form.tag.trim()});}}>
           <input type="search" aria-label="Search discovery" placeholder="Search designs" value={form.query} onChange={event => setForm({...form,query:event.target.value})}/>
           <input aria-label="Filter discovery by tag" placeholder="Tag" value={form.tag} onChange={event => setForm({...form,tag:event.target.value})}/>
