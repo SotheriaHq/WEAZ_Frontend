@@ -129,8 +129,12 @@ for(const width of [320,390,1440]){
     const metadata=card.locator('[data-public-card-metadata]');
     const heading=metadata.getByRole('heading',{name:/A deliberately exceptionally long full garment title/});
     await expect(heading).toBeVisible();
-    const image=await media.boundingBox();const body=await metadata.boundingBox();
-    expect(body!.y).toBeGreaterThanOrEqual(image!.y+image!.height-1);
+    const publicGap=await card.evaluate(el=>{
+      const image=el.querySelector('[data-card-media]')!.getBoundingClientRect();
+      const details=el.querySelector('[data-public-card-metadata]')!.getBoundingClientRect();
+      return details.top-image.bottom;
+    });
+    expect(publicGap).toBeGreaterThanOrEqual(-1);
     expect(await heading.evaluate((e)=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
     await expect(metadata.getByLabel('Price band')).toBeVisible();
     expect(await metadata.getByLabel('Price band').evaluate((e)=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
@@ -155,7 +159,14 @@ for (const width of [390,1440]) {
     const media=card.locator('[data-card-media]');
     const body=card.locator('[data-owner-card-metadata]');
     await expect(body.getByRole('heading',{name:'Owner Design'})).toBeVisible({timeout:20000});
-    expect((await body.boundingBox())!.y).toBeGreaterThanOrEqual((await media.boundingBox())!.y+(await media.boundingBox())!.height-1);
+    const ownerGap=await card.evaluate(el=>{
+      // Both rectangles must come from one layout sample; separate RPCs can
+      // observe different scroll or hover transform animation frames.
+      const image=el.querySelector('[data-card-media]')!.getBoundingClientRect();
+      const details=el.querySelector('[data-owner-card-metadata]')!.getBoundingClientRect();
+      return details.top-image.bottom;
+    });
+    expect(ownerGap).toBeGreaterThanOrEqual(-1);
     expect(await media.locator('img').first().evaluate(e=>getComputedStyle(e).objectFit)).toBe('contain');
     await expect(body.getByRole('button',{name:/View design/i})).toBeVisible();
     await expect(body.getByRole('button',{name:/Open comments/i})).toBeVisible();
@@ -178,10 +189,16 @@ test('actual owner status tabs keep pending, draft and failed cards readable bel
     await page.goto('/profile?tab=Content&visibility='+encodeURIComponent(visibility));
     await dismissConsent(page);
     const card=page.locator('[data-card-layout="image-text"]').filter({has:page.getByRole('heading',{name:title,exact:true})});
-    const media=card.locator('[data-card-media]');
     const body=card.locator('[data-owner-card-metadata]');
     await expect(body.getByRole('heading',{name:title})).toBeVisible({timeout:20000});
-    expect((await body.boundingBox())!.y).toBeGreaterThanOrEqual((await media.boundingBox())!.y+(await media.boundingBox())!.height-1);
+    const ownerGap=await card.evaluate(el=>{
+      // Both rectangles must come from one layout sample; separate RPCs can
+      // observe different scroll or hover transform animation frames.
+      const image=el.querySelector('[data-card-media]')!.getBoundingClientRect();
+      const details=el.querySelector('[data-owner-card-metadata]')!.getBoundingClientRect();
+      return details.top-image.bottom;
+    });
+    expect(ownerGap).toBeGreaterThanOrEqual(-1);
     await expect(body.getByText(status).first()).toBeVisible();
     if(action)await expect(body.getByRole('button',{name:action})).toBeVisible();
   }
