@@ -11,6 +11,7 @@ import { getAvatarFallback, resolveProfileImageSource } from '@/utils/profileIma
 import useCachedResource from '@/hooks/useCachedResource';
 import { queryClient } from '@/query/queryClient';
 import { useBrandPatchState } from '@/context/BrandPatchContext';
+import { publicBrandIdentity } from '@/utils/publicBrandIdentity';
 import { patchToastMessage } from '@/lib/patchPresentation';
 
 type ViewMode = 'grid' | 'list' | 'compact';
@@ -63,7 +64,10 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
       const response = await apiClient.get(endpoint, { signal });
       const payload = response.data?.data ?? response.data;
       const rows = payload?.items ?? payload;
-      return Array.isArray(rows) ? (rows as PatchedBrand[]) : [];
+      return Array.isArray(rows) ? rows.map((row: PatchedBrand) => {
+        const brand = publicBrandIdentity(row);
+        return { ...row, firstName: '', lastName: '', username: brand.username ?? '', brandName: brand.name, brandLogo: brand.logo ?? undefined, profileImage: undefined, profileImageId: brand.logoId, profileImageFile: undefined };
+      }) : [];
     },
     enabled: patchesEnabled,
   });
@@ -183,9 +187,9 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           <p className="font-bold text-gray-900 dark:text-white truncate group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
             {brand.brandName}
           </p>
-          <p className="text-sm text-purple-600/70 dark:text-purple-400/60 font-medium truncate">
+          {brand.username ? <p className="text-sm text-purple-600/70 dark:text-purple-400/60 font-medium truncate">
             @{brand.username}
-          </p>
+          </p> : null}
           {brand.brandTitle && (
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 line-clamp-1 italic">{brand.brandTitle}</p>
           )}
@@ -262,7 +266,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           <p className="font-bold text-gray-900 dark:text-white truncate group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
             {brand.brandName}
           </p>
-          <span className="text-xs text-purple-600/70 dark:text-purple-400/60 font-medium truncate shrink-0">@{brand.username}</span>
+          {brand.username ? <span className="text-xs text-purple-600/70 dark:text-purple-400/60 font-medium truncate shrink-0">@{brand.username}</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-3 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
           {brand.location && (

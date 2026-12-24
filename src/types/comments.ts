@@ -6,6 +6,11 @@ export interface UserSummary {
   firstName?: string | null;
   lastName?: string | null;
   profileImage?: string | null;
+  isBrand?: boolean;
+  brandName?: string | null;
+  brandFullName?: string | null;
+  displayName?: string | null;
+  brandLogo?: string | null;
 }
 
 export interface CommentV2Dto {

@@ -1,3 +1,4 @@
+import { publicBrandIdentity } from '@/utils/publicBrandIdentity';
 import { apiClient } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 import type {
@@ -534,6 +535,7 @@ export interface UpdateMarketPreferencesRequest {
 export const toMarketItem = (raw: RawMarketItem): MarketItem => {
   const collection = (raw.collection as Record<string, unknown>) ?? {};
   const owner = (collection.owner as Record<string, unknown>) ?? {};
+  const brand = publicBrandIdentity(owner, raw);
   const primaryMedia = isObjectRecord(raw.primaryMedia) ? raw.primaryMedia : null;
   const fallbackMedia = isObjectRecord(raw.media)
     ? raw.media
@@ -589,19 +591,10 @@ export const toMarketItem = (raw: RawMarketItem): MarketItem => {
           ? raw.collectionDescription
           : null,
     brandId: String(raw.brandId ?? owner.id ?? ''),
-    brandName:
-      (owner.brandFullName as string) ??
-      (owner.brandName as string) ??
-      (raw.brandName as string) ??
-      (owner.username as string) ??
-      null,
-    username: (owner.username as string) ?? (raw.username as string) ?? null,
-    brandLogo: (owner.profileImage as string) ?? (raw.brandLogo as string) ?? null,
-    brandLogoFileId:
-      (owner.profileImageId as string) ??
-      ((owner.profileImageFile as Record<string, unknown> | undefined)?.id as string | undefined) ??
-      (raw.brandLogoFileId as string | undefined) ??
-      null,
+    brandName: brand.name,
+    username: brand.username,
+    brandLogo: brand.logo,
+    brandLogoFileId: brand.logoId,
     minPrice:
       optionalNumber(collection.minPrice) ?? optionalNumber(raw.minPrice),
     maxPrice:

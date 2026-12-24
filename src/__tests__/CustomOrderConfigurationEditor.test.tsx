@@ -596,4 +596,53 @@ describe('CustomOrderConfigurationEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit in Sizing' }));
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
+
+  it('reports the authoritative draft readiness without validation side effects', async () => {
+    const user = userEvent.setup();
+    const editorRef = createRef<CustomOrderConfigurationEditorHandle>();
+    const onReadinessChange = vi.fn();
+    render(
+      <CustomOrderConfigurationEditor
+        ref={editorRef}
+        sourceType="DESIGN"
+        measurementKeys={[]}
+        measurementGender="WOMEN"
+        onReadinessChange={onReadinessChange}
+      />,
+    );
+
+    await waitFor(() => expect(onReadinessChange).toHaveBeenLastCalledWith(false));
+    expect(toastError).not.toHaveBeenCalled();
+    expect(screen.queryByText('Your draft was saved, but these custom-order settings were not.')).not.toBeInTheDocument();
+
+    await addMeasurementKey(user, 'BUST', 1);
+    await user.type(screen.getByRole('textbox', { name: /buyer instructions/i }), 'Bring final measurements.');
+    await user.type(screen.getByRole('textbox', { name: /base charge/i }), '95000');
+    await user.type(screen.getByRole('textbox', { name: /material cost per yard/i }), '10000');
+    await enterTiming(user);
+    await waitFor(() => expect(onReadinessChange).toHaveBeenLastCalledWith(true));
+    act(() => {
+      expect(editorRef.current?.buildConfigurationDraft()).toMatchObject({
+        buyerInstructionText: 'Bring final measurements.',
+        requiredMeasurementKeys: ['BUST'],
+        baseProductionCharge: '95000',
+        fabricCostPerYard: '10000',
+        productionLeadDays: 7,
+        deliveryMinDays: 2,
+        deliveryMaxDays: 5,
+      });
+    });
+    await user.click(screen.getByRole('checkbox', { name: /rush ordering enabled/i }));
+    await user.type(screen.getByRole('textbox', { name: /rush fee/i }), '9999999');
+    await user.type(screen.getByRole('textbox', { name: /rush lead days/i }), '1');
+    await waitFor(() => expect(onReadinessChange).toHaveBeenLastCalledWith(false));
+    expect(toastError).not.toHaveBeenCalled();
+    expect(screen.queryByText('Your draft was saved, but these custom-order settings were not.')).not.toBeInTheDocument();
+    const rushFee = screen.getByRole('textbox', { name: /rush fee/i });
+    await user.clear(rushFee);
+    await user.type(rushFee, '1000');
+    await waitFor(() => expect(onReadinessChange).toHaveBeenLastCalledWith(true));
+    expect(toastError).not.toHaveBeenCalled();
+    expect(createConfiguration).not.toHaveBeenCalled();
+  });
 });
