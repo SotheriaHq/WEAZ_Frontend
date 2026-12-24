@@ -118,7 +118,7 @@ function MarketComposedHome({
   const emptyMarket = !filtered && catalog.total === 0 && sections.length === 0 && !catalog.isLoading && sectionsSettled;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-4 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-12">
+    <div className="mx-auto w-full max-w-[1440px] px-4 pb-4 pt-2 sm:px-6 sm:pt-3 lg:px-8 lg:pb-12">
       <MarketPagedListSection
         id="market-all-pieces"
         heading={filtered ? "Matching pieces" : "Market catalogue"}
@@ -132,9 +132,7 @@ function MarketComposedHome({
         onTrackSignal={trackMarketSignal}
         topControls
         showCatalog={!emptyMarket && sectionsSettled}
-        beforeCatalog={<div className="space-y-8 sm:space-y-10">
-        <header className="space-y-4">
-          <div role="group" aria-label="Audience" className="flex min-h-[40px] items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        leadingControls={<div role="group" aria-label="Audience" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
             <MarketFilterChip label="All" pressed={filters.audience.length === 0} onToggle={() => setAudience(null)} />
             {AUDIENCES.map((value) => (
               <MarketFilterChip
@@ -144,9 +142,9 @@ function MarketComposedHome({
                 onToggle={() => setAudience(selectedAudience === value ? null : value)}
               />
             ))}
-          </div>
-
-          <div aria-live="polite" className="space-y-2">
+          </div>}
+        beforeCatalog={<div className="space-y-4 sm:space-y-6">
+        <div aria-live="polite" hidden={online && !linkCorrected && !stale && !page?.partial} className="space-y-2">
             {!online ? (
               <MarketNotice emoji="📡" tone="warning">
                 You are offline. Showing what already loaded; new pieces appear when you reconnect.
@@ -171,7 +169,6 @@ function MarketComposedHome({
               Skip to matching pieces
             </a>
           ) : null}
-        </header>
 
         {emptyMarket ? (
           <div className="rounded-3xl bg-purple-50/70 p-10 text-center dark:bg-white/[0.04]">

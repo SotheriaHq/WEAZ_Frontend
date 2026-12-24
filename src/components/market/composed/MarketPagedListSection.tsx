@@ -37,6 +37,7 @@ export interface MarketPagedListSectionProps {
   readonly emptyTitle?: string;
   readonly defaultOrderLabel?: string;
   readonly topControls?: boolean;
+  readonly leadingControls?: ReactNode;
   readonly hideHeading?: boolean;
   readonly showCatalog?: boolean;
   readonly beforeCatalog?: ReactNode;
@@ -57,6 +58,7 @@ export function MarketPagedListSection({
   emptyTitle = 'No pieces yet',
   defaultOrderLabel,
   topControls = false,
+  leadingControls,
   hideHeading = false,
   showCatalog = true,
   beforeCatalog,
@@ -109,7 +111,7 @@ export function MarketPagedListSection({
   const headingId = `${id}-heading`;
 
   return (
-    <section id={topControls ? undefined : id} aria-labelledby={headingId} className="space-y-5 scroll-mt-24">
+    <section id={topControls ? undefined : id} aria-labelledby={headingId} className={`${topControls ? "space-y-4" : "space-y-5"} scroll-mt-24`}>
       {!topControls ? (
       <h2
         id={headingId}
@@ -134,9 +136,10 @@ export function MarketPagedListSection({
         onSort={commitSort}
         onOpenFilters={() => setSheetOpen(true)}
         sheetAtAllWidths={topControls}
+        leadingControls={leadingControls}
       />
 
-      <div aria-live="polite" className="space-y-2">
+      <div aria-live="polite" hidden={!list.notice && !sortDropped && !insufficientEvidence} className="space-y-2">
         {list.notice ? (
           <MarketNotice emoji="✨" onDismiss={list.dismissNotice}>
             {list.notice === 'Prices updated'
