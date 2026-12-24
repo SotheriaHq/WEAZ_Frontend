@@ -1,0 +1,22 @@
+name: Prospective settlement policy contract
+on:
+  pull_request:
+    paths:
+      - 'src/pages/admin/financeSettlementPolicyForm.ts'
+      - 'src/pages/admin/AdminSettlementPoliciesPage.tsx'
+      - 'src/__tests__/financeSettlementPolicyForm.test.ts'
+      - '.github/workflows/prospective-settlement-policy-contract.yml'
+permissions:
+  contents: read
+jobs:
+  policy-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/__tests__/financeSettlementPolicyForm.test.ts src/__tests__/AdminSettlementPoliciesPage.test.tsx
