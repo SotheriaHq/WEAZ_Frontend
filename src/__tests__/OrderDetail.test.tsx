@@ -1,3 +1,4 @@
+import { Profiler } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -278,7 +279,14 @@ describe('OrderDetail', () => {
       confirmed,
       { ...shippedOrder, id: 'another-order', items: [{ name: 'Still in transit' }] },
     ] });
+    let renderedInTransitOnCompletedRoute = false;
     render(
+      <Profiler id="order-history" onRender={() => {
+        if (document.querySelector('output')?.textContent?.includes('status=completed') &&
+            document.body.textContent?.includes('Still in transit')) {
+          renderedInTransitOnCompletedRoute = true;
+        }
+      }}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={['/earlier', '/profile?tab=orders&kind=standard&orderId=order-1']}>
           <Routes>
@@ -286,14 +294,35 @@ describe('OrderDetail', () => {
             <Route path="/earlier" element={<h1>Earlier screen</h1>} />
           </Routes>
         </MemoryRouter>
-      </QueryClientProvider>,
+      </QueryClientProvider>
+      </Profiler>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Delivered and confirmed' }));
     expect(await screen.findByText('/profile?tab=orders&kind=standard&status=completed')).toBeVisible();
     expect(await screen.findByText('Confirmed parcel')).toBeVisible();
     expect(screen.queryByText('Still in transit')).not.toBeInTheDocument();
+    expect(renderedInTransitOnCompletedRoute).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'History back' }));
     expect(screen.getByRole('heading', { name: 'Earlier screen' })).toBeVisible();
+  });
+
+  it('opens a completed deep link without showing in-transit orders and preserves manual filters', async () => {
+    getMyOrders.mockResolvedValue({ items: [
+      { ...shippedOrder, status: 'DELIVERED', buyerConfirmedDeliveryAt: '2026-12-22T12:30:00.000Z', items: [{ name: 'Confirmed parcel' }] },
+      { ...shippedOrder, id: 'another-order', items: [{ name: 'Still in transit' }] },
+    ] });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/profile?tab=orders&kind=standard&status=completed']}>
+          <Routes><Route path="/profile" element={<><OrderHistoryDestination /><OrdersPanel mode="full" /></>} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Confirmed parcel')).toBeVisible();
+    expect(screen.queryByText('Still in transit')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^all$/i }));
+    expect(await screen.findByText('Still in transit')).toBeVisible();
+    expect(screen.getByText('/profile?tab=orders&kind=standard')).toBeVisible();
   });
 
   it.each(['standalone', 'embedded'])('retains live order facts, gallery controls and fulfillment on the %s hero', async (surface) => {

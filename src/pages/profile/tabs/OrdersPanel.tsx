@@ -1636,15 +1636,25 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const standardSummaryByOrderId = ordersData?.standardSummaryByOrderId ?? {};
   const customSummaryByOrderId = ordersData?.customSummaryByOrderId ?? {};
   const error = ordersError ? 'Unable to load your orders right now.' : null;
+  const urlOrderId = mode === 'full' ? searchParams.get('orderId') : null;
+  const rawUrlKind = mode === 'full' ? searchParams.get('kind') : null;
+  const standardCompletedFromUrl = rawUrlKind === 'standard' && searchParams.get('status')?.toLowerCase() === 'completed';
   const [query, setQuery] = useState('');
-  const [standardStatus, setStandardStatus] = useState<StandardStatusFilter>('ALL');
+  const [standardStatus, setStandardStatus] = useState<StandardStatusFilter>(
+    standardCompletedFromUrl ? 'COMPLETED' : 'ALL',
+  );
+  const [lastCompletedRoute, setLastCompletedRoute] = useState(standardCompletedFromUrl);
+  if (lastCompletedRoute !== standardCompletedFromUrl) {
+    setLastCompletedRoute(standardCompletedFromUrl);
+    if (standardCompletedFromUrl) {
+      setStandardStatus('COMPLETED');
+      setQuery('');
+    }
+  }
   const [customStatus, setCustomStatus] = useState<CustomStatusFilter>('ALL');
   const [activeView, setActiveView] = useState<OrdersView>('standard');
   const [selectedCustomPreview, setSelectedCustomPreview] = useState<CustomOrderListItem | null>(null);
 
-  const urlOrderId = mode === 'full' ? searchParams.get('orderId') : null;
-  const rawUrlKind = mode === 'full' ? searchParams.get('kind') : null;
-  const standardCompletedFromUrl = rawUrlKind === 'standard' && searchParams.get('status')?.toLowerCase() === 'completed';
   const urlKind: OrdersView | null =
     rawUrlKind === 'standard' || rawUrlKind === 'custom' ? rawUrlKind : null;
   const urlSelection: OrdersPanelSelection | null =
@@ -1674,12 +1684,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     if (mode !== 'full' || !urlKind) return;
     setActiveView(urlKind);
   }, [mode, urlKind]);
-
-  useEffect(() => {
-    if (!standardCompletedFromUrl) return;
-    setStandardStatus('COMPLETED');
-    setQuery('');
-  }, [standardCompletedFromUrl]);
 
   const standardFilteredOrders = useMemo(() => {
     const needle = query.trim().toLowerCase();
