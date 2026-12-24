@@ -60,4 +60,21 @@ describe('exact TEST permit panel',()=>{
     await screen.findByText('Global TEST guard: admission unavailable.');
     expect(testFeeRefundPermitApi.issue).not.toHaveBeenCalled();
   });
+  it.each([
+    ['SIT_TEST_REFUND_GUARD_ENVIRONMENT','sandbox environment not admitted.'],
+    ['SIT_TEST_REFUND_GUARD_EXECUTION_SUSPENDED','payment execution is suspended.'],
+    ['SIT_TEST_REFUND_GUARD_REFUND_DISABLED','refund execution is not admitted.'],
+    ['SIT_TEST_REFUND_GUARD_SHOPPER_NOT_ADMITTED','this shopper is not admitted.'],
+    ['SIT_TEST_REFUND_GUARD_MERCHANT_UNAVAILABLE','sandbox merchant configuration is unavailable.'],
+    ['unsafe arbitrary remote message','admission unavailable.'],
+  ])('displays only allowlisted coarse rejection for %s without enabling approval',async(code,message)=>{
+    vi.mocked(testFeeRefundPermitApi.preview).mockRejectedValue({response:{status:403,data:{code,message:'raw sensitive diagnostic'}}});
+    render(<TestFeeRefundPermitPanel {...ids}/>);
+    fireEvent.change(screen.getByLabelText('Paystack TEST payment reference'),{target:{value:preview.reference}});
+    fireEvent.click(screen.getByRole('button',{name:'Check exact TEST admission'}));
+    await screen.findByText('Global TEST guard: '+message);
+    expect(screen.queryByText('raw sensitive diagnostic')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(testFeeRefundPermitApi.issue).not.toHaveBeenCalled();
+  });
 });
