@@ -271,46 +271,12 @@ export const PRIVATE_QUERY_ROOTS = new Set<string>([
 
 export const isPersistableWiezQueryKey = (queryKey: readonly unknown[]) => {
   const [root, scope] = queryKey;
-  if (root === 'store') {
-    if (scope === 'panel' && queryKey[2] === 'collections') return false;
-    return scope === 'management' || scope === 'panel' || scope === 'product';
-  }
-  if (root === 'dashboard') {
-    return scope === 'home' || scope === 'analytics';
-  }
-  if (root === 'brand') {
-    return (
-      scope === 'profile' ||
-      scope === 'collections' ||
-      scope === 'collectionDetail' ||
-      scope === 'drafts' ||
-      scope === 'draft-collections'
-    );
-    // `brand.finance` and `brand.reviewsDashboard` intentionally fall through.
-  }
-  if (root === 'design' || root === 'designs' || root === 'config') {
-    return true;
-  }
-  if (root === 'media') {
-    return scope === 'publicUrl';
-  }
-  if (root === 'reviews' || root === 'patches') {
-    return true;
-  }
-  if (root === 'saved') {
-    return scope === 'me';
-  }
-  if (root === 'market') {
-    return (
-      scope === 'feed' ||
-      scope === 'feedCategories' ||
-      scope === 'sections' ||
-      scope === 'sectionDetail' ||
-      scope === 'fallbackProducts'
-    );
-  }
+  // Only explicitly public metadata is durable. Private Studio/account
+  // queries stay warm in memory instead of being restored into a new actor.
+  if (root === 'config') return scope === 'uploadLimits' && queryKey.length === 2;
+  if (root === 'media') return scope === 'publicUrl' && queryKey.length === 3;
   if (root === 'runway') {
-    return scope === 'feed' || scope === 'feedCategories';
+    return scope === 'feedCategories' && queryKey.length === 2;
   }
   return false;
 };

@@ -8,6 +8,8 @@ import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from '@/compone
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { DraftExpiryStats as DraftExpiryStatsComponent } from '@/components/collections/DraftExpiryComponents';
 import useCachedResource from '@/hooks/useCachedResource';
+import { getActiveBrandMembership, isBrandOwner } from '@/lib/brandAccess';
+import { getStoreStatus } from '@/api/StoreApi';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { financeIconDef } from '@/components/icons/definitions/finance';
 import { ordersIconDef } from '@/components/icons/definitions/orders';
@@ -40,6 +42,8 @@ const DashboardHome: React.FC = () => {
   const navigate = useNavigate();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
   const user = useSelector((state: RootState) => state.user.profile);
+  const brandId = getActiveBrandMembership(user)?.brandId ?? null;
+  const owner = Boolean(brandId && isBrandOwner(user));
   const [range, setRange] = useState<DashboardRange>('30d');
   const [periodOpen, setPeriodOpen] = useState(false);
   const periodTrigger = useRef<HTMLButtonElement>(null);
@@ -48,15 +52,15 @@ const DashboardHome: React.FC = () => {
     overview: any;
     draftStats: DraftExpiryStats | null;
   };
-  const dashboardKey = ['dashboard', 'home', user?.id, range] as const;
+  const dashboardKey = ['dashboard', 'home', user?.id, brandId, range] as const;
 
   const { data: dashboardData, loading, error, refetch } = useCachedResource<DashboardHomeData>({
     queryKey: dashboardKey,
     queryFn: async () => {
-      if (!user?.id) throw new Error('No user ID');
+      if (!user?.id || !brandId || !owner) throw new Error('Workspace unavailable');
       const [overviewData, draftStatsData] = await Promise.all([
-        brandApi.getDashboardOverview(user.id, range),
-        getDraftExpiryStats('STORE').catch(() => null),
+        brandApi.getDashboardOverview(brandId, range),
+        getStoreStatus({ expectedBrandId: brandId }).then(status => status.brandId === brandId ? getDraftExpiryStats('STORE') : null).catch(() => null),
       ]);
       if (!overviewData) throw new Error('Overview unavailable');
       return {
@@ -64,7 +68,7 @@ const DashboardHome: React.FC = () => {
         draftStats: draftStatsData,
       };
     },
-    enabled: Boolean(user?.id),
+    enabled: Boolean(user?.id && brandId && owner),
     retainPreviousData: false,
     refetchInterval: 20_000,
   });

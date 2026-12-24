@@ -3,14 +3,17 @@ import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persist
 import type { PersistedClient } from '@tanstack/react-query-persist-client';
 
 import { isPersistableWiezQueryKey } from './queryKeys';
+import { hasMediaUrlSignature, isStorageProviderUrl } from '@/utils/mediaUrlPolicy';
 
-export const WIEZ_QUERY_CACHE_BUSTER = 'WIEZ-web-phase2-v4';
+export const WIEZ_QUERY_CACHE_BUSTER = 'ARU-web-public-cache-v5';
 export const WIEZ_QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const ARU_QUERY_CACHE_STORAGE_KEY = 'ARU_QUERY_CACHE_V1';
 export const WIEZ_QUERY_CACHE_STORAGE_KEY = 'WIEZ_QUERY_CACHE_V1';
 export const QUERY_CACHE_STORAGE_KEY = ARU_QUERY_CACHE_STORAGE_KEY;
 
-const getStorage = () => (typeof window === 'undefined' ? undefined : window.localStorage);
+const getStorage = () => {
+  try { return typeof window === 'undefined' ? undefined : window.localStorage; } catch { return undefined; }
+};
 
 const MAX_PERSISTED_CACHE_BYTES = 4 * 1024 * 1024;
 
@@ -51,7 +54,44 @@ const createSafeStorage = () => {
   };
 };
 
+function containsRestrictedUrl(value: unknown, seen = new WeakSet<object>()): boolean {
+  if (typeof value === 'string') {
+    return /^https?:\/\//i.test(value) && (hasMediaUrlSignature(value) || isStorageProviderUrl(value));
+  }
+  if (value && typeof value === 'object') {
+    if (seen.has(value)) return true;
+    seen.add(value);
+    const restricted = Object.values(value).some(entry => containsRestrictedUrl(entry, seen));
+    seen.delete(value);
+    return restricted;
+  }
+  return false;
+}
+
+const isFallbackData = (data: unknown) =>
+  typeof data === 'object' && data !== null && (data as { isFallback?: unknown }).isFallback === true;
+
+const isDurablePublicData = (key: readonly unknown[], data: unknown) =>
+  isPersistableWiezQueryKey(key) && !isFallbackData(data) && !containsRestrictedUrl(data);
+
+export function sanitizePersistedPublicClient(client: PersistedClient): PersistedClient {
+  return {
+    ...client,
+    clientState: {
+      mutations: [],
+      queries: (client.clientState?.queries ?? []).filter(query =>
+        Array.isArray(query.queryKey) && query.state?.status === 'success' &&
+        isDurablePublicData(query.queryKey, query.state.data)).map(query => ({
+          queryKey: query.queryKey,
+          queryHash: query.queryHash,
+          state: { ...query.state, error: null, fetchFailureReason: null, fetchMeta: null },
+        })),
+    },
+  };
+}
+
 const serializeWithinBudget = (client: PersistedClient): string => {
+  client = sanitizePersistedPublicClient(client);
   let serialized = JSON.stringify(client);
   if (serialized.length <= MAX_PERSISTED_CACHE_BYTES) {
     return serialized;
@@ -81,15 +121,12 @@ export const wiezQueryPersister = createSyncStoragePersister({
   key: ARU_QUERY_CACHE_STORAGE_KEY,
   throttleTime: 1000,
   serialize: serializeWithinBudget,
+  deserialize: value => sanitizePersistedPublicClient(JSON.parse(value)),
 });
-
-const isFallbackData = (data: unknown) =>
-  typeof data === 'object' && data !== null && (data as { isFallback?: unknown }).isFallback === true;
 
 export const shouldDehydrateWiezQuery: typeof defaultShouldDehydrateQuery = (query) =>
   defaultShouldDehydrateQuery(query) &&
-  isPersistableWiezQueryKey(query.queryKey) &&
-  !isFallbackData(query.state.data);
+  isDurablePublicData(query.queryKey, query.state.data);
 
 let primed = false;
 
@@ -103,9 +140,14 @@ export function primeWiezQueryCacheFromStorage(
     const restored = wiezQueryPersister.restoreClient();
     if (!restored || typeof (restored as Promise<unknown>).then === 'function') return false;
     const persisted = restored as PersistedClient;
-    if (persisted.buster !== WIEZ_QUERY_CACHE_BUSTER) return false;
-    if (!persisted.timestamp || now - persisted.timestamp > WIEZ_QUERY_CACHE_MAX_AGE_MS) return false;
-    hydrate(client, persisted.clientState);
+    if (persisted.buster !== WIEZ_QUERY_CACHE_BUSTER ||
+        !persisted.timestamp || now - persisted.timestamp > WIEZ_QUERY_CACHE_MAX_AGE_MS) {
+      getStorage()?.removeItem(ARU_QUERY_CACHE_STORAGE_KEY);
+      return false;
+    }
+    const sanitized = sanitizePersistedPublicClient(persisted);
+    createSafeStorage()?.setItem(ARU_QUERY_CACHE_STORAGE_KEY, serializeWithinBudget(sanitized));
+    hydrate(client, sanitized.clientState);
     return true;
   } catch {
     return false;

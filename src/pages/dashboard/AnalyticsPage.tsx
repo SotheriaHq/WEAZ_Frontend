@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { brandApi } from '@/api/BrandApi';
 import useCachedResource from '@/hooks/useCachedResource';
+import { getActiveBrandMembership, isBrandOwner } from '@/lib/brandAccess';
 import { 
   BarChart, 
   Bar, 
@@ -17,17 +18,22 @@ import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 
 const AnalyticsPage: React.FC = () => {
   const user = useSelector((state: RootState) => state.user.profile);
+  const brandId = getActiveBrandMembership(user)?.brandId ?? null;
+  const owner = Boolean(brandId && isBrandOwner(user));
   const [range, setRange] = useState<'7d' | '30d' | 'ytd'>('30d');
-  const { data, loading } = useCachedResource<any>({
-    queryKey: ['dashboard', 'analytics', user?.id, range],
-    queryFn: async () => brandApi.getDashboardAnalytics(user!.id, range),
-    enabled: Boolean(user?.id),
+  const { data, loading, error } = useCachedResource<any>({
+    queryKey: ['dashboard', 'analytics', user?.id, brandId, range],
+    queryFn: async () => brandApi.getDashboardAnalytics(brandId!, range),
+    enabled: Boolean(user?.id && brandId && owner),
+    retainPreviousData: false,
   });
 
   if (loading && !data) {
     return <StudioPageSkeleton variant="dashboard" />;
   }
 
+  if (!owner) return <p role="status" className="text-sm text-theme-secondary">Analytics is available to the confirmed brand owner.</p>;
+  if (error || !data) return <p role="status" className="text-sm text-theme-secondary">Analytics is unavailable. Please retry.</p>;
   const currency = data?.currency || 'NGN';
 
   return (

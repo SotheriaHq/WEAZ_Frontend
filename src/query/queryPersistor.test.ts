@@ -12,6 +12,7 @@ import {
 
 
 const NOW = Date.UTC(2026, 10, 9, 12, 0, 0);
+const PUBLIC_KEY = ['runway', 'feedCategories'];
 const DASHBOARD_KEY = ['dashboard', 'home', 'user_1', '30d'];
 
 function persistedSnapshot(overrides: { buster?: string; timestamp?: number } = {}) {
@@ -22,10 +23,10 @@ function persistedSnapshot(overrides: { buster?: string; timestamp?: number } = 
       mutations: [],
       queries: [
         {
-          queryKey: DASHBOARD_KEY,
-          queryHash: JSON.stringify(DASHBOARD_KEY),
+          queryKey: PUBLIC_KEY,
+          queryHash: JSON.stringify(PUBLIC_KEY),
           state: {
-            data: { overview: { kpis: { totalRevenue: 125_000 } } },
+            data: { categories: ['Dresses'] },
             dataUpdateCount: 1,
             dataUpdatedAt: NOW - 60_000,
             error: null,
@@ -56,10 +57,29 @@ describe('primeWiezQueryCacheFromStorage', () => {
     const client = new QueryClient();
 
     expect(primeWiezQueryCacheFromStorage(client, NOW)).toBe(true);
-    expect(client.getQueryData(DASHBOARD_KEY)).toEqual({ overview: { kpis: { totalRevenue: 125_000 } } });
+    expect(client.getQueryData(PUBLIC_KEY)).toEqual({ categories: ['Dresses'] });
   });
 
-  it('runs once per page load', () => {
+  it('scrubs an otherwise valid cache containing old private and signed records', () => {
+    const snapshot = persistedSnapshot();
+    const publicRow = snapshot.clientState.queries[0];
+    const record = (key: string[], data: unknown) => ({ ...publicRow, queryKey: key, queryHash: JSON.stringify(key), state: { ...publicRow.state, data } });
+    const mixed = { ...snapshot, clientState: { mutations: [{ private: 'actor-a' }], queries: [
+      publicRow, record(DASHBOARD_KEY, { revenue: 123456 }),
+      record(['media','publicUrl','secret'], { url:'https://cdn.example.com/a.jpg?X-Amz-Signature=private' }),
+      record(['runway','feed','all','actor-b'], { private:'actor-b' }),
+    ] } };
+    window.localStorage.setItem(QUERY_CACHE_STORAGE_KEY, JSON.stringify(mixed));
+    const client = new QueryClient();
+    expect(primeWiezQueryCacheFromStorage(client, NOW)).toBe(true);
+    expect(client.getQueryData(PUBLIC_KEY)).toEqual({ categories: ['Dresses'] });
+    expect(client.getQueryData(DASHBOARD_KEY)).toBeUndefined();
+    expect(client.getQueryData(['media','publicUrl','secret'])).toBeUndefined();
+    expect(client.getQueryData(['runway','feed','all','actor-b'])).toBeUndefined();
+    expect(window.localStorage.getItem(QUERY_CACHE_STORAGE_KEY)).not.toMatch(/123456|private|actor-b/);
+  });
+
+  it('runs once per page load' , () => {
     window.localStorage.setItem(QUERY_CACHE_STORAGE_KEY, JSON.stringify(persistedSnapshot()));
     expect(primeWiezQueryCacheFromStorage(new QueryClient(), NOW)).toBe(true);
     expect(primeWiezQueryCacheFromStorage(new QueryClient(), NOW)).toBe(false);
@@ -94,11 +114,11 @@ describe('primeWiezQueryCacheFromStorage', () => {
 });
 
 describe('shouldDehydrateWiezQuery', () => {
-  it('writes real Studio dashboard data to disk', () => {
+  it('does not write private Studio dashboard data to disk', () => {
     const client = new QueryClient();
     client.setQueryData(DASHBOARD_KEY, { overview: { kpis: {} } });
     const query = client.getQueryCache().find({ queryKey: DASHBOARD_KEY })!;
-    expect(shouldDehydrateWiezQuery(query)).toBe(true);
+    expect(shouldDehydrateWiezQuery(query)).toBe(false);
   });
 
   it('never writes the empty stand-in shown before anything real loaded', () => {

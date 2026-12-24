@@ -20,6 +20,8 @@ const UNIFIED_CHECKOUT_QUEUE_SESSION_STORAGE_KEY = 'wiez.unifiedCheckout.queue.v
 export const isWebPrivateSessionQueryKey = (queryKey: QueryKey) => {
   const [root, scope] = queryKey;
   if (typeof root !== 'string') return false;
+  if (root === 'runway') return scope !== 'feedCategories';
+  if (root === 'market') return true;
   if (root === 'media') return scope === 'signedUrl';
   return PRIVATE_QUERY_ROOTS.has(root);
 };
