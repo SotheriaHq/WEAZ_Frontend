@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { apiClient } from '@/api/httpClient';
 import ContentTile from '@/components/catalog/ContentTile';
+import { resolveSavedBrandLabel } from '@/utils/savedBrandLabel';
 import { routeForSavedItem } from '@/utils/savedItemRoute';
 import useCachedResource from '@/hooks/useCachedResource';
 import useClipTarget, { type ClipTargetType } from '@/features/clipping/useClipTarget';
@@ -28,6 +29,8 @@ interface SavedItem {
   brand: {
     id: string;
     username: string;
+    isBrand?: boolean;
+    brandFullName?: string;
     firstName: string;
     lastName: string;
     profileImage?: string;
@@ -82,6 +85,8 @@ const toSavedItems = (raw: unknown): SavedItem[] => {
         brand: {
           id: String(brand.id ?? ''),
           username: String(brand.username ?? ''),
+          isBrand: typeof brand.isBrand === 'boolean' ? brand.isBrand : undefined,
+          brandFullName: typeof brand.brandFullName === 'string' ? brand.brandFullName.trim() : undefined,
           firstName: String(brand.firstName ?? ''),
           lastName: String(brand.lastName ?? ''),
           profileImage: typeof brand.profileImage === 'string' ? brand.profileImage : undefined,
@@ -91,9 +96,6 @@ const toSavedItems = (raw: unknown): SavedItem[] => {
     })
     .filter((item): item is SavedItem => Boolean(item));
 };
-
-const brandLabel = (brand: SavedItem['brand']): string =>
-  [brand.firstName, brand.lastName].filter(Boolean).join(' ') || brand.username || 'Unknown';
 
 export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   const navigate = useNavigate();
@@ -202,7 +204,7 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
         <ContentTile
           key={item.id}
           title={item.title}
-          subtitle={brandLabel(item.brand)}
+          subtitle={resolveSavedBrandLabel(item.brand)}
           priceLabel={typeof item.price === 'number' ? formatPrice(item.price) : null}
           mediaUrl={item.thumbnail ?? null}
           mediaAlt={item.title}

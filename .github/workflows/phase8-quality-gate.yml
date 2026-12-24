@@ -205,6 +205,9 @@ jobs:
       - name: Store collection publication status
         run: npx vitest run src/utils/storeCollectionPublication.test.ts src/utils/isPublishedCatalogProduct.test.ts
 
+      - name: Public clipped content labels
+        run: npx vitest run src/utils/savedBrandLabel.test.ts
+
       - name: Store collection product provenance
         run: npx vitest run src/utils/collectionProductProvenance.test.ts
 
