@@ -212,6 +212,9 @@ jobs:
         run: npx vitest run src/utils/collectionProductProvenance.test.ts
 
 
+      - name: Scoped SIT pilot and canonical recovery decisions
+        run: npx vitest run src/pages/admin/StandardDeliveryPilot.test.tsx src/api/standardDeliveryRecovery.test.ts src/pages/checkout/PaymentReturnPage.test.tsx src/__tests__/StudioPolicyCache.test.tsx src/pages/checkout/CheckoutFeeAcknowledgement.test.tsx
+
       - name: Payment return pending status regression
         run: npx vitest run src/pages/checkout/PaymentReturnPage.test.tsx
 
