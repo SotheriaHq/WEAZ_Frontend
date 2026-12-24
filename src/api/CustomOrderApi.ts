@@ -277,6 +277,7 @@ export interface CustomOrderSchedule {
   daysRemaining: number | null;
   daysOverdue: number;
   extensionDaysGranted: number;
+  deliveryCountdown?: Pick<CustomOrderSchedule, 'state' | 'daysRemaining' | 'daysOverdue'>;
 }
 
 
