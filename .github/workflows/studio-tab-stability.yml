@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/pages/studio/CustomOrdersPage.tsx'
       - 'src/pages/dashboard/OrderManagement.tsx'
+      - 'src/pages/dashboard/OrderManagement.responsive.css'
       - 'src/pages/profile/tabs/OrdersPanel.tsx'
       - 'src/pages/orders/MyOrders.tsx'
       - 'tests/desktop-regression/**'

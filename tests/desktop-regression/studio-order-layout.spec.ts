@@ -106,7 +106,7 @@ for(const viewport of sizes) test('complete Studio order identity and Details at
   await expect(list.getByRole('button',{name:'View order synthetic-order-0',exact:true})).toBeVisible();
   expect(Math.abs((await list.boundingBox())!.height-initialHeight)).toBeLessThanOrEqual(1);
   await categories.getByRole('button',{name:'Returns',exact:true}).click();
-  await expect(list.getByText('No orders found matching your criteria.').first()).toBeVisible();
+  await expect(list.getByText('No orders found matching your criteria.').and(page.locator(':visible'))).toBeVisible();
   expect(Math.abs((await list.boundingBox())!.height-initialHeight)).toBeLessThanOrEqual(1);
   expect(await list.evaluate(el=>el.scrollTop)).toBe(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
