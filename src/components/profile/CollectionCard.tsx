@@ -6,6 +6,7 @@ import { AruIcon } from '@/components/icons/AruIcon';
 import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 import type { CollectionDto } from '../../types/profile';
 import { formatPrice } from '@/utils/helpers';
+import { buildCollectionUrl, buildDesignUrl } from '@/utils/publicUrlBuilder';
 import { brandApi } from '@/api/BrandApi';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@/components/ui/Dropdown';
@@ -335,14 +336,33 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   };
 
   const canOpenCard = !isPublishing && !publishFailed && !isDeleted && hasPersistedCollectionId && Boolean(onClick);
+  const publicTextBelow = !onEdit && !isDraft && !isDeleted && !clientStatus;
+  const layoutTextBelow = textBelow || publicTextBelow;
+  const openPublicCard = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (canOpenCard) onClick?.(collection.id);
+  };
+  const sharePublicCard = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    const url = cardBranch === 'design' ? buildDesignUrl({ legacyCollectionId: collection.id }) : buildCollectionUrl(collection.id);
+    try {
+      if (navigator.share) await navigator.share({ title: displayTitle, url });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(url); toast.success('Link copied'); }
+      else toast.error('Sharing is unavailable on this device.');
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) toast.error('Could not share this item.');
+    }
+  };
+
 
   return (
     <>
     <div 
       data-entity-type={entityType}
       data-card-branch={cardBranch}
-      data-card-layout={textBelow ? 'image-text' : 'overlay'}
-      className={`relative group w-full overflow-hidden shadow-md transition-transform duration-200 rounded-xl ${textBelow ? 'border border-theme bg-[color:var(--surface-base)]' : ''} ${
+      data-card-layout={layoutTextBelow ? 'image-text' : 'overlay'}
+      data-public-content-card={publicTextBelow ? 'true' : undefined}
+      className={`relative group w-full overflow-hidden shadow-md transition-transform duration-200 rounded-xl ${textBelow ? 'border border-theme bg-[color:var(--surface-base)]' : publicTextBelow ? 'bg-[color:var(--surface-base)]' : ''} ${
         canOpenCard ? 'cursor-pointer md:hover:scale-[1.02]' : 'cursor-default'
       }`}
       onClick={canOpenCard ? () => onClick?.(collection.id) : undefined}
@@ -353,7 +373,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           4:5 → 4:5.5 is exactly +10% height. At two cards per row the width is
           fixed by the grid, so height is the only dimension that can give the
           artwork more room. */}
-      <div className={`relative w-full overflow-hidden bg-transparent ${textBelow ? "aspect-[4/5]" : "aspect-[4/5.5]"}`}>
+      <div data-card-media className={`relative w-full overflow-hidden bg-[color:var(--surface-base)] ${layoutTextBelow ? "aspect-[4/5]" : "aspect-[4/5.5]"}`}>
         {(isPublishing || publishFailed) && (
           <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-center text-white backdrop-blur-sm">
             {isPublishing ? (
@@ -428,11 +448,11 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
                 kind="image"
                 src={clientPreviewUrl}
                 alt=""
-                fit="cover"
+                fit="contain"
                 maxHeightClassName="max-h-none"
                 maxWidthClassName="max-w-full"
                 className="absolute inset-0 h-full w-full"
-                mediaClassName="block h-full w-full object-cover"
+                mediaClassName="block h-full w-full object-contain"
               />
             ) : (
               <div className="absolute inset-0 animate-pulse bg-gray-100 dark:bg-white/10" />
@@ -451,11 +471,11 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
                     muted
                     loop
                     playsInline
-                    fit="cover"
+                    fit="contain"
                     maxHeightClassName="max-h-none"
                     maxWidthClassName="max-w-full"
                     className="absolute inset-0 h-full w-full"
-                    mediaClassName="block h-full w-full object-cover"
+                    mediaClassName="block h-full w-full object-contain"
                     onLoadedData={() => setImgLoaded(true)}
                   />
                 );
@@ -465,16 +485,16 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
                   kind="image"
                   src={resolvedDisplaySrc}
                   alt={displayTitle}
-                  fit="cover"
+                  fit="contain"
                   maxHeightClassName="max-h-none"
                   maxWidthClassName="max-w-full"
                   className="absolute inset-0 h-full w-full"
-                  mediaClassName="block h-full w-full object-cover"
+                  mediaClassName="block h-full w-full object-contain"
                   onLoad={() => setImgLoaded(true)}
                 />
               );
             })()}
-            {previewSources.length > 1 && previewSources[hoverFrame]?.productName && (
+            {!publicTextBelow && previewSources.length > 1 && previewSources[hoverFrame]?.productName && (
               <div className="absolute bottom-2 left-3 z-20 max-w-[calc(100%-4rem)]">
                 <span className="inline-block rounded-full border border-white/20 bg-black/45 px-3 py-1 text-xs font-medium text-white backdrop-blur-md truncate shadow-sm transition-opacity duration-300">
                   {previewSources[hoverFrame].productName}
@@ -510,7 +530,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             40% — deep enough to read as a separate dark panel laid on top of
             the photo. It only has to carry the title and price, so it is now
             shallower and lighter, and stops well short of the midpoint. */}
-        {!textBelow && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/55 via-black/20 to-transparent" />}
+        {!layoutTextBelow && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/55 via-black/20 to-transparent" />}
         
         {/* Entity badge (top left).
             Same rule as the review chip: a label that only restates where the
@@ -581,7 +601,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         )}
 
         {/* Vertical Action Bar (like in Reels) - Right side */}
-        {!isDraft && !isDeleted && hasPersistedCollectionId && (
+        {!publicTextBelow && !isDraft && !isDeleted && hasPersistedCollectionId && (
         <div className="hidden md:flex absolute bottom-28 right-2 z-10 flex-col items-center gap-3">
           {/* Legacy thread targets are still collection-backed for design rows. */}
           <ThreadButton
@@ -625,7 +645,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         )}
 
         {/* Desktop Bottom Info */}
-        {!textBelow && <div className={`hidden md:block absolute bottom-0 left-0 right-0 text-white z-10 ${compact ? 'p-2' : 'p-3'}`}>
+        {!layoutTextBelow && <div className={`hidden md:block absolute bottom-0 left-0 right-0 text-white z-10 ${compact ? 'p-2' : 'p-3'}`}>
           {/* Brand Info with Avatar */}
           <div className="flex items-center gap-2 mb-2">
             <div className="w-7 h-7 flex-shrink-0 ring-1 ring-white/30 rounded-sm overflow-hidden">
@@ -771,7 +791,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             does the readability work, so the bar now contributes no surface of
             its own: no fill, no blur, no border. Title and price simply sit in
             the card's bottom margin, over its own artwork. */}
-        {!textBelow && <div className="md:hidden absolute bottom-0 left-0 right-0 px-2.5 pb-2 pt-1 z-10 flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
+        {!layoutTextBelow && <div className="md:hidden absolute bottom-0 left-0 right-0 px-2.5 pb-2 pt-1 z-10 flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
           <div className="flex-1 min-w-0 flex flex-col justify-center">
             <h3
               className="font-bold text-white truncate leading-tight uppercase tracking-wide drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]"
@@ -787,9 +807,9 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           </div>
         </div>}
       </div>
-      {textBelow && (
+      {textBelow && !publicTextBelow && (
         <div data-owner-card-metadata className="min-w-0 space-y-1 p-2.5 text-theme">
-          <h3 className="line-clamp-2 text-sm font-bold leading-tight">{displayTitle}</h3>
+          <h3 className="text-sm font-bold leading-tight [overflow-wrap:anywhere]">{displayTitle}</h3>
           <div className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
             {(baseBand || saleBand) && (
               <div className="min-w-0">
@@ -799,6 +819,43 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             )}
             <span className="shrink-0 text-[10px] text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
           </div>
+        </div>
+      )}
+
+      {publicTextBelow && (
+        <div data-public-card-metadata className="min-w-0 space-y-1.5 px-2.5 py-2 text-theme">
+          {(brandName || username) && (
+            <div className="flex min-w-0 items-start gap-2">
+              <ImageWithFallback src={brandLogo} fileId={collection.brandLogoFileId} alt="" fit="cover" containerClassName="size-7 shrink-0 rounded-sm" rounded="sm" fallbackName={brandName || username || 'B'} />
+              <div className="min-w-0 flex-1 break-words">
+                {brandName && <p className="text-xs font-semibold leading-snug">{brandName}</p>}
+                {username && <p className="text-[10px] text-theme-secondary break-all">@{username}</p>}
+              </div>
+            </div>
+          )}
+          <h3 className="text-sm font-bold leading-snug [overflow-wrap:anywhere]">{displayTitle}</h3>
+          {previewSources.length > 1 && previewSources[hoverFrame]?.productName && <p className="text-xs text-theme-secondary [overflow-wrap:anywhere]">{previewSources[hoverFrame].productName}</p>}
+          <div className="flex flex-wrap items-baseline justify-between gap-1">
+            {(baseBand || saleBand) && <div className="min-w-0 [overflow-wrap:anywhere]">
+              {showStacked && baseBand && <p className="text-[10px] aru-price-former" aria-label="Original price">{baseBand}</p>}
+              <p className="text-xs font-bold aru-price-current" aria-label={saleBand ? "Sale price" : "Price band"}>{singleBand}</p>
+            </div>}
+            <span className="text-xs text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
+          </div>
+          {hasPersistedCollectionId && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Design interactions">
+              <ThreadButton contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount} initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} />
+              <button type="button" className="inline-flex min-h-9 items-center justify-center" onClick={(event) => { clipMotion.trigger(); handleToggleSave(event); }} disabled={resolvedSaveBusy} aria-label={resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
+                <span ref={clipMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="clip" size={20} active={resolvedSaved} /></span>
+              </button>
+              <button type="button" className="inline-flex min-h-9 items-center gap-1" onClick={(event) => { commentsMotion.trigger(); openPublicCard(event); }} disabled={!canOpenCard} aria-label={`Open comments (${commentsCount})`}>
+                <span ref={commentsMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="comments-chat" size={20} /></span>
+                <span className="text-xs">{commentsCount}</span>
+              </button>
+              <button type="button" className="inline-flex min-h-9 items-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>
+            </div>
+          )}
+          {canOpenCard && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)] text-left" onClick={openPublicCard}>{copy.viewLabel}</button>}
         </div>
       )}
     </div>
