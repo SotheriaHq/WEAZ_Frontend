@@ -109,6 +109,12 @@ describe('desktop fixed-stage Runway', () => {
     fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
     await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({query:'Lace',anchorDesignId:'Adire'}), expect.any(AbortSignal)));
     expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Buba')).toBeVisible();
+    const sort = within(rail).getByRole('group',{name:'Sort discovery'});
+    expect(within(sort).getByRole('button',{name:'Recommended'})).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(within(sort).getByRole('button',{name:'Random'}));
+    await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({sort:'random',anchorDesignId:'Adire'}),expect.any(AbortSignal)));
+    expect(within(sort).getByRole('button',{name:'Random'})).toHaveAttribute('aria-pressed','true');
+    expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Buba')).toBeVisible();
   });
 });
 

@@ -282,7 +282,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
         <button type="button" disabled={activeWindow === lastWindow} onClick={() => goToWindow(activeWindow + 1)}>Older comments</button>
       </nav> : null}
       {/* List — scrolls inline, no frame of its own; the modal supplies the surface. */}
-      <div ref={commentScroller} className="min-h-0 flex-1 overflow-y-auto scrollbar-wiez overscroll-contain pr-1">
+      <div ref={commentScroller} tabIndex={boundedDesktopPaging ? 0 : undefined} role={boundedDesktopPaging ? "region" : undefined} aria-label={boundedDesktopPaging ? "Comments list" : undefined} className="min-h-0 flex-1 overflow-y-auto scrollbar-wiez overscroll-contain pr-1">
         <div className="space-y-1">
           {visibleItems.map((c) => (
             <div

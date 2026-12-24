@@ -16,14 +16,14 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false) {
-  await page.addInitScript(() => {
+async function installMocks(page:Page, longDescription = false, theme:'light'|'dark'='light') {
+  await page.addInitScript((theme) => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
     localStorage.setItem('wiez.consent',consent);
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  });
+    localStorage.setItem('theme',theme);
+    localStorage.setItem('wiez.theme',theme);
+  },theme);
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -94,6 +94,14 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     const stageBefore=await stage.boundingBox();
     expect(before).not.toBeNull();
     expect(stageBefore).not.toBeNull();
+    expect(await rail.locator('.desktop-runway-rail-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+    await expect(meta.locator('.desktop-runway-price-value')).toHaveClass(/aru-price-current/);
+    await expect(meta.getByRole('heading',{name:'Comments'})).toBeVisible();
+    await expect(meta.getByRole('region',{name:'Comments list'})).toBeVisible();
+    await expect(meta.getByRole('textbox',{name:'Add a comment'})).toBeVisible();
+    await expect(meta.getByRole('button',{name:'Bag It'})).toBeVisible();
+    await expect(meta.getByRole('button',{name:'Store',exact:true})).toBeVisible();
+    await expect(meta.getByRole('button',{name:'Message',exact:true})).toBeVisible();
     if(viewport.width >= 1600){
       expect(before!.width).toBeGreaterThanOrEqual(360);
       const railBounds=await rail.boundingBox();
@@ -154,7 +162,8 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await expect(rail.getByRole('button',{name:'Buba Set'})).toHaveCount(0);
     await rail.getByRole('textbox',{name:'Filter discovery by tag'}).clear();
     await rail.getByRole('button',{name:'Apply filters'}).click();
-    await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('newest');
+    await rail.getByRole('group',{name:'Sort discovery'}).getByRole('button',{name:'Newest'}).click();
+    await expect(rail.getByRole('button',{name:'Newest'})).toHaveAttribute('aria-pressed','true');
     await page.screenshot({path:info.outputPath(`stage-${viewport.width}.png`),animations:'disabled'});
     await expect(page.getByRole('button',{name:'Hide details'})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Hide discovery'})).toHaveCount(0);
@@ -304,4 +313,46 @@ test('1918 × 874 viewport has one design during wheel momentum, keyboard and sw
   expect(await stage.boundingBox()).toEqual(primary);
   expect(await meta.boundingBox()).toEqual(metadata);
   await page.screenshot({path:info.outputPath('one-content-1918x874.png')});
+});
+
+test('chosen B metadata and C independent Discovery in dark theme with real controls',async({page},info)=>{
+  await page.setViewportSize({width:1280,height:800});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await installMocks(page,false,'dark');
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const rail=page.getByRole('complementary',{name:'Discover more designs'});
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  const actions=meta.locator('.desktop-runway-action-grid');
+  await expect(actions.getByRole('button',{name:'Bag It'})).toHaveCSS('grid-column-start','1');
+  await expect(actions.getByRole('button',{name:'Bag It'})).toHaveCSS('grid-column-end','-1');
+  await expect(meta.locator('.desktop-runway-reaction')).toBeVisible();
+  const color=await meta.locator('.desktop-runway-price-value').evaluate(el=>getComputedStyle(el).fontWeight);
+  expect(Number(color)).toBeGreaterThanOrEqual(700);
+  await actions.getByRole('button',{name:'Message',exact:true}).click();
+  await expect(meta.getByRole('textbox',{name:'Message this brand'})).toBeFocused();
+  await meta.getByRole('textbox',{name:'Message this brand'}).press('Escape');
+  await expect(meta.getByRole('textbox',{name:'Message this brand'})).toHaveCount(0);
+  const composer=meta.getByRole('textbox',{name:'Add a comment'});
+  await composer.focus();
+  await expect(composer).toHaveCSS('outline-style','none');
+  const focusShadow=await composer.evaluate(el=>getComputedStyle(el).boxShadow);
+  expect(focusShadow).toMatch(/^(?:none|rgba?\([^)]*\) 0px -[1-3]px 0px 0px inset)$/);
+  const stageId=await stage.locator('[data-active-design]').getAttribute('data-active-design');
+  await composer.fill('Synthetic local comment draft');
+  await expect(stage.locator('[data-active-design]')).toHaveAttribute('data-active-design',stageId!);
+  await composer.clear();
+  await rail.getByRole('button',{name:'Random'}).click();
+  await expect(rail.getByRole('button',{name:'Random'})).toHaveAttribute('aria-pressed','true');
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  await rail.getByRole('button',{name:'Buba Set'}).click();
+  await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await expect(stage.locator('[data-active-design]')).toHaveCount(1);
+  await expect(page.locator('nav').getByRole('button',{name:'Gallery view'})).toHaveAttribute('aria-pressed','false');
+  await page.screenshot({path:info.outputPath('chosen-B-C-dark-1280.png'),animations:'disabled'});
+  await page.getByRole('button',{name:'Gallery view'}).click();
+  await expect(page.locator('nav').getByRole('button',{name:'Stage view'})).toHaveAttribute('aria-pressed','true');
+  await expect(meta).toHaveCount(0);
 });

@@ -658,12 +658,13 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           ) : null}
 
           {location.pathname === '/runway' && !isMobileViewport ? <button type="button"
-            className="shrink-0 rounded-full border border-theme px-3 py-1.5 text-xs font-semibold"
+            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[color:var(--surface-muted)] px-3 text-xs font-semibold text-theme transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[color:var(--brand-primary)]"
+            aria-pressed={new URLSearchParams(location.search).get('runwayView') === 'gallery'}
             onClick={() => {
               const params = new URLSearchParams(location.search);
               if (params.get('runwayView') === 'gallery') params.delete('runwayView'); else params.set('runwayView','gallery');
               navigate({pathname: location.pathname, search: params.toString(), hash: location.hash}, {state: location.state});
-            }}>{new URLSearchParams(location.search).get('runwayView') === 'gallery' ? 'Stage view' : 'Gallery view'}</button> : null}
+            }}><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className="text-primary">{new URLSearchParams(location.search).get('runwayView') === 'gallery' ? <><rect x="4.5" y="2" width="7" height="12" rx="1.5"/><path d="M2 5v6m12-6v6"/></> : <><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></>}</svg><span>{new URLSearchParams(location.search).get('runwayView') === 'gallery' ? 'Stage view' : 'Gallery view'}</span></button> : null}
           {isSettingsPage ? <div id="settings-navbar-controls" className="flex shrink-0 items-center" /> : null}
           {user ? renderProfileMenu() : null}
         </div>

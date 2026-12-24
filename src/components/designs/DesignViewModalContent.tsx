@@ -1166,18 +1166,18 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const desktopMetadata = (
     <div className={embeddedPanel ? "desktop-runway-meta-body flex h-full min-h-0 min-w-0 flex-col overflow-hidden text-theme" : "flex h-full min-w-0 flex-col overflow-hidden bg-white/65 text-slate-900 dark:bg-[#0f0b11]/70 dark:text-white"}>
               {/* Fixed metadata header — never scrolls; only the comments feed below does. */}
-              <div className={embeddedPanel ? "shrink-0 space-y-2 px-2 pb-2" : "shrink-0 space-y-2.5 p-3.5 md:p-4"}>
+              <div className={embeddedPanel ? "desktop-runway-metadata-top shrink-0" : "shrink-0 space-y-2.5 p-3.5 md:p-4"}>
                 <div className={embeddedPanel ? (embeddedPanel.detailsExpanded ? "desktop-runway-details" : "hidden") : "contents"}>
                 {/* Brand row */}
-                <div className="flex items-center justify-between gap-2 pr-8">
-                  <div className="flex min-w-0 items-center gap-2.5">
+                <div className={embeddedPanel ? "desktop-runway-brand-row" : "flex items-center justify-between gap-2 pr-8"}>
+                  <div className={embeddedPanel ? "desktop-runway-brand-person flex min-w-0 items-center gap-2" : "flex min-w-0 items-center gap-2.5"}>
                     <button
                       type="button"
                       onClick={handleOpenBrandCatalog}
                       className="group flex min-w-0 items-center gap-2.5 text-left"
                       title={`Open ${brandLabel} catalog`}
                     >
-                      <div className="size-9 shrink-0 overflow-hidden rounded-2xl ring-1 ring-black/[0.08] dark:ring-white/[0.12]">
+                      <div className={embeddedPanel ? "size-9 shrink-0 overflow-hidden rounded-full" : "size-9 shrink-0 overflow-hidden rounded-2xl ring-1 ring-black/[0.08] dark:ring-white/[0.12]"}>
                         <ImageWithFallback
                           src={avatar.src}
                           fileId={avatar.fileId}
@@ -1190,8 +1190,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold leading-tight transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{brandLabel}</p>
-                        {item.username ? <p className="truncate text-[10px] leading-tight text-slate-500 dark:text-white/45">@{item.username}</p> : null}
+                        <p className={embeddedPanel ? "desktop-runway-brand-name font-semibold" : "truncate text-[13px] font-semibold leading-tight transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-400"}>{brandLabel}</p>
+                        {item.username ? <p className={embeddedPanel ? "desktop-runway-brand-handle" : "truncate text-[10px] leading-tight text-slate-500 dark:text-white/45"}>@{item.username}</p> : null}
                       </div>
                     </button>
                     {canPatchBrand ? (
@@ -1210,18 +1210,22 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       </button>
                     ) : null}
                   </div>
-
+                  {embeddedPanel && item?.id ? <div className="desktop-runway-reaction">
+                    <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
+                      initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
+                      ownerId={item.brandId} parentCollectionId={item.collectionId} size={19} />
+                  </div> : null}
                 </div>
 
                 {/* Title + description */}
-                <div className={embeddedPanel ? 'relative' : undefined}>
+                <div className={embeddedPanel ? 'relative desktop-runway-title-block' : undefined}>
                   <h1 className="text-[17px] font-bold leading-tight tracking-tight">{item.collectionTitle}</h1>
                   {item.collectionDescription ? embeddedPanel ? (
                     <>
-                      <p ref={descriptionMeasure} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 mt-0.5 text-[11px] font-medium italic leading-snug">{item.collectionDescription}</p>
+                      <p ref={descriptionMeasure} aria-hidden="true" className="desktop-runway-description pointer-events-none invisible absolute inset-x-0">{item.collectionDescription}</p>
                       {descriptionNeedsLayer ? <button type="button" className="mt-1 text-xs font-semibold text-primary underline"
                           onClick={() => descriptionDialog.current?.showModal()}>Read full description</button> :
-                        <p className="mt-0.5 text-[11px] font-medium italic leading-snug text-indigo-600/90 dark:text-indigo-300/90">{item.collectionDescription}</p>}
+                        <p className="desktop-runway-description">{item.collectionDescription}</p>}
                       <dialog ref={descriptionDialog} aria-labelledby="runway-description-title"
                         className="m-auto max-h-[78dvh] w-[min(38rem,90vw)] rounded-2xl border border-theme bg-[color:var(--surface-base)] p-4 text-theme backdrop:bg-black/40">
                         <div className="flex items-start justify-between gap-3">
@@ -1238,9 +1242,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
                 {/* Tags */}
                 {item.tags?.length ? (
-                  <div className="flex flex-wrap gap-1">
+                  <div className={embeddedPanel ? "desktop-runway-tags" : "flex flex-wrap gap-1"}>
                     {item.tags.map((tag) => (
-                      <span key={tag} className="rounded border border-indigo-200/70 bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-indigo-700 dark:border-indigo-800/50 dark:bg-indigo-950/40 dark:text-indigo-200">
+                      <span key={tag} className={embeddedPanel ? "desktop-runway-tag" : "rounded border border-indigo-200/70 bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-indigo-700 dark:border-indigo-800/50 dark:bg-indigo-950/40 dark:text-indigo-200"}>
                         {tag}
                       </span>
                     ))}
@@ -1250,12 +1254,12 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 {/* Price + Custom Order badge — labelled column on the left so the
                     number is never mistaken for a single price, badge pinned right
                     on its own baseline. */}
-                <div className="flex items-end justify-between gap-2">
+                <div className={embeddedPanel ? "desktop-runway-price-row" : "flex items-end justify-between gap-2"}>
                   <div className="flex min-w-0 flex-col">
-                    <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/45">
+                    <span className={embeddedPanel ? "desktop-runway-price-label" : "text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/45"}>
                       {saleBand && baseBand ? 'Sale price' : 'Price range'}
                     </span>
-                    <span className="truncate text-[15px] font-bold leading-tight aru-price-current">
+                    <span className={embeddedPanel ? "desktop-runway-price-value aru-price-current" : "truncate text-[15px] font-bold leading-tight aru-price-current"}>
                       {saleBand || baseBand || 'Price on request'}
                     </span>
                     {saleBand && baseBand ? (
@@ -1263,7 +1267,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     ) : null}
                   </div>
                   {item.customAvailable ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-pink-400/25 bg-pink-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-pink-600 dark:text-pink-400">
+                    <span className={embeddedPanel ? "desktop-runway-custom-badge" : "inline-flex shrink-0 items-center gap-1 rounded-full border border-pink-400/25 bg-pink-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-pink-600 dark:text-pink-400"}>
                       <span className="inline-flex items-center" aria-hidden="true">
                         <AruIcon name="custom-made" size={13} active />
                       </span>
@@ -1284,11 +1288,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     tiles hold a fixed height so nothing reflows when a label
                     changes length. */}
                 <div className={embeddedPanel ? "desktop-runway-action-grid" : "grid grid-cols-6 gap-1.5"}>
-                  {embeddedPanel && item?.id ? <div className="desktop-runway-reaction">
-                    <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
-                      initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
-                      ownerId={item.brandId} parentCollectionId={item.collectionId} size={19} />
-                  </div> : null}
+
                   <button
                     type="button"
                     disabled={
@@ -1297,7 +1297,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       isOwnBrandContent ||
                       brandBagBlocked
                     }
-                    className={`${ACTION_TILE_CLASS} ${embeddedPanel ? "text-primary hover:bg-[color:var(--surface-muted)]" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
+                    className={`${ACTION_TILE_CLASS} ${embeddedPanel ? "desktop-runway-bag text-primary" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
                     onClick={() => {
                       void handleOpenDesignCustomOrder();
                     }}
@@ -1333,9 +1333,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         brandBagBlocked
                       }
                     />
-                    {embeddedPanel ? null : <span className={ACTION_TILE_LABEL_CLASS}>
+                    <span className={embeddedPanel ? "desktop-runway-bag-label" : ACTION_TILE_LABEL_CLASS}>
                       {openingCustomComposer ? 'Loading' : BAG_IT_LABEL}
-                    </span>}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -1442,7 +1442,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
               {/* Comments sit directly on the panel surface: no card, no border,
                   no tinted inner box — the list scrolls inline against the modal
                   background so the text reads as part of the content. */}
-              <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "min-h-0 flex-1 overflow-hidden px-2 py-2" : "hidden") : "min-h-0 flex-1 overflow-hidden px-3.5 py-3 md:px-4"}>
+              {embeddedPanel && embeddedPanel.commentsExpanded ? <div className="desktop-runway-comments-heading"><h2>Comments</h2><span aria-live="polite">{commentCount}</span></div> : null}
+              <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "desktop-runway-comments-list min-h-0 flex-1 overflow-hidden" : "hidden") : "min-h-0 flex-1 overflow-hidden px-3.5 py-3 md:px-4"}>
                 <DesignCommentsPanel
                   boundedDesktopPaging={isEmbedded}
                   mediaId={activeMediaId ?? item.id}
@@ -1458,8 +1459,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
               </div>
 
               {/* Sticky composer — pinned below the scrolling feed. */}
-              <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "relative shrink-0 p-2" : "hidden") : "relative shrink-0 p-3"} onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-1.5 rounded-xl bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/10">
+              <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "desktop-runway-composer relative shrink-0" : "hidden") : "relative shrink-0 p-3"} onClick={(e) => e.stopPropagation()}>
+                <div className={embeddedPanel ? "desktop-runway-composer-row" : "flex items-center gap-1.5 rounded-xl bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/10"}>
                   <input
                     type="text"
                     value={commentText}
@@ -1473,6 +1474,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       }
                     }}
                     disabled={postingComment}
+                    aria-label="Add a comment"
                     placeholder="Add a comment..."
                     maxLength={500}
                     className="flex-1 border-none bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-white dark:placeholder:text-white/50"
