@@ -18,7 +18,7 @@ import {
 } from '@/components/navigation/IslandBottomNav';
 import DesignViewModal from '@/components/designs/DesignViewModal';
 import { getDesignDetail } from '@/api/DesignApi';
-import { toMarketItem } from '@/api/MarketApi';
+import { loadMessageDesignContext } from '@/utils/designMarketItem';
 import { selectIsMobile } from '@/features/uiSlice';
 import type { MarketItem } from '@/types/market';
 import { useRealtime } from '@/realtime/RealtimeProvider';
@@ -141,7 +141,7 @@ const mapInboxItem = (item: InboxItem): ConversationItem => ({
   participantName:
     resolveParticipantDisplayName(item.participant),
   participantId: item.participant?.id || null,
-  participantImage: item.participant?.profileImage || null,
+  participantImage: item.participant?.isBrand === true ? item.participant.brandLogo || null : item.participant?.profileImage || null,
   participantUsername: item.participant?.username || null,
   createdAt: item.createdAt,
   lastMessageAt: item.lastMessageAt ?? null,
@@ -1425,8 +1425,7 @@ const MessagingManagementPage: React.FC = () => {
 
       setDesignContextLoading(true);
       try {
-        const raw = await getDesignDetail(designId);
-        const item = toMarketItem((raw ?? {}) as Record<string, unknown>);
+        const item = await loadMessageDesignContext(designId, getDesignDetail);
         if (!item?.id) {
           routeToDesign();
           return;

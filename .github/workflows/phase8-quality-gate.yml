@@ -72,6 +72,9 @@ jobs:
       - name: Canonical brand action contract
         run: node --test scripts/test-promoted-brand-actions.cjs
 
+      - name: Public brand identity and contact privacy
+        run: npx vitest run src/utils/publicBrandIdentity.test.ts src/utils/brandPublicIdentity.test.ts src/utils/designMarketItem.test.ts src/utils/publicBrandContact.test.ts src/components/comments/CommentItem.publicPrivacy.test.tsx src/api/MarketApi.test.ts src/pages/SearchResultsPage.test.tsx
+
       - name: Semantic listing prices
         run: npx vitest run src/components/commerce/ProductTile.test.tsx
 

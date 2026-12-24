@@ -1,5 +1,5 @@
 import type { MarketItem } from '@/types/market';
-import { resolveProfileImageSource } from '@/utils/profileImage';
+import { publicBrandIdentity } from '@/utils/publicBrandIdentity';
 
 export const toDesignMarketItem = (
   detail: any,
@@ -27,7 +27,7 @@ export const toDesignMarketItem = (
     (typeof selectedMedia.url === 'string' && selectedMedia.url) ||
     '';
   const owner = detail.owner ?? {};
-  const ownerAvatar = resolveProfileImageSource(owner ?? null);
+  const brand = publicBrandIdentity(owner, detail);
   const designId = String(detail.designId ?? detail.id ?? detail.collectionId ?? '');
   const legacyCollectionId =
     typeof detail.legacyCollectionId === 'string' && detail.legacyCollectionId.trim().length > 0
@@ -45,10 +45,10 @@ export const toDesignMarketItem = (
     collectionTitle: String(detail.title ?? 'Design'),
     collectionDescription: typeof detail.description === 'string' ? detail.description : null,
     brandId: String(detail.brandId ?? owner?.brand?.id ?? owner?.id ?? ''),
-    brandName: owner?.brand?.brandName ?? owner?.brand?.name ?? owner?.username ?? null,
-    username: owner?.username ?? null,
-    brandLogo: ownerAvatar.src,
-    brandLogoFileId: ownerAvatar.fileId,
+    brandName: brand.name,
+    username: brand.username,
+    brandLogo: brand.logo,
+    brandLogoFileId: brand.logoId,
     minPrice: typeof detail.minPrice === 'number' ? detail.minPrice : null,
     maxPrice: typeof detail.maxPrice === 'number' ? detail.maxPrice : null,
     saleMinPrice: typeof detail.saleMinPrice === 'number' ? detail.saleMinPrice : null,
@@ -83,3 +83,17 @@ export const toDesignMarketItem = (
     isThreaded: false,
   };
 };
+
+export async function loadMessageDesignContext(
+  designId: string,
+  fetchDetail: (id: string, options?: { forceRefresh?: boolean }) => Promise<unknown>,
+): Promise<MarketItem | null> {
+  const project = (detail: unknown) => {
+    if (typeof detail !== 'object' || !detail || !('title' in detail) ||
+      typeof detail.title !== 'string' || !detail.title.trim()) return null;
+    const item = toDesignMarketItem(detail);
+    return item?.designId === designId && item.media?.url && item.brandId ? item : null;
+  };
+  return project(await fetchDetail(designId)) ??
+    project(await fetchDetail(designId, { forceRefresh: true }));
+}

@@ -69,6 +69,7 @@ import {
   resolveVisibilityFilterFromQuery,
   type CatalogVisibilityFilter,
 } from '@/utils/catalogVisibilityQuery';
+import { resolvePublicBrandContactEmail } from '@/utils/publicBrandContact';
 import { canManageCatalog, getActiveBrandId } from '@/lib/brandAccess';
 import {
   fetchBrandCollectionsQuery,
@@ -1956,6 +1957,12 @@ const ProfilePage: React.FC = () => {
           visitorProfile.verifiedExplanationUrl ?? '/help/verified-badge',
       };
     }
+    if (isVisitorView) return {
+      brandName: 'Brand', username: '', location: '', logoImage: undefined, bannerImage: undefined,
+      hashtags: [], description: '', socialLinks: undefined, contactInfo: undefined,
+      country: null, state: null, city: null, verificationBadgeVisible: false,
+      isVerifiedBrand: false, verifiedExplanationUrl: '/help/verified-badge',
+    };
     return displayData;
   }, [displayData, isVisitorView, visitorBannerUrl, visitorLogoUrl, visitorProfile]);
 
@@ -2150,7 +2157,10 @@ const ProfilePage: React.FC = () => {
       website: viewDisplayData.socialLinks?.website || undefined,
     },
     contactInfo: {
-      email: viewDisplayData.contactInfo?.email ?? null,
+      email: resolvePublicBrandContactEmail(
+        isVisitorView ? visitorProfile?.contactInfo : brandProfile?.contactInfo,
+        !isVisitorView,
+      ),
       phone: viewDisplayData.contactInfo?.phone ?? null,
     },
     tags: viewDisplayData.hashtags || [],

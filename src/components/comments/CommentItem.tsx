@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { useRealtime } from '@/realtime';
 import CommentInput from '@/components/ui/CommentInput';
 import MediaRenderer from '@/components/media/MediaRenderer';
+import { publicAuthorPresentation } from '@/utils/publicBrandIdentity';
 
 type Props = {
   comment: CommentV2Dto;
@@ -79,11 +80,8 @@ const CommentItem: React.FC<Props> = ({ comment, onThread, onReply, onDelete, cu
       : typeof comment.userId === 'string' && comment.userId.trim().length > 0
         ? comment.userId.trim()
         : null;
-  const commenterDisplayName = (() => {
-    const username = comment.user?.username;
-    const full = `${comment.user?.firstName ?? ''} ${comment.user?.lastName ?? ''}`.trim();
-    return (username ?? full) || 'User';
-  })();
+  const author = publicAuthorPresentation(comment.user);
+  const commenterDisplayName = comment.optimistic && comment.userId === 'me' ? 'You' : author.name;
 
   const handleOpenCommenterProfile = () => {
     if (!commenterProfileId) return;
@@ -117,30 +115,30 @@ const CommentItem: React.FC<Props> = ({ comment, onThread, onReply, onDelete, cu
           className="h-8 w-8 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center text-white text-xs font-bold transition-transform hover:scale-105"
           title={`Open ${commenterDisplayName} profile`}
         >
-          {comment.user?.profileImage ? (
+          {author.avatar ? (
             <MediaRenderer
               kind="image"
-              src={comment.user.profileImage}
-              alt={comment.user?.username ?? 'User'}
+              src={author.avatar}
+              alt={commenterDisplayName}
               fit="cover"
               className="h-8 w-8 rounded-xl"
             />
           ) : (
-            <span>{(comment.user?.username ?? 'U').charAt(0).toUpperCase()}</span>
+            <span>{commenterDisplayName.charAt(0).toUpperCase()}</span>
           )}
         </button>
       ) : (
         <div className="h-8 w-8 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center text-white text-xs font-bold">
-          {comment.user?.profileImage ? (
+          {author.avatar ? (
             <MediaRenderer
               kind="image"
-              src={comment.user.profileImage}
-              alt={comment.user?.username ?? 'User'}
+              src={author.avatar}
+              alt={commenterDisplayName}
               fit="cover"
               className="h-8 w-8 rounded-xl"
             />
           ) : (
-            <span>{(comment.user?.username ?? 'U').charAt(0).toUpperCase()}</span>
+            <span>{commenterDisplayName.charAt(0).toUpperCase()}</span>
           )}
         </div>
       )}

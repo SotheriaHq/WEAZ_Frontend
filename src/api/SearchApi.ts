@@ -1,5 +1,6 @@
 import { apiClient } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
+import { publicSearchPresentation } from '@/utils/publicSearchPresentation';
 import type {
   SearchRequestParams,
   SearchResponse,
@@ -12,7 +13,8 @@ export const SearchApi = {
       params,
       signal,
     });
-    return unwrapApiResponse<SearchSuggestionResponse>(response.data as any);
+    const data = unwrapApiResponse<SearchSuggestionResponse>(response.data as any);
+    return { ...data, designs: { ...data.designs, items: (data.designs?.items ?? []).map(publicSearchPresentation) } };
   },
 
   async search(params: SearchRequestParams, signal?: AbortSignal) {
@@ -20,7 +22,8 @@ export const SearchApi = {
       params,
       signal,
     });
-    return unwrapApiResponse<SearchResponse>(response.data as any);
+    const data = unwrapApiResponse<SearchResponse>(response.data as any);
+    return { ...data, items: (data.items ?? []).map(publicSearchPresentation) };
   },
 };
 
