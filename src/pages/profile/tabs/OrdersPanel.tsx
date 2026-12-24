@@ -35,6 +35,7 @@ import {
   type CustomOrderListItem,
   type CustomOrderPaymentVerificationResult,
   type CustomOrderProgressStage,
+  type CustomOrderStatus,
 } from '@/api/CustomOrderApi';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import {
@@ -226,19 +227,6 @@ const getBuyerFacingProgressLabel = (stage?: CustomOrderProgressStage | null) =>
   CUSTOM_STAGE_FLOW.find((item) => item.value === getBuyerFacingProgressStage(stage))?.label ??
   'Order placed';
 
-const shouldShowBuyerStatusBadge = (status?: string | null) => {
-  const normalized = normalizeStatus(status ?? undefined);
-  return new Set([
-    'COMPLETED',
-    'CLOSED',
-    'DISPUTED',
-    'DELIVERY_ISSUE_REPORTED',
-    'REFUND_IN_PROGRESS',
-    'REJECTED_BY_BRAND',
-    'CANCELLED_BY_BUYER_PRE_ACCEPTANCE',
-  ]).has(normalized);
-};
-
 const getBuyerCustomStageStepIndex = (stage?: CustomOrderProgressStage | null) =>
   BUYER_STAGE_FLOW.findIndex((item) => item.value === getBuyerFacingProgressStage(stage));
 
@@ -269,6 +257,31 @@ const getBuyerCustomDescription = (stage?: CustomOrderProgressStage | null) => {
       return 'The order is complete on the brand side and waiting for delivery handoff.';
     default:
       return 'Payment is complete and your custom order is now active in the brand workspace.';
+  }
+};
+
+const buyerLifecyclePresentation = (status?: CustomOrderStatus | null) => {
+  switch (status) {
+    case 'READY_FOR_DISPATCH':
+      return { label: 'Ready for dispatch', headline: 'Your custom order is ready for dispatch', description: 'The brand has finished production and is preparing the delivery handoff.' };
+    case 'IN_TRANSIT':
+      return { label: 'In transit', headline: 'Your custom order is on its way', description: 'The brand has handed the order to delivery.' };
+    case 'DELIVERED_PENDING_BUYER_CONFIRMATION':
+      return { label: 'Delivered — awaiting confirmation', headline: 'The brand marked your custom order delivered', description: 'Confirm delivery only after you receive your order.' };
+    case 'COMPLETED':
+      return { label: 'Completed', headline: 'Your custom order is complete', description: 'You can view the order details and payment records below.' };
+    case 'CLOSED':
+      return { label: 'Closed', headline: 'This custom order is closed', description: 'You can view the order details and payment records below.' };
+    case 'REFUND_IN_PROGRESS':
+      return { label: 'Refund in progress', headline: 'A refund is in progress', description: 'Follow the refund status below. This does not mean the refund has reached your account.' };
+    case 'DISPUTED':
+    case 'DELIVERY_ISSUE_REPORTED':
+      return { label: 'Issue under review', headline: 'An issue with your custom order is under review', description: 'Follow the current issue and any available actions below.' };
+    case 'REJECTED_BY_BRAND':
+    case 'CANCELLED_BY_BUYER_PRE_ACCEPTANCE':
+      return { label: 'Cancelled', headline: 'This custom order was cancelled', description: 'Follow any refund status and order records below.' };
+    default:
+      return null;
   }
 };
 
@@ -646,9 +659,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
     () =>
       order?.disputes.find(
         (entry) => entry.status !== 'CLOSED' && entry.status !== 'RESOLVED',
-      ) ??
-      order?.disputes[0] ??
-      null,
+      ) ?? null,
     [order?.disputes],
   );
   const deliveryTrack = useMemo((): {
@@ -718,7 +729,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
     [order?.buyerAcceptanceWindowEndsAt],
   );
   const canConfirmDelivery =
-    order?.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION';
+    order?.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION' &&
+    order.paymentStatus === 'PAID' &&
+    !activeDispute;
   const canReportIssue =
     order?.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION' &&
     acceptanceWindowOpen;
@@ -1040,12 +1053,15 @@ export const BuyerCustomOrderDetailView: React.FC<{
     : paymentStatusValue === 'FAILED'
       ? 'Payment failed'
       : 'Awaiting payment';
-  const headline = order?.queue?.canResubmit ? 'Order cancelled' : order?.queue?.lane === 'PENDING' ? 'Waiting in the brand queue' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next for production' : paymentPending ? paymentStatusLabel : getBuyerCustomHeadline(effectiveStage);
-  const description = order?.queue?.canResubmit ? 'This order was cancelled. Follow its refund status below; resubmitting requires a separate payment and current quote.' : order?.queue?.lane === 'PENDING' || order?.queue?.lane === 'UP_NEXT' ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
+  const queue = order?.queue ?? previewOrder?.queue;
+  const lifecycle = buyerLifecyclePresentation(order?.status ?? previewOrder?.status);
+  const statusLabel = lifecycle?.label ?? (queue?.canResubmit ? 'Cancelled' : queue?.lane === 'PENDING' ? 'Pending' : queue?.lane === 'UP_NEXT' ? 'Up Next' : paymentPending ? paymentStatusLabel : null);
+  const headline = lifecycle?.headline ?? (queue?.canResubmit ? 'Order cancelled' : queue?.lane === 'PENDING' ? 'Waiting in the brand queue' : queue?.lane === 'UP_NEXT' ? 'Up Next for production' : paymentPending ? paymentStatusLabel : getBuyerCustomHeadline(effectiveStage));
+  const description = lifecycle?.description ?? (queue?.canResubmit ? 'This order was cancelled. Follow its refund status below; resubmitting requires a separate payment and current quote.' : queue?.lane === 'PENDING' || queue?.lane === 'UP_NEXT' ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
     ? paymentStatusValue === 'FAILED'
       ? 'Your payment did not complete. Please retry to place this custom order.'
       : 'Complete payment to place this custom order and notify the brand.'
-    : getBuyerCustomDescription(effectiveStage);
+    : getBuyerCustomDescription(effectiveStage));
 
   if (loading && previewOrder) {
     return (
@@ -1066,8 +1082,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
                 stage={previewOrder.currentProgressStage}
                 brandName={previewOrder.brand?.name}
                 compact
-                statusLabel={order?.queue?.canResubmit ? 'Cancelled' : order?.queue?.lane === 'PENDING' ? 'Pending' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next' : paymentPending ? paymentStatusLabel : null}
-                progressIndex={paymentPending ? -1 : null}
+                statusLabel={statusLabel}
+                progressIndex={paymentPending && !lifecycle ? -1 : null}
               />
               <div>
                 <div className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
@@ -1222,8 +1238,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
             <BuyerCustomStageFiller
               stage={effectiveStage}
               brandName={brandName}
-              statusLabel={order?.queue?.canResubmit ? 'Cancelled' : order?.queue?.lane === 'PENDING' ? 'Pending' : order?.queue?.lane === 'UP_NEXT' ? 'Up Next' : paymentPending ? paymentStatusLabel : null}
-              progressIndex={paymentPending ? -1 : null}
+              statusLabel={statusLabel}
+              progressIndex={paymentPending && !lifecycle ? -1 : null}
             />
             {/* The code, the title and the total share a row on a phone
                 instead of taking three. The total is the one number a buyer
@@ -1278,7 +1294,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
             </OrderHeroFacts>
       </OrderHeroLayout>
 
-      {order.paymentStatus !== 'PAID' && !order.queue?.lane ? (
+      {paymentPending && !lifecycle ? (
         <section className="rounded-[28px] border border-amber-200/80 bg-amber-50/80 p-6 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
           <div className="text-sm font-semibold text-amber-900 dark:text-amber-100">
             Payment must complete before production intake is locked
@@ -1372,7 +1388,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       <section className="min-w-0 rounded-2xl border border-theme p-3 sm:p-4" aria-label="Order progress and details">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <div className="min-w-0 py-1">
-            <h3 className="text-base font-semibold">Order progress</h3>
+            <h3 className="text-base font-semibold">Production progress</h3>
             <p className="text-sm font-semibold text-primary">{BUYER_STAGE_FLOW[timelineStageIndex].label}</p>
           </div>
           {showReceipt && <OrderReceiptView orderCode={formatCustomOrderCode(order.id)}>
@@ -1458,7 +1474,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
               <div className="mt-4 text-sm text-gray-500 dark:text-gray-400">No active dispute on this order.</div>
             )}
             <div className="mt-2 grid min-w-0 gap-1">
-              <details className="min-w-0 border-t border-theme">
+              {canConfirmDelivery && <details className="min-w-0 border-t border-theme">
                 <summary className="cursor-pointer py-3 text-sm font-semibold">Confirm delivery</summary>
                 <textarea
                   value={deliveryNote}
@@ -1475,7 +1491,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
                 >
                   Confirm delivery
                 </button>
-              </details>
+              </details>}
               <details className="min-w-0 border-t border-theme">
                 <summary className="cursor-pointer py-3 text-sm font-semibold">Report issue</summary>
                 <div className="mt-3">
@@ -2052,13 +2068,11 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                           {formatCustomOrderCode(order.id)}
                         </span>
                         {order.queue ? <QueueFacts queue={order.queue} /> : null}
-                        {shouldShowBuyerStatusBadge(order.status) ? (
+                        {buyerLifecyclePresentation(order.status) ? (
                           <CustomOrderBadge value={order.status} />
-                        ) : null}
-                        <CustomOrderBadge
-                          value={getBuyerFacingProgressStage(order.currentProgressStage)}
-                          type="stage"
-                        />
+                        ) : (
+                          <CustomOrderBadge value={getBuyerFacingProgressStage(order.currentProgressStage)} type="stage" />
+                        )}
                         {summary?.hasUnread ? (
                           <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
                             {unreadCount > 0 ? `${unreadCount} unread` : 'New messages'}

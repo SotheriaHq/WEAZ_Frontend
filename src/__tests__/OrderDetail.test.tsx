@@ -31,7 +31,7 @@ vi.mock('@/realtime/RealtimeProvider', () => ({
 
 vi.mock('@/api/CustomOrderApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/CustomOrderApi')>(),
-  customOrdersBuyerApi: { list: vi.fn(async () => ({ items: [] })), getById: (...args:unknown[])=>getBuyerCustomOrder(...args) },
+  customOrdersBuyerApi: { list: vi.fn(async () => ({ items: [] })), getById: (...args:unknown[])=>getBuyerCustomOrder(...args), listPaymentAttempts: vi.fn(async () => []) },
 }));
 
 vi.mock('@/api/MessagingApi', async (importOriginal) => ({
@@ -369,6 +369,70 @@ describe('OrderDetail', () => {
 
 
 describe('buyer custom order detail', () => {
+  it.each([
+    ['DELIVERED_PENDING_BUYER_CONFIRMATION', 'PAID', [{ id: 'fixture-consent', status: 'AWAITING_PARTY_CONSENT' }], false],
+    ['DELIVERED_PENDING_BUYER_CONFIRMATION', 'PAID', [{ id: 'fixture-resolved', status: 'RESOLVED' }], true],
+    ['CLOSED', 'REFUNDED', [], false],
+  ] as const)('safely renders %s with payment %s and dispute history', async (status, paymentStatus, disputes, showAction) => {
+    const id = 'custom-history-' + status.toLowerCase() + '-' + paymentStatus + '-' + showAction;
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder.mockResolvedValue({
+      id, status, paymentStatus, currentProgressStage: 'READY_FOR_DELIVERY',
+      source: { title: 'Synthetic custom garment', brandName: 'Fixture brand', mediaUrls: [] },
+      buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+      progressEvents: [], timelineEvents: [], extensionRequests: [], disputes,
+      buyerAcceptanceWindowEndsAt: '2099-01-01T00:00:00Z',
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom&orderId=' + id]}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    await screen.findByText('Current status');
+    if (showAction) {
+      expect(screen.getByText('Confirm delivery', { selector: 'summary' })).toBeInTheDocument();
+      expect(screen.queryByText('Active dispute', { exact: true })).not.toBeInTheDocument();
+    } else {
+      expect(screen.queryByText('Confirm delivery', { selector: 'summary' })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText('Payment must complete before production intake is locked')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['READY_FOR_DISPATCH', 'Ready for dispatch', false],
+    ['IN_TRANSIT', 'In transit', false],
+    ['DELIVERED_PENDING_BUYER_CONFIRMATION', 'Delivered — awaiting confirmation', true],
+    ['COMPLETED', 'Completed', false],
+    ['CLOSED', 'Closed', false],
+    ['DISPUTED', 'Issue under review', false],
+  ])('uses lifecycle %s instead of historical ready-for-delivery stage', async (status, label, showAction) => {
+    const id = 'custom-lifecycle-' + status.toLowerCase();
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder.mockResolvedValue({
+      id, status, paymentStatus: 'PAID', currentProgressStage: 'READY_FOR_DELIVERY',
+      source: { title: 'Synthetic custom garment', brandName: 'Fixture brand', mediaUrls: [] },
+      buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+      progressEvents: [], timelineEvents: [], extensionRequests: [], disputes: [],
+      buyerAcceptanceWindowEndsAt: '2099-01-01T00:00:00Z',
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom&orderId=' + id]}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    const currentStatus = await screen.findByText('Current status');
+    expect(currentStatus.parentElement).toHaveTextContent(label);
+    expect(currentStatus.parentElement).not.toHaveTextContent('Ready for delivery');
+    expect(screen.queryByText('The order is complete on the brand side and waiting for delivery handoff.', { exact: false })).not.toBeInTheDocument();
+    if (showAction) {
+      const summary = screen.getByText('Confirm delivery', { selector: 'summary' });
+      fireEvent.click(summary);
+      expect(screen.getByRole('button', { name: 'Confirm delivery' })).toBeEnabled();
+    } else {
+      expect(screen.queryByText('Confirm delivery', { selector: 'summary' })).not.toBeInTheDocument();
+    }
+  });
+
   it('retries the authorized order read and distinguishes an unavailable order', async () => {
     getBuyerCustomOrder.mockReset();
     getBuyerCustomOrder
