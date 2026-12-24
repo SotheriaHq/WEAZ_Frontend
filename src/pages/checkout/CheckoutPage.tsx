@@ -1,4 +1,4 @@
-import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
+import { QueuePaymentPolicy, QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState, AppDispatch } from '@/store';
@@ -1791,6 +1791,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               description={STEP_DESCRIPTIONS.payment}
             >
 
+              {payableCustomBagItems.length > 0 && (
+                <section aria-label="Custom order payment terms" className="rounded-2xl border border-indigo-200/70 p-3 dark:border-indigo-500/20">
+                  <p className="mb-1 text-xs font-semibold">Custom order payment terms</p>
+                  <QueuePaymentPolicy paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} />
+                </section>
+              )}
               <div className="space-y-3">
                 {CHECKOUT_PAYMENT_OPTIONS.map((opt) => {
                   const isSelected = paymentMethod === opt.value;
@@ -2010,36 +2016,31 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     {payableCustomBagItems.map((line) => {
                       const mediaUrl = normalizeCheckoutMediaUrl(line.sourcePrimaryMediaUrl);
                       return (
-                        <div key={line.sessionId} className="flex items-center justify-between gap-3 text-sm">
-                          <div className="flex min-w-0 items-center gap-3">
+                        <article key={line.sessionId} aria-label={line.sourceTitle} className="min-w-0 space-y-2 rounded-xl border border-indigo-200/70 p-3 text-sm dark:border-indigo-500/20">
+                          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
                             <div className="h-10 w-10 overflow-hidden rounded-xl bg-white ring-1 ring-indigo-200/70 dark:bg-white/10 dark:ring-indigo-500/30">
                               {mediaUrl ? (
-                                <ImageWithFallback
-                                  src={mediaUrl}
-                                  alt={line.sourceTitle}
-                                  className="h-full w-full"
-                                  fit="cover"
-                                  rounded="none"
-                                />
+                                <ImageWithFallback src={mediaUrl} alt={line.sourceTitle} className="h-full w-full" fit="cover" rounded="none" />
                               ) : (
                                 <div className="flex h-full w-full items-center justify-center text-base">🧵</div>
                               )}
                             </div>
-                            <div className="min-w-0">
+                            <div className="min-w-0 space-y-1">
                               <p className="font-medium break-words">{line.sourceTitle}</p>
-                              <QueuePriceDisclosure summary={line.buyerPriceSummary} />
-                              <p className="text-gray-400 text-xs">
-                                Qty: 1 · {line.sourceBrandName || 'Custom order'}
-                                {line.rushSelected ? ' · Rush' : ''}
+                              <p className="break-words text-xs text-slate-500 dark:text-slate-400">
+                                {line.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}
                               </p>
+                              <p className="break-words font-bold text-primary tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
                             </div>
                           </div>
-                          <span className="font-bold text-primary tabular-nums flex-shrink-0">
-                            {formatPrice(line.buyerPriceSummary.grandTotal)}
-                          </span>
-                        </div>
+                          <QueuePriceDisclosure summary={line.buyerPriceSummary} mode="breakdown" />
+                        </article>
                       );
                     })}
+                    <section aria-label="Custom order payment terms" className="rounded-xl border border-indigo-200/70 p-3 dark:border-indigo-500/20">
+                      <p className="mb-1 text-xs font-semibold">Custom order payment terms</p>
+                      <QueuePaymentPolicy paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} />
+                    </section>
                   </div>
                 )}
 
@@ -2066,7 +2067,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
         {/* ─── Order Summary Sidebar ─── */}
         <div className="lg:sticky lg:top-24 self-start">
-          <div className="wiez-summary-surface overflow-hidden rounded-[32px] p-6">
+          <div className="wiez-summary-surface min-w-0 rounded-[32px] p-3 sm:p-4 xl:p-6">
             <div className="space-y-6">
               <div className="space-y-1">
                 <p className="text-[11px] font-black uppercase tracking-[0.28em] text-fuchsia-500 dark:text-fuchsia-300/80">Checkout</p>
@@ -2076,7 +2077,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="space-y-4">
                 {cart.items.map((item) => (
                   <div key={item.id} className="flex items-start gap-3 rounded-[22px] border border-slate-200/80 bg-white/70 p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                    <div className="h-16 w-16 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70 dark:bg-white/10 dark:ring-white/10">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200/70 dark:bg-white/10 dark:ring-white/10">
                       {item.product.thumbnail ? (
                         <ImageWithFallback
                           src={item.product.thumbnail}
@@ -2092,19 +2093,15 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       )}
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{item.product.name}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">{item.brand.name}</p>
-                        </div>
-                        <span className="text-sm font-bold text-primary tabular-nums">{formatPrice(item.itemTotal)}</span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{item.product.name}</p>
+                      <p className="break-words text-xs text-slate-500 dark:text-slate-400">{item.brand.name}</p>
+                      <p className="break-words text-xs text-slate-500 dark:text-slate-400">
                         {item.selectedSize ? `Size: ${item.selectedSize}` : 'Size selected'}
                         {' · '}
                         Qty: <strong className="font-bold text-primary">{item.quantity}</strong>
                         {item.selectedColor ? ` · ${item.selectedColor}` : ''}
                       </p>
+                      <p className="break-words text-sm font-bold text-primary tabular-nums">{formatPrice(item.itemTotal)}</p>
                     </div>
                   </div>
                 ))}
@@ -2112,36 +2109,23 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 {payableCustomBagItems.map((line) => {
                   const mediaUrl = normalizeCheckoutMediaUrl(line.sourcePrimaryMediaUrl);
                   return (
-                    <div key={line.sessionId} className="flex items-start gap-3 rounded-[22px] border border-indigo-200/70 bg-indigo-50/70 p-3 dark:border-indigo-500/20 dark:bg-indigo-500/10">
-                      <div className="h-16 w-16 overflow-hidden rounded-2xl bg-white ring-1 ring-indigo-200/70 dark:bg-white/10 dark:ring-indigo-500/30">
-                        {mediaUrl ? (
-                          <ImageWithFallback
-                            src={mediaUrl}
-                            alt={line.sourceTitle}
-                            className="h-full w-full"
-                            fit="cover"
-                            rounded="none"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-xl">🧵</div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{line.sourceTitle}</p>
-                            <QueuePriceDisclosure summary={line.buyerPriceSummary} />
-                            <p className="text-xs text-slate-500 dark:text-slate-400">{line.sourceBrandName || 'Custom order'}</p>
-                          </div>
-                          <span className="text-sm font-bold text-primary tabular-nums">
-                            {formatPrice(line.buyerPriceSummary.grandTotal)}
-                          </span>
+                    <article key={line.sessionId} aria-label={line.sourceTitle} className="min-w-0 space-y-3 rounded-[22px] border border-indigo-200/70 bg-indigo-50/70 p-3 dark:border-indigo-500/20 dark:bg-indigo-500/10">
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
+                        <div className="h-14 w-14 overflow-hidden rounded-xl bg-white ring-1 ring-indigo-200/70 dark:bg-white/10 dark:ring-indigo-500/30">
+                          {mediaUrl ? (
+                            <ImageWithFallback src={mediaUrl} alt={line.sourceTitle} className="h-full w-full" fit="cover" rounded="none" />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-xl">🧵</div>
+                          )}
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Qty: <strong className="font-bold text-primary">1</strong> · <strong className="font-bold text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}
-                        </p>
+                        <div className="min-w-0 space-y-1">
+                          <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{line.sourceTitle}</p>
+                          <p className="break-words text-xs text-slate-500 dark:text-slate-400">{line.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}</p>
+                          <p className="break-words text-sm font-bold text-primary tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
+                        </div>
                       </div>
-                    </div>
+                      <QueuePriceDisclosure summary={line.buyerPriceSummary} mode="summary" />
+                    </article>
                   );
                 })}
 

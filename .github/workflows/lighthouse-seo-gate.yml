@@ -146,6 +146,17 @@ jobs:
           path: test-results/mobile-store-policies
           if-no-files-found: ignore
 
+      - name: Checkout and Bag compact summary built-app checks
+        run: npx playwright test --config playwright.checkout-summary.config.ts
+
+      - name: Preserve checkout summary screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkout-summary-responsive-visuals
+          path: test-results/checkout-summary
+          if-no-files-found: ignore
+
       - name: Working hours built-app mobile and desktop checks
         run: npx playwright test --config playwright.working-hours.config.ts
 

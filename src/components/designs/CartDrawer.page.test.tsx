@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CartDrawer from './CartDrawer';
@@ -21,7 +21,7 @@ vi.mock('@/api/CustomOrderApi',()=>({customOrdersBuyerApi:{listCheckoutBag:mocks
 vi.mock('@/components/auth/AuthRequiredPrompt',()=>({default:()=>null}));
 vi.mock('@/components/icons/AruIcon',()=>({AruIconGlyph:()=>null}));
 vi.mock('@/currency/PriceEstimate',()=>({ChargeCurrencyNotice:()=>null}));
-vi.mock('@/components/custom-orders/QueueCheckoutDisclosure',()=>({QueuePriceDisclosure:()=>null}));
+vi.mock('@/components/custom-orders/CustomOrderQueue',()=>({QueueFacts:()=>null}));
 vi.mock('@/components/media/MediaRenderer',()=>({default:()=>null}));
 vi.mock('@/hooks/useSignedFileUrl',()=>({default:()=>({loading:false})}));
 vi.mock('@/components/ui/FrostedButton',()=>({FrostedButton:({children,onClick}:{children:React.ReactNode;onClick:()=>void})=><button type="button" onClick={onClick}>{children}</button>}));
@@ -48,6 +48,30 @@ describe('routed shopper bag',()=>{
     expect(screen.queryByText('Your bag is empty')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Retry'}));
     await waitFor(()=>expect(screen.getByText('Your bag is empty')).toBeVisible());
+  });
+  it('keeps multiple custom rows compact while independently opening each exact breakdown and policy',async()=>{
+    const lines = ['SIT Refund QA – Midnight Plum Bronze Ceremony Set','Another very long custom design title'].map((sourceTitle,i)=>({
+      sessionId:'fixture-'+i, sourceTitle, sourceBrandName:'Fixture Atelier', measurementCount:5, rushSelected:i===1,
+      buyerPriceSummary:{grandTotal:105000,subtotal:101000,queueJumpFee:0,vatAmount:0,shippingFee:4000,currency:'NGN'},
+      priceLockExpiresAt:'2099-01-01T00:00:00Z', canProceedToPayment:true, isPriceLockExpired:false,
+    }));
+    mocks.list.mockResolvedValueOnce({items:lines});
+    render(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode/><Path/></MemoryRouter>);
+    const openCard=await screen.findByRole('button',{name:'Open '+lines[0].sourceTitle});
+    expect(openCard).toHaveTextContent(lines[0].sourceTitle);
+    expect(openCard).toHaveTextContent('₦105,000');
+    const disclosures=screen.getAllByText('View price and policy details');
+    expect(disclosures).toHaveLength(2);
+    const first=disclosures[0].closest('details')!;
+    const second=disclosures[1].closest('details')!;
+    expect(first).not.toHaveAttribute('open');
+    expect(second).not.toHaveAttribute('open');
+    fireEvent.click(disclosures[0]);
+    expect(screen.getByTestId('route')).toHaveTextContent('/bag');
+    expect(within(first).getByText('VAT').nextElementSibling).toHaveTextContent('₦0.00');
+    expect(within(first).getByText('Paid queue jump').nextElementSibling).toHaveTextContent('₦0.00');
+    expect(second).not.toHaveAttribute('open');
+    expect(screen.getByRole('button',{name:'Remove '+lines[0].sourceTitle})).toBeEnabled();
   });
   it('keeps the bag route until the shopper explicitly presses Checkout',async()=>{
     mocks.state.cart.items=[{id:'line',productId:'product',quantity:1,itemTotal:1000,product:{id:'product',name:'Coat',price:1000,effectivePrice:1000,isOnSale:false,sizes:[],colors:[],totalStock:5},brand:{id:'brand',name:'Atelier',currency:'NGN'}}];
