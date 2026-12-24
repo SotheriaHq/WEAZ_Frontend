@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe('desktop fixed-stage Runway', () => {
-  it('deduplicates repeated design media, excludes the active item, and keeps panel stable when choosing a design', () => {
+  it('deduplicates repeated design media, excludes the initial rail anchor, and keeps panel stable when choosing a design', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', {configurable: true, value: vi.fn()});
     expect(uniqueRunwayDesigns([a, duplicate, b])).toEqual([a,b]);
     const active = vi.fn();
@@ -50,8 +50,7 @@ describe('desktop fixed-stage Runway', () => {
     expect(screen.getByRole('complementary', {name:'Design information'})).toBe(meta);
     expect(within(meta).getByText('Buba')).toBeVisible();
     expect(active).toHaveBeenLastCalledWith('Buba');
-    fireEvent.click(within(meta).getByRole('button', {name:'Details'}));
-    expect(within(meta).getByText('Details collapsed')).toBeVisible();
+    expect(within(meta).queryByRole('button', {name:'Details'})).not.toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('region', {name:'Scroll through designs'}), {key:'ArrowUp'});
     expect(active).toHaveBeenLastCalledWith('Adire');
   });
@@ -90,22 +89,24 @@ describe('desktop fixed-stage Runway', () => {
     expect(loadRail).toHaveBeenCalledTimes(1);
     expect(loadStage).not.toHaveBeenCalled();
   });
-  it('keeps the canvas attached across independent panel controls and sends discovery filters to the server', async () => {
+  it('keeps the rail stable across focal movement and sends discovery filters to the server', async () => {
     mocks.fetchDiscovery.mockResolvedValue({items:[a,b],nextCursor:undefined});
-    render(<DesktopRunwayFeed items={[a]} remoteDiscovery/>);
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {configurable: true, value: vi.fn()});
+    mocks.fetchDiscovery.mockClear();
+    render(<DesktopRunwayFeed items={[a,b]} remoteDiscovery/>);
     const stage = screen.getByRole('region', {name:'Scroll through designs'});
     await screen.findByRole('button', {name:'Buba'});
     expect(screen.queryByRole('button', {name:'Adire'})).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', {name:'Hide details'}));
-    expect(screen.queryByRole('complementary', {name:'Design information'})).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', {name:'Hide discovery'}));
-    expect(screen.queryByRole('complementary', {name:'Discover more designs'})).not.toBeInTheDocument();
-    expect(screen.getByRole('region', {name:'Scroll through designs'})).toBe(stage);
-    fireEvent.click(screen.getByRole('button', {name:'Show discovery'}));
+    const rail = screen.getByRole('complementary', {name:'Discover more designs'});
+    const before = mocks.fetchDiscovery.mock.calls.length;
+    fireEvent.keyDown(stage, {key:'ArrowDown'});
+    expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Buba')).toBeVisible();
+    expect(screen.getByRole('complementary', {name:'Discover more designs'})).toBe(rail);
+    expect(within(rail).getByRole('button', {name:'Buba'})).toBeVisible();
+    expect(mocks.fetchDiscovery).toHaveBeenCalledTimes(before);
     fireEvent.change(screen.getByRole('searchbox', {name:'Search discovery'}), {target:{value:'Lace'}});
     fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
     await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({query:'Lace',anchorDesignId:'Adire'}), expect.any(AbortSignal)));
-    fireEvent.click(screen.getByRole('button', {name:'Show details'}));
-    expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Adire')).toBeVisible();
+    expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Buba')).toBeVisible();
   });
 });

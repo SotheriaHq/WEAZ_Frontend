@@ -184,7 +184,7 @@ jobs:
         run: npx vitest run src/components/dashboard/OrderDetailsModal.test.tsx
 
       - name: Studio Orders navigation and pagination
-        run: npx vitest run src/components/studio/StudioOrdersHeader.test.tsx
+        run: npx vitest run src/components/studio/StudioOrdersHeader.test.tsx src/components/studio/StudioCustomOrderSearch.test.tsx
 
       - name: Store and owner Settings switches
         run: npx vitest run src/__tests__/LaunchNotificationSettings.test.tsx src/components/store/WorkingHoursEditor.test.tsx

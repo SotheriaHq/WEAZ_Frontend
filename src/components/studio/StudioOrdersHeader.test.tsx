@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import StudioOrdersHeader from './StudioOrdersHeader';
@@ -17,6 +17,38 @@ describe('Studio Orders navigation and pagination', () => {
     expect(screen.getByRole('link', { name: 'Standard' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(screen.getByRole('link', { name: 'Custom' }));
     expect(screen.getByText('/studio?tab=orders&orderTab=custom')).toBeVisible();
+  });
+
+  it('places the one custom-order search in the shared Orders header and updates the actual queue filters', () => {
+    render(<MemoryRouter initialEntries={['/studio?tab=orders&orderTab=custom&customPage=3&customFilter=queue%3AACTIVE']}>
+      <StudioOrdersHeader kind="custom" standardHref="?tab=orders" customHref="?tab=orders&orderTab=custom" /><LocationPath />
+    </MemoryRouter>);
+    const header = screen.getByRole('banner');
+    const launcher = within(header).getByRole('button', { name: 'Search and sort custom orders' });
+    expect(screen.getAllByRole('button', { name: 'Search and sort custom orders' })).toHaveLength(1);
+    expect(launcher).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(launcher);
+    const panel = within(header).getByRole('region', { name: 'Queue search and sort' });
+    expect(launcher).toHaveAttribute('aria-controls', panel.id);
+    const field = within(panel).getByRole('textbox', { name: 'Search orders' });
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: 'Bespoke' } });
+    expect(screen.getByText('/studio?tab=orders&orderTab=custom&customFilter=queue%3AACTIVE&customQ=Bespoke')).toBeVisible();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Oldest' }));
+    expect(within(panel).getByRole('button', { name: 'Oldest' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('/studio?tab=orders&orderTab=custom&customFilter=queue%3AACTIVE&customQ=Bespoke&customSort=oldest')).toBeVisible();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(launcher).toHaveFocus();
+    expect(panel).not.toBeInTheDocument();
+    fireEvent.click(launcher);
+    expect(screen.getByRole('textbox', { name: 'Search orders' })).toHaveValue('Bespoke');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByText('/studio?tab=orders&orderTab=custom&customFilter=queue%3AACTIVE&customSort=oldest')).toBeVisible();
+  });
+
+  it('does not introduce a custom-order search on the Standard tab', () => {
+    render(<MemoryRouter><StudioOrdersHeader kind="standard" standardHref="?tab=orders" customHref="?tab=orders&orderTab=custom" /></MemoryRouter>);
+    expect(screen.queryByRole('button', { name: 'Search and sort custom orders' })).not.toBeInTheDocument();
   });
 
   it('uses truthful zero, single, exact last page and grouped counts', () => {

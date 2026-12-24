@@ -102,6 +102,21 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   embeddedPanel,
 }) => {
   const isEmbedded = Boolean(embeddedPanel);
+  const descriptionMeasure = React.useRef<HTMLParagraphElement>(null);
+  const descriptionDialog = React.useRef<HTMLDialogElement>(null);
+  const [descriptionNeedsLayer, setDescriptionNeedsLayer] = React.useState(false);
+  const embeddedTarget = embeddedPanel?.target;
+  React.useLayoutEffect(() => {
+    if (!embeddedTarget || !descriptionMeasure.current) return;
+    const measure = descriptionMeasure.current;
+    const check = () => setDescriptionNeedsLayer(measure.scrollHeight > Math.max(56, embeddedTarget.clientHeight * .26));
+    check();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(check);
+    observer.observe(embeddedTarget);
+    observer.observe(measure);
+    return () => observer.disconnect();
+  }, [embeddedTarget, item?.collectionDescription]);
   const [commentCount, setCommentCount] = React.useState<number>(item?.commentsCount ?? 0);
   const [commentText, setCommentText] = React.useState('');
   const [showCommentEmojiPicker, setShowCommentEmojiPicker] = React.useState(false);
@@ -1098,7 +1113,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
         const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
         if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.5) stepMedia(dx < 0 ? 1 : -1);
       } : undefined}>
-              <div className={embeddedPanel ? "h-full w-full overflow-hidden bg-[color:var(--surface-muted)]" : CONTENT_DISPLAY_FRAME_CLASS}>
+              <div className={embeddedPanel ? "h-full w-full overflow-hidden bg-transparent" : CONTENT_DISPLAY_FRAME_CLASS}>
                 <MediaRenderer
                   kind={activeMedia?.type === 'POST_VIDEO' ? 'video' : 'image'}
                   src={activeMedia?.url || ''}
@@ -1199,9 +1214,24 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 </div>
 
                 {/* Title + description */}
-                <div>
+                <div className={embeddedPanel ? 'relative' : undefined}>
                   <h1 className="text-[17px] font-bold leading-tight tracking-tight">{item.collectionTitle}</h1>
-                  {item.collectionDescription ? (
+                  {item.collectionDescription ? embeddedPanel ? (
+                    <>
+                      <p ref={descriptionMeasure} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 mt-0.5 text-[11px] font-medium italic leading-snug">{item.collectionDescription}</p>
+                      {descriptionNeedsLayer ? <button type="button" className="mt-1 text-xs font-semibold text-primary underline"
+                          onClick={() => descriptionDialog.current?.showModal()}>Read full description</button> :
+                        <p className="mt-0.5 text-[11px] font-medium italic leading-snug text-indigo-600/90 dark:text-indigo-300/90">{item.collectionDescription}</p>}
+                      <dialog ref={descriptionDialog} aria-labelledby="runway-description-title"
+                        className="m-auto max-h-[78dvh] w-[min(38rem,90vw)] rounded-2xl border border-theme bg-[color:var(--surface-base)] p-4 text-theme backdrop:bg-black/40">
+                        <div className="flex items-start justify-between gap-3">
+                          <h2 id="runway-description-title" className="text-base font-bold">{item.collectionTitle}</h2>
+                          <button type="button" className="shrink-0 rounded-md px-3 py-1 text-sm font-semibold" onClick={() => descriptionDialog.current?.close()}>Close</button>
+                        </div>
+                        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{item.collectionDescription}</p>
+                      </dialog>
+                    </>
+                  ) : (
                     <p className="mt-0.5 line-clamp-2 text-[11px] font-medium italic leading-snug text-indigo-600/90 dark:text-indigo-300/90">{item.collectionDescription}</p>
                   ) : null}
                 </div>

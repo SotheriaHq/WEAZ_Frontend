@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import type { MarketFacets } from '@/api/MarketV2Api';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import {
@@ -26,6 +26,7 @@ export interface MarketListToolbarProps {
   onSort: (next: MarketSort | null) => void;
   onOpenFilters?: () => void;
   sheetAtAllWidths?: boolean;
+  leadingControls?: ReactNode;
 }
 
 export function MarketListToolbar({
@@ -42,6 +43,7 @@ export function MarketListToolbar({
   onSort,
   onOpenFilters,
   sheetAtAllWidths = false,
+  leadingControls,
 }: MarketListToolbarProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const refocus = () =>
@@ -61,21 +63,22 @@ export function MarketListToolbar({
 
   return (
     <div ref={rootRef} tabIndex={-1} className="space-y-3 outline-none">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-h-[1.25rem] text-sm font-semibold text-[color:var(--wiez-text-secondary)]" aria-live="polite">
+      <div className={`flex items-center justify-between ${leadingControls ? "gap-2" : "flex-wrap gap-3"}`}>
+        {leadingControls}
+        <p className={`${leadingControls ? "sr-only" : "min-h-[1.25rem]"} text-sm font-semibold text-[color:var(--wiez-text-secondary)]`} aria-live="polite">
           {total !== null && !updating ? marketPiecesLabel(total) : updating ? 'Updating…' : ''}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {onOpenFilters ? (
             <button
               type="button"
               onClick={onOpenFilters}
-              className={`wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-interactive inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 text-xs font-bold ${sheetAtAllWidths ? "" : "md:hidden"}`}
+              className={`wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-interactive inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 text-xs font-bold ${leadingControls ? "max-sm:px-3" : ""} ${sheetAtAllWidths ? "" : "md:hidden"}`}
             >
               <span aria-hidden="true" className="inline-flex items-center">
                 <AruIconGlyph def={sortFilterIconDef} size={18} active={activeCount > 0} />
               </span>
-              Sort &amp; filter
+              <span className={leadingControls ? "max-sm:sr-only" : undefined}>Sort &amp; filter</span>
               {activeCount > 0 ? (
                 <span className="rounded-full bg-purple-600 px-1.5 text-[11px] font-bold text-white">{activeCount}</span>
               ) : null}

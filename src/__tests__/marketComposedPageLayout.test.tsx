@@ -42,7 +42,7 @@ vi.mock('@/components/market/composed/MarketComposedRail', () => ({
   MarketComposedRail: ({ section }: { section: { key: string } }) => <section data-testid={`rail-${section.key}`} />,
 }));
 vi.mock('@/components/market/composed/MarketPagedListSection', () => ({
-  MarketPagedListSection: ({ beforeCatalog, showCatalog, topControls }: { beforeCatalog: React.ReactNode; showCatalog: boolean; topControls: boolean }) => <>{topControls ? <button>Sort &amp; filter</button> : null}{beforeCatalog}{showCatalog ? <section data-testid="catalogue-grid" /> : null}</>,
+  MarketPagedListSection: ({ beforeCatalog, showCatalog, topControls, leadingControls }: { beforeCatalog: React.ReactNode; showCatalog: boolean; topControls: boolean; leadingControls: React.ReactNode }) => <>{topControls ? <div data-testid="market-top-controls">{leadingControls}<button>Sort &amp; filter</button></div> : null}{beforeCatalog}{showCatalog ? <section data-testid="catalogue-grid" /> : null}</>,
 }));
 vi.mock('@/features/market-v2/useMarketHome', () => ({
   useMarketHome: () => ({
@@ -94,6 +94,7 @@ describe('Market home layout stability', () => {
     home = { ...home, page: { sections: [{ key: 'new-in', template: 'RAIL', items: [{}, {}] }], epoch: 'e1' } };
     render(view());
     const rail = screen.getByTestId('rail-new-in');
+    expect(screen.getByTestId('market-top-controls')).toContainElement(screen.getByRole('group', { name: 'Audience' }));
     expect(screen.getByRole('button', { name: 'Sort & filter' }).compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Search the Market' })).not.toBeInTheDocument();
     expect(screen.queryByText('All pieces')).not.toBeInTheDocument();

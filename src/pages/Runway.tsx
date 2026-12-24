@@ -271,7 +271,6 @@ const Runway: React.FC<RunwayProps> = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const desktopGallery = searchParams.get('runwayView') === 'gallery';
   const desktopDesign = searchParams.get('runwayDesign');
-  const toggleDesktopGallery = () => setSearchParams(prev => {const next = new URLSearchParams(prev); if (desktopGallery) next.delete('runwayView'); else next.set('runwayView', 'gallery'); return next;}, {state: location.state});
   const rememberDesktopDesign = useCallback((id: string) => {if (desktopDesign === id) return; setSearchParams(prev => {const next = new URLSearchParams(prev); next.set('runwayDesign', id); return next;}, {replace: true,state:location.state});}, [desktopDesign, setSearchParams, location.state]);
   const dispatch = useDispatch();
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -862,11 +861,11 @@ const Runway: React.FC<RunwayProps> = () => {
     }
 
     if (!desktopGallery && presentationItems.length > 0) return (
-      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-screen-2xl flex-col gap-2 overflow-hidden px-3 pb-3">
+      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full flex-col gap-0 overflow-hidden px-2 pb-2">
         <RunwayQueueNotices />
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <h2 className="truncate text-sm font-semibold">{isDesignFocus ? focusTitle : <>Pinned to “{pinnedQuery}”</>}</h2>
-          <div className="flex items-center gap-3 text-sm"><button type="button" onClick={exitPinnedToDefaultFeed}>{isDesignFocus ? '↩️ Back' : 'Exit pin'}</button>{!isDesignFocus && <button type="button" onClick={broadenPinnedSearch}>Broaden search</button>}<button type="button" onClick={toggleDesktopGallery}>Gallery view</button></div>
+          <div className="flex items-center gap-3 text-sm"><button type="button" onClick={exitPinnedToDefaultFeed}>{isDesignFocus ? '↩️ Back' : 'Exit pin'}</button>{!isDesignFocus && <button type="button" onClick={broadenPinnedSearch}>Broaden search</button>}</div>
         </div>
         <div className="min-h-0 flex-1">
           <DesktopRunwayFeed remoteDiscovery key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}
@@ -879,7 +878,6 @@ const Runway: React.FC<RunwayProps> = () => {
     return (
       <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 px-4">
       <RunwayQueueNotices />
-        {presentationItems.length > 0 && <button type="button" onClick={toggleDesktopGallery} className="self-end text-sm">Stage view</button>}
         <div className="wiez-lg-surface wiez-lg-regular sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-theme-secondary">
@@ -1082,10 +1080,9 @@ const Runway: React.FC<RunwayProps> = () => {
 
   if (desktopRestoreNeeded && desktopRestore.isLoading) return <div className="flex h-[calc(100dvh-4rem)] items-center justify-center text-sm text-theme-secondary">Loading your design…</div>;
   if (!desktopGallery && !error && desktopStageItems.length > 0) return (
-    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-screen-2xl flex-col gap-2 overflow-hidden px-3 pb-3">
+    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full flex-col gap-0 overflow-hidden px-2 pb-2">
       <div className="flex shrink-0 items-center gap-3">
-        <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar px-2 py-1">{categoryChips}</div>
-        <button type="button" className="shrink-0 rounded-full border border-[color:var(--border-default)] px-3 py-1.5 text-xs font-semibold" onClick={toggleDesktopGallery}>Gallery view</button>
+        <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar px-1">{categoryChips}</div>
       </div>
       <div className="min-h-0 flex-1">
         <DesktopRunwayFeed remoteDiscovery key={selectedCategory + ':' + (activeFeedTag ?? '')} items={desktopStageItems} initialDesignId={desktopDesign} onActiveDesignChange={feedQuery.isPlaceholderData ? undefined : rememberDesktopDesign} hasMore={!feedQuery.isPlaceholderData && reelsHasMore} loadingMore={reelsFetchingMore} onLoadMore={() => void handleReelsLoadMore()} onCommentCountChange={handleCommentCountChange}/>
@@ -1096,7 +1093,6 @@ const Runway: React.FC<RunwayProps> = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 px-4">
-      <button type="button" onClick={toggleDesktopGallery} className="self-end text-sm">{desktopGallery ? 'Stage view' : 'Gallery view'}</button>
       <div className="sticky top-16 z-20 mb-1 overflow-x-auto no-scrollbar px-2 py-1">
         {categoryChips}
       </div>
