@@ -17,10 +17,10 @@ import {
 import {
   isBrandOwner,
   getActiveBrandId,
-  setStoredActiveBrandId,
   hasActiveBrandMembership,
 } from '@/lib/brandAccess';
 import type { RootState } from '@/store';
+import { switchStudioWorkspace } from '@/auth/studioWorkspaceSwitch';
 import {
   QueueBrandCounts,
   queueTierName,
@@ -55,6 +55,8 @@ const date = (value?: string | null) =>
 export default function SubscriptionBillingSettings() {
   const profile = useSelector((state: RootState) => state.user.profile);
   const [params] = useSearchParams();
+  const client = useQueryClient();
+  const [workspaceUnavailable, setWorkspaceUnavailable] = useState<string | null>(null);
   const requestedBrandId = params.get('brandId');
   const activeBrandId = getActiveBrandId(profile);
   const switching = Boolean(
@@ -64,22 +66,20 @@ export default function SubscriptionBillingSettings() {
   );
 
   useEffect(() => {
-    if (!switching || !requestedBrandId) return;
-    setStoredActiveBrandId(requestedBrandId);
-    window.dispatchEvent(
-      new CustomEvent('wiez:active-brand-change', {
-        detail: { brandId: requestedBrandId },
-      }),
-    );
-    window.location.reload();
-  }, [switching, requestedBrandId]);
+    if (!switching || !requestedBrandId || workspaceUnavailable === requestedBrandId) return;
+    let cancelled = false;
+    void switchStudioWorkspace(profile, requestedBrandId, client).then(result => {
+      if (!cancelled && result === 'unavailable') setWorkspaceUnavailable(requestedBrandId);
+    });
+    return () => { cancelled = true; };
+  }, [client, profile, switching, requestedBrandId, workspaceUnavailable]);
 
   if (requestedBrandId && requestedBrandId !== activeBrandId)
     return (
       <div className="rounded-2xl p-6 text-center text-slate-600 dark:text-slate-300">
         <p role="status">
           {switching
-            ? 'Opening your billing workspace…'
+            ? workspaceUnavailable === requestedBrandId ? 'The server could not confirm this billing workspace. Your current store is unchanged.' : 'Opening your billing workspace…'
             : 'Only the brand owner can open this billing workspace.'}
         </p>
       </div>

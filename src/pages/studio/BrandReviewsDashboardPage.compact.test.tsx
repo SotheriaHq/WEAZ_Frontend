@@ -72,8 +72,8 @@ describe('compact Studio Reviews', () => {
 });
 
 it('scopes compact logo and bell suppression to Studio Reviews', () => {
-  expect(scaffoldSource).toContain("active === 'reviews' ? 'Reviews'");
-  expect(scaffoldSource).toContain("secondaryPageLogo={active === 'finance' || active === 'reviews'}");
+  expect(scaffoldSource).toContain("studioPageNavbarTitle(location.pathname, active)");
+  expect(scaffoldSource).toContain("secondaryPageLogo={Boolean(navbarTitle)}");
   expect(navbarSource).toContain("!hideStandaloneNotifications");
   expect(navbarSource).toContain("|| isStudioProfileMenu");
   expect(navbarSource).toContain("showName={false}");

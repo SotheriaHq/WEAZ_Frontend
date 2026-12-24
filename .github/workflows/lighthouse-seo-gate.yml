@@ -32,6 +32,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Text-entry focus on actual Admin and shared controls
+        run: npx playwright test --config playwright.field-focus.config.ts
+
       - name: Desktop Runway built-app viewport and interaction checks
         run: npx playwright test --config playwright.runway.config.ts
 
@@ -90,6 +93,9 @@ jobs:
           name: studio-customers-browser
           path: test-results/studio-customers
           if-no-files-found: ignore
+
+      - name: Studio shared header and catalog row at mobile, embedded and desktop widths
+        run: npx playwright test --config playwright.studio-page-chrome.config.ts
 
       - name: Studio Reviews mobile viewport and interaction checks
         run: npx playwright test --config playwright.studio-reviews.config.ts

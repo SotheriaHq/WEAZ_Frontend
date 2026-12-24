@@ -29,7 +29,7 @@ import { useCachedResource } from '@/hooks/useCachedResource';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 import { getStudioProductsPage } from '@/api/StudioStoreApi';
-import { resolveAccountDisplayName } from '@/lib/brandAccess';
+import { getActiveBrandMembership, isBrandOwner, resolveAccountDisplayName } from '@/lib/brandAccess';
 import AruMark from '@/brand/AruMark';
 import { AruIcon } from '@/components/icons/AruIcon';
 
@@ -46,24 +46,11 @@ export default function StoreManagement() {
   const navigate = useNavigate();
   const location = useLocation();
   const user = useSelector((state: RootState) => state.user.profile);
+  const activeBrandId = getActiveBrandMembership(user)?.brandId ?? null;
   const embeddedSurface = useEmbeddedSurface();
   const isEmbeddedMobile = embeddedSurface === 'mobile-app';
   const isCollectionsManagement = new URLSearchParams(location.search).get('view') === 'collections';
   const showStudioFloatingControls = location.pathname.startsWith('/studio') && !isCollectionsManagement;
-
-    const initialStatus = new URLSearchParams(location.search).get('status') || 'all';
-  useCachedResource({
-    queryKey: ['store', 'panel', 'products', user?.id ?? 'anon', 1, 12, 'newest', null, '', 'all', initialStatus],
-    enabled: Boolean(user?.id) && new URLSearchParams(location.search).get('view') !== 'collections',
-    queryFn: ({ signal }) => getStudioProductsPage(user!.id, {
-      page: 1, limit: 12, sortBy: 'newest',
-      isActive: initialStatus === 'active' ? true : undefined,
-      publicationStatus: initialStatus === 'draft' ? 'DRAFT' : undefined,
-      isFeatured: initialStatus === 'featured' ? true : undefined,
-      includeDeleted: initialStatus === 'deleted' ? true : undefined,
-      onlyDeleted: initialStatus === 'deleted' ? true : undefined,
-    }, signal),
-  });
 
   const [analyticsCollapsed, setAnalyticsCollapsed] = useState(true);
   const [showStoreQr, setShowStoreQr] = useState(false);
@@ -88,25 +75,40 @@ export default function StoreManagement() {
   };
 
   const { data: status, loading, error: statusError } = useCachedResource<StoreStatusResponse>({
-    queryKey: ['store', 'management', 'status', user?.id ?? 'anon'],
+    queryKey: ['store', 'management', 'status', user?.id ?? 'anon', activeBrandId],
     retainPreviousData: false,
-    enabled: Boolean(user?.id),
+    enabled: Boolean(user?.id && activeBrandId),
     staleTime: 60_000,
     queryFn: async () => {
-      let current = await getStoreStatus();
+      let current = await getStoreStatus({ expectedBrandId: activeBrandId });
       if (!current?.isStoreOpen && isStoreOpenPending(user?.id)) {
         for (let attempt = 0; attempt < 5; attempt += 1) {
           await sleep(500);
-          current = await getStoreStatus();
+          current = await getStoreStatus({ expectedBrandId: activeBrandId });
           if (current?.isStoreOpen) break;
         }
       }
+      if (current.brandId !== activeBrandId) throw new Error('Store workspace unavailable');
       return current;
     },
   });
+  const initialStatus = new URLSearchParams(location.search).get('status') || 'all';
+  useCachedResource({
+    queryKey: ['store', 'panel', 'products', user?.id ?? 'anon', activeBrandId, 1, 12, 'newest', null, '', 'all', initialStatus],
+    enabled: Boolean(user?.id && activeBrandId && status?.brandId === activeBrandId && status.isStoreOpen) && new URLSearchParams(location.search).get('view') !== 'collections',
+    queryFn: ({ signal }) => getStudioProductsPage(activeBrandId!, {
+      page: 1, limit: 12, sortBy: 'newest',
+      isActive: initialStatus === 'active' ? true : undefined,
+      publicationStatus: initialStatus === 'draft' ? 'DRAFT' : undefined,
+      isFeatured: initialStatus === 'featured' ? true : undefined,
+      includeDeleted: initialStatus === 'deleted' ? true : undefined,
+      onlyDeleted: initialStatus === 'deleted' ? true : undefined,
+    }, signal),
+  });
+
   const { data: verification } = useQuery({
-    queryKey: ['store', 'management', 'verification', user?.id ?? 'anon'],
-    enabled: Boolean(user?.id && status?.isStoreOpen),
+    queryKey: ['store', 'management', 'verification', user?.id ?? 'anon', activeBrandId],
+    enabled: Boolean(user?.id && activeBrandId && status?.brandId === activeBrandId && status.isStoreOpen),
     queryFn: ({ signal }) => brandApi.getVerificationStatus(user!.id, { signal, force: true }),
     staleTime: 30_000,
     refetchOnMount: true,
@@ -118,41 +120,20 @@ export default function StoreManagement() {
         : false;
     },
   });
-  const { data: overviewBundle } = useCachedResource<{
+  const { data: overviewBundle, loading: overviewLoading, error: overviewError } = useCachedResource<{
     overview: any;
     analytics: any;
   }>({
-    queryKey: ['store', 'management', 'overview', user?.id ?? 'anon'],
+    queryKey: ['store', 'management', 'overview', user?.id ?? 'anon', activeBrandId],
     retainPreviousData: false,
-    enabled: Boolean(user?.id && !analyticsCollapsed),
+    enabled: Boolean(user?.id && activeBrandId && status?.brandId === activeBrandId && isBrandOwner(user) && !analyticsCollapsed),
     queryFn: async () => {
-      try {
-        const [overviewData, analyticsData] = await Promise.all([
-          brandApi.getDashboardOverview(user!.id),
-          brandApi.getDashboardAnalytics(user!.id, '7d'),
-        ]);
-        return { overview: overviewData, analytics: analyticsData };
-      } catch {
-        return {
-          overview: {
-            kpis: {
-              totalRevenue: 0,
-              totalOrders: 0,
-              conversionRate: 0,
-              storeViews: 0,
-              reviewScore: 0,
-              reviewCount: 0,
-            },
-            recentOrders: [],
-            store: {
-              name: user?.brandFullName || user?.username || 'Your Store',
-              slug: user?.username || 'your-store',
-              isLive: false,
-            },
-          },
-          analytics: { salesChart: [] },
-        };
-      }
+      const [overview, analytics] = await Promise.all([
+        brandApi.getDashboardOverview(activeBrandId!),
+        brandApi.getDashboardAnalytics(activeBrandId!, '7d'),
+      ]);
+      if (!overview || !analytics) throw new Error('Store analytics unavailable');
+      return { overview, analytics };
     },
   });
   const overview = overviewBundle?.overview ?? null;
@@ -375,7 +356,7 @@ export default function StoreManagement() {
       </header>}
 
       <StoreProductsPanel
-        key={user?.id}
+        key={JSON.stringify([user?.id, activeBrandId])}
         collectionHeaderVerification={isCollectionsManagement && (
           <Link to="/studio/verification" aria-label={verificationStatus === 'APPROVED' ? 'Brand verification approved' : verificationLabel} title={verificationLabel}
             className="grid size-11 shrink-0 place-items-center rounded-lg text-theme focus-visible:outline focus-visible:outline-2">
@@ -440,7 +421,7 @@ export default function StoreManagement() {
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs font-semibold text-green-600">
-                ● Live
+                {overviewBundle ? (overviewError ? "Previously loaded" : "● Live") : overviewLoading ? "Loading" : "Unavailable"}
               </span>
               <button
                 type="button"
@@ -459,7 +440,7 @@ export default function StoreManagement() {
                 Store Views (7d)
               </div>
               <div className="mt-2 text-3xl font-bold text-theme">
-                {formatNumber(kpis.storeViews)}
+                {typeof kpis.storeViews === "number" ? formatNumber(kpis.storeViews) : "—"}
               </div>
             </div>
 
@@ -500,7 +481,7 @@ export default function StoreManagement() {
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-gray-500">
-                  No top products yet.
+                  {overviewBundle ? "No top products yet." : "Top products unavailable."}
                 </p>
               )}
             </div>
@@ -532,7 +513,7 @@ export default function StoreManagement() {
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-gray-500">
-                  No recent orders yet.
+                  {overviewBundle ? "No recent orders yet." : "Recent orders unavailable."}
                 </p>
               )}
             </div>
@@ -554,7 +535,7 @@ export default function StoreManagement() {
                   </div>
                 ))}
                 {!analytics?.salesChart || analytics.salesChart.length === 0 ? (
-                  <p className="text-xs text-gray-500">No revenue data yet.</p>
+                  <p className="text-xs text-gray-500">{overviewBundle ? "No revenue data yet." : "Revenue unavailable."}</p>
                 ) : null}
               </div>
             </div>

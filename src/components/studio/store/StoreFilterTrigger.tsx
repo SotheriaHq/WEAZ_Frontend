@@ -26,10 +26,10 @@ export function StoreFilterTrigger({
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-label={count > 0 ? `Search, filter and sort, ${count} active` : 'Search, filter and sort'}
-      className={`relative flex shrink-0 items-center justify-center rounded-xl border-0 shadow-sm transition-all ${emoji ? 'size-11' : 'h-9 w-9 sm:h-10 sm:w-10'} ${
+      className={`relative flex shrink-0 items-center justify-center rounded-lg border-0 transition-all size-11 focus-visible:ring-2 focus-visible:ring-primary ${
         count > 0
-          ? 'bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-300'
-          : 'bg-white/80 text-gray-700 hover:bg-purple-50 dark:bg-white/5 dark:text-gray-200 dark:hover:bg-white/10'
+          ? 'bg-transparent text-purple-700 dark:text-purple-300'
+          : 'bg-transparent text-theme hover:bg-black/5 dark:hover:bg-white/10'
       }`}
     >
       {emoji ? <span aria-hidden="true">{emoji}</span> : <AruIconGlyph def={sortFilterIconDef} size={16} active={count > 0} />}

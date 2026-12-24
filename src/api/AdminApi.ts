@@ -811,8 +811,8 @@ export const adminFeatureFlagsApi = {
     apiClient.get<FeatureFlag[]>('/admin/feature-flags'),
   create: (data: { key: string; description?: string }) =>
     apiClient.post<FeatureFlag>('/admin/feature-flags', data),
-  toggle: (id: string) =>
-    apiClient.patch(`/admin/feature-flags/${id}/toggle`),
+  toggle: (id: string, isEnabled: boolean) =>
+    apiClient.patch(`/admin/feature-flags/${id}/toggle`, { isEnabled }),
 };
 
 export const adminNotificationsApi = {

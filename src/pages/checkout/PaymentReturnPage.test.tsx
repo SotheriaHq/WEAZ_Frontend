@@ -11,6 +11,8 @@ const mockFns = vi.hoisted(() => ({
   getAttempt: vi.fn(),
   getCapturedPaymentRecoveryQuote: vi.fn(),
   submitCapturedPaymentRecovery: vi.fn(),
+  getStandardDeliveryRecoveryProposal:vi.fn(),
+  submitStandardDeliveryRecovery:vi.fn(),
   getBuyerPaymentStatus: vi.fn(),
   verifyWithStatus: vi.fn(),
   verifyCustomOrderPayment: vi.fn(),
@@ -31,6 +33,8 @@ vi.mock('@/api/PaymentApi', () => ({
     getAttempt: mockFns.getAttempt,
     getCapturedPaymentRecoveryQuote: mockFns.getCapturedPaymentRecoveryQuote,
     submitCapturedPaymentRecovery: mockFns.submitCapturedPaymentRecovery,
+    getStandardDeliveryRecoveryProposal:mockFns.getStandardDeliveryRecoveryProposal,
+    submitStandardDeliveryRecovery:mockFns.submitStandardDeliveryRecovery,
     getBuyerPaymentStatus: mockFns.getBuyerPaymentStatus,
     verifyWithStatus: mockFns.verifyWithStatus,
   },
@@ -380,6 +384,62 @@ describe('captured payment recovery', () => {
     expect(mockFns.getAttempt).not.toHaveBeenCalled();
     expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
     expect(mockFns.submitCapturedPaymentRecovery).not.toHaveBeenCalled();
+  });
+
+  const canonicalState={reference,gateway:'PAYSTACK',subjectType:'UNIFIED_CHECKOUT',state:'REVIEW',status:'EXPIRED',amount:97500,currency:'NGN',orderCount:0,updatedAt:'2026-12-22',standardDeliveryRecoveryCanonical:true,standardDeliveryRecoveryDecisionAvailable:true};
+  const terms={currency:'NGN',subtotalMinor:9500000,shippingMinor:250000,netMinor:9750000,feeMinor:158630,grossMinor:9908630,items:[{name:'ARU Tee',size:'M',color:'Teal',quantity:1,unitMinor:9500000}],delivery:[{methodId:'courier',earliestDate:'2026-12-27',latestDate:'2026-12-29',rateMinor:250000}],sellerTerms:[{returnsPolicyVersion:'returns',cancellationPolicyVersion:'cancel'}],checkoutTermsVersion:'checkout'};
+  const proposal={status:'DECISION_REQUIRED',reference,proposalId:'a'.repeat(64),expiresAt:new Date(Date.now()+180000).toISOString(),canAcceptUpdatedTerms:true,canRequestRefundReview:true,original:terms,current:{...terms,delivery:[{...terms.delivery[0],earliestDate:'2026-12-28',latestDate:'2026-12-30'}]},changes:['DELIVERY'],reason:null};
+  it('uses the exact canonical proposal from Payment History, with explicit updated-terms confirmation and no new charge',async()=>{
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(canonicalState);
+    mockFns.getStandardDeliveryRecoveryProposal.mockResolvedValueOnce(proposal);
+    mockFns.submitStandardDeliveryRecovery.mockResolvedValueOnce({reference,status:'PAID',orderIds:['one-order']});
+    renderPage(route+'&statusOnly=1');
+    expect(await screen.findByRole('heading',{name:'Payment under review'})).toBeVisible();
+    expect(screen.queryByRole('button',{name:'Check recovery options'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Check updated delivery terms'}));
+    expect(await screen.findByRole('region',{name:'Original order terms'})).toBeVisible();
+    expect(screen.getByRole('region',{name:'Current order terms'})).toBeVisible();
+    expect(mockFns.getStandardDeliveryRecoveryProposal).toHaveBeenCalledWith(reference,expect.any(AbortSignal));
+    fireEvent.click(screen.getByRole('button',{name:'Accept updated delivery terms'}));
+    expect(mockFns.submitStandardDeliveryRecovery).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Confirm updated terms'}));
+    expect(await screen.findByText('Confirmation route')).toBeVisible();
+    expect(mockFns.submitStandardDeliveryRecovery).toHaveBeenCalledWith(reference,proposal.proposalId,'ACCEPT_UPDATED_TERMS',expect.any(AbortSignal));
+    expect(mockFns.submitCapturedPaymentRecovery).not.toHaveBeenCalled();
+  });
+  it('restricts changed price/other conditions to review and displays no refund confirmation',async()=>{
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(canonicalState);
+    mockFns.getStandardDeliveryRecoveryProposal.mockResolvedValueOnce({...proposal,canAcceptUpdatedTerms:false,changes:['PRICE']});
+    mockFns.submitStandardDeliveryRecovery.mockResolvedValueOnce({reference,status:'REFUND_REVIEW_REQUESTED',orderIds:[]});
+    renderPage(route+'&statusOnly=1');fireEvent.click(await screen.findByRole('button',{name:'Check updated delivery terms'}));
+    expect(await screen.findByRole('button',{name:'Request refund review'})).toBeVisible();
+    expect(screen.queryByRole('button',{name:'Accept updated delivery terms'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Request refund review'}));
+    expect(mockFns.submitStandardDeliveryRecovery).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Confirm refund review request'}));
+    expect(await screen.findByText('Refund review requested. No refund has been sent.')).toBeVisible();
+    expect(mockFns.submitStandardDeliveryRecovery).toHaveBeenCalledWith(reference,proposal.proposalId,'REFUND_REVIEW',expect.any(AbortSignal));
+  });
+  it('never falls back to legacy recovery for canonical attempts when proposal is unavailable or already decided',async()=>{
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce({...canonicalState,standardDeliveryRecoveryDecisionAvailable:false});
+    const view=renderPage(route+'&statusOnly=1');
+    expect(await screen.findByText(/Updated terms are not currently available/)).toBeVisible();
+    expect(screen.queryByRole('button',{name:'Check recovery options'})).not.toBeInTheDocument();
+    view.unmount();
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce({...canonicalState,standardDeliveryRecoveryDecisionAvailable:false,standardDeliveryRecoveryDecisionState:'REFUND_REVIEW_REQUESTED'});
+    renderPage(route+'&statusOnly=1');
+    expect(await screen.findByText('Refund review requested. No refund has been sent.')).toBeVisible();
+    expect(screen.queryByRole('button',{name:'Check updated delivery terms'})).not.toBeInTheDocument();
+    expect(mockFns.getCapturedPaymentRecoveryQuote).not.toHaveBeenCalled();
+    expect(mockFns.submitStandardDeliveryRecovery).not.toHaveBeenCalled();
+  });
+  it('does not expose a legacy fallback on a stale or malformed canonical proposal',async()=>{
+    mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(canonicalState);
+    mockFns.getStandardDeliveryRecoveryProposal.mockRejectedValueOnce(new Error('stale proposal'));
+    renderPage(route+'&statusOnly=1');fireEvent.click(await screen.findByRole('button',{name:'Check updated delivery terms'}));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be confirmed');
+    expect(screen.queryByRole('button',{name:'Check recovery options'})).not.toBeInTheDocument();
+    expect(mockFns.submitStandardDeliveryRecovery).not.toHaveBeenCalled();
   });
 
   it('does not offer recovery from a custom order or a payment with an existing order', async () => {
