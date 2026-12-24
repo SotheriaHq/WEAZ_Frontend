@@ -192,6 +192,8 @@ export const toSettlementPolicyPayload = (
   rawValues: SettlementPolicyFormValues,
 ) => {
   const values = normalizeSettlementPolicyFormValues(rawValues);
+  const trigger = SETTLEMENT_TRIGGER_OPTIONS.find(option => option.value === values.finalReleaseTrigger);
+  if (!trigger) throw new Error('Unsupported settlement release trigger');
 
   return {
     orderType: values.orderType,
@@ -206,7 +208,7 @@ export const toSettlementPolicyPayload = (
         : 0,
     settlementDelayHours: Number(values.settlementDelayHours),
     autoReleaseDays: Number(values.autoReleaseDays),
-    finalReleaseTrigger: values.finalReleaseTrigger,
+    finalReleaseTrigger: trigger.value,
     isDefault: values.isDefault,
     isActive: values.isActive,
     effectiveFrom: new Date(values.effectiveFrom).toISOString(),

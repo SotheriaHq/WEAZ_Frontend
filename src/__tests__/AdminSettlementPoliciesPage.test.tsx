@@ -81,7 +81,7 @@ const basePolicy = {
   upfrontReleasePercent: 0,
   settlementDelayHours: 48,
   autoReleaseDays: 7,
-  finalReleaseTrigger: 'BUYER_DELIVERY_CONFIRMED',
+  finalReleaseTrigger: 'BUYER_CONFIRMATION',
   isDefault: true,
   isActive: true,
   effectiveFrom: '2026-05-05T10:00:00.000Z',
@@ -151,7 +151,7 @@ describe('AdminSettlementPoliciesPage', () => {
           finalReleaseNetBrandAmount: 90000,
           settlementDelayHours: 48,
           autoReleaseDays: 7,
-          finalReleaseTrigger: 'BUYER_DELIVERY_CONFIRMED',
+          finalReleaseTrigger: 'BUYER_CONFIRMATION',
           calculatedAt: '2026-05-05T10:00:00.000Z',
         },
         commissionBreakdown: {
@@ -201,7 +201,7 @@ describe('AdminSettlementPoliciesPage', () => {
           finalReleaseNetBrandAmount: 90000,
           settlementDelayHours: 48,
           autoReleaseDays: 7,
-          finalReleaseTrigger: 'BUYER_DELIVERY_CONFIRMED',
+          finalReleaseTrigger: 'BUYER_CONFIRMATION',
           calculatedAt: '2026-05-05T10:00:00.000Z',
         },
         commissionBreakdown: {
@@ -241,7 +241,7 @@ describe('AdminSettlementPoliciesPage', () => {
     expect(upfrontInput).toBeDisabled();
     expect(upfrontInput.value).toBe('0');
 
-    fireEvent.click(screen.getByRole('button', { name: /Hold until delivery/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Release mode' }));
     fireEvent.click(screen.getByText('Split release'));
 
     expect(screen.getByRole('button', { name: /Upfront release enabled/i })).not.toBeDisabled();
