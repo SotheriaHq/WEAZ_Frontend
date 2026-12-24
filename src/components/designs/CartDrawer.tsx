@@ -527,12 +527,12 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                                 aria-label={`Remove ${customLine.sourceTitle}`}
                                 onClick={() => void handleRemoveCustomLine(customLine.sessionId)}
                                 disabled={updatingCustomLineId === customLine.sessionId}
-                                className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
+                                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
                               >
                                 <Trash2 size={12} />
                               </button>
 
-                              <button type="button" onClick={() => handleOpenCustomLine(customLine)} className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 pr-3 text-left rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Open ${customLine.sourceTitle}`}>
+                              <button type="button" onClick={() => handleOpenCustomLine(customLine)} className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 pr-8 text-left rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Open ${customLine.sourceTitle}`}>
                                 <span className="block w-14 h-16 shrink-0 rounded-lg overflow-hidden bg-white dark:bg-gray-900 border border-indigo-100 dark:border-indigo-700/30">
                                   {customLine.sourcePrimaryMediaUrl ? (
                                     <CartItemThumbnail src={customLine.sourcePrimaryMediaUrl} alt={customLine.sourceTitle} />
