@@ -180,7 +180,7 @@ const MyOrders: React.FC = () => {
   const hasVisibleOrders = (ordersView === 'standard' ? orders.length : customOrders.length) > 0;
 
   const loadReviewPrompts = useCallback(async () => {
-    if (!flags.writeEnabled) {
+    if (flags.captureEnabled !== true) {
       setReviewPrompts([]);
       return;
     }
@@ -194,7 +194,7 @@ const MyOrders: React.FC = () => {
         toast.error(error instanceof Error ? error.message : 'Failed to load review prompts');
       }
     }
-  }, [flags.writeEnabled]);
+  }, [flags.captureEnabled]);
 
   useEffect(() => {
     void loadReviewPrompts();
@@ -294,6 +294,7 @@ const MyOrders: React.FC = () => {
               These prompts are optional and only appear after completed purchases.
             </p>
           </div>
+          <div className="max-h-[22rem] space-y-2 overflow-y-auto overscroll-contain">
           {reviewPrompts.map((prompt) => (
             <ReviewPromptCard
               key={prompt.id}
@@ -303,6 +304,7 @@ const MyOrders: React.FC = () => {
               skipping={skippingPromptId === prompt.id}
             />
           ))}
+          </div>
         </section>
       ) : null}
 
@@ -502,10 +504,10 @@ const MyOrders: React.FC = () => {
                   </div>
                 </div>
 
-                {order.orderItems?.some((item) => item.reviewState === 'CAN_CREATE' || item.reviewState === 'ALREADY_REVIEWED') && flags.writeEnabled ? (
+                {order.orderItems?.some((item) => (item.reviewState === 'CAN_CREATE' && flags.captureEnabled !== true) || item.reviewState === 'ALREADY_REVIEWED') && flags.writeEnabled ? (
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-white/5">
                     {order.orderItems
-                      .filter((item) => item.reviewState === 'CAN_CREATE' || item.reviewState === 'ALREADY_REVIEWED')
+                      .filter((item) => (item.reviewState === 'CAN_CREATE' && flags.captureEnabled !== true) || item.reviewState === 'ALREADY_REVIEWED')
                       .map((item) => (
                         <button
                           key={item.orderItemId || item.id || item.productId}

@@ -11,7 +11,9 @@ const getMyOrder = vi.fn();
 const getBuyerCustomOrder = vi.fn();
 const confirmMyOrderDelivery = vi.fn();
 const getBuyerPaymentStatus = vi.fn();
-const auth = vi.hoisted(() => ({ buyerId: 'buyer' }));
+const auth = vi.hoisted(() => ({ buyerId: 'buyer', captureEnabled: false }));
+const listReviewPrompts = vi.fn();
+vi.mock('@/api/ReviewApi', async (original) => { const actual = await original<typeof import('@/api/ReviewApi')>(); return {...actual, default:{...actual.default, listReviewPrompts: (...args: unknown[]) => listReviewPrompts(...args)}}; });
 vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:auth.buyerId}}}),useDispatch:()=>vi.fn()}));
 vi.mock('@/api/PaymentApi',()=>({paymentApi:{getPolicy:async()=>({paystack:{cardholderNameMatchMode:null}}),getBuyerPaymentStatus:(...args:unknown[])=>getBuyerPaymentStatus(...args)}}));
 const getMyOrders = vi.fn(async () => ({ items: [] as Array<Record<string, unknown>> }));
@@ -43,6 +45,7 @@ vi.mock('@/hooks/useReviewRuntimeFlags', () => ({
   useReviewRuntimeFlags: () => ({
     flags: {
       writeEnabled: true,
+      captureEnabled: auth.captureEnabled,
     },
     isLoading: false,
   }),
@@ -101,6 +104,7 @@ describe('OrderDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth.buyerId = 'buyer';
+    auth.captureEnabled = false;
     resolveOrderAccess.mockResolvedValue({ destination: '/orders/order-1' });
     getMyOrder.mockResolvedValue({
       id: 'order-1',
@@ -135,6 +139,38 @@ describe('OrderDetail', () => {
       },
     });
     confirmMyOrderDelivery.mockResolvedValue(null);
+  });
+
+  it('shows exact completed profile order lifecycle reviews with capture enabled, never foreign prompts', async () => {
+    auth.captureEnabled = true;
+    getMyOrder.mockResolvedValue({ id: 'review-fixture-order', status: 'DELIVERED', paymentStatus: 'PAID', currency: 'NGN', totalAmount: 1000, createdAt: '2026-01-01T00:00:00Z', items: [] });
+    listReviewPrompts.mockResolvedValue([
+      { id: 'review-own', buyerId: 'buyer', orderId: 'review-fixture-order', targetType: 'PRODUCT', status: 'SHOWN' },
+      { id: 'review-other-order', buyerId: 'buyer', orderId: 'different-order', targetType: 'BRAND', status: 'SHOWN' },
+      { id: 'review-other-buyer', buyerId: 'other-buyer', orderId: 'review-fixture-order', targetType: 'BRAND', status: 'SHOWN' },
+    ]);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=standard&orderId=review-fixture-order']}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByRole('heading', { name: 'Reviews waiting for you (1)' })).toBeVisible();
+    expect(listReviewPrompts).toHaveBeenCalledWith({ orderId: 'review-fixture-order' });
+    expect(screen.getAllByRole('button', { name: 'Write review' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Skip' })).toHaveLength(1);
+  });
+
+  it('does not request lifecycle prompts when the capture switch is disabled', async () => {
+    auth.captureEnabled = false;
+    getMyOrder.mockResolvedValue({ id: 'review-off-order', status: 'DELIVERED', paymentStatus: 'PAID', currency: 'NGN', totalAmount: 1000, createdAt: '2026-01-01T00:00:00Z', items: [] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=standard&orderId=review-off-order']}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    await screen.findByText(/Order items/i);
+    expect(listReviewPrompts).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Reviews waiting for you/)).not.toBeInTheDocument();
   });
 
   it('renders the order detail without the conversation panel', async () => {
