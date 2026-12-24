@@ -288,17 +288,9 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
                   key={`tour-tooltip-${stepIndex}`}
                   role="dialog"
                   aria-label={`Guide: ${currentStep.title}`}
-                  initial={{
-                    opacity: 0,
-                    scale: 0.92,
-                    y: tooltipPos?.placement === 'bottom' ? -8 : 8,
-                  }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{
-                    opacity: 0,
-                    scale: 0.92,
-                    y: tooltipPos?.placement === 'bottom' ? -8 : 8,
-                  }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
                   transition={{ duration: 0.22, ease: 'easeOut' }}
                   style={{
                     position: 'fixed',

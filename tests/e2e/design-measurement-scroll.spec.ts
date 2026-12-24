@@ -20,6 +20,9 @@ async function installOwnerMocks(page:Page){
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
     localStorage.setItem('theme','light');
     localStorage.setItem('wiez.theme','light');
+    // Returning creator: the one-time tour is already dismissed. Otherwise its
+    // delayed 800ms auto-start intentionally scrolls the document independently.
+    localStorage.setItem('wiez_tour_design_create:'+profile.id,'1');
   },{profile:user,tokenValue:token});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
@@ -52,14 +55,30 @@ async function dismissConsent(page:Page){
   if(await reject.isVisible()) await reject.click();
 }
 
+async function settleDocumentScroll(page:Page){
+  // Real browser smooth scrolling can outlive scrollIntoViewIfNeeded; establish a
+  // stationary page before a new interaction, and compare again after it settles.
+  await page.evaluate(()=>new Promise<void>((resolve,reject)=>{
+    let previous=window.scrollY,still=0,frames=0;
+    const frame=()=>{
+      const current=window.scrollY;
+      still=Math.abs(current-previous)<0.5?still+1:0;
+      previous=current;
+      if(still>=8)return resolve();
+      if(++frames>180)return reject(Error('Document scroll did not settle'));
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }));
+}
+
 for(const width of [390,1440]){
   test('design commercial measurement picker inline scroll at '+width+'px',async({page})=>{
     await page.setViewportSize({width,height:820});
     await installOwnerMocks(page);
     await page.goto('/designs/create');
     await dismissConsent(page);
-    const guide=page.getByRole('button',{name:'Skip tour'});
-    if(await guide.isVisible({timeout:3000})) await guide.click();
+    await expect(page.getByRole('dialog',{name:/^Guide:/})).toHaveCount(0);
     await page.getByRole('button',{name:/2\. Commercial & Sizing/}).click();
     const group=page.getByRole('group',{name:'Measurement points',exact:true});
     const region=group.getByRole('region',{name:'Available measurement points'});
@@ -67,6 +86,7 @@ for(const width of [390,1440]){
     await expect(trigger).toBeVisible({timeout:20000});
     await expect(region.getByRole('button')).toHaveCount(14);
     await trigger.scrollIntoViewIfNeeded();
+    await settleDocumentScroll(page);
     const metrics=async()=>page.evaluate(()=>{
       const group=document.querySelector('[role="group"][aria-label="Measurement points"]')!;
       const r=group.querySelector('[role="region"]')!;
@@ -77,6 +97,7 @@ for(const width of [390,1440]){
     await trigger.click();
     await expect(region.getByRole('button')).toHaveCount(38);
     await expect(region).toHaveAttribute('tabindex','0');
+    await settleDocumentScroll(page);
     const expanded=await metrics();
     expect(Math.abs(expanded.height-before.height)).toBeLessThanOrEqual(1);
     expect(Math.abs(expanded.groupHeight-before.groupHeight)).toBeLessThanOrEqual(1);
@@ -85,9 +106,19 @@ for(const width of [390,1440]){
     expect(expanded.scrollHeight).toBeGreaterThan(expanded.height);
     expect(await region.getByRole('button').first().evaluate((node, previous)=>node===previous,first)).toBe(true);
     await region.evaluate(element=>{(element as HTMLElement).focus({preventScroll:true})});
+    await expect(region).toBeFocused();
+    await settleDocumentScroll(page);
     const focused=await metrics();
+    await page.evaluate(()=>{
+      document.documentElement.removeAttribute('data-measurement-end-contained');
+      window.addEventListener('keydown',event=>{
+        if(event.key==='End')document.documentElement.setAttribute('data-measurement-end-contained',String(event.defaultPrevented));
+      },{once:true});
+    });
     await page.keyboard.press('End');
+    await expect(page.locator('html')).toHaveAttribute('data-measurement-end-contained','true');
     await expect.poll(async()=>(await metrics()).internalScroll).toBeGreaterThan(0);
+    await settleDocumentScroll(page);
     expect(Math.abs((await metrics()).scroll-focused.scroll)).toBeLessThanOrEqual(2);
     const last=region.getByRole('button',{name:'Fixture Measurement 38'});
     await last.click();
