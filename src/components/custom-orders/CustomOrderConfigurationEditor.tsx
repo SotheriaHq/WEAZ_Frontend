@@ -36,6 +36,7 @@ interface CustomOrderConfigurationEditorProps {
   disabled?: boolean;
   onRequiredMeasurementKeysChange?: (keys: string[]) => void;
   onCompletenessChange?: (missingFieldLabels: string[]) => void;
+  onReadinessChange?: (ready: boolean) => void;
 }
 
 export interface CustomOrderConfigurationEditorHandle {
@@ -433,6 +434,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   disabled = false,
   onRequiredMeasurementKeysChange,
   onCompletenessChange,
+  onReadinessChange,
 }, ref) => {
   const [brandId, setBrandId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1117,13 +1119,15 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     onCompletenessChange?.(configurationIssueLabels);
   }, [configurationIssueLabels, onCompletenessChange]);
 
-  const buildConfigurationDraft = useCallback((buildOptions?: { silent?: boolean }) => {
+  const buildConfigurationDraft = useCallback((buildOptions?: { silent?: boolean; validateOnly?: boolean }) => {
     const silent = buildOptions?.silent === true;
+    const validateOnly = buildOptions?.validateOnly === true;
     const failDraftValidation = (
       message: string,
       errors?: FieldErrors,
       options?: { showBanner?: boolean },
     ) => {
+      if (validateOnly) return null;
       if (silent) {
         setDraftBlockedFields(errors ? describeMissingConfigurationFields(errors) : []);
         setDraftBlockedReason(message);
@@ -1322,8 +1326,10 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       }
     }
 
-    setValidationMessage(null);
-    setFieldErrors({});
+    if (!validateOnly) {
+      setValidationMessage(null);
+      setFieldErrors({});
+    }
     return payload;
   }, [
     averageBaseYards,
@@ -1339,6 +1345,11 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     sourceId,
     sourceType,
   ]);
+
+  useEffect(() => {
+    if (!onReadinessChange) return;
+    onReadinessChange(!loading && !saving && buildConfigurationDraft({ validateOnly: true }) !== null);
+  }, [buildConfigurationDraft, loading, saving, onReadinessChange]);
 
   const handleSaveConfiguration = useCallback(async (options?: { silentSuccess?: boolean; silent?: boolean }) => {
     if (!sourceId) {
