@@ -145,7 +145,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
       <section className="desktop-runway-center" aria-label="Runway stage">
         <div className="desktop-runway-stage-controls">
           <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous design">↑</button>
-          <span aria-live="polite">{index + 1} / {source.length} · Scroll for looks</span>
+          <span aria-live="polite" aria-label={`Design ${index + 1} of ${source.length}`}>{index + 1} / {source.length}</span>
           <button type="button" onClick={() => move(index + 1)} disabled={index === source.length - 1} aria-label="Next design">↓</button>
         </div>
         <div ref={viewport} className="desktop-runway-viewport" role="region" aria-label="Scroll through designs" tabIndex={0}
@@ -195,13 +195,15 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
         }}>↻</button> : null}</div>
         {remoteDiscovery ? <form className="desktop-runway-filter" onSubmit={event => {event.preventDefault();setFilter({query:form.query.trim(),tag:form.tag.trim()});}}>
           <input type="search" maxLength={100} aria-label="Search discovery" placeholder="Search designs" value={form.query} onChange={event => setForm({...form,query:event.target.value})}/>
-          <input maxLength={80} aria-label="Filter discovery by tag" placeholder="Tag" value={form.tag} onChange={event => setForm({...form,tag:event.target.value})}/>
-          <button type="submit">Apply filters</button>
-          <select aria-label="Sort discovery" value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
-            <option value="recommended">Recommended</option><option value="newest">Newest</option><option value="random">Random</option>
-          </select>
+          <div className="desktop-runway-discovery-filter-row">
+            <input maxLength={80} aria-label="Filter discovery by tag" placeholder="Tag" value={form.tag} onChange={event => setForm({...form,tag:event.target.value})}/>
+            <button type="submit">Apply filters</button>
+          </div>
+          <div className="desktop-runway-discovery-sort" role="group" aria-label="Sort discovery">
+            {([["recommended","Recommended"],["newest","Newest"],["random","Random"]] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={sort===value} onClick={() => setSort(value)}>{label}</button>)}
+          </div>
         </form> : null}
-        <div className="desktop-runway-rail-list">
+        <div className="desktop-runway-rail-list" tabIndex={0} role="region" aria-label="Discovery designs">
           {candidates.map(item => <button type="button" key={runwayIdentity(item)} className="desktop-runway-rail-card" aria-label={item.collectionTitle} aria-current={runwayIdentity(item) === runwayIdentity(active) ? 'true' : undefined} onClick={() => {
             const next = source.findIndex(entry => runwayIdentity(entry) === runwayIdentity(item));
             if (next >= 0) move(next);
@@ -210,7 +212,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
               setPicked(previous => [...previous,item]);
               setActiveId(runwayIdentity(item));
             }
-          }}><span className="desktop-runway-thumbnail"><Poster item={item}/></span><span title={item.collectionTitle}>{item.collectionTitle}</span></button>)}
+          }}><span className="desktop-runway-thumbnail"><Poster item={item}/></span><span className="desktop-runway-rail-title">{item.collectionTitle}</span></button>)}
           {remoteDiscovery && discovery.isError ? <div role="status"><p>Discovery is unavailable.</p><button type="button" disabled={discovery.isFetching} onClick={() => void discovery.refetch()}>Retry</button></div> : null}
           {remoteDiscovery && discovery.isPending ? <p>Loading discovery…</p> : null}
           {!candidates.length && (!remoteDiscovery || (!discovery.isPending && !discovery.isError)) && <p>No other designs to show yet.</p>}
