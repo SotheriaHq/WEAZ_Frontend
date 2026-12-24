@@ -1,0 +1,43 @@
+name: Design composer state regression
+on:
+  pull_request:
+    paths:
+      - 'src/pages/catalog/CreateDesign.tsx'
+      - 'src/components/custom-orders/CustomOrderConfigurationEditor.tsx'
+      - 'src/__tests__/CustomOrderConfigurationEditor.test.tsx'
+      - 'src/components/sizing/StableMeasurementOptions.tsx'
+      - 'playwright.design-composer.config.ts'
+      - 'tests/e2e/design-composer-state.spec.ts'
+      - '.github/workflows/design-composer-state.yml'
+permissions:
+  contents: read
+jobs:
+  design-composer-state:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        id: dependencies
+        run: npm ci
+      - name: Authoritative custom-order draft readiness regression
+        run: npx vitest run src/__tests__/CustomOrderConfigurationEditor.test.tsx
+      - name: Build actual design composer
+        id: build
+        if: ${{ !cancelled() && steps.dependencies.conclusion == 'success' }}
+        run: npm run build
+      - name: Design composer tab switching and readiness at 390 and 1440px
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: npx playwright test --config playwright.design-composer.config.ts
+      - name: Preserve synthetic browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-composer-state-evidence
+          path: test-results/design-composer-state
+          if-no-files-found: ignore

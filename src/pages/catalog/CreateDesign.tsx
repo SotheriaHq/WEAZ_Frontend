@@ -309,6 +309,7 @@ const CreateDesignInner: React.FC = () => {
   const [customMeasurementKeys, setCustomMeasurementKeys] = useState<string[]>(
     [],
   );
+  const [customOrderReady, setCustomOrderReady] = useState(false);
 
   const { isActive: isTourActive, close: handleTourClose } = useOneTimeTour(
     'wiez_tour_design_create',
@@ -589,7 +590,7 @@ const CreateDesignInner: React.FC = () => {
     () => getMissingRequiredMediaSlots(files),
     [files],
   );
-  const isValid =
+  const isDesignValid =
     title.trim().length > 0 &&
     missingRequiredMediaSlots.length === 0 &&
     files.length <= DESIGN_MAX_MEDIA_COUNT &&
@@ -597,6 +598,7 @@ const CreateDesignInner: React.FC = () => {
     getSelectedFilterValueIds().length > 0 &&
     (hasPendingTaxonomy || (categoryId.trim().length > 0 && categoryTypeId.trim().length > 0)) &&
     type.trim().length > 0;
+  const isValid = isDesignValid && customOrderReady;
 
   const designSlotMedia = useMemo(
     () =>
@@ -1212,7 +1214,7 @@ const CreateDesignInner: React.FC = () => {
   };
 
   const handlePublishClick = () => {
-    if (!isValid) {
+    if (!isDesignValid) {
       const reasons: string[] = [];
       if (title.trim().length === 0) {
         reasons.push("Add a title.");
@@ -1939,6 +1941,7 @@ const CreateDesignInner: React.FC = () => {
                         key={tab.id}
                         type="button"
                         onClick={() => setActiveInspectorSection(tab.id as InspectorTabSection)}
+                        aria-pressed={isActive}
                         className="relative px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       >
                         {isActive && (
@@ -1962,13 +1965,10 @@ const CreateDesignInner: React.FC = () => {
 
             {/* Middle Scrollable Body (Inline Scrolling, Zero Page Bleed) */}
             <div className="space-y-6">
-              <AnimatePresence mode="wait">
-              {activeInspectorSection === 'design' && (
                 <motion.div
-                  key="tab-design"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
+                  hidden={activeInspectorSection !== 'design'}
+                  initial={false}
+                  animate={{ opacity: activeInspectorSection === 'design' ? 1 : 0, y: activeInspectorSection === 'design' ? 0 : 6 }}
                   transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                   className="space-y-6"
                 >
@@ -2245,15 +2245,12 @@ const CreateDesignInner: React.FC = () => {
                   </div>
                 </div>
                 </motion.div>
-              )}
 
-              {/* Tab 2: Commercial & Sizing */}
-              {activeInspectorSection === 'commercial' && (
+              {/* Tab 2: Commercial & Sizing stays mounted so its one editor owns the in-session draft. */}
                 <motion.div
-                  key="tab-commercial"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
+                  hidden={activeInspectorSection !== 'commercial'}
+                  initial={false}
+                  animate={{ opacity: activeInspectorSection === 'commercial' ? 1 : 0, y: activeInspectorSection === 'commercial' ? 0 : 6 }}
                   transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                   className="space-y-6"
                 >
@@ -2334,6 +2331,7 @@ const CreateDesignInner: React.FC = () => {
                         maxProductionLeadDays={storeMaxProductionLeadDays}
                         disabled={disabled}
                         onRequiredMeasurementKeysChange={handleCustomOrderMeasurementKeysChange}
+                        onReadinessChange={setCustomOrderReady}
                       />
                     </div>
                   </div>
@@ -2401,6 +2399,7 @@ const CreateDesignInner: React.FC = () => {
                         <span>{isValid ? '✨' : '⚠️'}</span> Publishing Readiness Guard
                       </h5>
                       <span
+                        aria-live="polite"
                         className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                           isValid
                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -2412,7 +2411,7 @@ const CreateDesignInner: React.FC = () => {
                     </div>
                     <p className="text-xs text-[var(--text-muted)] mb-2">
                       {isValid
-                        ? 'All required fields are complete. Your design is ready for immediate publishing.'
+                        ? 'All required fields are complete. Your design is ready for submission.'
                         : 'Complete all required fields across both tabs before publishing:'}
                     </p>
                     {!isValid && (
@@ -2471,13 +2470,16 @@ const CreateDesignInner: React.FC = () => {
                             + Hashtags
                           </button>
                         )}
+                        {!customOrderReady && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-200">
+                            + Custom-order setup
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
                 </motion.div>
-              )}
-              </AnimatePresence>
             </div>
           </div>
         </div>
