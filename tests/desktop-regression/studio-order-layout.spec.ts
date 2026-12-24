@@ -47,7 +47,11 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.endsWith('/dashboard/analytics'))return ok({currency:'NGN',salesChart:Array.from({length:14},(_,i)=>({date:'2026-12-'+String(i+1).padStart(2,'0'),amount:[12000,35000,1000,80000,11500,0,56000][i%7]})),topProducts:[],recentOrders:[]});
     if(path.endsWith('/dashboard/overview'))return ok({currency:'NGN',totalRevenue:0,totalOrders:0,actionRequired:[]});
-    if(path.endsWith('/brands/'+brandId+'/orders'))return ok({items:orderRows,total:10,totalPages:1,summary:{totalOrders:10,totalRevenue:2760000,pendingCount:3,processingCount:3,shippedCount:2,deliveredCount:2,cancelledCount:0,returnedCount:0}});
+    if(path.endsWith('/brands/'+brandId+'/orders')){
+      const status=url.searchParams.get('status');
+      const items=status?orderRows.filter(row=>row.status===status):orderRows;
+      return ok({items,total:items.length,totalPages:items.length?1:0,summary:{totalOrders:10,totalRevenue:2760000,pendingCount:3,processingCount:3,shippedCount:2,deliveredCount:2,cancelledCount:0,returnedCount:0}});
+    }
     if(path.endsWith('/products')||path.includes('/orders')||path.includes('/custom-orders')||path.includes('/customer'))return ok({items:[],total:0,limit:20,summary:{},settings:{effectiveMinimumOrders:1}});
 
     if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
@@ -94,5 +98,16 @@ for(const viewport of sizes) test('complete Studio order identity and Details at
   const table=page.getByTestId('studio-standard-orders-table');
   const wrapper=await page.locator('.aru-studio-order-list').evaluate(el=>el.clientWidth);
   if(wrapper>=1180) await expect(table).toBeVisible(); else await expect(table).toBeHidden();
+  const list=page.getByRole('region',{name:'Standard order list'});
+  const categories=page.getByRole('navigation',{name:'Standard order categories'});
+  const initialHeight=(await list.boundingBox())!.height;
+  await categories.getByRole('button',{name:'Pending',exact:true}).click();
+  await expect(categories.getByRole('button',{name:'Pending',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(list.getByRole('button',{name:'View order synthetic-order-0',exact:true})).toBeVisible();
+  expect(Math.abs((await list.boundingBox())!.height-initialHeight)).toBeLessThanOrEqual(1);
+  await categories.getByRole('button',{name:'Returns',exact:true}).click();
+  await expect(list.getByText('No orders found matching your criteria.').first()).toBeVisible();
+  expect(Math.abs((await list.boundingBox())!.height-initialHeight)).toBeLessThanOrEqual(1);
+  expect(await list.evaluate(el=>el.scrollTop)).toBe(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
 });

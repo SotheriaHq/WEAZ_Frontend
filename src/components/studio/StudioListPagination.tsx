@@ -8,6 +8,7 @@ type StudioListPaginationProps = {
   pending?: boolean;
   unavailable?: boolean;
   grouped?: boolean;
+  stableControls?: boolean;
   hasNextPage?: boolean;
   onPage: (page: number) => void;
 };
@@ -18,7 +19,7 @@ export const parseStudioPage = (value: string | null) => {
 };
 const quantity = (value: number, label: string, plural: string) => `${value} ${value === 1 ? label : plural}`;
 
-export default function StudioListPagination({ page, pageSize, total, visible, label, plural, pending, unavailable, grouped, hasNextPage, onPage }: StudioListPaginationProps) {
+export default function StudioListPagination({ page, pageSize, total, visible, label, plural, pending, unavailable, grouped, stableControls, hasNextPage, onPage }: StudioListPaginationProps) {
   const lastPage = total === null ? null : Math.ceil(total / pageSize);
   const canNext = hasNextPage ?? (lastPage !== null && page < lastPage);
   const first = (page - 1) * pageSize + 1;
@@ -33,7 +34,7 @@ export default function StudioListPagination({ page, pageSize, total, visible, l
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 text-sm text-theme-secondary" aria-busy={pending || undefined}>
       <p role="status" className="min-w-0 break-words">{summary}</p>
-      {canPrev || canNext || Boolean(lastPage) ? (
+      {stableControls || canPrev || canNext || Boolean(lastPage) ? (
         <nav aria-label={`${plural} pagination`} className="flex min-w-0 flex-wrap items-center gap-2">
           <button type="button" className={controlClass} disabled={!canPrev || pending} onClick={() => onPage(page - 1)}>Previous</button>
           <span>{lastPage && page <= lastPage && !pending && !unavailable ? `Page ${page} of ${lastPage}` : `Page ${page}`}</span>

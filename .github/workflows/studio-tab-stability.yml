@@ -1,0 +1,42 @@
+name: Studio and shopper tab stability
+on:
+  pull_request:
+    paths:
+      - 'src/pages/studio/CustomOrdersPage.tsx'
+      - 'src/pages/dashboard/OrderManagement.tsx'
+      - 'src/pages/profile/tabs/OrdersPanel.tsx'
+      - 'src/pages/orders/MyOrders.tsx'
+      - 'tests/desktop-regression/**'
+      - 'src/components/Tabs.tsx'
+      - 'src/components/Tabs.scrollStability.test.tsx'
+      - 'src/components/studio/StudioListPagination.tsx'
+      - 'src/components/custom-orders/QueueBrandControls.tsx'
+      - 'tests/e2e/studio-queue-tab-stability.spec.ts'
+      - 'playwright.studio-queue-tabs.config.ts'
+      - '.github/workflows/studio-tab-stability.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - name: Mounted shared tab and existing order detail checks
+        run: npx vitest run src/components/Tabs.scrollStability.test.tsx src/components/studio/StudioOrdersHeader.test.tsx src/components/studio/StudioOrdersHeader.navbar.test.tsx src/__tests__/OrderDetail.test.tsx
+      - run: npm run build
+      - name: Actual shopper and Studio standard order layouts across mobile and desktop
+        run: npx playwright test --config playwright.desktop-regression.config.ts --workers=2
+      - name: Actual Studio queue five to one to zero, rapid filter and route return
+        run: npx playwright test --config playwright.studio-queue-tabs.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-queue-tab-stability
+          path: test-results/studio-queue-tabs
+          if-no-files-found: ignore

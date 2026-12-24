@@ -5,7 +5,7 @@ import { hasOrderReceipt, OrderDetailRows, OrderReceiptView } from '@/components
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -1545,6 +1545,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   onSelectionHandled,
 }) => {
   const navigate = useNavigate();
+  const listActorId = useSelector((state: RootState) => state.user.profile?.id ?? null);
   const [searchParams, setSearchParams] = useSearchParams();
   const { onNotification, onMessageEvent, socketConnected } = useRealtime();
 
@@ -1603,7 +1604,9 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     loading,
     error: ordersError,
   } = useCachedResource({
-    queryKey: ['profile', 'orders', 'me'],
+    queryKey: ['profile', 'orders', 'me', listActorId],
+    enabled: Boolean(listActorId),
+    retainPreviousData: false,
     queryFn: async () => {
       const [standardResponse, customResponse] = await Promise.all([
         getMyOrders(1, 50),
@@ -1669,6 +1672,10 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   }
   const [customStatus, setCustomStatus] = useState<CustomStatusFilter>('ALL');
   const [activeView, setActiveView] = useState<OrdersView>('standard');
+  const ordersListViewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (ordersListViewport.current) ordersListViewport.current.scrollTop = 0;
+  }, [activeView, standardStatus, customStatus, query]);
   const [selectedCustomPreview, setSelectedCustomPreview] = useState<CustomOrderListItem | null>(null);
 
   const urlKind: OrdersView | null =
@@ -1913,7 +1920,8 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
             shopper with twenty orders had to scroll past all of them to reach
             anything below. Rows scroll within a fixed viewport instead, keeping
             the tab a stable height regardless of order count. */}
-        <div className="max-h-[min(62vh,560px)] space-y-2 overflow-y-auto overscroll-contain scrollbar-wiez pr-1">
+        <div ref={ordersListViewport} role="region" aria-label="Your order list" tabIndex={0} aria-busy={loading || undefined}
+          className={`${mode === 'full' ? 'h-[min(48dvh,24rem)] min-h-36' : 'max-h-[min(62vh,560px)]'} space-y-2 overflow-y-auto overscroll-contain scrollbar-wiez [scrollbar-gutter:stable] [overflow-anchor:none] pr-1`}>
           {loading ? (
             Array.from({ length: 3 }).map((_, idx) => (
               <div key={idx} className="h-20 rounded-2xl bg-gray-100 dark:bg-white/5 animate-pulse" />
