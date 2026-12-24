@@ -5,6 +5,8 @@ export const DEFAULT_REVIEW_RUNTIME_FLAGS: ReviewRuntimeFlags = {
   readEnabled: false,
   writeEnabled: false,
   brandRepliesEnabled: false,
+  captureEnabled: false,
+  promptAfterCompletionEnabled: false,
 };
 
 let cachedFlags: ReviewRuntimeFlags | null = null;
