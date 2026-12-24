@@ -233,8 +233,11 @@ const prettify = (value?: string | null) => String(value || 'UNKNOWN').replaceAl
 const compactId = (value?: string | null) => (value ? `#${String(value).slice(0, 8).toUpperCase()}` : '—');
 const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleString() : '—');
 const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
-const amountOf = (value: number | string | null | undefined, currency = 'NGN') =>
-  new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
+const amountOf = (value: number | string | null | undefined, currency = 'NGN') => {
+  if (value == null || (typeof value === 'string' && !value.trim()) || !Number.isFinite(Number(value))) return '—';
+  try { return new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value)); }
+  catch { return '—'; }
+};
 
 const parseOptionalNumber = (value: string) => {
   const trimmed = value.trim();
@@ -284,6 +287,12 @@ const AdminFinancePage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<FinanceTab>('overview');
   const [overview, setOverview] = useState<AdminFinanceOverview | null>(null);
+  const [overviewFailed, setOverviewFailed] = useState(false);
+  const [overviewLoadedAt, setOverviewLoadedAt] = useState<Date | null>(null);
+  const [repairConfirmation, setRepairConfirmation] = useState(false);
+  const [reconciliationDecision, setReconciliationDecision] = useState<{ item: AdminReconciliationItem; action: 'release' | 'resolve' } | null>(null);
+  const [reconciliationNote, setReconciliationNote] = useState('');
+  const maintenanceLock = useRef(false);
   const [payments, setPayments] = useState<AdminFinancePaymentAttempt[]>([]);
   const [escrowHolds, setEscrowHolds] = useState<AdminEscrowHold[]>([]);
   const [transactions, setTransactions] = useState<AdminFinanceTransaction[]>([]);
@@ -356,11 +365,12 @@ const AdminFinancePage: React.FC = () => {
       const response = await adminFinanceApi.getOverview();
       const data = unwrapApiResponse<AdminFinanceOverview>(response.data as any);
       if (!isLatest('overview', requestId)) return;
+      if (!data || typeof data !== 'object') throw new Error('Finance overview unavailable');
       setOverview(data);
-    } catch (error: any) {
-      if (isLatest('overview', requestId)) {
-        toast.error(error?.response?.data?.message || 'Unable to load finance overview');
-      }
+      setOverviewFailed(false);
+      setOverviewLoadedAt(new Date());
+    } catch {
+      if (isLatest('overview', requestId)) setOverviewFailed(true);
     } finally {
       if (isLatest('overview', requestId)) setOverviewLoading(false);
     }
@@ -733,6 +743,8 @@ const AdminFinancePage: React.FC = () => {
   }, [loadOverview, loadPayments]);
 
   const handleRepairCustomSettlements = useCallback(async () => {
+    if (!canProcess || maintenanceLock.current) return;
+    maintenanceLock.current = true;
     setBusyKey('repair:custom-settlements');
     try {
       const response = await adminFinanceApi.repairCustomOrderSettlements({ limit: 50 });
@@ -752,9 +764,11 @@ const AdminFinancePage: React.FC = () => {
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Unable to repair custom-order settlements');
     } finally {
+      maintenanceLock.current = false;
+      setRepairConfirmation(false);
       setBusyKey(null);
     }
-  }, [loadEscrow, loadOverview, loadTransactions]);
+  }, [canProcess, loadEscrow, loadOverview, loadTransactions]);
 
   const handleLoadMoreReconciliationItems = useCallback(async () => {
     if (!reconciliationItemsCursor) return;
@@ -800,33 +814,41 @@ const AdminFinancePage: React.FC = () => {
   );
 
   const handleReconciliationAction = useCallback(
-    async (item: AdminReconciliationItem, action: 'claim' | 'release' | 'resolve') => {
+    async (item: AdminReconciliationItem, action: 'claim' | 'release' | 'resolve', note = '') => {
+      if (!canProcess || maintenanceLock.current) return false;
+      const normalizedNote = note.trim();
+      if (action === 'resolve' && !normalizedNote) return false;
+      maintenanceLock.current = true;
       setBusyKey(`${action}:${item.id}`);
       try {
         if (action === 'claim') await adminFinanceApi.claimReconciliationItem(item.id);
-        if (action === 'release') {
-          const reason = window.prompt('Optional release reason', '') || '';
-          await adminFinanceApi.releaseReconciliationItem(item.id, reason.trim() || undefined);
-        }
-        if (action === 'resolve') {
-          const note = window.prompt('Resolution note');
-          if (!note || !note.trim()) {
-            toast.error('Resolution note is required');
-            return;
-          }
-          await adminFinanceApi.resolveReconciliationItem(item.id, note.trim());
-        }
-        toast.success(`Reconciliation item ${action}d`);
+        if (action === 'release') await adminFinanceApi.releaseReconciliationItem(item.id, normalizedNote || undefined);
+        if (action === 'resolve') await adminFinanceApi.resolveReconciliationItem(item.id, normalizedNote);
+        toast.success(`Reconciliation item ${action === 'release' ? 'released' : action === 'resolve' ? 'resolved' : 'claimed'}`);
         void loadReconciliation();
         void loadOverview();
+        return true;
       } catch (error: any) {
         toast.error(error?.response?.data?.message || 'Reconciliation action failed');
+        return false;
       } finally {
+        maintenanceLock.current = false;
         setBusyKey(null);
       }
     },
-    [loadOverview, loadReconciliation],
+    [canProcess, loadOverview, loadReconciliation],
   );
+
+  const openReconciliationDecision = (item: AdminReconciliationItem, action: 'release' | 'resolve') => {
+    if (!canProcess || maintenanceLock.current) return;
+    setReconciliationNote('');
+    setReconciliationDecision({ item, action });
+  };
+  const closeReconciliationDecision = () => {
+    if (maintenanceLock.current) return;
+    setReconciliationDecision(null);
+    setReconciliationNote('');
+  };
 
   const openCreateRule = useCallback(() => {
     setEditingRule(null);
@@ -905,11 +927,6 @@ const AdminFinancePage: React.FC = () => {
     }
   }, [closeRuleModal, commissionDraft, editingRule, loadCommissionRules, loadOverview]);
 
-  const unresolvedPayments = useMemo(
-    () => payments.filter((item) => String(item.status).toUpperCase() !== 'PAID').length,
-    [payments],
-  );
-
   const transactionGroups = useMemo(() => {
     const groups = new Map<string, TransactionGroup>();
 
@@ -971,7 +988,7 @@ const AdminFinancePage: React.FC = () => {
       <SubscriptionCompensations />
       <section className="space-y-3 rounded-2xl border border-violet-200 p-4 dark:border-violet-900">
         <h2 className="font-bold">Custom-order capture liabilities</h2>
-        <div className="grid grid-cols-2 gap-3"><div><p className="text-xs">Waiting-order holds</p><p className="font-bold tabular-nums">{overview?.queuedCustomHeldAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.queuedCustomHeldAmount, overview.currency)}</p></div><div><p className="text-xs">Refund obligations processing</p><p className="font-bold tabular-nums">{overview?.pendingRefundAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.pendingRefundAmount, overview.currency)}</p></div></div>
+        <div className="grid grid-cols-2 gap-3"><div><p className="text-xs">Waiting-order holds</p><p className="font-bold tabular-nums">{overview?.queuedCustomHeldAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.queuedCustomHeldAmount, overview.currency)}</p></div><div><p className="text-xs">Custom-order refunds outstanding</p><p className="font-bold tabular-nums">{overview?.pendingRefundAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.pendingRefundAmount, overview.currency)}</p></div></div>
         <p className="text-xs text-slate-600 dark:text-slate-300">Pending and Up Next captures remain liabilities, separate from earned commission and payout eligibility. Refunds may be pending, settled or need attention. Payment totals include each capture once; partial refunds affect only their recorded custom-order share.</p>
       </section>
 
@@ -1008,31 +1025,10 @@ const AdminFinancePage: React.FC = () => {
             >
               🔄 Refresh
             </button>
-            {canProcess && (
-              <button
-                type="button"
-                onClick={() => void handleRunReconciliation('LEDGER_INTEGRITY')}
-                disabled={busyKey === 'run:LEDGER_INTEGRITY'}
-                className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-slate-950"
-              >
-                {busyKey === 'run:LEDGER_INTEGRITY' ? 'Running...' : '🧾 Run ledger check'}
-              </button>
-            )}
-            {canProcess && (
-              <button
-                type="button"
-                onClick={() => void handleRepairCustomSettlements()}
-                disabled={busyKey === 'repair:custom-settlements'}
-                className="neu-pressed-button px-4 py-2 text-sm font-semibold text-violet-900 dark:text-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {busyKey === 'repair:custom-settlements'
-                  ? 'Repairing...'
-                  : '🛠️ Repair custom settlements'}
-              </button>
-            )}
           </div>
         </div>
 
+        {overviewFailed ? <p role="status" className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">{overview ? `Finance overview could not be refreshed. Showing previously loaded figures${overviewLoadedAt ? ` from ${overviewLoadedAt.toLocaleString()}` : ''}.` : 'Finance overview unavailable. Totals cannot be confirmed.'}</p> : null}
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {/* Skeletons only before the first figures arrive. On the 20s
               refresh the cards keep their values and simply change when the
@@ -1041,7 +1037,7 @@ const AdminFinancePage: React.FC = () => {
             [1, 2, 3, 4].map((item) => <div key={item} className="h-28 animate-pulse rounded-3xl bg-slate-100 dark:bg-white/[0.04]" />)
           ) : (
             <>
-              <MetricCard label="Gross volume" value={amountOf(overview?.gmv, overview?.currency)} note="Captured buyer payments" />
+              <MetricCard label="Paid payment attempts" value={amountOf(overview?.gmv, overview?.currency)} note="Currently recorded as paid" />
               <MetricCard label="Commissions" value={amountOf(overview?.totalCommissions, overview?.currency)} note="Platform revenue" />
               <MetricCard label="Payouts" value={amountOf(overview?.totalPayouts, overview?.currency)} note="Paid out to brands" />
               <MetricCard label="Refunds" value={amountOf(overview?.totalRefunds, overview?.currency)} note="Money returned out" />
@@ -1051,10 +1047,10 @@ const AdminFinancePage: React.FC = () => {
 
         {overview ? (
           <div className="mt-4 grid gap-3 md:grid-cols-4">
-            <PillStat label="Pending payouts" value={String(overview.pendingPayouts ?? 0)} />
-            <PillStat label="Open escrow" value={String(overview.activeEscrowHolds ?? 0)} />
-            <PillStat label="Unresolved reconciliation" value={String(overview.unresolvedReconciliationItems)} />
-            <PillStat label="Unresolved payments" value={String(unresolvedPayments)} />
+            <PillStat label="Pending payouts" value={String(overview.pendingPayouts ?? '—')} />
+            <PillStat label="Open escrow" value={String(overview.activeEscrowHolds ?? '—')} />
+            <PillStat label="Unresolved reconciliation" value={String(overview.unresolvedReconciliationItems ?? '—')} />
+            <button type="button" onClick={() => setActiveTab('payments')} className="rounded-2xl border border-black/10 px-3 py-2 text-sm font-semibold text-primary dark:border-white/10">Review payments</button>
           </div>
         ) : null}
       </section>
@@ -1083,7 +1079,7 @@ const AdminFinancePage: React.FC = () => {
           {activeTab === 'overview' && (
             <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
               <Panel title="Recent Reconciliation Runs" description="Latest finance integrity jobs">
-                <TableWrap loading={overviewLoading} empty={!overview?.recentRuns?.length} emptyMessage="No reconciliation runs yet.">
+                <TableWrap loading={overviewLoading} empty={!overview?.recentRuns?.length} emptyMessage={overviewFailed && !overview ? "Reconciliation runs unavailable." : "No reconciliation runs yet."}>
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-black/5 text-slate-500 dark:border-white/5 dark:text-slate-400">
@@ -1108,7 +1104,7 @@ const AdminFinancePage: React.FC = () => {
               </Panel>
 
               <Panel title="Recent Finance Documents" description="Newest receipts and statements">
-                <TableWrap loading={overviewLoading} empty={!overview?.recentDocuments?.length} emptyMessage="No finance documents yet.">
+                <TableWrap loading={overviewLoading} empty={!overview?.recentDocuments?.length} emptyMessage={overviewFailed && !overview ? "Finance documents unavailable." : "No finance documents yet."}>
                   <div className="space-y-2">
                     {(overview?.recentDocuments ?? []).map((document) => (
                       <button
@@ -1560,15 +1556,15 @@ const AdminFinancePage: React.FC = () => {
                           </td>
                           <td className="px-4 py-3"><Badge tone={toneFor(item.status, 'reconciliation')} label={prettify(item.status)} /></td>
                           <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{prettify(item.referenceType)} {compactId(item.referenceId)}</td>
-                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.expectedAmount ? amountOf(item.expectedAmount, item.currency || 'NGN') : '—'}</td>
-                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.actualAmount ? amountOf(item.actualAmount, item.currency || 'NGN') : '—'}</td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{amountOf(item.expectedAmount, item.currency || 'NGN')}</td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{amountOf(item.actualAmount, item.currency || 'NGN')}</td>
                           <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{item.assignedAdminId ? compactId(item.assignedAdminId) : 'Unclaimed'}</td>
                           <td className="px-4 py-3">
                             {canProcess && item.status !== 'RESOLVED' ? (
                               <div className="flex flex-wrap gap-2">
                                 <button type="button" onClick={() => void handleReconciliationAction(item, 'claim')} disabled={busyKey === `claim:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Claim</button>
-                                <button type="button" onClick={() => void handleReconciliationAction(item, 'release')} disabled={busyKey === `release:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Release</button>
-                                <button type="button" onClick={() => void handleReconciliationAction(item, 'resolve')} disabled={busyKey === `resolve:${item.id}`} className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">Resolve</button>
+                                <button type="button" onClick={() => openReconciliationDecision(item, 'release')} disabled={busyKey === `release:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Release</button>
+                                <button type="button" onClick={() => openReconciliationDecision(item, 'resolve')} disabled={busyKey === `resolve:${item.id}`} className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">Resolve</button>
                               </div>
                             ) : '—'}
                           </td>
@@ -1585,6 +1581,14 @@ const AdminFinancePage: React.FC = () => {
                   </div>
                 ) : null}
               </Panel>
+              {canProcess ? (
+                <Panel title="Maintenance" description="Run checks or repair an identified settlement issue. These are not routine refresh actions.">
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void handleRunReconciliation('LEDGER_INTEGRITY')} disabled={Boolean(busyKey)} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-slate-950">{busyKey === 'run:LEDGER_INTEGRITY' ? 'Running…' : '🧾 Run ledger check'}</button>
+                    <button type="button" onClick={() => setRepairConfirmation(true)} disabled={Boolean(busyKey)} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-primary disabled:opacity-60 dark:border-white/10">🛠️ Repair custom settlements</button>
+                  </div>
+                </Panel>
+              ) : null}
             </div>
           )}
 
@@ -1615,8 +1619,8 @@ const AdminFinancePage: React.FC = () => {
                         </td>
                         <td className="px-4 py-3"><Badge tone={toneFor(document.status, 'document')} label={prettify(document.status)} /></td>
                         <td className="px-4 py-3 text-slate-900 dark:text-white">{amountOf(document.grossAmount, document.currency)}</td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{document.commissionAmount ? amountOf(document.commissionAmount, document.currency) : '—'}</td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{document.netAmount ? amountOf(document.netAmount, document.currency) : '—'}</td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{amountOf(document.commissionAmount, document.currency)}</td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{amountOf(document.netAmount, document.currency)}</td>
                         <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDate(document.issuedAt)}</td>
                         <td className="px-4 py-3">
                           <button type="button" onClick={() => void openDocumentDetail(document.id)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
@@ -1632,6 +1636,35 @@ const AdminFinancePage: React.FC = () => {
           )}
         </div>
       </section>
+
+      <Modal open={repairConfirmation && canProcess} onClose={() => { if (!maintenanceLock.current) setRepairConfirmation(false); }} title="Repair custom settlements?" size="sm">
+        <div className="space-y-4">
+          <p className="text-sm">This maintenance operation examines up to 50 custom-order settlements and may repair their recorded allocations. Run it only after identifying a settlement issue.</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={maintenanceLock.current} onClick={() => setRepairConfirmation(false)} className="neu-pressed-button px-4 py-2 text-sm font-semibold">Cancel</button>
+            <button type="button" disabled={Boolean(busyKey)} onClick={() => void handleRepairCustomSettlements()} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-slate-950">{busyKey === 'repair:custom-settlements' ? 'Repairing…' : 'Confirm repair'}</button>
+          </div>
+        </div>
+      </Modal>
+      <Modal open={Boolean(reconciliationDecision) && canProcess} onClose={closeReconciliationDecision} title={reconciliationDecision?.action === 'resolve' ? 'Resolve reconciliation item' : 'Release reconciliation item'} size="sm">
+        {reconciliationDecision ? <form className="space-y-4" onSubmit={async event => {
+          event.preventDefault();
+          if (await handleReconciliationAction(reconciliationDecision.item, reconciliationDecision.action, reconciliationNote)) {
+            setReconciliationDecision(null);
+            setReconciliationNote('');
+          }
+        }}>
+          <p className="break-words text-sm">{reconciliationDecision.item.summary}</p>
+          <label className="block space-y-1 text-sm font-semibold">
+            <span>{reconciliationDecision.action === 'resolve' ? 'Resolution note' : 'Release reason (optional)'}</span>
+            <textarea value={reconciliationNote} onChange={event => setReconciliationNote(event.target.value)} required={reconciliationDecision.action === 'resolve'} disabled={Boolean(busyKey)} rows={4} className="block w-full rounded-xl border border-black/10 bg-white px-3 py-2 font-normal dark:border-white/10 dark:bg-slate-900" />
+          </label>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={Boolean(busyKey)} onClick={closeReconciliationDecision} className="neu-pressed-button px-4 py-2 text-sm font-semibold">Cancel</button>
+            <button type="submit" disabled={Boolean(busyKey) || (reconciliationDecision.action === 'resolve' && !reconciliationNote.trim())} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-slate-950">{busyKey ? 'Working…' : reconciliationDecision.action === 'resolve' ? 'Confirm resolution' : 'Confirm release'}</button>
+          </div>
+        </form> : null}
+      </Modal>
 
       <Modal
         open={Boolean(orderDetailKind)}
