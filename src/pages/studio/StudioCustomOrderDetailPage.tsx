@@ -372,8 +372,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
         );
       case 'IN_TRANSIT':
         return lifecycleStatusOptions.filter((option) => option.value === 'DELIVERED_PENDING_BUYER_CONFIRMATION');
-      case 'COMPLETED':
-        return lifecycleStatusOptions.filter((option) => option.value === 'CLOSED');
       default:
         return [];
     }
