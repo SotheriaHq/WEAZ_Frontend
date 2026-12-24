@@ -6,17 +6,17 @@ import CheckoutPage from './CheckoutPage';
 const mocks=vi.hoisted(()=>{
   const address={id:'fixture-address',customerName:'Ada Test',firstName:'Ada',lastName:'Test',street:'1 Allen Avenue',apartment:'',city:'Ikeja',state:'Lagos',postalCode:'100001',country:'Nigeria',phone:'+2348030000000',contactEmail:'buyer@example.test'};
   const quote={currency:'NGN',grandTotal:97500,grandTotalMinor:9750000,standardSubtotal:0,customSubtotal:97500,shippingCost:0,shippingBrandCount:0,discountAmount:0,payable:true,quotedAt:'2026-12-01T00:00:00Z',expiresAt:'2099-01-01T00:00:00Z',paystackCustomerFeePolicyActive:true,paystackLocalFeeEstimate:{orderNetMinor:9750000,feeMinor:158630,grossMinor:9908630}};
-  return {address,quote,initialize:vi.fn(),quoteUnified:vi.fn(),dispatch:vi.fn(),validateCard:vi.fn(),state:{cart:{items:[],subtotal:0},user:{profile:{id:'buyer-fixture',firstName:'Ada',lastName:'Test',email:'buyer@example.test',phoneNumber:'+2348030000000'}}}};
+  return {address,quote,options:vi.fn(),standardCart: [{id:'line-fixture',productId:'product-fixture',quantity:1,selectedSize:'M',selectedColor:'Indigo',itemTotal:95000,brand:{id:'seller-fixture',name:'Fixture Brand'},product:{id:'product-fixture',name:'Indigo Top',price:95000,effectivePrice:95000}}],customBag:vi.fn(),initialize:vi.fn(),quoteUnified:vi.fn(),dispatch:vi.fn(),validateCard:vi.fn(),state:{cart:{items:[],subtotal:0},user:{profile:{id:'buyer-fixture',firstName:'Ada',lastName:'Test',email:'buyer@example.test',phoneNumber:'+2348030000000'}}}};
 });
 vi.mock('react-redux',()=>({useDispatch:()=>mocks.dispatch,useSelector:(fn:(s:unknown)=>unknown)=>fn(mocks.state)}));
 vi.mock('@/features/cartSlice',()=>({fetchCart:()=>({type:'cart/fetch'}),closeCartDrawer:()=>({type:'cart/close'}),selectCartPriceChangeNotices:()=>[],selectCartRemovedItemNotices:()=>[]}));
-vi.mock('@/api/PaymentApi',()=>({CHECKOUT_TOTAL_CHANGED:'CHECKOUT_TOTAL_CHANGED',paymentApi:{
+vi.mock('@/api/PaymentApi',()=>({CHECKOUT_TOTAL_CHANGED:'CHECKOUT_TOTAL_CHANGED',STANDARD_DELIVERY_REQUOTE_REQUIRED:'STANDARD_DELIVERY_REQUOTE_REQUIRED',paymentApi:{
   getPolicy:async()=>({paystack:{customCardEntryEnabled:false,cardholderNameMatchMode:'soft'}}),listSavedCards:async()=>[],
-  quoteUnified:mocks.quoteUnified,initializeUnified:mocks.initialize,validateCard:mocks.validateCard,
+  getStandardDeliveryOptions:mocks.options,quoteUnified:mocks.quoteUnified,initializeUnified:mocks.initialize,validateCard:mocks.validateCard,
 }}));
 vi.mock('@/api/LegalApi',()=>({LEGAL_PAYMENT_DOCUMENT_KEYS:['PAYMENT_POLICY'],getRequiredLegalAcceptances:async()=>[{documentKey:'PAYMENT_POLICY',version:'fixture'}]}));
 vi.mock('@/api/StoreApi',()=>({getMyOrders:async()=>({items:[]})}));
-vi.mock('@/api/CustomOrderApi',()=>({customOrdersBuyerApi:{listCheckoutBag:async()=>({items:[{sessionId:'custom-fixture',sourceTitle:'Custom fixture',sourceBrandName:'Fixture Brand',measurementCount:5,canProceedToPayment:true,buyerPriceSummary:{grandTotal:97500,subtotal:95000,shippingFee:2500,queueJumpFee:0,vatAmount:0,currency:'NGN'}}]})}}));
+vi.mock('@/api/CustomOrderApi',()=>({customOrdersBuyerApi:{listCheckoutBag:async()=>mocks.customBag() ?? ({items:[{sessionId:'custom-fixture',sourceTitle:'Custom fixture',sourceBrandName:'Fixture Brand',measurementCount:5,canProceedToPayment:true,buyerPriceSummary:{grandTotal:97500,subtotal:95000,shippingFee:2500,queueJumpFee:0,vatAmount:0,currency:'NGN'}}]})}}));
 vi.mock('@/lib/customOrderAddressBook',()=>({syncDeliveryAddressBook:async()=>[mocks.address],toShippingAddress:()=>mocks.address,loadDeliveryAddressBook:()=>[],upsertDeliveryAddress:()=>[mocks.address],pushDeliveryAddressBook:vi.fn(),removeDeliveryAddress:vi.fn()}));
 vi.mock('@/hooks/useSmartBack',()=>({useSmartBack:()=>vi.fn()}));
 vi.mock('@/lib/inAppPaymentSession',()=>({resolvePaymentGateway:()=> 'PAYSTACK',resolvePaymentLaunchPlan:()=>({kind:'CONFIRM'})}));
@@ -71,4 +71,102 @@ describe('hosted checkout fee acknowledgement',()=>{
     expect(mocks.initialize.mock.calls[0][0]).toMatchObject({paymentMethod:'PAYSTACK',expectedCurrency:'NGN',expectedTotalMinor:9750000,acceptPaystackProviderFee:true,paymentData:{channel:'CARD',saveNewCard:false,saveNewCardConsent:false}});
     expect(mocks.validateCard).not.toHaveBeenCalled();
   });
+});
+
+it('shows server delivery dates before the hosted card CTA and never automatically sends stale consent', async () => {
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.initialize.mockReset();
+  mocks.quoteUnified.mockReset();
+  mocks.options.mockReset().mockImplementation((_address,_signal,destination) => Promise.resolve(destination
+    ? { status:'AVAILABLE', sellers:[{sellerId:'seller-fixture',methods:[{methodId:'tracked',label:'Tracked'}]}] }
+    : { status:'UNAVAILABLE',reason:'DESTINATION_RECONFIRMATION_REQUIRED',destinations:[{destinationId:'lagos-canonical',countryLabel:'Nigeria',subdivisionLabel:'Lagos'}] }));
+  Object.assign(mocks.state.cart,{items:mocks.standardCart,subtotal:95000});
+  mocks.customBag.mockReturnValue({items:[]});
+  const window = {sellerId:'seller-fixture',methodId:'tracked',calendar:'CALENDAR_DAYS',timeZone:'Africa/Lagos',rateMinor:250000,
+    dispatchEarliestDate:'2098-12-22',dispatchLatestDate:'2098-12-23',deliveryEarliestDate:'2098-12-24',deliveryLatestDate:'2098-12-27'};
+  const legacy = {...mocks.quote,standardSubtotal:95000,customSubtotal:0,shippingBrandCount:1,shippingCost:2500};
+  let revision=1;
+  mocks.quoteUnified.mockImplementation((_state,_signal,selection) => Promise.resolve(selection
+    ? {...legacy,standardDelivery:{status:'AVAILABLE',quoteId:'delivery-quote-'+revision,expiresAt:'2099-01-01T00:00:00Z',currency:'NGN',shippingMinor:250000,windows:[window],netMinor:9750000,feeMinor:158630,grossMinor:9908630,feeEstimated:true,feePolicyVersion:'fee-v1',checkoutTermsVersion:'checkout-v1',fittingTerms:'STANDARD_NO_FITTING_V1',sellerTerms:[{sellerId:'seller-fixture',returns:{accepted:false,conditions:[]},cancellation:'none',returnsPolicyVersion:'return-v1',cancellationPolicyVersion:'cancel-v1'}]}}
+    : legacy));
+  mocks.initialize.mockImplementationOnce(async () => {
+    revision=2;
+    throw {response:{status:409,data:{code:'STANDARD_DELIVERY_REQUOTE_REQUIRED'}}};
+  }).mockResolvedValueOnce({reference:'TH-UC-delivery-fixture',gateway:'PAYSTACK'});
+  const mounted=render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/><Route path="/bag/payment-return" element={<p>Hosted payment route</p>}/></Routes></MemoryRouter>);
+  try {
+    await screen.findByText('Indigo Top');
+    fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+    fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+    fireEvent.click(screen.getByRole('button',{name:'Check delivery dates'}));
+    const destination=await screen.findByRole('combobox',{name:'Confirm your delivery destination'});
+    expect(destination).toHaveValue('');
+    fireEvent.change(destination,{target:{value:'lagos-canonical'}});
+    const method=await screen.findByRole('combobox',{name:'Fixture Brand delivery method'});
+    expect(method).toHaveValue('');
+    fireEvent.change(method,{target:{value:'tracked'}});
+    const delivery=await screen.findByRole('checkbox',{name:/I accept these delivery dates/});
+    expect(screen.getByText(/Dispatch: 22 Dec 2098/)).toBeInTheDocument();
+    expect(delivery).not.toBeChecked();
+    expect(mocks.quoteUnified).toHaveBeenLastCalledWith('Lagos',expect.any(AbortSignal),{
+      addressId:'fixture-address',destinationId:'lagos-canonical',sellers:[{sellerId:'seller-fixture',methodId:'tracked'}],
+    });
+    const details=screen.getByRole('checkbox',{name:/I confirm these payment details are correct/});
+    const fee=screen.getByRole('checkbox',{name:/I understand the payment processing fee/});
+    const cta=screen.getByRole('button',{name:'Add new card securely'});
+    fireEvent.click(details);
+    fireEvent.click(fee);
+    fireEvent.click(cta);
+    expect(mocks.initialize).not.toHaveBeenCalled();
+    fireEvent.click(delivery);
+    fireEvent.click(cta);
+    await waitFor(()=>expect(mocks.initialize).toHaveBeenCalledTimes(1));
+    expect(mocks.initialize.mock.calls[0][0]).toMatchObject({standardDeliveryAcceptance:{quoteId:'delivery-quote-1',accepted:true}});
+    expect(await screen.findByText(/Delivery changed. Review the new dates/)).toBeInTheDocument();
+    const refreshed=await screen.findByRole('checkbox',{name:/I accept these delivery dates/});
+    expect(refreshed).not.toBeChecked();
+    expect(mocks.initialize).toHaveBeenCalledTimes(1);
+    fireEvent.click(refreshed);
+    const refreshedFee=screen.getByRole('checkbox',{name:/I understand the payment processing fee/});
+    if (!(refreshedFee as HTMLInputElement).checked) fireEvent.click(refreshedFee);
+    fireEvent.click(screen.getByRole('button',{name:'Add new card securely'}));
+    await waitFor(()=>expect(mocks.initialize).toHaveBeenCalledTimes(2));
+    expect(mocks.initialize.mock.calls[1][0]).toMatchObject({standardDeliveryAcceptance:{quoteId:'delivery-quote-2',accepted:true}});
+  } finally {
+    mounted.unmount();
+    Object.assign(mocks.state.cart,{items:[],subtotal:0});
+    mocks.customBag.mockReset();
+  }
+});
+
+it('returns to legacy checkout only after an explicit opt-out and sends no promise acceptance', async () => {
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.initialize.mockReset().mockResolvedValue({reference:'TH-UC-legacy-fixture',gateway:'PAYSTACK'});
+  mocks.quoteUnified.mockReset().mockResolvedValue({...mocks.quote,standardSubtotal:95000,customSubtotal:0,shippingBrandCount:1,shippingCost:2500});
+  mocks.options.mockReset().mockResolvedValue({status:'UNAVAILABLE',reason:'DESTINATION_RECONFIRMATION_REQUIRED',destinations:[]});
+  Object.assign(mocks.state.cart,{items:mocks.standardCart,subtotal:95000});
+  mocks.customBag.mockReturnValue({items:[]});
+  const mounted=render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/><Route path="/bag/payment-return" element={<p>Hosted payment route</p>}/></Routes></MemoryRouter>);
+  try {
+    await screen.findByText('Indigo Top');
+    fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+    fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+    expect(mocks.options).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Check delivery dates'}));
+    expect(await screen.findByText(/No verified destination was found/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox',{name:/I accept these delivery dates/})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox',{name:/I confirm these payment details are correct/}));
+    fireEvent.click(screen.getByRole('checkbox',{name:/I understand the payment processing fee/}));
+    fireEvent.click(screen.getByRole('button',{name:'Add new card securely'}));
+    expect(mocks.initialize).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Continue without confirmed delivery dates'}));
+    fireEvent.click(screen.getByRole('button',{name:'Add new card securely'}));
+    await waitFor(()=>expect(mocks.initialize).toHaveBeenCalledTimes(1));
+    expect(mocks.initialize.mock.calls[0][0]).not.toHaveProperty('standardDeliveryAcceptance');
+    expect(mocks.quoteUnified.mock.calls.every(call => call.length === 2)).toBe(true);
+  } finally {
+    mounted.unmount();
+    Object.assign(mocks.state.cart,{items:[],subtotal:0});
+    mocks.customBag.mockReset();
+  }
 });

@@ -1,4 +1,5 @@
 import { QueuePaymentPolicy, QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
+import { exactStandardDelivery, StandardDeliveryCheckoutPanel, useStandardDeliveryCheckout } from './StandardDeliveryCheckout';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState, AppDispatch } from '@/store';
@@ -6,6 +7,7 @@ import { getMyOrders } from '@/api/StoreApi';
 import type { PaystackPaymentData, ShippingAddress } from '@/api/StoreApi';
 import {
   CHECKOUT_TOTAL_CHANGED,
+  STANDARD_DELIVERY_REQUOTE_REQUIRED,
   paymentApi,
   type CardValidationSessionSummary,
   type SavedPaymentCardSummary,
@@ -673,6 +675,19 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     [cart.items, payableCustomBagItems],
   );
   const hasPayableLines = cart.items.length > 0 || payableCustomBagItems.length > 0;
+  const standardSellerIds = useMemo(() => [...new Set(cart.items.map(item => item.brand.id))].sort(), [cart.items]);
+  const deliverySellerNames = useMemo(() => Object.fromEntries(cart.items.map(item => [item.brand.id, item.brand.name])), [cart.items]);
+  const selectedDeliveryAddress = savedAddresses.find(entry => entry.id === editingAddressId);
+  const savedCheckoutAddress = selectedDeliveryAddress ? toShippingAddress(selectedDeliveryAddress) : null;
+  const matchesSavedAddress = savedCheckoutAddress && Object.entries(savedCheckoutAddress).every(([key, value]) =>
+    String(address[key as keyof ShippingAddress] ?? '').trim() === String(value ?? '').trim());
+  const deliveryAddressId = paymentMethod === 'PAYSTACK' && user?.id && matchesSavedAddress && standardSellerIds.length && !payableCustomBagItems.length
+    ? selectedDeliveryAddress?.id ?? null : null;
+  const deliveryContext = JSON.stringify([
+    user?.id, deliveryAddressId, selectedDeliveryAddress?.updatedAt, bagSignature, standardSellerIds, paymentMethod,
+  ]);
+  const standardDelivery = useStandardDeliveryCheckout(deliveryContext, deliveryAddressId, standardSellerIds);
+
   const {
     quote: serverQuote,
     status: quoteStatus,
@@ -681,7 +696,10 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     shippingState: address.state,
     bagSignature,
     enabled: hasPayableLines,
+    standardDeliverySelection: standardDelivery.selection,
   });
+  const confirmedDelivery = exactStandardDelivery(serverQuote, standardDelivery.selection);
+  const acceptedDelivery = standardDelivery.acceptedFor(confirmedDelivery);
   const estimatedShippingCost = address.state
     ? estimateUnifiedShipping(
         cart.items.map((item) => item.brand.id),
@@ -705,7 +723,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const activePaymentData = paymentMethod === 'PENDING_SELECTION' ? null : paymentState[paymentMethod];
   const feeQuoteKey = paymentMethod === 'PAYSTACK' && quoteStatus === 'ready' && serverQuote?.payable
     ? JSON.stringify([
-        bagSignature, address.state, serverQuote.currency, serverQuote.grandTotalMinor,
+        bagSignature, address.state, confirmedDelivery?.quoteId, serverQuote.currency, serverQuote.grandTotalMinor,
         serverQuote.quotedAt, serverQuote.expiresAt, serverQuote.paystackCustomerFeePolicyActive,
         serverQuote.paystackLocalFeeEstimate?.feeMinor, serverQuote.paystackLocalFeeEstimate?.grossMinor,
         activePaymentData?.channel, activePaymentData?.useSavedCard, activePaymentData?.savedCardId,
@@ -1282,6 +1300,10 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         );
         return;
       }
+      if (standardDelivery.active && (!acceptedDelivery || !exactStandardDelivery(serverQuote, standardDelivery.selection))) {
+        standardDelivery.setDeliveryError('Confirm the current delivery dates and charges before paying, or choose to continue without a promise.');
+        return;
+      }
       if (!serverQuote.payable) {
         setCheckoutProgressStage('FAILED');
         setCheckoutProgressMessage('This bag cannot be paid in one checkout.');
@@ -1328,6 +1350,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
 
       const contactInfo = buildContactInfo(paymentSubmissionData, address);
+      if (!standardDelivery.active) {
       const nextAddresses = upsertDeliveryAddress(user?.id, {
         ...currentAddressDraft,
         contactEmail: currentAddressDraft.contactEmail || paymentSubmissionData.email || '',
@@ -1337,11 +1360,20 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       if (nextAddresses[0]) {
         setEditingAddressId(nextAddresses[0].id);
       }
+      }
 
       setCheckoutProgressStage('PREPARING_PAYMENT');
       setCheckoutProgressMessage('Preparing your secure payment session...');
 
-      const idempotencySessionMarker = cardValidationSessionId ?? '';
+      const currentDelivery = exactStandardDelivery(serverQuote, standardDelivery.selection);
+      if (standardDelivery.active && (!acceptedDelivery || !currentDelivery)) {
+        standardDelivery.setDeliveryError('Delivery terms changed. Check the new quote and confirm again.');
+        refreshQuote();
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Delivery terms need confirmation before payment.');
+        return;
+      }
+      const idempotencySessionMarker = (cardValidationSessionId ?? '') + ':' + (currentDelivery?.quoteId ?? '');
       const reuseIdempotencyKey =
         paymentInitIdempotencyKeyRef.current !== null &&
         paymentInitIdempotencySessionRef.current === idempotencySessionMarker;
@@ -1364,6 +1396,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         validationSessionId: cardValidationSessionId,
         expectedTotalMinor: serverQuote.grandTotalMinor ?? toMinorUnits(serverQuote.grandTotal),
         expectedCurrency: serverQuote.currency,
+        ...(currentDelivery && acceptedDelivery ? { standardDeliveryAcceptance: { quoteId: currentDelivery.quoteId, accepted: true } } : {}),
         acceptPaystackProviderFee: paymentMethod === 'PAYSTACK' ? acceptedProviderFee : undefined,
       });
 
@@ -1382,6 +1415,16 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         paymentInitIdempotencyKeyRef.current = null;
         paymentInitIdempotencySessionRef.current = null;
         setCardValidationSession(null);
+      }
+      const checkoutError = error?.response?.data?.data ?? error?.response?.data;
+      if (checkoutError?.code === STANDARD_DELIVERY_REQUOTE_REQUIRED) {
+        standardDelivery.accept(null);
+        standardDelivery.setDeliveryError('Delivery changed. Review the new dates and charges before trying again.');
+        setAcceptedFeeQuoteKey(null);
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Delivery changed before we started payment.');
+        refreshQuote();
+        return;
       }
       if (error?.response?.data?.code === CHECKOUT_TOTAL_CHANGED) {
         setAcceptedFeeQuoteKey(null);
@@ -1406,6 +1449,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     }
   }, [
     acceptedProviderFee,
+    acceptedDelivery,
+    standardDelivery,
     activePaymentData,
     address,
     blockedCustomBagMessage,
@@ -1797,6 +1842,9 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <QueuePaymentPolicy paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} />
                 </section>
               )}
+              <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery}
+                names={deliverySellerNames} addressId={deliveryAddressId} submitting={submitting}
+                pending={quoteStatus === 'loading' || quoteStatus === 'idle'} retryQuote={refreshQuote} />
               <div className="space-y-3">
                 {CHECKOUT_PAYMENT_OPTIONS.map((opt) => {
                   const isSelected = paymentMethod === opt.value;
@@ -2051,10 +2099,13 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 )}
               </div>
 
+              <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery}
+                names={deliverySellerNames} addressId={deliveryAddressId} submitting={submitting}
+                pending={quoteStatus === 'loading' || quoteStatus === 'idle'} retryQuote={refreshQuote} />
               {feeAcknowledgement}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
-                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
+                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || (standardDelivery.active && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
                   {submitting ? 'Processing...' : getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)}
                 </Button>
               </div>
