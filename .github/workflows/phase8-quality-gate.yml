@@ -54,6 +54,11 @@ jobs:
       - name: Compact notification preview
         run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx src/components/notifications/NotificationSwipeRow.test.tsx
 
+      - name: Profile QR safe center geometry and modal
+        run: |
+          node scripts/test-profile-qr-artwork.cjs
+          npx vitest run src/components/qr/BrandedQRCode.profile.test.tsx
+
       - name: Fitting share access management
         run: npx vitest run src/pages/profile/EndUserSizeFitQuickShareModal.access.test.tsx
 
