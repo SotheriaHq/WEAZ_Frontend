@@ -16,9 +16,6 @@ import {
 } from '../../services/LocationService';
 import UniversalSelect from '../forms/UniversalSelect';
 import LocationCascadeSelect from '../forms/LocationCascadeSelect';
-import PhoneNumberField from '../forms/PhoneNumberField';
-import { resolveCountryIso2 } from '@/data/countryRegions';
-import type { CountryCode } from 'libphonenumber-js';
 import Button from '@/components/ui/Button';
 import CountryFlag from '@/components/ui/CountryFlag';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
@@ -29,13 +26,6 @@ import {
 } from '@/hooks/useKeyboardInset';
 import { BRAND_TAG_OPTIONS, BRAND_TAG_SELECTION_LIMIT } from '../../data/brandTags';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
-import {
-  isEmptyPhone,
-  isValidPhone,
-  normalizePhoneToE164,
-  PHONE_E164_MAX_LENGTH,
-  PHONE_INVALID_MESSAGE,
-} from '@/utils/phoneNumber';
 
 const optionalSocialSchema = (platform: BrandLinkPlatform) => z.string().trim().optional().refine(
   (value) => !value || parseBrandOutboundLink(platform, value) !== null,
@@ -72,14 +62,6 @@ const profileSchema = z
     socialFacebook: optionalSocialSchema('facebook'),
     socialTwitter: optionalSocialSchema('twitter'),
     socialWebsite: optionalSocialSchema('website'),
-    phoneNumber: z
-      .string()
-      .trim()
-      .max(PHONE_E164_MAX_LENGTH, { message: 'Phone number is too long' })
-      .optional()
-      .refine((value) => isEmptyPhone(value) || isValidPhone(value), {
-        message: PHONE_INVALID_MESSAGE,
-      }),
     businessType: z.string().trim().max(120, { message: 'Business type is too long' }).optional(),
   })
   .refine(
@@ -183,7 +165,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
       socialFacebook: brandProfile?.socialLinks?.facebook || user.socialFacebook || '',
       socialTwitter: brandProfile?.socialLinks?.twitter || user.socialTwitter || '',
       socialWebsite: brandProfile?.socialLinks?.website || user.socialWebsite || '',
-      phoneNumber: brandProfile?.contactInfo?.phone || user.phoneNumber || '',
       businessType: brandProfile?.contactInfo?.businessType || user.brandBusinessType || '',
     };
   }, [brandProfile, user]);
@@ -267,14 +248,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     }
   }, [isOpen, initialValues, reset, isDirty]);
 
-  const phoneDefaultCountry = useMemo<CountryCode>(() => {
-    const iso2 = resolveCountryIso2(
-      selectedCountry,
-      countries.find((c) => c.name === selectedCountry)?.iso2,
-    );
-    return (iso2 as CountryCode) || 'NG';
-  }, [selectedCountry, countries]);
-
   const loadStates = useCallback(async () => {
     if (!selectedCountry) {
       setStates([]);
@@ -344,10 +317,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
         const brandCountry = values.brandCountry?.trim() || undefined;
         const brandState = values.brandState?.trim() || undefined;
         const brandCity = values.brandCity?.trim() || undefined;
-        const rawPhone = values.phoneNumber?.trim() || '';
-        const phoneNumber = isEmptyPhone(rawPhone)
-          ? undefined
-          : (normalizePhoneToE164(rawPhone) ?? undefined);
         const businessType = values.businessType?.trim() || undefined;
 
         const payload: UpdateBrandProfilePayload = {
@@ -362,7 +331,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
           socialFacebook: normalizeSocialLink('facebook', values.socialFacebook),
           socialTwitter: normalizeSocialLink('twitter', values.socialTwitter),
           socialWebsite: normalizeSocialLink('website', values.socialWebsite),
-          phoneNumber,
           businessType,
         };
 
@@ -803,19 +771,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
                   )}
                 </div>
                 
-                <PhoneNumberField
-                  value={watch('phoneNumber') || ''}
-                  onChange={(next) => {
-                    hasUserEditedRef.current = true;
-                    setValue('phoneNumber', next, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    });
-                  }}
-                  defaultCountry={phoneDefaultCountry}
-                  error={errors.phoneNumber?.message}
-                  helperText="Include your country code. Local trunk zeros (0803…) are handled for you."
-                />
                 
                 <div className="space-y-2 md:col-span-2">
                   <label className="text-sm font-semibold text-theme-secondary">Instagram Handle</label>
