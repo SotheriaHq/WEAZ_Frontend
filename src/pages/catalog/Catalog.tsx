@@ -863,6 +863,16 @@ const ProfilePage: React.FC = () => {
     }
   }, [isVisitorView, privateStatesQuery.data, routeBrandId, user?.id]);
 
+  // Private access remains available to visitors who actually have a discoverable
+  // request/access state. A public visitor without one sees only Public; a failed
+  // or still-loading request cannot imply the brand has no private content.
+  const privateTabAvailable = Boolean(user?.id && privateStatesQuery.data?.length);
+  useEffect(() => {
+    if (isVisitorView && visibilityFilter === 'Private' && !privateTabAvailable) {
+      setVisibilityFilter('Public');
+    }
+  }, [isVisitorView, visibilityFilter, privateTabAvailable]);
+
   const activeCollections = useMemo(
     () => (isVisitorView ? visitorCollections : collections) ?? [],
     [isVisitorView, visitorCollections, collections]
@@ -1295,7 +1305,7 @@ const ProfilePage: React.FC = () => {
       return;
     }
     if (visibilityFilter === 'Deleted') return;
-    if (isMobile && isVisitorView && visibilityFilter === 'Public') {
+    if (isVisitorView && visibilityFilter === 'Public') {
       navigate(buildDesignRoute({ legacyCollectionId: id }), {
         state: { returnTo: location.pathname + location.search + location.hash },
       });
@@ -1307,7 +1317,7 @@ const ProfilePage: React.FC = () => {
       next.set('collectionId', id);
       return next;
     });
-  }, [handleEditCollection, isMobile, isVisitorView, location.pathname, location.search, location.hash, navigate, setSearchParams, visibilityFilter]);
+  }, [handleEditCollection, isVisitorView, location.pathname, location.search, location.hash, navigate, setSearchParams, visibilityFilter]);
   
   let displayCollections: CollectionDto[] = [];
   if (visibilityFilter === 'Drafts') {
@@ -2442,7 +2452,7 @@ const ProfilePage: React.FC = () => {
                     {/* Visibility filter tabs with sliding active indicator */}
                     <div className="mb-6">
                       <Tabs
-                        tabs={isOwner ? OWNER_VISIBILITY_FILTERS : VISIBILITY_FILTERS}
+                        tabs={isOwner ? OWNER_VISIBILITY_FILTERS : privateTabAvailable ? VISIBILITY_FILTERS : ['Public']}
                         activeTab={visibilityFilter}
                         compact={isMobile}
                         size="sm"
@@ -2454,7 +2464,7 @@ const ProfilePage: React.FC = () => {
                     </div>
 
                     {/* Collections Grid (Owner or Visitor/Public) */}
-                    {isVisitorView && visibilityFilter === 'Private' ? (
+                    {isVisitorView && privateTabAvailable && visibilityFilter === 'Private' ? (
                       (() => {
                         const approvedCollections = privateStates.filter(s => s.state === 'APPROVED');
                         const hasUnapproved = privateStates.some(s => s.state !== 'APPROVED');
@@ -2588,7 +2598,7 @@ const ProfilePage: React.FC = () => {
                               </svg>
                             </div>
                             <p className="text-gray-600 dark:text-gray-400 font-medium">No private designs available</p>
-                            <p className="text-sm text-gray-500 dark:text-gray-500 mt-1">This brand hasn't created any private designs yet</p>
+                            <p className="text-sm text-gray-500 dark:text-gray-500 mt-1">No private access is available to this account.</p>
                           </div>
                         );
                       })()

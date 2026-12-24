@@ -26,4 +26,17 @@ describe('public brand identities', () => {
     expect(publicSearchPresentation({ ...base, metadata: { brandName: 'Atelier' }, imageUrl: 'https://test.invalid/cover.jpg' }))
       .toMatchObject({ subtitle: 'Atelier', imageUrl: 'https://test.invalid/cover.jpg' });
   });
+  it('does not show legacy private brand owner profile data or hidden usernames', () => {
+    const base = { id: 'p1', type: 'profile' as const, title: 'Private owner', subtitle: '@private', description: 'Personal identity', imageUrl: privateOwner.profileImage, href: '/u/private', score: 1, highlights: {title:[{start:0,end:7}]} };
+    expect(publicSearchPresentation({...base,metadata:{brandId:'b1',brandName:'Atelier',username:'private'}})).toMatchObject({title:'Atelier',subtitle:null,imageUrl:null,description:null,href:'/profile/p1',highlights:undefined,metadata:{isBrand:true,brandLogo:null,username:null}});
+    expect(publicSearchPresentation(base)).toMatchObject({title:'Profile',subtitle:null,imageUrl:null,description:null,href:'/profile/p1',metadata:{}});
+  });
+  it('uses only explicit canonical brand profile projection while ordinary shoppers remain unchanged', () => {
+    const base = { id:'p2',type:'profile' as const,title:'Private owner',subtitle:'@hidden',imageUrl:privateOwner.profileImage,href:'/profile/p2',score:1 };
+    expect(publicSearchPresentation({...base,metadata:{isBrand:true,brandName:'Atelier',brandLogo:'https://test.invalid/logo.jpg',username:'atelier'}})).toMatchObject({title:'Atelier',subtitle:'@atelier',imageUrl:'https://test.invalid/logo.jpg'});
+    expect(publicSearchPresentation({...base,metadata:{isBrand:true,brandName:'Atelier',brandLogo:null,username:null}})).toMatchObject({title:'Atelier',subtitle:null,imageUrl:null});
+    const shopper={...base,metadata:{isBrand:false}};
+    expect(publicSearchPresentation(shopper)).toEqual(shopper);
+  });
+
 });

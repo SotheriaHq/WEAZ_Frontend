@@ -14,7 +14,11 @@ export const SearchApi = {
       signal,
     });
     const data = unwrapApiResponse<SearchSuggestionResponse>(response.data as any);
-    return { ...data, designs: { ...data.designs, items: (data.designs?.items ?? []).map(publicSearchPresentation) } };
+    return {
+      ...data,
+      profiles: { ...data.profiles, items: (data.profiles?.items ?? []).map(publicSearchPresentation) },
+      designs: { ...data.designs, items: (data.designs?.items ?? []).map(publicSearchPresentation) },
+    };
   },
 
   async search(params: SearchRequestParams, signal?: AbortSignal) {

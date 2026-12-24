@@ -10,14 +10,16 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page){
-  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
+async function installOwnerMocks(page:Page, visitor=false){
+  const viewer=visitor ? {id:'22222222-2222-4222-8222-222222222222',type:'REGULAR',role:'USER',firstName:'Fixture',lastName:'Shopper',username:'fixtureshopper',isEmailVerified:true,gender:'MAN',email:'synthetic@example.invalid'} : user;
+  const visitorDesign={...design,title:'A deliberately exceptionally long full garment title with details visible in narrow cards',brandName:'Fixture Atelier',username:'fixtureatelier',minPrice:1234567.89,maxPrice:9876543.21,threadsCount:4,commentsCount:8};
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewer.id})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
     localStorage.setItem('theme','light');
     localStorage.setItem('wiez.theme','light');
-  },{profile:user,tokenValue:token});
+  },{profile:viewer,tokenValue:token});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -28,13 +30,14 @@ async function installOwnerMocks(page:Page){
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:viewer,...viewer});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/brands/'+brandId+'/products')||path.endsWith('/store/brands/'+brandId+'/products'))return ok({items:[product],total:1,hasNextPage:false,nextCursor:null});
     if(path.endsWith('/products/categories'))return ok([{id:'cat-1',slug:'outerwear',name:'Outerwear',description:null}]);
     if(path.endsWith('/brands/'+brandId))return ok(brand);
+    if(path.includes('/private-access/my-states'))return ok([]);
     if(path.includes('/designs/user/')||path.includes('/collections/user/')){
-      return ok({items:path.includes('/designs/user/')&&!url.searchParams.has('onlyDeleted')?[design]:[],hasNextPage:false});
+      return ok({items:path.includes('/designs/user/')&&!url.searchParams.has('onlyDeleted')?[visitor?visitorDesign:design]:[],hasNextPage:false});
     }
     if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
     if(path.includes('/saved'))return ok({});
@@ -107,5 +110,34 @@ for(const width of [360,430]){
     await expect(about.getByText('a-long-specialty-without-spaces')).toBeVisible();
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath(`about-${width}.png`),fullPage:true,animations:'disabled'});
+  });
+}
+
+for(const width of [320,390,1440]){
+  test(`public Content card media remains uncovered and full copy fits width ${width}`,async({page},info)=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,true);
+    await page.goto('/profile/'+brandId+'?tab=Content');
+    await dismissConsent(page);
+    const card=page.locator('[data-public-content-card="true"]').first();
+    await expect(card).toBeVisible({timeout:20000});
+    await expect(page.getByRole('tab',{name:'Private',exact:true})).toHaveCount(0);
+    const media=card.locator('[data-card-media]');
+    const metadata=card.locator('[data-public-card-metadata]');
+    const heading=metadata.getByRole('heading',{name:/A deliberately exceptionally long full garment title/});
+    await expect(heading).toBeVisible();
+    const image=await media.boundingBox();const body=await metadata.boundingBox();
+    expect(body!.y).toBeGreaterThanOrEqual(image!.y+image!.height-1);
+    expect(await heading.evaluate((e)=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
+    await expect(metadata.getByLabel('Price band')).toBeVisible();
+    expect(await metadata.getByLabel('Price band').evaluate((e)=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
+    const garment=media.locator('img').first();
+    await expect(garment).toBeVisible();
+    expect(await garment.evaluate((e)=>getComputedStyle(e).objectFit)).toBe('contain');
+    await expect(metadata.getByRole('button',{name:/Open comments/})).toBeVisible();
+    await noHorizontalOverflow(page);
+    await page.screenshot({path:info.outputPath(`public-card-${width}.png`),fullPage:true,animations:'disabled'});
+    await metadata.getByRole('button',{name:/View design/i}).click();
+    await expect(page).toHaveURL(/\/runway\?.*design/i);
   });
 }
