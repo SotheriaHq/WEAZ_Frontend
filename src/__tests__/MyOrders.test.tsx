@@ -11,6 +11,8 @@ const getMyOrders = vi.fn();
 const listReviewPrompts = vi.fn();
 vi.mock('@/api/ReviewApi', () => ({ default: { listReviewPrompts: (...args: unknown[]) => listReviewPrompts(...args) } }));
 
+vi.mock('react-redux', () => ({ useSelector: (select: (state: unknown) => unknown) => select({ user: { profile: { id: 'fixture-buyer' } } }) }));
+
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return {

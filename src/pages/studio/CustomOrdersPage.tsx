@@ -2,16 +2,15 @@ import StudioOrdersHeader from '@/components/studio/StudioOrdersHeader';
 import StudioListPagination, { parseStudioPage } from '@/components/studio/StudioListPagination';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
-import { canUpdateOrders } from '@/lib/brandAccess';
+import { canUpdateOrders, getActiveBrandId } from '@/lib/brandAccess';
 import QueueBulkCancellation from '@/components/custom-orders/QueueBulkCancellation';
 import type { QueueLane } from '@/api/CustomOrderQueueApi';
 import { BrandQueueSettings } from '@/components/custom-orders/QueueBrandControls';
 import { useQuery } from '@tanstack/react-query';
 import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getStoreStatus } from '@/api/StoreApi';
-import { useCachedQuery, cachePolicies } from '@/cache';
 import { queryKeys } from '@/query/queryKeys';
 import {
   customOrdersBrandApi,
@@ -111,15 +110,31 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
   const setStatusFilter = (value: string) => updateParam('customFilter', value);
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const criteria = JSON.stringify([page, statusFilter, sort, deferredSearchQuery]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (queueListRef.current) queueListRef.current.scrollTop = 0;
   }, [criteria]);
 
-  const customOrdersQuery = useCachedQuery<CustomOrdersData>({
-    key: queryKeys.customOrders.brandQueue({ status: statusFilter, search: deferredSearchQuery, page, sort }),
-    fetcher: async () => {
-      const status = await getStoreStatus();
-      const response = await customOrdersBrandApi.list(status.brandId, {
+  // Brand controls and the tab bar belong to the workspace, not to a specific
+  // filtered result. Do not remount them or borrow another filter's records.
+  const actorId = profile?.id ?? null;
+  const expectedBrandId = getActiveBrandId(profile);
+  const workspaceQuery = useQuery({
+    queryKey: ['studio', 'queueWorkspace', actorId, expectedBrandId],
+    queryFn: () => getStoreStatus({ expectedBrandId }),
+    enabled: Boolean(actorId),
+    staleTime: 15_000,
+    retry: false,
+  });
+  const brandId = workspaceQuery.data?.brandId ?? null;
+
+  const customOrdersQuery = useQuery<CustomOrdersData>({
+    queryKey: queryKeys.customOrders.brandQueue({ actorId, brandId, status: statusFilter, search: deferredSearchQuery, page, sort }),
+    enabled: Boolean(actorId && brandId),
+    staleTime: 15_000,
+    retry: false,
+    queryFn: async () => {
+      if (!brandId) throw new Error('Store workspace unavailable.');
+      const response = await customOrdersBrandApi.list(brandId, {
         status: statusFilter && !statusFilter.startsWith('queue:') ? (statusFilter as CustomOrderStatus) : undefined,
         queueLane: statusFilter.startsWith('queue:') ? (statusFilter === 'queue:CANCELLED' ? 'TERMINAL' : statusFilter.slice(6)) as QueueLane : undefined,
         cancelled: statusFilter === 'queue:CANCELLED' ? true : undefined,
@@ -132,42 +147,44 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
       const orderIds = visibleOrders.map((entry) => entry.id);
       let summaryByOrderId: Record<string, ThreadSummaryResponse | null> = {};
       if (orderIds.length > 0) {
-        const summaries = await messagingApi.getBulkCustomOrderSummariesForBrand(
-          status.brandId,
-          orderIds,
-          true,
-        );
-        summaryByOrderId = summaries.items.reduce<Record<string, ThreadSummaryResponse | null>>(
-          (accumulator, item) => {
-            accumulator[item.contextId] = item.summary;
-            return accumulator;
-          },
-          {},
-        );
+        try {
+          const summaries = await messagingApi.getBulkCustomOrderSummariesForBrand(brandId, orderIds, true);
+          summaryByOrderId = summaries.items.reduce<Record<string, ThreadSummaryResponse | null>>(
+            (accumulator, item) => {
+              accumulator[item.contextId] = item.summary;
+              return accumulator;
+            },
+            {},
+          );
+        } catch { /* Message badge availability must not hide a valid order list. */ }
       }
-      return { brandId: status.brandId, orders: visibleOrders, total: response.total, criteria, summaryByOrderId };
+      return { brandId, orders: visibleOrders, total: response.total, criteria, summaryByOrderId };
     },
-    policy: cachePolicies.defaultQuery,
   });
-  const brandId = customOrdersQuery.data?.brandId ?? null;
-  const orders = useMemo(() => customOrdersQuery.data?.orders ?? [], [customOrdersQuery.data?.orders]);
-  const summaryByOrderId = customOrdersQuery.data?.summaryByOrderId ?? {};
-  const resultsAreCurrent = customOrdersQuery.data?.criteria === criteria;
-  const loading = customOrdersQuery.isLoading || (!resultsAreCurrent && !customOrdersQuery.error);
-  const pagingPending = loading || customOrdersQuery.isRefreshing || searchQuery !== deferredSearchQuery;
+  const resultsAreCurrent = customOrdersQuery.data?.criteria === criteria &&
+    customOrdersQuery.data?.brandId === brandId && searchQuery === deferredSearchQuery;
+  const orders = useMemo(() => resultsAreCurrent ? customOrdersQuery.data?.orders ?? [] : [], [customOrdersQuery.data?.orders, resultsAreCurrent]);
+  const summaryByOrderId = resultsAreCurrent ? customOrdersQuery.data?.summaryByOrderId ?? {} : {};
+  const error = Boolean(workspaceQuery.error || customOrdersQuery.error || !actorId);
+  const loading = !error && (workspaceQuery.isPending || !resultsAreCurrent || customOrdersQuery.isLoading);
+  const pagingPending = loading || customOrdersQuery.isFetching || searchQuery !== deferredSearchQuery;
   const knownTotal = resultsAreCurrent ? customOrdersQuery.data?.total ?? null : null;
+  const refresh = async () => {
+    if (!brandId) await workspaceQuery.refetch();
+    else await customOrdersQuery.refetch();
+  };
   useEffect(() => {
-    if (pagingPending || customOrdersQuery.error || knownTotal === null) return;
+    if (pagingPending || error || knownTotal === null) return;
     const last = Math.max(1, Math.ceil(knownTotal / 30));
     if (page <= last) return;
     const next = new URLSearchParams(params);
     if (last === 1) next.delete('customPage');
     else next.set('customPage', String(last));
     setParams(next, { replace: true });
-  }, [customOrdersQuery.error, knownTotal, page, pagingPending, params, setParams]);
+  }, [error, knownTotal, page, pagingPending, params, setParams]);
 
   const queueSummaryQuery = useQuery({
-    queryKey: ['custom-order-queue-brand', brandId],
+    queryKey: ['custom-order-queue-brand', actorId, brandId],
     queryFn: () => (brandId ? customOrderQueueApi.brand(brandId) : null),
     enabled: Boolean(brandId),
     staleTime: 15000,
@@ -223,19 +240,19 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
         */}
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="min-w-0 rounded-xl bg-white/10 px-2 py-2 sm:px-3.5">
-            <div className="text-base font-bold leading-tight sm:text-lg">{metrics.total}</div>
+            <div className="text-base font-bold leading-tight sm:text-lg">{resultsAreCurrent ? metrics.total : '—'}</div>
             <div className="text-[10px] leading-tight text-slate-300 sm:text-xs">in view</div>
           </div>
           <div className="min-w-0 rounded-xl bg-amber-500/20 px-2 py-2 sm:px-3.5">
-            <div className="text-base font-bold leading-tight text-amber-200 sm:text-lg">{metrics.awaitingMoney}</div>
+            <div className="text-base font-bold leading-tight text-amber-200 sm:text-lg">{resultsAreCurrent ? metrics.awaitingMoney : '—'}</div>
             <div className="text-[10px] leading-tight text-amber-300/80 sm:text-xs">awaiting payment</div>
           </div>
           <div className="min-w-0 rounded-xl bg-emerald-500/20 px-2 py-2 sm:px-3.5">
-            <div className="text-base font-bold leading-tight text-emerald-200 sm:text-lg">{metrics.active}</div>
+            <div className="text-base font-bold leading-tight text-emerald-200 sm:text-lg">{resultsAreCurrent ? metrics.active : '—'}</div>
             <div className="text-[10px] leading-tight text-emerald-300/80 sm:text-xs">active pipeline</div>
           </div>
           <div className="min-w-0 rounded-xl bg-rose-500/20 px-2 py-2 sm:px-3.5">
-            <div className="text-base font-bold leading-tight text-rose-200 sm:text-lg">{metrics.issues}</div>
+            <div className="text-base font-bold leading-tight text-rose-200 sm:text-lg">{resultsAreCurrent ? metrics.issues : '—'}</div>
             <div className="text-[10px] leading-tight text-rose-300/80 sm:text-xs">needs attention</div>
           </div>
         </div>
@@ -248,7 +265,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
         <div className="flex min-w-0 items-center justify-between gap-2">
           <h2 className="min-w-0 break-words text-base font-bold text-theme">Studio queue</h2>
         </div>
-        <nav aria-label="Queue categories" className="mb-2 flex flex-wrap items-center gap-1">
+        <nav aria-label="Queue categories" className="mb-2 flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
           {[
             { id: '', label: 'All', count: statusFilter ? undefined : knownTotal },
             { id: 'queue:PENDING', label: 'Pending', count: queueSummary?.counts?.PENDING },
@@ -258,14 +275,15 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             { id: 'COMPLETED', label: 'Completed', count: statusFilter === 'COMPLETED' ? knownTotal : undefined },
           ].map((tab) => (
             <button key={tab.id} type="button" aria-pressed={statusFilter === tab.id} aria-label={tab.count == null ? tab.label : `${tab.label}, ${tab.count}`} onClick={() => setStatusFilter(tab.id)}
-              className={`min-h-9 rounded-xl px-2.5 text-xs font-semibold ${statusFilter === tab.id ? 'bg-primary text-white' : 'bg-black/5 text-theme-secondary dark:bg-white/5'}`}>
-              {tab.label}{tab.count != null ? <span className="ml-1 font-bold tabular-nums">{tab.count}</span> : null}
+              className={`min-h-9 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold ${statusFilter === tab.id ? 'bg-primary text-white' : 'bg-black/5 text-theme-secondary dark:bg-white/5'}`}>
+              {tab.label}<span className={`ml-1 inline-block min-w-[2ch] font-bold tabular-nums ${tab.count == null ? 'invisible' : ''}`} aria-hidden="true">{tab.count ?? '0'}</span>
             </button>
           ))}
         </nav>
-        {customOrdersQuery.error ? <p className="mt-3 text-sm text-rose-700 dark:text-rose-200" role="alert">Unable to refresh this queue. <button className="queue-button" onClick={() => void customOrdersQuery.refetch()}>Retry</button></p> : null}
-        <div ref={queueListRef} role="region" tabIndex={0} aria-label="Custom order list" className="max-h-[min(54dvh,25rem)] min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus-visible:outline focus-visible:outline-primary">
-          {loading && orders.length === 0 ? (
+        <div ref={queueListRef} data-stable-queue-list role="region" tabIndex={0} aria-label="Custom order list" aria-busy={loading || undefined}
+          className="h-[min(42dvh,20rem)] min-h-36 min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [overflow-anchor:none] focus-visible:outline focus-visible:outline-primary">
+          {error ? <p className="p-3 text-sm text-rose-700 dark:text-rose-200" role="alert">Unable to refresh this queue. <button className="queue-button" onClick={() => void refresh()}>Retry</button></p> : null}
+          {loading ? (
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, index) => (
                 <div
@@ -275,13 +293,13 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
               ))}
             </div>
           ) : null}
-          {!loading && !customOrdersQuery.error && orders.length === 0 ? (
+          {!loading && !error && resultsAreCurrent && orders.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-black/10 px-4 py-10 text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
               No custom orders match the current search and filter state.
             </div>
           ) : null}
 
-          {orders.map((order) => (
+          {!loading && !error && orders.map((order) => (
             <StudioCustomOrderCard
               key={order.id}
               order={order}
@@ -292,7 +310,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
           ))}
         </div>
         <StudioListPagination page={page} pageSize={30} total={knownTotal} visible={orders.length}
-          pending={pagingPending} unavailable={Boolean(customOrdersQuery.error)}
+          pending={pagingPending} unavailable={Boolean(error)} stableControls
           label="order" plural="orders" onPage={(target) => updateParam('customPage', target > 1 ? String(target) : '')} />
       </section>
 

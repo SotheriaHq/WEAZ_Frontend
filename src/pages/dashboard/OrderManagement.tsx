@@ -1,10 +1,13 @@
 import "./OrderManagement.responsive.css";
 import StudioListPagination, { parseStudioPage } from '@/components/studio/StudioListPagination';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { brandApi } from '@/api/BrandApi';
 import { messagingApi, type ThreadSummaryByContextItem } from '@/api/MessagingApi';
-import { getStoreStatus, getCachedStoreStatus } from '@/api/StoreApi';
+import { getStoreStatus } from '@/api/StoreApi';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { getActiveBrandId } from '@/lib/brandAccess';
 import OrderDetailsModal from '@/components/dashboard/OrderDetailsModal';
 import OrderChatDrawer from '@/components/messaging/OrderChatDrawer';
 import type { OrderChatReference } from '@/components/messaging/OrderReferenceCard';
@@ -243,9 +246,8 @@ const downloadCsv = (orders: OrderRecord[]) => {
 const OrderManagement: React.FC = () => {
   const { onNotification } = useRealtime();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [summaryByOrderId, setSummaryByOrderId] = useState<Record<string, ThreadSummaryByContextItem['summary']>>({});
-  const [summary, setSummary] = useState<OrdersSummary>(EMPTY_SUMMARY);
+  const listViewport = useRef<HTMLDivElement>(null);
   const statusFilter = searchParams.get('status') || '';
   const page = parseStudioPage(searchParams.get('page'));
 
@@ -302,44 +304,30 @@ const OrderManagement: React.FC = () => {
   const [sortBy, setSortBy] = useState<'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'>('date-desc');
   const [selectedOrder, setSelectedOrder] = useState<{ id: string } | null>(null);
   const [chatOrder, setChatOrder] = useState<{ id: string; customerName?: string } | null>(null);
-  const [brandId, setBrandId] = useState<string | null>(
-    () => getCachedStoreStatus()?.brandId ?? null,
-  );
+  const profile = useSelector((state: RootState) => state.user.profile);
+  const actorId = profile?.id ?? null;
+  const expectedBrandId = getActiveBrandId(profile);
+  const workspace = useCachedResource({
+    queryKey: ['studio', 'queueWorkspace', actorId, expectedBrandId],
+    enabled: Boolean(actorId),
+    queryFn: () => getStoreStatus({ expectedBrandId }),
+    staleTime: 15_000,
+    retainPreviousData: false,
+  });
+  const brandId = workspace.data?.brandId ?? null;
+  const retryWorkspace = workspace.refetch;
 
   const preselectedOrderId = searchParams.get('orderId');
   const preselectedMessageId = searchParams.get('messageId');
   const shouldOpenChat = searchParams.get('openChat') === '1';
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadBrandScope = async () => {
-      try {
-        const status = await getStoreStatus();
-        if (!cancelled) {
-          setBrandId(status.brandId ?? null);
-        }
-      } catch {
-        if (!cancelled) {
-          setBrandId(null);
-        }
-      }
-    };
-
-    void loadBrandScope();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
-  const ordersQueryEnabled = Boolean(brandId);
+  const ordersQueryEnabled = Boolean(actorId && brandId);
   const {
     data: ordersPage,
     loading: ordersQueryLoading,
     fetching: ordersFetching,
-    error: ordersError,
+    error: orderFetchError,
     refetch: refetchOrders,
   } = useCachedResource<{
     orders: OrderRecord[];
@@ -348,7 +336,7 @@ const OrderManagement: React.FC = () => {
     total: number | null;
     summaryByOrderId: Record<string, ThreadSummaryByContextItem['summary']>;
   }>({
-    queryKey: ['studio', 'orders', brandId ?? 'none', page, statusFilter, debouncedSearchQuery],
+    queryKey: ['studio', 'orders', actorId, brandId ?? 'none', page, statusFilter, debouncedSearchQuery],
     enabled: ordersQueryEnabled,
     retainPreviousData: false,
     queryFn: async () => {
@@ -386,12 +374,16 @@ const OrderManagement: React.FC = () => {
       };
     },
   });
-  const loading = ordersQueryEnabled && ordersQueryLoading;
+  const ordersError = workspace.error || orderFetchError;
+  const resultsCurrent = Boolean(ordersPage) && !ordersError && searchQuery.trim() === debouncedSearchQuery.trim();
+  const loading = workspace.loading || (ordersQueryEnabled && (ordersQueryLoading || searchQuery.trim() !== debouncedSearchQuery.trim()));
+  const summary = resultsCurrent ? ordersPage?.summary ?? EMPTY_SUMMARY : EMPTY_SUMMARY;
 
+  useLayoutEffect(() => {
+    if (listViewport.current) listViewport.current.scrollTop = 0;
+  }, [page, statusFilter, debouncedSearchQuery, sortBy]);
   useEffect(() => {
     if (!ordersPage) return;
-    setOrders(ordersPage.orders);
-    setSummary(ordersPage.summary);
     setSummaryByOrderId(ordersPage.summaryByOrderId);
   }, [ordersPage]);
 
@@ -403,8 +395,9 @@ const OrderManagement: React.FC = () => {
   }, [ordersPage, ordersError, page, pagingPending, setPage]);
 
   const fetchOrders = useCallback(async () => {
-    refetchOrders();
-  }, [refetchOrders]);
+    if (brandId) await refetchOrders();
+    else await retryWorkspace();
+  }, [brandId, refetchOrders, retryWorkspace]);
 
   useEffect(() => {
     if (!preselectedOrderId) return;
@@ -451,7 +444,7 @@ const OrderManagement: React.FC = () => {
   }, [brandId, onNotification]);
 
   const sortedOrders = useMemo(() => {
-    const next = [...orders];
+    const next = resultsCurrent ? [...(ordersPage?.orders ?? [])] : [];
     next.sort((left, right) => {
       if (sortBy === 'date-asc') {
         return new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime();
@@ -465,7 +458,7 @@ const OrderManagement: React.FC = () => {
       return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
     });
     return next;
-  }, [orders, sortBy]);
+  }, [resultsCurrent, ordersPage?.orders, sortBy]);
 
   const metrics = useMemo(
     () => [
@@ -577,12 +570,12 @@ const OrderManagement: React.FC = () => {
               </p>
               <span className="shrink-0 text-sm leading-none sm:text-lg">{metric.marker}</span>
             </div>
-            <p className="mt-1.5 break-words text-lg font-black tracking-tight sm:mt-3 sm:text-2xl text-primary">{metric.value}</p>
+            <p className="mt-1.5 break-words text-lg font-black tracking-tight sm:mt-3 sm:text-2xl text-primary">{resultsCurrent ? metric.value : '—'}</p>
             <div className="mt-2 flex items-center gap-2 sm:mt-3">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/5">
                 <div className={`h-full rounded-full ${index === 0 ? 'bg-orange-500' : index === 1 ? 'bg-amber-500' : index === 2 ? 'bg-blue-500' : 'bg-emerald-500'}`} style={{ width: `${metric.progress}%` }} />
               </div>
-              <p className={`shrink-0 text-[11px] font-semibold ${metric.tone} opacity-85`}>{metric.helper}</p>
+              <p className={`shrink-0 text-[11px] font-semibold ${metric.tone} opacity-85`}>{resultsCurrent ? metric.helper : 'Loading'}</p>
             </div>
           </article>
         ))}
@@ -602,7 +595,7 @@ const OrderManagement: React.FC = () => {
           are still too long at that size. `sm:flex-none` hands the row back to
           natural widths as soon as there is room for them.
         */}
-        <nav className="flex gap-0.5 border-b border-slate-200 dark:border-white/10 sm:gap-1">
+        <nav aria-label="Standard order categories" className="flex gap-0.5 border-b border-slate-200 dark:border-white/10 sm:gap-1">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
             return (
@@ -610,6 +603,7 @@ const OrderManagement: React.FC = () => {
                 key={tab.label}
                 type="button"
                 onClick={() => handleStatusChipClick(tab.value)}
+                aria-pressed={active}
                 title={tab.label}
                 className={`min-w-0 flex-1 break-words border-b-2 px-1 py-2 text-[10px] font-bold uppercase tracking-tight transition sm:flex-none sm:px-3 sm:text-xs sm:tracking-wider ${
                   active
@@ -662,6 +656,8 @@ const OrderManagement: React.FC = () => {
 
       {/* Orders List / Table Container */}
       <section className="aru-studio-order-list overflow-hidden rounded-2xl wiez-card-base wiez-shade-11 p-2.5 sm:p-0">
+        <div ref={listViewport} role="region" aria-label="Standard order list" tabIndex={0} aria-busy={loading || undefined}
+          className="h-[min(42dvh,20rem)] min-h-36 min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [overflow-anchor:none] focus-visible:outline focus-visible:outline-primary">
         <div className="aru-studio-order-compact-list space-y-2.5">
           {loading ? (
             <div className="space-y-2 p-2">
@@ -669,6 +665,8 @@ const OrderManagement: React.FC = () => {
                 <div key={idx} className="h-20 animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" />
               ))}
             </div>
+          ) : ordersError ? (
+            <div role="alert" className="p-8 text-center text-xs text-slate-500">Unable to load orders.</div>
           ) : sortedOrders.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
               No orders found matching your criteria.
@@ -782,6 +780,8 @@ const OrderManagement: React.FC = () => {
                     </div>
                   </td>
                 </tr>
+              ) : ordersError ? (
+                <tr><td role="alert" colSpan={9} className="p-8 text-center text-xs text-slate-500">Unable to load orders.</td></tr>
               ) : sortedOrders.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-3 py-16 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -935,12 +935,13 @@ const OrderManagement: React.FC = () => {
             </tbody>
           </table>
         </div>
+        </div>
 
         <div className="border-t border-border/40 px-2 py-1 sm:px-4">
-          {ordersError ? <button type="button" className="min-h-11 text-sm font-semibold underline" onClick={() => void refetchOrders()}>Try again</button> : null}
+          {ordersError ? <button type="button" className="min-h-11 text-sm font-semibold underline" onClick={() => void fetchOrders()}>Try again</button> : null}
           <StudioListPagination page={page} pageSize={10} visible={ordersPage?.orders.length ?? 0}
             total={ordersPage?.total ?? null} hasNextPage={ordersPage?.totalPages == null ? undefined : page < ordersPage.totalPages}
-            pending={pagingPending} unavailable={Boolean(ordersError)} label="order" plural="orders" onPage={setPage} />
+            pending={pagingPending} unavailable={Boolean(ordersError)} stableControls label="order" plural="orders" onPage={setPage} />
         </div>
       </section>
 

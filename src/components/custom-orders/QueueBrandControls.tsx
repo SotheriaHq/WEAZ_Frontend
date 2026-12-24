@@ -22,7 +22,7 @@ export function BrandQueueSettings({ brandId }: { brandId: string }) {
   const switchId = useId();
   const canManage = isBrandOwner(profile, brandId);
   const query = useQuery({
-    queryKey: ['custom-order-queue-brand', brandId],
+    queryKey: ['custom-order-queue-brand', profile?.id ?? null, brandId],
     queryFn: () => customOrderQueueApi.brand(brandId),
     staleTime: 15000,
   });

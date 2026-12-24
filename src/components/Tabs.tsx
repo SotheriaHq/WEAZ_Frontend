@@ -108,14 +108,16 @@ const Tabs: React.FC<TabsProps> = ({
   }, [measure, tabs]);
 
   React.useEffect(() => {
+    const nav = navRef.current;
     const active = tabRefs.current.get(activeTab);
-    if (typeof active?.scrollIntoView === 'function') {
-      active.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-        inline: 'nearest',
-      });
-    }
+    if (!nav || !active) return;
+    const viewport = nav.getBoundingClientRect();
+    const button = active.getBoundingClientRect();
+    const delta = button.left < viewport.left ? button.left - viewport.left
+      : button.right > viewport.right ? button.right - viewport.right : 0;
+    // scrollIntoView can move the document and other vertical ancestors.
+    // A tab selection may scroll its own horizontal rail only.
+    if (delta !== 0) nav.scrollLeft += delta;
   }, [activeTab]);
 
   return (
