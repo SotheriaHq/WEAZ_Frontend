@@ -3898,3 +3898,34 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 .aru-price-on-media.aru-price-former {
   color: #e4e4e7;
 }
+
+
+/* ARU text-entry focus: keep label movement and a single bottom indicator.
+   Scoped to editable fields; buttons, option lists, sliders and toggles keep their own focus treatment. */
+:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus {
+  --aru-entry-focus: var(--brand-primary, #9333ea);
+  outline: none !important;
+  box-shadow: inset 0 -2px 0 var(--aru-entry-focus) !important;
+  transform: none !important;
+}
+
+:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus:is([class*="focus:border-"], .form-field):not(:is([aria-invalid="true"], .error, .wiez-field-input-error, [class*="border-red"], [class*="border-rose"], [class*="border-transparent"])) {
+  border-color: var(--field-border) !important;
+}
+
+:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus:is([aria-invalid="true"], .error, .wiez-field-input-error, [class*="border-red"], [class*="border-rose"]) {
+  --aru-entry-focus: var(--wiez-action-danger, #ef4444);
+}
+
+:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus-visible {
+  /* Text fields can match :focus-visible even on click. This remains a
+     bottom indicator, with a clear three-pixel edge for keyboard users. */
+  box-shadow: inset 0 -3px 0 var(--aru-entry-focus) !important;
+}
+
+@media (forced-colors: active) {
+  :is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}

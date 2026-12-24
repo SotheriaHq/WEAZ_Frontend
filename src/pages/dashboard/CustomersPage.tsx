@@ -51,9 +51,12 @@ function CustomerDirectory({ userId, brandId }: { userId?: string; brandId: Retu
   });
   const waiting = customers.isLoading || customers.isPlaceholderData || search.trim() !== debouncedSearch;
   return <section className="min-w-0 space-y-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] sm:space-y-4 lg:pb-6">
-    {isEmbeddedMobile ? <><div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="text-xl font-bold text-theme sm:text-2xl">Customers</h1>
-        <p className="mt-1 text-sm text-theme-secondary">Shoppers with paid orders from your brand. Cancelled and fully refunded orders do not count.</p></div>
+    {isEmbeddedMobile ? <><div className="flex flex-wrap items-center justify-end gap-1 empty:hidden">
+      <h1 className="sr-only">Customers</h1>
+      <details className="relative">
+        <summary aria-label="About customers" className="grid size-11 cursor-pointer list-none place-items-center rounded-lg focus-visible:ring-2 focus-visible:ring-primary"><span aria-hidden="true">ℹ️</span></summary>
+        <p className="absolute right-0 z-20 w-60 max-w-[calc(100vw-2rem)] rounded-xl bg-surface-primary p-3 text-xs text-theme-secondary shadow-lg">Shoppers with paid orders from your brand. Cancelled and fully refunded orders do not count.</p>
+      </details>
       {commerce.canManage ? <Link className="inline-flex min-h-11 items-center rounded-2xl bg-purple-100 px-4 font-semibold text-purple-800 dark:bg-purple-950 dark:text-purple-200" to="/settings?tab=store-customers">Customer settings</Link> : null}
     </div>
     <SearchField value={search} onChange={setSearch} collapsible={false} ariaLabel="Search customers by name or username" placeholder="Search customers…" /></> : null}

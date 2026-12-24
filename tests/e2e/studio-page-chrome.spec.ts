@@ -1,0 +1,135 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const origin='http://127.0.0.1:4188';
+const brandId='11111111-1111-4111-8111-111111111111';
+const story='Fixture Atelier creates bespoke Nigerian garments using careful weaving and hand finishing. This is a synthetic brand story used for layout verification.';
+const cover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="520"><rect width="400" height="520" fill="#dbc9b5"/><path d="M80 140 L160 80 L200 130 L240 80 L320 140 L280 400 L120 400 Z" fill="#65465e"/></svg>');
+const banner='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280"><rect width="1000" height="280" fill="#fdfdfd"/></svg>');
+const user={id:brandId,type:'BRAND',role:'USER',email:'private-fixture@example.com',firstName:'Fixture',lastName:'Owner',username:'fixtureatelier',brandFullName:'Fixture Atelier',bannerImage:`${origin}/fixture-owner-banner.svg`,profileImage:`${origin}/fixture-owner-logo.svg`,brandDescription:story,brandCountry:'Nigeria',brandState:'Lagos',brandCity:'Lagos',brandTags:['adire','a-long-specialty-without-spaces'],storeId:brandId,activeBrandId:brandId,isEmailVerified:true,isVerifiedBrand:true,verificationBadgeVisible:true,gender:'MAN',brandMemberships:[{brandId,brandName:'Fixture Atelier',role:'OWNER',status:'ACTIVE',isOwner:true}]};
+const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Atelier',username:'fixtureatelier',description:story,tags:user.brandTags,country:'Nigeria',state:'Lagos',city:'Lagos',storeStatus:'OPEN',isStoreOpen:true,verified:true,verificationBadgeVisible:true,bannerImage:`${origin}/fixture-owner-banner.svg`,logoImage:`${origin}/fixture-owner-logo.svg`,socialLinks:{website:'https://example.com'},contactInfo:{phone:'+2348000000000',businessType:'Designer'}};
+const names=['Handwoven ceremony collection with a deliberately long complete label','Indigo after-hours wardrobe collection with a second long title'];
+const collections=names.map((title,i)=>({
+  id:`collection-${i}`,title,name:title,status:i===0?'PUBLISHED':'DRAFT',storedStatus:i===0?'PUBLISHED':'DRAFT',
+  visibility:'PUBLIC',owner:{id:brandId,firstName:'Fixture'},coverImage:cover,isAvailableInStore:true,linkedProductCount:2,
+  catalogEligibleProductCount:i===0?2:0,updatedAt:'2026-01-01T16:00:00Z',
+}));
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded"){
+  let mode = initialMode;
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
+  await page.addInitScript(({profile,tokenValue})=>{
+    localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
+    localStorage.setItem('ARU_USER',JSON.stringify(profile));
+    localStorage.setItem('theme','light');
+    localStorage.setItem('wiez.theme','light');
+  },{profile:user,tokenValue:token});
+  await page.route('**/*',async route=>{
+    const req=route.request();const url=new URL(req.url());const path=url.pathname;
+    if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
+      const source=path.includes('banner')?banner:cover;
+      return route.fulfill({status:200,contentType:'image/svg+xml',body:decodeURIComponent(source.slice(source.indexOf(',')+1))});
+    }
+    if(url.protocol==='data:'||(url.origin===origin&&['document','script','stylesheet','font','image','media'].includes(req.resourceType())))return route.continue();
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
+    const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
+    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(!['GET','HEAD'].includes(req.method())&&!path.endsWith('/auth/refresh'))return route.abort();
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
+    if(path.endsWith('/brands/'+brandId+'/verification'))return ok({verificationStatus:'APPROVED'});
+    if(path.endsWith('/store-collections/user/'+brandId)){
+      if(mode==='failed')return route.fulfill({status:500,headers,contentType:'application/json',body:'{"message":"Fixture failure"}'});
+      return ok({items:mode==='empty'?[]:collections,hasNextPage:false});
+    }
+    if(path.includes('/custom-orders/queue/brands/')) return ok({brandId,counts:{PENDING:0,UP_NEXT:0,ACTIVE:0,IN_DELIVERY:0},capacity:{tierKey:'STANDARD',active:1,inDelivery:1,queueJumpAllowed:false},queueJumpEnabled:false,intakeBlocked:false,intakeAllowed:true,jumpAvailable:false,openOrderCount:0,serverNow:'2026-12-24T10:00:00Z'});
+    if(path.endsWith('/brands/'+brandId))return ok(brand);
+    if(path.endsWith('/dashboard/analytics'))return ok({currency:'NGN',salesChart:[{date:'2026-12-01',amount:12300}],topProducts:[],recentOrders:[]});
+    if(path.endsWith('/dashboard/overview'))return ok({currency:'NGN',totalRevenue:0,totalOrders:0,actionRequired:[]});
+    if(path.endsWith('/products')||path.includes('/orders')||path.includes('/custom-orders')||path.includes('/customer'))return ok({items:[],total:0,limit:20,summary:{},settings:{effectiveMinimumOrders:1}});
+
+    if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
+    if(path.includes('/saved'))return ok({});
+    if(path.includes('/notification'))return ok({items:[],unreadCount:2,total:0});
+    if(path.includes('/reviews'))return ok({items:[],reviews:[],total:0,averageRating:0});
+    if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
+    return ok({});
+  });
+  return () => { mode = 'loaded'; };
+}
+async function dismissConsent(page:Page){
+  const reject=page.getByRole('button',{name:'Reject optional'});
+  if(await reject.isVisible()) await reject.click();
+}
+async function noHorizontalOverflow(page:Page){
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
+}
+
+const assertHeading = async (page: Page, name: string) => {
+  const heading=page.getByRole('heading',{name,exact:true});
+  await expect(heading).toHaveCount(1);
+  expect(await heading.evaluate(node=>getComputedStyle(node).position)).toBe('absolute');
+};
+for (const width of [320,390,1440]) {
+  for (const embedded of width === 1440 ? [false] : [false,true]) {
+    const suffix=embedded?'&surface=mobile-app':'';
+    test(`Studio root chrome and Store actions at ${width}px ${embedded?'native WebView':'browser'}`,async({page},info)=>{
+      await page.setViewportSize({width,height:820});
+      await installOwnerMocks(page);
+      if(embedded) await page.addInitScript(()=>{ document.addEventListener('DOMContentLoaded',()=>{ document.documentElement.dataset.nativeOrdersInfo='true';document.documentElement.dataset.nativeStoreVerification='true'; }); });
+      await page.goto('/studio?tab=analytics'+suffix);
+      await dismissConsent(page);
+      await expect(page.getByRole('group',{name:'Analytics period'})).toBeVisible({timeout:25000});
+      await dismissConsent(page);
+      await assertHeading(page,'Analytics');
+      if(!embedded) await expect(page.locator('nav').getByText('Analytics',{exact:true}).first()).toBeVisible();
+      await page.getByRole('button',{name:'7 Days',exact:true}).click();
+      await expect(page.getByRole('button',{name:'7 Days',exact:true})).toHaveAttribute('aria-pressed','true');
+      await noHorizontalOverflow(page);
+      await page.goto('/studio?tab=orders'+suffix);
+      await expect(page.getByRole('navigation',{name:'Order types'})).toBeVisible({timeout:25000});
+      await assertHeading(page,'Orders');
+      if(embedded) {
+        await expect(page.getByRole('button',{name:'About orders',exact:true})).toBeHidden();
+        await page.evaluate(()=>window.dispatchEvent(new CustomEvent('wiez:studio-orders-info-open')));
+      } else {
+        const infoButton=page.getByRole('button',{name:'About orders',exact:true});
+        await expect(infoButton).toHaveCount(1); await infoButton.click();
+      }
+      const dialog=page.getByRole('dialog',{name:'About orders'});
+      await expect(dialog).toBeVisible(); await dialog.getByRole('button',{name:'Close',exact:true}).click();
+      await expect(dialog).not.toBeVisible();
+      await page.getByRole('link',{name:'Custom',exact:true}).click();
+      await expect(page.getByRole('link',{name:'Custom',exact:true})).toHaveAttribute('aria-current','page');
+      await page.getByRole('button',{name:'Search and sort custom orders'}).click();
+      await expect(page.getByRole('region',{name:'Queue search and sort'})).toBeVisible();
+      if(embedded) await page.evaluate(()=>window.dispatchEvent(new CustomEvent('wiez:studio-orders-info-open')));
+      else await page.getByRole('button',{name:'About orders',exact:true}).click();
+      await expect(page.getByRole('dialog',{name:'About orders'})).toBeVisible();
+      await page.getByRole('dialog',{name:'About orders'}).getByRole('button',{name:'Close',exact:true}).click();
+      await noHorizontalOverflow(page);
+      await page.goto('/studio?tab=store'+suffix);
+      const row=page.getByTestId('studio-store-first-row');
+      await expect(row).toBeVisible({timeout:25000});
+      const controls=[row.getByRole('heading',{name:'Collections',exact:true}),row.getByRole('button',{name:'Manage collections',exact:true}),row.getByRole('button',{name:'Open create menu'}),row.getByRole('button',{name:/Search, filter and sort/})];
+      const bounds=await Promise.all(controls.map(async el=>{const b=await el.boundingBox();if(!b)throw Error('Missing store control');return b;}));
+      expect(bounds[0].x+bounds[0].width).toBeLessThanOrEqual(bounds[1].x+2);
+      expect(bounds[1].x+bounds[1].width).toBeLessThanOrEqual(bounds[2].x+2);
+      expect(bounds[3].x-bounds[2].x-bounds[2].width).toBeLessThanOrEqual(8);
+      expect(Math.abs((bounds[0].y+bounds[0].height/2)-(bounds[2].y+bounds[2].height/2))).toBeLessThan(4);
+      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(52);
+      await expect(row.getByRole('button',{name:'Analytics',exact:true})).toHaveCount(0);
+      const analytics=page.locator('button[aria-label="Analytics"][aria-expanded]');
+      await expect(analytics).toBeVisible();
+      await analytics.click();await expect(analytics).toHaveAttribute('aria-expanded','true');
+      await page.getByRole('button',{name:'Close Analytics',exact:true}).click();await expect(analytics).toHaveAttribute('aria-expanded','false');
+      await controls[2].click();await expect(page.getByRole('group',{name:'Create catalog items'})).toBeVisible();
+      await expect(page.getByRole('button',{name:'Create Product',exact:true})).toBeVisible();
+      await expect(page.getByRole('button',{name:'Create Collection',exact:true})).toBeVisible();
+      await expect(page.getByText(/Create Look|Layout Mode/)).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await controls[3].click();await expect(page.getByRole('dialog',{name:'Filter products'})).toBeVisible();
+      await page.keyboard.press('Escape');
+      await noHorizontalOverflow(page);
+      await page.screenshot({path:info.outputPath('store-first-row.png'),animations:'disabled'});
+    });
+  }
+}

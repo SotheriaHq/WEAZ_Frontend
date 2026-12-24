@@ -9,35 +9,32 @@ type Entry = { url: string; expiresAt: number };
 
 export const mediaSessionCacheKey = (key: string) => `${getMediaSessionEpoch()}:${key}`;
 
-function read(): Record<string, Entry> {
-  try { const value = JSON.parse(sessionStorage.getItem(CACHE_KEY) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; }
-  catch { return {}; }
-}
+const entries = new Map<string, Entry>();
 
-function write(entries: Record<string, Entry>) {
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(entries)); }
-  catch { /* Storage is optional. */ }
+function purgeLegacyStorage() {
+  try { sessionStorage.removeItem(CACHE_KEY); } catch { /* Storage is optional. */ }
 }
+// Existing persisted capabilities cannot be bound to a document's in-memory
+// epoch after reload. Never read the old storage and remove it on startup.
+purgeLegacyStorage();
 
 export function getCachedMediaUrl(key: string): string | null {
-  const entries = read();
   const scoped = mediaSessionCacheKey(key);
-  const entry = entries[scoped];
+  const entry = entries.get(scoped);
   if (entry && entry.expiresAt > Date.now() && isUsableMediaUrl(entry.url)) return entry.url;
-  if (entry) { delete entries[scoped]; write(entries); }
+  if (entry) entries.delete(scoped);
   return null;
 }
 
 export function invalidateCachedMediaUrl(key: string) {
-  const entries = read();
-  delete entries[mediaSessionCacheKey(key)];
-  write(entries);
+  entries.delete(mediaSessionCacheKey(key));
 }
 
 export function clearCachedMediaUrls() {
-  advanceMediaSessionEpoch();
+  entries.clear();
   pending.clear();
-  try { sessionStorage.removeItem(CACHE_KEY); } catch { /* Storage is optional. */ }
+  purgeLegacyStorage();
+  advanceMediaSessionEpoch();
 }
 
 export async function resolveCachedMediaUrl(key: string, fetcher: () => Promise<string | null>, force = false): Promise<string | null> {
@@ -51,11 +48,9 @@ export async function resolveCachedMediaUrl(key: string, fetcher: () => Promise<
     try {
       const url = await fetcher();
       if (epoch !== getMediaSessionEpoch() || !url || !isUsableMediaUrl(url, Date.now(), 0)) return null;
-      const entries = read();
-      for (const entryKey of Object.keys(entries)) if (entries[entryKey]?.expiresAt <= Date.now()) delete entries[entryKey];
-      entries[scoped] = { url, expiresAt: mediaUrlCacheExpiresAt(url, MAX_AGE_MS) };
-      while (Object.keys(entries).length > MAX_ENTRIES) delete entries[Object.keys(entries)[0]];
-      write(entries);
+      for (const [entryKey, entry] of entries) if (entry.expiresAt <= Date.now()) entries.delete(entryKey);
+      entries.set(scoped, { url, expiresAt: mediaUrlCacheExpiresAt(url, MAX_AGE_MS) });
+      while (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value!);
       return url;
     } catch { return null; }
   })();

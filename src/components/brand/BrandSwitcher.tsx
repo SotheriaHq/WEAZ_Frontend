@@ -3,14 +3,19 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import {
   getActiveBrandMembership,
-  setStoredActiveBrandId,
 } from '@/lib/brandAccess';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { switchStudioWorkspace } from '@/auth/studioWorkspaceSwitch';
 
 const roleLabel = (role: string) => role.replace(/_/g, ' ').toLowerCase();
 
 export default function BrandSwitcher() {
   const user = useSelector((state: RootState) => state.user.profile);
   const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState(false);
+  const client = useQueryClient();
   const activeMemberships = useMemo(
     () =>
       (user?.brandMemberships ?? []).filter(
@@ -25,18 +30,13 @@ export default function BrandSwitcher() {
     return null;
   }
 
-  const handleSelect = (brandId: string) => {
-    if (brandId === selected.brandId) {
-      setOpen(false);
-      return;
-    }
-    setStoredActiveBrandId(brandId);
-    window.dispatchEvent(
-      new CustomEvent('wiez:active-brand-change', {
-        detail: { brandId },
-      }),
-    );
-    window.location.reload();
+  const handleSelect = async (brandId: string) => {
+    if (switching) return;
+    if (brandId === selected.brandId) { setOpen(false); return; }
+    setSwitching(true); setSwitchError(false);
+    const result = await switchStudioWorkspace(user, brandId, client);
+    if (result === 'unavailable') { setSwitchError(true); setSwitching(false); }
+    else setOpen(false);
   };
 
   return (
@@ -47,6 +47,7 @@ export default function BrandSwitcher() {
         className="inline-flex max-w-[240px] items-center gap-2 rounded-lg border border-[color:var(--border-primary)] bg-[color:var(--surface-secondary)] px-3 py-2 text-left text-sm text-[color:var(--text-primary)] shadow-sm transition hover:bg-[color:var(--surface-tertiary)]"
         aria-haspopup="menu"
         aria-expanded={open}
+        disabled={switching}
       >
         <span className="min-w-0 flex-1">
           <span className="block [overflow-wrap:anywhere] font-semibold">{selected.brandName || 'Brand workspace'}</span>
@@ -71,7 +72,8 @@ export default function BrandSwitcher() {
                 key={membership.brandId}
                 type="button"
                 role="menuitem"
-                onClick={() => handleSelect(membership.brandId)}
+                disabled={switching}
+                onClick={() => void handleSelect(membership.brandId)}
                 className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left text-sm transition hover:bg-[color:var(--surface-secondary)]"
               >
                 <span className="min-w-0">
@@ -92,6 +94,7 @@ export default function BrandSwitcher() {
           })}
         </div>
       ) : null}
+      {switchError ? <p role="alert" className="max-w-64 break-words p-2 text-xs text-theme-secondary">The server could not confirm this workspace. Your current store is unchanged.</p> : null}
     </div>
   );
 }

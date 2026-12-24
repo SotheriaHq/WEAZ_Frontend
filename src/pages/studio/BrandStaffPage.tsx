@@ -177,7 +177,7 @@ const BrandStaffPage: React.FC = () => {
       <section className="rounded-2xl border border-black/10 bg-white/85 p-5 dark:border-white/10 dark:bg-white/[0.04]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-slate-950 dark:text-white">Brand staff</h1>
+            <h1 className="sr-only">Brand staff</h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Invite team members and control who can work inside this brand.
             </p>

@@ -14,6 +14,7 @@ import { announceStudioReady } from '@/utils/studioReadySignal';
 import BrandSwitcher from '@/components/brand/BrandSwitcher';
 import { useShellViewportLocked } from '@/components/navigation/IslandBottomNav';
 import { StudioPlanNotice } from '@/components/studio/StudioPlanNotice';
+import { isStudioOrdersList, studioPageNavbarTitle, STUDIO_ORDERS_INFO_EVENT } from './studioPageChrome';
 
 type StudioScaffoldProps = {
   active: string;
@@ -42,7 +43,10 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
   const webCustomerSearchSpace = active === 'customers' && customerSearchExpanded ? 'pt-32 sm:pt-[8.75rem]' : 'pt-[4.25rem] sm:pt-20';
   const isCollectionsManagementRoute = location.pathname.replace(/\/$/, "") === "/studio/store" && new URLSearchParams(location.search).get("view") === "collections";
   const hasLocalCollectionNavbar = isCollectionEditorRoute || isCollectionsManagementRoute;
-  const storeNavbarInFlow = location.pathname === '/studio/store' && !isCollectionsManagementRoute;
+  const storeNavbarInFlow = (location.pathname === '/studio/store' || (location.pathname === '/studio' && active === 'store')) && !isCollectionsManagementRoute;
+  const navbarTitle = studioPageNavbarTitle(location.pathname, active);
+  const ordersInfo = isStudioOrdersList(location.pathname, location.search);
+
   const isProductFormRoute =
     location.pathname.startsWith('/studio/store/products/new') ||
     /^\/studio\/store\/products\/[^/]+\/edit/.test(location.pathname);
@@ -65,8 +69,12 @@ const StudioScaffold: React.FC<StudioScaffoldProps> = ({ active, onSelect, child
         minimal={false}
         profileMenuContext="studio"
         studioCustomerHeader={customerHeader}
-        secondaryPageTitle={active === 'finance' ? 'Finance' : active === 'reviews' ? 'Reviews' : undefined}
-        secondaryPageLogo={active === 'finance' || active === 'reviews'}
+        secondaryPageTitle={navbarTitle}
+        secondaryPageLogo={Boolean(navbarTitle)}
+        studioHeaderActions={ordersInfo ? <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(STUDIO_ORDERS_INFO_EVENT))}
+          className="grid size-11 shrink-0 place-items-center bg-transparent text-theme rounded-lg focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label="About orders"><span aria-hidden="true">ℹ️</span></button> : undefined}
+
       /> : null}
       {!isEmbeddedMobile ? <Sidebar overlayOnly /> : null}
       {/* Fixed studio sidebar (desktop) — stays put and never grows with the

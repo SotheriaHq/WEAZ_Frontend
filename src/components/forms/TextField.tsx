@@ -55,6 +55,7 @@ const TextField = forwardRef<HTMLInputElement, Props>(
             ref={ref}
             className={`flex-1 block w-full outline-none transition ${variantStyle} ${errorStyles} ${inputClassName}`}
             {...rest}
+            aria-invalid={rest['aria-invalid'] ?? (error ? true : undefined)}
           />
           {addon && <div className="ml-2">{addon}</div>}
         </div>

@@ -33,6 +33,15 @@ describe('ImageWithFallback', () => {
     sessionStorage.clear();
   });
 
+  it('never paints a previous identity while a new file resolves', async () => {
+    const first = 'https://cdn.example.com/old-avatar.jpg';
+    const mounted = render(<ImageWithFallback src={first} alt="Brand A" keepPreviousOnReload />);
+    expect(screen.getByTestId('rendered-media')).toHaveAttribute('data-src', first);
+    brandApiMock.getSignedFileUrl.mockReturnValue(new Promise(() => {}));
+    mounted.rerender(<ImageWithFallback fileId="second-brand-avatar" alt="Brand B" keepPreviousOnReload />);
+    expect(screen.queryAllByTestId('rendered-media').some(node => node.getAttribute('data-src') === first)).toBe(false);
+  });
+
   it('does not render a raw private S3 URL when a durable file id can resolve it', async () => {
     const rawS3Url =
       'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/wiez-sit-media/BANNER_IMAGE/user/banner.jpg';
