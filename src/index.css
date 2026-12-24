@@ -613,6 +613,13 @@ html {
     border-color: var(--border-strong);
   }
 
+  .studio-form-actions {
+    background-color: transparent;
+    background-image: linear-gradient(to bottom, transparent, var(--surface-primary) 0.5rem);
+    border: 0;
+    box-shadow: none;
+  }
+
   .surface-card {
     color: var(--text-primary);
     background-color: var(--surface-primary);

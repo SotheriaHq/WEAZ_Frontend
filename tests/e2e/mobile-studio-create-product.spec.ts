@@ -12,14 +12,15 @@ const garment='Embroidered festival outerwear with layered sleeves';
 const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
-async function installOwnerMocks(page:Page){
+async function installOwnerMocks(page:Page,theme:'light'|'dark'='light'){
+  const themedUser={...user,themePreference:theme};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue})=>{
+  await page.addInitScript(({profile,tokenValue,themeValue})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  },{profile:user,tokenValue:token});
+    localStorage.setItem('theme',themeValue);
+    localStorage.setItem('wiez.theme',themeValue);
+  },{profile:themedUser,tokenValue:token,themeValue:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -30,7 +31,8 @@ async function installOwnerMocks(page:Page){
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:themedUser,...themedUser});
+    if(path.endsWith('/users/me/preferences'))return ok({themePreference:theme});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/categories'))return ok([{id:categoryId,slug:'outerwear',name:'Outerwear',types,subCategories:types,subcategories:types}]);
     if(path.endsWith('/categories/filters'))return ok([]);
@@ -77,6 +79,15 @@ for(const width of [320,360,390]){
     await expect(page.getByRole('dialog',{name:/^Guide:/})).toHaveCount(0);
     const footer=page.locator('footer[aria-label="Product form actions"]');
     await expect(footer.getByRole('button',{name:/Continue to Review/})).toBeVisible();
+    const surface=await footer.evaluate(element=>{
+      const computed=getComputedStyle(element);
+      return {background:computed.backgroundColor,image:computed.backgroundImage,shadow:computed.boxShadow,border:computed.borderTopWidth,blur:computed.backdropFilter};
+    });
+    expect(surface.background).toBe('rgba(0, 0, 0, 0)');
+    expect(surface.image).toContain('rgb(248, 250, 252)');
+    expect(surface.shadow).toBe('none');
+    expect(surface.border).toBe('0px');
+    expect(surface.blur).toBe('none');
     const cancel=footer.getByRole('button',{name:'Cancel'});
     await cancel.click({trial:true});
     const box=(await cancel.boundingBox())!;
@@ -113,5 +124,49 @@ for(const width of [320,360,390]){
     await expect(group).toContainText('✓');
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath(`selected-${width}.png`),animations:'disabled'});
+  });
+}
+
+for(const {width,theme,embedded} of [{width:390,theme:'light' as const,embedded:false},{width:390,theme:'dark' as const,embedded:false},{width:1440,theme:'light' as const,embedded:false},{width:1440,theme:'dark' as const,embedded:false},{width:390,theme:'light' as const,embedded:true}]){
+  test(`product action footer blends with ${theme} page at ${width}px embedded=${embedded}`,async({page},info)=>{
+    await page.setViewportSize({width,height:820});
+    await page.emulateMedia({colorScheme:theme});
+    await installOwnerMocks(page,theme);
+    await page.goto(embedded ? path+'?surface=mobile-app&theme='+theme : path);
+    await dismissConsent(page);
+    const guide=page.getByRole('dialog',{name:/^Guide:/});
+    await expect(guide).toBeVisible({timeout:20000});
+    await guide.getByRole('button',{name:'Skip tour'}).click();
+    const footer=page.locator('footer[aria-label="Product form actions"]');
+    await expect(footer).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+    await footer.scrollIntoViewIfNeeded();
+    const css=await footer.evaluate(element=>{
+      const style=getComputedStyle(element);
+      const token=style.getPropertyValue('--surface-primary').trim();
+      const sample=document.createElement('span');sample.style.backgroundColor=token;element.append(sample);
+      const surface=getComputedStyle(sample).backgroundColor;sample.remove();
+      return {background:style.backgroundColor,image:style.backgroundImage,shadow:style.boxShadow,border:style.borderTopWidth,blur:style.backdropFilter,surface};
+    });
+    expect(css.background).toBe('rgba(0, 0, 0, 0)');
+    expect(css.surface).toBe(theme==='dark'?'rgb(0, 0, 0)':'rgb(248, 250, 252)');
+    expect(css.image).toContain(css.surface);
+    expect(css.shadow).toBe('none');
+    expect(css.border).toBe('0px');
+    expect(css.blur).toBe('none');
+    const cancel=footer.getByRole('button',{name:'Cancel'});
+    await cancel.click({trial:true});
+    await cancel.focus();
+    await expect(cancel).toBeFocused();
+    const controls=await footer.getByRole('button').all();
+    for(const control of controls){
+      const geometry=await control.evaluate(el=>({contentFits:el.scrollWidth<=el.clientWidth+1,box:el.getBoundingClientRect().toJSON(),textOverflow:getComputedStyle(el).textOverflow}));
+      expect(geometry.contentFits).toBeTruthy();
+      expect(geometry.box.x).toBeGreaterThanOrEqual(0);
+      expect(geometry.box.x+geometry.box.width).toBeLessThanOrEqual(width+1);
+      expect(geometry.textOverflow).not.toBe('ellipsis');
+    }
+    await noHorizontalOverflow(page);
+    await page.screenshot({path:info.outputPath(`blended-footer-${theme}-${width}.png`),animations:'disabled'});
   });
 }
