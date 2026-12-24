@@ -13,13 +13,14 @@ const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
 async function installOwnerMocks(page:Page,theme:'light'|'dark'='light'){
+  const themedUser={...user,themePreference:theme};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue,themeValue})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
     localStorage.setItem('theme',themeValue);
     localStorage.setItem('wiez.theme',themeValue);
-  },{profile:user,tokenValue:token,themeValue:theme});
+  },{profile:themedUser,tokenValue:token,themeValue:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -30,7 +31,8 @@ async function installOwnerMocks(page:Page,theme:'light'|'dark'='light'){
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:themedUser,...themedUser});
+    if(path.endsWith('/users/me/preferences'))return ok({themePreference:theme});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/categories'))return ok([{id:categoryId,slug:'outerwear',name:'Outerwear',types,subCategories:types,subcategories:types}]);
     if(path.endsWith('/categories/filters'))return ok([]);
@@ -130,13 +132,14 @@ for(const {width,theme,embedded} of [{width:390,theme:'light' as const,embedded:
     await page.setViewportSize({width,height:820});
     await page.emulateMedia({colorScheme:theme});
     await installOwnerMocks(page,theme);
-    await page.goto(embedded ? path+'?surface=mobile-app' : path);
+    await page.goto(embedded ? path+'?surface=mobile-app&theme='+theme : path);
     await dismissConsent(page);
     const guide=page.getByRole('dialog',{name:/^Guide:/});
     await expect(guide).toBeVisible({timeout:20000});
     await guide.getByRole('button',{name:'Skip tour'}).click();
     const footer=page.locator('footer[aria-label="Product form actions"]');
     await expect(footer).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
     await footer.scrollIntoViewIfNeeded();
     const css=await footer.evaluate(element=>{
       const style=getComputedStyle(element);
