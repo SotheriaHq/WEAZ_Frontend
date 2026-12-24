@@ -714,13 +714,13 @@ const AccountSecuritySettings: React.FC = () => {
                   type={passwordVisible.current ? 'text' : 'password'}
                   value={currentPassword}
                   onChange={(event) => setCurrentPassword(event.target.value)}
-                  className="w-full bg-transparent px-4 py-2.5 outline-none"
+                  className="min-w-0 flex-1 bg-transparent px-4 py-2.5 outline-none"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setPasswordVisible((state) => ({ ...state, current: !state.current }))}
-                  className="px-4 text-sm text-gray-500"
+                  className="shrink-0 whitespace-nowrap px-3 text-sm text-gray-500"
                 >
                   {passwordVisible.current ? 'Hide' : 'Show'}
                 </button>
@@ -735,13 +735,13 @@ const AccountSecuritySettings: React.FC = () => {
                     type={passwordVisible.next ? 'text' : 'password'}
                     value={nextPassword}
                     onChange={(event) => setNextPassword(event.target.value)}
-                    className="w-full bg-transparent px-4 py-2.5 outline-none"
+                    className="min-w-0 flex-1 bg-transparent px-4 py-2.5 outline-none"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setPasswordVisible((state) => ({ ...state, next: !state.next }))}
-                    className="px-4 text-sm text-gray-500"
+                    className="shrink-0 whitespace-nowrap px-3 text-sm text-gray-500"
                   >
                     {passwordVisible.next ? 'Hide' : 'Show'}
                   </button>
@@ -770,13 +770,13 @@ const AccountSecuritySettings: React.FC = () => {
                     type={passwordVisible.confirm ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
-                    className="w-full bg-transparent px-4 py-2.5 outline-none"
+                    className="min-w-0 flex-1 bg-transparent px-4 py-2.5 outline-none"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setPasswordVisible((state) => ({ ...state, confirm: !state.confirm }))}
-                    className="px-4 text-sm text-gray-500"
+                    className="shrink-0 whitespace-nowrap px-3 text-sm text-gray-500"
                   >
                     {passwordVisible.confirm ? 'Hide' : 'Show'}
                   </button>
