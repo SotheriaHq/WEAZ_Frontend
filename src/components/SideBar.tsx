@@ -6,6 +6,7 @@ import { closeSidebar, toggleSidebar, MOBILE_BREAKPOINT } from '../features/uiSl
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
 import BrandWordmark from '@/components/brand/BrandWordmark';
+import NotificationUnreadGlyph from '@/components/navigation/NotificationUnreadGlyph';
 import IslandBottomNav from '@/components/navigation/IslandBottomNav';
 import { useMessagingUnreadCount } from '@/hooks/useMessagingUnreadCount';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
@@ -31,6 +32,7 @@ interface SidebarLinkProps {
   isRail?: boolean;
   disabled?: boolean;
   badge?: number;
+  notificationCount?: number;
 }
 
 const formatBadge = (count: number) => (count > 99 ? '99+' : String(count));
@@ -48,10 +50,14 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
   isRail = false,
   disabled = false,
   badge = 0,
+  notificationCount,
 }) => {
   const isSelected = active && !disabled;
   const showBadge = badge > 0 && !disabled;
-  const glyph = iconDef ? <AruIconGlyph def={iconDef} size={20} active={isSelected} /> : emoji;
+  const notificationsLabel = notificationCount === undefined
+    ? undefined
+    : notificationCount > 0 ? `${label}, ${notificationCount} unread` : label;
+  const glyph = notificationCount !== undefined ? <NotificationUnreadGlyph count={notificationCount} /> : iconDef ? <AruIconGlyph def={iconDef} size={20} active={isSelected} /> : emoji;
 
   if (isRail) {
     return (
@@ -66,6 +72,7 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
             ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft'
             : 'hover:bg-white/[0.28] dark:hover:bg-white/[0.06]'
         }`}
+        aria-label={notificationsLabel}
         title={
           disabled
             ? `${label} (locked until store setup is complete)`
@@ -112,9 +119,10 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
           ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft font-semibold'
           : 'text-gray-700 dark:text-gray-300 hover:bg-white/[0.28] dark:hover:bg-white/5'
       }`}
+      aria-label={notificationsLabel}
       title={disabled ? `${label} (locked until store setup is complete)` : isRail ? label : undefined}
     >
-      <span className="inline-flex w-6 shrink-0 items-center justify-center text-center text-xl">{glyph}</span>
+      <span className={`inline-flex ${notificationCount === undefined ? 'w-6' : 'min-w-6'} shrink-0 items-center justify-center text-center text-xl`}>{glyph}</span>
       <span className="flex-1 truncate text-[17px] font-medium">{label}</span>
       {showBadge && (
         <span className="ml-auto min-w-[20px] rounded-full bg-fuchsia-600 px-1.5 text-center text-[11px] font-bold leading-5 text-white">
@@ -214,7 +222,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
       label: 'Notifications',
       path: '/notifications',
       active: location.pathname === '/notifications',
-      badge: notificationsUnread,
+      notificationCount: notificationsUnread,
     },
     { emoji: '🕒', label: 'History', path: '/history', active: location.pathname === '/history' },
     { emoji: '⏰', label: 'Watch Later', path: '/watch-later', active: location.pathname === '/watch-later' },
@@ -288,6 +296,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
                 key={link.path}
                 emoji={link.emoji}
                 label={link.label}
+                notificationCount={link.notificationCount}
                 active={link.active}
                 onClick={() => handleLinkClick(link.path)}
                 isRail={isRailMode}

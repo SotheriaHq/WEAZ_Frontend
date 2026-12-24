@@ -42,6 +42,7 @@ import { getActiveBrandMembership, hasActiveBrandMembership, resolveAccountDispl
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 const NotificationsDropdown = React.lazy(() => import('@/components/notifications/NotificationsDropdown'));
+import NotificationUnreadGlyph from '@/components/navigation/NotificationUnreadGlyph';
 import CountBadge from '@/components/navigation/CountBadge';
 import { StudioCustomerSearch, type StudioCustomerSearchProps } from '@/components/studio/StudioCustomerSearch';
 import StudioQuickMenuItems from '@/components/studio/StudioQuickMenuItems';
@@ -631,8 +632,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 }
                 aria-expanded={isMobileViewport ? undefined : showNotificationsDropdown}
               >
-                <span aria-hidden="true" className="text-xl">🔔</span>
-                <CountBadge count={unreadCount} />
+                <NotificationUnreadGlyph count={unreadCount} />
               </button>
               {isMobileViewport ? null : (
                 <DeferredOverlay open={showNotificationsDropdown}>

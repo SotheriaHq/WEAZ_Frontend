@@ -63,6 +63,9 @@ jobs:
       - name: Launch notification settings
         run: npx vitest run src/__tests__/LaunchNotificationSettings.test.tsx
 
+      - name: Notification unread badge adjacency
+        run: npx vitest run src/components/navigation/NotificationUnreadGlyph.test.tsx
+
       - name: Lint
         run: npm run lint
 
