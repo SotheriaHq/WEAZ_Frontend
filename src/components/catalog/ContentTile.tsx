@@ -22,14 +22,7 @@ export interface ContentTileProps {
 
 export const SYSTEM_TILE_ASPECT = 'aspect-[1/1.58] sm:aspect-[4/5]';
 
-const COPY_PANEL_CLASS =
-  'absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/50 via-black/25 to-transparent ' +
-  'px-3.5 pb-2.5 pt-7 backdrop-blur-md backdrop-saturate-150 ' +
-  '[mask-image:linear-gradient(to_bottom,transparent_0%,black_24px,black_100%)] ' +
-  '[-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_24px,black_100%)]';
-
-const TITLE_SHADOW = '[text-shadow:0_1px_3px_rgba(0,0,0,0.85)]';
-const SUB_SHADOW = '[text-shadow:0_1px_2px_rgba(0,0,0,0.8)]';
+const COPY_PANEL_CLASS = 'min-w-0 px-2.5 py-2 text-theme';
 
 const ContentTile: React.FC<ContentTileProps> = ({
   title,
@@ -58,10 +51,10 @@ const ContentTile: React.FC<ContentTileProps> = ({
           src={mediaUrl ?? ''}
           fileId={mediaFileId ?? null}
           alt={mediaAlt || title}
-          fit="cover"
+          fit="contain"
           rounded="none"
-          containerClassName="absolute inset-0 h-full w-full bg-neutral-950"
-          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          containerClassName="absolute inset-0 h-full w-full bg-[color:var(--surface-base)]"
+          className="h-full w-full "
           maxHeightClassName="max-h-full"
           fallbackName={title}
           loading={priority ? 'eager' : 'lazy'}
@@ -75,18 +68,6 @@ const ContentTile: React.FC<ContentTileProps> = ({
 
       {overlay}
 
-      <div className={COPY_PANEL_CLASS}>
-        <p className={`line-clamp-1 text-sm font-semibold leading-snug text-white ${TITLE_SHADOW}`}>
-          {title}
-        </p>
-        {subtitle ? (
-          <p className={`mt-0.5 line-clamp-1 text-[11px] text-white/80 ${SUB_SHADOW}`}>{subtitle}</p>
-        ) : null}
-        {priceLabel ? (
-          <p className={`mt-1 w-fit max-w-full text-sm font-bold aru-price-on-media ${TITLE_SHADOW}`}>{priceLabel}</p>
-        ) : null}
-        {footer}
-      </div>
     </>
   );
 
@@ -110,6 +91,12 @@ const ContentTile: React.FC<ContentTileProps> = ({
         </div>
       )}
 
+      <div className={COPY_PANEL_CLASS}>
+        <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{title}</p>
+        {subtitle && <p className="mt-0.5 text-[11px] text-theme-secondary [overflow-wrap:anywhere]">{subtitle}</p>}
+        {priceLabel && <p className="mt-1 text-sm font-bold aru-price-current [overflow-wrap:anywhere]">{priceLabel}</p>}
+        {footer}
+      </div>
       {badge ? <div className="pointer-events-none absolute left-2 top-2 z-20">{badge}</div> : null}
       {actions ? <div className="absolute right-2 top-2 z-20">{actions}</div> : null}
     </div>
