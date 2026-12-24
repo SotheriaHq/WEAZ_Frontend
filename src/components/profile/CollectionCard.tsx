@@ -337,7 +337,9 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
 
   const canOpenCard = !isPublishing && !publishFailed && !isDeleted && hasPersistedCollectionId && Boolean(onClick);
   const publicTextBelow = !onEdit && !isDraft && !isDeleted && !clientStatus;
-  const layoutTextBelow = textBelow || publicTextBelow;
+  const ownerTextBelow = textBelow || Boolean(onEdit || onRestore || onPermanentDelete);
+  const richTextBelow = publicTextBelow || (ownerTextBelow && !isDraft && !isDeleted && !clientStatus && backendStatus === "PUBLISHED");
+  const layoutTextBelow = ownerTextBelow || richTextBelow;
   const canSharePublicCard = String(collection.visibility ?? "").toUpperCase() === "PUBLIC" && backendStatus === "PUBLISHED";
   const openPublicCard = (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -364,7 +366,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
       data-card-branch={cardBranch}
       data-card-layout={layoutTextBelow ? 'image-text' : 'overlay'}
       data-public-content-card={publicTextBelow ? 'true' : undefined}
-      className={`relative group w-full overflow-hidden shadow-md transition-transform duration-200 rounded-xl ${textBelow ? 'border border-theme bg-[color:var(--surface-base)]' : publicTextBelow ? 'bg-[color:var(--surface-base)]' : ''} ${
+      className={`relative group w-full overflow-hidden shadow-md transition-transform duration-200 rounded-xl ${ownerTextBelow ? 'border border-theme bg-[color:var(--surface-base)]' : publicTextBelow ? 'bg-[color:var(--surface-base)]' : ''} ${
         canOpenCard ? 'cursor-pointer md:hover:scale-[1.02]' : 'cursor-default'
       }`}
       onClick={canOpenCard ? () => onClick?.(collection.id) : undefined}
@@ -376,73 +378,6 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           fixed by the grid, so height is the only dimension that can give the
           artwork more room. */}
       <div data-card-media className={`relative w-full overflow-hidden bg-[color:var(--surface-base)] ${layoutTextBelow ? "aspect-[4/5]" : "aspect-[4/5.5]"}`}>
-        {(isPublishing || publishFailed) && (
-          <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-center text-white backdrop-blur-sm">
-            {isPublishing ? (
-              <div className="w-36 space-y-2">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-white/20">
-                  <div
-                    className="h-full rounded-full bg-[color:var(--brand-primary,#a855f7)] transition-[width] duration-300 ease-out"
-                    style={{
-                      width:
-                        publishProgress !== null
-                          ? `${Math.max(4, Math.min(100, publishProgress))}%`
-                          : '28%',
-                    }}
-                  />
-                </div>
-                <div className="text-center text-sm font-semibold tracking-wide text-white">
-                  {compactStatusLabel}
-                </div>
-              </div>
-            ) : (() => {
-              const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-              return (
-                <>
-                  <AlertTriangle className="w-6 h-6 text-amber-300" />
-                  {isOffline ? (
-                    <div className="text-xs font-medium text-white/70">Upload status unavailable.</div>
-                  ) : (
-                    <div className="text-sm font-semibold">{collection.clientStatusMessage || compactStatusLabel}</div>
-                  )}
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {!isOffline && hasPersistedCollectionId && onEdit ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEdit(collection.id);
-                        }}
-                        className="px-3 py-1 rounded-lg bg-white/20 border border-white/30 text-xs font-semibold hover:bg-white/25"
-                      >
-                        Open editor
-                      </button>
-                    ) : null}
-                    {!isOffline && onRetryPublish ? (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onRetryPublish(collection.id); }}
-                        className="px-3 py-1 rounded-lg bg-white/15 border border-white/25 text-xs font-semibold hover:bg-white/20"
-                      >
-                        Retry status
-                      </button>
-                    ) : null}
-                    {onDismiss ? (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onDismiss(collection.id); }}
-                        className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-semibold hover:bg-white/15"
-                        aria-label="Remove this failed upload card"
-                      >
-                        Remove
-                      </button>
-                    ) : null}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        )}
         {resolvedDisplaySrc ? (
           <div className="relative h-full w-full">
             {!imgLoaded && (clientPreviewUrl ? (
@@ -496,7 +431,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
                 />
               );
             })()}
-            {!publicTextBelow && previewSources.length > 1 && previewSources[hoverFrame]?.productName && (
+            {!layoutTextBelow && previewSources.length > 1 && previewSources[hoverFrame]?.productName && (
               <div className="absolute bottom-2 left-3 z-20 max-w-[calc(100%-4rem)]">
                 <span className="inline-block rounded-full border border-white/20 bg-black/45 px-3 py-1 text-xs font-medium text-white backdrop-blur-md truncate shadow-sm transition-opacity duration-300">
                   {previewSources[hoverFrame].productName}
@@ -549,9 +484,9 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         ) : null}
 
         {/* Mobile status badges (top left) */}
-        <div className={`${textBelow ? "" : "md:hidden"} absolute top-2 left-2 z-20 flex flex-col gap-1`}>
+        <div className={`${ownerTextBelow ? "" : "md:hidden"} absolute top-2 left-2 z-20 flex flex-col gap-1`}>
           {reviewStatusLabel && (
-            textBelow && needsReviewDecision ? (
+            ownerTextBelow && needsReviewDecision ? (
               <button type="button" onClick={(event) => {event.stopPropagation(); setReviewDecisionOpen(true);}} aria-label={`View ${reviewStatusLabel} feedback`} className={`px-2 py-0.5 rounded-full text-[11px] font-bold border shadow-sm ${reviewStatusClassName}`}>{reviewStatusLabel}</button>
             ) : (
               <div className={`px-2 py-0.5 rounded-full text-[12px] font-bold border backdrop-blur-sm shadow-sm ${reviewStatusClassName}`}>
@@ -570,7 +505,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         {showActions && hasPersistedCollectionId && (onEdit || onDelete || onRestore || onPermanentDelete) && (
           <div className="absolute top-3 right-3 z-50" onClick={(e) => e.stopPropagation()}>
             <Dropdown>
-              <DropdownTrigger className="btn-tight-xs">
+              <DropdownTrigger className="btn-tight-xs" aria-label={`Manage ${displayTitle}`}>
                 <MoreVertical className="w-4 h-4" />
               </DropdownTrigger>
               <DropdownMenu className="w-[min(13rem,calc(100vw-1rem))]">
@@ -603,7 +538,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         )}
 
         {/* Vertical Action Bar (like in Reels) - Right side */}
-        {!publicTextBelow && !isDraft && !isDeleted && hasPersistedCollectionId && (
+        {!layoutTextBelow && !isDraft && !isDeleted && hasPersistedCollectionId && (
         <div className="hidden md:flex absolute bottom-28 right-2 z-10 flex-col items-center gap-3">
           {/* Legacy thread targets are still collection-backed for design rows. */}
           <ThreadButton
@@ -809,9 +744,77 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           </div>
         </div>}
       </div>
-      {textBelow && !publicTextBelow && (
+        {(isPublishing || publishFailed) && (
+          <div data-card-upload-status className="flex flex-col items-start gap-2 px-2.5 py-2 text-theme">
+            {isPublishing ? (
+              <div className="w-36 space-y-2">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-gray-500/20">
+                  <div
+                    className="h-full rounded-full bg-[color:var(--brand-primary,#a855f7)] transition-[width] duration-300 ease-out"
+                    style={{
+                      width:
+                        publishProgress !== null
+                          ? `${Math.max(4, Math.min(100, publishProgress))}%`
+                          : '28%',
+                    }}
+                  />
+                </div>
+                <div className="text-center text-sm font-semibold tracking-wide text-theme">
+                  {compactStatusLabel}
+                </div>
+              </div>
+            ) : (() => {
+              const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+              return (
+                <>
+                  <AlertTriangle className="w-6 h-6 text-amber-300" />
+                  {isOffline ? (
+                    <div className="text-xs font-medium text-theme-secondary">Upload status unavailable.</div>
+                  ) : (
+                    <div className="text-sm font-semibold">{collection.clientStatusMessage || compactStatusLabel}</div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {!isOffline && hasPersistedCollectionId && onEdit ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEdit(collection.id);
+                        }}
+                        className="px-3 py-1 rounded-lg bg-gray-500/20 border border-theme text-xs font-semibold hover:bg-gray-500/20"
+                      >
+                        Open editor
+                      </button>
+                    ) : null}
+                    {!isOffline && onRetryPublish ? (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onRetryPublish(collection.id); }}
+                        className="px-3 py-1 rounded-lg bg-gray-500/10 border border-theme text-xs font-semibold hover:bg-gray-500/20"
+                      >
+                        Retry status
+                      </button>
+                    ) : null}
+                    {onDismiss ? (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onDismiss(collection.id); }}
+                        className="px-3 py-1 rounded-lg bg-gray-500/10 border border-theme text-xs font-semibold hover:bg-gray-500/10"
+                        aria-label="Remove this failed upload card"
+                      >
+                        Remove
+                      </button>
+                    ) : null}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+      {ownerTextBelow && !richTextBelow && (
         <div data-owner-card-metadata className="min-w-0 space-y-1 p-2.5 text-theme">
           <h3 className="text-sm font-bold leading-tight [overflow-wrap:anywhere]">{displayTitle}</h3>
+          {isDeleted ? <p className="text-xs text-theme-secondary">Deleted</p> : isDraft ? <p className="text-xs text-theme-secondary">Draft</p> : reviewStatusLabel || ['IN_REVIEW','CHANGES_REQUESTED','REJECTED','FAILED'].includes(backendStatus) ? <p className="text-xs text-theme-secondary">{reviewStatusLabel || getContentStatusLabel(backendStatus)}</p> : null}
           <div className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
             {(baseBand || saleBand) && (
               <div className="min-w-0">
@@ -821,11 +824,15 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             )}
             <span className="shrink-0 text-[10px] text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
           </div>
+          {isDeleted && onRestore ? <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={(e) => { e.stopPropagation(); onRestore(collection.id); }}>Restore</button> : null}
+          {isDraft && canOpenCard ? <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={openPublicCard}>{copy.continueLabel}</button> : null}
+          {needsReviewDecision && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={(e) => {e.stopPropagation(); setReviewDecisionOpen(true);}}>Review Note</button>}
+          {!needsReviewDecision && (backendStatus === 'FAILED') && onEdit && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={(e) => {e.stopPropagation(); onEdit(collection.id);}}>Edit</button>}
         </div>
       )}
 
-      {publicTextBelow && (
-        <div data-public-card-metadata className="min-w-0 space-y-1.5 px-2.5 py-2 text-theme">
+      {richTextBelow && (
+        <div data-public-card-metadata={publicTextBelow ? true : undefined} data-owner-card-metadata={ownerTextBelow ? true : undefined} className="min-w-0 space-y-1.5 px-2.5 py-2 text-theme">
           {(brandName || username) && (
             <div className="flex min-w-0 items-start gap-2">
               <ImageWithFallback src={brandLogo} fileId={collection.brandLogoFileId} alt="" fit="cover" containerClassName="size-7 shrink-0 rounded-sm" rounded="sm" fallbackName={brandName || username || 'B'} />

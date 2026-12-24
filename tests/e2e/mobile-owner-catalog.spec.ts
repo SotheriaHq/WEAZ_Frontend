@@ -10,10 +10,13 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false){
+  const pendingDesign={...design,id:'pending-design-01',title:'Owner Pending Design',status:'IN_REVIEW',publicationStatus:'IN_REVIEW'};
+  const failedDesign={...design,id:'failed-design-01',title:'Owner Failed Design',status:'FAILED',publicationStatus:'FAILED'};
+  const draftDesign={...design,id:'draft-design-01',title:'Owner Draft Design',status:'DRAFT',publicationStatus:'DRAFT',visibility:'PRIVATE'};
   const viewer=visitor ? {id:'22222222-2222-4222-8222-222222222222',type:'REGULAR',role:'USER',firstName:'Fixture',lastName:'Shopper',username:'fixtureshopper',isEmailVerified:true,gender:'MAN',email:'synthetic@example.invalid'} : user;
   const visitorDesign={...design,title:'A deliberately exceptionally long full garment title with details visible in narrow cards',brandName:'Fixture Atelier',username:'fixtureatelier',minPrice:1234567.89,maxPrice:9876543.21,threadsCount:4,commentsCount:8};
-  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewer.id})).toString('base64url')+'.sig';
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewer.id,sid:"33333333-3333-4333-8333-333333333333",authVersion:1,role:"USER"})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
@@ -37,9 +40,9 @@ async function installOwnerMocks(page:Page, visitor=false){
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.includes('/private-access/my-states'))return ok([]);
     if(path.includes('/designs/user/')||path.includes('/collections/user/')){
-      return ok({items:path.includes('/designs/user/')&&!url.searchParams.has('onlyDeleted')?[visitor?visitorDesign:design]:[],hasNextPage:false});
+      return ok({items:path.includes('/designs/user/')&&!url.searchParams.has('onlyDeleted')?(visitor?[visitorDesign]:ownerStates?[design,pendingDesign,failedDesign]:[design]):[],hasNextPage:false});
     }
-    if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
+    if(path.includes('/draft'))return ok({items:ownerStates?[draftDesign]:[],hasNextPage:false});
     if(path.includes('/saved'))return ok({});
     if(path.includes('/notification'))return ok({items:[],unreadCount:2,total:0});
     if(path.includes('/reviews'))return ok({items:[],reviews:[],total:0,averageRating:0});
@@ -141,3 +144,45 @@ for(const width of [320,390,1440]){
     await expect(page).toHaveURL(/\/runway\?.*design/i);
   });
 }
+
+for (const width of [390,1440]) {
+  test(`actual owner My Content keeps full image and management below/around it ${width}`,async({page},info)=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,false,true);
+    await page.goto('/profile?tab=Content');
+    await dismissConsent(page);
+    const card=page.locator('[data-card-layout="image-text"]').filter({has:page.getByRole('heading',{name:'Owner Design',exact:true})});
+    const media=card.locator('[data-card-media]');
+    const body=card.locator('[data-owner-card-metadata]');
+    await expect(body.getByRole('heading',{name:'Owner Design'})).toBeVisible({timeout:20000});
+    expect((await body.boundingBox())!.y).toBeGreaterThanOrEqual((await media.boundingBox())!.y+(await media.boundingBox())!.height-1);
+    expect(await media.locator('img').first().evaluate(e=>getComputedStyle(e).objectFit)).toBe('contain');
+    await expect(body.getByRole('button',{name:/View design/i})).toBeVisible();
+    await expect(body.getByRole('button',{name:/Open comments/i})).toBeVisible();
+    await card.getByRole('button',{name:'Manage Owner Design'}).click();
+    await expect(page.getByRole('menuitem',{name:/Edit/i})).toBeVisible();
+    await expect(page.getByRole('menuitem',{name:/Delete/i})).toBeVisible();
+    await card.getByRole('button',{name:'Manage Owner Design'}).click();
+    await noHorizontalOverflow(page);
+    await page.screenshot({path:info.outputPath(`owner-full-photo-${width}.png`),fullPage:true,animations:'disabled'});
+  });
+}
+test('actual owner status tabs keep pending, draft and failed cards readable below media',async({page})=>{
+  await page.setViewportSize({width:1440,height:850});
+  await installOwnerMocks(page,false,true);
+  for (const [visibility,title,status,action] of [
+    ['In Review','Owner Pending Design',/Review/i,null],
+    ['Drafts','Owner Draft Design',/Draft/i,/Continue/i],
+    ['Needs Attention','Owner Failed Design',/Attention|Failed/i,/Edit/i]
+  ] as const) {
+    await page.goto('/profile?tab=Content&visibility='+encodeURIComponent(visibility));
+    await dismissConsent(page);
+    const card=page.locator('[data-card-layout="image-text"]').filter({has:page.getByRole('heading',{name:title,exact:true})});
+    const media=card.locator('[data-card-media]');
+    const body=card.locator('[data-owner-card-metadata]');
+    await expect(body.getByRole('heading',{name:title})).toBeVisible({timeout:20000});
+    expect((await body.boundingBox())!.y).toBeGreaterThanOrEqual((await media.boundingBox())!.y+(await media.boundingBox())!.height-1);
+    await expect(body.getByText(status).first()).toBeVisible();
+    if(action)await expect(body.getByRole('button',{name:action})).toBeVisible();
+  }
+});

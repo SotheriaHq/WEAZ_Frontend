@@ -2612,7 +2612,7 @@ const ProfilePage: React.FC = () => {
                         <CollectionsGrid
                           collections={decoratedCollections}
                           compactCards={!isMobile}
-                          ownerMobileTextBelow={isMobile && isOwner}
+                          ownerMobileTextBelow={isOwner}
                           isDraft={isDraftVisibility}
                           isDeleted={isDeletedVisibility}
                           onEdit={isOwner ? handleEditCollection : undefined}
