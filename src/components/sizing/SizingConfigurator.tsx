@@ -58,8 +58,6 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
   const [addedPoints, setAddedPoints] = useState<MeasurementPoint[]>([]);
   const selectedKeys = customMeasurementKeys;
 
-  const INITIAL_DISPLAY_COUNT = 12;
-
   const syncSelectedKeys = (nextKeys: string[]) => {
     onCustomMeasurementKeysChange(nextKeys);
   };
@@ -194,7 +192,6 @@ export const SizingConfigurator: React.FC<SizingConfiguratorProps> = ({
             selectedKeys={selectedKeys}
             onToggle={toggleMeasurementKey}
             disabled={disabled}
-            initialLimit={INITIAL_DISPLAY_COUNT}
             emptyLabel={isLoading ? 'Loading measurement points…' : 'No measurement points are available.'}
           />
 
