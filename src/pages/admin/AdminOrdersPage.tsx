@@ -210,8 +210,8 @@ const AdminOrdersPage: React.FC = () => {
   const [customSort, setCustomSort] = useState<CustomSort>('ATTENTION');
   const [attentionOnly, setAttentionOnly] = useState(searchParams.get('attention') === '1');
   const [customPage, setCustomPage] = useState(1);
-  const [customTotal, setCustomTotal] = useState(0);
-  const [customAttentionTotal, setCustomAttentionTotal] = useState(0);
+  const [customTotal, setCustomTotal] = useState<number | null>(null);
+  const [customAttentionTotal, setCustomAttentionTotal] = useState<number | null>(null);
   const [customNextCursor, setCustomNextCursor] = useState<string | null>(null);
   const [customCursor, setCustomCursor] = useState<string | undefined>(undefined);
   const [customCursorStack, setCustomCursorStack] = useState<Array<string | undefined>>([]);
@@ -219,7 +219,8 @@ const AdminOrdersPage: React.FC = () => {
   const [standardOrders, setStandardOrders] = useState<AdminStandardOrderListItem[]>([]);
   const [standardSummary, setStandardSummary] = useState<AdminStandardOrderListResponse['summary'] | null>(null);
   const [customOrders, setCustomOrders] = useState<CustomOrderListItem[]>([]);
-  const [customLoaded, setCustomLoaded] = useState(false);
+  const [customResultKey, setCustomResultKey] = useState<string | null>(null);
+  const [customErrorKey, setCustomErrorKey] = useState<string | null>(null);
 
   const [loadingStandard, setLoadingStandard] = useState(false);
   const [loadingCustom, setLoadingCustom] = useState(false);
@@ -246,6 +247,12 @@ const AdminOrdersPage: React.FC = () => {
         : customSort === 'AMOUNT_DESC'
           ? 'amount'
           : 'attention';
+
+  const customQueryKey = JSON.stringify([customPage, customCursor ?? null, customStatusFilter, deferredSearchQuery.trim(), attentionOnly, sortParam]);
+  const customSearchPending = searchQuery.trim() !== deferredSearchQuery.trim();
+  const customError = !customSearchPending && customErrorKey === customQueryKey;
+  const customResultCurrent = !customSearchPending && customResultKey === customQueryKey && !customError;
+  const customBusy = customSearchPending || loadingCustom || (!customResultCurrent && !customError);
 
   const loadStandardOrders = useCallback(async () => {
     const seq = standardRequestSeqRef.current + 1;
@@ -277,6 +284,7 @@ const AdminOrdersPage: React.FC = () => {
     const seq = customRequestSeqRef.current + 1;
     customRequestSeqRef.current = seq;
     setLoadingCustom(true);
+    setCustomErrorKey(null);
     try {
       const payload = await customOrdersAdminApi.list({
         ...(customCursor
@@ -291,20 +299,23 @@ const AdminOrdersPage: React.FC = () => {
         sort: sortParam,
       });
       if (customRequestSeqRef.current !== seq) return;
-      setCustomOrders(Array.isArray(payload?.items) ? payload.items : []);
-      setCustomTotal(Number(payload?.total ?? 0));
-      setCustomAttentionTotal(Number(payload?.attentionTotal ?? 0));
-      setCustomNextCursor(payload?.nextCursor ?? null);
-      setCustomLoaded(true);
+      if (!Array.isArray(payload?.items)) throw new Error('Custom-order queue response unavailable');
+      const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+      setCustomOrders(payload.items);
+      setCustomTotal(count(payload.total));
+      setCustomAttentionTotal(count(payload.attentionTotal));
+      setCustomNextCursor(typeof payload.nextCursor === 'string' && payload.nextCursor ? payload.nextCursor : null);
+      setCustomResultKey(customQueryKey);
     } catch (error: any) {
       if (customRequestSeqRef.current !== seq) return;
+      setCustomErrorKey(customQueryKey);
       toast.error(error?.response?.data?.message || 'Unable to load custom-order queue');
     } finally {
       if (customRequestSeqRef.current === seq) {
         setLoadingCustom(false);
       }
     }
-  }, [customPage, customCursor, customStatusFilter, deferredSearchQuery, attentionOnly, sortParam]);
+  }, [customPage, customCursor, customStatusFilter, deferredSearchQuery, attentionOnly, sortParam, customQueryKey]);
 
   useEffect(() => {
     setCustomPage(1);
@@ -442,24 +453,39 @@ const AdminOrdersPage: React.FC = () => {
   }, [customOrders, customSort]);
 
   const customMetrics = useMemo(() => {
-    const paid = customOrders.filter(
-      (entry) => String(entry.paymentStatus).toUpperCase() === 'PAID',
-    );
-    const revenue = paid.reduce(
-      (sum, entry) => sum + Number(entry.buyerPriceSummary?.grandTotal ?? 0),
-      0,
-    );
+    if (!customResultCurrent || customBusy) {
+      const value = customError ? 'Unavailable' : 'Loading…';
+      return [
+        { label: 'MATCHING ORDERS', value },
+        { label: 'NEEDS REVIEW', value },
+        { label: 'PAID ORDERS ON PAGE', value },
+        { label: 'PAID VALUE ON PAGE', value },
+      ];
+    }
+    const paid = customOrders.filter(entry => entry.paymentStatus === 'PAID');
+    const entries = paid.map(entry => ({
+      amount: entry.buyerPriceSummary?.grandTotal,
+      currency: entry.buyerPriceSummary?.currency ?? entry.currency,
+    }));
+    const currency = entries[0]?.currency;
+    const exactAmount = entries.length > 0 && typeof currency === 'string' && /^[A-Z]{3}$/.test(currency) &&
+      entries.every(entry => entry.currency === currency && entry.amount !== null && entry.amount !== undefined && String(entry.amount).trim() !== '' && Number.isFinite(Number(entry.amount)) && Number(entry.amount) >= 0);
+    let value = 'Unavailable';
+    if (paid.length === 0) value = 'No paid orders';
+    else if (exactAmount) {
+      try { value = formatCurrency(entries.reduce((sum, entry) => sum + Number(entry.amount), 0), currency); } catch { /* Invalid currency remains unavailable. */ }
+    }
     return [
-      { label: 'TOTAL ORDERS', value: String(customTotal || customOrders.length) },
-      { label: 'PENDING', value: String(customAttentionTotal) },
-      { label: 'IN-FLIGHT', value: String(paid.length) },
-      { label: 'REVENUE', value: formatCurrency(revenue, 'NGN') },
+      { label: 'MATCHING ORDERS', value: customTotal?.toLocaleString() ?? 'Unavailable' },
+      { label: 'NEEDS REVIEW', value: customAttentionTotal?.toLocaleString() ?? 'Unavailable' },
+      { label: 'PAID ORDERS ON PAGE', value: paid.length.toLocaleString() },
+      { label: 'PAID VALUE ON PAGE', value },
     ];
-  }, [customOrders, customTotal, customAttentionTotal]);
+  }, [customOrders, customTotal, customAttentionTotal, customResultCurrent, customBusy, customError]);
 
-  const customTotalPages = Math.max(1, Math.ceil((customTotal || 0) / CUSTOM_PAGE_SIZE));
-  const canGoPrevCustom = Boolean(customCursor) || customPage > 1;
-  const canGoNextCustom = Boolean(customNextCursor) || customPage < customTotalPages;
+  const customTotalPages = customTotal === null ? null : Math.max(1, Math.ceil(customTotal / CUSTOM_PAGE_SIZE));
+  const canGoPrevCustom = customResultCurrent && !customBusy && (Boolean(customCursor) || customPage > 1);
+  const canGoNextCustom = customResultCurrent && !customBusy && (Boolean(customNextCursor) || (customTotalPages !== null && customPage < customTotalPages));
 
   const goCustomPrev = () => {
     if (customCursorStack.length > 0) {
@@ -481,7 +507,7 @@ const AdminOrdersPage: React.FC = () => {
       setCustomPage((p) => p + 1);
       return;
     }
-    setCustomPage((prev) => Math.min(customTotalPages, prev + 1));
+    if (customTotalPages !== null) setCustomPage((prev) => Math.min(customTotalPages, prev + 1));
   };
 
   const customAmount = (entry: CustomOrderListItem) =>
@@ -1144,7 +1170,7 @@ const AdminOrdersPage: React.FC = () => {
                           : 'border-slate-200/60 text-slate-700 hover:border-slate-300 dark:border-white/10 dark:text-slate-200'
                       }`}
                     >
-                      🚩 Needs review{customAttentionTotal > 0 ? ` (${customAttentionTotal})` : ''}
+                      🚩 Needs review{customResultCurrent && !customBusy && customAttentionTotal !== null ? ` (${customAttentionTotal})` : ''}
                     </button>
                   </>
                 )}
@@ -1186,9 +1212,11 @@ const AdminOrdersPage: React.FC = () => {
                 ) : (
                   renderStandardCards()
                 )
-              ) : loadingCustom && !customLoaded ? (
-                <div className="p-8 text-center font-hanken-grotesk text-sm text-slate-500 dark:text-slate-400">
-                  Loading custom-order queue...
+              ) : customError && !customBusy ? (
+                <div role="alert" className="p-8 text-center text-sm text-theme-secondary">Could not load custom orders for the selected filters. <button type="button" className="text-primary font-semibold underline" onClick={() => void loadCustomOrders()}>Retry custom orders</button></div>
+              ) : customBusy ? (
+                <div role="status" className="p-8 text-center font-hanken-grotesk text-sm text-slate-500 dark:text-slate-400">
+                  {customResultKey ? 'Loading selected custom-order filters…' : 'Loading custom-order queue…'}
                 </div>
               ) : visibleCustomOrders.length === 0 ? (
                 <div className="p-8 text-center font-hanken-grotesk text-sm text-slate-500 dark:text-slate-400">
@@ -1196,7 +1224,7 @@ const AdminOrdersPage: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  <div className={loadingCustom ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
+                  <div>
                     {viewMode === 'TABLE'
                       ? renderCustomTable()
                       : viewMode === 'LIST'
@@ -1206,16 +1234,15 @@ const AdminOrdersPage: React.FC = () => {
 
                   <div className="p-4 border-t border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-white/[0.01]">
                     <div className="font-geist text-xs text-slate-500 dark:text-slate-400">
-                      Page {customPage} of {customTotalPages} • {customTotal}{' '}
-                      {attentionOnly ? 'needing review' : 'total'}
-                      {!attentionOnly && customAttentionTotal > 0
+                      Page {customPage}{customTotalPages !== null ? ` of ${customTotalPages}` : ''} • {customTotal === null ? 'Total unavailable' : `${customTotal} ${attentionOnly ? 'needing review' : 'matching orders'}`}
+                      {!attentionOnly && customAttentionTotal !== null && customAttentionTotal > 0
                         ? ` • ${customAttentionTotal} need review`
                         : ''}
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        disabled={!canGoPrevCustom || loadingCustom}
+                        disabled={!canGoPrevCustom || customBusy}
                         onClick={goCustomPrev}
                         className="rounded-full border border-slate-200 bg-white px-4 py-1.5 font-geist text-xs font-bold text-slate-700 shadow-xs transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
                       >
@@ -1223,7 +1250,7 @@ const AdminOrdersPage: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        disabled={!canGoNextCustom || loadingCustom}
+                        disabled={!canGoNextCustom || customBusy}
                         onClick={goCustomNext}
                         className="rounded-full border border-slate-200 bg-white px-4 py-1.5 font-geist text-xs font-bold text-slate-700 shadow-xs transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
                       >
