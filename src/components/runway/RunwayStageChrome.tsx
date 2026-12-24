@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store';
 import { toggleSidebar } from '@/features/uiSlice';
 import BrandWordmark from '@/components/brand/BrandWordmark';
-import CountBadge from '@/components/navigation/CountBadge';
+import { NotificationCountSlot } from '@/components/navigation/NotificationUnreadGlyph';
 import { RUNWAY_CHIPS_HEIGHT_PX } from '@/components/navigation/navbarChrome';
 import { liquidGlassClasses } from '@/components/ui/LiquidGlass';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
@@ -92,13 +92,7 @@ const RunwayStageChrome: React.FC = () => {
               showName
               className="gap-1.5"
             />
-            {unreadCount > 0 && (
-              <CountBadge
-                count={unreadCount}
-                placement="inline"
-                className="ml-1 -mt-1 self-start"
-              />
-            )}
+            <span className="ml-0.5"><NotificationCountSlot count={unreadCount} /></span>
           </span>
         </button>
       </div>
