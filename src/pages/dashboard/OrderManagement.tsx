@@ -1,3 +1,4 @@
+import "./OrderManagement.responsive.css";
 import StudioListPagination, { parseStudioPage } from '@/components/studio/StudioListPagination';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -660,19 +661,8 @@ const OrderManagement: React.FC = () => {
       </section>
 
       {/* Orders List / Table Container */}
-      <section className="overflow-hidden rounded-2xl wiez-card-base wiez-shade-11 p-2.5 sm:p-0">
-        {/* Mobile View: Compact grouped cards (<640px) */}
-        {/*
-          Cards up to `lg`, table above it.
-
-          The switch used to be `sm` (640px) while the table declares
-          `min-w-[900px]`, so every width from 640 to 900 got a table that could
-          only be read by dragging it sideways - tablets and the native app's
-          landscape webview included. The card list is a complete view of the
-          same order, not a fallback, so it is the better answer right up to the
-          point where a nine-column table genuinely fits.
-        */}
-        <div className="block xl:hidden space-y-2.5">
+      <section className="aru-studio-order-list overflow-hidden rounded-2xl wiez-card-base wiez-shade-11 p-2.5 sm:p-0">
+        <div className="aru-studio-order-compact-list space-y-2.5">
           {loading ? (
             <div className="space-y-2 p-2">
               {Array.from({ length: 4 }).map((_, idx) => (
@@ -694,9 +684,9 @@ const OrderManagement: React.FC = () => {
                 <div
                   key={order.id}
                   onClick={() => setSelectedOrder({ id: order.id })}
-                  className="rounded-xl wiez-card-base wiez-shade-10 p-3 space-y-2 transition cursor-pointer active:scale-[0.99]"
+                  className="aru-studio-order-compact-row min-w-0 rounded-xl wiez-card-base wiez-shade-10 p-3 space-y-2 transition cursor-pointer active:scale-[0.99]"
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="aru-studio-order-compact-header flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-mono font-bold text-orange-600 dark:text-orange-400">
                       #{order.id.slice(0, 8).toUpperCase()}
                     </span>
@@ -710,7 +700,7 @@ const OrderManagement: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                  <div className="aru-studio-order-compact-info grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                     <div className="flex min-w-0 items-start gap-2">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/15 text-xs font-black text-orange-600 shrink-0">
                       {getInitials(order.customerName)}
@@ -734,14 +724,14 @@ const OrderManagement: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/5">
+                  <div className="aru-studio-order-compact-actions flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/5">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         setChatOrder({ id: order.id, customerName: order.customerName });
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 dark:bg-white/5 dark:text-slate-300 flex items-center gap-1 hover:bg-slate-200"
+                      className="min-h-9 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 dark:bg-white/5 dark:text-slate-300 flex items-center gap-1 hover:bg-slate-200"
                     >
                       💬 Message {hasUnread ? <span className="text-orange-500 text-[10px]">●</span> : null}
                     </button>
@@ -751,7 +741,8 @@ const OrderManagement: React.FC = () => {
                         e.stopPropagation();
                         setSelectedOrder({ id: order.id });
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-orange-500 text-xs font-semibold text-white hover:bg-orange-600"
+                      className="min-h-9 px-2.5 py-1 rounded-lg bg-orange-500 text-xs font-semibold text-white hover:bg-orange-600"
+                      aria-label={`View order ${order.id}`}
                     >
                       Details
                     </button>
@@ -762,9 +753,8 @@ const OrderManagement: React.FC = () => {
           )}
         </div>
 
-        {/* Desktop View: Full Table (>=1024px, where nine columns fit) */}
-        <div className="hidden xl:block overflow-x-auto scrollbar-hide">
-          <table className="w-full min-w-0 border-collapse text-left xl:min-w-[1080px]">
+        <div className="aru-studio-order-table overflow-x-auto">
+          <table className="w-full min-w-0 border-collapse text-left" data-testid="studio-standard-orders-table">
             <thead>
               <tr className="bg-slate-50 dark:bg-white/[0.02]">
                 <th className="w-[10%] min-w-[95px] whitespace-nowrap px-3 py-3 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-500">Order ID</th>
