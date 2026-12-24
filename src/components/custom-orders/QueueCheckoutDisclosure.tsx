@@ -4,13 +4,36 @@ import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
 import { QueueFacts } from './CustomOrderQueue';
 
 type PriceSummary = { subtotal?: number; queueJumpFee?: number; vatAmount?: number; shippingFee?: number; currency?: string };
-export function QueuePriceDisclosure({ summary }: { summary: PriceSummary }) {
-  const format = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: summary.currency || 'NGN' }).format(amount);
-  return <div className="mt-2 space-y-1 break-words text-xs text-slate-600 dark:text-slate-300">
-    <dl className="space-y-1">{[['Garment subtotal', summary.subtotal], ['Paid queue jump', summary.queueJumpFee], ['VAT', summary.vatAmount], ['Delivery', summary.shippingFee]].map(([label, value]) => value != null ? <div key={String(label)} className="flex flex-wrap justify-between gap-2"><dt>{label}</dt><dd className="font-bold text-primary tabular-nums">{format(Number(value))}</dd></div> : null)}</dl>
-    {(summary.queueJumpFee ?? 0) > 0 ? <p>Paid priority preserves the current Up Next. Paid jumps remain FIFO, with at most two priority promotions before an ordinary waiting order. It does not guarantee immediate production.</p> : null}
+export function QueuePaymentPolicy({ paidPriority }: { paidPriority: boolean }) {
+  return <div className="space-y-1 break-words text-xs text-slate-600 dark:text-slate-300">
+    {paidPriority && <p>Paid priority preserves the current Up Next. Paid jumps remain FIFO, with at most two priority promotions before an ordinary waiting order. It does not guarantee immediate production.</p>}
     <p>Custom-order payment is captured at placement and held until Active. Pending and Up Next expire after 42 days; the order cards show the cancellation countdown.</p>
     <p>All pre-Active cancellations withhold the recorded VAT, 10% of garment subtotal and 10% of any jump fee. Delivery is fully refunded. <Link className="underline" to="/payment-policy" target="_blank" rel="noopener noreferrer">Payment policy</Link></p>
+  </div>;
+}
+
+export function QueuePriceDisclosure({ summary, mode = 'full' }: { summary: PriceSummary; mode?: 'full' | 'summary' | 'bag' | 'breakdown' }) {
+  const format = (amount: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: summary.currency || 'NGN' }).format(amount);
+  const breakdown = <dl className="space-y-1" aria-label="Custom request price breakdown">
+    {([['Garment subtotal', summary.subtotal], ['Paid queue jump', summary.queueJumpFee], ['VAT', summary.vatAmount], ['Delivery', summary.shippingFee]] as const).map(([label, value]) => value != null ? (
+      <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-start gap-x-2">
+        <dt className="min-w-0 break-words">{label}</dt>
+        <dd className="min-w-0 break-words text-right font-bold text-primary tabular-nums">{format(value)}</dd>
+      </div>
+    ) : null)}
+  </dl>;
+  const policy = <QueuePaymentPolicy paidPriority={(summary.queueJumpFee ?? 0) > 0} />;
+  const details = (children: React.ReactNode, label: string) => (
+    <details className="min-w-0 border-t border-indigo-200/70 pt-1.5 dark:border-indigo-500/20">
+      <summary className="cursor-pointer break-words py-1 font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{label}</summary>
+      <div className="mt-1 space-y-2">{children}</div>
+    </details>
+  );
+  return <div className="min-w-0 space-y-2 break-words text-xs text-slate-600 dark:text-slate-300">
+    {mode === 'bag' ? details(<>{breakdown}{policy}</>, 'View price and policy details') : <>
+      {breakdown}
+      {mode === 'summary' ? details(policy, 'Payment policy details') : mode === 'full' ? policy : null}
+    </>}
   </div>;
 }
 

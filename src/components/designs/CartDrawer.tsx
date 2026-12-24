@@ -520,91 +520,54 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
                               transition={{ delay: index * 0.04 }}
-                              className="relative flex gap-3 p-2.5 rounded-xl bg-indigo-50/65 dark:bg-indigo-900/20 border border-indigo-200/70 dark:border-indigo-700/40 cursor-pointer"
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => handleOpenCustomLine(customLine)}
-                              onKeyDown={(event) => {
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                  event.preventDefault();
-                                  handleOpenCustomLine(customLine);
-                                }
-                              }}
+                              className="relative min-w-0 space-y-2 p-2.5 rounded-xl bg-indigo-50/65 dark:bg-indigo-900/20 border border-indigo-200/70 dark:border-indigo-700/40"
                             >
                               <button
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  void handleRemoveCustomLine(customLine.sessionId);
-                                }}
+                                type="button"
+                                aria-label={`Remove ${customLine.sourceTitle}`}
+                                onClick={() => void handleRemoveCustomLine(customLine.sessionId)}
                                 disabled={updatingCustomLineId === customLine.sessionId}
-                                className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
+                                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
                               >
                                 <Trash2 size={12} />
                               </button>
 
-                              <div
-                                className="w-16 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-white dark:bg-gray-900 border border-indigo-100 dark:border-indigo-700/30"
-                              >
-                                {customLine.sourcePrimaryMediaUrl ? (
-                                  <CartItemThumbnail
-                                    src={customLine.sourcePrimaryMediaUrl}
-                                    alt={customLine.sourceTitle}
-                                  />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-lg">🧵</div>
-                                )}
-                              </div>
-
-                              <div className="min-w-0 flex-1 space-y-1">
-                                <p className="text-xs font-semibold text-gray-900 dark:text-white break-words hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors">
-                                  {customLine.sourceTitle}
-                                </p>
-                                <p className="text-[10px] text-gray-500 dark:text-gray-400 break-words">
-                                  {customLine.sourceBrandName || 'Custom order'} · Qty: 1
-                                </p>
-                                <p className="text-[10px] text-gray-500 dark:text-gray-400">
-                                  {customLine.measurementCount} measurements
-                                  {customLine.rushSelected ? ' · Rush' : ''}
-                                </p>
-
-                                {customLine.isPriceLockExpired ? (
-                                  <div className="space-y-1">
-                                    <p className="text-[10px] text-amber-700 dark:text-amber-300">
-                                      Price lock expired.
-                                    </p>
-                                    {customLine.canRelockPrice ? (
-                                      <button
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          void handleRelockCustomLine(customLine.sessionId);
-                                        }}
-                                        disabled={updatingCustomLineId === customLine.sessionId}
-                                        className="h-6 px-2 rounded-md bg-amber-500 text-[10px] font-semibold text-black disabled:opacity-60"
-                                      >
-                                        {updatingCustomLineId === customLine.sessionId ? 'Refreshing...' : 'Refresh lock'}
-                                      </button>
-                                    ) : (
-                                      <p className="text-[10px] text-amber-700/80 dark:text-amber-300/80">
-                                        Reopen this custom request to relock pricing.
-                                      </p>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <p className="text-[10px] text-emerald-700 dark:text-emerald-300">
-                                    Locked until {new Date(customLine.priceLockExpiresAt).toLocaleString()}
-                                  </p>
-                                )}
-                              </div>
-
-                              <div className="text-right">
-                                <QueuePriceDisclosure summary={customLine.buyerPriceSummary} />
-                                <p className="text-sm font-bold text-gray-900 dark:text-white">
-                                  {formatPrice(
-                                    customLine.buyerPriceSummary.grandTotal,
-                                    customLine.buyerPriceSummary.currency,
+                              <button type="button" onClick={() => handleOpenCustomLine(customLine)} className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 pr-8 text-left rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Open ${customLine.sourceTitle}`}>
+                                <span className="block w-14 h-16 shrink-0 rounded-lg overflow-hidden bg-white dark:bg-gray-900 border border-indigo-100 dark:border-indigo-700/30">
+                                  {customLine.sourcePrimaryMediaUrl ? (
+                                    <CartItemThumbnail src={customLine.sourcePrimaryMediaUrl} alt={customLine.sourceTitle} />
+                                  ) : (
+                                    <span className="w-full h-full flex items-center justify-center text-lg">🧵</span>
                                   )}
-                                </p>
-                              </div>
+                                </span>
+                                <span className="block min-w-0 space-y-1">
+                                  <span className="block break-words text-xs font-semibold text-gray-900 dark:text-white">{customLine.sourceTitle}</span>
+                                  <span className="block break-words text-[10px] text-gray-500 dark:text-gray-400">{customLine.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{customLine.measurementCount}</strong> measurements{customLine.rushSelected ? ' · Rush' : ''}</span>
+                                  <span className="block break-words text-sm font-bold text-primary tabular-nums">{formatPrice(customLine.buyerPriceSummary.grandTotal, customLine.buyerPriceSummary.currency)}</span>
+                                </span>
+                              </button>
+
+                              {customLine.isPriceLockExpired ? (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="text-[10px] text-amber-700 dark:text-amber-300">Price lock expired.</p>
+                                  {customLine.canRelockPrice ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleRelockCustomLine(customLine.sessionId)}
+                                      disabled={updatingCustomLineId === customLine.sessionId}
+                                      className="h-6 px-2 rounded-md bg-amber-500 text-[10px] font-semibold text-black disabled:opacity-60"
+                                    >
+                                      {updatingCustomLineId === customLine.sessionId ? 'Refreshing...' : 'Refresh lock'}
+                                    </button>
+                                  ) : (
+                                    <p className="text-[10px] text-amber-700/80 dark:text-amber-300/80">Reopen this custom request to relock pricing.</p>
+                                  )}
+                                </div>
+                              ) : (
+                                <p className="break-words text-[10px] text-emerald-700 dark:text-emerald-300">Locked until {new Date(customLine.priceLockExpiresAt).toLocaleString()}</p>
+                              )}
+
+                              <QueuePriceDisclosure summary={customLine.buyerPriceSummary} mode="bag" />
                             </motion.div>
                           ))
                         )}
