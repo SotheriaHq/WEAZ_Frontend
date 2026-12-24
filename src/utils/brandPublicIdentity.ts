@@ -65,8 +65,6 @@ export function resolveBrandDisplayName(
   if (!source) return fallback;
   const fullName = trim(source.brandFullName);
   if (fullName) return fullName;
-  const username = resolveBrandUsername(source);
-  if (username) return username;
   return fallback;
 }
 

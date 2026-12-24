@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { apiClient } from '@/api/httpClient';
 import ContentTile from '@/components/catalog/ContentTile';
+import { publicAuthorPresentation, publicBrandIdentity } from '@/utils/publicBrandIdentity';
 import { routeForSavedItem } from '@/utils/savedItemRoute';
 import useCachedResource from '@/hooks/useCachedResource';
 import useClipTarget, { type ClipTargetType } from '@/features/clipping/useClipTarget';
@@ -27,10 +28,7 @@ interface SavedItem {
   price?: number;
   brand: {
     id: string;
-    username: string;
-    firstName: string;
-    lastName: string;
-    profileImage?: string;
+    label: string;
   };
   createdAt: string;
 }
@@ -81,19 +79,13 @@ const toSavedItems = (raw: unknown): SavedItem[] => {
         price: typeof item.price === 'number' ? item.price : undefined,
         brand: {
           id: String(brand.id ?? ''),
-          username: String(brand.username ?? ''),
-          firstName: String(brand.firstName ?? ''),
-          lastName: String(brand.lastName ?? ''),
-          profileImage: typeof brand.profileImage === 'string' ? brand.profileImage : undefined,
+          label: brand.isBrand === false ? publicAuthorPresentation(brand).name : publicBrandIdentity(brand).name,
         },
         createdAt: String(item.createdAt ?? new Date(0).toISOString()),
       } as SavedItem;
     })
     .filter((item): item is SavedItem => Boolean(item));
 };
-
-const brandLabel = (brand: SavedItem['brand']): string =>
-  [brand.firstName, brand.lastName].filter(Boolean).join(' ') || brand.username || 'Unknown';
 
 export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   const navigate = useNavigate();
@@ -202,7 +194,7 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
         <ContentTile
           key={item.id}
           title={item.title}
-          subtitle={brandLabel(item.brand)}
+          subtitle={item.brand.label}
           priceLabel={typeof item.price === 'number' ? formatPrice(item.price) : null}
           mediaUrl={item.thumbnail ?? null}
           mediaAlt={item.title}

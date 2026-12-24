@@ -1,3 +1,4 @@
+import { publicBrandIdentity } from '@/utils/publicBrandIdentity';
 import { getMediaUrlIdentity, isRenewableMediaUrl, isUsableMediaUrl, mediaUrlCacheExpiresAt } from '@/utils/mediaUrlPolicy';
 import { getMediaSessionEpoch, advanceMediaSessionEpoch } from '@/utils/mediaUrlSession';
 import { apiClient, getStoredAccessToken } from './httpClient';
@@ -1191,13 +1192,10 @@ export const brandApi = {
           isSystemGenerated: (backendItem as any).isSystemGenerated === true,
           createdAt: backendItem.createdAt as string,
           updatedAt: backendItem.updatedAt as string,
-          brandName: ((backendItem.owner as Record<string, unknown>)?.brandFullName as string) || ((backendItem.owner as Record<string, unknown>)?.username as string) || '',
-          username: ((backendItem.owner as Record<string, unknown>)?.username as string) || '',
-          brandLogo: ((backendItem.owner as Record<string, unknown>)?.profileImage as string) || '',
-          brandLogoFileId:
-            ((backendItem.owner as Record<string, unknown>)?.profileImageFile as { id?: string } | undefined)?.id ||
-            ((backendItem.owner as Record<string, unknown>)?.profileImageId as string | undefined) ||
-            undefined,
+          brandName: publicBrandIdentity(backendItem.owner, backendItem).name,
+          username: publicBrandIdentity(backendItem.owner, backendItem).username ?? '',
+          brandLogo: publicBrandIdentity(backendItem.owner, backendItem).logo ?? '',
+          brandLogoFileId: publicBrandIdentity(backendItem.owner, backendItem).logoId ?? undefined,
           tags: Array.isArray(backendItem.tags)
             ? (backendItem.tags as unknown[]).map((tag) => (typeof tag === 'string' ? tag : '')).filter(Boolean)
             : [],

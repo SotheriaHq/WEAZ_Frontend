@@ -1,6 +1,7 @@
 
 export type MessagingParticipantLike = {
   displayName?: string | null;
+  isBrand?: boolean;
   firstName?: string | null;
   lastName?: string | null;
   username?: string | null;
@@ -17,6 +18,7 @@ export function resolveParticipantDisplayName(
 
   const canonical = clean(participant.displayName);
   if (canonical) return canonical;
+  if (participant.isBrand === true) return 'Brand';
 
   const fullName = [clean(participant.firstName), clean(participant.lastName)]
     .filter(Boolean)
