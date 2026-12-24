@@ -1,0 +1,48 @@
+name: Desktop responsiveness audit (synthetic only)
+on:
+  pull_request:
+    paths:
+      - 'tests/desktop-audit/**'
+      - 'playwright.desktop-audit.config.ts'
+      - '.github/workflows/desktop-responsive-audit.yml'
+permissions:
+  contents: read
+jobs:
+  desktop-fixture-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - name: Prepare local-only audit build
+        env:
+          VITE_API_BASE_URL: https://audit-fixture.invalid
+          VITE_API_WITH_CREDENTIALS: "false"
+          VITE_SENTRY_DSN: ""
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('vite.config.ts')
+          s=p.read_text()
+          s=s.replace('import { sentryVitePlugin } from "@sentry/vite-plugin";','')
+          start=s.index('      sentryVitePlugin({')
+          end=s.index('    }),',start)+len('    }),')
+          s=s[:start]+s[end:]
+          assert 'sentryVitePlugin' not in s
+          p.write_text(s)
+          PY
+          env -u SENTRY_AUTH_TOKEN -u SENTRY_ORG -u SENTRY_PROJECT -u SENTRY_RELEASE npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Inspect 31 synthetic desktop screen surfaces at three sizes
+        run: npx playwright test --config=playwright.desktop-audit.config.ts --workers=3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-desktop-layout-evidence
+          path: test-results/desktop-audit
+          retention-days: 3
+          if-no-files-found: warn
