@@ -71,6 +71,16 @@ const ContentTile: React.FC<ContentTileProps> = ({
     </>
   );
 
+  const copy = (
+    <div className={COPY_PANEL_CLASS}>
+        <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{title}</p>
+        {subtitle && <p className="mt-0.5 text-[11px] text-theme-secondary [overflow-wrap:anywhere]">{subtitle}</p>}
+        {priceLabel && <p className="mt-1 text-sm font-bold aru-price-current [overflow-wrap:anywhere]">{priceLabel}</p>}
+        {footer}
+      </div>
+  );
+  const content = <><div className={`relative w-full overflow-hidden ${aspectClassName}`}>{media}</div>{copy}</>;
+
   return (
     <div
       className={`group relative overflow-hidden rounded-2xl bg-transparent text-left shadow-sm transition hover:shadow-lg ${
@@ -81,22 +91,17 @@ const ContentTile: React.FC<ContentTileProps> = ({
         <button
           type="button"
           onClick={onOpen}
-          className={`relative block w-full overflow-hidden rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-accent,#a855f7)] focus-visible:ring-offset-2 ${aspectClassName}`}
+          className={`relative block w-full overflow-hidden rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-accent,#a855f7)] focus-visible:ring-offset-2`}
         >
-          {media}
+          {content}
         </button>
       ) : (
-        <div className={`relative block w-full overflow-hidden rounded-2xl ${aspectClassName}`}>
-          {media}
+        <div className="relative block w-full overflow-hidden rounded-2xl">
+          {content}
         </div>
       )}
 
-      <div className={COPY_PANEL_CLASS}>
-        <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{title}</p>
-        {subtitle && <p className="mt-0.5 text-[11px] text-theme-secondary [overflow-wrap:anywhere]">{subtitle}</p>}
-        {priceLabel && <p className="mt-1 text-sm font-bold aru-price-current [overflow-wrap:anywhere]">{priceLabel}</p>}
-        {footer}
-      </div>
+
       {badge ? <div className="pointer-events-none absolute left-2 top-2 z-20">{badge}</div> : null}
       {actions ? <div className="absolute right-2 top-2 z-20">{actions}</div> : null}
     </div>
