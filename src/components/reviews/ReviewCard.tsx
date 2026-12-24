@@ -19,7 +19,7 @@ export default function ReviewCard({ review, currentUserId, onEdit, onDelete }: 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-bold text-gray-900 dark:text-white">Verified buyer</span>
+            <span className="text-sm font-bold text-gray-900 dark:text-white">{review.verifiedPurchase ? 'Verified buyer' : 'Buyer review'}</span>
             {review.verifiedPurchase ? (
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
                 Verified purchase

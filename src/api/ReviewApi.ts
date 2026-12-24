@@ -263,7 +263,7 @@ export const normalizeReview = (raw: any, viewerId?: string | null): ReviewDto =
     rating: Number(raw?.rating ?? 0),
     satisfaction: (raw?.satisfaction ?? 'NONE') as ReviewSatisfaction,
     reviewText: raw?.reviewText ?? null,
-    verifiedPurchase: Boolean(raw?.verifiedPurchase ?? true),
+    verifiedPurchase: raw?.verifiedPurchase === true,
     status,
     editWindowExpiresAt,
     editedAt: toDateString(raw?.editedAt),
@@ -312,11 +312,20 @@ const normalizeSummary = (raw: any): ReviewSummaryDto => ({
   },
 });
 
-const normalizeList = (raw: any, viewerId?: string | null): ReviewListDto => ({
-  items: Array.isArray(raw?.items) ? raw.items.map((item: unknown) => normalizeReview(item, viewerId)) : [],
-  summary: normalizeSummary(raw?.summary),
-  nextCursor: raw?.nextCursor ?? null,
-});
+const normalizeList = (raw: any, viewerId?: string | null): ReviewListDto => {
+  const count = raw?.summary?.reviewCount ?? raw?.summary?.totalReviews;
+  const average = raw?.summary?.averageRating;
+  if (!Array.isArray(raw?.items) || typeof count !== 'number' || !Number.isInteger(count) || count < 0
+    || typeof average !== 'number' || !Number.isFinite(average) || average < 0 || average > 5
+    || (count > 0 && average < 1)) {
+    throw new Error('Invalid public review list');
+  }
+  return {
+    items: raw.items.map((item: unknown) => normalizeReview(item, viewerId)),
+    summary: normalizeSummary(raw.summary),
+    nextCursor: raw?.nextCursor ?? null,
+  };
+};
 
 const normalizeMyReviewsList = (raw: any, viewerId?: string | null): MyReviewsListDto => ({
   items: Array.isArray(raw?.items) ? raw.items.map((item: unknown) => normalizeReview(item, viewerId)) : [],
