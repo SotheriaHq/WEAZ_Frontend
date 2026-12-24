@@ -13,6 +13,8 @@ const collections=names.map((title,i)=>({
   visibility:'PUBLIC',owner:{id:brandId,firstName:'Fixture'},coverImage:cover,isAvailableInStore:true,linkedProductCount:2,
   catalogEligibleProductCount:i===0?2:0,updatedAt:'2026-01-01T16:00:00Z',
 }));
+const namesForOrders=Array.from({length:10},(_,i)=>'Synthetic customer with a deliberately long family name '+(i+1));
+const orderRows=namesForOrders.map((customerName,i)=>({id:'synthetic-order-'+i,customerName,customerEmail:'customer@example.test',createdAt:'2026-12-20T08:00:00Z',totalAmount:150000+i*28000,currency:'NGN',status:['PENDING','PROCESSING','SHIPPED','DELIVERED'][i%4],paymentStatus:'PAID',orderItems:[{id:'line-'+i,quantity:1,name:'Handwoven ceremonial apparel made to fit with a complete long product title '+(i+1),unitPrice:150000+i*28000,totalPrice:150000+i*28000,selectedSize:'M',selectedColor:'Indigo',thumbnail:cover}]}));
 async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded"){
   let mode = initialMode;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
@@ -32,6 +34,7 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(path.endsWith('/messages/summaries')&&req.method()==='POST')return ok({items:[]});
     if(!['GET','HEAD'].includes(req.method())&&!path.endsWith('/auth/refresh'))return route.abort();
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
@@ -42,8 +45,9 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     }
     if(path.includes('/custom-orders/queue/brands/')) return ok({brandId,counts:{PENDING:0,UP_NEXT:0,ACTIVE:0,IN_DELIVERY:0},capacity:{tierKey:'STANDARD',active:1,inDelivery:1,queueJumpAllowed:false},queueJumpEnabled:false,intakeBlocked:false,intakeAllowed:true,jumpAvailable:false,openOrderCount:0,serverNow:'2026-12-24T10:00:00Z'});
     if(path.endsWith('/brands/'+brandId))return ok(brand);
-    if(path.endsWith('/dashboard/analytics'))return ok({currency:'NGN',salesChart:[{date:'2026-12-01',amount:12300}],topProducts:[],recentOrders:[]});
+    if(path.endsWith('/dashboard/analytics'))return ok({currency:'NGN',salesChart:Array.from({length:14},(_,i)=>({date:'2026-12-'+String(i+1).padStart(2,'0'),amount:[12000,35000,1000,80000,11500,0,56000][i%7]})),topProducts:[],recentOrders:[]});
     if(path.endsWith('/dashboard/overview'))return ok({currency:'NGN',totalRevenue:0,totalOrders:0,actionRequired:[]});
+    if(path.endsWith('/brands/'+brandId+'/orders'))return ok({items:orderRows,total:10,totalPages:1,summary:{totalOrders:10,totalRevenue:2760000,pendingCount:3,processingCount:3,shippedCount:2,deliveredCount:2,cancelledCount:0,returnedCount:0}});
     if(path.endsWith('/products')||path.includes('/orders')||path.includes('/custom-orders')||path.includes('/customer'))return ok({items:[],total:0,limit:20,summary:{},settings:{effectiveMinimumOrders:1}});
 
     if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
@@ -70,9 +74,9 @@ const assertHeading = async (page: Page, name: string) => {
 };
 
 import {sizes,inspect,fenceExternal} from './audit-helper';
-for(const viewport of sizes) test('desktop audit Studio-Analytics '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Analytics','/studio?tab=analytics',()=>page.getByRole('group',{name:'Analytics period'}).waitFor({state:'visible',timeout:10000})); });
-for(const viewport of sizes) test('desktop audit Studio-Orders '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Orders','/studio?tab=orders',()=>page.getByRole('navigation',{name:'Order types'}).waitFor({state:'visible',timeout:10000})); });
+for(const viewport of sizes) test('desktop audit Studio-Analytics '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Analytics','/studio?tab=analytics',()=>page.locator('.recharts-bar-rectangle').first().waitFor({state:'visible',timeout:15000})); });
+for(const viewport of sizes) test('desktop audit Studio-Orders '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Orders','/studio?tab=orders',()=>page.getByText(namesForOrders[0],{exact:true}).first().waitFor({state:'visible',timeout:15000})); });
 for(const viewport of sizes) test('desktop audit Studio-Custom-orders '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Custom-orders','/studio/custom-orders',()=>page.getByRole('navigation',{name:'Order types'}).waitFor({state:'visible',timeout:10000})); });
 for(const viewport of sizes) test('desktop audit Studio-Store '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Store','/studio?tab=store',()=>page.getByTestId('studio-store-first-row').waitFor({state:'visible',timeout:10000})); });
 for(const viewport of sizes) test('desktop audit Studio-Finance '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Finance','/studio?tab=finance',()=>page.getByRole('heading',{name:/Finance/i}).first().waitFor({state:'visible',timeout:10000})); });
-for(const viewport of sizes) test('desktop audit Studio-Staff '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Staff','/studio/staff',()=>page.getByText(/Staff|Team members/i).first().waitFor({state:'visible',timeout:10000})); });
+for(const viewport of sizes) test('desktop audit Studio-Staff '+viewport.width,async({page},info)=>{ await page.setViewportSize(viewport); await fenceExternal(page); await installOwnerMocks(page); await inspect(page,info,'Studio-Staff','/studio/staff',()=>page.getByText('Brand staff is coming soon',{exact:true}).waitFor({state:'visible',timeout:10000})); });
