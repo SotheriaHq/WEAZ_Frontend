@@ -1,3 +1,4 @@
+import { getActiveBrandMembership } from '@/lib/brandAccess';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import { studioCollectionCardUrl, studioCollectionEditorUrl } from '@/utils/studioCollectionLifecycle';
 import useDebounce from '@/hooks/useDebounce';
@@ -406,6 +407,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const location = useLocation();
   const queryClient = useQueryClient();
   const user = useSelector((state: RootState) => state.user.profile);
+  const activeBrandId = getActiveBrandMembership(user)?.brandId ?? null;
   const dropdownManager = useDropdownManager();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
 
@@ -848,14 +850,14 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [hoveredCollectionId, previewSourcesByCollectionId]);
 
   const storeCollectionsQueryKey = useMemo(
-    () => ['store', 'panel', 'collections', user?.id ?? 'anon', 'publication'] as const,
-    [user?.id],
+    () => ['store', 'panel', 'collections', user?.id ?? 'anon', activeBrandId, 'publication'] as const,
+    [user?.id, activeBrandId],
   );
 
   const { data: cachedStoreCollections, loading: collectionsQueryLoading, error: collectionsError, refetch: reloadCollections } =
     useCachedResource<CollectionOption[]>({
       queryKey: storeCollectionsQueryKey,
-      enabled: Boolean(user?.id),
+      enabled: Boolean(user?.id && activeBrandId),
       retainPreviousData: false,
       refetchOnMount: 'always',
       refetchOnWindowFocus: 'always',
@@ -973,6 +975,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         'panel',
         'products',
         user?.id ?? 'anon',
+        activeBrandId,
         page,
         limit,
         productSortBy,
@@ -990,10 +993,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       productSortBy,
       debouncedSearch,
       user?.id,
+      activeBrandId,
     ],
   );
 
-  const productsQueryEnabled = outletView === 'products' && Boolean(user?.id);
+  const productsQueryEnabled = outletView === 'products' && Boolean(user?.id && activeBrandId);
   const {
     data: productsPage,
     loading: productsQueryLoading,
@@ -1006,7 +1010,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }>({
     queryKey: storeProductsQueryKey,
     enabled: productsQueryEnabled,
-    queryFn: ({ signal }) => getStudioProductsPage<BackendProduct>(user!.id, {
+    queryFn: ({ signal }) => getStudioProductsPage<BackendProduct>(activeBrandId!, {
       page, limit, sortBy: productSortBy, cursor: currentPageCursor ?? undefined,
       search: debouncedSearch || undefined,
       collectionId: filterCollection !== 'all' ? filterCollection : undefined,
@@ -1045,7 +1049,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     storeDraftCollections.length > 0;
 
   const activeCollectionProductsQueryEnabled =
-    outletView === 'collections' && Boolean(user?.id && activeCollectionId && activeCollection?.status !== 'DRAFT');
+    outletView === 'collections' && Boolean(user?.id && activeBrandId && activeCollectionId && activeCollection?.status !== 'DRAFT');
   const {
     data: activeCollectionProductsPageData,
     loading: activeCollectionProductsLoading,
@@ -1059,6 +1063,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       'panel',
       'collectionProducts',
       user?.id ?? 'anon',
+      activeBrandId,
       activeCollectionId ?? 'none',
       activeCollectionProductsPage,
       activeCollectionProductsLimit,
@@ -1066,7 +1071,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     enabled: activeCollectionProductsQueryEnabled,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<Partial<ProductsResponse>>(
-        `/brands/${user!.id}/products`,
+        `/brands/${activeBrandId!}/products`,
         {
           signal,
           params: {

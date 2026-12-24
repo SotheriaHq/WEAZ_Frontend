@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { marketApi, type GetMarketFeedParams } from '@/api/MarketApi';
-import { useSelector } from 'react-redux';
-import type { RootState } from '@/store';
+import { useMarketViewerScope } from '@/features/market-v2/useMarketHome';
 import { queryKeys } from '@/query/queryKeys';
 import type { MarketFeedResponse } from '@/types/market';
 
@@ -12,15 +11,15 @@ export const useRunwayFeed = (
     initialData?: MarketFeedResponse;
   },
 ) => {
-  const userId = useSelector((state: RootState) => state.user.profile?.id);
+  const { viewer, ready } = useMarketViewerScope();
   return useQuery({
-    queryKey: [...queryKeys.runway.feed(params), userId ?? 'guest'],
+    queryKey: [...queryKeys.runway.feed(params), viewer],
     queryFn: async ({ signal }) => {
       return await marketApi.getRunwayFeed(params, { signal });
     },
-    enabled: options?.enabled !== false,
+    enabled: ready && options?.enabled !== false,
     initialData: options?.initialData,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => query?.queryKey[3] === viewer ? keepPreviousData(previous) : undefined,
   });
 };
 

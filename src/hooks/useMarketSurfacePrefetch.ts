@@ -40,7 +40,7 @@ export const useMarketSurfacePrefetch = (current: MarketSurface) => {
       if (current !== 'runway') {
         const feedParams = { counts: 'combined' as const };
         void queryClient.prefetchQuery({
-          queryKey: queryKeys.runway.feed(feedParams),
+          queryKey: [...queryKeys.runway.feed(feedParams), viewer],
           queryFn: ({ signal }) => marketApi.getRunwayFeed(feedParams, { signal }),
         });
         void queryClient.prefetchQuery({
