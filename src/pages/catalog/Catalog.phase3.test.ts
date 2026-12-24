@@ -18,12 +18,12 @@ describe('Phase 3 catalog stability contracts', () => {
     expect(deleteBlock).not.toContain('fetchCollections(user.id, { forceRefresh: true })');
   });
 
-  it('uses fixed cover thumbnails and preserves card object identity', () => {
+  it('uses contained thumbnails and preserves card object identity', () => {
     const cardSource = readSource('src/components/profile/CollectionCard.tsx');
     const entitySource = readSource('src/components/profile/CatalogEntityCard.tsx');
 
     expect(cardSource).toContain('aspect-[4/5]');
-    expect(cardSource).toContain('object-cover');
+    expect(cardSource).toContain('object-contain');
     expect(cardSource).not.toContain('block w-full h-auto object-contain');
     expect(entitySource).not.toMatch(/collection=\{\{\s*\.\.\.collection/);
   });
@@ -52,9 +52,9 @@ describe('mobile public brand visitor', () => {
     expect(panel).not.toContain('Open search');
   });
 
-  it('routes only public mobile visitor designs to the reusable canonical entry with brand return', () => {
+  it('routes public visitor designs across breakpoints to the reusable canonical entry with brand return', () => {
     const catalog = readSource('src/pages/catalog/Catalog.tsx');
-    expect(catalog).toContain("isMobile && isVisitorView && visibilityFilter === 'Public'");
+    expect(catalog).toContain("isVisitorView && visibilityFilter === 'Public'");
     expect(catalog).toContain('navigate(buildDesignRoute({ legacyCollectionId: id }), {');
     expect(catalog).toContain('state: { returnTo: location.pathname + location.search + location.hash }');
     expect(catalog).toContain('setSelectedCollectionId(id)');
@@ -95,7 +95,7 @@ describe('mobile owner brand catalog', () => {
     expect(brandHook).not.toContain('https://example.com');
     expect(brandHook).toContain('email: brandProfile?.contactInfo?.email ?? null');
     expect(card).toContain('data-owner-card-metadata');
-    expect(card).toContain("data-card-layout={textBelow ? 'image-text' : 'overlay'}");
+    expect(card).toContain("data-card-layout={layoutTextBelow ? 'image-text' : 'overlay'}");
     expect(card).toContain('onDelete(collection.id)');
     expect(card).toContain('onEdit(collection.id)');
     expect(card).toContain('aru-price-current');

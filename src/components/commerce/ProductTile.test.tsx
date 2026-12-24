@@ -117,10 +117,10 @@ describe('listing price roles', () => {
     expect(screen.getByText('Save 20%')).not.toHaveClass('aru-price-current', 'aru-price-former');
   });
 
-  it('styles shopper Clips prices on the media instead of the neutral title', () => {
+  it('styles shopper Clips prices below the media in system ink', () => {
     render(<ContentTile title="Ada Eze" priceLabel="₦50,000" />);
-    expect(screen.getByText('₦50,000')).toHaveClass('aru-price-on-media', 'font-bold');
-    expect(screen.getByText('Ada Eze')).not.toHaveClass('aru-price-on-media');
+    expect(screen.getByText('₦50,000')).toHaveClass('aru-price-current', 'font-bold');
+    expect(screen.getByText('Ada Eze')).not.toHaveClass('aru-price-current');
     expect(readFileSync('src/pages/profile/tabs/SavedTab.tsx', 'utf8')).toContain('priceLabel={typeof item.price');
   });
 
