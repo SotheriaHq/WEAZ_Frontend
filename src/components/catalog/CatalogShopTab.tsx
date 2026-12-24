@@ -106,9 +106,9 @@ const CollectionCardMini = memo(function CollectionCardMini({
     <div role="button" tabIndex={0} onClick={() => onOpen(collection.id)} onKeyDown={(event) => {
       if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id);}
     }} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-theme bg-[color:var(--surface-base)] p-2 text-left">
-      <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="cover" rounded="lg" containerClassName="size-14 shrink-0" className="size-14 object-cover" fallbackName={title}/>
+      <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="contain" rounded="lg" containerClassName="size-14 shrink-0" className="size-14 object-contain" fallbackName={title}/>
       <div className="min-w-0 flex-1">
-        <div className="line-clamp-2 text-sm font-semibold text-theme">{title}</div>
+        <div className="[overflow-wrap:anywhere] text-sm font-semibold text-theme">{title}</div>
         <div className="text-xs text-theme-secondary">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>
       </div>
       <button type="button" onClick={(event) => onToggleSave(event, collection.id, isSaved)} disabled={saveBusy} aria-label={isSaved ? 'Unsave collection' : 'Save collection'} className="shrink-0 rounded-lg p-2 text-theme">
@@ -136,10 +136,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
           src={cover ?? null}
           fileId={collection.coverFileId ?? null}
           alt={title}
-          fit="cover"
+          fit="contain"
           rounded="none"
           containerClassName="h-full w-full"
-          className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+          className="h-full w-full "
           fallbackName={title}
         />
         <button
@@ -152,7 +152,7 @@ const CollectionCardMini = memo(function CollectionCardMini({
           <AruIcon name="clip" size={18} active={isSaved} theme="dark" />
         </button>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent p-4">
-          <div className="line-clamp-1 text-sm font-semibold text-white">{title}</div>
+          <div className="[overflow-wrap:anywhere] text-sm font-semibold text-white">{title}</div>
           <div className="text-xs text-white/80">{itemCount} items</div>
         </div>
       </div>
@@ -666,6 +666,7 @@ export default function CatalogShopTab({
   );
 
   const showProductsEmpty = !error && !loading && filteredProducts.length === 0;
+  const hasProductFilters = Boolean(search.trim() || debouncedSearch || selectedCategory !== "ALL" || onSale || minPrice !== undefined || maxPrice !== undefined || selectedColors.length || selectedSizes.length || inStockOnly);
 
   if (storeClosedPlaceholder) {
     return <div className="w-full">{storeClosedPlaceholder}</div>;
@@ -1170,7 +1171,12 @@ export default function CatalogShopTab({
               <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(242px,1fr))] gap-4 sm:gap-5">
                 {showProductsEmpty ? (
                   <div className="col-span-full">
-                    <StoreEmptyState type="no-products" isOwner={isOwner} />
+                    {hasProductFilters ? (
+                      <div role="status" className="py-6 text-center text-theme">
+                        <p className="text-sm font-semibold">No pieces match your filters</p>
+                        <button type="button" className="mt-2 text-sm font-semibold text-[color:var(--brand-accent)]" onClick={() => { clearFilters(); setSearch(''); setSortBy('newest'); }}>Clear all filters</button>
+                      </div>
+                    ) : <StoreEmptyState type="no-products" isOwner={isOwner} />}
                   </div>
                 ) : loading ? (
                   Array.from({ length: 8 }).map((_, idx) => <ProductCardSkeleton key={idx} />)

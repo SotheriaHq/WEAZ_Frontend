@@ -651,8 +651,8 @@ export default function InlineProductDetail({
                     src={img.url || undefined}
                     fileId={img.fileId}
                     alt={`${product.name} - ${idx + 1}`}
-                    fit="cover"
-                    className="w-full h-full object-cover"
+                    fit="contain"
+                    className="w-full h-full object-contain"
                     containerClassName="w-full h-full"
                     rounded="lg"
                   />
@@ -674,7 +674,7 @@ export default function InlineProductDetail({
                     src={img.url || undefined}
                     fileId={img.fileId}
                     alt=""
-                    fit="cover"
+                    fit="contain"
                     containerClassName="h-2 w-2"
                     className="h-2 w-2"
                   />

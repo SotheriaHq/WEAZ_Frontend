@@ -77,7 +77,7 @@ function LightboxThumbnail({
         kind="image"
         src={signedUrl || ''}
         alt={alt}
-        fit="cover"
+        fit="contain"
         className="h-full w-full"
       />
       {isActive && <div className="absolute inset-0 bg-purple-600/10" />}
@@ -163,7 +163,7 @@ export default function ImageLightbox({
             {currentIndex + 1} / {images.length}
           </span>
           <div className="h-4 w-[1px] bg-white/20" />
-          <h2 className="text-white text-sm font-semibold truncate max-w-[200px] md:max-w-[300px]">
+          <h2 className="text-white text-sm font-semibold [overflow-wrap:anywhere] max-w-[200px] md:max-w-[300px]">
             {productName}
           </h2>
         </div>
