@@ -1,3 +1,4 @@
+import OrderReviewPrompts from '@/components/reviews/OrderReviewPrompts';
 import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
@@ -447,7 +448,7 @@ const OrderDetail: React.FC = () => {
                   </div>
                 </div>
 
-                {flags.writeEnabled && item.reviewState === 'CAN_CREATE' ? (
+                {flags.writeEnabled && flags.captureEnabled !== true && item.reviewState === 'CAN_CREATE' ? (
                   <button
                     type="button"
                     onClick={() => setActiveReviewItem(item)}
@@ -483,6 +484,8 @@ const OrderDetail: React.FC = () => {
           </div>
         ) : null}
       </section>
+
+      {buyerId && order.status === 'DELIVERED' && order.paymentStatus === 'PAID' && <OrderReviewPrompts key={buyerId + order.id} buyerId={buyerId} scope={{ orderId: order.id }} />}
 
       {/* QR code removed — order-level QR codes disabled; only brand profile QR codes are active */}
 

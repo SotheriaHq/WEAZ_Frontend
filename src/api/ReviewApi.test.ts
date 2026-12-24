@@ -77,6 +77,14 @@ describe('reviewApi lifecycle client', () => {
     expect(prompts[0]).toMatchObject({ id: 'prompt-1', status: 'PENDING', targetType: 'PRODUCT' });
   });
 
+  it('requests only the selected standard or custom order prompts', async () => {
+    get.mockResolvedValue({ data: { data: [] } });
+    await reviewApi.listReviewPrompts({ orderId: 'standard-fixture' });
+    await reviewApi.listReviewPrompts({ customOrderId: 'custom-fixture' });
+    expect(get).toHaveBeenCalledWith('/reviews/prompts', { params: { orderId: 'standard-fixture' } });
+    expect(get).toHaveBeenCalledWith('/reviews/prompts', { params: { customOrderId: 'custom-fixture' } });
+  });
+
   it('sends idempotency headers for submit, edit, delete, and skip', async () => {
     post.mockResolvedValue({ data: { data: reviewPayload } });
     patch.mockResolvedValue({ data: { data: reviewPayload } });

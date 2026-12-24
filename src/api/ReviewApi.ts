@@ -367,9 +367,9 @@ const normalizeBrandDashboard = (raw: any, viewerId?: string | null): BrandLifec
 const idempotencyHeaders = () => ({ 'Idempotency-Key': createIdempotencyKey() });
 
 export const reviewApi = {
-  async listReviewPrompts(): Promise<ReviewPromptDto[]> {
+  async listReviewPrompts(scope?: { orderId: string } | { customOrderId: string }): Promise<ReviewPromptDto[]> {
     try {
-      const response = await apiClient.get('/reviews/prompts');
+      const response = scope ? await apiClient.get('/reviews/prompts', { params: scope }) : await apiClient.get('/reviews/prompts');
       const data = extractData<unknown[]>(response);
       return Array.isArray(data) ? data.map(normalizePrompt) : [];
     } catch (error) {
