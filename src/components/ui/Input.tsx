@@ -51,7 +51,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       placeholder:text-[color:var(--wiez-text-placeholder)]
       shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-[0_2px_8px_rgba(124,58,237,0.2)]
       border-0
-      focus:outline-none focus:ring-2 focus:ring-[color:var(--brand-primary)]/60
+      focus:outline-none
       transition-[box-shadow,background-color] duration-200
       ${
         error
@@ -94,6 +94,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
             className={baseClasses}
             {...props}
+            aria-invalid={props['aria-invalid'] ?? (error ? true : undefined)}
           />
 
           {/* End Icon */}
