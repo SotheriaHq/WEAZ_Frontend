@@ -10,10 +10,7 @@ export type SettlementPolicyFormValues = {
   upfrontReleasePercent: string;
   settlementDelayHours: string;
   autoReleaseDays: string;
-  finalReleaseTrigger:
-    | 'BUYER_DELIVERY_CONFIRMED'
-    | 'AUTO_AFTER_DELIVERY'
-    | 'ADMIN_APPROVED';
+  finalReleaseTrigger: string;
   isDefault: boolean;
   isActive: boolean;
   effectiveFrom: string;
@@ -28,7 +25,8 @@ export type SettlementPolicyFormErrors = Partial<
     | 'settlementDelayHours'
     | 'autoReleaseDays'
     | 'effectiveFrom'
-    | 'effectiveTo',
+    | 'effectiveTo'
+    | 'finalReleaseTrigger',
     string
   >
 >;
@@ -49,9 +47,11 @@ export const SETTLEMENT_RELEASE_MODE_OPTIONS = [
 ] as const;
 
 export const SETTLEMENT_TRIGGER_OPTIONS = [
-  { value: 'BUYER_DELIVERY_CONFIRMED', label: 'Buyer delivery confirmed' },
-  { value: 'AUTO_AFTER_DELIVERY', label: 'Auto after delivery window' },
-  { value: 'ADMIN_APPROVED', label: 'Admin approved' },
+  { value: 'BUYER_CONFIRMATION', label: 'Buyer confirmation (recorded legacy delay)' },
+  { value: 'BUYER_CONFIRMATION_IMMEDIATE', label: 'Immediate eligibility on explicit buyer receipt (prospective)' },
+  { value: 'BUYER_TIMEOUT', label: 'Buyer timeout (recorded trigger)' },
+  { value: 'ADMIN_APPROVAL', label: 'Admin approval (recorded trigger)' },
+  { value: 'DISPUTE_RESOLUTION', label: 'Dispute resolution (recorded trigger)' },
 ] as const;
 
 const toDateInputValue = (value?: string | null) => {
@@ -77,7 +77,7 @@ export const createEmptySettlementPolicyForm =
     upfrontReleasePercent: '0',
     settlementDelayHours: '48',
     autoReleaseDays: '7',
-    finalReleaseTrigger: 'BUYER_DELIVERY_CONFIRMED',
+    finalReleaseTrigger: 'BUYER_CONFIRMATION',
     isDefault: false,
     isActive: true,
     effectiveFrom: toDateInputValue(new Date().toISOString()),
@@ -96,7 +96,7 @@ export const toSettlementPolicyFormValues = (
   upfrontReleasePercent: String(policy.upfrontReleasePercent ?? 0),
   settlementDelayHours: String(policy.settlementDelayHours ?? 0),
   autoReleaseDays: String(policy.autoReleaseDays ?? 0),
-  finalReleaseTrigger: policy.finalReleaseTrigger as SettlementPolicyFormValues['finalReleaseTrigger'],
+  finalReleaseTrigger: policy.finalReleaseTrigger,
   isDefault: Boolean(policy.isDefault),
   isActive: Boolean(policy.isActive),
   effectiveFrom: toDateInputValue(policy.effectiveFrom),
@@ -160,6 +160,13 @@ export const validateSettlementPolicyForm = (
   const autoReleaseDays = parseNumericString(values.autoReleaseDays);
   if (!Number.isFinite(autoReleaseDays) || autoReleaseDays < 0) {
     errors.autoReleaseDays = 'Auto release days must be 0 or greater.';
+  }
+
+  if (!SETTLEMENT_TRIGGER_OPTIONS.some(option => option.value === values.finalReleaseTrigger)) {
+    errors.finalReleaseTrigger = 'Unknown recorded trigger. Select a supported policy before saving.';
+  }
+  if (values.orderType === 'CUSTOM_ORDER' && values.finalReleaseTrigger === 'BUYER_CONFIRMATION_IMMEDIATE' && settlementDelayHours !== 0) {
+    errors.settlementDelayHours = 'New immediate custom confirmation policies must record zero post-confirmation delay.';
   }
 
   if (!values.effectiveFrom) {
