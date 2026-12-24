@@ -3,6 +3,7 @@ import { fireEvent, render as mount, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MarketItem } from '@/types/market';
 import { createPortal } from 'react-dom';
+import { createRunwayWheelGesture, runwaySwipeDirection } from './desktopRunwayGesture';
 import DesktopRunwayFeed, { requiresRunwayDesignRestore, seededRunwayRank, uniqueRunwayDesigns } from './DesktopRunwayFeed';
 
 const mocks = vi.hoisted(() => ({ fetchDiscovery: vi.fn() }));
@@ -108,5 +109,64 @@ describe('desktop fixed-stage Runway', () => {
     fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
     await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({query:'Lace',anchorDesignId:'Adire'}), expect.any(AbortSignal)));
     expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Buba')).toBeVisible();
+  });
+});
+
+describe('single-design stage input', () => {
+  it('mounts only the current design across wheel momentum, keys and vertical touch', () => {
+    const c = item('Kaftan','linen');
+    render(<DesktopRunwayFeed items={[a,b,c]} />);
+    const stage = screen.getByRole('region', {name:'Scroll through designs'});
+    const meta = screen.getByRole('complementary', {name:'Design information'});
+    const assertActive = (id:string) => {
+      expect(stage.querySelectorAll('[data-active-design]')).toHaveLength(1);
+      expect(stage.querySelector('[data-active-design]')).toHaveAttribute('data-active-design',id);
+      expect(within(meta).getByText(id)).toBeVisible();
+    };
+    assertActive('Adire');
+    expect(screen.queryByText(/Browse looks:/)).not.toBeInTheDocument();
+    fireEvent.wheel(stage,{deltaY:24});
+    assertActive('Adire');
+    fireEvent.wheel(stage,{deltaY:25});
+    assertActive('Buba');
+    fireEvent.wheel(stage,{deltaY:120});
+    fireEvent.wheel(stage,{deltaY:120});
+    assertActive('Buba');
+    fireEvent.keyDown(stage,{key:'ArrowDown',repeat:true});
+    assertActive('Buba');
+    fireEvent.keyDown(stage,{key:'ArrowDown'});
+    assertActive('Kaftan');
+    fireEvent.touchStart(stage,{touches:[{clientX:100,clientY:100}]});
+    fireEvent.touchEnd(stage,{changedTouches:[{clientX:180,clientY:106}]});
+    assertActive('Kaftan');
+    fireEvent.touchStart(stage,{touches:[{clientX:100,clientY:100}]});
+    fireEvent.touchEnd(stage,{changedTouches:[{clientX:101,clientY:200}]});
+    assertActive('Buba');
+    fireEvent.keyDown(stage,{key:'Home'});
+    assertActive('Adire');
+  });
+  it('thresholds wheel noise, normalizes line/page units and resets only after a quiet gesture boundary', () => {
+    const g = createRunwayWheelGesture();
+    expect(g.add(10,0,0,800)).toBe(0);
+    expect(g.add(10,0,30,800)).toBe(0);
+    expect(g.add(30,0,40,800)).toBe(1);
+    expect(g.add(180,0,90,800)).toBe(0);
+    expect(g.add(-180,0,130,800)).toBe(0);
+    expect(g.add(-3,1,400,800)).toBe(-1);
+    expect(g.add(1,2,650,800)).toBe(1);
+    expect(runwaySwipeDirection(100,-5)).toBe(0);
+    expect(runwaySwipeDirection(4,-90)).toBe(1);
+    expect(runwaySwipeDirection(4,90)).toBe(-1);
+  });
+  it('distinguishes discovery failure from empty without substituting feed recommendations', async () => {
+    mocks.fetchDiscovery.mockRejectedValueOnce(new Error('unavailable'));
+    render(<DesktopRunwayFeed items={[a,b]} remoteDiscovery />);
+    const rail = screen.getByRole('complementary',{name:'Discover more designs'});
+    await within(rail).findByText('Discovery is unavailable.');
+    expect(within(rail).queryByRole('button',{name:'Buba'})).not.toBeInTheDocument();
+    expect(within(rail).queryByText('No other designs to show yet.')).not.toBeInTheDocument();
+    mocks.fetchDiscovery.mockResolvedValueOnce({items:[b],nextCursor:undefined});
+    fireEvent.click(within(rail).getByRole('button',{name:'Retry'}));
+    await within(rail).findByRole('button',{name:'Buba'});
   });
 });

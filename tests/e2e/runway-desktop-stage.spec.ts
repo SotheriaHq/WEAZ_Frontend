@@ -51,7 +51,7 @@ async function installMocks(page:Page, longDescription = false) {
     const detail=path.match(/\/(?:designs|collections)\/(col-\d+)$/);
     if(detail){
       const index=raw.findIndex(item=>item.collectionId===detail[1]);
-      if(index>=0)return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:image(index)}}]});
+      if(index>=0)return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:image(index)}},...(index===0?[{id:'media-1-angle',mediaType:'POST_IMAGE',file:{url:image(1)}}]:[])]});
     }
     if(path.endsWith('/comments-unified')){
       const cursor=url.searchParams.get('cursor');
@@ -77,7 +77,7 @@ async function dismissFixtureConsent(page:Page) {
   await expect(reject).not.toBeVisible();
 }
 
-for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1440,height:900},{width:1906,height:841}]) {
+for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1440,height:900},{width:1918,height:874}]) {
   test(`fixed desktop stage is stable at ${viewport.width}×${viewport.height}`,async({page},info)=>{
     await page.setViewportSize(viewport);
     await installMocks(page);
@@ -88,8 +88,8 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
     await dismissFixtureConsent(page);
     await expect(stage).toBeVisible();
-    await expect(page.getByRole('region',{name:'How to browse Runway'})).toBeVisible();
-    await page.getByRole('button',{name:'Got it'}).click();
+    await expect(page.getByRole('region',{name:'How to browse Runway'})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Got it'})).toHaveCount(0);
     const before=await meta.boundingBox();
     const stageBefore=await stage.boundingBox();
     expect(before).not.toBeNull();
@@ -121,7 +121,8 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await expect(picker).toHaveCount(0);
     const docHeight=await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight);
     expect(docHeight).toBeLessThanOrEqual(3);
-    expect((await stage.evaluate(el=>el.scrollHeight-el.clientHeight))).toBeGreaterThan(200);
+    expect((await stage.evaluate(el=>el.scrollHeight-el.clientHeight))).toBeLessThanOrEqual(1);
+    await expect(stage.locator('[data-active-design]')).toHaveCount(1);
     const priorRail=await rail.locator('.desktop-runway-rail-card').allTextContents();
     let nextRailRequests=0;
     page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/collections/runway-discovery'))nextRailRequests++;});
@@ -189,7 +190,6 @@ test('contains portrait, landscape and square, and keeps paging inside the comme
   await installMocks(page);
   await page.goto('/runway');
   await dismissFixtureConsent(page);
-  await page.getByRole('button',{name:'Got it'}).click();
   const stage=page.getByRole('region',{name:'Scroll through designs'});
   const meta=page.getByRole('complementary',{name:'Design information'});
   const composer=meta.getByRole('button',{name:'Post comment'});
@@ -230,7 +230,6 @@ test('the rare long description opens in a layer without displacing comments or 
   await installMocks(page,true);
   await page.goto('/runway');
   await dismissFixtureConsent(page);
-  await page.getByRole('button',{name:'Got it'}).click();
   const meta=page.getByRole('complementary',{name:'Design information'});
   await expect(meta.getByRole('button',{name:'Read full description'})).toBeVisible();
   await expect(meta.getByRole('button',{name:'Store',exact:true})).toBeVisible();
@@ -242,4 +241,67 @@ test('the rare long description opens in a layer without displacing comments or 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(meta.getByRole('button',{name:'Read full description'})).toBeFocused();
+});
+
+test('1918 × 874 viewport has one design during wheel momentum, keyboard and swipes; horizontal keys retain the current design', async ({page}, info) => {
+  await page.setViewportSize({width:1918,height:874});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await installMocks(page);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const rail=page.getByRole('complementary',{name:'Discover more designs'});
+  const assertActive=async (i:number)=>{
+    await expect(meta.getByRole('heading',{name:titles[i]})).toBeVisible();
+    await expect(stage.locator('[data-active-design]')).toHaveCount(1);
+    await expect(stage.locator('[data-active-design]')).toHaveAttribute('data-active-design','col-'+(i+1));
+    await expect(stage.locator('[data-runway-content] img').first()).toHaveCSS('object-fit','contain');
+    expect(await stage.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+  };
+  await assertActive(0);
+  const primary=await stage.boundingBox();
+  const metadata=await meta.boundingBox();
+  const railBefore=await rail.locator('.desktop-runway-rail-card').allTextContents();
+  const viewportColor=await stage.evaluate(el=>getComputedStyle(el.closest('.desktop-runway-stage')!).backgroundColor);
+  const navColor=await page.locator('nav').first().evaluate(el=>getComputedStyle(el).backgroundColor);
+  expect(viewportColor).toBe(navColor);
+  await stage.evaluate(el=>{
+    const host=el as HTMLElement & {__maxStages?:number;__activeObserver?:MutationObserver};
+    host.__maxStages=1;
+    host.__activeObserver=new MutationObserver(()=>{host.__maxStages=Math.max(host.__maxStages!,host.querySelectorAll('[data-active-design]').length);});
+    host.__activeObserver.observe(host,{childList:true,subtree:true});
+  });
+  await stage.hover();
+  await page.mouse.wheel(0,125);
+  await page.mouse.wheel(0,90);
+  await page.mouse.wheel(0,90);
+  await assertActive(1);
+  await stage.focus();
+  await stage.press('ArrowDown');
+  await assertActive(2);
+  await stage.evaluate(el=>{
+    const start=new Touch({identifier:1,target:el,clientX:110,clientY:150});
+    const end=new Touch({identifier:1,target:el,clientX:115,clientY:285});
+    el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[start]}));
+    el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,changedTouches:[end]}));
+  });
+  await assertActive(1);
+  await stage.focus();
+  await stage.press('Home');
+  await assertActive(0);
+  const photo=stage.locator('[data-runway-content]');
+  await expect(photo.getByRole('button',{name:'Next image'})).toBeVisible();
+  await photo.focus();
+  await photo.press('ArrowRight');
+  await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[1].width);
+  await assertActive(0);
+  await photo.press('ArrowLeft');
+  await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[0].width);
+  expect(await stage.evaluate(el=>(el as HTMLElement & {__maxStages?:number}).__maxStages)).toBe(1);
+  expect(await stage.locator('.desktop-runway-slide').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+  expect(await rail.locator('.desktop-runway-rail-card').allTextContents()).toEqual(railBefore);
+  expect(await stage.boundingBox()).toEqual(primary);
+  expect(await meta.boundingBox()).toEqual(metadata);
+  await page.screenshot({path:info.outputPath('one-content-1918x874.png')});
 });
