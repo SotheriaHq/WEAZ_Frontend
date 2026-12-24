@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 type Option = { key: string; label: string };
 
@@ -24,6 +24,22 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
       viewport.current.scrollTop = 0;
     }
     setExpanded(!expanded);
+  };
+  const scrollOptions = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!expanded || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const element = event.currentTarget;
+    const bottom = Math.max(0, element.scrollHeight - element.clientHeight);
+    const scrollByKey: Record<string, number> = {
+      Home: 0,
+      End: bottom,
+      ArrowUp: element.scrollTop - 40,
+      ArrowDown: element.scrollTop + 40,
+      PageUp: element.scrollTop - element.clientHeight,
+      PageDown: element.scrollTop + element.clientHeight,
+    };
+    if (!Object.prototype.hasOwnProperty.call(scrollByKey, event.key)) return;
+    event.preventDefault();
+    element.scrollTop = Math.max(0, Math.min(bottom, scrollByKey[event.key]));
   };
   const [savedKeys, setSavedKeys] = useState<readonly string[]>(selectedKeys);
   useEffect(() => {
@@ -60,6 +76,7 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
           role="region"
           aria-label="Available measurement points"
           tabIndex={expanded ? 0 : undefined}
+          onKeyDown={scrollOptions}
           className="min-w-0 overflow-x-hidden overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
           style={{
             height: expanded && previewHeight !== null ? previewHeight : undefined,

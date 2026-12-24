@@ -83,6 +83,11 @@ describe('measurement selection slots', () => {
     expect(trigger).toHaveAttribute('aria-expanded','true');
     expect(within(region).getAllByRole('button')).toHaveLength(15);
     expect(within(region).getByRole('button',{name:'Point 0'})).toBe(first);
+    Object.defineProperties(region,{scrollHeight:{value:400,configurable:true},clientHeight:{value:231,configurable:true}});
+    expect(fireEvent.keyDown(region,{key:'End'})).toBe(false);
+    expect(region.scrollTop).toBe(169);
+    expect(fireEvent.keyDown(region,{key:'Home'})).toBe(false);
+    expect(region.scrollTop).toBe(0);
     region.scrollTop=100;
     fireEvent.click(within(region).getByRole('button',{name:'Point 14'}));
     expect(region.scrollTop).toBe(100);
