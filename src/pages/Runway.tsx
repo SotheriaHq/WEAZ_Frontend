@@ -861,7 +861,7 @@ const Runway: React.FC<RunwayProps> = () => {
     }
 
     if (!desktopGallery && presentationItems.length > 0) return (
-      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full flex-col gap-0 overflow-hidden px-2 pb-2">
+      <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full flex-col gap-0 overflow-hidden bg-[color:var(--surface-primary)] px-2 pb-2">
         <RunwayQueueNotices />
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <h2 className="truncate text-sm font-semibold">{isDesignFocus ? focusTitle : <>Pinned to “{pinnedQuery}”</>}</h2>
@@ -1080,7 +1080,7 @@ const Runway: React.FC<RunwayProps> = () => {
 
   if (desktopRestoreNeeded && desktopRestore.isLoading) return <div className="flex h-[calc(100dvh-4rem)] items-center justify-center text-sm text-theme-secondary">Loading your design…</div>;
   if (!desktopGallery && !error && desktopStageItems.length > 0) return (
-    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full flex-col gap-0 overflow-hidden px-2 pb-2">
+    <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full flex-col gap-0 overflow-hidden bg-[color:var(--surface-primary)] px-2 pb-2">
       <div className="flex shrink-0 items-center gap-3">
         <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar px-1">{categoryChips}</div>
       </div>

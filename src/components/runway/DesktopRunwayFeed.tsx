@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -10,6 +10,7 @@ import RunwayExposure from './RunwayExposure';
 import { useLockShellViewport } from '@/components/navigation/IslandBottomNav';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import './desktopRunwayStage.css';
+import { createRunwayWheelGesture, runwaySwipeDirection } from './desktopRunwayGesture';
 
 export const runwayIdentity = (item: MarketItem) => item.designId || item.collectionId || item.id;
 export const requiresRunwayDesignRestore = (designId: string | null, items: MarketItem[], feedSettled: boolean) => Boolean(feedSettled && designId && !items.some(item => runwayIdentity(item) === designId));
@@ -73,15 +74,6 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
   const viewport = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
 
-  const [guide, setGuide] = useState(false);
-  useEffect(() => {
-    try { setGuide(localStorage.getItem('aru-desktop-runway-guide-v1') !== 'seen'); }
-    catch { setGuide(true); }
-  }, []);
-  const dismissGuide = () => {
-    setGuide(false);
-    try { localStorage.setItem('aru-desktop-runway-guide-v1', 'seen'); } catch {}
-  };
   const railSource = useMemo(() => uniqueRunwayDesigns(discoveryItems ? [...source, ...discoveryItems] : source), [source, discoveryItems]);
   const accountId = useSelector((state: RootState) => state.user.profile?.id);
   const [anchorDesignId, setAnchorDesignId] = useState(() => active ? runwayIdentity(active) : '');
@@ -106,34 +98,34 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
     const item = source[next];
     if (!item) return;
     setActiveId(runwayIdentity(item));
-    viewport.current?.scrollTo({top: next * viewport.current.clientHeight, behavior: 'auto'});
   };
-  const indexRef = useRef(index);
-  indexRef.current = index;
-  useLayoutEffect(() => {
+  const latest = useRef({ source });
+  latest.current = { source };
+  const step = (direction: number) => {
+    setActiveId(previous => {
+      const items = latest.current.source;
+      const current = Math.max(0, items.findIndex(item => runwayIdentity(item) === previous));
+      const next = items[current + direction];
+      return next ? runwayIdentity(next) : previous;
+    });
+  };
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const swipeStart = useRef<{x:number;y:number}|null>(null);
+  useEffect(() => {
     const root = viewport.current;
     if (!root) return;
-    let previousHeight = root.clientHeight;
-    root.scrollTop = indexRef.current * previousHeight;
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      if (root.clientHeight === previousHeight) return;
-      previousHeight = root.clientHeight;
-      root.scrollTop = indexRef.current * previousHeight;
-    });
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, []);
-  const sourceIds = useMemo(() => source.map(runwayIdentity), [source]);
-  const priorSourceIds = useRef(sourceIds);
-  useLayoutEffect(() => {
-    const previousIds = priorSourceIds.current;
-    priorSourceIds.current = sourceIds;
-    const indexNow = indexRef.current;
-    if (previousIds[indexNow] === sourceIds[indexNow]) return;
-    const root = viewport.current;
-    if (root) root.scrollTop = indexNow * root.clientHeight;
-  }, [sourceIds]);
+    const gesture = createRunwayWheelGesture();
+    const listener = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      if (event.deltaY === 0) return;
+      event.preventDefault();
+      const direction = gesture.add(event.deltaY, event.deltaMode, performance.now(), root.clientHeight);
+      if (direction) stepRef.current(direction);
+    };
+    root.addEventListener('wheel', listener, {passive:false});
+    return () => root.removeEventListener('wheel', listener);
+  }, [Boolean(active)]);
   const lastReported = useRef<string | null>(null);
   useEffect(() => {
     if (!active || !onActiveDesignChange || lastReported.current === runwayIdentity(active)) return;
@@ -150,10 +142,6 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
   if (!active) return null;
   return (
     <div className="desktop-runway-stage">
-      {guide ? <section id="desktop-runway-guide" className="desktop-runway-guide" aria-label="How to browse Runway">
-        <p><strong>Browse looks:</strong> Scroll inside the canvas or focus it and press ↑ or ↓. Use ← or →, or swipe sideways, for photos in a look. Use Details for discussion and actions, or Discover to jump to another design.</p>
-        <button type="button" onClick={dismissGuide}>Got it</button>
-      </section> : null}
       <section className="desktop-runway-center" aria-label="Runway stage">
         <div className="desktop-runway-stage-controls">
           <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous design">↑</button>
@@ -161,26 +149,37 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
           <button type="button" onClick={() => move(index + 1)} disabled={index === source.length - 1} aria-label="Next design">↓</button>
         </div>
         <div ref={viewport} className="desktop-runway-viewport" role="region" aria-label="Scroll through designs" tabIndex={0}
-          onScroll={event => {
-            const root = event.currentTarget;
-            if (!root.clientHeight) return;
-            const item = source[Math.min(source.length - 1, Math.max(0, Math.round(root.scrollTop / root.clientHeight)))];
-            if (item) setActiveId(runwayIdentity(item));
-          }}
+          aria-description="Use the mouse wheel or up and down arrows to change designs. Left and right arrows within the photo change images."
           onKeyDown={event => {
-            if (event.target !== event.currentTarget) return;
-            const next = ['ArrowDown','PageDown'].includes(event.key) ? index+1 : ['ArrowUp','PageUp'].includes(event.key) ? index-1 : event.key === 'Home' ? 0 : event.key === 'End' ? source.length-1 : null;
-            if (next !== null) {event.preventDefault(); move(next);}
+            const element = event.target as HTMLElement;
+            if (!event.currentTarget.contains(element) || element.closest('button,input,textarea,select,video,[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
+            const direction = ['ArrowDown','PageDown'].includes(event.key) ? 1 : ['ArrowUp','PageUp'].includes(event.key) ? -1 : 0;
+            if (direction) {event.preventDefault(); if (!event.repeat) step(direction);}
+            else if (event.key === 'Home' || event.key === 'End') {event.preventDefault(); move(event.key === 'Home' ? 0 : source.length-1);}
+          }}
+          onTouchStart={event => {
+            if (!event.currentTarget.contains(event.target as Node) || event.touches.length !== 1 || (event.target as HTMLElement).closest('button,input,textarea,select,video')) {swipeStart.current = null;return;}
+            swipeStart.current = {x:event.touches[0].clientX,y:event.touches[0].clientY};
+          }}
+          onTouchCancel={() => {swipeStart.current = null;}}
+          onTouchEnd={event => {
+            if (!event.currentTarget.contains(event.target as Node)) return;
+            const start = swipeStart.current;
+            swipeStart.current = null;
+            const point = event.changedTouches[0];
+            if (!start || !point) return;
+            const direction = runwaySwipeDirection(point.clientX-start.x,point.clientY-start.y);
+            if(direction) step(direction);
           }}>
-          {source.map((item, i) => <div key={runwayIdentity(item)} className="desktop-runway-slide">
-            {i === index && target ? (
-              <RunwayExposure designId={runwayIdentity(item)} className="h-full min-h-0 w-full">
-                <DesignViewModalContent open item={item} onClose={() => {}}
-                  onCommentCountChange={count => onCommentCountChange?.(item.id, count)}
+          <div key={runwayIdentity(active)} data-active-design={runwayIdentity(active)} className="desktop-runway-slide">
+            {target ? (
+              <RunwayExposure designId={runwayIdentity(active)} className="h-full min-h-0 w-full">
+                <DesignViewModalContent open item={active} onClose={() => {}}
+                  onCommentCountChange={count => onCommentCountChange?.(active.id, count)}
                   embeddedPanel={{target, detailsExpanded:true, actionsExpanded:true, commentsExpanded:true}} />
               </RunwayExposure>
-            ) : Math.abs(i-index) <= 1 ? <Poster item={item} lazy={false}/> : null}
-          </div>)}
+            ) : <Poster item={active} lazy={false}/>}
+          </div>
         </div>
       </section>
       <aside className="desktop-runway-metadata" aria-label="Design information">
@@ -195,8 +194,8 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
           else void discovery.refetch();
         }}>↻</button> : null}</div>
         {remoteDiscovery ? <form className="desktop-runway-filter" onSubmit={event => {event.preventDefault();setFilter({query:form.query.trim(),tag:form.tag.trim()});}}>
-          <input type="search" aria-label="Search discovery" placeholder="Search designs" value={form.query} onChange={event => setForm({...form,query:event.target.value})}/>
-          <input aria-label="Filter discovery by tag" placeholder="Tag" value={form.tag} onChange={event => setForm({...form,tag:event.target.value})}/>
+          <input type="search" maxLength={100} aria-label="Search discovery" placeholder="Search designs" value={form.query} onChange={event => setForm({...form,query:event.target.value})}/>
+          <input maxLength={80} aria-label="Filter discovery by tag" placeholder="Tag" value={form.tag} onChange={event => setForm({...form,tag:event.target.value})}/>
           <button type="submit">Apply filters</button>
           <select aria-label="Sort discovery" value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
             <option value="recommended">Recommended</option><option value="newest">Newest</option><option value="random">Random</option>
@@ -212,7 +211,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, hasMore, load
               setActiveId(runwayIdentity(item));
             }
           }}><span className="desktop-runway-thumbnail"><Poster item={item}/></span><span title={item.collectionTitle}>{item.collectionTitle}</span></button>)}
-          {remoteDiscovery && discovery.isError ? <div><p>Could not load discovery.</p><button type="button" onClick={() => void discovery.refetch()}>Retry</button></div> : null}
+          {remoteDiscovery && discovery.isError ? <div role="status"><p>Discovery is unavailable.</p><button type="button" disabled={discovery.isFetching} onClick={() => void discovery.refetch()}>Retry</button></div> : null}
           {remoteDiscovery && discovery.isPending ? <p>Loading discovery…</p> : null}
           {!candidates.length && (!remoteDiscovery || (!discovery.isPending && !discovery.isError)) && <p>No other designs to show yet.</p>}
           {(remoteDiscovery ? discovery.hasNextPage : (discoveryHasMore ?? hasMore)) && <button type="button"
