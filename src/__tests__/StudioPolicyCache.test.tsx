@@ -7,6 +7,18 @@ import StorePoliciesSettings from '@/components/settings/tabs/StorePoliciesSetti
 import { queryKeys } from '@/query/queryKeys';
 
 const state = vi.hoisted(() => ({ actorId: 'actor-a', brandId: 'actor-a-brand' }));
+const delivery = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), scopeBump: 0 }));
+vi.mock('@/api/httpClient', () => ({
+  apiClient: { get: delivery.get, patch: delivery.patch },
+  getApiSecurityIdentity: () => state.actorId,
+  getApiSessionScope: () => (state.actorId === 'actor-a' ? 1 : 2) + delivery.scopeBump,
+}));
+vi.mock('@/components/forms/UniversalSelect', () => ({
+  default: ({ label, options, onChange, value }: { label: string; options: { value: string; label: string }[]; onChange: (value: string) => void; value: string }) =>
+    <label>{label}<select value={value} onChange={event => onChange(event.target.value)}>
+      <option value="">Choose</option>{options.map(row => <option key={row.value} value={row.value}>{row.label}</option>)}
+    </select></label>,
+}));
 const api = vi.hoisted(() => ({ policies: vi.fn(), general: vi.fn(), savePolicies: vi.fn(), saveProfile: vi.fn(), impact: vi.fn() }));
 vi.mock('react-redux', () => ({ useSelector: (select: (s: unknown) => unknown) => select({ user: { profile: { id: state.actorId, activeBrandId: state.brandId } } }) }));
 vi.mock('@/api/StoreApi', () => ({ getStorePolicies: api.policies, getStoreGeneralSettings: api.general, updateStorePolicies: api.savePolicies, updateStoreProfile: api.saveProfile, getCustomOrderLeadTimeImpact: api.impact }));
@@ -25,6 +37,9 @@ beforeEach(() => {
   state.actorId = 'actor-a'; state.brandId = 'actor-a-brand';
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 180_000, gcTime: 1_800_000 } } });
   vi.clearAllMocks();
+  delivery.get.mockReset().mockResolvedValue({ data: { enabled: false, revision: null } });
+  delivery.patch.mockReset();
+  delivery.scopeBump = 0;
   api.policies.mockResolvedValue({ brandId: 'actor-a-brand', returnsAccepted: true });
   api.general.mockResolvedValue({ brandId: 'actor-a-brand', contactEmail: 'brand@example.invalid' });
   api.savePolicies.mockResolvedValue({}); api.saveProfile.mockResolvedValue({});
@@ -102,5 +117,83 @@ describe('Studio policy cache and draft protection', () => {
     expect(notice.textContent).toContain('and 1 more.');
     fireEvent.change(input, { target: { value: '4-7' } });
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+});
+
+const deliveryContract = {
+  enabled: true, revision: 'server-revision', rules: [],
+  destinations: [{ destinationId: 'ng-la', countryCode: 'NG', countryLabel: 'Nigeria', subdivisionCode: 'LA', subdivisionLabel: 'Lagos', timeZones: ['Africa/Lagos'] }],
+  methods: [{ methodId: 'standard', label: 'Standard Shipping' }], currencies: ['NGN'], calendars: ['CALENDAR_DAYS'],
+};
+function fillDeliveryRule() {
+  fireEvent.click(screen.getByRole('button', { name: 'New rule' }));
+  fireEvent.change(screen.getByLabelText('Destination'), { target: { value: 'ng-la' } });
+  fireEvent.change(screen.getByLabelText('Delivery method'), { target: { value: 'standard' } });
+  expect(screen.getByLabelText('Time zone')).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Africa/Lagos' } });
+  fireEvent.change(screen.getByLabelText('Shipping fee (₦)'), { target: { value: '2500.50' } });
+  for (const [label, value] of [['Earliest dispatch (days)', '1'], ['Latest dispatch (days)', '2'], ['Shortest transit (days)', '2'], ['Longest transit (days)', '4']]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+}
+
+describe('curated seller standard delivery rules', () => {
+  it('does not expose rule editing or write when disabled', async () => {
+    mount();
+    await screen.findByDisplayValue('brand@example.invalid');
+    await waitFor(() => expect(delivery.get).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('button', { name: 'New rule' })).not.toBeInTheDocument();
+    expect(delivery.patch).not.toHaveBeenCalled();
+  });
+
+  it('saves only an explicit rule using curated choices and the same read revision', async () => {
+    delivery.get.mockResolvedValue({ data: deliveryContract });
+    let resolve!: (value: { data: unknown }) => void;
+    delivery.patch.mockImplementation(() => new Promise(r => { resolve = r; }));
+    mount();
+    await screen.findByRole('button', { name: 'New rule' });
+    fillDeliveryRule();
+    expect(delivery.patch).not.toHaveBeenCalled();
+    const save = screen.getByRole('button', { name: 'Save delivery rules' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    const rule = { countryCode: 'NG', subdivisionCode: 'LA', methodId: 'standard', timeZone: 'Africa/Lagos', currency: 'NGN',
+      calendar: 'CALENDAR_DAYS', dispatchMinDays: 1, dispatchMaxDays: 2, transitMinDays: 2, transitMaxDays: 4, rateMinor: 250050 };
+    expect(delivery.patch).toHaveBeenCalledOnce();
+    expect(delivery.patch).toHaveBeenCalledWith('/store/policies/standard-delivery-options', {
+      standardDeliveryRules: [rule], standardDeliveryRulesExpectedRevision: 'server-revision',
+    }, expect.objectContaining({ _authScope: 1, _securityIdentity: 'actor-a' }));
+    await act(async () => resolve({ data: { ...deliveryContract, rules: [rule], revision: 'new-server-revision' } }));
+    expect(await screen.findByText('Standard delivery rules saved.')).toBeVisible();
+    expect(api.savePolicies).not.toHaveBeenCalled();
+    expect(api.saveProfile).not.toHaveBeenCalled();
+  });
+
+  it('does not overwrite or auto-retry when the revision changes', async () => {
+    delivery.get.mockResolvedValue({ data: deliveryContract });
+    delivery.patch.mockRejectedValue({ isAxiosError: true, response: { status: 409 } });
+    mount();
+    await screen.findByRole('button', { name: 'New rule' });
+    fillDeliveryRule();
+    fireEvent.click(screen.getByRole('button', { name: 'Save delivery rules' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed elsewhere');
+    expect(screen.queryByRole('button', { name: 'Save delivery rules' })).not.toBeInTheDocument();
+    expect(delivery.patch).toHaveBeenCalledOnce();
+    delivery.get.mockResolvedValue({ data: { ...deliveryContract, revision: 'changed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reload delivery rules' }));
+    await screen.findByRole('button', { name: 'New rule' });
+    expect(delivery.patch).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Save delivery rules' })).toBeDisabled();
+  });
+  it('does not submit rules loaded under a different session scope', async () => {
+    delivery.get.mockResolvedValue({ data: deliveryContract });
+    mount();
+    await screen.findByRole('button', { name: 'New rule' });
+    fillDeliveryRule();
+    delivery.scopeBump = 10;
+    fireEvent.click(screen.getByRole('button', { name: 'Save delivery rules' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your sign-in changed');
+    expect(delivery.patch).not.toHaveBeenCalled();
   });
 });
