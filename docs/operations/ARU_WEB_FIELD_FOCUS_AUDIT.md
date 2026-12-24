@@ -1,0 +1,135 @@
+# ARU Web text-entry focus audit
+
+Reviewed SIT baseline b591c8b2. The reported Admin Disputes search had its own `focus:border-primary` utility, rather than using the shared input. It was not a browser-only blue default. The inventory below identifies 120 production TSX files with focus border/ring/shadow utilities (not 120 confirmed visible text-field issues; some match buttons or other controls). Shared styles also supplied halos independently of utility classes.
+
+## Common sources and scope
+
+- Shopper/Market/Runway: SearchField uses `wiez-search-input` (focus scaling and halo); profile, checkout, cart, design & product, order, messaging/CommentInput, and measurement fields include local focus utilities; CSS policy applies to their actual text entry controls.
+- Studio: product, catalog, collection, finance, dashboard/orders, reviews, store wizard, brand and user settings, staff and notifications use shared text inputs plus direct utilities.
+- Admin: Disputes is a direct local class; moderation, governance, messaging, reviews, accounts, taxonomies, verification and admin settings contain similar direct utilities.
+- Shared: Input and Textarea used a perimeter ring, TextField uses `wiez-field-input`, TextAreaField/SelectField variants have focus shadows, PhoneNumberField uses `form-field`, UniversalSelect's search had a ring and focused menu border. Auth CSS and Runway stage also had independent focus treatments.
+- Native: native shared Input at SIT has an explicit 2px active border/absolute fieldRing except the bare variant, plus focus label tone; native independent source/APK correction remains separate. Studio embedded WebView inherits the Web rule.
+
+Policy: text-entry only, no focus expansion/scale or perimeter ring, retain label and caret, single system-colored bottom indicator; invalid fields retain red indicator and error text. Keyboard focus uses a visible 3px underline and a forced-colors outline. Buttons, option focus/selection, checkbox/radio/file/slider controls and disabled states are not reset. Unlike a blanket `outline:none`, the new rule intentionally supplies the visible focus replacement. Existing raw field border focus utilities use neutral border color while active, except explicit validation/transparent variants.
+
+## Source inventory (candidate utilities, inspect by actual element)
+- `src/components/Button.tsx`
+- `src/components/admin/BrandAutoPublishCard.tsx`
+- `src/components/admin/market/MarketSectionPublishingPanel.tsx`
+- `src/components/bagging/BagFittingsModal.tsx`
+- `src/components/catalog/CatalogShopTab.tsx`
+- `src/components/catalog/ContentTile.tsx`
+- `src/components/catalog/InlineProductDetail.tsx`
+- `src/components/catalog/ProfileHeader.tsx`
+- `src/components/collections/DiscountSaleModal.tsx`
+- `src/components/collections/InlineCollectionViewer.tsx`
+- `src/components/collections/UpdatePriceTagsModal.tsx`
+- `src/components/comments/CommentComposer.tsx`
+- `src/components/content-integrity/ReportContentButton.tsx`
+- `src/components/custom-orders/AdminNoticePanel.tsx`
+- `src/components/custom-orders/CustomOrderConfigurationEditor.tsx`
+- `src/components/custom-orders/CustomOrderIndicator.tsx`
+- `src/components/custom-orders/CustomOrderUi.tsx`
+- `src/components/custom-orders/DelayDisputePanel.tsx`
+- `src/components/custom-orders/ExtensionDecisionPanel.tsx`
+- `src/components/designs/FilterPanel.tsx`
+- `src/components/forms/SelectField.tsx`
+- `src/components/forms/TextAreaField.tsx`
+- `src/components/forms/UniversalSelect.tsx`
+- `src/components/market/MarketTrendingTodayModal.tsx`
+- `src/components/market/composed/MarketCardCell.tsx`
+- `src/components/market/composed/MarketComposedRail.tsx`
+- `src/components/market/composed/MarketFilterControls.tsx`
+- `src/components/market/composed/MarketFilterSheet.tsx`
+- `src/components/market/composed/MarketListToolbar.tsx`
+- `src/components/market/composed/MarketNotice.tsx`
+- `src/components/market/composed/SponsoredCategoryPlacement.tsx`
+- `src/components/messaging/ComposeArea.tsx`
+- `src/components/messaging/MessageBubble.tsx`
+- `src/components/messaging/OrderConversationButton.tsx`
+- `src/components/payments/SaveCardForm.tsx`
+- `src/components/payouts/PayoutConfirmDialog.tsx`
+- `src/components/profile/AvatarCard.tsx`
+- `src/components/profile/CollectionCard.tsx`
+- `src/components/profile/EditProfileModal.tsx`
+- `src/components/profile/GenderPrompt.tsx`
+- `src/components/profile/ProfileActionsBar.tsx`
+- `src/components/profile/ProfileHeaderQuickEditModal.tsx`
+- `src/components/profile/ProfileImageModal.tsx`
+- `src/components/reviews/ReviewComposerModal.tsx`
+- `src/components/reviews/ReviewFormModal.tsx`
+- `src/components/settings/tabs/AccountSecuritySettings.tsx`
+- `src/components/settings/tabs/BrandProfileSettings.tsx`
+- `src/components/settings/tabs/SecuritySettings.tsx`
+- `src/components/settings/tabs/SizeFitSettings.tsx`
+- `src/components/settings/tabs/StoreGeneralSettings.tsx`
+- `src/components/sizing/StableMeasurementOptions.tsx`
+- `src/components/store/BrandSettlementNoteFlag.tsx`
+- `src/components/store/StorePaymentAccountPanel.tsx`
+- `src/components/store/wizard/CreateCollectionModal.tsx`
+- `src/components/store/wizard/CreateLookModal.tsx`
+- `src/components/store/wizard/StorePoliciesStep.tsx`
+- `src/components/store/wizard/StoreReviewStep.tsx`
+- `src/components/store/wizard/StoreSocialStep.tsx`
+- `src/components/store/wizard/StoreWelcomeScreen.tsx`
+- `src/components/studio/StudioListPagination.tsx`
+- `src/components/studio/StudioOrdersHeader.tsx`
+- `src/components/studio/store/StoreFilterDrawer.tsx`
+- `src/components/studio/store/StoreProductsPanel.tsx`
+- `src/components/studio/store/StudioCollectionBack.tsx`
+- `src/components/studio/store/modals/BulkDeleteProductsModal.tsx`
+- `src/components/studio/store/modals/DeleteProductModal.tsx`
+- `src/components/studio/verification/VerificationHistoryPanel.tsx`
+- `src/components/studio/verification/VisitScheduleModal.tsx`
+- `src/components/tags/HashtagPickerModal.tsx`
+- `src/components/ui/Button.tsx`
+- `src/components/ui/CommentInput.tsx`
+- `src/components/ui/Dropdown.tsx`
+- `src/components/ui/InfoTooltip.tsx`
+- `src/components/ui/Input.tsx`
+- `src/components/ui/SegmentChips.tsx`
+- `src/components/ui/Select.tsx`
+- `src/components/ui/Switch.tsx`
+- `src/components/ui/Textarea.tsx`
+- `src/pages/MarketSectionComposedPage.tsx`
+- `src/pages/Runway.tsx`
+- `src/pages/admin/AdminAuditPage.tsx`
+- `src/pages/admin/AdminCollectionsPage.tsx`
+- `src/pages/admin/AdminContentManagementPage.tsx`
+- `src/pages/admin/AdminContentReviewPage.tsx`
+- `src/pages/admin/AdminDisputesPage.tsx`
+- `src/pages/admin/AdminMarketGovernancePage.tsx`
+- `src/pages/admin/AdminMessagingPage.tsx`
+- `src/pages/admin/AdminModerationPage.tsx`
+- `src/pages/admin/AdminMonitoringPage.tsx`
+- `src/pages/admin/AdminOrdersPage.tsx`
+- `src/pages/admin/AdminProductsPage.tsx`
+- `src/pages/admin/AdminReviewsPage.tsx`
+- `src/pages/admin/AdminSettingsPage.tsx`
+- `src/pages/admin/AdminTagsPage.tsx`
+- `src/pages/admin/AdminTaxonomyPage.tsx`
+- `src/pages/admin/modals/AccountManageModal.tsx`
+- `src/pages/admin/modals/CreateAdminModal.tsx`
+- `src/pages/admin/modals/FeatureItemModal.tsx`
+- `src/pages/admin/panels/AccountsPanel.tsx`
+- `src/pages/admin/panels/BrandsPanel.tsx`
+- `src/pages/admin/panels/InReviewPanel.tsx`
+- `src/pages/catalog/Catalog.tsx`
+- `src/pages/catalog/ProductDetailsPage.tsx`
+- `src/pages/checkout/CheckoutPage.tsx`
+- `src/pages/checkout/PaymentDetailsSection.tsx`
+- `src/pages/custom-orders/CustomOrderComposerPage.tsx`
+- `src/pages/dashboard/FinancePage.tsx`
+- `src/pages/dashboard/OrderManagement.tsx`
+- `src/pages/messages/MessagingManagementPage.tsx`
+- `src/pages/profile/EndUserProfile.tsx`
+- `src/pages/profile/EndUserQuickEditModal.tsx`
+- `src/pages/profile/EndUserSizeFitModal.tsx`
+- `src/pages/profile/EndUserSizeFitQuickShareModal.tsx`
+- `src/pages/profile/tabs/OrdersPanel.tsx`
+- `src/pages/profile/tabs/SavedTab.tsx`
+- `src/pages/settings/SubscriptionBillingSettings.tsx`
+- `src/pages/studio/BrandReviewsDashboardPage.tsx`
+- `src/pages/studio/CustomOrdersPage.tsx`
+- `src/pages/studio/products/EditProduct.tsx`
+- `src/pages/studio/store/StoreCollectionCreate.tsx`

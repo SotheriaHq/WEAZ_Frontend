@@ -438,7 +438,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
 
               <div className="text-right">
                 <p className="text-sm text-gray-500 dark:text-gray-400">Total</p>
-                <p className="money text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
+                <p className="money text-2xl font-extrabold tracking-tight text-[color:var(--wiez-action-brand)] sm:text-3xl">
                   {formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}
                 </p>
               </div>
@@ -1636,15 +1636,25 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const standardSummaryByOrderId = ordersData?.standardSummaryByOrderId ?? {};
   const customSummaryByOrderId = ordersData?.customSummaryByOrderId ?? {};
   const error = ordersError ? 'Unable to load your orders right now.' : null;
+  const urlOrderId = mode === 'full' ? searchParams.get('orderId') : null;
+  const rawUrlKind = mode === 'full' ? searchParams.get('kind') : null;
+  const standardCompletedFromUrl = rawUrlKind === 'standard' && searchParams.get('status')?.toLowerCase() === 'completed';
   const [query, setQuery] = useState('');
-  const [standardStatus, setStandardStatus] = useState<StandardStatusFilter>('ALL');
+  const [standardStatus, setStandardStatus] = useState<StandardStatusFilter>(
+    standardCompletedFromUrl ? 'COMPLETED' : 'ALL',
+  );
+  const [lastCompletedRoute, setLastCompletedRoute] = useState(standardCompletedFromUrl);
+  if (lastCompletedRoute !== standardCompletedFromUrl) {
+    setLastCompletedRoute(standardCompletedFromUrl);
+    if (standardCompletedFromUrl) {
+      setStandardStatus('COMPLETED');
+      setQuery('');
+    }
+  }
   const [customStatus, setCustomStatus] = useState<CustomStatusFilter>('ALL');
   const [activeView, setActiveView] = useState<OrdersView>('standard');
   const [selectedCustomPreview, setSelectedCustomPreview] = useState<CustomOrderListItem | null>(null);
 
-  const urlOrderId = mode === 'full' ? searchParams.get('orderId') : null;
-  const rawUrlKind = mode === 'full' ? searchParams.get('kind') : null;
-  const standardCompletedFromUrl = rawUrlKind === 'standard' && searchParams.get('status')?.toLowerCase() === 'completed';
   const urlKind: OrdersView | null =
     rawUrlKind === 'standard' || rawUrlKind === 'custom' ? rawUrlKind : null;
   const urlSelection: OrdersPanelSelection | null =
@@ -1674,12 +1684,6 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     if (mode !== 'full' || !urlKind) return;
     setActiveView(urlKind);
   }, [mode, urlKind]);
-
-  useEffect(() => {
-    if (!standardCompletedFromUrl) return;
-    setStandardStatus('COMPLETED');
-    setQuery('');
-  }, [standardCompletedFromUrl]);
 
   const standardFilteredOrders = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -1949,7 +1953,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                           <p className="break-words text-sm font-semibold text-gray-900 dark:text-white">
                             {firstItem?.name || 'Order'}
                           </p>
-                          <p className="money shrink-0 text-sm text-gray-900 dark:text-white">
+                          <p className="money min-w-0 shrink-0 text-sm text-[color:var(--wiez-action-brand)]">
                             {formatCurrency(order.totalAmount, order.currency)}
                           </p>
                         </div>
@@ -2034,7 +2038,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                         <div className="break-words text-sm font-semibold text-gray-900 dark:text-white">
                           {order.sourceTitle}
                         </div>
-                        <div className="money shrink-0 text-sm text-gray-900 dark:text-white">
+                        <div className="money min-w-0 shrink-0 text-sm text-[color:var(--wiez-action-brand)]">
                           {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
                         </div>
                       </div>

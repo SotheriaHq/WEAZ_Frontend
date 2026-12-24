@@ -26,6 +26,7 @@ export interface InitializeUnifiedCheckoutRequest {
   idempotencyKey?: string;
   validationSessionId?: string;
   expectedTotalMinor?: number;
+  standardDeliveryAcceptance?: { quoteId: string; accepted: true };
   expectedCurrency?: string;
   acceptPaystackProviderFee?: boolean;
 }
@@ -45,7 +46,24 @@ export interface UnifiedCheckoutQuoteLine {
   lineTotal: number;
 }
 
+export type StandardDeliverySelection = { addressId: string; destinationId: string; sellers: { sellerId: string; methodId: string }[] };
+export type StandardDeliveryWindow = {
+  sellerId: string; methodId: string; calendar: 'CALENDAR_DAYS'; timeZone: string; rateMinor: number;
+  dispatchEarliestDate: string; dispatchLatestDate: string; deliveryEarliestDate: string; deliveryLatestDate: string;
+};
+export type StandardDeliveryQuote = {
+  status: 'AVAILABLE'; quoteId: string; expiresAt: string; currency: string; shippingMinor: number; windows: StandardDeliveryWindow[];
+  netMinor: number; feeMinor: number; grossMinor: number; feeEstimated: true;
+  feePolicyVersion: string; checkoutTermsVersion: string; fittingTerms: 'STANDARD_NO_FITTING_V1';
+  sellerTerms: { sellerId: string; returns: { accepted: boolean; window?: string | null; conditions: string[]; method?: string | null }; cancellation: string; returnsPolicyVersion: string; cancellationPolicyVersion: string }[];
+} | { status: 'UNAVAILABLE'; reason?: string };
+export type StandardDeliveryOptions = {
+  status: 'AVAILABLE'; sellers: { sellerId: string; methods: { methodId: string; label: string }[] }[];
+} | { status: 'UNAVAILABLE'; reason?: string; destinations?: { destinationId: string; countryLabel: string; subdivisionLabel: string }[] };
+export const STANDARD_DELIVERY_REQUOTE_REQUIRED = 'STANDARD_DELIVERY_REQUOTE_REQUIRED';
+
 export interface UnifiedCheckoutQuote {
+  standardDelivery?: StandardDeliveryQuote;
   currency: string;
   payable: boolean;
   items: UnifiedCheckoutQuoteLine[];
@@ -297,6 +315,9 @@ export interface BuyerPaymentHistoryItem {
   createdAt: string;
   updatedAt: string;
   orderCount: number;
+  standardDeliveryRecoveryCanonical?: boolean;
+  standardDeliveryRecoveryDecisionAvailable?: boolean;
+  standardDeliveryRecoveryDecisionState?: 'REFUND_REVIEW_REQUESTED'|'UPDATED_TERMS_ACCEPTED'|null;
 }
 export interface BuyerPaymentHistoryPage {
   items: BuyerPaymentHistoryItem[];
@@ -322,6 +343,44 @@ export type CapturedPaymentRecoveryResult = { reference: string; status: 'PAID' 
 type CapturedPaymentRecoveryQuoteResult = CapturedPaymentQuote | { status: 'REFUND_REVIEW_REQUESTED' };
 
 const recoveryMinorIsValid = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+
+export type StandardDeliveryDecision = 'ACCEPT_UPDATED_TERMS' | 'REFUND_REVIEW';
+export type StandardRecoveryDisplayTerms = {
+  currency: 'NGN'; subtotalMinor:number; shippingMinor:number; netMinor:number; feeMinor:number; grossMinor:number;
+  items:Array<{name:string;size:string|null;color:string|null;quantity:number;unitMinor:number}>;
+  delivery:Array<{methodId:string;earliestDate:string;latestDate:string;rateMinor:number}>;
+  sellerTerms:Array<{returnsPolicyVersion:string;cancellationPolicyVersion:string}>;
+  checkoutTermsVersion:string;
+};
+export type StandardDeliveryRecoveryProposal = {
+  status:'DECISION_REQUIRED';reference:string;proposalId:string;expiresAt:string;canAcceptUpdatedTerms:boolean;canRequestRefundReview:boolean;
+  original:StandardRecoveryDisplayTerms;current:StandardRecoveryDisplayTerms|null;changes:string[];reason:string|null;
+};
+type StandardDeliveryRecoveryPrior={status:'REFUND_REVIEW_REQUESTED'|'UPDATED_TERMS_ACCEPTED';reference:string;orderIds:string[]};
+type StandardDeliveryRecoveryResult={status:'PAID'|'REFUND_REVIEW_REQUESTED';reference:string;orderIds:string[]};
+const canonicalText=(v:unknown):v is string=>typeof v==='string'&&v.trim().length>0;
+const canonicalDay=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+function validStandardTerms(t:StandardRecoveryDisplayTerms|null):t is StandardRecoveryDisplayTerms {
+  return !!t&&t.currency==='NGN'&&[t.subtotalMinor,t.shippingMinor,t.netMinor,t.feeMinor,t.grossMinor].every(recoveryMinorIsValid)&&
+    t.subtotalMinor+t.shippingMinor===t.netMinor&&t.netMinor+t.feeMinor===t.grossMinor&&Array.isArray(t.items)&&t.items.length>0&&
+    t.items.every(i=>i&&canonicalText(i.name)&&recoveryMinorIsValid(i.quantity)&&i.quantity>0&&recoveryMinorIsValid(i.unitMinor)&&(i.size===null||typeof i.size==='string')&&(i.color===null||typeof i.color==='string'))&&
+    t.items.reduce((n,i)=>n+i.quantity*i.unitMinor,0)===t.subtotalMinor&&Array.isArray(t.delivery)&&t.delivery.length>0&&
+    t.delivery.every(d=>d&&canonicalText(d.methodId)&&canonicalDay(d.earliestDate)&&canonicalDay(d.latestDate)&&d.earliestDate<=d.latestDate&&recoveryMinorIsValid(d.rateMinor))&&
+    t.delivery.reduce((n,d)=>n+d.rateMinor,0)===t.shippingMinor&&Array.isArray(t.sellerTerms)&&t.sellerTerms.length>0&&t.sellerTerms.every(s=>s&&canonicalText(s.returnsPolicyVersion)&&canonicalText(s.cancellationPolicyVersion))&&canonicalText(t.checkoutTermsVersion);
+}
+function validProposal(p:StandardDeliveryRecoveryProposal,reference:string):boolean {
+  if(!p||p.reference!==reference||p.status!=='DECISION_REQUIRED'||!(/^[0-9a-f]{64}$/).test(p.proposalId)||
+    !Number.isFinite(Date.parse(p.expiresAt))||Date.parse(p.expiresAt)<=Date.now()||Date.parse(p.expiresAt)>Date.now()+360000||!validStandardTerms(p.original)||
+    !(p.current===null||validStandardTerms(p.current))||typeof p.canAcceptUpdatedTerms!=='boolean'||typeof p.canRequestRefundReview!=='boolean'||
+    !Array.isArray(p.changes)||!p.changes.every(canonicalText)||!(p.reason===null||canonicalText(p.reason)))return false;
+  if(!p.canAcceptUpdatedTerms)return true;
+  const c=p.current,o=p.original;
+  return !!c&&p.changes.length>0&&p.changes.every(v=>v==='DELIVERY')&&
+    (['subtotalMinor','shippingMinor','netMinor','feeMinor','grossMinor'] as const).every(k=>o[k]===c[k])&&
+    JSON.stringify(o.items)===JSON.stringify(c.items)&&JSON.stringify(o.sellerTerms)===JSON.stringify(c.sellerTerms)&&o.checkoutTermsVersion===c.checkoutTermsVersion;
+}
+const validOrderIds=(ids:unknown):ids is string[]=>Array.isArray(ids)&&ids.every(canonicalText);
+
 
 export const paymentApi = {
   async getBuyerPaymentStatus(reference: string, signal?: AbortSignal): Promise<BuyerPaymentHistoryItem> {
@@ -353,13 +412,24 @@ export const paymentApi = {
   async quoteUnified(
     shippingState: string,
     signal?: AbortSignal,
+    standardDeliverySelection?: StandardDeliverySelection,
   ): Promise<UnifiedCheckoutQuote> {
     const res = await apiClient.post(
       '/payment/quote-unified',
-      { shippingState },
+      { shippingState, ...(standardDeliverySelection ? { standardDeliverySelection } : {}) },
       { signal },
     );
     return extract<UnifiedCheckoutQuote>(res);
+  },
+
+  async getStandardDeliveryOptions(addressId: string, signal: AbortSignal, destinationId?: string): Promise<StandardDeliveryOptions> {
+    try {
+      const res = await apiClient.post('/payment/standard-delivery-options', { addressId, ...(destinationId ? { destinationId } : {}) }, { signal });
+      return extract<StandardDeliveryOptions>(res);
+    } catch (error) {
+      if ((error as { response?: { status?: number } })?.response?.status === 404) return { status: 'UNAVAILABLE' };
+      throw error;
+    }
   },
 
   async verify(
@@ -393,6 +463,22 @@ export const paymentApi = {
       `/payment/attempts/${encodeURIComponent(reference)}`,
     );
     return extract<PaymentAttemptSummary>(res);
+  },
+
+  async getStandardDeliveryRecoveryProposal(reference:string,signal:AbortSignal):Promise<StandardDeliveryRecoveryProposal|StandardDeliveryRecoveryPrior> {
+    const p=extract<StandardDeliveryRecoveryProposal|StandardDeliveryRecoveryPrior>(await apiClient.get(`/payment/attempts/${encodeURIComponent(reference)}/standard-delivery-recovery-proposal`,{signal}));
+    if(p?.status==='DECISION_REQUIRED'&&validProposal(p,reference))return p;
+    if(p?.reference===reference&&(p.status==='REFUND_REVIEW_REQUESTED'||p.status==='UPDATED_TERMS_ACCEPTED')&&validOrderIds(p.orderIds)&&
+      (p.status==='REFUND_REVIEW_REQUESTED'?p.orderIds.length===0:p.orderIds.length>0))return p;
+    throw Error('Unconfirmed standard delivery recovery proposal');
+  },
+
+  async submitStandardDeliveryRecovery(reference:string,proposalId:string,choice:StandardDeliveryDecision,signal:AbortSignal):Promise<StandardDeliveryRecoveryResult> {
+    if(!/^[0-9a-f]{64}$/.test(proposalId))throw Error('Invalid proposal');
+    const p=extract<StandardDeliveryRecoveryResult>(await apiClient.post(`/payment/attempts/${encodeURIComponent(reference)}/standard-delivery-recovery-decision`,{proposalId,choice},{signal}));
+    if(p?.reference!==reference||p.status!==(choice==='ACCEPT_UPDATED_TERMS'?'PAID':'REFUND_REVIEW_REQUESTED')||!validOrderIds(p.orderIds)||
+      (p.status==='PAID'?p.orderIds.length!==1:p.orderIds.length!==0))throw Error('Unconfirmed standard delivery recovery decision');
+    return p;
   },
 
   async getCapturedPaymentRecoveryQuote(reference: string, signal: AbortSignal): Promise<CapturedPaymentRecoveryQuoteResult | null> {

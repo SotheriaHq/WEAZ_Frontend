@@ -106,7 +106,7 @@ describe('mobile owner brand catalog', () => {
     const navbar = readSource('src/components/Navbar.tsx');
     expect(navbar).toContain('collapseNotificationsIntoProfile && isMobileViewport');
     expect(navbar).toContain('Profile menu, ${unreadCount} unread notifications');
-    expect(navbar).toContain('hideStandaloneNotifications && <CountBadge');
+    expect(navbar).toContain('notificationsInProfile && <NotificationCountSlot');
     expect(readSource('src/components/catalog/ProfileLayout.tsx')).toContain('collapseNotificationsIntoProfile={ownerCatalogHeader}');
     const header = readSource('src/components/catalog/ProfileHeader.tsx');
     expect(header).toContain('hasBannerImage && profile.isOwner');

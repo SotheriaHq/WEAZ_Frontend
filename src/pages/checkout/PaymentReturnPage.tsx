@@ -165,7 +165,7 @@ const PaymentReturnContent: React.FC = () => {
   const redirectIfReview = useCallback(async () => {
     try {
       const safe = await paymentApi.getBuyerPaymentStatus(reference);
-      if (safe && ['REVIEW', 'REFUNDED', 'CAPTURED_AWAITING_ORDER'].includes(safe.state)) {
+      if (safe && (['REVIEW', 'REFUNDED', 'CAPTURED_AWAITING_ORDER'].includes(safe.state) || (safe.standardDeliveryRecoveryCanonical===true && safe.orderCount===0))) {
         navigate(paymentHistoryReturnPath(reference, safe.gateway), { replace: true });
         return true;
       }

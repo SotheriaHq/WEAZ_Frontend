@@ -42,6 +42,7 @@ import { getActiveBrandMembership, hasActiveBrandMembership, resolveAccountDispl
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 const NotificationsDropdown = React.lazy(() => import('@/components/notifications/NotificationsDropdown'));
+import NotificationUnreadGlyph, { NotificationCountSlot, notificationUnreadLabel } from '@/components/navigation/NotificationUnreadGlyph';
 import CountBadge from '@/components/navigation/CountBadge';
 import { StudioCustomerSearch, type StudioCustomerSearchProps } from '@/components/studio/StudioCustomerSearch';
 import StudioQuickMenuItems from '@/components/studio/StudioQuickMenuItems';
@@ -73,6 +74,7 @@ interface NavbarProps {
   secondaryPageLogo?: boolean;
   collapseNotificationsIntoProfile?: boolean;
   profileMenuContext?: 'default' | 'studio';
+  studioHeaderActions?: React.ReactNode;
   studioCustomerHeader?: { title: string; search: StudioCustomerSearchProps; settingsHref?: string };
 }
 
@@ -82,7 +84,7 @@ const THEME_MENU_OPTIONS = [
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, secondaryPageLogo = false, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader }) => {
+export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, secondaryPageLogo = false, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader, studioHeaderActions }) => {
   const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
@@ -113,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const isNotificationsPage = location.pathname === '/notifications';
   const isSettingsPage = isSettingsRoute(location.pathname);
   const isMarketHome = location.pathname === '/market';
-  const compactStoreHeader = profileMenuContext === 'studio' && location.pathname === '/studio/store';
+  const compactStoreHeader = profileMenuContext === 'studio' && (location.pathname === '/studio/store' || (location.pathname === '/studio' && ['store','shop','products'].includes(new URLSearchParams(location.search).get('tab') ?? '')));
   const storeBrandName = getActiveBrandMembership(user)?.brandName || user?.brandFullName || resolveAccountDisplayName(user) || 'Store';
   const { data: storeVerification } = useQuery({
     queryKey: ['store', 'management', 'verification', user?.id ?? 'anon'],
@@ -126,6 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const isMobileViewport = useSelector(selectIsMobile);
   const isStudioProfileMenu = profileMenuContext === 'studio';
   const hideStandaloneNotifications = isSettingsPage || (collapseNotificationsIntoProfile && isMobileViewport) || isStudioProfileMenu;
+  const notificationsInProfile = hideStandaloneNotifications || Boolean(secondaryPageTitle) || compactStoreHeader;
 
   const goToNotifications = React.useCallback(() => {
     if (location.pathname === '/notifications') return;
@@ -199,10 +202,10 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
       >
           <DropdownTrigger
             type="button"
-            className="relative flex h-10 w-10 !border-0 !bg-transparent !p-0 items-center justify-center overflow-visible rounded-xl !shadow-none !ring-0 transition-colors hover:!ring-0 focus:!ring-0 focus-visible:!ring-0"
-            aria-label={hideStandaloneNotifications && unreadCount > 0 ? `Profile menu, ${unreadCount} unread notifications` : "Profile menu"}
+            className={`relative flex h-10 ${notificationsInProfile ? "w-[70px] gap-0.5" : "w-10"} !border-0 !bg-transparent !p-0 items-center justify-center overflow-visible rounded-xl !shadow-none !ring-0 transition-colors hover:!ring-0 focus:!ring-0 focus-visible:!ring-0`}
+            aria-label={notificationsInProfile && unreadCount > 0 ? `Profile menu, ${unreadCount} unread notifications` : "Profile menu"}
           >
-            <span className="block h-10 w-10 overflow-hidden rounded-xl">
+            <span className="block h-10 w-10 shrink-0 overflow-hidden rounded-xl">
               <ImageWithFallback
                 src={userAvatar.src}
                 fileId={userAvatar.fileId}
@@ -215,7 +218,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 keepPreviousOnReload
               />
             </span>
-            {hideStandaloneNotifications && <CountBadge count={unreadCount} />}
+            {notificationsInProfile && <NotificationCountSlot count={unreadCount} />}
         </DropdownTrigger>
 
         <DropdownMenu
@@ -330,13 +333,15 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
           <DropdownItem
             leftIcon="🔔"
-            meta={unreadCount > 0 ? <CountBadge count={unreadCount} placement="inline" /> : null}
+            aria-label={notificationUnreadLabel("Notifications", unreadCount)}
             onClick={() => {
               goToNotifications();
               setShowProfileMenu(false);
             }}
           >
-            Notifications
+            <span className="inline-flex flex-wrap items-center gap-1">
+              Notifications <NotificationCountSlot count={unreadCount} />
+            </span>
           </DropdownItem>
 
           <DropdownItem
@@ -473,8 +478,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
         />
       ) : null}
 
-      <div className={`relative flex min-h-16 h-full items-center justify-between ${isSettingsPage ? "gap-1.5" : studioCustomerHeader ? "gap-1 sm:gap-4" : compactStoreHeader ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
-        <div className={compactStoreHeader ? "flex min-w-0 flex-1 items-center lg:flex-none" : "flex shrink-0 items-center"}>
+      <div className={`relative flex min-h-16 h-full items-center justify-between ${isSettingsPage ? "gap-1.5" : studioCustomerHeader ? "gap-1 sm:gap-4" : (compactStoreHeader || secondaryPageTitle) ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
+        <div className={compactStoreHeader || secondaryPageTitle ? "flex min-w-0 flex-1 items-center lg:flex-none" : "flex shrink-0 items-center"}>
           {!minimal && !isSettingsPage ? (
             <button
               type="button"
@@ -510,7 +515,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                   <BrandWordmark logoSize={27} showName={false} />
                 </button>
               ) : null}
-              <span aria-hidden={secondaryPageLogo || undefined} className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
+              <span aria-hidden={secondaryPageLogo || undefined} className="min-w-0 break-words text-base font-extrabold leading-tight text-theme sm:text-xl">{secondaryPageTitle}</span>
             </div>
           ) : isMarketHome ? (
             <h1 className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">Market</h1>
@@ -556,10 +561,11 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           </div>
         ) : null}
 
-        <div className={`flex shrink-0 items-center justify-end ${studioCustomerHeader ? "gap-1 sm:gap-2" : `space-x-2 sm:space-x-3 ${compactStoreHeader ? "" : "min-w-[100px]"}`}`}>
+        <div className={`flex shrink-0 items-center justify-end ${studioCustomerHeader || studioHeaderActions ? "gap-1 sm:gap-2" : `space-x-2 sm:space-x-3 ${compactStoreHeader || secondaryPageTitle ? "" : "min-w-[100px]"}`}`}>
           {/* Not on the search screen itself: a control whose only job is to
               take you where you already are is a dead tap target, and it sat
               directly above the page's own search field. */}
+          {studioHeaderActions}
           {studioCustomerHeader ? <StudioCustomerSearch {...studioCustomerHeader.search}/> : null}
           {!minimal && !isSearchRoute && !isStudioProfileMenu && !isNotificationsPage && !isSettingsPage ? (
             <button
@@ -625,14 +631,13 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                   }
                   setShowNotificationsDropdown((value) => !value);
                 }}
-                className="relative flex h-10 w-10 items-center justify-center rounded-xl text-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)]"
+                className="relative flex h-10 w-[54px] shrink-0 items-center justify-center rounded-xl text-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)]"
                 aria-label={
                   unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
                 }
                 aria-expanded={isMobileViewport ? undefined : showNotificationsDropdown}
               >
-                <span aria-hidden="true" className="text-xl">🔔</span>
-                <CountBadge count={unreadCount} />
+                <NotificationUnreadGlyph count={unreadCount} />
               </button>
               {isMobileViewport ? null : (
                 <DeferredOverlay open={showNotificationsDropdown}>

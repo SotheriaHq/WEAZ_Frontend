@@ -1,3 +1,4 @@
+import { getActiveBrandMembership } from '@/lib/brandAccess';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import { studioCollectionCardUrl, studioCollectionEditorUrl } from '@/utils/studioCollectionLifecycle';
 import useDebounce from '@/hooks/useDebounce';
@@ -406,6 +407,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const location = useLocation();
   const queryClient = useQueryClient();
   const user = useSelector((state: RootState) => state.user.profile);
+  const activeBrandId = getActiveBrandMembership(user)?.brandId ?? null;
   const dropdownManager = useDropdownManager();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
 
@@ -848,14 +850,14 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [hoveredCollectionId, previewSourcesByCollectionId]);
 
   const storeCollectionsQueryKey = useMemo(
-    () => ['store', 'panel', 'collections', user?.id ?? 'anon', 'publication'] as const,
-    [user?.id],
+    () => ['store', 'panel', 'collections', user?.id ?? 'anon', activeBrandId, 'publication'] as const,
+    [user?.id, activeBrandId],
   );
 
   const { data: cachedStoreCollections, loading: collectionsQueryLoading, error: collectionsError, refetch: reloadCollections } =
     useCachedResource<CollectionOption[]>({
       queryKey: storeCollectionsQueryKey,
-      enabled: Boolean(user?.id),
+      enabled: Boolean(user?.id && activeBrandId),
       retainPreviousData: false,
       refetchOnMount: 'always',
       refetchOnWindowFocus: 'always',
@@ -973,6 +975,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         'panel',
         'products',
         user?.id ?? 'anon',
+        activeBrandId,
         page,
         limit,
         productSortBy,
@@ -990,10 +993,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       productSortBy,
       debouncedSearch,
       user?.id,
+      activeBrandId,
     ],
   );
 
-  const productsQueryEnabled = outletView === 'products' && Boolean(user?.id);
+  const productsQueryEnabled = outletView === 'products' && Boolean(user?.id && activeBrandId);
   const {
     data: productsPage,
     loading: productsQueryLoading,
@@ -1006,7 +1010,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }>({
     queryKey: storeProductsQueryKey,
     enabled: productsQueryEnabled,
-    queryFn: ({ signal }) => getStudioProductsPage<BackendProduct>(user!.id, {
+    queryFn: ({ signal }) => getStudioProductsPage<BackendProduct>(activeBrandId!, {
       page, limit, sortBy: productSortBy, cursor: currentPageCursor ?? undefined,
       search: debouncedSearch || undefined,
       collectionId: filterCollection !== 'all' ? filterCollection : undefined,
@@ -1045,7 +1049,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     storeDraftCollections.length > 0;
 
   const activeCollectionProductsQueryEnabled =
-    outletView === 'collections' && Boolean(user?.id && activeCollectionId && activeCollection?.status !== 'DRAFT');
+    outletView === 'collections' && Boolean(user?.id && activeBrandId && activeCollectionId && activeCollection?.status !== 'DRAFT');
   const {
     data: activeCollectionProductsPageData,
     loading: activeCollectionProductsLoading,
@@ -1059,6 +1063,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       'panel',
       'collectionProducts',
       user?.id ?? 'anon',
+      activeBrandId,
       activeCollectionId ?? 'none',
       activeCollectionProductsPage,
       activeCollectionProductsLimit,
@@ -1066,7 +1071,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     enabled: activeCollectionProductsQueryEnabled,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<Partial<ProductsResponse>>(
-        `/brands/${user!.id}/products`,
+        `/brands/${activeBrandId!}/products`,
         {
           signal,
           params: {
@@ -1982,20 +1987,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
   const quickCollections = (
       <div className="rounded-2xl">
-        <div className="space-y-3 p-3 sm:p-4 lg:p-6 lg:space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-white xl:text-lg">
-                {isCompactLayout ? 'Collections' : 'Collections Quick Access'}
-              </h3>
-              <p className="hidden text-sm text-gray-500 dark:text-gray-400 xl:block">
-                Slow carousel preview with cover images always visible.
-              </p>
-            </div>
-            <button type="button" onClick={() => navigate('/studio/store?view=collections')} className="min-h-11 rounded-xl px-2 text-xs font-semibold text-theme">
-              Manage collections
-            </button>
-          </div>
+        <div className="px-0.5 sm:px-2">
 
           {collectionsLoading ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
@@ -2126,14 +2118,18 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   );
 
   const catalogToolbar = (
-      <div className="relative z-30 overflow-visible rounded-2xl xl:mb-6">
+      <div className="relative z-30 min-w-0 overflow-visible">
 
         {/* Header Row — Strictly stays on one row, smoothly scales down without rearranging */}
-        <div className="relative z-40 px-1 py-1 sm:px-3">
-          <div className="flex items-center justify-end gap-2 sm:gap-4 flex-wrap">
-
-            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-              {toolbarActions}
+        <div className="relative z-40">
+          <div data-testid="studio-store-first-row" className="flex min-w-0 items-center justify-between gap-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+              <h3 className="min-w-0 break-words text-sm font-bold text-theme">Collections</h3>
+              <button type="button" onClick={() => navigate('/studio/store?view=collections')} className="min-h-11 min-w-0 break-words text-left text-xs font-semibold text-theme focus-visible:ring-2 focus-visible:ring-primary">
+                Manage collections
+              </button>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 ref={quickActionsTrigger}
@@ -2141,7 +2137,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                   if (event.key === 'Escape') setShowQuickActions(false);
                 }}
                 onClick={() => setShowQuickActions((v) => !v)}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl neu-pressed-button transition-all border-0 shadow-sm ${
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-transparent transition-all border-0 focus-visible:ring-2 focus-visible:ring-primary ${
                   showQuickActions
                     ? 'text-theme font-bold'
                     : 'text-theme-secondary'
@@ -2262,25 +2258,13 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       <div
         className={
           showsCatalog && isCompactLayout
-            ? 'rounded-2xl bg-white/70 pb-1 shadow-sm dark:bg-white/[0.03]'
+            ? 'min-w-0 pb-1'
             : isEmbeddedMobile
               ? 'space-y-3'
               : 'space-y-4 sm:space-y-6'
         }
       >
-      {showsCatalog ? (
-        isCompactLayout ? (
-          <>
-            {catalogToolbar}
-            {quickCollections}
-          </>
-        ) : (
-          <>
-            {quickCollections}
-            {catalogToolbar}
-          </>
-        )
-      ) : null}
+      {showsCatalog ? <>{catalogToolbar}{quickCollections}</> : null}
 
       {outletView === 'collections' && !inlineProduct && (
         <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
@@ -2588,7 +2572,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
       {/* Products - with CSS containment for smooth tab transitions */}
       {outletView === 'products' && !inlineProduct && (
-      <div className="rounded-2xl">
+      <div className="min-w-0 rounded-2xl">
+        <div className="flex min-w-0 items-center justify-between gap-2 px-0.5 sm:px-2">
+          <h2 className="min-w-0 text-sm font-semibold text-theme">Products</h2>
+          <div className="flex min-w-0 items-center gap-1">{toolbarActions}</div>
+        </div>
         {/* Inline filter dropdowns */}
         <div className="hidden xl:flex items-center gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
           <FilterDropdown

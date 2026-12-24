@@ -327,7 +327,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
               setIsOpen(false);
               triggerRef.current?.focus();
             }}
-            className={`${menuLayer === 'modal' || insideModal ? 'z-layer-modal' : 'z-layer-dropdown'} overflow-hidden rounded-2xl border border-[color:var(--border-default)] glass-menu p-1.5 shadow-2xl animate-slideDown focus-within:border-[color:var(--border-strong)] focus:outline-none`}
+            className={`${menuLayer === 'modal' || insideModal ? 'z-layer-modal' : 'z-layer-dropdown'} overflow-hidden rounded-2xl border border-[color:var(--border-default)] glass-menu p-1.5 shadow-2xl animate-slideDown focus:outline-none`}
           >
             {isSearchable && (
               <div className="sticky top-0 z-10 rounded-xl bg-[color:var(--surface-primary)] px-2 py-2 backdrop-blur-xl">
@@ -343,7 +343,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
                   placeholder={searchPlaceholder}
                   autoComplete="off"
                   spellCheck={false}
-                  className="w-full rounded-xl bg-[color:var(--surface-secondary)] px-3 py-2 text-sm text-[color:var(--text-primary)] outline-none transition-shadow placeholder:text-[color:var(--text-secondary)] focus:ring-2 focus:ring-[color:rgba(var(--brand-primary-rgb),0.18)]"
+                  className="w-full rounded-xl bg-[color:var(--surface-secondary)] px-3 py-2 text-sm text-[color:var(--text-primary)] outline-none transition-shadow placeholder:text-[color:var(--text-secondary)]"
                 />
               </div>
             )}

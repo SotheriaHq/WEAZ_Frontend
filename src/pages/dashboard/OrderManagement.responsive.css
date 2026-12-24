@@ -1,0 +1,40 @@
+.aru-studio-order-list {
+  container: aru-order-list / inline-size;
+}
+
+.aru-studio-order-table {
+  display: none;
+}
+
+@container aru-order-list (min-width: 760px) {
+  .aru-studio-order-compact-row {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.7fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .aru-studio-order-compact-row > * {
+    margin-block-start: 0;
+    margin-block-end: 0;
+  }
+
+  .aru-studio-order-compact-row .aru-studio-order-compact-header {
+    justify-content: flex-start;
+  }
+
+  .aru-studio-order-compact-row .aru-studio-order-compact-actions {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+@container aru-order-list (min-width: 1180px) {
+  .aru-studio-order-compact-list {
+    display: none;
+  }
+
+  .aru-studio-order-table {
+    display: block;
+  }
+}

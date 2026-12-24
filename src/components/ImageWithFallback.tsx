@@ -95,7 +95,7 @@ function previousGood(key: string): string | null {
   return value && isUsableMediaUrl(value) ? value : null;
 }
 
-export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
+const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
   src,
   fileId,
   alt,
@@ -417,5 +417,9 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
     </div>
   );
 };
+
+export const ImageWithFallback: React.FC<ImageWithFallbackProps> = props => (
+  <IdentityScopedImage key={resolveSourceCacheKey(props.fileId, props.src) ?? 'none'} {...props} />
+);
 
 export default ImageWithFallback;

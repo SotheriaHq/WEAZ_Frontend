@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { paymentApi, type UnifiedCheckoutQuote } from '@/api/PaymentApi';
+import { paymentApi, type StandardDeliverySelection, type UnifiedCheckoutQuote } from '@/api/PaymentApi';
 
 export type UnifiedQuoteStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -26,10 +26,12 @@ export function useUnifiedCheckoutQuote(params: {
   shippingState: string;
   bagSignature: string;
   enabled: boolean;
+  standardDeliverySelection?: StandardDeliverySelection;
 }) {
-  const { shippingState, bagSignature, enabled } = params;
+  const { shippingState, bagSignature, enabled, standardDeliverySelection } = params;
+  const deliveryKey = standardDeliverySelection ? JSON.stringify(standardDeliverySelection) : '';
   const normalizedState = shippingState.trim();
-  const key = enabled && normalizedState ? `${normalizedState}|${bagSignature}` : null;
+  const key = enabled && normalizedState ? `${normalizedState}|${bagSignature}|${deliveryKey}` : null;
   const [state, setState] = useState<QuoteState>({ key: null, quote: null, status: 'idle' });
   const [refreshToken, setRefreshToken] = useState(0);
 
@@ -37,8 +39,11 @@ export function useUnifiedCheckoutQuote(params: {
     if (!key) return;
     const controller = new AbortController();
     setState((prev) => ({ ...prev, status: 'loading' }));
-    paymentApi
-      .quoteUnified(normalizedState, controller.signal)
+    const selection = deliveryKey ? JSON.parse(deliveryKey) as StandardDeliverySelection : undefined;
+    const quoteRequest = selection
+      ? paymentApi.quoteUnified(normalizedState, controller.signal, selection)
+      : paymentApi.quoteUnified(normalizedState, controller.signal);
+    quoteRequest
       .then((quote) => {
         if (!controller.signal.aborted) setState({ key, quote, status: 'ready' });
       })
@@ -46,9 +51,12 @@ export function useUnifiedCheckoutQuote(params: {
         if (!controller.signal.aborted) setState((prev) => ({ ...prev, status: 'error' }));
       });
     return () => controller.abort();
-  }, [key, normalizedState, refreshToken]);
+  }, [key, normalizedState, refreshToken, deliveryKey]);
 
-  const expiresAt = state.key === key ? state.quote?.expiresAt : undefined;
+  const currentQuote = state.key === key ? state.quote : null;
+  const deliveryExpiry = currentQuote?.standardDelivery?.status === 'AVAILABLE' ? currentQuote.standardDelivery.expiresAt : null;
+  const expiresAt = currentQuote?.expiresAt && deliveryExpiry && deliveryExpiry < currentQuote.expiresAt
+    ? deliveryExpiry : currentQuote?.expiresAt;
   useEffect(() => {
     if (!expiresAt) return;
     const delay = new Date(expiresAt).getTime() - Date.now();

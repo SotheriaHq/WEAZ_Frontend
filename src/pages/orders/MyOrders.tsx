@@ -474,7 +474,7 @@ const MyOrders: React.FC = () => {
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <div className="text-sm font-bold text-gray-900 dark:text-white">{formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}</div>
+                        <div className="money text-sm font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}</div>
                       </div>
                     </div>
 
@@ -581,7 +581,7 @@ const MyOrders: React.FC = () => {
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <div className="text-sm font-bold text-gray-900 dark:text-white">{formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}</div>
+                        <div className="money text-sm font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}</div>
                         <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{order.measurementCount ?? 0} measurements</div>
                       </div>
                     </div>

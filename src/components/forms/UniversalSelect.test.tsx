@@ -39,11 +39,11 @@ describe('UniversalSelect', () => {
     expect(dropdown?.parentElement).toBe(document.body);
     expect(dropdown?.className).toContain('z-layer-dropdown');
     expect(dropdown?.className).toContain('border-[color:var(--border-default)]');
-    expect(dropdown?.className).toContain('focus-within:border-[color:var(--border-strong)]');
+    expect(dropdown?.className).not.toContain('focus-within:border-');
 
     const searchInput = screen.getByPlaceholderText('Search cities...');
     expect(searchInput.className).not.toContain('border ');
-    expect(searchInput.className).toContain('focus:ring-2');
+    expect(searchInput.className).not.toContain('focus:ring-');
 
     fireEvent.change(searchInput, { target: { value: 'ike' } });
 

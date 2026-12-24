@@ -1577,7 +1577,7 @@ const MessagingManagementPage: React.FC = () => {
       <div className={`w-full min-w-0 min-h-0 flex-col bg-gray-50/80 dark:bg-white/[0.03] lg:w-[17rem] lg:shrink-0 xl:w-80 ${activeId ? 'hidden lg:flex' : 'flex'}`}>
         {/* Header */}
         <div className="shrink-0 px-4 pt-4 pb-3">
-          <h1 className="text-base font-semibold text-theme">Messages</h1>
+          <h1 className={location.pathname.startsWith('/studio') ? "sr-only" : "text-base font-semibold text-theme"}>Messages</h1>
           <p className="text-[11px] text-theme-secondary mt-0.5">
             {conversations.length} conversation{conversations.length !== 1 ? 's' : ''}
           </p>
