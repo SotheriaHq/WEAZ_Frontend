@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -200,6 +200,35 @@ describe('AdminFinancePage settlement additions', () => {
       expect(screen.getByText('Settlement policy id')).toBeInTheDocument();
       expect(screen.getByText('Commission rule id')).toBeInTheDocument();
     });
+  });
+
+  it('refreshes only the opened payment and renders actual tranches without inferring bank credits', async () => {
+    const base = {id:'p',reference:'pay-ref-1',gateway:'PAYSTACK',providerMode:'test',status:'PAID',
+      amount:139000,currency:'NGN',settlementCurrency:'NGN',createdAt:'2026-12-24T15:30:00Z',orders:[],events:[]};
+    mockGetPayment.mockResolvedValueOnce({data:{...base,settlementDetails:[{
+      orderType:'CUSTOM_ORDER',customOrderId:'co-1',brand:{name:'Fixture'},
+      settlementAvailable:true,grossAmount:139000,commissionAmount:16680,brandNetAmount:122320,
+      releaseMode:'SPLIT_RELEASE',upfrontReleasePercent:60,upfrontReleasedAmount:0,finalHeldAmount:0,
+      placementHeldAmount:139000,releaseStatus:'PLACEMENT_HELD',
+    }]}});
+    mockGetPayment.mockResolvedValueOnce({data:{...base,settlementDetails:[{
+      orderType:'CUSTOM_ORDER',customOrderId:'co-1',brand:{name:'Fixture'},
+      settlementAvailable:true,grossAmount:139000,commissionAmount:16680,brandNetAmount:122320,
+      releaseMode:'SPLIT_RELEASE',upfrontReleasePercent:60,upfrontReleasedAmount:83400,upfrontReleasedNetAmount:73392,
+      finalHeldAmount:0,finalHeldNetAmount:0,finalReleasedAmount:55600,finalReleasedNetAmount:48928,
+      placementHeldAmount:0,releaseStatus:'PAYOUT_ELIGIBLE',finalEligibleAt:'2026-12-24T15:57:46Z',
+    }]}});
+    mockGetPayment.mockRejectedValueOnce(new Error('Synthetic refresh failure'));
+    render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/admin/finance/payments/pay-ref-1']}><Routes><Route path="/admin/finance/payments/:reference" element={<AdminFinancePage />} /></Routes></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('Waiting capture held (gross)')).toBeVisible();
+    expect(screen.getAllByText(/PLACEMENT HELD/i).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button',{name:'Refresh payment detail'}));
+    await waitFor(()=>expect(screen.getAllByText(/48,928\.00/).length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/55,600\.00/).length).toBeGreaterThan(0);
+    expect(mockGetPayment).toHaveBeenLastCalledWith('pay-ref-1');
+    fireEvent.click(screen.getByRole('button',{name:'Refresh payment detail'}));
+    expect(await screen.findByText(/Refresh failed; showing previously loaded settlement/)).toBeVisible();
+    expect(screen.getAllByText(/48,928\.00/).length).toBeGreaterThan(0);
   });
 
   it('renders mixed committed links, exact gross fee and labeled safe evidence without raw JSON', async () => {

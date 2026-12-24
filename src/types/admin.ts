@@ -1470,6 +1470,12 @@ export interface AdminPaymentSettlementDetail {
   upfrontReleasePercent: number;
   upfrontReleasedAmount: number;
   finalHeldAmount: number;
+  placementHeldAmount?: number | null;
+  upfrontReleasedNetAmount?: number | null;
+  finalHeldNetAmount?: number | null;
+  finalReleasedAmount?: number | null;
+  finalReleasedNetAmount?: number | null;
+  finalEligibleAt?: string | null;
   snapshotId: string | null;
   settlementPolicyId: string | null;
   commissionRuleId: string | null;
