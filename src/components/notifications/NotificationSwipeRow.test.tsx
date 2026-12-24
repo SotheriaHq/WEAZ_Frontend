@@ -84,7 +84,8 @@ it('scopes the compact header and two-line notification copy to the full page', 
   expect(navbarSource).toContain('!isNotificationsPage');
   expect(navbarSource).toContain('user && !secondaryPageTitle');
   expect(appSource).toContain("path: '/notifications', element: <Layout secondaryPageTitle=\"Notifications\">");
-  expect(navbarSource).toContain("meta={unreadCount > 0 ? <CountBadge count={unreadCount}");
+  expect(navbarSource).toContain('aria-label={notificationUnreadLabel("Notifications", unreadCount)}');
+  expect(navbarSource).toContain("Notifications <NotificationCountSlot count={unreadCount}");
   expect(pageSource).toContain('<NotificationSwipeRow');
   expect(pageSource).not.toContain('onDelete={handleDelete}');
   expect(rowCss).toContain('.notification-item--compact .notification-sentence { -webkit-line-clamp: 2; line-clamp: 2; }');

@@ -42,6 +42,7 @@ import { getActiveBrandMembership, hasActiveBrandMembership, resolveAccountDispl
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 const NotificationsDropdown = React.lazy(() => import('@/components/notifications/NotificationsDropdown'));
+import NotificationUnreadGlyph, { NotificationCountSlot, notificationUnreadLabel } from '@/components/navigation/NotificationUnreadGlyph';
 import CountBadge from '@/components/navigation/CountBadge';
 import { StudioCustomerSearch, type StudioCustomerSearchProps } from '@/components/studio/StudioCustomerSearch';
 import StudioQuickMenuItems from '@/components/studio/StudioQuickMenuItems';
@@ -127,6 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const isMobileViewport = useSelector(selectIsMobile);
   const isStudioProfileMenu = profileMenuContext === 'studio';
   const hideStandaloneNotifications = isSettingsPage || (collapseNotificationsIntoProfile && isMobileViewport) || isStudioProfileMenu;
+  const notificationsInProfile = hideStandaloneNotifications || Boolean(secondaryPageTitle) || compactStoreHeader;
 
   const goToNotifications = React.useCallback(() => {
     if (location.pathname === '/notifications') return;
@@ -200,10 +202,10 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
       >
           <DropdownTrigger
             type="button"
-            className="relative flex h-10 w-10 !border-0 !bg-transparent !p-0 items-center justify-center overflow-visible rounded-xl !shadow-none !ring-0 transition-colors hover:!ring-0 focus:!ring-0 focus-visible:!ring-0"
-            aria-label={hideStandaloneNotifications && unreadCount > 0 ? `Profile menu, ${unreadCount} unread notifications` : "Profile menu"}
+            className={`relative flex h-10 ${notificationsInProfile ? "w-[70px] gap-0.5" : "w-10"} !border-0 !bg-transparent !p-0 items-center justify-center overflow-visible rounded-xl !shadow-none !ring-0 transition-colors hover:!ring-0 focus:!ring-0 focus-visible:!ring-0`}
+            aria-label={notificationsInProfile && unreadCount > 0 ? `Profile menu, ${unreadCount} unread notifications` : "Profile menu"}
           >
-            <span className="block h-10 w-10 overflow-hidden rounded-xl">
+            <span className="block h-10 w-10 shrink-0 overflow-hidden rounded-xl">
               <ImageWithFallback
                 src={userAvatar.src}
                 fileId={userAvatar.fileId}
@@ -216,7 +218,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 keepPreviousOnReload
               />
             </span>
-            {hideStandaloneNotifications && <CountBadge count={unreadCount} />}
+            {notificationsInProfile && <NotificationCountSlot count={unreadCount} />}
         </DropdownTrigger>
 
         <DropdownMenu
@@ -331,13 +333,15 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
           <DropdownItem
             leftIcon="🔔"
-            meta={unreadCount > 0 ? <CountBadge count={unreadCount} placement="inline" /> : null}
+            aria-label={notificationUnreadLabel("Notifications", unreadCount)}
             onClick={() => {
               goToNotifications();
               setShowProfileMenu(false);
             }}
           >
-            Notifications
+            <span className="inline-flex flex-wrap items-center gap-1">
+              Notifications <NotificationCountSlot count={unreadCount} />
+            </span>
           </DropdownItem>
 
           <DropdownItem
@@ -627,14 +631,13 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                   }
                   setShowNotificationsDropdown((value) => !value);
                 }}
-                className="relative flex h-10 w-10 items-center justify-center rounded-xl text-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)]"
+                className="relative flex h-10 w-[54px] shrink-0 items-center justify-center rounded-xl text-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)]"
                 aria-label={
                   unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
                 }
                 aria-expanded={isMobileViewport ? undefined : showNotificationsDropdown}
               >
-                <span aria-hidden="true" className="text-xl">🔔</span>
-                <CountBadge count={unreadCount} />
+                <NotificationUnreadGlyph count={unreadCount} />
               </button>
               {isMobileViewport ? null : (
                 <DeferredOverlay open={showNotificationsDropdown}>
