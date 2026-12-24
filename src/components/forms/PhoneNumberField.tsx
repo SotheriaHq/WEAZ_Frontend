@@ -67,6 +67,7 @@ interface PhoneNumberFieldProps {
   className?: string;
   labelClassName?: string;
   inputId?: string;
+  alignedRow?: boolean;
 }
 
 const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
@@ -82,6 +83,7 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
   className = '',
   labelClassName = 'text-sm font-semibold text-theme-secondary',
   inputId,
+  alignedRow = false,
 }) => {
   const initial = useMemo(
     () => splitE164(value, defaultCountry),
@@ -159,8 +161,8 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
         </label>
       ) : null}
 
-      <div className="flex items-start gap-2 w-full min-w-0">
-        <div className={`${compactCountryLabel ? 'w-[6.75rem] whitespace-nowrap [&_button]:px-2.5' : 'w-[10rem]'} shrink-0`}>
+      <div className={`flex ${alignedRow ? 'items-center' : 'items-start'} gap-2 w-full min-w-0`}>
+        <div className={`${compactCountryLabel ? 'w-[6.75rem] whitespace-nowrap [&_button]:px-2.5' : 'w-[10rem]'} shrink-0 ${alignedRow ? '[&_button]:h-12' : ''}`}>
           <UniversalSelect
             value={iso2}
             onChange={(next) => {

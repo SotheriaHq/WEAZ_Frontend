@@ -14,6 +14,7 @@ import {
   type CountryOption,
   type StateOption,
 } from '../../services/LocationService';
+import BrandBusinessPhoneField from './BrandBusinessPhoneField';
 import UniversalSelect from '../forms/UniversalSelect';
 import LocationCascadeSelect from '../forms/LocationCascadeSelect';
 import Button from '@/components/ui/Button';
@@ -772,6 +773,10 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 </div>
                 
                 
+                {brandProfile?.contactInfo && typeof brandProfile.contactInfo.businessPhonePublic === 'boolean' ? (
+                  <BrandBusinessPhoneField key={user.id} brandId={user.id} savedNumber={brandProfile.contactInfo.businessPhone ?? null}
+                    savedPublic={brandProfile.contactInfo.businessPhonePublic} />
+                ) : null}
                 <div className="space-y-2 md:col-span-2">
                   <label className="text-sm font-semibold text-theme-secondary">Instagram Handle</label>
                   <div className="relative group">
