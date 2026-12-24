@@ -243,13 +243,14 @@ export default function CatalogShopTab({
   const [, startTransition] = useTransition();
   const { data: collections = [], loading: collectionsLoading } =
     useCachedResource<CollectionDto[]>({
-      queryKey: ['catalog-shop', 'collections', brandId, 'public', 'store', catalogAudience],
+      queryKey: ['catalog-shop', 'collections', brandId, 'public-projection', 'store', catalogAudience],
       enabled: Boolean(brandId),
       queryFn: async () => {
         try {
           const result = await brandApi.getCollections(brandId, {
             visibility: 'public',
             scope: 'store',
+            publicView: true,
           });
           return Array.isArray(result) ? result : [];
         } catch (err) {

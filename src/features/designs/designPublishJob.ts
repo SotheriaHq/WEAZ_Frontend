@@ -2,6 +2,7 @@ import {
   DesignApi,
   finalizeDesignUploads,
   initializeDesignUploads,
+  initializeDesignMediaUploads,
   resolveDesignId,
   type CompletionDto,
   type DesignMetadata,
@@ -24,6 +25,7 @@ import {
   markPublishFailedDesignId,
   type PublishTaskKind,
 } from '@/utils/publishTracker';
+import type { DesignEditMediaPlan } from './designEditMediaPlan';
 import { removeDesignPublishRecovery } from './designPublishRecovery';
 
 export type DesignPublishJobInput = {
@@ -41,6 +43,7 @@ export type DesignPublishJobInput = {
   coverIndex: number;
   designMetadata: DesignMetadata;
   existingDesignId?: string;
+  mediaPlan?: DesignEditMediaPlan;
   pendingCustomOrderDraft?: Record<string, unknown> | null;
   measurementGender?: 'MEN' | 'WOMEN' | 'UNISEX' | string;
   publishTaskScope?: { ownerId?: string };
@@ -170,6 +173,48 @@ function uploadPresigned(
   });
 }
 
+export async function persistExistingDesignEdit(input: Pick<DesignPublishJobInput, 'title' | 'description' | 'minPrice' | 'maxPrice' | 'tags' | 'files' | 'coverIndex' | 'designMetadata' | 'mediaPlan'> & { existingDesignId: string }, action: 'draft' | 'publish', onProgress: (n: number, message: string) => void = () => undefined) {
+  const { existingDesignId: designId, mediaPlan } = input;
+  const prepared = await prepareFiles(input.files);
+  if (prepared.length && !mediaPlan) throw new Error('Media changes cannot be restored safely. Open the editor again.');
+  const completions: CompletionDto[] = [];
+  let manifest: { baseMediaIds: string[]; items: Array<{ mediaId?: string; uploadId?: string; viewSlot: string }> } | undefined;
+  if (mediaPlan) {
+    const allLocal = mediaPlan.items.flatMap(item => item.localIndex === undefined ? [] : [item.localIndex]);
+    if (allLocal.length !== prepared.length || new Set(allLocal).size !== prepared.length || allLocal.some(index => index < 0 || index >= prepared.length)) throw new Error('Media upload plan changed.');
+    const uploads = prepared.length
+      ? (await initializeDesignMediaUploads(designId, prepared.map(({ file, viewSlot }) => ({ name: file.name, type: file.type, size: file.size, viewSlot })), true)).uploads
+      : [];
+    if (uploads.length !== prepared.length || new Set(uploads.map(entry => entry.fileId)).size !== uploads.length) throw new Error('Incomplete upload instructions; no design media changed.');
+    await Promise.all(uploads.map(async (entry, index) => {
+      const item = prepared[index];
+      let attempt = 0;
+      while (true) {
+        try {
+          await uploadPresigned(entry, item.file, () => undefined);
+          break;
+        } catch (error) {
+          if (++attempt > MAX_RETRY_ATTEMPTS) throw error;
+          await sleep(RETRY_DELAY_MS * attempt);
+        }
+      }
+      completions.push({ fileId: entry.fileId, s3Key: entry.expectedKey, actualSize: item.file.size, actualMimeType: item.file.type, viewSlot: item.viewSlot });
+      onProgress(35 + Math.round(completions.length / uploads.length * 40), 'Uploading media…');
+    }));
+    manifest = { baseMediaIds: mediaPlan.baseMediaIds, items: mediaPlan.items.map(item => item.mediaId
+      ? { mediaId: item.mediaId, viewSlot: item.viewSlot }
+      : { uploadId: uploads[item.localIndex!].fileId, viewSlot: item.viewSlot }) };
+  }
+  await DesignApi.updateDesign(designId, { ...input.designMetadata, title: input.title, description: input.description, minPrice: input.minPrice, maxPrice: input.maxPrice, tags: input.tags });
+  onProgress(90, 'Finishing…');
+  return finalizeDesignUploads(designId, completions, action === 'publish', {
+    action,
+    designMetadata: input.designMetadata,
+    mediaManifest: manifest,
+    ...(manifest && manifest.items.length ? { coverIndex: input.coverIndex } : {}),
+  });
+}
+
 const activeJobs = new Map<string, AbortController>();
 
 export function isDesignPublishJobRunning(taskId: string) {
@@ -237,21 +282,8 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
 
     if (input.existingDesignId) {
       designId = input.existingDesignId;
-      setProgress(40, 'Updating…');
-      await DesignApi.updateDesign(designId, {
-        ...input.designMetadata,
-        title: input.title,
-        description: input.description,
-        minPrice: input.minPrice,
-        maxPrice: input.maxPrice,
-        tags: input.tags,
-      } as any);
-      setProgress(80, 'Finishing…', 'finalizing');
-      const finalized = await finalizeDesignUploads(designId, [], true, {
-        action: 'publish',
-        coverIndex: input.coverIndex,
-        designMetadata: input.designMetadata,
-      });
+      stage = 'upload';
+      const finalized = await persistExistingDesignEdit({ ...input, existingDesignId: designId }, 'publish', setProgress);
       setProgress(100, 'In review', 'published');
       void removeDesignPublishRecovery(input.taskId);
       input.onComplete?.({ designId, payload: finalized });
@@ -286,7 +318,7 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
     setProgress(20, 'Uploading…');
 
     const uploads = Array.isArray(initResp.uploads) ? initResp.uploads : [];
-    if (prepared.length > 0 && uploads.length === 0) {
+    if (uploads.length !== prepared.length) {
       throw new Error('Server did not return upload instructions');
     }
 

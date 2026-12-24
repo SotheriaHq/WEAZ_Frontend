@@ -235,22 +235,25 @@ export async function fetchBrandCollectionsQuery(
 export function useCollectionDetailQuery(
   collectionId?: string | null,
   scope?: CollectionScope,
-  options?: EnabledOption,
+  options?: EnabledOption & { publicView?: boolean },
 ) {
   const queryClient = useQueryClient();
+  const publicView = scope === 'store' && options?.publicView === true;
+  const baseKey = queryKeys.brand.collectionDetail(collectionId, scope);
+  const queryKey = publicView ? [...baseKey, 'public'] : baseKey;
   const initialData =
-    queryClient.getQueryData(queryKeys.brand.collectionDetail(collectionId, scope)) ??
+    queryClient.getQueryData(queryKey) ??
     (scope === 'design'
       ? queryClient.getQueryData(queryKeys.design.detail(collectionId))
       : undefined);
 
   return useQuery({
-    queryKey: queryKeys.brand.collectionDetail(collectionId, scope),
+    queryKey,
     queryFn: async () => {
       const data =
         scope === 'design'
           ? await DesignApi.getDesignDetail(String(collectionId))
-          : await brandApi.getCollectionDetail(String(collectionId), { scope });
+          : await brandApi.getCollectionDetail(String(collectionId), { scope, publicView });
       if (scope === 'design') {
         queryClient.setQueryData(queryKeys.design.detail(collectionId), data);
       }

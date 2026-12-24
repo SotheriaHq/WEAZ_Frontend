@@ -66,8 +66,10 @@ import { getActiveBrandId } from "@/lib/brandAccess";
 import { DesignApi, resolveDesignId } from "@/api/DesignApi";
 import {
   runDesignPublishJob,
+  persistExistingDesignEdit,
   unlockDocumentScroll,
 } from "@/features/designs/designPublishJob";
+import { buildDesignEditMediaPlan } from '@/features/designs/designEditMediaPlan';
 import { saveDesignPublishRecovery } from "@/features/designs/designPublishRecovery";
 import {
   DESIGN_FIT_PREFERENCE_OPTIONS,
@@ -339,6 +341,7 @@ const CreateDesignInner: React.FC = () => {
   const storeMaxProductionLeadDays = getCustomOrderLeadTimeMaxDays(storeCustomOrderLeadTime);
 
   const originalItemIds = useRef<Set<string>>(new Set());
+  const originalMediaSignature = useRef<string | null>(null);
 
   const {
     uploadDesign,
@@ -497,6 +500,8 @@ const CreateDesignInner: React.FC = () => {
         setFilterSelection(draftFilters);
 
         const normalizedMedia = normalizeDesignMediaResponse(d);
+        originalItemIds.current.clear();
+        originalMediaSignature.current = null;
         if (normalizedMedia.length > 0) {
           const mediaResults = await Promise.all(
             normalizedMedia.map(async (m, index) => {
@@ -518,8 +523,16 @@ const CreateDesignInner: React.FC = () => {
               } as MediaItem;
             }),
           );
+          if (!mounted) return;
           const items = mediaResults.filter(Boolean) as MediaItem[];
+          const savedCover = Math.max(0, items.findIndex(item => item.remoteId === d.coverMediaId));
+          originalMediaSignature.current = JSON.stringify([items.map(item => [item.remoteId, item.viewSlot]), savedCover]);
           setMediaItems(items);
+          setCoverIndex(savedCover);
+        } else {
+          originalMediaSignature.current = JSON.stringify([[], 0]);
+          setMediaItems([]);
+          setCoverIndex(0);
         }
       } catch (error: any) {
         console.error(error);
@@ -958,6 +971,19 @@ const CreateDesignInner: React.FC = () => {
     }
   };
 
+  const getExistingMediaPlan = () => {
+    if (!isEditMode) return undefined;
+    if (originalMediaSignature.current === null) throw new Error('Wait for the saved media to load before saving.');
+    if (reviewStatus === 'PUBLISHED') {
+      const signature = JSON.stringify([files.map(item => [item.remoteId, item.viewSlot]), coverIndex]);
+      if (signature !== originalMediaSignature.current || files.some(item => item.file)) {
+        throw new Error('Published media is protected. Save this design as draft before changing its media.');
+      }
+      return undefined;
+    }
+    return buildDesignEditMediaPlan(files, Array.from(originalItemIds.current));
+  };
+
   const executeSaveDraft = async () => {
     if (isSubmitting) return;
 
@@ -980,7 +1006,17 @@ const CreateDesignInner: React.FC = () => {
       );
 
       if (isEditMode && id) {
-        await DesignApi.updateDesign(id, {
+        await persistExistingDesignEdit({
+          existingDesignId: id,
+          mediaPlan: getExistingMediaPlan(),
+          files: files.filter(item => item.file instanceof File).map(item => ({ file: item.file!, viewSlot: item.viewSlot })),
+          coverIndex,
+          title: draftTitle,
+          description,
+          minPrice: parsedMinPrice,
+          maxPrice: parsedMaxPrice,
+          tags: finalTags,
+          designMetadata: {
           title: draftTitle,
           description,
           minPrice: parsedMinPrice,
@@ -996,7 +1032,8 @@ const CreateDesignInner: React.FC = () => {
           customMeasurementKeys: normalizedCustomMeasurementKeys,
           fitPreference,
           targetAgeGroup,
-        } as any);
+          },
+        }, 'draft');
         setLastSaved(new Date());
         toast.success("Draft saved");
         refreshCatalogAfterMutation();
@@ -1120,33 +1157,6 @@ const CreateDesignInner: React.FC = () => {
               ? ((error as any).stage as string)
               : undefined;
 
-          if (failedDesignId && failedStage === 'finalize') {
-            try {
-              await DesignApi.getDesignDetail(failedDesignId, { forceRefresh: true });
-              updatePublishTask(
-                draftTask.id,
-                {
-                  status: 'saved',
-                  progress: 100,
-                  designId: failedDesignId,
-                  legacyCollectionId: failedDesignId,
-                  collectionId: failedDesignId,
-                  message: 'Draft saved',
-                },
-                publishTaskScope,
-              );
-              addClientDiagnostic('warn', 'create-design', 'Draft finalize response lost but draft exists; marked saved', {
-                taskId: draftTask.id,
-                designId: failedDesignId,
-                error: String(errMsg),
-              });
-              toast.success('Draft saved');
-              window.setTimeout(() => removePublishTask(draftTask.id, publishTaskScope), 60_000);
-              return;
-            } catch {
-              /* Design not reachable — fall through to genuine failure. */
-            }
-          }
 
           updatePublishTask(
             draftTask.id,
@@ -1318,6 +1328,7 @@ const CreateDesignInner: React.FC = () => {
       const targetAgeGroupSnapshot = targetAgeGroup;
       const measurementGenderSnapshot = measurementGender;
       const designIdSnapshot = id;
+      const mediaPlan = getExistingMediaPlan();
       const coverPreviewUrl = handOverCoverPreview(files[coverIndexSnapshot]);
 
       const inReviewCatalogUrl = '/profile?tab=content&contentStatus=in-review';
@@ -1348,6 +1359,35 @@ const CreateDesignInner: React.FC = () => {
         fitPreference: fitPreferenceSnapshot,
         targetAgeGroup: targetAgeGroupSnapshot,
       };
+
+      if (isEditMode && designIdSnapshot) {
+        try {
+          await DesignApi.acknowledgeContentPolicy();
+        } catch (ackError) {
+          addClientDiagnostic('warn', 'create-design', 'Content policy ack failed', {
+            error: ackError instanceof Error ? ackError.message : String(ackError),
+          });
+        }
+        const payload = await persistExistingDesignEdit({
+          existingDesignId: designIdSnapshot,
+          mediaPlan,
+          title: titleSnapshot,
+          description: descriptionSnapshot,
+          minPrice: parsedMinPrice,
+          maxPrice: parsedMaxPrice,
+          tags: finalTags,
+          files: jobFiles,
+          coverIndex: coverIndexSnapshot,
+          designMetadata,
+        }, 'publish');
+        const publication = getProfileRouteForPublication(payload, visibilitySnapshot);
+        setShowPublishModal(false);
+        unlockDocumentScroll();
+        toast.success(publication.toastMessage || 'Design submitted for review.');
+        refreshCatalogAfterMutation();
+        navigate(publication.url, { replace: true });
+        return;
+      }
 
       const task = createPublishTask({
         ownerId: user?.id,
@@ -1383,6 +1423,7 @@ const CreateDesignInner: React.FC = () => {
           coverIndex: coverIndexSnapshot,
           designMetadata,
           existingDesignId: isEditMode ? designIdSnapshot : undefined,
+          mediaPlan,
           pendingCustomOrderDraft: pendingCustomOrderDraft as Record<string, unknown> | null,
           measurementGender: measurementGenderSnapshot,
           kind: 'publish',
@@ -1427,6 +1468,7 @@ const CreateDesignInner: React.FC = () => {
         coverIndex: coverIndexSnapshot,
         designMetadata,
         existingDesignId: isEditMode ? designIdSnapshot : undefined,
+        mediaPlan,
         pendingCustomOrderDraft: pendingCustomOrderDraft as Record<string, unknown> | null,
         measurementGender: measurementGenderSnapshot,
         publishTaskScope,
@@ -1483,7 +1525,7 @@ const CreateDesignInner: React.FC = () => {
         typeof errMsg === 'string' || Array.isArray(errMsg)
           ? mapCreatorMetadataError(errMsg, 'Failed to go live with design')
           : isEditMode
-            ? 'Failed to update design'
+            ? message || 'Failed to update design'
             : 'Failed to go live with design',
       );
       unlockDocumentScroll();
