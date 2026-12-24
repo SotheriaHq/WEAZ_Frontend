@@ -32,6 +32,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Text-entry focus on actual Admin and shared controls
+        run: npx playwright test --config playwright.field-focus.config.ts
+
       - name: Desktop Runway built-app viewport and interaction checks
         run: npx playwright test --config playwright.runway.config.ts
 
