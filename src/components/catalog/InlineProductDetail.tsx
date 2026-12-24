@@ -33,6 +33,7 @@ import {
   isStrictlyOutOfStockProduct,
 } from '@/lib/productAvailability';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
+import PublicTargetReviewDisclosure from '@/components/reviews/PublicTargetReviewDisclosure';
 
 interface InlineProductDetailProps {
   product: StoreProduct;
@@ -715,11 +716,7 @@ export default function InlineProductDetail({
               </div>
             )}
             
-            {/* Rating placeholder */}
-            <div className="flex items-center gap-2 mt-2">
-              <div className="flex items-center gap-0.5 text-sm" aria-label="4 out of 5 stars">⭐⭐⭐⭐☆</div>
-              <span className="text-sm text-gray-500">(12 reviews)</span>
-            </div>
+            <PublicTargetReviewDisclosure targetType="PRODUCT" targetId={product.id} />
           </div>
 
           {/* Price */}

@@ -130,6 +130,19 @@ describe('reviewApi lifecycle client', () => {
     expect(result.items[0].satisfaction).toBe('HAPPY');
   });
 
+  it('rejects missing public list and summary rather than inventing an empty rating', async () => {
+    get.mockResolvedValueOnce({ data: { data: { items: [] } } });
+    await expect(reviewApi.getProductReviews('product-1')).rejects.toThrow('Unable to load product reviews');
+  });
+
+  it('does not invent verified purchase status when proof is absent', async () => {
+    const { verifiedPurchase, ...withoutProof } = reviewPayload;
+    get.mockResolvedValueOnce({ data: { data: { items: [withoutProof], summary: { averageRating: 5, reviewCount: 1 } } } });
+    const result = await reviewApi.getProductReviews('product-1');
+    expect(result.items[0].verifiedPurchase).toBe(false);
+    expect(verifiedPurchase).toBe(true);
+  });
+
   it('loads the buyer My Reviews lifecycle endpoint', async () => {
     get.mockResolvedValueOnce({
       data: {
