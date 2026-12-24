@@ -83,10 +83,10 @@ describe('mobile owner brand catalog', () => {
     expect(shop).toContain('isOwnerView={isOwner}');
   });
 
-  it('places owner mobile metadata below the photograph while preserving desktop and menu behavior', () => {
+  it('places owner metadata below the photograph on desktop and mobile while preserving menu behavior', () => {
     const catalog = readSource('src/pages/catalog/Catalog.tsx');
     const card = readSource('src/components/profile/CollectionCard.tsx');
-    expect(catalog).toContain('ownerMobileTextBelow={isMobile && isOwner}');
+    expect(catalog).toContain('ownerMobileTextBelow={isOwner}');
     expect(catalog).not.toContain('contact@brand.com');
     expect(catalog).not.toContain('is a Lagos-based fashion brand');
     const brandHook = readSource('src/hooks/UseBrandHook.ts');
@@ -95,6 +95,8 @@ describe('mobile owner brand catalog', () => {
     expect(brandHook).not.toContain('https://example.com');
     expect(brandHook).toContain('email: brandProfile?.contactInfo?.email ?? null');
     expect(card).toContain('data-owner-card-metadata');
+    expect(card).toContain('const ownerTextBelow = textBelow || Boolean(onEdit || onRestore || onPermanentDelete)');
+    expect(card).toContain('data-card-upload-status');
     expect(card).toContain("data-card-layout={layoutTextBelow ? 'image-text' : 'overlay'}");
     expect(card).toContain('onDelete(collection.id)');
     expect(card).toContain('onEdit(collection.id)');
