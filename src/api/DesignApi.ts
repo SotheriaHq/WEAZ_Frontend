@@ -182,6 +182,7 @@ export async function finalizeDesignUploads(
     action?: 'publish' | 'draft';
     designMetadata?: DesignMetadata;
     coverMediaId?: string;
+    mediaManifest?: { baseMediaIds: string[]; items: Array<{ mediaId?: string; uploadId?: string; viewSlot: string }> };
     coverIndex?: number;
     draftSessionToken?: string;
     draftVersion?: number;
@@ -201,6 +202,7 @@ export async function finalizeDesignUploads(
       action: options?.action,
       designMetadata: options?.designMetadata ? cleanTaxonomyFields(options.designMetadata) : undefined,
       coverMediaId: options?.coverMediaId,
+      mediaManifest: options?.mediaManifest,
       coverIndex:
         typeof options?.coverIndex === 'number' ? options.coverIndex : undefined,
       draftSessionToken: options?.draftSessionToken,
@@ -275,8 +277,10 @@ export async function updateDesign(designId: string, designMetadata: DesignMetad
 export async function initializeDesignMediaUploads(
   designId: string,
   files: InitializeDesignUploadsDto['files'],
+  manifestEdit = false,
 ): Promise<InitializeDesignResponse> {
   const response = await apiClient.post(`/designs/${designId}/media/initialize`, {
+    manifestEdit,
     files: files.map((file, index) => ({
       ...file,
       viewSlot: toBackendMediaViewSlot(file.viewSlot, index),
