@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useCachedResource } from '@/hooks/useCachedResource';
-import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { queryKeys } from '@/query/queryKeys';
 import reviewApi, {
   type BrandLifecycleBreakdownTargetDto,
@@ -120,7 +119,6 @@ function buildTargetParams(target: BrandLifecycleBreakdownTargetDto | null) {
 }
 
 export default function BrandReviewsDashboardPage() {
-  const embedded = useEmbeddedSurface() === 'mobile-app';
   const [dashboard, setDashboard] = useState<BrandLifecycleDashboardDto>(emptyDashboard);
   const [filters, setFilters] = useState<DashboardFilters>({
     status: 'ALL',
@@ -199,8 +197,8 @@ export default function BrandReviewsDashboardPage() {
 
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4" data-testid="studio-reviews">
-      <header className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ${embedded ? 'justify-between' : 'justify-end'}`}>
-        <h1 className={embedded ? "text-xl font-bold text-theme sm:text-2xl" : "sr-only"}>Reviews</h1>
+      <header className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+        <h1 className="sr-only">Reviews</h1>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"

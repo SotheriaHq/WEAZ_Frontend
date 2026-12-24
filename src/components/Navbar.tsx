@@ -73,6 +73,7 @@ interface NavbarProps {
   secondaryPageLogo?: boolean;
   collapseNotificationsIntoProfile?: boolean;
   profileMenuContext?: 'default' | 'studio';
+  studioHeaderActions?: React.ReactNode;
   studioCustomerHeader?: { title: string; search: StudioCustomerSearchProps; settingsHref?: string };
 }
 
@@ -82,7 +83,7 @@ const THEME_MENU_OPTIONS = [
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, secondaryPageLogo = false, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader }) => {
+export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, secondaryPageLogo = false, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader, studioHeaderActions }) => {
   const { logout } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
@@ -113,7 +114,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const isNotificationsPage = location.pathname === '/notifications';
   const isSettingsPage = isSettingsRoute(location.pathname);
   const isMarketHome = location.pathname === '/market';
-  const compactStoreHeader = profileMenuContext === 'studio' && location.pathname === '/studio/store';
+  const compactStoreHeader = profileMenuContext === 'studio' && (location.pathname === '/studio/store' || (location.pathname === '/studio' && ['store','shop','products'].includes(new URLSearchParams(location.search).get('tab') ?? '')));
   const storeBrandName = getActiveBrandMembership(user)?.brandName || user?.brandFullName || resolveAccountDisplayName(user) || 'Store';
   const { data: storeVerification } = useQuery({
     queryKey: ['store', 'management', 'verification', user?.id ?? 'anon'],
@@ -473,8 +474,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
         />
       ) : null}
 
-      <div className={`relative flex min-h-16 h-full items-center justify-between ${isSettingsPage ? "gap-1.5" : studioCustomerHeader ? "gap-1 sm:gap-4" : compactStoreHeader ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
-        <div className={compactStoreHeader ? "flex min-w-0 flex-1 items-center lg:flex-none" : "flex shrink-0 items-center"}>
+      <div className={`relative flex min-h-16 h-full items-center justify-between ${isSettingsPage ? "gap-1.5" : studioCustomerHeader ? "gap-1 sm:gap-4" : (compactStoreHeader || secondaryPageTitle) ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
+        <div className={compactStoreHeader || secondaryPageTitle ? "flex min-w-0 flex-1 items-center lg:flex-none" : "flex shrink-0 items-center"}>
           {!minimal && !isSettingsPage ? (
             <button
               type="button"
@@ -510,7 +511,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                   <BrandWordmark logoSize={27} showName={false} />
                 </button>
               ) : null}
-              <span aria-hidden={secondaryPageLogo || undefined} className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">{secondaryPageTitle}</span>
+              <span aria-hidden={secondaryPageLogo || undefined} className="min-w-0 break-words text-base font-extrabold leading-tight text-theme sm:text-xl">{secondaryPageTitle}</span>
             </div>
           ) : isMarketHome ? (
             <h1 className="whitespace-nowrap text-lg font-extrabold text-theme sm:text-xl">Market</h1>
@@ -556,10 +557,11 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           </div>
         ) : null}
 
-        <div className={`flex shrink-0 items-center justify-end ${studioCustomerHeader ? "gap-1 sm:gap-2" : `space-x-2 sm:space-x-3 ${compactStoreHeader ? "" : "min-w-[100px]"}`}`}>
+        <div className={`flex shrink-0 items-center justify-end ${studioCustomerHeader || studioHeaderActions ? "gap-1 sm:gap-2" : `space-x-2 sm:space-x-3 ${compactStoreHeader || secondaryPageTitle ? "" : "min-w-[100px]"}`}`}>
           {/* Not on the search screen itself: a control whose only job is to
               take you where you already are is a dead tap target, and it sat
               directly above the page's own search field. */}
+          {studioHeaderActions}
           {studioCustomerHeader ? <StudioCustomerSearch {...studioCustomerHeader.search}/> : null}
           {!minimal && !isSearchRoute && !isStudioProfileMenu && !isNotificationsPage && !isSettingsPage ? (
             <button
