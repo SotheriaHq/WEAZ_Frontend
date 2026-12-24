@@ -153,6 +153,8 @@ describe('account change without a sign-out (Studio handoff)', () => {
     const client = new QueryClient();
     client.setQueryData(['store', 'management', 'status', 'previous-user'], { brandId: 'brand-a' });
     client.setQueryData(['dashboard', 'home', 'previous-user'], { revenue: 900 });
+    client.setQueryData(['runway','feed',{},'previous-user'], { personalized:true });
+    client.setQueryData(['runway','feedCategories'], ['Dresses']);
     client.setQueryData(['config', 'uploadLimits'], { maxBytes: 1_000_000 });
     localStorage.setItem('WIEZ_ACCESS_TOKEN', 'new-token');
     localStorage.setItem('WIEZ_USER', JSON.stringify({ id: 'previous-user' }));
@@ -163,6 +165,8 @@ describe('account change without a sign-out (Studio handoff)', () => {
 
     expect(client.getQueryData(['store', 'management', 'status', 'previous-user'])).toBeUndefined();
     expect(client.getQueryData(['dashboard', 'home', 'previous-user'])).toBeUndefined();
+    expect(client.getQueryData(['runway','feed',{},'previous-user'])).toBeUndefined();
+    expect(client.getQueryData(['runway','feedCategories'])).toEqual(['Dresses']);
     expect(client.getQueryData(['config', 'uploadLimits'])).toEqual({ maxBytes: 1_000_000 });
     expect(localStorage.getItem('WIEZ_QUERY_CACHE_V1')).toBeNull();
     expect(localStorage.getItem('wiez.activeBrandId')).toBeNull();

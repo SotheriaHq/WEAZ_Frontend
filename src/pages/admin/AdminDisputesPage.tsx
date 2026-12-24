@@ -138,7 +138,7 @@ const AdminDisputesPage: React.FC = () => {
               setFilters((prev) => ({ ...prev, search: event.target.value }))
             }
             placeholder="Order, brand or shopper"
-            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-primary dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition dark:border-gray-700 dark:bg-gray-900 dark:text-white"
           />
         </div>
       </div>

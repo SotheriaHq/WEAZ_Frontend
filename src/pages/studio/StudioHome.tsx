@@ -1,4 +1,7 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { getActiveBrandMembership } from '@/lib/brandAccess';
 import { useSearchParams } from 'react-router-dom';
 import StudioScaffold from '@/components/studio/StudioScaffold';
 import DashboardHome from '@/pages/dashboard/DashboardHome';
@@ -24,6 +27,12 @@ const sections: Record<string, React.ReactNode> = {
 const MAX_LIVE_SECTIONS = 4;
 
 const StudioHome: React.FC = () => {
+  const actor = useSelector((state: RootState) => state.user.profile);
+  const brand = getActiveBrandMembership(actor)?.brandId;
+  return <StudioWorkspace key={JSON.stringify([actor?.id ?? null, brand ?? null])}/>;
+};
+
+const StudioWorkspace: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const raw = searchParams.get('tab') || 'overview';
   const active = raw === 'shop' || raw === 'products' ? 'store' : raw;

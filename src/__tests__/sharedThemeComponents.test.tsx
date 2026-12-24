@@ -1,6 +1,8 @@
 import { Provider } from 'react-redux';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setUnreadCount } from '@/features/notificationsSlice';
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type React from 'react';
@@ -11,7 +13,7 @@ import { ThemeBackendSync } from '@/components/theme/ThemeBackendSync';
 import { ThemeProvider } from '@/context/ThemeContext';
 import cartReducer from '@/features/cartSlice';
 import notificationsReducer from '@/features/notificationsSlice';
-import uiReducer from '@/features/uiSlice';
+import uiReducer, { setViewportWidth } from '@/features/uiSlice';
 import userReducer from '@/features/userSlice';
 import wishlistReducer from '@/features/wishlistSlice';
 import type { AuthUserDto } from '@/types/auth';
@@ -134,14 +136,14 @@ const createStore = (user: AuthUserDto | null = baseUser) =>
     },
   });
 
-const renderWithProviders = (element: React.ReactNode, user: AuthUserDto | null = baseUser) => {
+const renderWithProviders = (element: React.ReactNode, user: AuthUserDto | null = baseUser, path = "/") => {
   const store = createStore(user);
 
   render(
     <Provider store={store}>
-      <MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[path]}>
         <ThemeProvider><ThemeBackendSync />{element}</ThemeProvider>
-      </MemoryRouter>
+      </MemoryRouter></QueryClientProvider>
     </Provider>,
   );
 
@@ -162,6 +164,38 @@ describe('shared web theme components', () => {
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-theme-preference');
     setSystemDark(false);
+  });
+
+
+  it.each(['/runway', '/market', '/profile', '/admin'])('keeps the exact unread count next to the standalone bell on %s', (path) => {
+    const store = renderWithProviders(<Navbar />, baseUser, path);
+    const bell = screen.getByRole('button', { name: 'Notifications' });
+    const stableClass = bell.className;
+    for (const count of [1, 69, 100]) {
+      act(() => { store.dispatch(setUnreadCount(count)); });
+      const trigger = screen.getByRole('button', { name: `Notifications, ${count} unread` });
+      expect(trigger).toBe(bell);
+      expect(trigger.className).toBe(stableClass);
+      expect(trigger.textContent).toBe(`🔔${count > 99 ? '99+' : count}`);
+    }
+  });
+
+  it.each([320, 390, 767])('keeps one count-owning trigger on owner profile at %ipx', (width) => {
+    const store = renderWithProviders(<Navbar collapseNotificationsIntoProfile />, baseUser, '/profile');
+    act(() => { store.dispatch(setViewportWidth(width)); store.dispatch(setUnreadCount(69)); });
+    expect(screen.queryByRole('button', { name: 'Notifications, 69 unread' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Profile menu, 69 unread notifications' })).toHaveTextContent('69');
+  });
+
+  it.each(['/studio', '/studio/store', '/settings', '/notifications'])('keeps notifications in the profile menu on %s', async (path) => {
+    const props = path.startsWith('/studio') ? { profileMenuContext: 'studio' as const } : path === '/notifications' ? { secondaryPageTitle: 'Notifications' } : {};
+    const store = renderWithProviders(<Navbar {...props} />, baseUser, path);
+    act(() => { store.dispatch(setUnreadCount(69)); });
+    expect(screen.queryByRole('button', { name: 'Notifications, 69 unread' })).toBeNull();
+    const profile = screen.getByRole('button', { name: 'Profile menu, 69 unread notifications' });
+    expect(profile).toHaveTextContent('69');
+    fireEvent.click(profile);
+    expect(await screen.findByRole('menuitem', { name: 'Notifications, 69 unread' })).toHaveTextContent('Notifications 69');
   });
 
   it('profile dropdown renders all three theme choices and keeps system as the saved preference', async () => {
