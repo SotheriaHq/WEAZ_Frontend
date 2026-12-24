@@ -827,7 +827,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           {isDeleted && onRestore ? <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={(e) => { e.stopPropagation(); onRestore(collection.id); }}>Restore</button> : null}
           {isDraft && canOpenCard ? <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={openPublicCard}>{copy.continueLabel}</button> : null}
           {needsReviewDecision && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={(e) => {e.stopPropagation(); setReviewDecisionOpen(true);}}>Review Note</button>}
-          {!needsReviewDecision && reviewStatusLabel && (backendStatus === 'FAILED') && onEdit && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={(e) => {e.stopPropagation(); onEdit(collection.id);}}>Edit</button>}
+          {!needsReviewDecision && (backendStatus === 'FAILED') && onEdit && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)]" onClick={(e) => {e.stopPropagation(); onEdit(collection.id);}}>Edit</button>}
         </div>
       )}
 
