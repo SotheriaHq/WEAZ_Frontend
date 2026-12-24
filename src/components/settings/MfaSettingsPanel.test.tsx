@@ -246,6 +246,10 @@ it('immediately shows a pending verification send, blocks repeat clicks and repo
   }));
   open();
   const send=await screen.findByRole('button',{name:'Send verification link'});
+  // Wait for the real modal entry animation before interacting; the DOM can
+  // exist while the panel is still transparent. Pending feedback must then
+  // be visible immediately, without waiting for the request.
+  await waitFor(() => expect(send).toBeVisible());
   fireEvent.click(send);
   expect(screen.getByText('Sending verification link…')).toBeVisible();
   expect(send).toHaveAttribute('aria-busy','true');
