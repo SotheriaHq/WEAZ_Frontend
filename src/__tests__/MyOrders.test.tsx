@@ -8,6 +8,8 @@ import { clearReviewRuntimeFlagsCache } from '@/hooks/useReviewRuntimeFlags';
 import { reviewsApi } from '@/api/ReviewsApi';
 
 const getMyOrders = vi.fn();
+const listReviewPrompts = vi.fn();
+vi.mock('@/api/ReviewApi', () => ({ default: { listReviewPrompts: (...args: unknown[]) => listReviewPrompts(...args) } }));
 
 vi.mock('react-redux', () => ({ useSelector: (select: (state: unknown) => unknown) => select({ user: { profile: { id: 'fixture-buyer' } } }) }));
 
@@ -47,6 +49,15 @@ describe('MyOrders review CTA gating', () => {
     vi.clearAllMocks();
   });
 
+  it('loads lifecycle prompts when capture is on even with legacy write off', async () => {
+    vi.mocked(reviewsApi.getRuntimeFlags).mockResolvedValue({ readEnabled: false, writeEnabled: false, brandRepliesEnabled: false, captureEnabled: true });
+    getMyOrders.mockResolvedValue({ items: [], totalPages: 1 });
+    listReviewPrompts.mockResolvedValue([{ id: 'prompt-fixture', buyerId: 'buyer', orderId: 'order-fixture', targetType: 'BRAND', status: 'SHOWN' }]);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><MyOrders /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByRole('heading', { name: 'Reviews waiting for you' })).toBeVisible();
+    expect(listReviewPrompts).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Write review' })).toBeVisible();
+  });
   it('hides write review CTA when runtime write access is disabled', async () => {
     vi.mocked(reviewsApi.getRuntimeFlags).mockResolvedValue({
       readEnabled: true,

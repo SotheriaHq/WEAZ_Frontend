@@ -1,3 +1,4 @@
+import OrderReviewPrompts from '@/components/reviews/OrderReviewPrompts';
 import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
@@ -539,6 +540,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
 
         <div className="mt-2"><StandardOrderReceipt order={order} /></div>
       </section>
+      {buyerId && order.status === 'DELIVERED' && order.paymentStatus === 'PAID' && <OrderReviewPrompts key={buyerId + order.id} buyerId={buyerId} scope={{ orderId: order.id }} />}
     </div>
   );
 };
@@ -1293,6 +1295,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
               />
             </OrderHeroFacts>
       </OrderHeroLayout>
+      {profile?.id && order.status === 'COMPLETED' && order.paymentStatus === 'PAID' && <OrderReviewPrompts key={profile.id + order.id} buyerId={profile.id} scope={{ customOrderId: order.id }} />}
 
       {paymentPending && !lifecycle ? (
         <section className="rounded-[28px] border border-amber-200/80 bg-amber-50/80 p-6 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10">
@@ -1545,7 +1548,8 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   onSelectionHandled,
 }) => {
   const navigate = useNavigate();
-  const listActorId = useSelector((state: RootState) => state.user.profile?.id ?? null);
+  const buyerId = useSelector((state: RootState) => state.user.profile?.id);
+  const listActorId = buyerId ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
   const { onNotification, onMessageEvent, socketConnected } = useRealtime();
 
@@ -1810,6 +1814,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
 
   return (
     <div className={mode === 'full' ? '' : 'space-y-4 lg:sticky lg:top-24 lg:self-start'}>
+      {mode === 'full' && buyerId && (activeView === 'standard' ? standardStatus === 'COMPLETED' : customStatus === 'COMPLETED') && <OrderReviewPrompts key={buyerId} buyerId={buyerId} />}
       <section className={mode === 'full' ? '' : 'glass-panel rounded-3xl border border-gray-200/70 bg-white/70 p-4 backdrop-blur-md dark:border-white/10 dark:bg-white/5 sm:p-5'}>
         <div className="mb-2 flex items-center justify-between gap-3">
           {mode === 'full' ? (

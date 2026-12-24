@@ -106,6 +106,8 @@ export interface BrandProfileDto {
   };
   contactInfo: {
     email: string | null;
+    publicEmail?: string | null;
+    contactEmailPublic?: boolean | null;
     phone?: string | null;
     businessType?: string | null;
   };

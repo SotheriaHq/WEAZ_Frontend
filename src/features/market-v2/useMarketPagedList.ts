@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useQueryClient,
   type InfiniteData,
@@ -15,6 +14,7 @@ import {
   type MarketV2ListPage,
 } from '@/api/MarketV2Api';
 import type { MarketSort } from './marketFilterState';
+import { isSameMarketPlaceholderAudience } from './marketPlaceholderAudience';
 import { mergeMarketPages, type MarketListNotice } from './mergeMarketPages';
 
 export interface MarketPagedListOptions<P> {
@@ -85,15 +85,15 @@ export function useMarketPagedList<P>({
     retry: retryMarketV2Request,
     staleTime: LIST_STALE_TIME_MS,
     refetchOnReconnect: false,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => enabled && isSameMarketPlaceholderAudience(stableKey, previousQuery?.queryKey) ? previous : undefined,
   });
 
   const [notice, setNotice] = useState<{ key: string; value: MarketListNotice } | null>(null);
   const [restartCount, setRestartCount] = useState(0);
   const seenPagesRef = useRef<{ key: string; count: number }>({ key: keyString, count: 0 });
 
-  const pages = query.data?.pages;
-  const showingPlaceholder = query.isPlaceholderData;
+  const pages = enabled ? query.data?.pages : undefined;
+  const showingPlaceholder = enabled && query.isPlaceholderData;
   useEffect(() => {
     if (!pages || showingPlaceholder) return;
     if (seenPagesRef.current.key !== keyString) seenPagesRef.current = { key: keyString, count: 0 };
@@ -117,15 +117,16 @@ export function useMarketPagedList<P>({
     seenPagesRef.current.count = 1;
   }, [pages, showingPlaceholder, keyString, stableKey, queryClient]);
 
-  const nextPageErrorKind = query.isFetchNextPageError ? marketV2ErrorKind(query.error) : null;
-  const listRestarting = query.isFetchNextPageError && nextPageErrorKind === 'invalid-cursor';
+  const nextPageErrorKind = enabled && query.isFetchNextPageError ? marketV2ErrorKind(query.error) : null;
+  const listRestarting = enabled && query.isFetchNextPageError && nextPageErrorKind === 'invalid-cursor';
 
   const { fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = query;
   const refresh = useCallback(() => {
+    if (!enabled) return;
     queryClient.setQueryData<Pages<P>>(stableKey, firstPageOnly);
     seenPagesRef.current = { key: keyString, count: 1 };
     void refetch();
-  }, [keyString, queryClient, refetch, stableKey]);
+  }, [enabled, keyString, queryClient, refetch, stableKey]);
 
   const restartingRef = useRef(false);
   useEffect(() => {
@@ -152,17 +153,18 @@ export function useMarketPagedList<P>({
   const last = listPages[listPages.length - 1];
 
   const loadMore = useCallback(() => {
-    if (!hasNextPage || isFetchingNextPage) return;
+    if (!enabled || !hasNextPage || isFetchingNextPage) return;
     void fetchNextPage();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  }, [enabled, fetchNextPage, hasNextPage, isFetchingNextPage]);
   const isFetchNextPageError = query.isFetchNextPageError;
   const retry = useCallback(() => {
+    if (!enabled) return;
     if (isFetchNextPageError) void fetchNextPage();
     else void refetch();
-  }, [fetchNextPage, isFetchNextPageError, refetch]);
+  }, [enabled, fetchNextPage, isFetchNextPageError, refetch]);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  const firstPageError = query.isError && !query.isFetchNextPageError ? query.error : null;
+  const firstPageError = enabled && query.isError && !query.isFetchNextPageError ? query.error : null;
 
   return {
     firstPage: pages?.[0],
@@ -173,15 +175,15 @@ export function useMarketPagedList<P>({
     fallbackReason: showingPlaceholder ? null : first?.fallbackReason ?? null,
     total: first?.total ?? null,
     hasNextPage: Boolean(last?.hasNextPage && hasNextPage),
-    isLoading: query.isPending && query.fetchStatus === 'fetching',
-    isPaused: query.fetchStatus === 'paused',
-    isUpdating: query.isPlaceholderData || (query.isFetching && !query.isFetchingNextPage && !query.isPending),
-    isFetchingNextPage,
-    dataUpdatedAt: query.dataUpdatedAt,
+    isLoading: !enabled || (query.isPending && query.fetchStatus === 'fetching'),
+    isPaused: enabled && query.fetchStatus === 'paused',
+    isUpdating: enabled && (query.isPlaceholderData || (query.isFetching && !query.isFetchingNextPage && !query.isPending)),
+    isFetchingNextPage: enabled && isFetchingNextPage,
+    dataUpdatedAt: enabled ? query.dataUpdatedAt : 0,
     error: firstPageError,
     errorKind: firstPageError ? marketV2ErrorKind(firstPageError) : null,
     nextPageErrorKind: listRestarting ? null : nextPageErrorKind,
-    notice: notice && notice.key === keyString ? notice.value : null,
+    notice: enabled && notice && notice.key === keyString ? notice.value : null,
     restartCount,
     dismissNotice,
     loadMore,

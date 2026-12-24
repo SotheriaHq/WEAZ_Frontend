@@ -77,6 +77,8 @@ export interface ReviewRuntimeFlags {
   readEnabled: boolean;
   writeEnabled: boolean;
   brandRepliesEnabled: boolean;
+  captureEnabled?: boolean;
+  promptAfterCompletionEnabled?: boolean;
 }
 
 export interface CreateProductReviewPayload {

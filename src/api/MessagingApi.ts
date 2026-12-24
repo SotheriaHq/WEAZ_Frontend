@@ -63,6 +63,8 @@ export interface ThreadMessage {
     id: string;
     username?: string | null;
     displayName?: string | null;
+    isBrand?: boolean;
+    brandLogo?: string | null;
     firstName?: string | null;
     lastName?: string | null;
     profileImage?: string | null;
@@ -138,6 +140,8 @@ export interface InboxItem {
     id: string;
     username?: string | null;
     displayName?: string | null;
+    isBrand?: boolean;
+    brandLogo?: string | null;
     firstName?: string | null;
     lastName?: string | null;
     profileImage?: string | null;

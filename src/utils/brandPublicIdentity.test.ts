@@ -29,13 +29,13 @@ describe('brandPublicIdentity', () => {
     ).toBe('hovercovers');
   });
 
-  it('falls back display name to username when brandFullName is empty', () => {
+  it('uses a generic Brand rather than a username when brandFullName is empty', () => {
     expect(
       resolveBrandDisplayName({
         brandFullName: '  ',
         username: 'hovercovers',
       }),
-    ).toBe('hovercovers');
+    ).toBe('Brand');
   });
 
   it('builds location from city/state/country when location is null', () => {

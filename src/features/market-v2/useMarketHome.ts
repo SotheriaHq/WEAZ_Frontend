@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { useAuth } from '@/context/AuthContext';
@@ -13,6 +13,7 @@ import {
 } from '@/api/MarketV2Api';
 import { queryKeys } from '@/query/queryKeys';
 import { EMPTY_MARKET_FILTERS, marketFiltersKey, type MarketFilters, type MarketSort } from './marketFilterState';
+import { isSameMarketPlaceholderAudience } from './marketPlaceholderAudience';
 import { withStableMarketCategoryFacets } from './stabilizeMarketCategories';
 import { useMarketPagedList, type MarketPagedList } from './useMarketPagedList';
 
@@ -52,14 +53,16 @@ export function useMarketHome({
   const stableFilters = useMemo(() => filters, [filtersKey]);
   const anonymous = viewer === 'guest' ? anonymousSessionId : null;
 
+  const audience = JSON.stringify([viewer, anonymous]);
+  const pageKey = queryKeys.market.v2Page({ filters: filtersKey, viewer, anonymous });
   const pageQuery = useQuery({
-    queryKey: queryKeys.market.v2Page({ filters: filtersKey, viewer, anonymous }),
+    queryKey: pageKey,
     queryFn: ({ signal }) =>
       marketV2Api.getPage({ filters: stableFilters, anonymousSessionId: anonymous }, { signal }),
     enabled,
     retry: retryMarketV2Request,
     staleTime: PAGE_STALE_TIME_MS,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => ready && isSameMarketPlaceholderAudience(pageKey, previousQuery?.queryKey) ? previous : undefined,
   });
 
   const catalog = useMarketPagedList<MarketV2ListPage>({
@@ -79,17 +82,17 @@ export function useMarketHome({
     toListPage: identityPage,
   });
 
-  const [baseline, setBaseline] = useState<{ viewer: string; options: readonly MarketFacetOption[]; resolved: boolean } | null>(null);
-  const viewerBaselineResolved = baseline?.viewer === viewer && baseline.resolved;
+  const [baseline, setBaseline] = useState<{ audience: string; options: readonly MarketFacetOption[]; resolved: boolean } | null>(null);
+  const viewerBaselineResolved = ready && baseline?.audience === audience && baseline.resolved;
   const viewerBaseline = useMemo(
-    () => (baseline?.viewer === viewer ? baseline.options : []),
-    [baseline, viewer],
+    () => (ready && baseline?.audience === audience ? baseline.options : []),
+    [baseline, audience, ready],
   );
 
   useEffect(() => {
-    if (filtersKey !== '' || !catalog.facets?.categories.length) return;
-    setBaseline({ viewer, options: catalog.facets.categories, resolved: true });
-  }, [catalog.facets, filtersKey, viewer]);
+    if (!ready || filtersKey !== '' || !catalog.facets?.categories.length) return;
+    setBaseline({ audience, options: catalog.facets.categories, resolved: true });
+  }, [catalog.facets, filtersKey, audience, ready]);
 
   const baselineFacetsQuery = useQuery({
     queryKey: queryKeys.market.v2CatalogFacets({ filters: '', viewer, anonymous }),
@@ -103,12 +106,12 @@ export function useMarketHome({
   });
 
   useEffect(() => {
-    if (!baselineFacetsQuery.data) return;
+    if (!ready || !baselineFacetsQuery.data) return;
     const categories = baselineFacetsQuery.data.categories;
     setBaseline((current) =>
-      current?.viewer === viewer && current.resolved ? current : { viewer, options: categories, resolved: true },
+      current?.audience === audience && current.resolved ? current : { audience, options: categories, resolved: true },
     );
-  }, [baselineFacetsQuery.data, viewer]);
+  }, [baselineFacetsQuery.data, audience, ready]);
 
   const stableFacets = useMemo(
     () => withStableMarketCategoryFacets(catalog.facets, viewerBaseline, stableFilters.category),
@@ -119,16 +122,16 @@ export function useMarketHome({
     [catalog, stableFacets],
   );
 
-  const pageError = pageQuery.isError && !pageQuery.data ? pageQuery.error : null;
+  const pageError = ready && pageQuery.isError && !pageQuery.data ? pageQuery.error : null;
 
   const { refetch } = pageQuery;
   return {
-    page: pageQuery.data,
-    pageLoading: pageQuery.isPending && pageQuery.fetchStatus === 'fetching',
-    pagePaused: pageQuery.fetchStatus === 'paused',
+    page: ready ? pageQuery.data : undefined,
+    pageLoading: !ready || (pageQuery.isPending && pageQuery.fetchStatus === 'fetching'),
+    pagePaused: ready && pageQuery.fetchStatus === 'paused',
     pageErrorKind: pageError ? marketV2ErrorKind(pageError) : null,
-    pageUpdatedAt: pageQuery.dataUpdatedAt,
-    retryPage: () => void refetch(),
+    pageUpdatedAt: ready ? pageQuery.dataUpdatedAt : 0,
+    retryPage: () => { if (ready) void refetch(); },
     catalog: stableCatalog,
   };
 }
