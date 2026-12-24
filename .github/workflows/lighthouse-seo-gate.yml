@@ -111,6 +111,17 @@ jobs:
       - name: Create Product guide and selectors at 320, 360 and 390px
         run: npx playwright test --config playwright.studio-create-product.config.ts
 
+      - name: Actual design commercial measurements preserve preview height and inline scroll
+        run: npx playwright test --config playwright.measurement-scroll.config.ts
+
+      - name: Preserve design measurement fixture evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-measurement-scroll
+          path: test-results/design-measurement-scroll
+          if-no-files-found: ignore
+
       - name: Preserve Create Product screenshots
         if: always()
         uses: actions/upload-artifact@v4
