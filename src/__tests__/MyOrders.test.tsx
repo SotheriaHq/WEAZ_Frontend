@@ -9,6 +9,8 @@ import { reviewsApi } from '@/api/ReviewsApi';
 
 const getMyOrders = vi.fn();
 
+vi.mock('react-redux', () => ({ useSelector: (select: (state: unknown) => unknown) => select({ user: { profile: { id: 'fixture-buyer' } } }) }));
+
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return {
