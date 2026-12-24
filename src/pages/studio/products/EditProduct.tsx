@@ -1,3 +1,4 @@
+import { MoneyField } from '@/components/ui/MoneyInput';
 import React, {
   useState,
   useEffect,
@@ -382,7 +383,7 @@ const formatCurrency = (amount: number, currency = "NGN", fractionDigits = 0): s
       style: "currency",
       currency,
       minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
+      maximumFractionDigits: Math.max(2, fractionDigits),
     }).format(amount);
   } catch {
     return `${currency} ${amount.toLocaleString()}`;
@@ -440,6 +441,28 @@ const EditProduct: React.FC = () => {
   const queryClient = useQueryClient();
   const embeddedSurface = useEmbeddedSurface();
   const isEmbeddedMobile = embeddedSurface === "mobile-app";
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      const focused = document.activeElement;
+      const textEntry = focused instanceof HTMLElement &&
+        focused.matches('input:not([readonly]), textarea:not([readonly]), [contenteditable="true"]');
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      setKeyboardInset(textEntry && viewport.scale === 1 && inset > 80 ? Math.round(inset) : 0);
+    };
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    document.addEventListener('focusin', update);
+    document.addEventListener('focusout', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('focusout', update);
+    };
+  }, []);
 
   const isEditMode = Boolean(productId);
   const isCollectionContext = returnContext === "collection";
@@ -3156,9 +3179,9 @@ const EditProduct: React.FC = () => {
   };
 
   return (
-    <div className={`flex flex-col bg-transparent text-theme font-sans ${isEmbeddedMobile ? 'flex-1' : 'min-h-dvh'}`}>
+    <div className={`flex flex-col bg-transparent text-theme font-sans ${isEmbeddedMobile ? 'flex-1' : 'pb-20 lg:min-h-dvh lg:pb-0'}`}>
       {/* Main Content Area */}
-      <main className={`flex-1 w-full max-w-7xl mx-auto px-3 py-3 sm:px-5 sm:py-5 md:pb-16 ${isEmbeddedMobile ? 'pb-6' : 'pb-28 sm:pb-28'}`}>
+      <main className={`flex-1 w-full max-w-7xl mx-auto px-3 py-3 sm:px-5 sm:py-5 pb-3 sm:pb-4`}>
         <div className="mb-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:mb-6">
           <div className="flex flex-col gap-1">
             <div className="flex items-center text-xs text-theme-secondary gap-2">
@@ -3565,7 +3588,7 @@ const EditProduct: React.FC = () => {
 
                 <div className="space-y-4" id="product-category-section">
                         {/* Group 1: Category & Subcategory */}
-                        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                        <div className="grid min-w-0 grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:gap-4">
                           <div className="min-w-0">
                             <UniversalSelect
                               label="What is it?"
@@ -3590,6 +3613,7 @@ const EditProduct: React.FC = () => {
                               emptyMessage="No categories available"
                               optionAllowWrap
                               selectedAllowWrap
+                              showSelectionMark
                               menuLayer="modal"
                             />
                           </div>
@@ -3626,13 +3650,14 @@ const EditProduct: React.FC = () => {
                               }
                               optionAllowWrap
                               selectedAllowWrap
+                              showSelectionMark
                               menuLayer="modal"
                             />
                           </div>
                         </div>
 
                         {/* Group 2: Audience & Collection */}
-                        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                        <div className="grid min-w-0 grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:gap-4">
                           <div className="min-w-0">
                             <UniversalSelect
                               label="Who is it for?"
@@ -3650,6 +3675,7 @@ const EditProduct: React.FC = () => {
                               disabled={saving}
                               optionAllowWrap
                               selectedAllowWrap
+                              showSelectionMark
                               menuLayer="modal"
                             />
                           </div>
@@ -3678,6 +3704,7 @@ const EditProduct: React.FC = () => {
                               emptyMessage="No collections available"
                               optionAllowWrap
                               selectedAllowWrap
+                              showSelectionMark
                               menuLayer="modal"
                             />
                             <p className="mt-1.5 text-[11px] text-theme-secondary">
@@ -3891,14 +3918,13 @@ const EditProduct: React.FC = () => {
 
                   {!collapsedSections.pricing && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 items-start">
-                      <Input
+                      <MoneyField
                         label="Price"
                         required
                         error={fieldError("price")}
-                        type="number"
                         value={form.price || ""}
-                        onChange={(e) =>
-                          updateForm("price", Number(e.target.value))
+                        numeric onValueChange={(raw) =>
+                          updateForm("price", Number(raw))
                         }
                         onBlur={() => markPublishFieldTouched("price")}
                         placeholder="0"
@@ -3911,12 +3937,11 @@ const EditProduct: React.FC = () => {
                         inputSize="sm"
                         className="[&_label]:text-xs [&_label]:mb-1"
                       />
-                      <Input
+                      <MoneyField
                         label="Sale Price"
-                        type="number"
                         value={form.compareAtPrice || ""}
-                        onChange={(e) =>
-                          updateForm("compareAtPrice", Number(e.target.value))
+                        numeric onValueChange={(raw) =>
+                          updateForm("compareAtPrice", Number(raw))
                         }
                         placeholder="0"
                         disabled={!form.onSale}
@@ -3929,12 +3954,11 @@ const EditProduct: React.FC = () => {
                         className="[&_label]:text-xs [&_label]:mb-1"
                       />
                       <div>
-                        <Input
+                        <MoneyField
                           label="Cost per Item"
-                          type="number"
                           value={form.costPerItem || ""}
-                          onChange={(e) =>
-                            updateForm("costPerItem", Number(e.target.value))
+                          numeric onValueChange={(raw) =>
+                            updateForm("costPerItem", Number(raw))
                           }
                           placeholder="0"
                           startIcon={
@@ -3965,11 +3989,10 @@ const EditProduct: React.FC = () => {
                               inputSize="sm"
                               className="[&_label]:mb-1 [&_label]:text-xs"
                             />
-                            <Input
+                            <MoneyField
                               label="Fabric selling price per yard"
-                              inputMode="decimal"
                               value={fabricSellingRate}
-                              onChange={(event) => setFabricSellingRate(event.target.value)}
+                              onValueChange={(raw) => setFabricSellingRate(raw)}
                               placeholder="e.g. 4000"
                               disabled={saving}
                               startIcon={<span className="text-theme-secondary text-xs" aria-hidden="true">{currencyPrefix}</span>}
@@ -4194,19 +4217,18 @@ const EditProduct: React.FC = () => {
                                         inputSize="sm"
                                         className="w-full min-w-0"
                                       />
-                                      <Input
-                                        type="number"
+                                      <MoneyField
                                         value={
                                           typeof variant.price === "number"
                                             ? variant.price
                                             : ""
                                         }
-                                        onChange={(e) =>
+                                        numeric onValueChange={(raw) =>
                                           updateVariant(originalIndex, {
                                             price:
-                                              e.target.value === ""
+                                              raw === ""
                                                 ? undefined
-                                                : Number(e.target.value),
+                                                : Number(raw),
                                           })
                                         }
                                         placeholder={form.price ? `e.g. ${form.price}` : "e.g. 25,000"}
@@ -4768,14 +4790,14 @@ const EditProduct: React.FC = () => {
               <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
                 <div>
                   <dt className="text-xs text-theme-secondary">Price</dt>
-                  <dd className="text-sm text-theme">
+                  <dd className={`text-sm ${form.onSale && form.compareAtPrice > 0 && form.compareAtPrice < (form.price || minVariantPrice) ? 'aru-price-former' : 'font-bold aru-price-current'}`}>
                     {formatCurrency(form.price || minVariantPrice, form.currency)}
                   </dd>
                 </div>
                 {form.onSale && form.compareAtPrice > 0 && (
                   <div>
                     <dt className="text-xs text-theme-secondary">Sale price</dt>
-                    <dd className="text-sm text-theme">
+                    <dd className="text-sm font-bold aru-price-current">
                       {formatCurrency(form.compareAtPrice, form.currency)}
                     </dd>
                   </div>
@@ -4965,11 +4987,12 @@ const EditProduct: React.FC = () => {
           />
         </div>
       )}
-      <footer
-        className={`sticky bottom-0 z-20 w-full px-4 pt-2.5 backdrop-blur-[24px] backdrop-saturate-[200%] bg-white/80 dark:bg-[#140d21]/80 border-0 shadow-[0_-4px_24px_rgba(168,85,247,0.08)] sm:px-6 ${
+      <footer aria-label="Product form actions"
+        style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
+        className={`z-40 px-2 pt-2 backdrop-blur-[24px] backdrop-saturate-[200%] bg-white/80 dark:bg-[#140d21]/80 border-0 shadow-[0_-4px_24px_rgba(168,85,247,0.08)] sm:px-6 ${
           isEmbeddedMobile
-            ? 'pb-[calc(env(safe-area-inset-bottom)+0.625rem)] -mx-3 w-[calc(100%+1.5rem)] sm:-mx-4 sm:w-[calc(100%+2rem)]'
-            : 'pb-2.5'
+            ? 'sticky bottom-0 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] -mx-3 w-[calc(100%+1.5rem)] sm:-mx-4 sm:w-[calc(100%+2rem)]'
+            : 'fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] pb-2 sm:inset-x-4 lg:sticky lg:inset-x-auto lg:bottom-0 lg:w-full'
         }`}
       >
         {/*
@@ -4991,8 +5014,8 @@ const EditProduct: React.FC = () => {
             </span>
           </div>
         )}
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-theme-secondary">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-stretch md:items-center justify-between gap-1.5">
+          {(productReviewHint || isEditMode) && <div className="flex items-center gap-2 text-xs text-theme-secondary">
             {/* The "changes" concept only means something when editing an entity
                 that already exists (draft or active). For a first-time create
                 there is no saved version to have unsaved changes against — the
@@ -5008,13 +5031,13 @@ const EditProduct: React.FC = () => {
                   <span>All changes saved</span>
                 </>
               ))}
-          </div>
-          <div className="flex w-full flex-wrap items-stretch gap-2 md:w-auto md:items-center md:gap-4">
+          </div>}
+          <div className={`w-full items-stretch gap-1.5 md:flex md:w-auto md:items-center md:gap-4 ${isEditMode || isCollectionContext ? "flex flex-wrap" : "grid grid-flow-col auto-cols-fr"}`}>
             {wizardStep > 1 && (
               <button
                 type="button"
                 onClick={() => goToStep((wizardStep - 1) as 1 | 2 | 3)}
-                className="surface-control surface-interactive-hover inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full border px-3 py-2 text-xs font-semibold transition md:min-h-10 md:flex-initial md:px-4 md:text-sm"
+                className="surface-control surface-interactive-hover inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full border px-2 py-2 text-xs font-semibold transition md:min-h-10 md:flex-initial md:px-4 md:text-sm"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Back
@@ -5037,7 +5060,8 @@ const EditProduct: React.FC = () => {
                   })
                 }
                 disabled={saving || submitLocked}
-                className="surface-control surface-interactive-hover relative inline-flex min-h-11 flex-1 items-center justify-center rounded-full border px-3 py-2 text-xs font-semibold transition disabled:opacity-60 md:min-h-10 md:flex-initial md:px-4 md:text-sm"
+                aria-label="Save as Draft"
+                className="surface-control surface-interactive-hover relative inline-flex min-h-11 flex-1 items-center justify-center rounded-full border px-2 py-2 text-xs font-semibold transition disabled:opacity-60 md:min-h-10 md:flex-initial md:px-4 md:text-sm"
               >
                 {(saving || submitLocked) && saveAction === "draft" && (
                   <span className="absolute inset-0 flex items-center justify-center">
@@ -5045,7 +5069,8 @@ const EditProduct: React.FC = () => {
                   </span>
                 )}
                 <span className={(saving || submitLocked) && saveAction === "draft" ? "opacity-0" : ""}>
-                  Save as Draft
+                  <span className="whitespace-nowrap sm:hidden">Save Draft</span>
+                  <span className="hidden sm:inline">Save as Draft</span>
                 </span>
               </button>
             )}
@@ -5058,7 +5083,7 @@ const EditProduct: React.FC = () => {
                   })
                 }
                 disabled={saving || submitLocked}
-                className="surface-control surface-interactive-hover relative inline-flex min-h-11 flex-1 items-center justify-center rounded-full border px-3 py-2 text-xs font-semibold transition disabled:opacity-60 md:min-h-10 md:flex-initial md:px-4 md:text-sm"
+                className="surface-control surface-interactive-hover relative inline-flex min-h-11 flex-1 items-center justify-center rounded-full border px-2 py-2 text-xs font-semibold transition disabled:opacity-60 md:min-h-10 md:flex-initial md:px-4 md:text-sm"
               >
                 {(saving || submitLocked) && saveAction === "draft" && (
                   <span className="absolute inset-0 flex items-center justify-center">
@@ -5072,7 +5097,7 @@ const EditProduct: React.FC = () => {
             )}
             <button
               onClick={handleDiscard}
-              className="surface-control surface-interactive-hover inline-flex min-h-11 flex-1 items-center justify-center rounded-full border px-3 py-2 text-xs font-semibold transition md:min-h-10 md:flex-initial md:px-4 md:text-sm"
+              className="surface-control surface-interactive-hover inline-flex min-h-11 flex-1 items-center justify-center rounded-full border px-2 py-2 text-xs font-semibold transition md:min-h-10 md:flex-initial md:px-4 md:text-sm"
             >
               {isCollectionContext
                 ? "Back to Collection"
@@ -5084,18 +5109,20 @@ const EditProduct: React.FC = () => {
               <button
                 type="button"
                 onClick={handleContinue}
+                aria-label={`Continue to ${wizardStep === 1 ? "Operations" : "Review"}`}
                 aria-disabled={!canAdvanceFromCurrentStep}
                 title={
                   canAdvanceFromCurrentStep
                     ? undefined
                     : "Complete this step's required fields first"
                 }
-                className={`relative inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full px-4 py-2 text-xs font-semibold text-white transition-all md:min-h-10 md:flex-initial md:px-6 md:text-sm ${
+                className={`relative inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full px-2 py-2 text-xs font-semibold text-white transition-all md:min-h-10 md:flex-initial md:px-6 md:text-sm ${
                   canAdvanceFromCurrentStep ? "bg-purple-600 hover:bg-purple-500 text-white active:scale-[0.985]" : "bg-purple-600/45 text-white/60"
                 }`}
               >
-                Continue to {wizardStep === 1 ? "Operations" : "Review"}
-                <ChevronRight className="h-4 w-4" />
+                <span className="sm:hidden">Continue</span>
+                <span className="hidden sm:inline">Continue to {wizardStep === 1 ? "Operations" : "Review"}</span>
+                <ChevronRight className="hidden h-4 w-4 sm:block" />
               </button>
             ) : (
               <button
