@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
+import { queryKeys } from '@/query/queryKeys';
 import { useMarketPagedList } from './useMarketPagedList';
 import { MarketListToolbar } from '@/components/market/composed/MarketListToolbar';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
@@ -178,7 +179,7 @@ describe('Market list sort transitions', () => {
     const filters: MarketFilters = { ...EMPTY_MARKET_FILTERS, audience: ['MEN'], priceMin: 100000, priceMax: 150000 };
     const { result, rerender } = renderHook(
       ({ sort }) => useMarketPagedList({
-        queryKey: ['market-catalog', filters, sort],
+        queryKey: queryKeys.market.v2Catalog({ filters, sort, viewer: 'fixture-owner' }),
         enabled: true,
         fetchPage: () => fetch(sort),
         toListPage: (data) => data,
