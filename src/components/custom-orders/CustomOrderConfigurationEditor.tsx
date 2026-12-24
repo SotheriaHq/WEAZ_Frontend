@@ -473,7 +473,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   const adoptSharedMeasurementKeys = sharedMeasurements?.onAdoptKeys;
 
   const normalizedDefaultBaseCharge = useMemo(() => {
-    if (defaultBaseCharge == null) {
+    if (sourceType !== 'PRODUCT' || defaultBaseCharge == null) {
       return '';
     }
     const parsed = Number(defaultBaseCharge);
@@ -481,7 +481,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       return '';
     }
     return String(parsed);
-  }, [defaultBaseCharge]);
+  }, [defaultBaseCharge, sourceType]);
 
   const productionLeadCap =
     maxProductionLeadDays != null && Number.isInteger(maxProductionLeadDays) && maxProductionLeadDays >= 1
@@ -687,7 +687,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
   }, [sourceId, sourceType]);
 
   useEffect(() => {
-    if (configuration || hasEditedBaseCharge) {
+    if (sourceType !== 'PRODUCT' || configuration || hasEditedBaseCharge) {
       return;
     }
 
@@ -708,7 +708,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
         baseProductionCharge: normalizedDefaultBaseCharge,
       };
     });
-  }, [configuration, hasEditedBaseCharge, normalizedDefaultBaseCharge]);
+  }, [configuration, hasEditedBaseCharge, normalizedDefaultBaseCharge, sourceType]);
 
   useEffect(() => {
     if (configuration || !sourceId || !showFabricRules) {
@@ -1113,17 +1113,20 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     ).concat(Object.values(timingErrors).filter((message): message is string => Boolean(message)));
   }, [form, showFabricRules, timingErrors]);
 
-  useEffect(() => {
-    onCompletenessChange?.(configurationIssueLabels);
-  }, [configurationIssueLabels, onCompletenessChange]);
-
-  const buildConfigurationDraft = useCallback((buildOptions?: { silent?: boolean }) => {
+  const buildConfigurationDraft = useCallback((buildOptions?: {
+    silent?: boolean;
+    inspect?: (issue: string) => void;
+  }) => {
     const silent = buildOptions?.silent === true;
     const failDraftValidation = (
       message: string,
       errors?: FieldErrors,
       options?: { showBanner?: boolean },
     ) => {
+      if (buildOptions?.inspect) {
+        buildOptions.inspect(message);
+        return null;
+      }
       if (silent) {
         setDraftBlockedFields(errors ? describeMissingConfigurationFields(errors) : []);
         setDraftBlockedReason(message);
@@ -1322,8 +1325,10 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
       }
     }
 
-    setValidationMessage(null);
-    setFieldErrors({});
+    if (!buildOptions?.inspect) {
+      setValidationMessage(null);
+      setFieldErrors({});
+    }
     return payload;
   }, [
     averageBaseYards,
@@ -1339,6 +1344,24 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
     sourceId,
     sourceType,
   ]);
+
+  useEffect(() => {
+    if (!onCompletenessChange) return;
+    if (sourceType !== 'DESIGN') {
+      onCompletenessChange(configurationIssueLabels);
+      return;
+    }
+    if (loading) {
+      onCompletenessChange(['Loading custom-order configuration.']);
+      return;
+    }
+    let issue = '';
+    const draft = buildConfigurationDraft({ inspect: (message) => { issue = message; } });
+    const labels = draft ? [] : configurationIssueLabels.length
+      ? configurationIssueLabels
+      : [issue || 'Complete the custom-order configuration.'];
+    onCompletenessChange(labels);
+  }, [buildConfigurationDraft, configurationIssueLabels, loading, onCompletenessChange, sourceType]);
 
   const handleSaveConfiguration = useCallback(async (options?: { silentSuccess?: boolean; silent?: boolean }) => {
     if (!sourceId) {
