@@ -370,6 +370,43 @@ describe('OrderDetail', () => {
 
 describe('buyer custom order detail', () => {
   it.each([
+    ['QUEUED', 'UP_NEXT', false, true, 'Delivery promise', 'Not scheduled'],
+    ['QUEUED', 'PENDING', false, true, 'Delivery promise', 'Not scheduled'],
+    ['QUEUED', 'UP_NEXT', true, true, 'Delivery promise', 'Not scheduled'],
+    ['IN_PRODUCTION', 'ACTIVE', true, false, 'Delivery promise', 'Due in 7 days'],
+    ['IN_TRANSIT', 'IN_DELIVERY', true, false, 'Delivery promise', 'Late by 7 days'],
+    ['IN_PRODUCTION', 'ACTIVE', false, true, 'Estimated delivery', 'Estimate, not a promised deadline'],
+    ['IN_PRODUCTION', 'ACTIVE', false, false, 'Delivery promise', 'Not scheduled'],
+    ['COMPLETED', 'COMPLETED', true, false, 'Delivery promise', 'Completed'],
+    ['DELIVERED_PENDING_BUYER_CONFIRMATION', 'IN_DELIVERY', true, false, 'Delivery promise', 'Delivered'],
+    ['REFUND_IN_PROGRESS', 'TERMINAL', true, false, 'Delivery promise', 'Refund in progress'],
+  ] as const)('delivery status %s/%s uses only authoritative delivery promise', async (status, lane, promised, estimated, label, helper) => {
+    const id = 'delivery-clock-' + status.toLowerCase() + '-' + lane.toLowerCase() + '-' + promised + '-' + estimated;
+    const future = new Date(Date.now() + (status === 'IN_TRANSIT' ? -7 : 7) * 86400000).toISOString();
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder.mockResolvedValue({
+      id, status, paymentStatus: 'PAID', currentProgressStage: 'ORDER_RECEIVED',
+      source: { title: 'Synthetic custom garment', brandName: 'Fixture brand', mediaUrls: [] },
+      buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+      progressEvents: [], timelineEvents: [], extensionRequests: [], disputes: [],
+      queue: { lane, canResubmit: false },
+      promisedDeliveryAt: promised ? future : null,
+      acceptedAt: status === 'QUEUED' ? null : new Date().toISOString(),
+      schedule: { state: 'DUE_SOON', daysRemaining: 2, daysOverdue: 0, expectedProductionAt: new Date(Date.now() + 2 * 86400000).toISOString(), expectedDeliveryAt: future, deliveryEstimated: estimated },
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom&orderId=' + id]}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    const progress = await screen.findByRole('region', { name: 'Order progress and details' });
+    const row = within(progress).getByText(label).parentElement;
+    expect(row).toHaveTextContent(helper);
+    expect(row).not.toHaveTextContent('2 days left');
+    if (status === 'QUEUED') expect(row).not.toHaveTextContent(new Date(future).toLocaleString());
+  });
+
+  it.each([
     ['DELIVERED_PENDING_BUYER_CONFIRMATION', 'PAID', [{ id: 'fixture-consent', status: 'AWAITING_PARTY_CONSENT' }], false],
     ['DELIVERED_PENDING_BUYER_CONFIRMATION', 'PAID', [{ id: 'fixture-resolved', status: 'RESOLVED' }], true],
     ['CLOSED', 'REFUNDED', [], false],
