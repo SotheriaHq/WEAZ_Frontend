@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 type Option = { key: string; label: string };
 
@@ -13,6 +13,18 @@ type Props = {
 
 export function StableMeasurementOptions({ options, selectedKeys, onToggle, disabled, initialLimit, emptyLabel }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [previewHeight, setPreviewHeight] = useState<number | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const viewportId = useId();
+  const toggleExpanded = () => {
+    if (!expanded) {
+      const height = viewport.current?.getBoundingClientRect().height;
+      setPreviewHeight(typeof height === 'number' && height > 0 ? height : null);
+    } else if (viewport.current) {
+      viewport.current.scrollTop = 0;
+    }
+    setExpanded(!expanded);
+  };
   const [savedKeys, setSavedKeys] = useState<readonly string[]>(selectedKeys);
   useEffect(() => {
     setSavedKeys((previous) => {
@@ -43,6 +55,21 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
       </div>
       {shown.length ? (
         <div
+          id={viewportId}
+          ref={viewport}
+          role="region"
+          aria-label="Available measurement points"
+          tabIndex={expanded ? 0 : undefined}
+          className="min-w-0 overflow-x-hidden overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+          style={{
+            height: expanded && previewHeight !== null ? previewHeight : undefined,
+            scrollbarGutter: 'stable',
+            scrollbarWidth: 'thin',
+            overflowAnchor: 'none',
+            overscrollBehaviorY: expanded ? 'contain' : undefined,
+          }}
+        >
+        <div
           className="grid auto-rows-fr gap-1.5"
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 9rem), 1fr))' }}
         >
@@ -68,13 +95,15 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
             );
           })}
         </div>
+        </div>
       ) : <p className="text-xs text-slate-500 dark:text-slate-400">{emptyLabel}</p>}
       {visibleOptions.length > initialLimit ? (
         <button
           type="button"
-          onClick={() => setExpanded((value) => !value)}
+          onClick={toggleExpanded}
           disabled={disabled}
           aria-expanded={expanded}
+          aria-controls={viewportId}
           className="mt-2 min-h-8 px-1 text-xs font-semibold text-purple-700 hover:underline dark:text-purple-300"
         >
           {expanded ? 'Show less' : `Show all ${visibleOptions.length} points`}
