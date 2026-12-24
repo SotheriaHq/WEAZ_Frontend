@@ -24,6 +24,17 @@ describe('waiting-order actions', () => {
     expect(screen.getByText(/45,000/)).toBeVisible();
     expect(screen.getByText(/1,586\.30/)).toBeVisible();
   });
+  it('shows exact brand fee and debt impact but never confirms a preview-only quote', async () => {
+    vi.mocked(customOrderQueueApi.refundQuote).mockResolvedValue({currency:'NGN',orderRevision:12,refundAmount:100,reasonPolicy:{version:'2026.12.24-v1.9',cause:'BRAND_CANCELLATION',principalAmount:'100.00',processingFeeReimbursement:'1.13',processingFeePayer:'BRAND',totalRefundAmount:'101.13',currency:'NGN',verificationStatus:'VERIFIED',actionable:false,quoteRevision:12,policyNotice:'Brand-funded fee reimbursement.',brandImpact:{currentAvailable:'0.00',projectedAvailable:'-1.13',currentDebt:'0.00',projectedDebt:'1.13'}}});
+    render(<MemoryRouter><QueueOrderActions orderId="a" queue={makeQueue()} audience="brand" /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', {name:'Cancel waiting order'}));
+    expect(await screen.findByText('NGN 101.13')).toBeVisible();
+    expect(screen.getByText('Projected debt')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Refund preview only');
+    fireEvent.change(screen.getByRole('textbox',{name:'Reason'}),{target:{value:'Synthetic reason'}});
+    expect(screen.getByRole('button',{name:'Confirm'})).toBeDisabled();
+    expect(customOrderQueueApi.cancel).not.toHaveBeenCalled();
+  });
   it('shows a persistent admin hold and deadline to the shopper', () => {
     render(<QueueFacts queue={makeQueue({ adminPromotionHeld: true })} />);
     expect(screen.getByText(/Admin promotion hold/)).toBeVisible();

@@ -26,6 +26,7 @@ describe('queue API contracts', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/admin/custom-order-queue/orders/order-a/cancel', { reason: 'Owner approved cancellation', expectedRevision: 4 }, expect.any(Object));
   });
   it('submits explicit recurring consent, accepted policy and the exact held quote', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: { documents: [{ key: 'PAYMENT_POLICY', version: LEGAL_PAGE_VERSION }] } } });
     vi.mocked(apiClient.post).mockResolvedValue({ data: { data: { action: 'PAYMENT_REQUIRED', reference: 'sub-a', amountNgn: 10000 } } });
     const quote = { quoteId: '11111111-1111-4111-8111-111111111111', brandId: 'brand-a', amountNgn: 10000,
       effectiveAt: '', periodEnd: '', kind: 'INITIAL', expiresAt: '', serverNow: '', validUntilMonotonicMs: performance.now() + 300000 };

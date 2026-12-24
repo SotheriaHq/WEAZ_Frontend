@@ -23,8 +23,8 @@ const FILES = [
   ['ACCOUNT_DELETION_POLICY', 'account-deletion', 'Account and Data Deletion Policy', '09_ACCOUNT_DATA_DELETION_POLICY.md', 'Self-service account closure, soft deactivation, cryptographic pseudonymization, and statutory financial retention schedules.'],
 ];
 
-const ver = '2026.11.28-v1.8';
-const eff = 'December 13, 2026';
+const ver = '2026.12.24-v1.9';
+const eff = 'December 24, 2026';
 
 const HOST_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 function legalHost(name, fallback) {
@@ -148,7 +148,11 @@ if (!writeIfDirExists(frontendOut, frontendContents)) {
   process.exit(1);
 }
 
-const mobileContents = build('@/src/api/LegalApi', docsDir);
+const mobileContents = build('@/src/api/LegalApi', docsDir, true);
+writeIfDirExists(path.join(path.dirname(mobileOut), 'legalVersion.ts'),
+  '// AUTO-GENERATED - DO NOT EDIT DIRECTLY\n' +
+  'export const LEGAL_PAGE_VERSION = ' + JSON.stringify(ver) + ';\n' +
+  'export const LEGAL_PAGE_EFFECTIVE_DATE = ' + JSON.stringify(eff) + ';\n');
 const wroteMobile = writeIfDirExists(mobileOut, mobileContents);
 
 console.log('SYNC_LEGAL_SUCCESS');

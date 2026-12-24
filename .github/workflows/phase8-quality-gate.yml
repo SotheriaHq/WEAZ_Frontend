@@ -31,7 +31,7 @@ jobs:
         run: npm run test:legal-sync-ci-contract
 
       - name: Signup legal document recovery
-        run: npx vitest run --maxWorkers=3 src/api/LegalApi.test.ts
+        run: npx vitest run --maxWorkers=3 src/api/LegalApi.test.ts src/lib/reasonRefundPolicy.test.ts src/components/custom-orders/CustomOrderQueue.test.tsx
 
       - name: App Links (assetlinks.json) contract
         run: npm run test:app-links-contract

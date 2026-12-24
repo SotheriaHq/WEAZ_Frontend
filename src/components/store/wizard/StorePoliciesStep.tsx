@@ -280,6 +280,11 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                 </button>
               </div>
 
+              <section aria-label="Brand cancellation refund responsibility" className="min-w-0 space-y-1 rounded-lg border border-[color:var(--border-default)] p-3 text-sm">
+                <p className="font-semibold">Brand cancellations and refunds</p>
+                <p className="break-words text-[color:var(--text-secondary)]">If your brand cancels an order, the eligible refund includes the portion of the verified processing fee attributable to that order. Your brand bears this fee; insufficient funds become a recorded debt. Review the exact refund and balance impact before confirming. Mandatory shopper rights always apply.</p>
+                <a href="/seller-terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Seller Terms</a>
+              </section>
               {/* Policy Cards Grid */}
               <div className="store-policy-settings-grid grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
                 {/* Shipping Policy Card */}

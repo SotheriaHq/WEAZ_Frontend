@@ -57,15 +57,15 @@ function readPages(source) {
 
 const pages = readPages(generated);
 const versionSource = fs.readFileSync(path.join(repoRoot, 'src', 'pages', 'legal', 'legalVersion.ts'), 'utf8');
-assert.match(versionSource, /LEGAL_PAGE_VERSION = "2026\.11\.28-v1\.8"/);
-assert.match(versionSource, /LEGAL_PAGE_EFFECTIVE_DATE = "December 13, 2026"/);
+assert.match(versionSource, /LEGAL_PAGE_VERSION = "2026\.12\.24-v1\.9"/);
+assert.match(versionSource, /LEGAL_PAGE_EFFECTIVE_DATE = "December 24, 2026"/);
 assert.doesNotMatch(versionSource, /LEGAL_PAGES|content:/, 'Checking acceptance must not import policy bodies.');
 assert.equal(pages.length, 9, 'All nine legal policies must be published.');
 for (const page of pages) {
   const fileName = path.basename(page.sourceDocument);
   const markdown = fs.readFileSync(path.join(repoRoot, 'docs', 'legal', 'user-facing', fileName), 'utf8').replace(/\r\n?/g, '\n');
-  assert.equal(page.version, '2026.11.28-v1.8');
-  assert.equal(page.effectiveDate, 'December 13, 2026');
+  assert.equal(page.version, '2026.12.24-v1.9');
+  assert.equal(page.effectiveDate, 'December 24, 2026');
   const expected = markdown
     .replace(/\{\{LEGAL_EMAIL_DOMAIN\}\}/g, process.env.LEGAL_EMAIL_DOMAIN || 'weaz.me')
     .replace(/\{\{LEGAL_WEB_DOMAIN\}\}/g, process.env.LEGAL_WEB_DOMAIN || 'weaz.me');
@@ -91,6 +91,12 @@ for (const slug of ['terms', 'seller-terms', 'buyer-policy', 'payment-policy']) 
     'adding 42 days to the existing deadline',
     '10% of garment subtotal excluding VAT/delivery/jump fee',
     '10% of any jump fee',
+    'does not retroactively reduce their entitlements',
+    'Processing fees and cause-based refunds',
+    'verified paid jump that never applied',
+    'full affected gross debit',
+    'death or hospitalisation',
+    'proportionate actual processing fee',
     'Delivery is refunded in full',
     'at most two paid-priority orders activate consecutively before one ordinary order',
     'a separate payment',
@@ -107,7 +113,7 @@ if (fs.existsSync(mobileGeneratedPath)) {
 
 const backendConstants = path.resolve(repoRoot, '..', 'bthreadly', 'src', 'legal', 'legal.constants.ts');
 if (fs.existsSync(backendConstants)) {
-  assert.match(fs.readFileSync(backendConstants, 'utf8'), /LEGAL_VERSION = '2026\.11\.11-v1\.7'/, 'Acceptance version must match published policies.');
+  assert.match(fs.readFileSync(backendConstants, 'utf8'), /LEGAL_VERSION = '2026\.12\.24-v1\.9'/, 'Acceptance version must match published policies.');
 } else {
   console.log('Legal acceptance version parity skipped: sibling backend checkout is absent.');
 }

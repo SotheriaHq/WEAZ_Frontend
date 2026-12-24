@@ -1,3 +1,4 @@
+import { LEGAL_PAGE_VERSION } from '@/pages/legal/legalVersion';
 import { apiClient } from './httpClient';
 
 export type LegalDocumentKey =
@@ -91,6 +92,10 @@ export async function getRequiredLegalAcceptances(
     const document = byKey.get(documentKey);
     if (!document) {
       throw new Error(`Legal document version is unavailable: ${documentKey}`);
+    }
+    if (document.version !== LEGAL_PAGE_VERSION) {
+      cachedVersions = null;
+      throw new Error('Updated legal terms are not available in this app version. Refresh or update the app before accepting.');
     }
     return {
       documentKey,

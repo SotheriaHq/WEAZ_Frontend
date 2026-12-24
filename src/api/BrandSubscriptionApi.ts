@@ -1,6 +1,5 @@
 import type { PaymentBreakdown } from './PaymentApi';
-import { LEGAL_PAGE_VERSION } from '@/pages/legal/legalVersion';
-import { getLegalVersions } from './LegalApi';
+import { getRequiredLegalAcceptances, LEGAL_PAYMENT_DOCUMENT_KEYS } from './LegalApi';
 import { apiClient } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 import { createIdempotencyKey } from './idempotency';
@@ -59,15 +58,8 @@ export interface SubscriptionHistoryItem
   cancelRequestedAt?: string | null;
 }
 async function paymentLegalVersion(): Promise<string> {
-  try {
-    const versions = await getLegalVersions();
-    return (
-      versions.documents.find((document) => document.key === 'PAYMENT_POLICY')
-        ?.version ?? LEGAL_PAGE_VERSION
-    );
-  } catch {
-    return LEGAL_PAGE_VERSION;
-  }
+  const acceptances = await getRequiredLegalAcceptances(LEGAL_PAYMENT_DOCUMENT_KEYS);
+  return acceptances[0].version;
 }
 
 const path = (id: string) => `/brands/${id}/subscription`;

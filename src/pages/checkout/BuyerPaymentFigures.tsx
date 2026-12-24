@@ -37,5 +37,8 @@ export function BuyerPaymentFigures({ item, showNet = true, amountScope = 'Check
       <dt className="font-semibold">{item.state === 'REFUNDED' ? 'Original total charged' : (breakdown?.evidence === 'REVIEW' || item.state === 'REVIEW') && breakdown?.totalDebitedMinor != null ? 'Debit under review' : 'Total charged'}</dt>
       <dd className="money font-bold text-primary">{breakdown?.totalDebitedMinor != null ? formatPaymentMinor(breakdown.totalDebitedMinor, breakdown.currency) : 'Not verified'}</dd>
     </>}
+    {item.state === 'REFUNDED' && <div className="col-span-2 text-xs text-theme-secondary">
+      Original debit and processing fee are not the refund amount. Reimbursement follows the accepted order terms, refund cause and mandatory remedies; check the refund record for the actual amount.
+    </div>}
   </dl>;
 }

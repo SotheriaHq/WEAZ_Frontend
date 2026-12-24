@@ -1,8 +1,8 @@
 # ARU Payment, Billing, and Settlement Policy
 
-Version: `2026.11.28-v1.8`
+Version: `2026.12.24-v1.9`
 
-Effective Date: December 13, 2026
+Effective Date: December 24, 2026
 
 Governing Entities: Soteria Genesis Limited (Nigeria), operator of ARU
 
@@ -121,7 +121,7 @@ Brands manage accrued earnings via the ARU Brand Dashboard:
 ## 7. Platform Commission, Transaction Fees, and Taxes
 
 1. **Platform Commission**: ARU assesses a platform commission of **8% to 10%** on ready-to-wear products and **10% to 12%** on custom bespoke commissions, deducted automatically upon escrow settlement;
-2. **Payment Gateway Processing Surcharges**: Standard merchant processing fees levied by Paystack, or by any additional gateway we may add, are passed througe are deducted from the gross transaction value;
+2. **Payment Gateway Processing Surcharges**: Where the payment provider charges the shopper a processing fee, ARU discloses the fee and estimated total before payment and records the verified debit. Reimbursement is governed by the cause-based rules below;
 3. **Logistics Pass-Through**: Third-party courier and delivery fees collected from buyers pass through 100% to the designated logistics provider without platform commission deduction;
 4. **Tax Obligations**: Brands operate as independent merchants of record and remain solely responsible for calculating, reporting, and remitting applicable corporate income and business taxes to relevant statutory authorities.
 
@@ -130,8 +130,8 @@ Brands manage accrued earnings via the ARU Brand Dashboard:
 ## 8. Cancellation, Refund, and Reversal Policy
 
 ### 8.1. Buyer Order Cancellations
-New-policy Pending/Up Next orders use the itemized pre-Active deductions in the subscription queue terms below, regardless of cancellation actor. The following production-stage rule applies only after Active and remains subject to mandatory remedies.
-* **Ready-to-Wear Orders**: Buyers may cancel an order for an immediate 100% refund at any point **prior to carrier dispatch**;
+Pending/Up Next refund terms below distinguish voluntary shopper cancellations from Brand or ARU-caused cancellations. The following production-stage rule applies only after Active and remains subject to mandatory remedies.
+* **Ready-to-Wear Orders**: Buyers may cancel an order for its eligible principal **prior to carrier dispatch**. Processing-fee treatment is cause-based below; mandatory full-refund rights remain intact.
 * **Custom Bespoke Orders**: Once the 60% production milestone is approved and fabric cutting commences, the 60% material deposit becomes non-refundable. If cancelled prior to shipment, the remaining 40% escrow balance is refunded to the buyer.
 
 ### 8.2. Multi-Stage Refund Processing Timelines
@@ -209,9 +209,21 @@ An admin may demote Up Next to Pending with a visible promotion hold. The hold s
 
 ### Cancellation charges, refund status and resubmission
 
-Before Active, the shopper, brand, authorized admin or expiry process may cancel Pending or Up Next. **The same disclosed deductions apply to every such cancellation, including cancellation by the brand, admin or system:** the VAT actually recorded on the original payment, 10% of garment subtotal excluding VAT/delivery/jump fee, and 10% of any jump fee. Delivery is refunded in full and 90% of the jump fee is refunded. A missing VAT component means zero VAT deduction; this policy creates no VAT rate or new tax. There is no duplicate platform-share deduction on the jump fee and the brand earns no pre-Active jump share.
+For new transactions made under version `2026.12.24-v1.9` after its publication, effective date and acceptance, the server records the accepted policy, original verified payment and refund cause. Existing purchases retain their recorded policy and payment snapshots: this version does not retroactively reduce their entitlements. Mandatory consumer rights and any more generous binding refund promise take precedence.
 
-The server presents an itemized quote for confirmation and checks eligibility again before cancellation. Example: garment NGN100,000 + recorded VAT NGN7,500 + delivery NGN5,000 + jump NGN20,000 totals NGN132,500. Deductions total NGN19,500 and the refund is NGN113,000. This is an illustration using an existing VAT line, not a tax-rate promise. Mandatory statutory remedies prevail where applicable.
+**Processing fees and cause-based refunds.** The checkout discloses the payment processing fee, total due, and the following material terms before payment. The cancellation confirmation and refund outcome identify the eligible order principal (the order value refundable under the accepted terms and applicable law), the actual processing fee reimbursement, the party funding it, and the total refund. The provider's processing and bank-credit stages remain separate.
+
+- **Voluntary shopper cancellation:** the eligible principal is refunded; the processing fee ordinarily is not reimbursed. This also applies to a voluntary request made after a delay, unless the facts entitle the shopper to a statutory or other full remedy. Before Active, a voluntary shopper cancellation of Pending or Up Next may include reasonable, disclosed charges up to 10% of garment subtotal excluding VAT/delivery/jump fee and up to 10% of any jump fee, only where lawful in the circumstances; Delivery is refunded in full for that pre-Active cancellation. These limits are ceilings, not automatic penalties. No fixed VAT cancellation penalty is imposed: actual recorded tax follows applicable tax law. The brand earns no pre-Active jump share. No such deductions apply when the brand or ARU causes the cancellation.
+- **Ordinary dispute award:** the approved eligible principal is refunded; a processing fee is not ordinarily reimbursed unless law, a binding promise or the verified remedy requires it. Rejecting a delivery extension opens a dispute; it does not itself cancel an order or reverse a completed priority benefit.
+- **Brand-initiated cancellation:** the shopper receives the eligible principal and proportionate actual processing fee attributable to the cancelled component. The brand bears the fee reimbursement. Before confirmation the brand sees the exact refund amount and projected balance or debt impact. ARU does not delay the authorized refund because the brand lacks balance; any unrecovered seller-funded amount becomes a recorded debt and is recovered under the Seller Terms. No voluntary-shopper queue deductions apply.
+- **Paid priority:** a successfully applied paid jump is a fulfilled queue service; later delay alone does not reverse it. Any later dispute is assessed under the ordinary or statutory remedy. A verified paid jump that never applied is refunded in full with its attributable processing fee; ARU bears the fee.
+- **Unfulfillable or duplicate capture:** if a verified captured payment cannot safely produce its intended order, or a duplicate capture cannot legitimately be applied, ARU returns the full affected gross debit, including the attributable processing fee. ARU funds that reimbursement and does not initiate another charge to recover the order. Unverified capture or earlier refund evidence requires reconciliation before any provider submission, not another charge or a blind retry.
+
+In mixed checkouts only the affected component and its proportional share of the actual verified processing fee are eligible for the corresponding refund. The server uses the recorded payment, cumulative minor-unit allocation, verified currency and remaining refundable balance; it cannot charge the same fee twice or refund unaffected sibling orders. Unknown evidence is marked for reconciliation rather than guessed. No client-side estimate changes the refund authorization.
+
+**Consumer rights override.** The Nigerian Federal Competition and Consumer Protection Act 2018 (FCCPA), including sections 120, 122 and 128–130, prevails. Cancellation charges must be reasonable given goods, notice and mitigation; no cancellation fee is imposed where the qualifying person cannot honour the order because of death or hospitalisation. Qualifying statutory returns and other mandatory full refunds are not diminished by processing-fee exclusions, queue fees or bespoke conditions. Consumers must receive conspicuous information and an opportunity to read it before payment. Nothing in these terms waives statutory remedies, rights against deficient performance, timely notice of unavoidable delays, or access to the regulator or courts. See the [FCCPA text](https://fccpc.gov.ng/wp-content/uploads/2022/07/FCCPA-2018.pdf) and [FCCPC consumer rights](https://fccpc.gov.ng/consumers/consumer-rights-responsibilities/rights-responsibilities/).
+
+The server presents an itemized quote for confirmation and checks eligibility, reason, amount and revision again before cancellation. A preview is not a refund authorization or bank credit. Where a statutory or other full remedy applies, the quote must reflect it rather than an automatic exclusion.
 
 Cancellation records a refund request; it does not mean the bank has credited the shopper. Orders show requested, processing, processed, failed or attention-required status as appropriate. Provider processing and bank credit are distinct; bank receipt may take additional business days. Cancelling one line in mixed checkout does not cancel or refund sibling orders. No repeated request creates a second refund. After Active, existing dispute/admin cancellation, defect and delivery remedies apply.
 

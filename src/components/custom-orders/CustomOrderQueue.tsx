@@ -1,3 +1,4 @@
+import { isReasonRefundPolicyValid, canConfirmReasonRefund, reasonRefundRows, refundFeePayerLabel } from '@/lib/reasonRefundPolicy';
 import { getFriendlyErrorMessage } from '@/utils/errorMessage';
 import { describeRefund } from '@/lib/refundPresentation';
 import { queueServerNow } from '@/features/orders/queueClock';
@@ -174,6 +175,25 @@ export function QueueFacts({ queue }: { queue?: QueuePresenter | null }) {
   );
 }
 export function QueueRefundBreakdown({ quote }: { quote: QueueRefundQuote }) {
+  const policy = quote.reasonPolicy;
+  if (policy !== undefined) {
+    if (!isReasonRefundPolicyValid(policy)) return <p role="alert">The refund policy or amount cannot be verified. Refresh the quote before continuing.</p>;
+    const available = canConfirmReasonRefund(policy, quote.orderRevision);
+    return <section aria-label="Reason-based refund quote" className="space-y-2 border-y border-theme py-3 text-sm">
+      <dl className="space-y-2">
+        {reasonRefundRows(policy).map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2"><dt>{label}</dt><dd className="font-bold text-primary tabular-nums">{policy.currency} {value}</dd></div>)}
+        <div className="flex flex-wrap justify-between gap-2"><dt>Processing fee borne by</dt><dd>{refundFeePayerLabel(policy.processingFeePayer)}</dd></div>
+        {policy.brandImpact ? <>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Current available balance</dt><dd className="font-bold text-primary">{policy.currency} {policy.brandImpact.currentAvailable}</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Projected available balance</dt><dd className="font-bold text-primary">{policy.currency} {policy.brandImpact.projectedAvailable}</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Current debt</dt><dd className="font-bold text-primary">{policy.currency} {policy.brandImpact.currentDebt}</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Projected debt</dt><dd className="font-bold text-primary">{policy.currency} {policy.brandImpact.projectedDebt}</dd></div>
+        </> : null}
+      </dl>
+      <p>{policy.policyNotice}</p>
+      {!available ? <p role="alert">Refund preview only. Confirmation is unavailable until the amount and refund execution are verified.</p> : <p>Confirmation records the refund request, not bank credit.</p>}
+    </section>;
+  }
   return (
     <dl className="space-y-2 border-y border-slate-200 py-3 text-sm dark:border-slate-800">
       {[
@@ -322,7 +342,7 @@ export function QueueOrderActions({
     }
   }
   async function submit() {
-    if (!action || !queue) return;
+    if (!action || !queue || (action === 'cancel' && (!quote || !canConfirmReasonRefund(quote.reasonPolicy, quote.orderRevision, audience === 'brand')))) return;
     setBusy(true);
     try {
       if (action === 'resubmit') {
@@ -457,9 +477,7 @@ export function QueueOrderActions({
           {action === 'cancel' ? (
             <>
               <p>
-                Every cancellation before Active withholds the snapshotted VAT,
-                10% of garment subtotal and 10% of any jump fee. Delivery is
-                refunded in full. The refund is processed separately.
+                Review the server-calculated refund under the accepted policy. Mandatory remedies override exclusions. Cancellation and refund processing are separate.
               </p>
               {quote ? (
                 <QueueRefundBreakdown quote={quote} />
@@ -530,7 +548,7 @@ export function QueueOrderActions({
             <button
               disabled={
                 busy ||
-                (action === 'cancel' && !quote) ||
+                (action === 'cancel' && (!quote || !canConfirmReasonRefund(quote.reasonPolicy, quote.orderRevision, audience === 'brand'))) ||
                 (!!action &&
                   !['retain', 'resubmit'].includes(action) &&
                   reason.trim().length < 3)
