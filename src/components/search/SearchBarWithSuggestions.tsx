@@ -2,6 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SearchField from '@/components/SearchField';
 import useDebounce from '@/hooks/useDebounce';
+import { useSearchAudienceScope } from '@/hooks/useSearchAudienceScope';
 import useSearchSuggestions from '@/hooks/useSearchSuggestions';
 import { getRecentSearches, storeRecentSearch } from '@/lib/searchHistory';
 import { buildSearchHref, resolveSearchResultRoute } from '@/lib/searchRouting';
@@ -58,7 +59,8 @@ interface SearchBarWithSuggestionsProps {
   onNavigate?: (href: string) => void;
 }
 
-const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
+const SearchBarForAudience: React.FC<SearchBarWithSuggestionsProps & { audience: string | null }> = ({
+  audience,
   placeholder = 'Search products, brands, styles...',
   className,
   brandId,
@@ -76,11 +78,12 @@ const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
   const [value, setValue] = useState(initialValue);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [localRecent, setLocalRecent] = useState<string[]>(() => getRecentSearches());
+  const [localRecent, setLocalRecent] = useState<string[]>(() => getRecentSearches(audience));
   const dropdownId = useId().replace(/:/g, '-');
   const debouncedValue = useDebounce(value, 180);
   const { suggestions, isLoading, error: suggestError } = useSearchSuggestions(debouncedValue, {
-    enabled: open,
+    enabled: open && audience !== null,
+    audience,
     brandId,
   });
 
@@ -132,8 +135,8 @@ const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
     if (!next) {
       return;
     }
-    storeRecentSearch(next);
-    setLocalRecent(getRecentSearches());
+    storeRecentSearch(next, audience);
+    setLocalRecent(getRecentSearches(audience));
     setOpen(false);
     setActiveIndex(-1);
     if (onSubmitQuery) {
@@ -151,8 +154,8 @@ const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
     }
 
     if (entry.query) {
-      storeRecentSearch(entry.query);
-      setLocalRecent(getRecentSearches());
+      storeRecentSearch(entry.query, audience);
+      setLocalRecent(getRecentSearches(audience));
     }
     setOpen(false);
     setActiveIndex(-1);
@@ -186,7 +189,7 @@ const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
         onSearch={(next) => {
           setValue(next);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => { setLocalRecent(getRecentSearches(audience)); setOpen(true); }}
         onSubmit={() => runSearch(value)}
         onClear={() => {
           setValue('');
@@ -258,6 +261,11 @@ const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = ({
       </div>
     </div>
   );
+};
+
+const SearchBarWithSuggestions: React.FC<SearchBarWithSuggestionsProps> = props => {
+  const audience = useSearchAudienceScope();
+  return <SearchBarForAudience key={audience ?? 'resolving'} audience={audience} {...props} />;
 };
 
 export default SearchBarWithSuggestions;
