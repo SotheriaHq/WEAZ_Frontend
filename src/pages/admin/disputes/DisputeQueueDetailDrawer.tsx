@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { ADMIN_PERMISSION_CODE_BY_KEY } from '@/constants/adminPermissions';
 
+import TestFeeRefundPermitPanel, { isTestFeeRefundPermitUiAvailable } from './TestFeeRefundPermitPanel';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { adminUsersApi } from '@/api/AdminApi';
 import { customOrdersAdminApi, type DisputeQueueDetail } from '@/api/CustomOrderApi';
@@ -31,7 +32,7 @@ function formatWhen(iso: string | null): string {
 }
 
 const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChanged }) => {
-  const { isAdmin, permissions, hasPermission } = useAdminPermissions();
+  const { isAdmin, isSuperAdmin, permissions, hasPermission } = useAdminPermissions();
   const actorId = useSelector((state: RootState) => state.user.profile?.id);
   const canRefund = isAdmin && permissions.includes(ADMIN_PERMISSION_CODE_BY_KEY.DISPUTES_REFUND);
   const refundPermissionMessage = 'Refund outcomes require the dispute refund permission. Reassign this case to an authorized refund admin, or request a handover if you cannot reassign it.';
@@ -261,6 +262,12 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
                 {recordedRefund ? <p>The refund outcome is recorded. Check Finance for the refund processing status.</p> : null}
               </section>
             ) : null}
+
+            {isSuperAdmin && actorId && detail.id === disputeId && !closed && detail.order?.id && detail.claimedByAdminId &&
+              actorId !== detail.claimedByAdminId && isTestFeeRefundPermitUiAvailable(import.meta.env.VITE_APP_ENV ?? import.meta.env.VITE_DEPLOY_ENV ?? import.meta.env.VITE_NODE_ENV) ? (
+                <TestFeeRefundPermitPanel key={[actorId,detail.id,detail.order.id,detail.claimedByAdminId].join(':')}
+                  actorId={actorId} orderId={detail.order.id} disputeId={detail.id} claimedAdminId={detail.claimedByAdminId} />
+              ) : null}
 
             {/* Ownership, before anything else. */}
             {!closed ? <section className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
