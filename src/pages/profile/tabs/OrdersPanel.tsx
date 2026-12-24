@@ -662,39 +662,59 @@ export const BuyerCustomOrderDetailView: React.FC<{
       ) ?? null,
     [order?.disputes],
   );
-  const deliveryTrack = useMemo((): {
-    label: string;
-    tone: 'primary' | 'danger' | 'muted' | 'success';
-  } => {
-    const schedule = order?.schedule;
-    if (!schedule) return { label: 'Not scheduled', tone: 'muted' };
+  const deliveryTrack = useMemo(() => {
+    const validDate = (value?: string | null) =>
+      value && Number.isFinite(Date.parse(value)) ? value : null;
+    const promise = validDate(order?.promisedDeliveryAt);
+    const lane = order?.queue?.lane;
+    const status = order?.status;
+    const result = (date: string | null, helper: string, estimated = false) =>
+      ({ date, helper, estimated });
 
-    switch (schedule.state) {
-      case 'OVERDUE': {
-        const days = Math.max(1, schedule.daysOverdue);
-        return { label: `${days} day${days === 1 ? '' : 's'} late`, tone: 'danger' };
-      }
-      case 'DUE_SOON': {
-        const days = schedule.daysRemaining ?? 0;
-        return {
-          label: days <= 0 ? 'Due today' : `${days} day${days === 1 ? '' : 's'} left`,
-          tone: 'danger',
-        };
-      }
-      case 'ON_TRACK': {
-        const days = schedule.daysRemaining;
-        return days == null
-          ? { label: 'On track', tone: 'primary' }
-          : { label: `${days} day${days === 1 ? '' : 's'} left`, tone: 'primary' };
-      }
-      case 'DELIVERED':
-        return { label: 'Delivered', tone: 'success' };
-      case 'CLOSED':
-        return { label: 'Closed', tone: 'muted' };
-      default:
-        return { label: 'Not scheduled', tone: 'muted' };
+    if (!order || lane === 'PENDING' || lane === 'UP_NEXT' ||
+        status === 'QUEUED' || status === 'DRAFT' ||
+        status === 'PENDING_PAYMENT' || status === 'PENDING_BRAND_ACCEPTANCE') {
+      return result(null, 'Not scheduled');
     }
-  }, [order?.schedule]);
+
+    switch (status) {
+      case 'COMPLETED':
+        return result(promise, 'Completed');
+      case 'DELIVERED_PENDING_BUYER_CONFIRMATION':
+        return result(promise, 'Delivered');
+      case 'CLOSED':
+        return result(promise, 'Closed');
+      case 'REJECTED_BY_BRAND':
+      case 'CANCELLED_BY_BUYER_PRE_ACCEPTANCE':
+        return result(promise, 'Cancelled');
+      case 'REFUND_IN_PROGRESS':
+        return result(promise, 'Refund in progress');
+      case 'DISPUTED':
+      case 'DELIVERY_ISSUE_REPORTED':
+        return result(promise, 'Under review');
+      default:
+        break;
+    }
+
+    if (lane === 'TERMINAL' || lane === 'COMPLETED' || lane === 'CANCELLED' ||
+        order.schedule?.state === 'CLOSED' || order.schedule?.state === 'DELIVERED') {
+      return result(promise, 'Delivery tracking ended');
+    }
+
+    const active = status === 'ACCEPTED' || status === 'IN_PRODUCTION' ||
+      status === 'READY_FOR_DISPATCH' || status === 'IN_TRANSIT';
+    if (!active) return result(null, 'Not scheduled');
+
+    // schedule.daysRemaining describes the governing production OR delivery
+    // clock; this row is delivery-only, so count only the stored delivery promise.
+    if (promise) return result(promise, getRelativeDeadlineText(promise));
+    const estimate = validDate(order.acceptedAt) && order.schedule?.deliveryEstimated
+      ? validDate(order.schedule.expectedDeliveryAt)
+      : null;
+    return estimate
+      ? result(estimate, 'Estimate, not a promised deadline', true)
+      : result(null, 'Not scheduled');
+  }, [order]);
 
   const openDelayDispute = useMemo(
     () =>
@@ -1287,9 +1307,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
                 helper={getRelativeDeadlineText(order.promisedProductionAt)}
               />
               <OrderHeroFact
-                label="Delivery deadline"
-                value={formatDateTime(order.promisedDeliveryAt)}
-                helper={getRelativeDeadlineText(order.promisedDeliveryAt)}
+                label={deliveryTrack.estimated ? 'Estimated delivery' : 'Delivery deadline'}
+                value={formatDateTime(deliveryTrack.date)}
+                helper={deliveryTrack.helper}
               />
             </OrderHeroFacts>
       </OrderHeroLayout>
@@ -1405,9 +1425,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
           ><span className="sr-only">{step.label}{index < timelineStageIndex ? ', complete' : ''}</span></li>)}
         </ol>
         <div className="min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-sm">
-          <span className="text-theme-secondary">Delivery promise</span>
-          <span className="min-w-0 font-semibold text-primary [overflow-wrap:anywhere]">{formatDateTime(order.promisedDeliveryAt)}</span>
-          <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">{deliveryTrack.label}</span>
+          <span className="text-theme-secondary">{deliveryTrack.estimated ? 'Estimated delivery' : 'Delivery promise'}</span>
+          <span className="min-w-0 font-semibold text-primary [overflow-wrap:anywhere]">{formatDateTime(deliveryTrack.date)}</span>
+          <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">{deliveryTrack.helper}</span>
           {order.originalPromisedDeliveryAt && <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">Originally {formatDateTime(order.originalPromisedDeliveryAt)}</span>}
         </div>
         <details className="min-w-0 border-t border-theme">
