@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import {
@@ -209,7 +208,6 @@ const toArrayOrItems = <T,>(value: any): T[] =>
 
 const FinancePage: React.FC = () => {
   const navigate = useNavigate();
-  const embedded = useEmbeddedSurface() === 'mobile-app';
   const [balanceInfoOpen, setBalanceInfoOpen] = useState(false);
   const [heldInfoOpen, setHeldInfoOpen] = useState(false);
   const user = useSelector((state: RootState) => state.user.profile);
@@ -676,7 +674,7 @@ const FinancePage: React.FC = () => {
 
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4">
-      <h1 className={embedded ? 'text-lg font-bold tracking-tight' : 'sr-only'}>Finance</h1>
+      <h1 className="sr-only">Finance</h1>
 
       {store.error ? <FinanceRetry label="store" retry={store.refetch} /> : null}
 

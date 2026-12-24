@@ -94,6 +94,9 @@ jobs:
           path: test-results/studio-customers
           if-no-files-found: ignore
 
+      - name: Studio shared header and catalog row at mobile, embedded and desktop widths
+        run: npx playwright test --config playwright.studio-page-chrome.config.ts
+
       - name: Studio Reviews mobile viewport and interaction checks
         run: npx playwright test --config playwright.studio-reviews.config.ts
 
