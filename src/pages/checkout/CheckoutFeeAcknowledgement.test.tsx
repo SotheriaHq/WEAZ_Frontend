@@ -170,3 +170,23 @@ it('returns to legacy checkout only after an explicit opt-out and sends no promi
     mocks.customBag.mockReset();
   }
 });
+
+it('blocks direct checkout when server projects insufficient selected-SKU stock', async () => {
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.initialize.mockReset();
+  mocks.quoteUnified.mockResolvedValue(mocks.quote);
+  mocks.customBag.mockReturnValue({items:[]});
+  Object.assign(mocks.state.cart,{items:[{...mocks.standardCart[0], quantity:3, maxQuantity:1}],subtotal:285000});
+  const mounted=render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/></Routes></MemoryRouter>);
+  try {
+    expect(await screen.findByText('Stock changed for items in your bag. Adjust their quantities before checkout.')).toBeVisible();
+    const next=screen.getByRole('button',{name:'Continue to Payment'});
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(mocks.initialize).not.toHaveBeenCalled();
+  } finally {
+    mounted.unmount();
+    Object.assign(mocks.state.cart,{items:[],subtotal:0});
+    mocks.customBag.mockReset();
+  }
+});

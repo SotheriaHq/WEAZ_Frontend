@@ -1,3 +1,4 @@
+import { cartLineQuantityBlocked, cartLineQuantityLimit } from '@/features/cartQuantity';
 import { formatMoney } from '@/utils/moneyFormatting';
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
@@ -124,10 +125,11 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
 
   useEffect(() => {
     if (isOpen && isAuthenticated) {
+      void dispatch(fetchCart({force:true}));
       void refreshCustomBag();
     }
     return () => { bagRequestGeneration.current += 1; };
-  }, [isAuthenticated, isOpen, refreshCustomBag]);
+  }, [dispatch, isAuthenticated, isOpen, refreshCustomBag]);
 
   const formatPrice = (price: number, preferredCurrency?: string) => {
     return formatMoney(price, preferredCurrency || currency || 'NGN');
@@ -142,16 +144,20 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
   const combinedQuantity = totalQuantity + customBagItems.length;
   const hasBagItems = combinedQuantity > 0;
   const pageLoadFailed = pageMode && Boolean(cartError || customBagError);
+  const blockedStandardCount = items.filter(cartLineQuantityBlocked).length;
   const blockedCustomCount = customBagItems.filter(
     (item) => !item.canProceedToPayment,
   ).length;
 
   const handleQuantityChange = async (itemId: string, newQuantity: number) => {
-    if (newQuantity < 1) return;
+    const line = items.find(item => item.id === itemId);
+    const max = line ? cartLineQuantityLimit(line) : null;
+    if (newQuantity < 1 || !line || (max !== null && newQuantity > max)) return;
     try {
       await dispatch(updateCartItem({ itemId, quantity: newQuantity })).unwrap();
     } catch (error: any) {
       toast.error(error || 'Failed to update quantity');
+      void dispatch(fetchCart({force:true}));
     }
   };
 
@@ -248,6 +254,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
   );
 
   const handleCheckout = () => {
+    if (blockedStandardCount || cartError || isLoading) return;
     if (pageMode) navigate('/checkout');
     else setDrawerView('checkout');
   };
@@ -391,13 +398,16 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                         className="group relative flex gap-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/80 border border-gray-200/80 dark:border-gray-700/60 shadow-sm hover:shadow-md hover:border-purple-300 dark:hover:border-purple-700/50 transition-all duration-200"
                       >
                         {/* Delete button - top right */}
+                        {cartLineQuantityLimit(item) !== 0 && (
                         <button
                           onClick={() => handleRemoveItem(item.id)}
                           disabled={isLoading}
+                          aria-label={`Remove ${item.product.name}`}
                           className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10"
                         >
                           <Trash2 size={12} />
                         </button>
+                        )}
 
                         {/* Thumbnail - fixed size */}
                         <div 
@@ -457,7 +467,8 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                             <div className="flex items-center rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden bg-white dark:bg-gray-900/80">
                               <button
                                 onClick={() => handleQuantityChange(item.id, item.quantity - 1)}
-                                disabled={item.quantity <= 1 || isLoading}
+                                disabled={item.quantity <= 1 || isLoading || cartLineQuantityBlocked(item)}
+                                aria-label={`Decrease quantity for ${item.product.name}`}
                                 className="w-6 h-6 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                               >
                                 <Minus size={10} />
@@ -467,7 +478,8 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                               </span>
                               <button
                                 onClick={() => handleQuantityChange(item.id, item.quantity + 1)}
-                                disabled={isLoading}
+                                disabled={isLoading || cartLineQuantityBlocked(item) || (cartLineQuantityLimit(item) !== null && item.quantity >= cartLineQuantityLimit(item)!)}
+                                aria-label={`Increase quantity for ${item.product.name}`}
                                 className="w-6 h-6 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 transition-colors"
                               >
                                 <Plus size={10} />
@@ -492,6 +504,17 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                               )}
                             </div>
                           </div>
+                          {cartLineQuantityBlocked(item) && (
+                            <div role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                              {cartLineQuantityLimit(item) === null ? (
+                                <>Stock could not be confirmed. <button type="button" onClick={() => void dispatch(fetchCart({force:true}))} className="font-semibold underline">Refresh bag</button></>
+                              ) : cartLineQuantityLimit(item) === 0 ? (
+                                <>This selection is unavailable. <button type="button" aria-label={`Remove ${item.product.name}`} disabled={isLoading} onClick={() => void handleRemoveItem(item.id)} className="font-semibold underline">Remove selection</button> before checkout.</>
+                              ) : (
+                                <>Only {cartLineQuantityLimit(item)} available for this selection. <button type="button" disabled={isLoading} onClick={() => void handleQuantityChange(item.id, cartLineQuantityLimit(item)!)} className="font-semibold underline">Reduce to {cartLineQuantityLimit(item)}</button></>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </motion.div>
                     ))}
@@ -625,7 +648,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                     </button>
                     <button
                       onClick={handleCheckout}
-                      disabled={isLoading || (pageMode && customBagLoading) || pageLoadFailed}
+                      disabled={isLoading || Boolean(cartError) || blockedStandardCount > 0 || (pageMode && customBagLoading) || pageLoadFailed}
                       className="flex-1 h-8 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-semibold text-[11px] flex items-center justify-center gap-1 shadow-md shadow-purple-500/25 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Lock size={12} />

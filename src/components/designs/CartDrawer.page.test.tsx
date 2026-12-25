@@ -6,12 +6,14 @@ import CartDrawer from './CartDrawer';
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   dispatch: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
   state: {user:{profile:{id:'shopper',type:'REGULAR'}}, cart:{items:[] as unknown[], subtotal:0,totalQuantity:0,currency:'NGN',isLoading:false,error:null,isDrawerOpen:false,removedItemNotices:[],priceChangeNotices:[]}},
 }));
 vi.mock('react-redux', () => ({useDispatch:()=>mocks.dispatch, useSelector:(fn:(state:typeof mocks.state)=>unknown)=>fn(mocks.state)}));
 vi.mock('@/features/cartSlice',()=>({
   closeCartDrawer:()=>({type:'close'}), fetchCart:()=>({type:'fetch'}), setCustomBagCount:(count:number)=>({type:'count',count}), clearCartNotices:()=>({type:'clear'}),
-  updateCartItem:vi.fn(),removeFromCart:vi.fn(),
+  updateCartItem:mocks.update,removeFromCart:mocks.remove,
   selectCartItems:(s:typeof mocks.state)=>s.cart.items, selectCartSubtotal:(s:typeof mocks.state)=>s.cart.subtotal,
   selectCartTotalQuantity:(s:typeof mocks.state)=>s.cart.totalQuantity, selectCartCurrency:(s:typeof mocks.state)=>s.cart.currency,
   selectCartIsDrawerOpen:(s:typeof mocks.state)=>s.cart.isDrawerOpen, selectCartIsLoading:(s:typeof mocks.state)=>s.cart.isLoading,
@@ -85,4 +87,49 @@ describe('routed shopper bag',()=>{
     fireEvent.click(checkout);
     expect(screen.getByTestId('route')).toHaveTextContent('/checkout');
   });
+
+  it('keeps a quantity above the authoritative stock limit until explicit adjustment and blocks checkout', async () => {
+    const line={id:'stock-line',productId:'product',quantity:3,maxQuantity:1,itemTotal:3000,product:{id:'product',name:'Coat',price:1000,effectivePrice:1000,isOnSale:false,sizes:[],colors:[],totalStock:51},brand:{id:'brand',name:'Atelier',currency:'NGN'}};
+    mocks.state.cart.items=[line];
+    mocks.state.cart.subtotal=3000;
+    mocks.state.cart.totalQuantity=3;
+    mocks.list.mockResolvedValue({items:[]});
+    mocks.update.mockImplementation(payload=>({type:'update',payload}));
+    mocks.dispatch.mockImplementation(action=>action?.type==='update'?{unwrap:async()=>{line.quantity=1;line.itemTotal=1000;mocks.state.cart.totalQuantity=1;mocks.state.cart.subtotal=1000;}}:undefined);
+    const tree=<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode/><Path/></MemoryRouter>;
+    const mounted=render(tree);
+    await waitFor(()=>expect(screen.getByText('Only 1 available for this selection.')).toBeVisible());
+    expect(screen.getByRole('button',{name:'Checkout'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:'Increase quantity for Coat'})).toBeDisabled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Reduce to 1'}));
+    await waitFor(()=>expect(mocks.update).toHaveBeenCalledWith({itemId:'stock-line',quantity:1}));
+    mounted.rerender(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode/><Path/></MemoryRouter>);
+    expect(screen.queryByText('Only 1 available for this selection.')).not.toBeInTheDocument();
+    await waitFor(()=>expect(screen.getByRole('button',{name:'Checkout'})).toBeEnabled());
+    expect(screen.getByRole('button',{name:'Increase quantity for Coat'})).toBeDisabled();
+    fireEvent.click(screen.getByRole('button',{name:'Checkout'}));
+    expect(screen.getByTestId('route')).toHaveTextContent('/checkout');
+  });
+  it('keeps zero-stock lines and exposes exactly one explicit Remove action on touch', async () => {
+    const line={id:'zero-line',productId:'product',quantity:1,maxQuantity:0,itemTotal:1000,product:{id:'product',name:'Coat',price:1000,effectivePrice:1000,isOnSale:false,sizes:[],colors:[],totalStock:20},brand:{id:'brand',name:'Atelier',currency:'NGN'}};
+    Object.assign(mocks.state.cart,{items:[line],subtotal:1000,totalQuantity:1});
+    mocks.list.mockResolvedValue({items:[]});
+    mocks.remove.mockImplementation(payload=>({type:'remove',payload}));
+    mocks.dispatch.mockImplementation(action=>action?.type==='remove'?{unwrap:async()=>{Object.assign(mocks.state.cart,{items:[],subtotal:0,totalQuantity:0});}}:undefined);
+    const mounted=render(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode/><Path/></MemoryRouter>);
+    await waitFor(()=>expect(screen.getByText('This selection is unavailable.',{exact:false})).toBeVisible());
+    expect(screen.getByRole('button',{name:'Checkout'})).toBeDisabled();
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    const actions=screen.getAllByRole('button',{name:'Remove Coat'});
+    expect(actions).toHaveLength(1);
+    expect(actions[0]).toBeVisible();
+    fireEvent.click(actions[0]);
+    await waitFor(()=>expect(mocks.remove).toHaveBeenCalledWith('zero-line'));
+    mounted.rerender(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode/><Path/></MemoryRouter>);
+    expect(await screen.findByText('Your bag is empty')).toBeVisible();
+    expect(screen.getByTestId('route')).toHaveTextContent('/bag');
+  });
+
 });

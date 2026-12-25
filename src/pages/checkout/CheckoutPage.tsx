@@ -1,3 +1,4 @@
+import { cartLineQuantityBlocked } from '@/features/cartQuantity';
 import { QueuePaymentPolicy, QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import { exactStandardDelivery, StandardDeliveryCheckoutPanel, useStandardDeliveryCheckout } from './StandardDeliveryCheckout';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -368,7 +369,9 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [customCardEntryEnabled, setCustomCardEntryEnabled] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
-  const [cartLoading, setCartLoading] = useState(!cart.items.length);
+  const [cartLoading, setCartLoading] = useState(true);
+  const blockedStandardCount = cart.items.filter(cartLineQuantityBlocked).length;
+  const standardCartBlocked = blockedStandardCount > 0 || cartLoading || Boolean(cart.error);
   const [customBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
   const [customBagLoading, setCustomBagLoading] = useState(true);
   const [customBagError, setCustomBagError] = useState<string | null>(null);
@@ -467,11 +470,13 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!cart.items.length) {
-      setCartLoading(true);
-      dispatch(fetchCart()).finally(() => setCartLoading(false));
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    let active = true;
+    setCartLoading(true);
+    void Promise.resolve(dispatch(fetchCart({force:true}))).finally(() => {
+      if (active) setCartLoading(false);
+    });
+    return () => { active = false; };
+  }, [dispatch]);
 
   useEffect(() => {
     void refreshCustomBag();
@@ -695,7 +700,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   } = useUnifiedCheckoutQuote({
     shippingState: address.state,
     bagSignature,
-    enabled: hasPayableLines,
+    enabled: hasPayableLines && !standardCartBlocked,
     standardDeliverySelection: standardDelivery.selection,
   });
   const confirmedDelivery = exactStandardDelivery(serverQuote, standardDelivery.selection);
@@ -912,6 +917,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   );
 
   const goNext = useCallback(async () => {
+    if (standardCartBlocked) return;
     if (step === 'shipping') {
       if (!validateShipping()) return;
       setStep('payment');
@@ -971,6 +977,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     }
   }, [
     step,
+    standardCartBlocked,
     acceptedProviderFee,
     validateShipping,
     paymentMethod,
@@ -1250,7 +1257,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, [launchInitializedPayment, pendingInlineSession]);
 
   const handlePlaceOrder = useCallback(async () => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || standardCartBlocked) return;
     submittingRef.current = true;
     setSubmitting(true);
     setPendingInlineSession(null);
@@ -1448,6 +1455,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       setSubmitting(false);
     }
   }, [
+    standardCartBlocked,
     acceptedProviderFee,
     acceptedDelivery,
     standardDelivery,
@@ -1540,6 +1548,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         })}
       </nav>
 
+      {(blockedStandardCount > 0 || cart.error) && (
+        <div role="alert" className="mb-4 rounded-xl border border-amber-200 p-3 text-sm text-amber-900 dark:border-amber-700 dark:text-amber-200">
+          {blockedStandardCount ? 'Stock changed for items in your bag. Adjust their quantities before checkout.' : 'Unable to confirm your bag. Refresh before checkout.'}
+          <button type="button" className="ml-2 font-semibold underline" onClick={handleBackToBag}>Back to bag</button>
+        </div>
+      )}
       {/* Notices */}
       {(priceChangeNotices.length > 0 || removedItemNotices.length > 0 || blockedCustomBagItems.length > 0 || Boolean(customBagError)) && (
         <div className="rounded-xl border border-amber-200/70 dark:border-amber-700/40 bg-amber-50/70 dark:bg-amber-900/20 p-4 text-sm text-amber-900 dark:text-amber-100 mb-6">
@@ -1821,7 +1835,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to bag" onClick={handleBackToBag} />
-                <Button onClick={() => { void goNext(); }} size="lg" className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
+                <Button onClick={() => { void goNext(); }} disabled={standardCartBlocked} size="lg" className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
                   Continue to Payment
                 </Button>
               </div>
@@ -1905,7 +1919,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             }}
                             cardValidationSession={cardValidationSession}
                             cardValidationLoading={cardValidationLoading}
-                            onStartNewCardCheckout={handlePlaceOrder}
+                            onStartNewCardCheckout={standardCartBlocked ? undefined : handlePlaceOrder}
                             startingNewCardCheckout={submitting}
                             paymentLegalAcceptances={paymentLegalAcceptances}
                             providerFeeAcknowledgement={feeAcknowledgement}
@@ -1924,7 +1938,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <Button
                     onClick={() => { void goNext(); }}
                     size="lg"
-                    disabled={cardValidationLoading}
+                    disabled={standardCartBlocked || cardValidationLoading}
                     className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]"
                   >
                     {cardValidationLoading ? 'Validating card details...' : 'Review Order'}
@@ -2105,7 +2119,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               {feeAcknowledgement}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
-                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || (standardDelivery.active && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
+                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || standardCartBlocked || (standardDelivery.active && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
                   {submitting ? 'Processing...' : getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)}
                 </Button>
               </div>
