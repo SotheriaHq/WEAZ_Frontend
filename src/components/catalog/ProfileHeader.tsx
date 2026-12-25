@@ -113,6 +113,8 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               rounded="none"
               maxHeightClassName={compactMobile ? 'max-h-40 sm:max-h-64' : 'max-h-64'}
               keepPreviousOnReload
+              waitForDecode
+              fallbackWhileLoading
             />
           ) : (
             <div className={`flex ${compactMobile ? 'h-40 sm:h-64' : 'h-64'} items-center justify-center overflow-hidden rounded-3xl bg-slate-900 px-6 text-center`}>

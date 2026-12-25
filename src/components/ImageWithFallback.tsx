@@ -25,6 +25,7 @@ interface ImageWithFallbackProps {
   fetchPriority?: 'high' | 'low' | 'auto';
   loadingPlaceholderClassName?: string;
   waitForDecode?: boolean;
+  fallbackWhileLoading?: boolean;
   onLoaded?: () => void;
 }
 
@@ -87,6 +88,7 @@ const resolveSourceCacheKey = (fileId?: string | null, src?: string | null) => {
 
 const lastGoodUrlCache = new Map<string, string>();
 function rememberLastGood(key: string, value: string) {
+  if (!/^https?:\/\//i.test(value) || !isUsableMediaUrl(value)) return;
   lastGoodUrlCache.set(mediaSessionCacheKey(key), value);
   while (lastGoodUrlCache.size > 256) lastGoodUrlCache.delete(lastGoodUrlCache.keys().next().value!);
 }
@@ -112,6 +114,7 @@ const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
   fetchPriority,
   loadingPlaceholderClassName,
   waitForDecode = false,
+  fallbackWhileLoading = false,
   onLoaded,
 }) => {
   const sessionEpoch = useSyncExternalStore(subscribeMediaSession, getMediaSessionEpoch, getMediaSessionEpoch);
@@ -120,6 +123,7 @@ const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
   const [resolutionRevision, setResolutionRevision] = useState(0);
   const handledRevision = React.useRef(resolutionRevision);
   const sourceCacheKey = resolveSourceCacheKey(fileId, src);
+  const sameEpoch = previousEpoch.current === sessionEpoch;
   const cachedLastGoodUrl = sourceCacheKey ? previousGood(sourceCacheKey) ?? null : null;
   const [resolved, setResolved] = useState<string | null>(() => {
     if (canUseSourceDirectly(src, fileId)) return src ?? null;
@@ -330,12 +334,13 @@ const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
   const hasSource = !!(fileId || src);
   const isKnownUnavailableSource = isKnownUnavailableSeedMediaUrl(resolved ?? src);
   const isResolving = hasSource && !hadError && !resolved;
-  const showFallback = !hasSource || hadError || isKnownUnavailableSource;
+  const showFallback = !sameEpoch || !hasSource || hadError || isKnownUnavailableSource;
   const showRetryFallback = everErrored && !showFallback && !loaded;
   const showPreviousImage =
-    keepPreviousOnReload && Boolean(lastGoodUrl) && !showFallback && hasSource && (isResolving || !loaded);
+    keepPreviousOnReload && Boolean(lastGoodUrl && isUsableMediaUrl(lastGoodUrl)) && !showFallback && hasSource && (isResolving || !loaded);
+  const showLoadingFallback = fallbackWhileLoading && !showPreviousImage && !showFallback && !loaded;
   const showShimmer =
-    !showPreviousImage &&
+    !showLoadingFallback && !showPreviousImage &&
     !showFallback &&
     !showRetryFallback &&
     !everErrored &&
@@ -343,7 +348,7 @@ const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
   const wrapperClassName = cn('overflow-hidden', roundClass(rounded), containerClassName);
 
   useLayoutEffect(() => {
-    if (loaded || showFallback || isResolving) return;
+    if (!sameEpoch || loaded || showFallback || isResolving) return;
     const image = imgRef.current;
     if (!image) return;
     if (image.complete && image.naturalWidth > 0) {
@@ -360,9 +365,10 @@ const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
     // `onLoaded` is deliberately absent: callers pass an inline closure, and
     // depending on it would re-run this cache-warming effect every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isResolving, loaded, resolved, showFallback, sourceCacheKey]);
+  }, [isResolving, loaded, resolved, sameEpoch, showFallback, sourceCacheKey]);
 
   const handleImageLoaded = () => {
+    if (sessionEpoch !== getMediaSessionEpoch()) return;
     setLoaded(true);
     onLoaded?.();
     if (resolved) {
@@ -373,6 +379,13 @@ const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
     }
   };
 
+  const handleImageError = () => {
+    if (sessionEpoch !== getMediaSessionEpoch()) return;
+    if (sourceCacheKey) lastGoodUrlCache.delete(mediaSessionCacheKey(sourceCacheKey));
+    setLastGoodUrl(null);
+    setHadError(true);
+  };
+
   return (
     <div className={cn('relative', wrapperClassName)} onClick={onClick}>
       {showShimmer && (
@@ -380,6 +393,9 @@ const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
       )}
       {showFallback && (
         <DefaultAvatar name={fallbackName ?? alt} className={cn('w-full h-full', roundClass(rounded), className)} />
+      )}
+      {showLoadingFallback && (
+        <DefaultAvatar name={fallbackName ?? alt} className={cn('absolute inset-0 w-full h-full', roundClass(rounded), className)} />
       )}
       {showRetryFallback && (
         <DefaultAvatar name={fallbackName ?? alt} className={cn('absolute inset-0 w-full h-full', roundClass(rounded), className)} />
@@ -404,7 +420,7 @@ const IdentityScopedImage: React.FC<ImageWithFallbackProps> = ({
           alt={alt}
           fit={fit}
           imgRef={imgRef}
-          onError={() => setHadError(true)}
+          onError={handleImageError}
           onLoad={handleImageLoaded}
           loading={loading}
           fetchPriority={fetchPriority}

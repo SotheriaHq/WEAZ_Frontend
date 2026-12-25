@@ -134,6 +134,30 @@ function requestSourceBatch(path: string, source: string): Promise<string | null
 
 const brandProfileCache = new Map<string, { data: BrandProfileDto | null; expiresAt: number }>();
 const brandProfilePending = new Map<string, Promise<BrandProfileDto | null>>();
+let brandProfileEpoch = getMediaSessionEpoch();
+let brandProfileRevision = 0;
+const BRAND_PROFILE_MEMORY_LIMIT = 128;
+function refreshBrandProfileScope() {
+  if (brandProfileEpoch === getMediaSessionEpoch()) return;
+  brandProfileEpoch = getMediaSessionEpoch();
+  brandProfileRevision += 1;
+  brandProfileCache.clear();
+  brandProfilePending.clear();
+}
+function peekBrandProfile(reference: string) {
+  refreshBrandProfileScope();
+  const now = Date.now();
+  for (const [key, entry] of brandProfileCache) {
+    if (entry.expiresAt <= now) brandProfileCache.delete(key);
+  }
+  const direct = brandProfileCache.get(reference);
+  if (direct?.data) return direct;
+  // A successful server response supplies its canonical owner id. Never guess a slug mapping.
+  for (const entry of brandProfileCache.values()) {
+    if (entry.data?.id === reference) return entry;
+  }
+  return null;
+}
 const collectionListCache = new Map<string, { data: CollectionDto[]; expiresAt: number }>();
 const collectionListPending = new Map<string, Promise<CollectionDto[]>>();
 const collectionDetailCache = new Map<string, { data: any; expiresAt: number }>();
@@ -865,15 +889,12 @@ export const brandApi = {
       const forceRefresh = opts?.forceRefresh === true;
       if (!cacheKey) return null;
 
-      if (forceRefresh) {
-        brandProfileCache.delete(cacheKey);
-        brandProfilePending.delete(cacheKey);
-      }
-
-      const cached = brandProfileCache.get(cacheKey);
-      if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
-        return cached.data;
-      }
+      refreshBrandProfileScope();
+      if (forceRefresh) this.invalidateBrandProfileCache(cacheKey);
+      const epoch = getMediaSessionEpoch();
+      const revision = brandProfileRevision;
+      const cached = forceRefresh ? null : peekBrandProfile(cacheKey);
+      if (cached?.data) return cached.data;
 
       const pending = brandProfilePending.get(cacheKey);
       if (!forceRefresh && pending) {
@@ -894,13 +915,15 @@ export const brandApi = {
             : undefined,
         );
         const data = unwrapApiResponse<BrandProfileDto>(response.data);
+        if (epoch !== getMediaSessionEpoch() || revision !== brandProfileRevision || !data || typeof data.id !== 'string' || !data.id.trim()) return null;
         brandProfileCache.set(cacheKey, { data, expiresAt: Date.now() + BRAND_PROFILE_TTL_MS });
+        while (brandProfileCache.size > BRAND_PROFILE_MEMORY_LIMIT) brandProfileCache.delete(brandProfileCache.keys().next().value!);
         return data;
       })();
 
       brandProfilePending.set(cacheKey, request);
       return await request.finally(() => {
-        brandProfilePending.delete(cacheKey);
+        if (brandProfilePending.get(cacheKey) === request) brandProfilePending.delete(cacheKey);
       });
     } catch (error) {
       console.error('Error fetching brand profile:', error);
@@ -908,14 +931,23 @@ export const brandApi = {
     }
   },
 
+  getCachedBrandProfile(brandId?: string | null) {
+    const reference = String(brandId ?? '').trim();
+    const cached = reference ? peekBrandProfile(reference) : null;
+    return cached?.data ? { data: cached.data, updatedAt: cached.expiresAt - BRAND_PROFILE_TTL_MS } : null;
+  },
+
   invalidateBrandProfileCache(brandId?: string | null) {
-    const cacheKey = String(brandId ?? '').trim();
-    if (cacheKey) {
-      brandProfileCache.delete(cacheKey);
-      brandProfilePending.delete(cacheKey);
-      return;
-    }
-    brandProfileCache.clear();
+    refreshBrandProfileScope();
+    brandProfileRevision += 1;
+    const reference = String(brandId ?? '').trim();
+    if (reference) {
+      const canonical = brandProfileCache.get(reference)?.data?.id ?? reference;
+      for (const [key, entry] of brandProfileCache) {
+        if (key === reference || key === canonical || entry.data?.id === canonical) brandProfileCache.delete(key);
+      }
+    } else brandProfileCache.clear();
+    // A late old alias response must not resurrect invalidated media or private owner fields.
     brandProfilePending.clear();
   },
 
@@ -1966,6 +1998,7 @@ export const brandApi = {
   invalidateSignedUrlCache(key?: string) {
     if (!key) {
       advanceMediaSessionEpoch();
+      refreshBrandProfileScope();
       signedUrlCache.clear();
       signedUrlPending.clear();
       signedUrlMissingCache.clear();

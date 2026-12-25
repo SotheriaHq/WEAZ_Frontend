@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { brandApi } from '@/api/BrandApi';
 import { WIEZ_MEDIA_URL_GC_TIME_MS, WIEZ_QUERY_STALE_TIME_MS } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
-import { clearCachedMediaUrls, resolveCachedMediaUrl } from '@/utils/mediaUrlCache';
+import { clearCachedMediaUrls, getCachedMediaUrl, resolveCachedMediaUrl } from '@/utils/mediaUrlCache';
 import { getMediaUrlExpiryMs, getMediaUrlIdentity, isRenewableMediaUrl, isStorageProviderUrl, isUsableMediaUrl, MEDIA_URL_REFRESH_SKEW_MS } from '@/utils/mediaUrlPolicy';
 import { getMediaSessionEpoch, subscribeMediaSession } from '@/utils/mediaUrlSession';
 
@@ -17,21 +17,24 @@ export function useSignedFileUrl(fileId?: string | null, initial?: string | null
   const handledRevision = useRef(revision);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   const scope = JSON.stringify([fileId ?? null, initial ?? null]);
-  const [resolvedState, setResolvedState] = useState(() => ({ scope, epoch, url: isUsableMediaUrl(initial) ? initial! : null }));
+  const cacheKey = `file:${fileId ?? 'none'}:source:${initial ? getMediaUrlIdentity(initial) : 'none'}`;
+  // Only reuse the exact still-valid in-memory entry for the current media epoch.
+  const immediate = () => isUsableMediaUrl(initial) ? initial! : getCachedMediaUrl(cacheKey);
+  const [resolvedState, setResolvedState] = useState(() => ({ scope, epoch, url: immediate() }));
   const setUrl = useCallback((url: string | null) => setResolvedState({ scope, epoch, url }), [epoch, scope]);
   const url = resolvedState.epoch !== epoch ? null
-    : resolvedState.scope === scope ? resolvedState.url : mountEpoch.current === epoch && isUsableMediaUrl(initial) ? initial! : null;
-  const [loading, setLoading] = useState(Boolean((fileId || initial) && !isUsableMediaUrl(initial)));
+    : resolvedState.scope === scope ? resolvedState.url : mountEpoch.current === epoch ? immediate() : null;
+  const [loading, setLoading] = useState(Boolean((fileId || initial) && !immediate()));
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     let cancelled = false;
     const force = revision !== handledRevision.current || mountEpoch.current !== epoch;
     handledRevision.current = revision;
-    const identity = initial ? getMediaUrlIdentity(initial) : 'none';
-    const cacheKey = `file:${fileId ?? 'none'}:source:${identity}`;
     setError(null);
     if (!force && isUsableMediaUrl(initial)) { setUrl(initial!); setLoading(false); return; }
+    const warm = !force && getCachedMediaUrl(cacheKey);
+    if (warm) { setUrl(warm); setLoading(false); return; }
     if (!fileId && !initial) { setUrl(null); setLoading(false); return; }
     setLoading(true);
     void resolveCachedMediaUrl(cacheKey, async () => {
@@ -81,7 +84,7 @@ export function useSignedFileUrl(fileId?: string | null, initial?: string | null
       setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [epoch, fileId, initial, queryClient, revision, setUrl]);
+  }, [cacheKey, epoch, fileId, initial, queryClient, revision, setUrl]);
 
   useEffect(() => {
     const expiresAt = getMediaUrlExpiryMs(url);

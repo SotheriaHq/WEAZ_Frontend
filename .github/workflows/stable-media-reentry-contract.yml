@@ -1,0 +1,19 @@
+name: Stable media re-entry safety
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - '.github/workflows/stable-media-reentry-contract.yml'
+      - 'src/**'
+jobs:
+  cache-and-identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/api/BrandApi.profile-cache.test.ts src/api/BrandApi.media-source.test.ts src/hooks/useSignedFileUrl.test.tsx src/components/ImageWithFallback.test.tsx src/components/profile/AvatarCard.test.tsx src/query/queryPersistor.test.ts src/auth/studioWorkspaceSwitch.test.ts

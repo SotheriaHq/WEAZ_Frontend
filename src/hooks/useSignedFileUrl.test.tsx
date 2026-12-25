@@ -62,6 +62,24 @@ describe('useSignedFileUrl', () => {
       'banner-file-id',
     );
   });
+  it('returns the exact warm same-epoch resolution synchronously on remount, without another request', async () => {
+    const fileId = 'warm-profile-file';
+    const initial = 'PROFILE_IMAGE/fixture/avatar.jpg';
+    const url = 'https://cdn.example.com/verified-avatar.jpg';
+    brandApiMock.getPublicFileUrl.mockResolvedValue(url);
+    const first = renderHook(() => useSignedFileUrl(fileId, initial), { wrapper: createWrapper() });
+    await waitFor(() => expect(first.result.current.url).toBe(url));
+    first.unmount();
+    const second = renderHook(() => useSignedFileUrl(fileId, initial), { wrapper: createWrapper() });
+    expect(second.result.current.url).toBe(url);
+    expect(second.result.current.loading).toBe(false);
+    expect(brandApiMock.getPublicFileUrl).toHaveBeenCalledTimes(1);
+    second.unmount();
+    clearSignedFileUrlSessionCache();
+    brandApiMock.getPublicFileUrl.mockReturnValue(new Promise(() => {}));
+    const third = renderHook(() => useSignedFileUrl(fileId, initial), { wrapper: createWrapper() });
+    expect(third.result.current.url).toBeNull();
+  });
   afterEach(() => { vi.useRealTimers(); });
   it('renews a mounted gateway variant before expiry, without a file id', async () => {
     vi.useFakeTimers();

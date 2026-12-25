@@ -727,8 +727,8 @@ const ProfilePage: React.FC = () => {
   }
 
   if (isVisitorView) {
-    const nextProfile = visitorProfileQuery.data ?? null;
-    if (visitorProfileQuery.data !== undefined && visitorProfile !== nextProfile) {
+    const nextProfile = visitorProfileQuery.isError ? null : visitorProfileQuery.data ?? null;
+    if ((visitorProfileQuery.isError || visitorProfileQuery.data !== undefined) && visitorProfile !== nextProfile) {
       setVisitorProfile(nextProfile);
     }
     if (visitorCollectionsQuery.data && visitorCollections !== visitorCollectionsQuery.data) {

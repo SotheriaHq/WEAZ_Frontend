@@ -216,6 +216,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 containerClassName="h-full w-full"
                 rounded="xl"
                 keepPreviousOnReload
+                waitForDecode
+                fallbackWhileLoading
               />
             </span>
             {notificationsInProfile && <NotificationCountSlot count={unreadCount} />}
@@ -237,6 +239,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 containerClassName="h-full w-full"
                 rounded="xl"
                 keepPreviousOnReload
+                waitForDecode
+                fallbackWhileLoading
               />
             </div>
             <div className="min-w-0 flex-1">
