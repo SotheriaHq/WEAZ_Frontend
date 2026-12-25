@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { isAdminRecordId, visibleAdminRecord, type AdminRecordSelection } from './adminExactRecord';
 import { adminAlertsApi } from '@/api/AdminApi';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -26,17 +30,6 @@ type MonitoringLoadError = {
   message: string;
   endpoint: string;
   status: string;
-};
-
-const defaultSummary: AdminOperationalAlertSummary = {
-  open: 0,
-  acknowledged: 0,
-  resolved: 0,
-  ignored: 0,
-  critical: 0,
-  paymentWebhook: 0,
-  ranking: 0,
-  uploadSecurity: 0,
 };
 
 const sensitiveKeyPattern =
@@ -159,11 +152,32 @@ const wrapEndpointFailure = async <T,>(
 
 const AdminMonitoringPage: React.FC = () => {
   const { hasPermission } = useAdminPermissions();
-  const canRead = hasPermission('ALERTS_READ');
-  const canManage = hasPermission('ALERTS_MANAGE');
-  const [summary, setSummary] = useState<AdminOperationalAlertSummary>(defaultSummary);
+  const actorId=useSelector((state:RootState)=>state.user.profile?.id??null);
+  const canRead = Boolean(actorId)&&hasPermission('ALERTS_READ');
+  const canManage = canRead&&hasPermission('ALERTS_MANAGE');
+  const [summary, setSummary] = useState<AdminOperationalAlertSummary | null>(null);
   const [alerts, setAlerts] = useState<AdminOperationalAlert[]>([]);
-  const [selectedAlert, setSelectedAlert] = useState<AdminOperationalAlert | null>(null);
+  const [selection,setSelection]=useState<AdminRecordSelection<AdminOperationalAlert>|null>(null);
+  const [query,setQuery]=useSearchParams();
+  const linkedAlertId=query.get('alertId');
+  const selectedAlert=visibleAdminRecord(selection,actorId,canRead,linkedAlertId);
+  const [linkFailure,setLinkFailure]=useState<{actorId:string;id:string;message:string}|null>(null);
+  const linkedError=canRead&&linkFailure?.actorId===actorId&&linkFailure?.id===linkedAlertId?linkFailure.message:null;
+  useEffect(()=>{
+    setLinkFailure(null);
+    if(!canRead||!actorId){setSelection(null);return;}
+    if(linkedAlertId===null){setSelection(previous=>previous?.origin==='manual'&&previous.actorId===actorId?previous:null);return;}
+    setSelection(null);
+    if(!isAdminRecordId(linkedAlertId)){setLinkFailure({actorId,id:linkedAlertId,message:'Invalid alert link. Open monitoring instead.'});return;}
+    const controller=new AbortController();
+    void adminAlertsApi.getById(linkedAlertId,{signal:controller.signal}).then(response=>{
+      const alert=unwrapApiResponse<AdminOperationalAlert>(response.data);
+      if(!alert||alert.id!==linkedAlertId)throw Error('Unconfirmed alert');
+      if(!controller.signal.aborted)setSelection({actorId,origin:'link',record:alert});
+    }).catch(()=>{if(!controller.signal.aborted)setLinkFailure({actorId,id:linkedAlertId,message:'Could not load this exact alert. No action was taken.'});});
+    return()=>controller.abort();
+  },[linkedAlertId,actorId,canRead]);
+  const clearLinkedAlert=()=>{if(linkedAlertId!==null){const next=new URLSearchParams(query);next.delete('alertId');setQuery(next,{replace:true});}setLinkFailure(null);};
   const [filters, setFilters] = useState<AlertFilters>({
     severity: 'ALL',
     category: 'ALL',
@@ -206,7 +220,7 @@ const AdminMonitoringPage: React.FC = () => {
       const alertsPayload = unwrapApiResponse<AdminOperationalAlertListResponse>(
         alertsResponse.data as any,
       );
-      setSummary(summaryPayload ?? defaultSummary);
+      setSummary(summaryPayload ?? null);
       setAlerts(alertsPayload?.items ?? []);
     } catch (err: any) {
       setError({
@@ -246,12 +260,15 @@ const AdminMonitoringPage: React.FC = () => {
   }, [loadAlerts]);
 
   const selectAlert = async (alert: AdminOperationalAlert) => {
-    setSelectedAlert(alert);
+    if(!actorId||!canRead)return;
+    clearLinkedAlert();setSelection({actorId,origin:'manual',record:alert});
     try {
-      const response = await adminAlertsApi.getById(alert.id);
-      setSelectedAlert(unwrapApiResponse<AdminOperationalAlert>(response.data as any));
+      const response=await adminAlertsApi.getById(alert.id);
+      const loaded=unwrapApiResponse<AdminOperationalAlert>(response.data as any);
+      if(!loaded||loaded.id!==alert.id)return;
+      setSelection(previous=>previous?.actorId===actorId&&previous.origin==='manual'&&previous.record.id===alert.id?{...previous,record:loaded}:previous);
     } catch {
-      setSelectedAlert(alert);
+      // Keep only the original same-record list summary if details fail to load.
     }
   };
 
@@ -259,12 +276,13 @@ const AdminMonitoringPage: React.FC = () => {
     action: 'acknowledge' | 'resolve' | 'ignore',
     alert: AdminOperationalAlert,
   ) => {
-    if (!canManage) return;
+    if (!canManage || !actorId || selectedAlert?.id!==alert.id) return;
     setActionLoading(action);
     try {
       const response = await adminAlertsApi[action](alert.id);
       const updated = unwrapApiResponse<AdminOperationalAlert>(response.data as any);
-      setSelectedAlert(updated);
+      if(!updated||updated.id!==alert.id)throw Error('Unconfirmed alert update');
+      setSelection(previous=>previous?.actorId===actorId&&previous.record.id===alert.id?{...previous,record:updated}:previous);
       setAlerts((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
@@ -278,11 +296,11 @@ const AdminMonitoringPage: React.FC = () => {
   };
 
   const summaryCards = [
-    { label: 'Open alerts', value: summary.open },
-    { label: 'Critical alerts', value: summary.critical },
-    { label: 'Payment and webhook', value: summary.paymentWebhook },
-    { label: 'Ranking and aggregation', value: summary.ranking },
-    { label: 'Upload and security', value: summary.uploadSecurity },
+    { label: 'Open alerts', value: summary?.open },
+    { label: 'Critical alerts', value: summary?.critical },
+    { label: 'Payment and webhook', value: summary?.paymentWebhook },
+    { label: 'Ranking and aggregation', value: summary?.ranking },
+    { label: 'Upload and security', value: summary?.uploadSecurity },
   ];
 
   if (!canRead) {
@@ -299,6 +317,7 @@ const AdminMonitoringPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Monitoring' }]} />
+      {linkedError && <p role="alert" className="text-sm text-theme-secondary">{linkedError}</p>}
 
       <header className="rounded-2xl border border-slate-200/70 bg-white/85 p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -346,7 +365,7 @@ const AdminMonitoringPage: React.FC = () => {
               {card.label}
             </p>
             <p className="mt-2 text-2xl font-bold text-slate-950 dark:text-white">
-              {loading ? '...' : card.value.toLocaleString()}
+              {loading ? 'Loading…' : typeof card.value === 'number' && Number.isSafeInteger(card.value) && card.value >= 0 ? card.value.toLocaleString() : 'Unavailable'}
             </p>
           </div>
         ))}
@@ -437,7 +456,7 @@ const AdminMonitoringPage: React.FC = () => {
             </div>
           ) : alerts.length === 0 ? (
             <div className="space-y-3 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-              <p>No alerts match the current filters.</p>
+              <p>{error ? 'Alert list unavailable.' : 'No alerts match the current filters.'}</p>
               {hasActiveFilters ? (
                 <button
                   type="button"

@@ -1,4 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { isAdminRecordId, visibleAdminRecord, type AdminRecordSelection } from './adminExactRecord';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { getPayoutStatusMeta } from '@/components/payouts/payoutStatus';
@@ -28,8 +32,30 @@ function formatOwner(payout: AdminPayout) {
 
 const AdminPayoutsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
-  const [selectedPayout, setSelectedPayout] = useState<AdminPayout | null>(null);
+  const [selection,setSelection]=useState<AdminRecordSelection<AdminPayout>|null>(null);
+  const actorId=useSelector((state:RootState)=>state.user.profile?.id??null);
   const { hasPermission } = useAdminPermissions();
+  const canRead=Boolean(actorId)&&hasPermission('PAYOUTS_READ');
+  const [query,setQuery]=useSearchParams();
+  const linkedPayoutId=query.get('payoutId');
+  const selectedPayout=visibleAdminRecord(selection,actorId,canRead,linkedPayoutId);
+  const [linkFailure,setLinkFailure]=useState<{actorId:string;id:string;message:string}|null>(null);
+  const linkedError=canRead&&linkFailure?.actorId===actorId&&linkFailure?.id===linkedPayoutId?linkFailure.message:null;
+  useEffect(()=>{
+    setLinkFailure(null);
+    if(!canRead||!actorId){setSelection(null);return;}
+    if(linkedPayoutId===null){setSelection(previous=>previous?.origin==='manual'&&previous.actorId===actorId?previous:null);return;}
+    setSelection(null);
+    if(!isAdminRecordId(linkedPayoutId)){setLinkFailure({actorId,id:linkedPayoutId,message:'Invalid payout link. Open the payout queue instead.'});return;}
+    let cancelled=false;
+    void adminPayoutsApi.getById(linkedPayoutId).then(response=>{
+      const payout=unwrapApiResponse<AdminPayout>(response.data);
+      if(!payout||payout.id!==linkedPayoutId)throw Error('Unconfirmed payout');
+      if(!cancelled)setSelection({actorId,origin:'link',record:payout});
+    }).catch(()=>{if(!cancelled)setLinkFailure({actorId,id:linkedPayoutId,message:'Could not load this exact payout. No action was taken.'});});
+    return()=>{cancelled=true;};
+  },[linkedPayoutId,actorId,canRead]);
+  const clearLinkedPayout=()=>{if(linkedPayoutId!==null){const next=new URLSearchParams(query);next.delete('payoutId');setQuery(next,{replace:true});}setLinkFailure(null);};
 
   const fetchPage = useCallback(
     async (cursor?: string, take?: number) => {
@@ -82,6 +108,7 @@ const AdminPayoutsPage: React.FC = () => {
         </div>
       </div>
 
+      {linkedError && <p role="alert" className="text-sm text-theme-secondary">{linkedError}</p>}
       {error && <div className="text-red-500 text-sm">{error}</div>}
 
       {loading ? (
@@ -129,7 +156,7 @@ const AdminPayoutsPage: React.FC = () => {
                   </td>
                   <td className="px-3 py-2.5">
                     <button
-                      onClick={() => setSelectedPayout(payout)}
+                      onClick={() => {if(!actorId||!canRead)return;clearLinkedPayout();setSelection({actorId,origin:'manual',record:payout});}}
                       className="text-primary hover:underline text-xs"
                     >
                       {canProcess ? 'Manage' : 'View'}
@@ -157,11 +184,13 @@ const AdminPayoutsPage: React.FC = () => {
       )}
 
       <PayoutProcessModal
+        key={actorId+':'+(selectedPayout?.id??'closed')}
         payout={selectedPayout}
         open={!!selectedPayout}
-        onClose={() => setSelectedPayout(null)}
+        onClose={() => {setSelection(null);clearLinkedPayout();}}
         onUpdated={(updatedPayout) => {
-          setSelectedPayout(updatedPayout ?? null);
+          setSelection(previous=>previous&&previous.actorId===actorId&&previous.record.id===selectedPayout?.id
+            ? updatedPayout?.id===previous.record.id?{...previous,record:updatedPayout}:null : previous);
           reset();
         }}
       />

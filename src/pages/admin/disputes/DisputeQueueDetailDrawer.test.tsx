@@ -77,7 +77,7 @@ describe('dispute refund and ownership controls', () => {
 
   it('allows an explicitly granted active owner to reach the existing server decision', async () => {
     m.actor = { id: 'owner', role: 'Admin' };
-    m.grants = ['disputes.resolve', 'disputes.refund'];
+    m.grants = ['disputes.read', 'disputes.resolve', 'disputes.refund'];
     show();
     await selectRefund();
     const apply = screen.getByRole('button', { name: 'Apply outcome' });
@@ -87,7 +87,7 @@ describe('dispute refund and ownership controls', () => {
   });
 
   it('sends the authorized decision once and replaces the form with a read-only refund outcome', async () => {
-    m.grants = ['disputes.resolve', 'disputes.refund'];
+    m.grants = ['disputes.read', 'disputes.resolve', 'disputes.refund'];
     const onClose = vi.fn(), onChanged = vi.fn();
     let finish!: (value: unknown) => void;
     m.apply.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
@@ -111,7 +111,7 @@ describe('dispute refund and ownership controls', () => {
   });
 
   it('requires a read-only status check after an ambiguous outcome response', async () => {
-    m.grants = ['disputes.resolve', 'disputes.refund'];
+    m.grants = ['disputes.read', 'disputes.resolve', 'disputes.refund'];
     m.apply.mockRejectedValueOnce({ response: { status: 503, data: { message: 'Connection interrupted.' } } });
     show();
     await selectRefund();
@@ -126,7 +126,7 @@ describe('dispute refund and ownership controls', () => {
   });
 
   it('preserves a definite permission error and the selected outcome', async () => {
-    m.grants = ['disputes.resolve', 'disputes.refund'];
+    m.grants = ['disputes.read', 'disputes.resolve', 'disputes.refund'];
     m.apply.mockRejectedValueOnce({ response: { status: 403, data: { message: 'MISSING_PERMISSION_DISPUTES_REFUND' } } });
     show();
     await selectRefund();
