@@ -1,11 +1,14 @@
+import { AxiosError } from 'axios';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
 import { queryKeys } from '@/query/queryKeys';
 import { useMarketPagedList } from './useMarketPagedList';
 import { MarketListToolbar } from '@/components/market/composed/MarketListToolbar';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { MarketPagedListSection } from '@/components/market/composed/MarketPagedListSection';
+import type { MarketPagedList } from './useMarketPagedList';
 import type { MarketFacets, MarketV2ListPage } from '@/api/MarketV2Api';
 import { EMPTY_MARKET_FILTERS, type MarketFilters } from './marketFilterState';
 import { mergeStableMarketCategories, withStableMarketCategoryFacets } from './stabilizeMarketCategories';
@@ -211,5 +214,38 @@ describe('Market toolbar recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(onClearAll).toHaveBeenCalledOnce();
     expect(onFilters).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Market transport recovery', () => {
+  it('does not repeat a timed-out request automatically and retries the exact selected filter when asked', async () => {
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    const wrapper = ({children}:PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const fetch = vi.fn().mockRejectedValueOnce(new AxiosError('slow','ECONNABORTED')).mockResolvedValueOnce(page('newest',null));
+    const filters = {...EMPTY_MARKET_FILTERS,inStockOnly:true};
+    const {result} = renderHook(()=>useMarketPagedList({queryKey:queryKeys.market.v2Catalog({filters,sort:null,viewer:'fixture'}),enabled:true,fetchPage:fetch,toListPage:data=>data as MarketV2ListPage}),{wrapper});
+    await waitFor(()=>expect(result.current.errorKind).toBe('timeout'));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(result.current.firstPage).toBeUndefined();
+    act(()=>result.current.retry());
+    await waitFor(()=>expect(result.current.errorKind).toBeNull());
+    await waitFor(()=>expect(result.current.firstPage).toBeDefined());
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.map(call=>call[0])).toEqual([null,null]);
+    client.clear();
+  });
+  it('shows truthful failure, offers retry and explicit filter clear without silently changing filters', () => {
+    const retry = vi.fn(); const commit = vi.fn();
+    const list:MarketPagedList<unknown>={firstPage:undefined,items:[],facets:null,availableSorts:[],sortEffective:null,fallbackReason:null,total:null,hasNextPage:false,isLoading:false,isPaused:false,isUpdating:false,isFetchingNextPage:false,dataUpdatedAt:0,error:new Error('slow'),errorKind:'timeout',nextPageErrorKind:null,notice:null,restartCount:0,dismissNotice:vi.fn(),loadMore:vi.fn(),retry,refresh:vi.fn()};
+    render(<MemoryRouter><MarketPagedListSection id="fixture-market" heading="Matching pieces" list={list} filters={{...EMPTY_MARKET_FILTERS,inStockOnly:true}} sort={null} commit={commit} context={{surface:'MARKET_HOME',sectionKey:'catalog'}} onOpen={vi.fn()} onTrackSignal={vi.fn()} topControls /></MemoryRouter>);
+    const alert=screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Market is taking longer than expected');
+    expect(alert).not.toHaveTextContent('offline');
+    fireEvent.click(within(alert).getByRole('button',{name:'Try again'}));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(commit).not.toHaveBeenCalled();
+    fireEvent.click(within(alert).getByRole('button',{name:'Clear filters'}));
+    expect(commit).toHaveBeenCalledWith({filters:EMPTY_MARKET_FILTERS,sort:null});
   });
 });

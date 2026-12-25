@@ -183,15 +183,16 @@ export function MarketPagedListSection({
               <p className="text-base font-bold text-[color:var(--wiez-text-primary)]">{errorCopy.title}</p>
               <p className="text-sm font-semibold text-[color:var(--wiez-text-secondary)]">{errorCopy.body}</p>
               <div className="flex flex-wrap justify-center gap-3">
-                {list.errorKind === 'invalid-filter' ? (
-                  <Button type="button" size="sm" variant="brand" onClick={() => commitFilters(EMPTY_MARKET_FILTERS)}>
-                    Clear filters
-                  </Button>
-                ) : (
+                {list.errorKind !== 'invalid-filter' ? (
                   <Button type="button" size="sm" variant="secondary-fill" onClick={list.retry}>
                     Try again
                   </Button>
-                )}
+                ) : null}
+                {filtered || list.errorKind === 'invalid-filter' ? (
+                  <Button type="button" size="sm" variant={list.errorKind === 'invalid-filter' ? 'brand' : 'secondary-fill'} onClick={clearAll}>
+                    Clear filters
+                  </Button>
+                ) : null}
               </div>
             </div>
           ) : list.isPaused && !list.firstPage ? (
