@@ -11,6 +11,7 @@ export interface AdminRouteAccess {
 }
 
 export const ADMIN_ROUTE_ACCESS: AdminRouteAccess[] = [
+  { prefix: '/admin/needs-attention', permissions: ['DASHBOARD_READ'] },
   { prefix: '/admin/security/mfa-recovery', permissions: ['USERS_MFA_RECOVER'] },
   { prefix: '/admin/custom-orders', permissions: ['MODERATION_READ'] },
   {
@@ -87,6 +88,7 @@ export interface AdminNavItem {
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/admin', emoji: '📊', iconDef: dashboardIconDef },
+  { key: 'needs-attention', label: 'Needs Attention', path: '/admin/needs-attention', emoji: '🚩' },
   { key: 'orders', label: 'Orders', path: '/admin/orders', emoji: '🧾', iconDef: ordersIconDef },
   { key: 'users', label: 'Users', path: '/admin/users', emoji: '👤', iconDef: meIconDef },
   { key: 'mfa-recovery', label: 'Sign-in security recovery', path: '/admin/security/mfa-recovery', emoji: '🔐' },
@@ -143,3 +145,4 @@ export function canAccessAdminPath(to: string, access: AdminAccessCheck): boolea
   if (!rule.permissions || rule.permissions.length === 0) return true;
   return rule.permissions.some((code) => access.hasPermission(code));
 }
+
