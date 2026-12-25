@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BagStatus } from '@/api/StoreApi';
 import ProductBagSelectorModal from './ProductBagSelectorModal';
@@ -27,5 +27,59 @@ describe('Bag Options storefront selections', () => {
     expect(screen.getByRole('button', { name: 'M' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'Black' }).getAttribute('aria-pressed')).toBe('false');
     expect(addStandard).not.toHaveBeenCalled();
+  });
+
+  it('submits only the current size, color and bounded quantity after an explicit add', async () => {
+    const onClose = vi.fn();
+    addStandard.mockResolvedValue(status());
+    render(<ProductBagSelectorModal isOpen product={{ id: 'fixture', selectedSize: 'M', selectedColor: 'Black' }} status={status()} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'L' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase quantity' }));
+    expect(addStandard).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Add to bag/ }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(addStandard).toHaveBeenCalledTimes(1);
+    expect(addStandard).toHaveBeenCalledWith('fixture', { size: 'L', color: 'Blue', quantity: 2 });
+  });
+
+  it.each([[false, 3], [false, 0]] as const)('blocks items the server marks unavailable even with valid options (%s, %s)', (available, stock) => {
+    const onClose = vi.fn();
+    render(<ProductBagSelectorModal isOpen product={{ id: 'fixture', selectedSize: 'M', selectedColor: 'Black' }} status={status(available, stock)} onClose={onClose} />);
+    const submit = screen.getByRole('button', { name: /Add to bag/ }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(submit);
+    expect(addStandard).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('honors server standard availability when aggregate stock is zero', () => {
+    render(<ProductBagSelectorModal isOpen product={{ id: 'fixture', selectedSize: 'M', selectedColor: 'Black' }} status={status(true, 0)} onClose={vi.fn()} />);
+    const submit = screen.getByRole('button', { name: /Add to bag/ }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    expect(addStandard).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selected options and blocks another add after an uncertain response', async () => {
+    let reject: (reason: Error) => void = () => {};
+    addStandard.mockReturnValue(new Promise((_resolve, rejectPromise) => { reject = rejectPromise; }));
+    const onClose = vi.fn();
+    render(<ProductBagSelectorModal isOpen product={{ id: 'fixture', selectedSize: 'M', selectedColor: 'Black' }} status={status()} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'L' }));
+    fireEvent.click(screen.getByRole('button', { name: /Add to bag/ }));
+    const pending = screen.getByRole('button', { name: /Add to bag/ }) as HTMLButtonElement;
+    expect(pending.disabled).toBe(true);
+    fireEvent.click(pending);
+    await act(async () => reject(new Error('response lost')));
+    expect(await screen.findByRole('alert')).toHaveTextContent('check your Bag');
+    expect(screen.getByRole('button', { name: 'L' })).toHaveAttribute('aria-pressed', 'true');
+    const blocked = screen.getByRole('button', { name: /Add to bag/ }) as HTMLButtonElement;
+    expect(blocked.disabled).toBe(true);
+    fireEvent.click(blocked);
+    expect(addStandard).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/ }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
