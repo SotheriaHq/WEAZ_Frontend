@@ -1,5 +1,5 @@
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
-import { CustomQueueCheckoutDisclosure, useCustomQueueDisclosure } from './CustomQueueCheckoutDisclosure';
+import { CustomQueueCheckoutDisclosure, exactQueueMinor, useCustomQueueDisclosure } from './CustomQueueCheckoutDisclosure';
 import { exactStandardDelivery, StandardDeliveryCheckoutPanel, useStandardDeliveryCheckout } from './StandardDeliveryCheckout';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -371,8 +371,14 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [cartLoading, setCartLoading] = useState(!cart.items.length);
-  const [customBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
-  const [customBagLoading, setCustomBagLoading] = useState(true);
+  const actorId = user?.id ?? null;
+  const currentCheckoutActorRef = useRef(actorId);
+  currentCheckoutActorRef.current = actorId;
+  const customBagRequest = useRef(0);
+  const [customBagSnapshot, setCustomBagSnapshot] = useState<{ actorId: string | null; items: CustomOrderCheckoutBagLine[] }>({ actorId: null, items: [] });
+  const customBagItems = useMemo(() => customBagSnapshot.actorId === actorId ? customBagSnapshot.items : [], [customBagSnapshot, actorId]);
+  const [customBagPending, setCustomBagLoading] = useState(true);
+  const customBagLoading = customBagPending || customBagSnapshot.actorId !== actorId;
   const [customBagError, setCustomBagError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -453,20 +459,24 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, [user?.id]);
 
   const refreshCustomBag = useCallback(async () => {
+    const request = ++customBagRequest.current;
+    const current = () => request === customBagRequest.current && currentCheckoutActorRef.current === actorId;
     setCustomBagLoading(true);
     setCustomBagError(null);
+    if (!actorId) { setCustomBagSnapshot({ actorId, items: [] }); setCustomBagLoading(false); return; }
     try {
       const response = await customOrdersBuyerApi.listCheckoutBag();
-      setCustomBagItems(response.items || []);
+      if (current()) setCustomBagSnapshot({ actorId, items: response.items || [] });
     } catch (error: any) {
-      setCustomBagItems([]);
+      if (!current()) return;
+      setCustomBagSnapshot({ actorId, items: [] });
       setCustomBagError(
         error?.response?.data?.message || 'Unable to load custom requests from your bag.',
       );
     } finally {
-      setCustomBagLoading(false);
+      if (current()) setCustomBagLoading(false);
     }
-  }, []);
+  }, [actorId]);
 
   useEffect(() => {
     if (!cart.items.length) {
@@ -477,6 +487,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   useEffect(() => {
     void refreshCustomBag();
+    return () => { customBagRequest.current += 1; };
   }, [refreshCustomBag]);
 
   useEffect(() => {
@@ -671,7 +682,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       [
         ...cart.items.map((item) => `${item.id}:${item.quantity}:${item.itemTotal}`),
         ...payableCustomBagItems.map(
-          (item) => `${item.sessionId}:${item.buyerPriceSummary?.grandTotal ?? ''}`,
+          (item) => `${item.sessionId}:${item.buyerPriceSummary?.grandTotal ?? ''}:${item.buyerPriceSummary?.queueJumpFee ?? 0}:${item.buyerPriceSummary?.currency ?? ''}`,
         ),
       ].join(','),
     [cart.items, payableCustomBagItems],
@@ -695,13 +706,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     status: quoteStatus,
     refresh: refreshQuote,
   } = useUnifiedCheckoutQuote({
+    actorId,
     shippingState: address.state,
     bagSignature,
-    enabled: hasPayableLines,
+    enabled: hasPayableLines && !customBagLoading && !customBagError,
     standardDeliverySelection: standardDelivery.selection,
   });
-  const queueDisclosure = useCustomQueueDisclosure(serverQuote, payableCustomBagItems.map(line => line.sessionId),
-    JSON.stringify([user?.id, bagSignature, address.state]));
+  const queueDisclosure = useCustomQueueDisclosure(serverQuote, payableCustomBagItems.map(line => ({
+    lineId: line.sessionId, currency: line.buyerPriceSummary?.currency ?? '',
+    lineTotalMinor: exactQueueMinor(line.buyerPriceSummary?.grandTotal, line.buyerPriceSummary?.currency ?? ''),
+    jumpFeeMinor: exactQueueMinor(line.buyerPriceSummary?.queueJumpFee ?? 0, line.buyerPriceSummary?.currency ?? ''),
+  })), JSON.stringify([actorId, bagSignature, address.state, paymentMethod]), customBagLoading || Boolean(customBagError));
+  const refreshQueueTerms = useCallback(() => { void refreshCustomBag(); refreshQuote(); }, [refreshCustomBag, refreshQuote]);
   const [queueDisclosureChanged, setQueueDisclosureChanged] = useState(false);
   const queueAcceptanceRef = useRef(queueDisclosure);
   queueAcceptanceRef.current = queueDisclosure;
@@ -1262,7 +1278,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, [launchInitializedPayment, pendingInlineSession]);
 
   const handlePlaceOrder = useCallback(async () => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || !actorId || currentCheckoutActorRef.current !== actorId) return;
     submittingRef.current = true;
     setSubmitting(true);
     setPendingInlineSession(null);
@@ -1393,7 +1409,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
       const currentQueue = queueAcceptanceRef.current;
       const queueAcceptance = queueDisclosure.acceptance;
-      if (currentQueue.blocked || JSON.stringify(currentQueue.acceptance) !== JSON.stringify(queueAcceptance) ||
+      if (currentCheckoutActorRef.current !== actorId || currentQueue.blocked || JSON.stringify(currentQueue.acceptance) !== JSON.stringify(queueAcceptance) ||
           (currentQueue.view.kind === 'available' && Date.parse(currentQueue.view.quote.expiresAt) <= Date.now())) {
         queueDisclosure.accept(false);
         setQueueDisclosureChanged(true);
@@ -1453,7 +1469,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         setAcceptedFeeQuoteKey(null);
         setCheckoutProgressStage('FAILED');
         setCheckoutProgressMessage('Queue conditions changed before we started payment.');
-        refreshQuote();
+        refreshQueueTerms();
         return;
       }
       if (checkoutError?.code === STANDARD_DELIVERY_REQUOTE_REQUIRED) {
@@ -1489,6 +1505,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, [
     acceptedProviderFee,
     acceptedDelivery,
+    actorId,
     queueDisclosure,
     standardDelivery,
     activePaymentData,
@@ -1501,6 +1518,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     getFirstPaymentErrorMessage,
     paymentMethod,
     payableCustomBagItems,
+    refreshQueueTerms,
     refreshQuote,
     serverQuote,
     user?.id,
@@ -1876,7 +1894,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               description={STEP_DESCRIPTIONS.payment}
             >
 
-              <CustomQueueCheckoutDisclosure controls={queueDisclosure} refresh={refreshQuote} submitting={submitting}
+              <CustomQueueCheckoutDisclosure controls={queueDisclosure} refresh={refreshQueueTerms} submitting={submitting}
                 paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} changed={queueDisclosureChanged} />
               <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery}
                 names={deliverySellerNames} addressId={deliveryAddressId} submitting={submitting}
@@ -2121,7 +2139,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         </article>
                       );
                     })}
-                    <CustomQueueCheckoutDisclosure controls={queueDisclosure} refresh={refreshQuote} submitting={submitting}
+                    <CustomQueueCheckoutDisclosure controls={queueDisclosure} refresh={refreshQueueTerms} submitting={submitting}
                       paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} changed={queueDisclosureChanged} />
                   </div>
                 )}
