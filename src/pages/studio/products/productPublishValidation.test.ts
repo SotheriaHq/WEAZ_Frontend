@@ -46,6 +46,15 @@ describe('validateProductForPublish', () => {
     expect(resolveProductInventoryStock(4, 0, 0)).toBe(4);
   });
 
+  it('does not allow completed minimum variants to hide an unfinished row', () => {
+    expect(validateProductForPublish(publishable({variantCount:5,hasInvalidVariants:true})).variants)
+      .toMatch(/Complete or remove unfinished/);
+    expect(validateProductForPublish(publishable({variantCount:4,hasInvalidVariants:true})).variants)
+      .toMatch(/Add 1 more size variant/);
+    expect(validateProductForPublish(publishable({variantCount:5,hasDuplicateVariants:true})).variants)
+      .toMatch(/Two variants share/);
+  });
+
   it('passes a complete product', () => {
     expect(validateProductForPublish(publishable())).toEqual({});
     expect(firstIncompleteStep(validateProductForPublish(publishable()))).toBeNull();

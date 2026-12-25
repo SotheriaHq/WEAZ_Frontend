@@ -135,7 +135,7 @@ import {
   validateProductForPublish,
   type ProductPublishField,
 } from "./productPublishValidation";
-import { hasDuplicateProductVariants, normalizeProductVariantSize, PRODUCT_VARIANT_SIZE_LABELS } from "./productVariantSize";
+import { appendProductVariantSizes, getProductVariantReadiness, normalizeProductVariantSize, PRODUCT_VARIANT_SIZE_LABELS } from "./productVariantSize";
 
 const RENDERABLE_MEDIA_SLOTS: MediaViewSlot[] = MEDIA_VIEW_SLOT_OPTIONS.slice(
   0,
@@ -808,10 +808,13 @@ const EditProduct: React.FC = () => {
     return prices.length ? Math.min(...prices) : 0;
   }, [form.variants]);
 
-  const hasDuplicateVariants = useMemo(
-    () => hasDuplicateProductVariants(form.variants),
+  const variantReadiness = useMemo(
+    () => getProductVariantReadiness(form.variants),
     [form.variants],
   );
+  const { completedCount: completedVariantCount, hasDuplicateVariants, hasInvalidVariants } = variantReadiness;
+  const variantCountReady = completedVariantCount >= MIN_PUBLISH_VARIANT_COUNT &&
+    !hasDuplicateVariants && !hasInvalidVariants;
 
   const selectedFilterValueIds = useMemo(
     () =>
@@ -843,8 +846,9 @@ const EditProduct: React.FC = () => {
         tags: normalizeProductHashtags(form.tags, MAX_PRODUCT_TAGS),
         price: form.price,
         minVariantPrice,
-        variantCount: form.variants.length,
+        variantCount: completedVariantCount,
         hasDuplicateVariants,
+        hasInvalidVariants,
         mediaCount: mediaUrls.length,
         hasCover: hasPrimaryMedia,
         missingMediaSlots:
@@ -862,7 +866,8 @@ const EditProduct: React.FC = () => {
       form.gender,
       form.tags,
       form.price,
-      form.variants.length,
+      completedVariantCount,
+      hasInvalidVariants,
       form.trackInventory,
       effectiveInventoryStock,
       form.customOrderEnabled,
@@ -1398,31 +1403,18 @@ const EditProduct: React.FC = () => {
         toast.error(`Use supported sizes only: ${PRODUCT_VARIANT_SIZE_LABELS}`);
         return;
       }
-      const sizes = rawSizes
-        .map((size) => normalizeProductVariantSize(size))
-        .filter((size): size is string => Boolean(size));
-      const existing = form.variants.filter((v) =>
-        variantMatchesGroup(v, group),
+      const next = appendProductVariantSizes(
+        form.variants,
+        (variant) => variantMatchesGroup(variant, group),
+        rawSizes,
+        group.color,
+        group.colorGroupId ?? nextColorGroupId(),
       );
-      const existingSizes = new Set(
-        existing.map((v) => (v.size ?? "").trim().toLowerCase()),
-      );
-      const groupId = group.colorGroupId ?? nextColorGroupId();
-      const newVariants = sizes
-        .filter((s) => !existingSizes.has(s.toLowerCase()))
-        .map((size) => ({
-          size,
-          color: group.color,
-          sku: "",
-          price: undefined as number | undefined,
-          stock: 0,
-          colorGroupId: groupId,
-        }));
-      if (newVariants.length === 0) {
+      if (next === form.variants) {
         toast.warning("All sizes already exist for this color");
         return;
       }
-      updateForm("variants", [...form.variants, ...newVariants]);
+      updateForm("variants", next);
     },
     [form.variants, updateForm],
   );
@@ -1722,7 +1714,7 @@ const EditProduct: React.FC = () => {
           !form.variants.length
             ? 'Add at least one size variant before this product goes live.'
             : null,
-          form.variants.length < MIN_PUBLISH_VARIANT_COUNT
+          completedVariantCount < MIN_PUBLISH_VARIANT_COUNT
             ? `Add at least ${MIN_PUBLISH_VARIANT_COUNT} size variants before this product goes live.`
             : null,
           hasMissingVariantSize
@@ -1750,9 +1742,9 @@ const EditProduct: React.FC = () => {
             ? 'Please remove duplicate variant options (same size/color)'
             : null,
           form.variants.some(
-            (variant) => Number.isNaN(Number(variant.stock)) || variant.stock < 0,
+            (variant) => !Number.isInteger(variant.stock) || variant.stock < 0,
           )
-            ? 'Variant stock must be 0 or greater'
+            ? 'Variant stock must be a whole number of 0 or greater'
             : null,
         ];
 
@@ -2188,6 +2180,7 @@ const EditProduct: React.FC = () => {
       revealCustomOrderProblems,
       selectedFilterValueIds,
       hasDuplicateVariants,
+      completedVariantCount,
       isEditMode,
       isCollectionFlow,
       isCollectionContext,
@@ -4037,19 +4030,21 @@ const EditProduct: React.FC = () => {
                           ? 'mt-2 px-2 py-0.5 text-[10px]'
                           : 'mt-3 px-3 py-1 text-[11px]'
                       } ${
-                        form.variants.length >= MIN_PUBLISH_VARIANT_COUNT
+                        variantCountReady
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100'
                           : 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-100'
                       }`}
                     >
                       <span aria-hidden="true">
-                        {form.variants.length >= MIN_PUBLISH_VARIANT_COUNT ? '✅' : 'ℹ️'}
+                        {variantCountReady ? '✅' : 'ℹ️'}
                       </span>
                       {collapsedSections.variants
-                        ? `${form.variants.length}/${MIN_PUBLISH_VARIANT_COUNT} sizes`
-                        : form.variants.length >= MIN_PUBLISH_VARIANT_COUNT
-                          ? `Go-live ready: ${form.variants.length}/${MIN_PUBLISH_VARIANT_COUNT} size variants.`
-                          : `Progress: ${form.variants.length}/${MIN_PUBLISH_VARIANT_COUNT} size variants added. Add ${MIN_PUBLISH_VARIANT_COUNT - form.variants.length} more to go live.`}
+                        ? `${completedVariantCount}/${MIN_PUBLISH_VARIANT_COUNT} sizes`
+                        : variantCountReady
+                          ? `Go-live ready: ${completedVariantCount}/${MIN_PUBLISH_VARIANT_COUNT} size variants.`
+                          : completedVariantCount < MIN_PUBLISH_VARIANT_COUNT
+                            ? `Progress: ${completedVariantCount}/${MIN_PUBLISH_VARIANT_COUNT} completed size variants. Add ${MIN_PUBLISH_VARIANT_COUNT - completedVariantCount} more to go live.`
+                            : `Progress: ${completedVariantCount}/${MIN_PUBLISH_VARIANT_COUNT} completed size variants. Fix unfinished or duplicate rows to go live.`}
                     </p>
                   </div>
 

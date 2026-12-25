@@ -170,3 +170,39 @@ for(const {width,theme,embedded} of [{width:390,theme:'light' as const,embedded:
     await page.screenshot({path:info.outputPath(`blended-footer-${theme}-${width}.png`),animations:'disabled'});
   });
 }
+
+test('bulk sizes replace the untouched Add Color seed and readiness counts only completed unique options', async ({page}) => {
+  await page.setViewportSize({width:390,height:820});
+  await installOwnerMocks(page);
+  await page.goto(path);
+  await dismissConsent(page);
+  await page.getByRole('dialog',{name:/^Guide:/}).getByRole('button',{name:'Skip tour'}).click();
+  await page.getByRole('button',{name:/Operations/}).click();
+  const variants = page.locator('#product-variants-section');
+  await expect(variants).toBeVisible();
+  const addColor = variants.getByRole('button',{name:'+ Add Color'});
+  if (!(await addColor.isVisible())) await variants.getByRole('button',{name:/Variants/}).click();
+  await addColor.click();
+  await variants.getByPlaceholder('e.g. Green').fill('Ink');
+  const sizeInputs = variants.getByPlaceholder('Size',{exact:true});
+  await expect(sizeInputs).toHaveCount(1);
+  await expect(variants).toContainText('0/5 completed size variants');
+  await variants.getByPlaceholder('e.g. S, M, L, XL').fill('XS,S,M,L,XL,XS');
+  await variants.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(sizeInputs).toHaveCount(5);
+  await expect(variants).toContainText('Go-live ready: 5/5 size variants.');
+  await expect(variants).not.toContainText('6/5');
+  for (const [i,size] of ['XS','S','M','L','XL'].entries()) await expect(sizeInputs.nth(i)).toHaveValue(size);
+  const stocks = variants.getByPlaceholder('Stock',{exact:true});
+  await expect(stocks).toHaveCount(5);
+  for (const input of await stocks.all()) await input.fill('1');
+  await expect(variants).toContainText('Total variant stock: 5');
+  await sizeInputs.nth(4).fill('');
+  await expect(variants).toContainText('4/5 completed size variants');
+  await expect(variants).not.toContainText('Go-live ready');
+  await sizeInputs.nth(4).fill('XS');
+  await expect(variants).toContainText('Duplicate variants detected');
+  await expect(variants).toContainText('4/5 completed size variants');
+  await sizeInputs.nth(4).fill('XL');
+  await expect(variants).toContainText('Go-live ready: 5/5 size variants.');
+});
