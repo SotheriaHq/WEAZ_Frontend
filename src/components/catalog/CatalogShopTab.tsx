@@ -86,6 +86,7 @@ interface CollectionCardMiniProps {
   isSaved: boolean;
   saveBusy: boolean;
   compact?: boolean;
+  isOwner: boolean;
   onOpen: (collectionId: string) => void;
   onToggleSave: (event: React.MouseEvent, collectionId: string, isSaved: boolean) => void;
 }
@@ -95,6 +96,7 @@ const CollectionCardMini = memo(function CollectionCardMini({
   isSaved,
   saveBusy,
   compact = false,
+  isOwner,
   onOpen,
   onToggleSave,
 }: CollectionCardMiniProps) {
@@ -109,7 +111,7 @@ const CollectionCardMini = memo(function CollectionCardMini({
       <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="contain" rounded="lg" containerClassName="size-14 shrink-0" className="size-14 object-contain" fallbackName={title}/>
       <div className="min-w-0 flex-1">
         <div className="[overflow-wrap:anywhere] text-sm font-semibold text-theme">{title}</div>
-        <div className="text-xs text-theme-secondary">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>
+        {isOwner && <div className="text-xs text-theme-secondary">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>}
       </div>
       <button type="button" onClick={(event) => onToggleSave(event, collection.id, isSaved)} disabled={saveBusy} aria-label={isSaved ? 'Unsave collection' : 'Save collection'} className="shrink-0 rounded-lg p-2 text-theme">
         <AruIcon name="clip" size={18} active={isSaved}/>
@@ -153,7 +155,7 @@ const CollectionCardMini = memo(function CollectionCardMini({
         </button>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent p-4">
           <div className="[overflow-wrap:anywhere] text-sm font-semibold text-white">{title}</div>
-          <div className="text-xs text-white/80">{itemCount} items</div>
+          {isOwner && <div className="text-xs text-white/80">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>}
         </div>
       </div>
     </div>
@@ -715,6 +717,7 @@ export default function CatalogShopTab({
                 <CollectionCardMini
                   key={collection.id}
                   collection={collection}
+                  isOwner={isOwner}
                   isSaved={Boolean(savedMap[collection.id])}
                   saveBusy={savingIds.has(collection.id)}
                   onOpen={handleOpenCollection}
@@ -765,6 +768,7 @@ export default function CatalogShopTab({
               <CollectionCardMini
                 key={collection.id}
                 collection={collection}
+                isOwner={isOwner}
                 compact={compactMobile && isOwner}
                 isSaved={Boolean(savedMap[collection.id])}
                 saveBusy={savingIds.has(collection.id)}
@@ -934,11 +938,13 @@ export default function CatalogShopTab({
             </div>
           </div>
 
-          {/* Sort + count */}
+          {/* Sort + owner-only inventory count */}
           <div className="flex-shrink-0 flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-white/10">
-            <span className="text-xs text-gray-400 font-medium hidden sm:inline-block">
-               {loading ? '...' : total} items
-            </span>
+            {isOwner && (
+              <span className="text-xs text-gray-400 font-medium hidden sm:inline-block">
+                {loading ? '...' : total} {total === 1 && !loading ? 'item' : 'items'}
+              </span>
+            )}
             <FilterDropdown
               value={sortBy}
               onChange={setSortBy}
@@ -1158,6 +1164,7 @@ export default function CatalogShopTab({
                 }}
                 brandName={undefined}
                 brandId={brandId}
+                isOwner={isOwner}
               />
             </div>
           ) : (
