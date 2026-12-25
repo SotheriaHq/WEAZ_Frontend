@@ -45,6 +45,9 @@ export interface UnifiedCheckoutQuoteLine {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  lineTotalMinor?: number;
+  queueJumpFeeMinor?: number;
+  prioritySelected?: boolean;
 }
 
 export type StandardDeliverySelection = { addressId: string; destinationId: string; sellers: { sellerId: string; methodId: string }[] };
@@ -70,6 +73,7 @@ export type CustomQueueDisclosureTerms = {
   cancellationVatWithheld: boolean; garmentDeductionPercent: number; jumpDeductionPercent: number;
   deliveryRefundedInFull: boolean; paidPriorityPercent: number; maxConsecutivePriorityPromotions: number;
   capturedBeforeActive: boolean; laneAndDatesNotGuaranteed: boolean;
+  paidJumpOptional: boolean; shopperCancellationProcessingFeeRefunded: boolean; companyCausedPaymentRecoverySeparatePolicy: boolean;
 };
 export type CustomQueueDisclosureLine = {
   lineId: string; brandId: string; brandName: string | null;
