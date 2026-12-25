@@ -1,10 +1,11 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import type { MarketSignalEvent } from '@/api/MarketApi';
 import type { MarketV2Item } from '@/api/MarketV2Api';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 import { selectIsMobile } from '@/features/uiSlice';
+import { closeCartDrawer, selectCartIsDrawerOpen } from '@/features/cartSlice';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import type { MarketplaceProduct } from '@/utils/marketProductMapper';
@@ -24,17 +25,48 @@ export function useMarketItemOpener({
 }) {
   const navigate = useNavigate();
   const isMobile = useSelector(selectIsMobile);
+  const dispatch = useDispatch();
+  const bagOpen = useSelector(selectCartIsDrawerOpen);
   const [selected, setSelected] = useState<MarketplaceProduct | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const [bagHandoff, setBagHandoff] = useState(false);
 
-  const close = useCallback(() => {
-    setSelected(null);
+  const restoreFocus = useCallback(() => {
     const target = returnFocusRef.current;
     returnFocusRef.current = null;
-    requestAnimationFrame(() => target?.focus());
+    requestAnimationFrame(() => {
+      if (target?.isConnected) target.focus({ preventScroll: true });
+    });
   }, []);
-  useScrollLock(Boolean(selected));
-  useOverlayBackClose(Boolean(selected), close, isMobile);
+  const close = useCallback(() => {
+    setSelected(null);
+    restoreFocus();
+  }, [restoreFocus]);
+
+  // A completed bag flow opens the global drawer, which is below the Market
+  // modal's layer. Transfer the existing overlay to the bag without another
+  // add/checkout action or a route change. Keep focus and the scroll/history
+  // lock until the bag is closed rather than focusing a hidden Market card.
+  useEffect(() => {
+    if (selected && bagOpen) {
+      setBagHandoff(true);
+      setSelected(null);
+    } else if (bagHandoff && !bagOpen) {
+      setBagHandoff(false);
+      restoreFocus();
+    }
+  }, [selected, bagOpen, bagHandoff, restoreFocus]);
+
+  const closeTopOverlay = useCallback(() => {
+    if (bagOpen && (selected || bagHandoff)) {
+      dispatch(closeCartDrawer());
+      return;
+    }
+    close();
+  }, [bagOpen, selected, bagHandoff, dispatch, close]);
+  const overlayActive = Boolean(selected || (bagHandoff && bagOpen));
+  useScrollLock(overlayActive);
+  useOverlayBackClose(overlayActive, closeTopOverlay, isMobile);
 
   const openFor = useCallback(
     (context: MarketSignalContext) =>
@@ -54,11 +86,11 @@ export function useMarketItemOpener({
     [beforeNavigate, flush, navigate, track],
   );
 
-  const overlay = (
+  const overlay = !bagOpen ? (
     <DeferredOverlay open={Boolean(selected)}>
       <MarketProductOverlay product={selected} onClose={close} />
     </DeferredOverlay>
-  );
+  ) : null;
 
   return { openFor, overlay };
 }
