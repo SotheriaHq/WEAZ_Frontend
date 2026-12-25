@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 
 export type GuideBodyView = 'front' | 'side' | 'back';
 type Coordinates = [number, number, number, number];
@@ -520,7 +520,10 @@ function EndPoint({ point }: { point: Landmark }) {
   return <circle cx={point[0]} cy={point[1]} r={4.4} className="aru-guide-endpoint" />;
 }
 
-export function MeasurementGuideFigure({ label, pointKey, view }: { label: string; pointKey: string; view: GuideBodyView }) {
+export function MeasurementGuideFigure({ label, pointKey, view, dimensional=false }: { label: string; pointKey: string; view: GuideBodyView; dimensional?: boolean }) {
+  const paintId=useId();
+  const paint=(part:string)=>`${paintId}-${part}`;
+  const figureStyle=dimensional ? {'--guide-skin':`url(#${paint('skin')})`,'--guide-wear':`url(#${paint('wear')})`,'--guide-legwear':`url(#${paint('legwear')})`} as CSSProperties : undefined;
   const mark = GUIDE_MEASUREMENT_MARKS[pointKey];
   const shown = mark && mark.v === view;
   let path: ReactNode = null;
@@ -551,7 +554,10 @@ export function MeasurementGuideFigure({ label, pointKey, view }: { label: strin
     }
   }
   return (
-    <svg viewBox="65 16 270 590" role="img" aria-label={`${label}, ${view} view${!shown && mark ? `, tape guide shown in ${mark.v} view` : ''}`} className="aru-guide-svg">
+    <svg viewBox="65 16 270 590" role="img" aria-label={`${label}, ${view} view${!shown && mark ? `, tape path not depicted; follow ${mark.v} measurement instructions` : ''}`} className="aru-guide-svg" style={figureStyle}>
+      {dimensional && <defs>{['skin','wear','legwear'].map(part=><linearGradient key={part} id={paint(part)} x1="0%" y1="25%" x2="100%" y2="65%">
+        <stop offset="0%" stopColor={`var(--guide-${part}-shade)`}/><stop offset="40%" stopColor={`var(--guide-${part}-light)`}/><stop offset="72%" stopColor={`var(--guide-${part}-mid)`}/><stop offset="100%" stopColor={`var(--guide-${part}-shade)`}/>
+      </linearGradient>)}</defs>}
       <GuideFigure view={view} bent={Boolean(shown && mark.pose === 'bent')} />
       {shown && mark.guide?.map(([x1,y1,x2,y2]) => <line key={`${x1},${y1},${x2},${y2}`} x1={x1} y1={y1} x2={x2} y2={y2} className="aru-guide-projection" />)}
       {path}

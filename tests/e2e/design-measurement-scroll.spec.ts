@@ -177,3 +177,41 @@ for(const width of [390,557,986,1440]){
     expect(await region.getByRole('button').first().evaluate((node, previous)=>node===previous,first)).toBe(true);
   });
 }
+
+for(const width of [320,360,390,430,1440]){
+  test('public chart fixed front and independent point scroll at '+width+'px',async({page})=>{
+    await page.setViewportSize({width,height:820});
+    await page.route('**/*',async route=>{
+      const req=route.request(), url=new URL(req.url());
+      if(url.protocol==='data:' || (url.origin===origin&&['document','script','stylesheet','font','image','media'].includes(req.resourceType())))return route.continue();
+      const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
+      if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+      return route.fulfill({status:url.pathname.includes('/auth/')?401:200,headers,contentType:'application/json',body:JSON.stringify({data:{displayChartFamily:'UK'}})});
+    });
+    await page.goto('/size-charts');
+    await dismissConsent(page);
+    const guide=page.getByRole('region',{name:'Interactive measurement guide'});
+    const list=guide.getByRole('listbox',{name:'Measurement points'});
+    await expect(list.getByRole('option')).toHaveCount(38);
+    await expect(guide.getByRole('img',{name:/front view/})).toBeVisible();
+    const geometry=await guide.evaluate(node=>{
+      const diagram=node.querySelector('.aru-guide-diagram')!.getBoundingClientRect(),details=node.querySelector('.aru-guide-details')!.getBoundingClientRect();
+      const points=node.querySelector('.aru-guide-point-list')! as HTMLElement, instructions=node.querySelector('.aru-guide-instructions-body')! as HTMLElement;
+      return {diagram:diagram.left,diagramRight:diagram.right,details:details.left,pointsHeight:points.clientHeight,pointsScroll:points.scrollHeight,instructionsHeight:instructions.clientHeight}
+    });
+    expect(geometry.diagramRight).toBeLessThanOrEqual(geometry.details+1);
+    expect(geometry.pointsHeight).toBeGreaterThan(65);expect(geometry.pointsScroll).toBeGreaterThan(geometry.pointsHeight);
+    expect(geometry.instructionsHeight).toBeGreaterThan(70);
+    await list.focus();await settleDocumentScroll(page);
+    const before=await page.evaluate(()=>window.scrollY);
+    await page.keyboard.press('End');
+    await expect(list.getByRole('option').last()).toBeFocused();
+    expect(await list.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+    await settleDocumentScroll(page);expect(Math.abs(await page.evaluate(()=>window.scrollY)-before)).toBeLessThanOrEqual(2);
+    await guide.getByRole('searchbox').fill('crotch');
+    await expect(guide.getByRole('img',{name:/front view.*side measurement instructions/})).toBeVisible();
+    await expect(guide.getByText(/Measured from the side/)).toBeVisible();
+    await expect(guide.getByRole('button',{name:'Side',exact:true})).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
+  });
+}
