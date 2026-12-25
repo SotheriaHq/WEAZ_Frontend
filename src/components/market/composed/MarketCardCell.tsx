@@ -50,11 +50,11 @@ function MarketCardCellImpl({
   if (format === 'collection-rail') card = <MarketCollectionCard item={item} onOpen={open} />;
   else if (format === 'brand-rail') card = <MarketBrandTile item={item} onOpen={open} className="w-full" />;
   else if (format === 'category-grid') card = <MarketCategoryTile item={item} onOpen={open} />;
-  else if (product) card = <StoreProductCard product={product} priority={priority} onViewProduct={open} />;
+  else if (product) card = <StoreProductCard product={product} priority={priority} onViewProduct={open} alignMarketCard />;
   else card = <MarketItemTile item={item} onOpen={open} />;
 
   return (
-    <div ref={ref} data-market-cell="" className={`relative ${className}`}>
+    <div ref={ref} data-market-cell="" className={`relative ${product ? 'flex h-full min-w-0 flex-col' : ''} ${className}`}>
       {href ? (
         <a
           href={href}
