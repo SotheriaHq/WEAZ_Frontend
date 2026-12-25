@@ -185,16 +185,20 @@ export const adminDashboardApi = {
 
   getStats: () =>
     apiClient.get<{
+      attentionCountVersion?: number;
+      verificationQueueCount?: number | null;
+      activeUsersMetric?: 'USER_RECORD_UPDATED_30D';
+      signupDayTimezone?: string;
       totalUsers: number;
       activeUsers30d: number;
       dailySignupCount: number;
       showDailySignupCount: boolean;
       totalBrands: number;
       pendingVerifications: number;
-      pendingPayouts: number;
+      pendingPayouts: number | null;
       openDisputes: number;
       ordersNeedingAttention?: number;
-      customOrdersNeedingAttention?: number;
+      customOrdersNeedingAttention?: number | null;
       totalDesigns?: number;
       totalProducts?: number;
       totalCollections?: number;
@@ -216,9 +220,11 @@ export const adminDashboardApi = {
 
   getLiveBadges: () =>
     apiClient.get<{
-      customOrdersNeedingAttention: number;
+      attentionCountVersion?: number;
+      verificationQueueCount?: number | null;
+      customOrdersNeedingAttention: number | null;
       openDisputes: number;
-      pendingPayouts: number;
+      pendingPayouts: number | null;
       pendingVerifications: number;
       ordersNeedingAttention: number;
     }>('/admin/dashboard/badges'),
