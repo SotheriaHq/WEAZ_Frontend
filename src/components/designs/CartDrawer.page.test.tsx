@@ -75,6 +75,39 @@ describe('routed shopper bag',()=>{
     expect(second).not.toHaveAttribute('open');
     expect(screen.getByRole('button',{name:'Remove '+lines[0].sourceTitle})).toBeEnabled();
   });
+  it.each([true, false])('renders regular labels and bold theme monetary and quantity figures on the real Bag panel (pageMode=%s)', async (pageMode) => {
+    const line={id:'synthetic-sale',productId:'product',quantity:2,itemTotal:20000,
+      product:{id:'product',name:'Synthetic sale coat',price:12000,salePrice:10000,effectivePrice:10000,isOnSale:true,sizes:[],colors:[],totalStock:5},
+      brand:{id:'brand',name:'Synthetic Atelier',currency:'NGN'}};
+    Object.assign(mocks.state.cart,{items:[line],subtotal:20000,totalQuantity:2,isDrawerOpen:!pageMode});
+    mocks.list.mockResolvedValue({items:[{
+      sessionId:'synthetic-custom',sourceTitle:'Synthetic custom garment',sourceBrandName:'Synthetic Atelier',
+      measurementCount:4,buyerPriceSummary:{grandTotal:105000,subtotal:105000,queueJumpFee:0,vatAmount:0,shippingFee:0,currency:'NGN'},
+      priceLockExpiresAt:'2099-01-01T00:00:00Z',canProceedToPayment:true,isPriceLockExpired:false,
+    }]});
+    render(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode={pageMode}/><Path/></MemoryRouter>);
+    await screen.findByRole('button',{name:'Open Synthetic custom garment'});
+    const summary=within(screen.getByText('Total',{exact:true}).parentElement!.parentElement!);
+    for (const [label,amount] of [['Store items','₦20,000'],['Custom requests','₦105,000'],['Total','₦125,000']]) {
+      const caption=summary.getByText(label,{exact:true});
+      expect(caption).not.toHaveClass('font-bold','aru-price-current');
+      expect(caption).not.toHaveClass('font-semibold');
+      expect(caption.nextElementSibling).toHaveTextContent(amount);
+      expect(caption.nextElementSibling).toHaveClass('font-bold','aru-price-current','tabular-nums');
+    }
+    const quantity=screen.getByRole('button',{name:'Decrease quantity for Synthetic sale coat'}).nextElementSibling!;
+    expect(quantity).toHaveTextContent('2');
+    expect(quantity).toHaveClass('font-bold','aru-price-current','tabular-nums');
+    const oldPrice=screen.getByText('₦24,000',{exact:true});
+    expect(oldPrice).toHaveClass('aru-price-former');
+    expect(oldPrice).not.toHaveClass('aru-price-current');
+    const custom=screen.getByRole('button',{name:'Open Synthetic custom garment'});
+    expect(within(custom).getByText('1',{exact:true})).toHaveClass('font-bold','aru-price-current');
+    expect(within(custom).getByText('₦105,000',{exact:true})).toHaveClass('font-bold','aru-price-current');
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
   it('keeps the bag route until the shopper explicitly presses Checkout',async()=>{
     mocks.state.cart.items=[{id:'line',productId:'product',quantity:1,itemTotal:1000,product:{id:'product',name:'Coat',price:1000,effectivePrice:1000,isOnSale:false,sizes:[],colors:[],totalStock:5},brand:{id:'brand',name:'Atelier',currency:'NGN'}}];
     mocks.state.cart.subtotal=1000;

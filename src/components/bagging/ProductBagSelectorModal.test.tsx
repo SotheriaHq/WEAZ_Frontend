@@ -22,6 +22,29 @@ describe('Bag Options storefront selections', () => {
     expect(addStandard).not.toHaveBeenCalled();
   });
 
+  it('uses the identical system selection treatment for sizes and descriptive or named colors, and bold system quantity', () => {
+    const fixture = status();
+    fixture.standard.colors = ['Petroleum Teal', 'Black'];
+    render(<ProductBagSelectorModal isOpen product={{ id: 'fixture', selectedSize: 'M', selectedColor: 'Petroleum Teal' }} status={fixture} onClose={vi.fn()} />);
+    const size = screen.getByRole('button', { name: 'M' });
+    const teal = screen.getByRole('button', { name: 'Petroleum Teal' });
+    const black = screen.getByRole('button', { name: 'Black' });
+    expect(teal).toHaveAttribute('aria-pressed', 'true');
+    expect(teal.className).toBe(size.className);
+    expect(teal.className).toContain('bg-[var(--wiez-action-brand,#9333ea)]');
+    expect(teal).not.toHaveClass('bg-rose-500');
+    expect(black.className).not.toBe(size.className);
+    fireEvent.click(black);
+    expect(black.className).toBe(size.className);
+    expect(teal).toHaveAttribute('aria-pressed', 'false');
+    const quantity = screen.getByRole('button', { name: 'Decrease quantity' }).nextElementSibling!;
+    expect(quantity).toHaveClass('font-bold', 'aru-price-current', 'tabular-nums');
+    expect(quantity).toHaveTextContent('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Increase quantity' }));
+    expect(quantity).toHaveTextContent('2');
+    expect(addStandard).not.toHaveBeenCalled();
+  });
+
   it('discards stale choices not present in available options', () => {
     render(<ProductBagSelectorModal isOpen product={{ id: 'fixture', selectedSize: 'XL', selectedColor: 'Green' }} status={status()} onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'M' }).getAttribute('aria-pressed')).toBe('false');
