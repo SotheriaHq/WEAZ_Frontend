@@ -92,7 +92,7 @@ const DashboardHome: React.FC = () => {
   }, [actionRequired]);
 
   return (
-    <div className={`${isEmbeddedMobile ? 'space-y-4' : 'space-y-5 sm:space-y-8'} animate-in fade-in duration-500`}>
+    <div className={`${isEmbeddedMobile ? 'space-y-4' : 'space-y-5 sm:space-y-8'}`}>
 
       <section>
         <div className="mb-2 flex items-center justify-end gap-2 sm:mb-3">
