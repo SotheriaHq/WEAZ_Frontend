@@ -1,4 +1,5 @@
 import React from 'react';
+import RouteRecoveryScreen from './RouteRecoveryScreen';
 import { captureClientException } from '../observability/sentry';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 import {
@@ -75,12 +76,9 @@ export class RootErrorBoundary extends React.Component<
   state: RootErrorBoundaryState = { error: null, recovering: false };
 
   static getDerivedStateFromError(error: Error): RootErrorBoundaryState {
-    if (shouldRecoverFromStaleBundle(error)) {
-      if (recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root)) {
-        return { error, recovering: true };
-      }
-    }
-    return { error, recovering: false };
+    // React may replay render/error derivation. Keep navigation side effects
+    // out of render and attempt recovery only after the boundary commits.
+    return { error, recovering: shouldRecoverFromStaleBundle(error) };
   }
 
   private isOfflineChunkFailure() {
@@ -100,13 +98,15 @@ export class RootErrorBoundary extends React.Component<
       window.addEventListener('online', this.reloadWhenOnline, { once: true });
       return;
     }
+    const recovering = this.state.recovering && recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root);
+    if (this.state.recovering && !recovering) this.setState({ recovering: false });
     captureClientException(error, {
       componentStack: errorInfo.componentStack ?? 'unknown',
-      boundary: this.state.recovering
+      boundary: recovering
         ? 'root-boundary-auto-recovery'
         : 'root-boundary',
     });
-    if (!this.state.recovering) {
+    if (!recovering) {
       postStudioNativeEvent({ type: 'BOOT_FAILED' });
       showBootFailure(error.message || 'Unexpected startup error');
     }
@@ -114,7 +114,7 @@ export class RootErrorBoundary extends React.Component<
 
   render() {
     if (this.state.recovering) {
-      return <div className="min-h-[100dvh] bg-white dark:bg-[#0a0a0a]" aria-busy="true" />;
+      return <RouteRecoveryScreen />;
     }
 
     if (this.state.error) {

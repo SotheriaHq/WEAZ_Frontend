@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import type React from 'react';
@@ -13,6 +13,8 @@ const brandApiMock = vi.hoisted(() => ({
 }));
 
 const dispatchMock = vi.hoisted(() => vi.fn());
+const authState = vi.hoisted(() => ({ loading: false, restoring: false }));
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => authState }));
 const userState = vi.hoisted(() => ({
   profile: null as AuthUserDto | null,
 }));
@@ -175,6 +177,50 @@ describe('EditProfileModal brand setup blocker flow', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Brand setup' })).not.toBeInTheDocument(),
     );
+  });
+
+  it('clears a carried prompt only once and allows explicit setup after recovery without another reload', async () => {
+    userState.profile = makeBrandUser();
+    brandApiMock.getBrandProfile.mockResolvedValue(null);
+    const RouteBody = () => {
+      const location = useLocation();
+      return <><span data-testid="setup-path">{location.search}</span><Link to="/profile?modal=brand-setup">Set up</Link><GlobalModalRouter /></>;
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/profile?modal=brand-setup&modalOrigin=prompt&_r=1']}>
+          <Routes><Route path="/profile" element={<RouteBody />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('setup-path')).not.toHaveTextContent('modal='));
+    expect(screen.queryByRole('dialog', { name: 'Brand setup' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link',{name:'Set up'}));
+    expect(await screen.findByRole('dialog',{name:'Brand setup'})).toBeInTheDocument();
+  });
+
+  it('preserves explicit setup route until authentication restoration settles', async () => {
+    userState.profile = null;
+    authState.restoring = true;
+    brandApiMock.getBrandProfile.mockResolvedValue(null);
+    const RouteBody = () => {
+      const location = useLocation();
+      return <><span data-testid="setup-path">{location.search}</span><GlobalModalRouter /></>;
+    };
+    const tree = () => <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/profile?modal=brand-setup']}>
+        <Routes><Route path="/profile" element={<RouteBody />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>;
+    const view=render(tree());
+    try {
+      expect(screen.getByTestId('setup-path')).toHaveTextContent('modal=brand-setup');
+      expect(screen.queryByRole('dialog',{name:'Brand setup'})).not.toBeInTheDocument();
+      userState.profile = makeBrandUser();
+      authState.restoring = false;
+      view.rerender(tree());
+      expect(await screen.findByRole('dialog',{name:'Brand setup'})).toBeInTheDocument();
+    } finally { authState.restoring=false; }
   });
 
   it('allows seven selected tags and blocks the eighth tag', async () => {

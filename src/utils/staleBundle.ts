@@ -39,30 +39,36 @@ export const shouldRecoverFromStaleBundle = (value: unknown): boolean => {
   return isStaleBundleError(value) || isNewBuildAvailable();
 };
 
-export const installChunkFailureRecovery = (reload: () => unknown): void => {
+export const installChunkFailureRecovery = (reload: () => boolean): void => {
   window.addEventListener('vite:preloadError', (event) => {
     if (isOffline()) return;
-    event.preventDefault();
-    reload();
+    if (reload()) event.preventDefault();
   });
 
   window.addEventListener('unhandledrejection', (event) => {
     if (isStaleBundleError(event.reason) && !isOffline()) {
-      event.preventDefault();
-      reload();
+      if (reload()) event.preventDefault();
     }
   });
 };
 
-export const recoverFromStaleBundle = (sessionKey: string): boolean => {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return false;
-  }
+// Global preload/rejection recovery and both boundaries share one short
+// navigation budget. The boundary-specific marker still limits repeated
+// attempts by a boundary, but a preload failure cannot cause simultaneous
+// back-to-back reloads from several handlers.
+const STALE_CHUNK_RELOAD_KEY = 'vite:preloadError:reloadedAt';
+const STALE_CHUNK_RELOAD_WINDOW = 10_000;
 
+export const requestStaleChunkReload = (sessionKey?: string): boolean => {
+  if (isOffline()) return false;
   try {
-    if (sessionStorage.getItem(sessionKey) === '1') return false;
-    sessionStorage.setItem(sessionKey, '1');
+    if (sessionKey && sessionStorage.getItem(sessionKey) === '1') return false;
+    const last = Number(sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY) || 0);
+    if (last && Date.now() - last <= STALE_CHUNK_RELOAD_WINDOW) return false;
+    sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, String(Date.now()));
+    if (sessionKey) sessionStorage.setItem(sessionKey, '1');
   } catch {
+    // No reliable budget: let the normal visible error state handle recovery.
     return false;
   }
 
@@ -70,11 +76,19 @@ export const recoverFromStaleBundle = (sessionKey: string): boolean => {
     const url = new URL(window.location.href);
     url.searchParams.set('_r', String(Date.now()));
     window.location.replace(url.toString());
+    return true;
   } catch {
-    window.location.reload();
+    try {
+      window.location.reload();
+      return true;
+    } catch {
+      return false;
+    }
   }
-  return true;
 };
+
+export const recoverFromStaleBundle = (sessionKey: string): boolean =>
+  requestStaleChunkReload(sessionKey);
 
 export const STALE_BUNDLE_SESSION_KEYS = {
   router: 'wiez:error-page-auto-recovered',

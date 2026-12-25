@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/context/AuthContext';
 
 import type { RootState } from '@/store';
 import { setUser } from '@/features/userSlice';
@@ -46,6 +47,8 @@ export const GlobalModalRouter: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useSelector((state: RootState) => state.user.profile);
+  const { loading, restoring } = useAuth();
+  const authPending = loading || restoring;
   const [searchParams, setSearchParams] = useSearchParams();
   const modal = searchParams.get('modal');
   const modalOrigin = searchParams.get('modalOrigin');
@@ -54,34 +57,42 @@ export const GlobalModalRouter: React.FC = () => {
     [searchParams],
   );
 
-  const [suppressCarriedInPromptModal] = useState(
+  const [suppressCarriedInPromptModal, setSuppressCarriedInPromptModal] = useState(
     () =>
       searchParams.get('modal') === 'brand-setup' &&
       searchParams.get('modalOrigin') === 'prompt',
   );
 
-  const isBrandSetupOpen = modal === 'brand-setup' && !suppressCarriedInPromptModal;
+  const isBrandSetupOpen = modal === 'brand-setup' && !suppressCarriedInPromptModal && !authPending;
   const showSkip = modalOrigin === 'prompt';
 
   const activeBrandId = user && hasActiveBrandMembership(user) ? (getActiveBrandId(user) ?? user.id) : null;
-  const [brandProfile, setBrandProfile] = useState<BrandProfileDto | null>(() => {
-    if (!activeBrandId) return null;
-    return queryClient.getQueryData<BrandProfileDto>(queryKeys.brand.profile(activeBrandId)) ?? null;
+  const scope = user?.id && activeBrandId ? JSON.stringify([user.id, activeBrandId]) : null;
+  const [profileState, setProfileState] = useState<{ scope: string; data: BrandProfileDto } | null>(() => {
+    if (!scope || !activeBrandId) return null;
+    const cached = queryClient.getQueryData<BrandProfileDto>(queryKeys.brand.profile(activeBrandId));
+    return cached ? { scope, data: cached } : null;
   });
+  const brandProfile = scope && profileState?.scope === scope ? profileState.data : null;
 
   const clearCurrentModalParams = useCallback(() => {
     setSearchParams((prev) => clearModalSearchParams(prev), { replace: true });
   }, [setSearchParams]);
 
   useEffect(() => {
-    if (suppressCarriedInPromptModal) {
-      setSearchParams((prev) => clearModalSearchParams(prev), { replace: true });
+    if (!suppressCarriedInPromptModal) return;
+    if (modal === 'brand-setup' && modalOrigin === 'prompt') {
+      setSearchParams(prev => clearModalSearchParams(prev), { replace: true });
+    } else {
+      // Initial carried prompt cleanup is one-shot. A subsequent explicit
+      // setup click must stay open in the same recovered document.
+      setSuppressCarriedInPromptModal(false);
     }
-  }, [suppressCarriedInPromptModal, setSearchParams]);
+  }, [modal, modalOrigin, suppressCarriedInPromptModal, setSearchParams]);
 
   useEffect(() => {
     if (!isBrandSetupOpen) return;
-    if (!user || !hasActiveBrandMembership(user)) return;
+    if (!scope || !user || !hasActiveBrandMembership(user)) return;
 
     const brandId = getActiveBrandId(user) ?? user.id;
     let cancelled = false;
@@ -90,36 +101,34 @@ export const GlobalModalRouter: React.FC = () => {
       .then((profile) => {
         if (!cancelled && profile) {
           queryClient.setQueryData(queryKeys.brand.profile(brandId), profile);
-          setBrandProfile((current) => {
-            if (current && JSON.stringify(current) === JSON.stringify(profile)) {
-              return current;
-            }
-            return profile;
+          setProfileState(current => {
+            if (current?.scope === scope && JSON.stringify(current.data) === JSON.stringify(profile)) return current;
+            return { scope, data: profile };
           });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setBrandProfile((current) => current);
+          setProfileState(current => current?.scope === scope ? current : null);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [isBrandSetupOpen, user, queryClient]);
+  }, [isBrandSetupOpen, user, queryClient, scope]);
 
   useEffect(() => {
     if (!isBrandSetupOpen) {
-      setBrandProfile(null);
+      setProfileState(null);
     }
   }, [isBrandSetupOpen]);
 
   useEffect(() => {
-    if (!modal) return;
+    if (!modal || authPending) return;
     if (modal === 'brand-setup' && hasActiveBrandMembership(user)) return;
     clearCurrentModalParams();
-  }, [clearCurrentModalParams, modal, user]);
+  }, [authPending, clearCurrentModalParams, modal, user]);
 
   const closeModal = useCallback((opts?: { dismissPrompt?: boolean }) => {
     if (opts?.dismissPrompt && showSkip) {
@@ -129,7 +138,7 @@ export const GlobalModalRouter: React.FC = () => {
     clearCurrentModalParams();
   }, [clearCurrentModalParams, showSkip]);
 
-  if (!modal || suppressCarriedInPromptModal) return null;
+  if (!modal || suppressCarriedInPromptModal || authPending) return null;
 
   if (modal === 'brand-setup') {
     if (!user || !hasActiveBrandMembership(user)) {
