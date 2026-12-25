@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
+import { apiClient } from '@/api/httpClient';
+import AdminNeedsAttentionPage from './AdminNeedsAttentionPage';
+import { canAccessAdminPath } from '@/components/admin/adminNavigation';
+
+const actor='11111111-1111-4111-8111-111111111111';
+const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const permission=vi.hoisted(()=>({values:new Set<string>()}));
+vi.mock('@/hooks/useAdminPermissions',()=>({useAdminPermissions:()=>({isSuperAdmin:false,hasPermission:(p:string)=>permission.values.has(p)})}));
+vi.mock('@/api/httpClient',()=>({apiClient:{get:vi.fn()},getApiSecurityIdentity:()=>null}));
+const get=vi.mocked(apiClient.get);
+const now='2026-12-23T10:00:00.000Z';
+function mockReads(){
+ get.mockImplementation(async (path,options)=>{
+  if(path==='/admin/dispute-queue')return {data:{items:[
+    {id:id(1),status:'OPEN',reasonType:'WRONG_ITEM',openedAt:now,claimDueAt:now,claimOverdue:true,claimedByAdminId:null,order:{brandName:'Synthetic dispute brand',buyerEmail:'private-fixture@example.com'}},
+    {id:id(2),status:'ADMIN_REVIEW',reasonType:'QUALITY',openedAt:now,claimDueAt:null,claimOverdue:false,claimedByAdminId:actor,order:{brandName:'My synthetic dispute'}},
+    {id:id(9),status:'ADMIN_REVIEW',reasonType:'QUALITY',openedAt:new Date(Date.now()-2*60*60*1000).toISOString(),claimDueAt:null,claimOverdue:false,claimedByAdminId:id(90),order:{brandName:'Other owned dispute'}},
+    {id:id(3),status:'CLOSED',reasonType:'OTHER'}],total:25}};
+  if(path==='/admin/brands/verification-queue')return {data:{items:[{id:id(4),name:'Synthetic verification brand',verificationStatus:'IN_REVIEW',verificationSubmittedAt:now,verificationReviewedById:actor,owner:{email:'private-owner@example.com'}}]}};
+  if(path==='/admin/payouts')return {data:{items:[{id:id(5),status:(options?.params as {status?:string}|undefined)?.status,brand:{name:'Synthetic payout brand'},assignedAdminId:null,createdAt:now}]}};
+  if(path==='/admin/alerts')return {data:{items:[{id:id(6),category:'SECURITY',severity:'CRITICAL',status:'OPEN',firstSeenAt:now,message:'private alert metadata'}]}};
+  throw Error('Unexpected endpoint');
+ });
+}
+function mount(){
+ const client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});
+ const store=configureStore({reducer:{user:()=>({profile:{id:actor}})}});
+ return render(<Provider store={store}><QueryClientProvider client={client}><MemoryRouter initialEntries={['/admin/needs-attention']}><AdminNeedsAttentionPage/></MemoryRouter></QueryClientProvider></Provider>);
+}
+describe('Needs Attention permission and worklist contract',()=>{
+ beforeEach(()=>{vi.clearAllMocks();permission.values=new Set(['DASHBOARD_READ']);mockReads()});
+ it('does not call or expose unauthorized operational queues, and only accepts Dashboard Read route permission',()=>{
+  mount();expect(get).not.toHaveBeenCalled();expect(screen.queryByRole('region',{name:'Custom-order disputes'})).not.toBeInTheDocument();
+  expect(canAccessAdminPath('/admin/needs-attention',{isSuperAdmin:false,hasPermission:()=>false})).toBe(false);
+ });
+ it('loads only the exact permitted verification read and links to the existing record review',async()=>{
+  permission.values.add('BRANDS_VERIFY');mount();
+  const region=screen.getByRole('region',{name:'Store document verification'});
+  expect(await within(region).findByText('Synthetic verification brand')).toBeInTheDocument();
+  expect(within(region).getByRole('link',{name:'Open verification'})).toHaveAttribute('href','/admin/brands/'+id(4)+'/verification-review');
+  expect(get).toHaveBeenCalledTimes(1);expect(get).toHaveBeenCalledWith('/admin/brands/verification-queue',expect.objectContaining({params:{limit:20}}));
+  expect(screen.queryByText('private-owner@example.com')).not.toBeInTheDocument();
+  expect(within(region).getByText('Assigned to me')).toBeVisible();
+ });
+ it('uses active verification assignment only during authoritative review states',async()=>{
+  permission.values.add('BRANDS_VERIFY');
+  get.mockResolvedValueOnce({data:{items:[
+   {id:id(4),name:'Assigned synthetic brand',verificationStatus:'IN_REVIEW',verificationReviewedById:actor},
+   {id:id(7),name:'Awaiting applicant',verificationStatus:'ADDITIONAL_INFO_REQUESTED',verificationReviewedById:actor},
+   {id:id(8),name:'Pending unclaimed',verificationStatus:'PENDING',verificationReviewedById:null},
+   {id:id(9),name:'Pending ambiguous',verificationStatus:'PENDING',verificationReviewedById:actor},
+   {id:id(10),name:'Review missing ID',verificationStatus:'IN_REVIEW',verificationReviewedById:null},
+   {id:id(11),name:'Terminal historical',verificationStatus:'APPROVED',verificationReviewedById:actor}
+  ]}});
+  mount();const region=screen.getByRole('region',{name:'Store document verification'});
+  expect(await within(region).findByText('Assigned synthetic brand')).toBeVisible();
+  expect(within(region).getAllByText('Assigned to me')).toHaveLength(2);
+  expect(within(region).getAllByText('Ownership not reported')).toHaveLength(2);
+  expect(within(region).getByText('Unclaimed')).toBeVisible();
+  expect(within(region).queryByText('Terminal historical')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Assigned to me'}));
+  expect(within(region).getByText('Assigned synthetic brand')).toBeVisible();
+  expect(within(region).getByText('Awaiting applicant')).toBeVisible();
+  expect(within(region).queryByText('Pending ambiguous')).not.toBeInTheDocument();
+ });
+ it('uses exact returned urgency and ownership, bounds partial pages, suppresses terminal and private fields, and opens existing deep links',async()=>{
+  permission.values=new Set(['DASHBOARD_READ','DISPUTES_READ','BRANDS_VERIFY','PAYOUTS_READ','ALERTS_READ','USERS_MFA_RECOVER']);mount();
+  const region=screen.getByRole('region',{name:'Custom-order disputes'});
+  expect(await within(region).findByText('Synthetic dispute brand')).toBeVisible();
+  expect(within(region).getByText(/3 matching loaded records · more may be available/)).toBeVisible();
+  expect(within(region).getAllByRole('link',{name:'Open dispute'})[0]).toHaveAttribute('href','/admin/disputes?orderCase='+id(1));
+  expect(within(region).getByText('Open · Urgent/overdue')).toBeVisible();
+  expect(await screen.findByRole('link',{name:'Open alert'})).toHaveAttribute('href','/admin/monitoring?alertId='+id(6));
+  const payout=screen.getByRole('region',{name:'Payout approval'});
+  expect(within(payout).getByRole('link',{name:'Open payout'})).toHaveAttribute('href','/admin/payouts?payoutId='+id(5));
+  expect(screen.getByRole('link',{name:'Independent sign-in security recovery reviews'})).toHaveAttribute('href','/admin/security/mfa-recovery');
+  expect(screen.queryByText(/private-fixture|private-owner|private alert metadata|Closed/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Assigned to me'}));
+  expect(within(region).getByText('My synthetic dispute')).toBeVisible();
+  expect(within(region).queryByText('Synthetic dispute brand')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Assigned (all)'}));
+  expect(within(region).getByText('Other owned dispute')).toBeVisible();
+  expect(within(region).getByText(/Age: 2h/)).toBeVisible();
+  expect(within(region).getByText('My synthetic dispute')).toBeVisible();
+  expect(within(region).queryByText('Synthetic dispute brand')).not.toBeInTheDocument();
+  expect(get).toHaveBeenCalledWith('/admin/dispute-queue',expect.objectContaining({params:{limit:20,activeOnly:'true'}}));
+ });
+ it('does not present malformed or duplicate active rows as a confirmed empty count',async()=>{
+  permission.values.add('DISPUTES_READ');
+  get.mockResolvedValueOnce({data:{items:[{id:id(1),status:null}]}});
+  mount();const region=screen.getByRole('region',{name:'Custom-order disputes'});
+  expect(await within(region).findByRole('alert')).toHaveTextContent('No current count can be confirmed');
+  expect(within(region).queryByText(/No matching records/)).not.toBeInTheDocument();
+ });
+ it('reports failure as unavailable, not a zero or false empty, while other independent queues still load',async()=>{
+  permission.values=new Set(['DASHBOARD_READ','DISPUTES_READ','BRANDS_VERIFY']);
+  const implementation=get.getMockImplementation()!;
+  get.mockImplementation((path,opts)=>path==='/admin/dispute-queue'?Promise.reject(new Error('Unavailable')):implementation(path,opts));
+  mount();
+  const disputes=screen.getByRole('region',{name:'Custom-order disputes'});
+  expect(await within(disputes).findByRole('alert')).toHaveTextContent('No current count can be confirmed');
+  expect(within(disputes).queryByText(/No matching records/)).not.toBeInTheDocument();
+  expect(await screen.findByText('Synthetic verification brand')).toBeVisible();
+  expect(within(disputes).getByRole('button',{name:'Retry Custom-order disputes'})).toBeEnabled();
+  await waitFor(()=>expect(get).toHaveBeenCalledTimes(2));
+ });
+});
+
