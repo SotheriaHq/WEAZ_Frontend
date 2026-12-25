@@ -9,7 +9,7 @@ const user={id:brandId,type:'BRAND',role:'USER',email:'private-fixture@example.c
 const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Atelier',username:'fixtureatelier',description:story,tags:user.brandTags,country:'Nigeria',state:'Lagos',city:'Lagos',storeStatus:'OPEN',isStoreOpen:true,verified:true,verificationBadgeVisible:true,bannerImage:`${origin}/fixture-owner-banner.svg`,logoImage:`${origin}/fixture-owner-logo.svg`,socialLinks:{website:'https://example.com'},contactInfo:{phone:'+2348000000000',businessType:'Designer'}};
 const targetName='An intentionally long garment target name testing natural line wraps';
 const dashboard={items:[{id:'synthetic-review',reviewerId:'fixture-buyer',reviewer:{displayName:'Synthetic buyer with a long display name'},targetType:'PRODUCT',target:{name:targetName},rating:5,satisfaction:'HAPPY',verifiedPurchase:true,reviewText:'Synthetic review testing long review copy without truncation. '.repeat(4),createdAt:'2026-01-01T12:00:00Z',status:'APPROVED'}],summary:{averageRating:4.8,reviewCount:123,flaggedCount:4,hiddenCount:2,pendingModerationCount:8},breakdown:{targets:[{targetType:'PRODUCT',targetId:'synthetic-target',name:targetName,reviewCount:123,averageRating:4.8}]},nextCursor:null};
-async function installOwnerMocks(page:Page){
+async function installOwnerMocks(page:Page, resolveReviews?: (url:URL)=>Promise<unknown>){
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
@@ -30,7 +30,7 @@ async function installOwnerMocks(page:Page){
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
-    if(path.endsWith('/brands/reviews/lifecycle'))return ok(dashboard);
+    if(path.endsWith('/brands/reviews/lifecycle'))return ok(resolveReviews ? await resolveReviews(url) : dashboard);
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
     if(path.includes('/saved'))return ok({});
@@ -75,5 +75,55 @@ for(const width of [320,360,390]){
     await noHorizontalOverflow(page);
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     await expect(page.getByRole('dialog',{name:'Report review'})).toHaveCount(0);
+  });
+}
+
+for(const width of [390,1440]){
+  test('Studio Reviews exact filter transition at '+width,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    const product=dashboard.items[0];
+    const design={...product,id:'synthetic-design',targetType:'DESIGN',target:{name:'Synthetic fixture design'},reviewText:'Synthetic design review'};
+    let finishDesign: (()=>void)|undefined;
+    let finishPending: (()=>void)|undefined;
+    const base={...dashboard,summary:{...dashboard.summary,reviewCount:2}};
+    await installOwnerMocks(page,async(url)=>{
+      const type=url.searchParams.get('targetType'),status=url.searchParams.get('status');
+      if(status==='PENDING_MODERATION'){await new Promise<void>(resolve=>{finishPending=resolve;});return {...base,items:[]};}
+      if(status==='FLAGGED')return {...base,items:[{...design,status:'FLAGGED',hiddenReason:'Brand report: OFF_TOPIC'}]};
+      if(type==='DESIGN'){await new Promise<void>(resolve=>{finishDesign=resolve;});return {...base,items:[design]};}
+      if(type==='PRODUCT')return {...base,items:[product]};
+      return {...base,items:[product,design]};
+    });
+    await page.goto('/studio?tab=reviews');
+    await dismissConsent(page);
+    await expect(page.getByRole('button',{name:'Report',exact:true})).toHaveCount(2);
+    await page.getByText('Filters',{exact:true}).click();
+    const target=page.getByRole('button',{name:'Target type',exact:true});
+    await target.click();
+    await page.getByRole('option',{name:'Products',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Report',exact:true})).toHaveCount(1);
+    await target.click();
+    await page.getByRole('option',{name:'Designs',exact:true}).click();
+    await expect.poll(()=>Boolean(finishDesign)).toBeTruthy();
+    await expect(page.getByText('Loading reviews for these filters…')).toBeVisible();
+    await expect(page.getByRole('button',{name:'Report',exact:true})).toHaveCount(0);
+    await expect(page.getByText(/Synthetic review testing long review copy/)).toHaveCount(0);
+    finishDesign!();
+    await expect(page.getByText('Synthetic design review',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Report',exact:true})).toHaveCount(1);
+    await page.getByRole('button',{name:'Status',exact:true}).click();
+    await page.getByRole('option',{name:'Pending moderation',exact:true}).click();
+    await expect.poll(()=>Boolean(finishPending)).toBeTruthy();
+    await expect(page.getByText('Loading reviews for these filters…')).toBeVisible();
+    await expect(page.getByText('Synthetic design review',{exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Report',exact:true})).toHaveCount(0);
+    finishPending!();
+    await expect(page.getByText('No lifecycle reviews match these filters.')).toBeVisible();
+    await page.getByRole('button',{name:'Clear filters'}).click();
+    await expect(page.getByRole('button',{name:'Report',exact:true})).toHaveCount(2);
+    await page.getByRole('button',{name:'Status',exact:true}).click();
+    await page.getByRole('option',{name:'Flagged',exact:true}).click();
+    await expect(page.getByText('Reported',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Report',exact:true})).toHaveCount(0);
   });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useCachedResource } from '@/hooks/useCachedResource';
@@ -73,6 +73,11 @@ const targetName = (review: ReviewDto) =>
   review.brandId ||
   '-';
 
+const reportStatusLabel = (review: ReviewDto) =>
+  review.status === 'FLAGGED'
+    ? (review.hiddenReason?.startsWith('Brand report:') ? 'Reported' : 'Flagged for moderation')
+    : review.status === 'DELETED' ? 'Deleted' : null;
+
 const emptyDashboard: BrandLifecycleDashboardDto = {
   items: [],
   summary: {
@@ -119,14 +124,13 @@ function buildTargetParams(target: BrandLifecycleBreakdownTargetDto | null) {
 }
 
 export default function BrandReviewsDashboardPage() {
-  const [dashboard, setDashboard] = useState<BrandLifecycleDashboardDto>(emptyDashboard);
   const [filters, setFilters] = useState<DashboardFilters>({
     status: 'ALL',
     targetType: 'ALL',
     rating: 'ALL',
   });
   const [selectedTarget, setSelectedTarget] = useState<BrandLifecycleBreakdownTargetDto | null>(null);
-  const [reportingReview, setReportingReview] = useState<ReviewDto | null>(null);
+  const [reportTarget, setReportTarget] = useState<{ review: ReviewDto; query: object } | null>(null);
   const [reportReason, setReportReason] = useState<ReviewReportReason>('OFF_TOPIC');
   const [reportDetails, setReportDetails] = useState('');
   const [reporting, setReporting] = useState(false);
@@ -142,22 +146,20 @@ export default function BrandReviewsDashboardPage() {
   const dashboardResource = useCachedResource<BrandLifecycleDashboardDto>({
     queryKey: queryKeys.brand.reviewsDashboard(query),
     queryFn: () => reviewApi.getBrandLifecycleDashboard(query),
+    retainPreviousData: false,
   });
-  const loading = dashboardResource.loading;
   const error = dashboardResource.error
     ? dashboardResource.error.message || 'Unable to load review dashboard'
     : null;
   const loadDashboard = dashboardResource.refetch;
-  const dashboardData = dashboardResource.data;
-  const dashboardErrored = Boolean(dashboardResource.error);
-
-  useEffect(() => {
-    if (dashboardData) setDashboard(dashboardData);
-  }, [dashboardData]);
-
-  useEffect(() => {
-    if (dashboardErrored) setDashboard(emptyDashboard);
-  }, [dashboardErrored]);
+  // Only the exact current query may render actionable rows. Never mirror another
+  // query's previous data into component state as the filters change.
+  const dashboardData = !dashboardResource.stale && !error ? dashboardResource.data : undefined;
+  const dashboard = dashboardData ?? emptyDashboard;
+  const loading = !dashboardData && !error;
+  const reportingReview = reportTarget?.query === query &&
+    dashboardData?.items.some(item => item.id === reportTarget.review.id && !reportStatusLabel(item))
+    ? reportTarget.review : null;
 
   const activeFilterCount =
     Number(filters.status !== 'ALL') +
@@ -169,16 +171,12 @@ export default function BrandReviewsDashboardPage() {
     if (!reportingReview || reporting) return;
     setReporting(true);
     try {
-      const updated = await reviewApi.reportBrandLifecycleReview(reportingReview.id, {
+      await reviewApi.reportBrandLifecycleReview(reportingReview.id, {
         reason: reportReason,
         details: reportDetails.trim() || undefined,
       });
-      setDashboard((current) => ({
-        ...current,
-        items: current.items.map((item) => (item.id === updated.id ? updated : item)),
-      }));
       toast.success('Review reported for admin moderation');
-      setReportingReview(null);
+      setReportTarget(null);
       setReportDetails('');
       setReportReason('OFF_TOPIC');
       await loadDashboard();
@@ -336,9 +334,10 @@ export default function BrandReviewsDashboardPage() {
         </div>
       ) : null}
 
-      <section aria-label="Buyer reviews" className="min-w-0 rounded-xl bg-white/60 dark:bg-white/[0.03]">
+      <section aria-label="Buyer reviews" aria-busy={loading} className="min-w-0 rounded-xl bg-white/60 dark:bg-white/[0.03]">
         {loading ? (
           <div className="space-y-3 p-4">
+            <p role="status" className="text-sm text-theme-secondary">Loading reviews for these filters…</p>
             {Array.from({ length: 5 }).map((_, index) => (
               <div key={index} className="h-16 animate-pulse rounded-lg bg-gray-100 dark:bg-white/[0.08]" />
             ))}
@@ -395,14 +394,18 @@ export default function BrandReviewsDashboardPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-theme-secondary">
                   <span>{formatDate(review.createdAt)}</span>
-                  <button
-                    type="button"
-                    onClick={() => setReportingReview(review)}
-                    disabled={review.status === 'DELETED'}
-                    className="rounded-xl px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition active:scale-95 disabled:opacity-40"
-                  >
-                    Report
-                  </button>
+                  {reportStatusLabel(review) ? (
+                    <span className="rounded-xl px-3 py-1 text-xs font-semibold text-theme-secondary">{reportStatusLabel(review)}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setReportTarget({ review, query })}
+                      disabled={reporting}
+                      className="rounded-xl px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition active:scale-95 disabled:opacity-40"
+                    >
+                      Report
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -437,7 +440,7 @@ export default function BrandReviewsDashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setReportingReview(null);
+                  setReportTarget(null);
                   setReportDetails('');
                   setReportReason('OFF_TOPIC');
                 }}
