@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminMonitoringPage from './AdminMonitoringPage';
+import { MemoryRouter } from 'react-router-dom';
+vi.mock('react-redux',()=>({useSelector:(select:(s:unknown)=>unknown)=>select({user:{profile:{id:'fixture-admin'}}})}));
 
 const {
   list,
@@ -153,7 +155,7 @@ describe('AdminMonitoringPage', () => {
   });
 
   it('renders summary, list, and redacted alert detail', async () => {
-    render(<AdminMonitoringPage />);
+    render(<MemoryRouter><AdminMonitoringPage /></MemoryRouter>);
 
     expect(await screen.findByText('Operational Alerts')).toBeTruthy();
     expect(screen.getAllByText('Redacted metadata').length).toBeGreaterThan(0);
@@ -170,7 +172,7 @@ describe('AdminMonitoringPage', () => {
   });
 
   it('allows permitted admins to acknowledge alerts', async () => {
-    render(<AdminMonitoringPage />);
+    render(<MemoryRouter><AdminMonitoringPage /></MemoryRouter>);
 
     fireEvent.click(await screen.findByText('Payment mismatch'));
     fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }));
@@ -181,7 +183,7 @@ describe('AdminMonitoringPage', () => {
   it('hides lifecycle actions without manage permission', async () => {
     permissionState.canManage = false;
 
-    render(<AdminMonitoringPage />);
+    render(<MemoryRouter><AdminMonitoringPage /></MemoryRouter>);
 
     fireEvent.click(await screen.findByText('Payment mismatch'));
 
@@ -194,7 +196,7 @@ describe('AdminMonitoringPage', () => {
   it('shows a safe 403 state without read permission', () => {
     permissionState.canRead = false;
 
-    render(<AdminMonitoringPage />);
+    render(<MemoryRouter><AdminMonitoringPage /></MemoryRouter>);
 
     expect(
       screen.getByText('You do not have permission to view operational alerts.'),
@@ -203,7 +205,7 @@ describe('AdminMonitoringPage', () => {
   });
 
   it('passes filter changes to the alert list API', async () => {
-    render(<AdminMonitoringPage />);
+    render(<MemoryRouter><AdminMonitoringPage /></MemoryRouter>);
 
     await screen.findByText('Payment mismatch');
     fireEvent.change(screen.getByLabelText('Category'), {
@@ -225,7 +227,7 @@ describe('AdminMonitoringPage', () => {
       response: { status: 403, data: { message: 'Forbidden' } },
     });
 
-    render(<AdminMonitoringPage />);
+    render(<MemoryRouter><AdminMonitoringPage /></MemoryRouter>);
 
     expect(await screen.findByText('Operational alerts did not load.')).toBeTruthy();
     expect(screen.getByText('Forbidden')).toBeTruthy();
@@ -249,3 +251,4 @@ describe('AdminMonitoringPage', () => {
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   });
 });
+
