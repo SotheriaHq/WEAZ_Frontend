@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import Modal from '@/components/ui/Modal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import PayoutSourceBreakdown from '@/components/payouts/PayoutSourceBreakdown';
@@ -64,12 +66,20 @@ const PayoutProcessModal: React.FC<Props> = ({
 }) => {
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detail, setDetail] = useState<AdminPayoutDetail | null>(null);
+  const [detailError,setDetailError]=useState(false);
+  const [loadedDetail,setDetail] = useState<{scope:string;record:AdminPayoutDetail}|null>(null);
   const [reason, setReason] = useState('');
   const [otp, setOtp] = useState('');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const { hasPermission } = useAdminPermissions();
-
+  const actorId=useSelector((state:RootState)=>state.user.profile?.id??null);
+  const scope=actorId&&payout?.id&&open&&hasPermission('PAYOUTS_READ')?JSON.stringify([actorId,payout.id]):null;
+  const scopeRef=useRef(scope);scopeRef.current=scope;
+  const mountedRef=useRef(true);
+  useEffect(()=>{mountedRef.current=true;return()=>{mountedRef.current=false;};},[]);
+  const detail=scope&&loadedDetail?.scope===scope&&loadedDetail.record.id===payout?.id?loadedDetail.record:null;
+  const canProcess=Boolean(scope&&detail&&!detailLoading&&hasPermission('PAYOUTS_PROCESS'));
+  useEffect(()=>{if(!canProcess){setConfirmAction(null);setOtp('');}},[canProcess]);
   const activePayout = detail ?? payout;
   const transitions = useMemo(
     () => (activePayout ? TRANSITIONS[activePayout.status] ?? [] : []),
@@ -84,24 +94,28 @@ const PayoutProcessModal: React.FC<Props> = ({
   const needsOtp = providerStatus === 'OTP';
 
   const loadDetail = async (payoutId: string) => {
-    setDetailLoading(true);
+    const currentScope=scope;
+    if(!currentScope||!mountedRef.current||scopeRef.current!==currentScope||payoutId!==payout?.id)return null;
+    setDetailError(false);setDetailLoading(true);
     try {
       const response = await adminPayoutsApi.getById(payoutId);
       const nextDetail = unwrapApiResponse<AdminPayoutDetail>(response.data as any);
-      setDetail(nextDetail);
+      if(!mountedRef.current||scopeRef.current!==currentScope)return null;
+      if(!nextDetail||nextDetail.id!==payoutId){setDetail(null);throw Error('Unconfirmed payout detail');}
+      setDetail({scope:currentScope,record:nextDetail});
       return nextDetail;
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Unable to load payout details');
+      if(mountedRef.current&&scopeRef.current===currentScope){setDetail(null);setDetailError(true);toast.error(error?.response?.data?.message || 'Unable to confirm payout details');}
       return null;
     } finally {
-      setDetailLoading(false);
+      if(mountedRef.current&&scopeRef.current===currentScope)setDetailLoading(false);
     }
   };
 
   useEffect(() => {
     let cancelled = false;
 
-    if (!open || !payout?.id) {
+    if (!scope || !payout?.id) {
       setDetail(null);
       setReason('');
       setOtp('');
@@ -110,15 +124,19 @@ const PayoutProcessModal: React.FC<Props> = ({
       return;
     }
 
+    setDetail(null);
     const run = async () => {
-      setDetailLoading(true);
+      setDetailError(false);setDetailLoading(true);
       try {
         const response = await adminPayoutsApi.getById(payout.id);
-        if (cancelled) return;
-        setDetail(unwrapApiResponse<AdminPayoutDetail>(response.data as any));
+        if (cancelled || !mountedRef.current||scopeRef.current!==scope) return;
+        const loaded=unwrapApiResponse<AdminPayoutDetail>(response.data as any);
+        if(!loaded||loaded.id!==payout.id)throw Error('Unconfirmed payout detail');
+        setDetail({scope,record:loaded});
       } catch (error: any) {
-        if (cancelled) return;
-        toast.error(error?.response?.data?.message || 'Unable to load payout details');
+        if (cancelled || !mountedRef.current||scopeRef.current!==scope) return;
+        setDetail(null);setDetailError(true);
+        toast.error(error?.response?.data?.message || 'Unable to confirm payout details');
       } finally {
         if (!cancelled) {
           setDetailLoading(false);
@@ -130,14 +148,15 @@ const PayoutProcessModal: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, payout?.id]);
+  }, [open, payout?.id, scope]);
 
-  if (!payout || !activePayout) return null;
+  if (!scope || !payout || !activePayout) return null;
 
   const syncUpdatedPayout = (payload: unknown) => {
     const updated = unwrapApiResponse<AdminPayout>(payload as any);
+    if(!updated||updated.id!==payout.id||!mountedRef.current||scopeRef.current!==scope)throw Error('Unconfirmed payout update');
     onUpdated(updated);
-    setDetail((prev) => (prev ? { ...prev, ...updated } : prev));
+    setDetail((prev)=>prev?.scope===scope&&prev.record.id===updated.id?{scope,record:{...prev.record,...updated}}:prev);
     return updated;
   };
 
@@ -146,9 +165,11 @@ const PayoutProcessModal: React.FC<Props> = ({
     successMessage: string,
     fallbackMessage: string,
   ) => {
+    if(!canProcess||!mountedRef.current||scopeRef.current!==scope||activePayout.id!==payout.id)return null;
     setLoading(true);
     try {
       const response = await action();
+      if(!mountedRef.current||scopeRef.current!==scope)return null;
       const updated = syncUpdatedPayout(response.data);
       toast.success(successMessage);
       if (updated?.id) {
@@ -176,7 +197,7 @@ const PayoutProcessModal: React.FC<Props> = ({
   };
 
   const executeConfirm = async () => {
-    if (!confirmAction) return;
+    if (!confirmAction || !canProcess || !mountedRef.current||scopeRef.current!==scope) return;
 
     if (confirmAction.kind === 'status') {
       await runMutation(
@@ -257,7 +278,8 @@ const PayoutProcessModal: React.FC<Props> = ({
     <>
       <Modal open={open} onClose={onClose} title="💰 Payout Details" size="md">
         <div className="max-h-[80vh] space-y-6 overflow-y-auto pr-1">
-          {detailLoading ? (
+          {!detailLoading&&!detail&&detailError&&<p role="alert" className="text-sm text-theme-secondary">Exact payout details are unavailable. Actions are disabled until the record can be confirmed. <button type="button" className="font-semibold text-primary" onClick={()=>void loadDetail(payout.id)}>Retry</button></p>}
+          {detailLoading||(!detail&&!detailError) ? (
             <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600 dark:border-white/10 dark:bg-white/5 dark:text-gray-300">
               Loading payout detail…
             </div>
@@ -468,7 +490,7 @@ const PayoutProcessModal: React.FC<Props> = ({
             </div>
           ) : null}
 
-          {hasPermission('PAYOUTS_PROCESS') && (
+          {canProcess && (
             <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-white/10 dark:bg-white/5">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                 Ownership
@@ -504,7 +526,7 @@ const PayoutProcessModal: React.FC<Props> = ({
             </div>
           )}
 
-          {hasPermission('PAYOUTS_PROCESS') && (
+          {canProcess && (
             <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-white/10 dark:bg-white/5">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                 Transfer actions
@@ -562,7 +584,7 @@ const PayoutProcessModal: React.FC<Props> = ({
             </div>
           )}
 
-          {hasPermission('PAYOUTS_PROCESS') && transitions.length > 0 ? (
+          {canProcess && transitions.length > 0 ? (
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                 Manual status actions
@@ -592,7 +614,7 @@ const PayoutProcessModal: React.FC<Props> = ({
       </Modal>
 
       <ConfirmDialog
-        open={!!confirmAction}
+        open={Boolean(confirmAction&&canProcess)}
         title={confirmAction?.title}
         message={confirmAction?.message}
         isDestructive={confirmAction?.isDestructive}
@@ -605,3 +627,4 @@ const PayoutProcessModal: React.FC<Props> = ({
 };
 
 export default PayoutProcessModal;
+
