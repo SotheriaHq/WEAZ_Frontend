@@ -338,7 +338,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     });
   }
 
-  test('Market card media cold and warm routes never announce missing usable media', async ({ page }) => {
+  test('compact Market top controls: card media cold and warm routes never announce missing usable media', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await installMarketMocks(page, { localOnly: true, expandedFixture: true });
     await page.addInitScript(() => {
