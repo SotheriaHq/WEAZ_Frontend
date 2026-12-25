@@ -10,23 +10,24 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light"){
   const secondProduct={...product,id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
   const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
   const pendingDesign={...design,id:'pending-design-01',title:'Owner Pending Design',status:'IN_REVIEW',publicationStatus:'IN_REVIEW'};
   const failedDesign={...design,id:'failed-design-01',title:'Owner Failed Design',status:'FAILED',publicationStatus:'FAILED'};
   const draftDesign={...design,id:'draft-design-01',title:'Owner Draft Design',status:'DRAFT',publicationStatus:'DRAFT',visibility:'PRIVATE'};
-  const viewer=visitor ? {id:'22222222-2222-4222-8222-222222222222',type:'REGULAR',role:'USER',firstName:'Fixture',lastName:'Shopper',username:'fixtureshopper',isEmailVerified:true,gender:'MAN',email:'synthetic@example.invalid'} : user;
+  const baseViewer=visitor ? {id:'22222222-2222-4222-8222-222222222222',type:'REGULAR',role:'USER',firstName:'Fixture',lastName:'Shopper',username:'fixtureshopper',isEmailVerified:true,gender:'MAN',email:'synthetic@example.invalid'} : user;
+  const viewer={...baseViewer,themePreference:theme};
   const visitorDesign={...design,title:'A deliberately exceptionally long full garment title with details visible in narrow cards',brandName:'Fixture Atelier',username:'fixtureatelier',minPrice:1234567.89,maxPrice:9876543.21,threadsCount:4,commentsCount:8};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewer.id,sid:"33333333-3333-4333-8333-333333333333",authVersion:1,role:"USER"})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue,isGuest})=>{
+  await page.addInitScript(({profile,tokenValue,isGuest,fixtureTheme})=>{
     if (!isGuest) {
       localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
       localStorage.setItem('ARU_USER',JSON.stringify(profile));
     }
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  },{profile:viewer,tokenValue:token,isGuest:guest});
+    localStorage.setItem('theme',fixtureTheme);
+    localStorage.setItem('wiez.theme',fixtureTheme);
+  },{profile:viewer,tokenValue:token,isGuest:guest,fixtureTheme:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -48,6 +49,13 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
       if(url.searchParams.get('sortBy')==='price_asc') items.sort((a,b)=>a.price-b.price);
       return ok({items,total:items.length,hasNextPage:false,nextCursor:null});
     }
+    if(path.endsWith('/bag/sources/COLLECTION/'+collection.id+'/status'))return ok({
+      sourceType:'COLLECTION',sourceId:collection.id,
+      collection:{id:collection.id,title:collection.title,priceRange:{min:82000,max:82000,currency:'NGN'}},
+      summary:{currency:'NGN',totalPrice:82000},
+      products:[{productId:product.id,name:product.name,coverImage:cover,media:[],price:82000,currency:'NGN',
+        defaultAction:'OPEN_SELECTOR',availableSizes:['S','M','L'],availableColors:[],canBag:true}],
+    });
     if(storeCounts && path.endsWith('/store-collections/user/'+brandId))return ok({items:[collection],hasNextPage:false});
     if(storeCounts && (path.endsWith('/store-collections/'+collection.id)||path.endsWith('/collections/'+collection.id)))return ok(collection);
     if(path.endsWith('/products/categories'))return ok([{id:'cat-1',slug:'outerwear',name:'Outerwear',description:null},...(storeCounts?[{id:'cat-2',slug:'dresses',name:'Dresses & Gowns',description:null}]:[])]);
@@ -337,5 +345,51 @@ for(const viewer of ['guest','shopper','owner'] as const){
     await expect(main.getByText('Fixture Dress',{exact:true})).toBeVisible();
     await expect(main.getByText('2 products',{exact:true})).toHaveCount(viewer==='owner'?1:0);
     await expect(main.getByRole('button',{name:'Add All to Bag'})).toBeVisible();
+  });
+}
+
+for(const theme of ['light','dark'] as const){
+  test(`collection Bag All variant menu is pointer-reachable and keyboard-selectable in ${theme} theme`,async({page})=>{
+    await page.setViewportSize({width:1280,height:720});
+    await installOwnerMocks(page,true,false,true,false,theme);
+    await page.goto('/collections/collection-01');
+    await dismissConsent(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+    await page.getByRole('button',{name:'Add All to Bag',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Add Collection to Bag'});
+    const add=dialog.getByRole('button',{name:'Add 1 Item to Bag',exact:true});
+    const size=dialog.getByRole('button',{name:'Size',exact:true});
+    await expect(add).toBeDisabled();
+    await expect(dialog.getByText('1 item selected')).toBeVisible();
+    const price=dialog.getByText(/82,000/).first();
+    const subtotal=dialog.getByText(/82,000/).last();
+    await expect(subtotal).toHaveClass(/aru-price-current/);
+    expect(await subtotal.evaluate(e=>Number(getComputedStyle(e).fontWeight))).toBeGreaterThanOrEqual(700);
+    expect(await subtotal.evaluate(e=>getComputedStyle(e).color)).toBe(await price.evaluate(e=>getComputedStyle(e).color));
+    await size.click();
+    const medium=page.getByRole('option',{name:'M',exact:true});
+    await expect(medium).toBeVisible();
+    // A CSS-obstructed menu can be "visible" to DOM tooling but not hit-testable.
+    // Assert the actual pointer target before using an ordinary, unforced click.
+    await expect.poll(()=>medium.evaluate(e=>{
+      const r=e.getBoundingClientRect();
+      const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return hit===e || Boolean(hit&&e.contains(hit));
+    })).toBe(true);
+    await medium.click();
+    await expect(size).toContainText('M');
+    await expect(add).toBeEnabled();
+    await size.press('ArrowDown');
+    await expect(page.getByRole('option',{name:'M',exact:true})).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(size).toContainText('L');
+    await expect(add).toBeEnabled();
+    await size.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole('listbox',{name:'Size'})).toHaveCount(0);
+    await expect(size).toBeFocused();
+    await noHorizontalOverflow(page);
   });
 }
