@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RealtimeProvider, useRealtime } from './RealtimeProvider';
 
 const auth = vi.hoisted(() => ({ token: null as string | null, identity: null as string | null,
-  observers: new Set<() => void>(), sockets: [] as unknown[], immediate: false }));
-vi.mock('@/api/httpClient', () => ({ getStoredAccessToken: () => auth.token, getApiSecurityIdentity: () => auth.identity,
+  scope: 0, observers: new Set<() => void>(), sockets: [] as unknown[], immediate: false }));
+vi.mock('@/api/httpClient', () => ({ getStoredAccessToken: () => auth.token, getApiSecurityIdentity: () => auth.identity, getApiSessionScope: () => auth.scope,
   subscribeAccessToken: (listener: () => void) => { auth.observers.add(listener); return () => auth.observers.delete(listener); },
   refreshAccessToken: vi.fn(async () => null),
 }));
@@ -20,12 +20,13 @@ vi.mock('socket.io-client', () => ({ io: () => {
     connect() { if (auth.immediate) this.fire('connect'); },
     disconnect() { this.fire('disconnect', 'io client disconnect'); },
     removeAllListeners() { handlers.clear(); },
+    capture(name: string) { return [...(handlers.get(name) ?? [])]; },
     fire(name: string, value?: unknown) { if (name === 'connect') this.connected = true; if (name === 'disconnect') this.connected = false;
       for (const callback of [...(handlers.get(name) ?? [])]) callback(value); },
   };
   auth.sockets.push(socket); return socket;
 } }));
-type FakeSocket = { auth: Record<string, unknown>; sent: Array<{ name: string; value: unknown }>; fire(name: string, value?: unknown): void };
+type FakeSocket = { auth: Record<string, unknown>; sent: Array<{ name: string; value: unknown }>; fire(name: string, value?: unknown): void; capture(name: string): Array<(value?: unknown) => void> };
 const user = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';
 const design = '33333333-3333-4333-8333-333333333333';
@@ -44,11 +45,12 @@ function mount() {
     hide: () => view.rerender(<Provider store={store}><RealtimeProvider /></Provider>) };
 }
 function credential(token: string, identity = `${user}:first:1:User`) {
+  if (identity !== auth.identity) auth.scope++;
   auth.token = token; auth.identity = identity; for (const listener of [...auth.observers]) listener();
 }
 const socket = (index = 0) => auth.sockets[index] as FakeSocket;
 const commentFrame = { targetType: 'DESIGN', targetId: design, commentId: 'fixture', ts: 1, version: 1 };
-beforeEach(() => { auth.token = null; auth.identity = null; auth.observers.clear(); auth.sockets = []; auth.immediate = false; });
+beforeEach(() => { auth.token = null; auth.identity = null; auth.scope = 0; auth.observers.clear(); auth.sockets = []; auth.immediate = false; });
 afterEach(() => cleanup());
 
 describe('RealtimeProvider session lifecycle', () => {
@@ -82,6 +84,24 @@ describe('RealtimeProvider session lifecycle', () => {
     await waitFor(() => expect(auth.sockets).toHaveLength(2));
     act(() => { socket(0).fire('comment.created', commentFrame); socket(1).fire('connect'); socket(1).fire('comment.created', commentFrame); });
     expect(socket(1).auth.token).toBe('other'); expect(f.comment).toHaveBeenCalledTimes(1);
+  });
+  it('rejects queued callbacks from a prior shopper even before React unsubscribes', async () => {
+    credential('first'); const f = mount(); await waitFor(() => expect(auth.sockets).toHaveLength(1));
+    act(() => socket().fire('connect'));
+    const queued = socket().capture('notification.created');
+    expect(queued).toHaveLength(1);
+    act(() => {
+      credential('brand', `${other}:brand:1:Brand`);
+      queued[0]({ id: 'old-shopper' });
+      f.store.dispatch({ type: 'test/user', payload: other });
+    });
+    expect(f.notice).not.toHaveBeenCalled();
+    await waitFor(() => expect(auth.sockets).toHaveLength(2));
+    act(() => socket(1).fire('connect'));
+    act(() => socket(1).fire('notification.created', { id: 'brand' }));
+    expect(f.notice).toHaveBeenCalledWith({ id: 'brand' });
+    act(() => queued[0]({ id: 'late-shopper' }));
+    expect(f.notice).toHaveBeenCalledTimes(1);
   });
   it('closing the last consumer leaves its room and does not rejoin it on reconnect', async () => {
     credential('first'); const f = mount(); await waitFor(() => expect(auth.sockets).toHaveLength(1));

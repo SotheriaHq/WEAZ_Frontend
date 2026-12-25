@@ -286,7 +286,13 @@ for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as
       await main.getByPlaceholder('Search store...').fill('Fixture Dress');
       await expect(jacket).toHaveCount(0);
       await expect(dress).toBeVisible();
+      await main.getByRole('button',{name:'Clear search',exact:true}).click();
+      await expect(jacket).toBeVisible();
+      await main.getByPlaceholder('Search store...').fill('Fixture Dress');
+      await expect(jacket).toHaveCount(0);
       await main.getByRole('button',{name:'Close search'}).click();
+      await expect(main.getByRole('button',{name:'Open search'})).toBeVisible();
+      await expect(main.getByPlaceholder('Search store...')).toHaveCount(0);
     }
     await expect(jacket).toBeVisible();
     await expect(counts).toHaveCount(0);
@@ -319,3 +325,17 @@ test('owner Store retains aggregate counts and filtered singular count',async({p
   await main.getByText('Fixture Collection',{exact:true}).click();
   await expect(main.getByText('2 products',{exact:true})).toBeVisible();
 });
+
+for(const viewer of ['guest','shopper','owner'] as const){
+  test(`canonical Store collection keeps count owner-only (${viewer})`,async({page})=>{
+    await page.setViewportSize({width:1440,height:850});
+    await installOwnerMocks(page,viewer!=='owner',false,true,viewer==='guest');
+    await page.goto('/collections/collection-01');
+    await dismissConsent(page);
+    const main=page.locator('main');
+    await expect(main.getByRole('heading',{name:'Fixture Collection'})).toBeVisible({timeout:20000});
+    await expect(main.getByText('Fixture Dress',{exact:true})).toBeVisible();
+    await expect(main.getByText('2 products',{exact:true})).toHaveCount(viewer==='owner'?1:0);
+    await expect(main.getByRole('button',{name:'Add All to Bag'})).toBeVisible();
+  });
+}

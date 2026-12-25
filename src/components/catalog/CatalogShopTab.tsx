@@ -894,7 +894,7 @@ export default function CatalogShopTab({
                     setSearchCollapsed(true);
                     setSearch('');
                   }}
-                  className="absolute right-2.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"
+                  className="absolute right-2 z-[90] flex h-9 w-9 items-center justify-center rounded-full text-xs text-gray-500 hover:text-gray-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-600 dark:text-gray-300 dark:hover:text-gray-100"
                   aria-label="Close search"
                 >
                   ✕
