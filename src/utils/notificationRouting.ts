@@ -1,5 +1,5 @@
 
-import { NotificationRegistry, NotificationTypes } from '@/types/notificationTypes';
+import { getAriaAction, NotificationRegistry, NotificationTypes } from '@/types/notificationTypes';
 import type { NormalizedNotification } from './notificationAdapter';
 import { buildDesignRoute } from './catalogRoutes';
 
@@ -213,8 +213,18 @@ function followedBrandLaunchRoute(notification: NormalizedNotification): string 
         ? expected : null;
 }
 
+export function isEmailVerifiedNotification(notification: NormalizedNotification): boolean {
+    return notification.type === NotificationTypes.SIGNUP && notification.payload?.action === 'EMAIL_VERIFIED';
+}
+
+export function notificationActionLabel(notification: NormalizedNotification, isAdminConsoleUser = false): string {
+    return isEmailVerifiedNotification(notification) ? (isAdminConsoleUser ? 'Open Admin' : 'View account security') : getAriaAction(notification.type);
+}
+
 export function determineNotificationRoute(notification: NormalizedNotification): string {
     const { type, target, subTargetId, targetUrl, actor, payload } = notification;
+
+    if (isEmailVerifiedNotification(notification)) return '/settings?tab=account-security';
 
     if (type === NotificationTypes.FOLLOWED_BRAND_LAUNCH) return followedBrandLaunchRoute(notification) ?? '/notifications';
 
@@ -473,6 +483,7 @@ export function resolveNotificationClickRoute(
     notification: NormalizedNotification,
     context: { isBrand: boolean; isAdminConsoleUser: boolean },
 ): string {
+    if (isEmailVerifiedNotification(notification)) return context.isAdminConsoleUser ? '/admin' : '/settings?tab=account-security';
     if (notification.type === NotificationTypes.FOLLOWED_BRAND_LAUNCH) return determineNotificationRoute(notification);
     const payload = (notification.payload as Record<string, unknown> | undefined) ?? {};
     if (context.isAdminConsoleUser && isAdminVerificationVisitNotification(notification)) {

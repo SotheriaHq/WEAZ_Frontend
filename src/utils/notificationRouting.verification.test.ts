@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { determineNotificationRoute, isAdminVerificationVisitNotification, resolveNotificationClickRoute } from './notificationRouting';
+import { determineNotificationRoute, isAdminVerificationVisitNotification, notificationActionLabel, resolveNotificationClickRoute } from './notificationRouting';
 
 const route = (type: string, payload: Record<string, unknown> = {}) =>
   determineNotificationRoute({
@@ -38,5 +38,23 @@ describe('verification visit notification routing', () => {
     );
     expect(route('VERIFICATION_VIDEO_CALL_REQUESTED')).toBe('/admin/verification/visits/pv_1');
     expect(route('VERIFICATION_VISIT_UNASSIGNED')).toBe('/admin/verification/visits');
+  });
+});
+
+
+describe('email verified notification intent', () => {
+  const notification = { type: 'SIGNUP', payload: { action: 'EMAIL_VERIFIED', targetUrl: '/' }, targetUrl: '/' } as any;
+  it.each([false,true])('opens account security for shopper and brand even for historical root links (brand=%s)', (isBrand) => {
+    expect(determineNotificationRoute(notification)).toBe('/settings?tab=account-security');
+    expect(resolveNotificationClickRoute(notification, {isBrand,isAdminConsoleUser:false})).toBe('/settings?tab=account-security');
+    expect(notificationActionLabel(notification)).toBe('View account security');
+  });
+  it('keeps Admin on its authorized console and truthful action label', () => {
+    expect(resolveNotificationClickRoute(notification, {isBrand:false,isAdminConsoleUser:true})).toBe('/admin');
+    expect(notificationActionLabel(notification,true)).toBe('Open Admin');
+  });
+  it('leaves unrelated signup and arbitrary action lookalikes untouched', () => {
+    expect(resolveNotificationClickRoute({...notification,payload:{action:'SIGNUP',targetUrl:'/'}}, {isBrand:false,isAdminConsoleUser:false})).toBe('/');
+    expect(determineNotificationRoute({...notification,type:'UNKNOWN'})).toBe('/');
   });
 });

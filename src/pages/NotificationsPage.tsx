@@ -237,6 +237,7 @@ const NotificationsPage: React.FC = () => {
                     <NotificationSwipeRow key={notification.id} onDelete={() => handleDelete(notification.id)}>
                       <NotificationItem
                         fullPage
+                        isAdminConsoleUser={isAdminConsoleUser}
                         notification={notification}
                         onAvatarClick={handleActorClick}
                         onUsernameClick={handleActorClick}

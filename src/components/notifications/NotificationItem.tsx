@@ -2,10 +2,10 @@
 import React, { useCallback } from 'react';
 import { NotificationAvatar } from './NotificationAvatar';
 import { NotificationIcon } from './NotificationIcon';
-import { getActionText, getAriaAction, NotificationTypes } from '@/types/notificationTypes';
+import { getActionText, NotificationTypes } from '@/types/notificationTypes';
 import { hasValidActor, getActorDisplayName } from '@/utils/notificationAdapter';
 import type { NormalizedNotification } from '@/utils/notificationAdapter';
-import { resolveBagNotificationLinks, isAdminVerificationVisitNotification } from '@/utils/notificationRouting';
+import { resolveBagNotificationLinks, isAdminVerificationVisitNotification, notificationActionLabel } from '@/utils/notificationRouting';
 import { trackOnce, createTelemetryEvent } from '@/utils/notificationTelemetry';
 import './NotificationItem.css';
 
@@ -35,16 +35,17 @@ export interface NotificationItemProps {
   onMarkRead: (id: string) => void;
   onDelete?: (id: string) => void;
   fullPage?: boolean;
+  isAdminConsoleUser?: boolean;
   onOpenEntity?: (to: string, label: string) => void;
 }
 
 export const NotificationItem = React.memo<NotificationItemProps>(
-  ({ notification, onAvatarClick, onUsernameClick, onBodyClick, onMarkRead, onDelete, onOpenEntity, fullPage = false }) => {
+  ({ notification, onAvatarClick, onUsernameClick, onBodyClick, onMarkRead, onDelete, onOpenEntity, fullPage = false, isAdminConsoleUser = false }) => {
     const { id, type, isRead, actor, target, message } = notification;
     const displayName = getActorDisplayName(notification);
     const isQueueNotice = /CUSTOM_ORDER|QUEUE|RETAIN/.test(String(type));
     const actionText = getActionText(type);
-    const ariaAction = getAriaAction(type);
+    const ariaAction = notificationActionLabel(notification, isAdminConsoleUser);
     const adminVisitAction = isAdminVerificationVisitNotification(notification);
     const hasActor = hasValidActor(notification) && !adminVisitAction;
 
@@ -54,6 +55,8 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     const serverSentence =
       trimmedMessage && !isPlaceholderMessage ? trimmedMessage : '';
     const useServerSentence = (!hasActor || type === NotificationTypes.FOLLOWED_BRAND_LAUNCH) && Boolean(serverSentence);
+    // Keep a distinct preview; avoid the exact repeated body when it will be shown separately.
+    const showTargetPreview = target?.preview && !isRouteyPreview(target.preview) && (actionText || target.preview.trim() !== trimmedMessage);
 
     const handleMarkRead = useCallback(() => {
       if (!isRead) {
@@ -177,8 +180,8 @@ export const NotificationItem = React.memo<NotificationItemProps>(
                 {actionText && (
                   <span className="action-text"> {actionText}</span>
                 )}
-                {target?.preview && !isRouteyPreview(target.preview) && (
-                  <span className="target-preview"> {target.preview}</span>
+                {showTargetPreview && (
+                  <span className="target-preview"> {target?.preview}</span>
                 )}
                 {fullPage && !actionText && message ? <span> {message}</span> : null}
               </div>
@@ -238,7 +241,7 @@ export const NotificationItem = React.memo<NotificationItemProps>(
           
           {/* Screen reader only full context */}
           <span className="sr-only">
-            {message}. {isRead ? 'Read' : 'Unread'}. {ariaAction}
+            {ariaAction}
           </span>
         </div>
 
@@ -265,7 +268,7 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     return (
       prevProps.notification.id === nextProps.notification.id &&
       prevProps.notification.isRead === nextProps.notification.isRead &&
-      Boolean(prevProps.onDelete) === Boolean(nextProps.onDelete) && prevProps.fullPage === nextProps.fullPage
+      Boolean(prevProps.onDelete) === Boolean(nextProps.onDelete) && prevProps.fullPage === nextProps.fullPage && prevProps.isAdminConsoleUser === nextProps.isAdminConsoleUser
     );
   }
 );
