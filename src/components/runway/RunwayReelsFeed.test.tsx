@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RunwayReelsFeed } from './RunwayReelsFeed';
@@ -85,6 +86,24 @@ describe('public Runway mobile-web reels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Patch brand' }));
     expect(patchBrand).toHaveBeenCalledWith('brand-1');
   });
+  it.each([true, false])('keeps the bag label legible and dims it only when ordering is off: %s', (acceptsOrders) => {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
+    render(<RunwayReelsFeed items={[{ ...item, acceptsOrders }]} />);
+    const bag = screen.getByRole('button', { name: 'Bag It' });
+    if (!acceptsOrders) expect(bag).toBeDisabled();
+    else expect(bag).toBeEnabled();
+    expect(bag).not.toHaveClass('disabled:opacity-60');
+    expect(bag).toHaveClass('group');
+    expect(bag.querySelector('.runway-reel-bag')).toHaveClass('group-disabled:opacity-60');
+    expect(screen.getByText('Bag It')).toHaveClass('runway-reel-rail-label', 'group-disabled:text-white/70');
+  });
+
+  it('backs the bag, thread and comment rail labels with a dark scrim', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toMatch(/\.runway-reel-rail-label,\s*\.runway-reel-stage \.thread-runway-count \{[^}]*background-color: rgb\(10 10 10 \/ 75%\);/);
+  });
+
   it('mounts an independent comments sheet and locks scrolling on both mobile feed branches', () => {
     expect(pageSource.match(/<RunwayCommentsSheet/g)).toHaveLength(2);
     expect(pageSource.match(/scrollLocked=\{Boolean\(commentsItem\)\}/g)).toHaveLength(2);

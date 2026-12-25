@@ -8,6 +8,7 @@ import type { StoreProduct } from '@/components/designs/StoreProductCard';
 import InlineProductDetail from '@/components/catalog/InlineProductDetail';
 import useCachedResource from '@/hooks/useCachedResource';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { useScrollTopOnForwardEntry } from '@/hooks/useScrollTopOnForwardEntry';
 
 type CollectionRouteKind = 'store' | 'design' | 'unavailable';
 
@@ -15,6 +16,7 @@ const CollectionRouter: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const smartBack = useSmartBack();
   const location = useLocation();
+  useScrollTopOnForwardEntry(id);
 
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
 

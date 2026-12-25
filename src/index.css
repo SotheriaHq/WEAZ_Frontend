@@ -3256,6 +3256,13 @@ html:not(.dark) .input-glass:focus {
   text-shadow: 0 1px 3px #000, 0 0 4px rgb(0 0 0 / 85%);
 }
 
+.runway-reel-rail-label,
+.runway-reel-stage .thread-runway-count {
+  border-radius: 1px;
+  background-color: rgb(10 10 10 / 75%);
+  box-shadow: 0 0 0 2px rgb(10 10 10 / 75%);
+}
+
 @media (max-width: 360px) {
   .runway-reel-rail-label {
     font-size: 9px;

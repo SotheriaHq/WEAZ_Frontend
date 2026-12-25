@@ -1,0 +1,110 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ProductDetailsPage from './ProductDetailsPage';
+
+const fixture = vi.hoisted(() => ({
+  state: {
+    user: { profile: null, isAuthenticated: false },
+    wishlist: { wishlistedIds: new Set<string>() },
+  },
+  product: {
+    id: 'product-1',
+    title: 'Jacquard Midi',
+    name: 'Jacquard Midi',
+    price: 100,
+    totalStock: 4,
+    media: [1, 2, 3, 4].map((index) => ({
+      id: `img-${index}`,
+      url: `https://cdn.test/${index}.jpg`,
+      type: 'IMAGE',
+    })),
+    variants: [
+      { size: 'XS', color: 'Indigo and Ivory', stock: 0, price: 100 },
+      { size: 'XL', color: 'Indigo and Ivory', stock: 1, price: 100 },
+      { size: 'M', color: 'Indigo and Ivory', stock: 1, price: 100 },
+      { size: 'L', color: 'Indigo and Ivory', stock: 1, price: 100 },
+      { size: 'S', color: 'Black', stock: 1, price: 100 },
+    ],
+  },
+}));
+
+vi.mock('react-redux', () => ({
+  useDispatch: () => vi.fn(),
+  useSelector: (select: (state: unknown) => unknown) => select(fixture.state),
+}));
+vi.mock('@/hooks/useCachedResource', () => ({
+  default: () => ({ data: fixture.product, loading: false, error: null, refetch: vi.fn() }),
+}));
+vi.mock('@/hooks/useSignedFileUrl', () => ({
+  default: (_id: string | undefined, url: string) => ({ url }),
+}));
+vi.mock('@/hooks/useBagging', () => ({
+  useBagging: () => ({
+    addStandard: vi.fn(),
+    bagProduct: vi.fn(),
+    beginCustomFlow: vi.fn(),
+    getPulseStatus: () => 'not_bagged',
+    loadingByProductId: {},
+  }),
+}));
+vi.mock('@/hooks/useActiveCustomOrderConfiguration', () => ({
+  useActiveCustomOrderConfiguration: () => ({
+    isAvailable: false,
+    isLoading: false,
+    configuration: null,
+    configurationId: null,
+    unavailableReason: null,
+  }),
+}));
+vi.mock('@/components/media/MediaRenderer', () => ({ default: () => <span /> }));
+vi.mock('@/components/bagging/BagPulseIcon', () => ({ default: () => null }));
+vi.mock('@/components/messaging/ProductBrandConversationAction', () => ({ default: () => null }));
+vi.mock('@/components/reviews/ProductReviewSection', () => ({ default: () => null }));
+vi.mock('@/components/market/MarketSuggestionBlocks', () => ({ default: () => null }));
+vi.mock('@/components/content-integrity/ReportContentButton', () => ({ default: () => null }));
+vi.mock('@/components/custom-orders/LazyCustomOrderComposerPage', () => ({ default: () => null }));
+
+describe('product detail options', () => {
+  beforeEach(() => {
+    render(
+      <MemoryRouter>
+        <ProductDetailsPage resolvedProductId="product-1" />
+      </MemoryRouter>,
+    );
+  });
+
+  it('shows sizes in natural order and keeps the first in-stock variant selected', () => {
+    const buttons = screen.getAllByRole('button', { name: /^(XS|S|M|L|XL)$/ });
+    expect(buttons.map((button) => button.textContent)).toEqual(['XS', 'S', 'M', 'L', 'XL']);
+    expect(screen.getByRole('button', { name: 'XL', pressed: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'M', pressed: false }));
+    expect(screen.getByRole('button', { name: 'M', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'XL', pressed: false })).toBeInTheDocument();
+  });
+
+  it('exposes the selected colour', () => {
+    expect(screen.getByTitle('Indigo and Ivory')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTitle('Black'));
+    expect(screen.getByTitle('Black')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTitle('Indigo and Ivory')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('names gallery thumbnails and exposes the selected image', () => {
+    expect(screen.getAllByRole('button', { name: /^View image \d of 4$/ })).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'View image 1 of 4', pressed: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View image 2 of 4', pressed: false }));
+    expect(screen.getByRole('button', { name: 'View image 2 of 4', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View image 1 of 4', pressed: false })).toBeInTheDocument();
+  });
+
+  it('puts the details handle and body on one themed surface', () => {
+    const handle = screen.getByRole('button', { name: /View details/ });
+    const sheet = handle.parentElement!;
+    expect(sheet).toContainElement(document.getElementById('product-metadata-panel'));
+    expect(sheet).toHaveClass('max-lg:bg-surface-primary');
+    fireEvent.click(handle);
+    expect(handle).toHaveAttribute('aria-expanded', 'true');
+    expect(sheet).toHaveClass('max-lg:bg-surface-primary', 'max-lg:h-[65%]');
+  });
+});

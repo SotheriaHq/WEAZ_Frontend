@@ -47,6 +47,7 @@ import {
   isStrictlyOutOfStockProduct,
 } from '@/lib/productAvailability';
 import { resolveVariantColorPresentation } from '@/utils/variantColors';
+import { sortSizesForDisplay } from '@/utils/sizeOrder';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { resolveMetadataSwipe } from './productMetadataSwipe';
@@ -92,6 +93,9 @@ function SignedMediaItem({
   if (isThumbnail) {
     return (
       <button
+        type="button"
+        aria-label={alt}
+        aria-pressed={Boolean(isActive)}
         onClick={onClick}
         className={`
           relative flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all
@@ -280,10 +284,12 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   }, [variants]);
 
   const availableSizes = useMemo(() => {
-    if (sizes.length > 0) return sizes;
+    if (sizes.length > 0) return sortSizesForDisplay(sizes);
     if (Array.isArray(product?.sizes)) {
-      return product.sizes.filter(
-        (size): size is string => typeof size === 'string' && size.trim().length > 0,
+      return sortSizesForDisplay(
+        product.sizes.filter(
+          (size): size is string => typeof size === 'string' && size.trim().length > 0,
+        ),
       );
     }
     return [] as string[];
@@ -843,7 +849,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                   <SignedMediaItem
                     key={m.id || idx}
                     media={m}
-                    alt={`View ${idx + 1}`}
+                    alt={`View ${String(m.type ?? '').toLowerCase().includes('video') ? 'video' : 'image'} ${idx + 1} of ${mediaList.length}`}
                     onClick={() => setSelectedMediaIndex(idx)}
                     isActive={selectedMediaIndex === idx}
                     isThumbnail
@@ -853,7 +859,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
             ) : null}
           </div>
 
-          <div className={isStudioStoreView ? 'contents' : `lg:contents max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:flex max-lg:flex-col max-lg:max-h-full max-lg:rounded-t-2xl max-lg:bg-background-light dark:max-lg:bg-background-dark max-lg:shadow-lg max-lg:transition-[height] max-lg:duration-200 max-lg:motion-reduce:transition-none ${detailsExpanded ? 'max-lg:h-[65%]' : 'max-lg:h-14'}`}>
+          <div className={isStudioStoreView ? 'contents' : `lg:contents max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:flex max-lg:flex-col max-lg:max-h-full max-lg:rounded-t-2xl max-lg:bg-surface-primary max-lg:shadow-lg max-lg:transition-[height] max-lg:duration-200 max-lg:motion-reduce:transition-none ${detailsExpanded ? 'max-lg:h-[65%]' : 'max-lg:h-14'}`}>
             {!isStudioStoreView && (
               <button
                 ref={detailsHandleRef}
@@ -991,6 +997,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                                 key={color}
                                 onClick={() => setSelectedColor(color)}
                                 type="button"
+                                aria-pressed={isActive}
                                 className={`flex min-h-16 min-w-[8.5rem] items-center gap-2 rounded-2xl border px-3 py-2 text-left transition-all ${
                                   isActive
                                     ? 'border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-500/10'
@@ -1048,6 +1055,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                                 key={size}
                                 onClick={() => setSelectedSize(size)}
                                 type="button"
+                                aria-pressed={isActive}
                                 className={`h-9 min-w-9 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                                   isActive
                                     ? 'border-emerald-500 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'

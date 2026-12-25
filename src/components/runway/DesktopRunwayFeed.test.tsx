@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render as mount, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -123,6 +124,79 @@ describe('desktop fixed-stage Runway', () => {
     fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
     await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({query:'Lace',anchorDesignId:'Adire'}), expect.any(AbortSignal)));
     expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Buba')).toBeVisible();
+  });
+});
+
+describe('stage navigation buttons', () => {
+  const c = item('Kaftan','linen');
+  const activeId = () => screen.getByRole('region',{name:'Scroll through designs'}).querySelector('[data-active-design]')?.getAttribute('data-active-design');
+
+  it('changes designs once per key press while a navigation button has focus', () => {
+    render(<DesktopRunwayFeed items={[a,b,c]}/>);
+    const next = screen.getByRole('button',{name:'Next design'});
+    const previous = screen.getByRole('button',{name:'Previous design'});
+    next.focus();
+    fireEvent.click(next);
+    expect(activeId()).toBe('Buba');
+    fireEvent.keyDown(next,{key:'ArrowDown'});
+    expect(activeId()).toBe('Kaftan');
+    fireEvent.keyDown(next,{key:'PageUp'});
+    expect(activeId()).toBe('Buba');
+    fireEvent.keyDown(previous,{key:'ArrowUp'});
+    expect(activeId()).toBe('Adire');
+    fireEvent.keyDown(previous,{key:'PageDown'});
+    expect(activeId()).toBe('Buba');
+    fireEvent.keyDown(previous,{key:'Home'});
+    expect(activeId()).toBe('Adire');
+    fireEvent.keyDown(next,{key:'ArrowDown',repeat:true});
+    fireEvent.keyDown(next,{key:'ArrowDown',ctrlKey:true});
+    expect(activeId()).toBe('Adire');
+    fireEvent.keyDown(next,{key:'End'});
+    expect(activeId()).toBe('Kaftan');
+  });
+
+  it('keeps focus and keys working on a button that reaches the last design', () => {
+    render(<DesktopRunwayFeed items={[a,b]}/>);
+    const next = screen.getByRole('button',{name:'Next design'});
+    next.focus();
+    fireEvent.click(next);
+    expect(activeId()).toBe('Buba');
+    expect(next).toHaveAttribute('aria-disabled','true');
+    expect(next).toBeEnabled();
+    expect(next).toHaveFocus();
+    fireEvent.click(next);
+    expect(activeId()).toBe('Buba');
+    fireEvent.keyDown(next,{key:'ArrowUp'});
+    expect(activeId()).toBe('Adire');
+    expect(next).toHaveAttribute('aria-disabled','false');
+  });
+
+  it('changes photos once without moving focus and leaves activation keys to the button', () => {
+    mocks.mediaKey.mockClear();
+    render(<DesktopRunwayFeed items={[a,b]}/>);
+    const next = screen.getByRole('button',{name:'Next design'});
+    next.focus();
+    fireEvent.keyDown(next,{key:'ArrowRight'});
+    fireEvent.keyDown(next,{key:'ArrowLeft'});
+    fireEvent.keyDown(next,{key:'ArrowLeft',repeat:true});
+    expect(mocks.mediaKey.mock.calls).toEqual([['ArrowRight'],['ArrowLeft']]);
+    expect(next).toHaveFocus();
+    expect(fireEvent.keyDown(next,{key:'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(next,{key:' '})).toBe(true);
+    expect(activeId()).toBe('Adire');
+  });
+
+  it('ignores keys from the help button and discovery fields', () => {
+    mocks.fetchDiscovery.mockResolvedValue({items:[],nextCursor:undefined});
+    render(<DesktopRunwayFeed items={[a,b]} remoteDiscovery/>);
+    fireEvent.keyDown(screen.getByRole('button',{name:'Runway help'}),{key:'ArrowDown'});
+    fireEvent.keyDown(screen.getByRole('searchbox',{name:'Search discovery'}),{key:'ArrowDown'});
+    expect(activeId()).toBe('Adire');
+  });
+
+  it('gives the stage controls a 32px hit area', () => {
+    const css = readFileSync('src/components/runway/desktopRunwayStage.css','utf8');
+    expect(css).toMatch(/\.desktop-runway-stage-controls button \{[^}]*min-width:32px;min-height:32px;/);
   });
 });
 

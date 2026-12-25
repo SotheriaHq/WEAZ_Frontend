@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, LogIn, UserPlus, Heart, Sparkles, Lock } from 'lucide-react';
@@ -25,11 +25,16 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
   onAuthNavigate,
 }) => {
   const navigate = useNavigate();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const [dialogMounted, setDialogMounted] = useState(false);
+  const attachDialog = useCallback((node: HTMLDivElement | null) => {
+    dialogRef.current = node;
+    setDialogMounted(Boolean(node));
+  }, []);
 
   useFocusTrap({
     containerRef: dialogRef,
-    active: isOpen,
+    active: isOpen && dialogMounted,
     onEscape: onClose,
   });
 
@@ -114,16 +119,18 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
               aria-label={displayTitle}
             >
               <div
-                ref={dialogRef}
+                ref={attachDialog}
                 tabIndex={-1}
                 className="relative w-full max-w-md surface-card rounded-3xl border border-[color:var(--neu-border)] overflow-hidden"
               >
                 {/* Close button */}
                 <button
+                  type="button"
+                  aria-label="Close"
                   onClick={onClose}
                   className="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors z-10"
                 >
-                  <X className="w-5 h-5 text-gray-500" />
+                  <X aria-hidden="true" className="w-5 h-5 text-gray-500" />
                 </button>
 
                 {/* Content */}
