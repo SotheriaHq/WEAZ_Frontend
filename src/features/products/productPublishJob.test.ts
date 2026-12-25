@@ -75,10 +75,10 @@ describe('product draft save and interrupted media recovery', () => {
     vi.mocked(productApi.createProduct).mockResolvedValue({ id: 'draft-1' } as never);
     vi.mocked(productApi.uploadProductMedia).mockResolvedValue({ id: 'file-1' } as never);
     await runProductPublishJob(input);
-    expect(productApi.createProduct).toHaveBeenCalledWith(input.payload);
+    expect(productApi.createProduct).toHaveBeenCalledExactlyOnceWith(input.payload);
     expect(productApi.updateProduct).not.toHaveBeenCalled();
     expect(productApi.submitProductForReview).not.toHaveBeenCalled();
-    expect(stored(input.taskId)?.message).toBe('Draft saved');
+    expect(stored(input.taskId)).toMatchObject({ status: 'saved', message: 'Draft saved', progress: 100 });
   });
 
   it('retains the draft, photos and upload checkpoint after failure and resumes without duplicates', async () => {
@@ -100,7 +100,7 @@ describe('product draft save and interrupted media recovery', () => {
     expect(productApi.uploadProductMedia).toHaveBeenCalledTimes(4);
     expect(productApi.uploadProductMedia).toHaveBeenLastCalledWith('draft-1', input.pendingUploads[1].file, false, 'BACK');
     expect(productApi.submitProductForReview).not.toHaveBeenCalled();
-    expect(stored(input.taskId)?.message).toBe('Draft saved');
+    expect(stored(input.taskId)).toMatchObject({ status: 'saved', message: 'Draft saved', progress: 100 });
     expect(getRetryableProductPublishJob(input.taskId)).toBeUndefined();
     clearRetryableProductPublishJob(input.taskId);
   });
