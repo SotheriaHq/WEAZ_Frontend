@@ -8,7 +8,7 @@ import {
   type MarketSort,
 } from '@/features/market-v2/marketFilterState';
 import { describeAppliedMarketFilters } from '@/features/market-v2/appliedFilters';
-import { MARKET_SORT_LABELS, marketPiecesLabel } from './marketCopy';
+import { MARKET_SORT_LABELS } from './marketCopy';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 
@@ -36,7 +36,6 @@ export function MarketListToolbar({
   sort,
   sortEffective,
   defaultOrderLabel,
-  total,
   updating,
   onFilters,
   onClearAll,
@@ -66,7 +65,7 @@ export function MarketListToolbar({
       <div className={`flex items-center justify-between ${leadingControls ? "gap-2" : "flex-wrap gap-3"}`}>
         {leadingControls}
         <p className={`${leadingControls ? "sr-only" : "min-h-[1.25rem]"} text-sm font-semibold text-[color:var(--wiez-text-secondary)]`} aria-live="polite">
-          {total !== null && !updating ? marketPiecesLabel(total) : updating ? 'Updating…' : ''}
+          {updating ? 'Updating…' : ''}
         </p>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {onOpenFilters ? (
