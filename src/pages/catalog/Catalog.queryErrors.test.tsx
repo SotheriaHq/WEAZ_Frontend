@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -119,6 +119,37 @@ describe('signed-in Catalog initial list failures', () => {
       expect(screen.queryByText('Connection Issue')).not.toBeInTheDocument();
     },
   );
+
+  it('distinguishes unmatched draft search from a genuinely empty draft list', async () => {
+    const row = (id: string, title: string) => ({
+      id, title, name: title, description: 'Synthetic draft', ownerId:'test-owner',
+      publicationStatus:'DRAFT', status:'DRAFT', createdAt:'2026-12-24T00:00:00Z',
+      updatedAt:'2026-12-24T00:00:00Z',
+    });
+    mock.drafts.data = [row('draft-one', 'Cotton test'), row('draft-two', 'Linen test')];
+    const client = new QueryClient();
+    const page = () => <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/profile?tab=Content&visibility=Drafts']}><Catalog /></MemoryRouter>
+    </QueryClientProvider>;
+    const view = render(page());
+    expect(await screen.findByText('Cotton test: 0')).toBeVisible();
+    expect(screen.getByText('Linen test: 0')).toBeVisible();
+    const search = screen.getByPlaceholderText('Filter designs by title or description...');
+    fireEvent.change(search, { target: { value: 'Cotton test' } });
+    expect(screen.getByText('Cotton test: 0')).toBeVisible();
+    expect(screen.queryByText('Linen test: 0')).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'does not match' } });
+    expect(screen.getByText('No matching drafts')).toBeVisible();
+    expect(screen.getByText('Try another title or description, or clear your search to see all drafts.')).toBeVisible();
+    expect(screen.queryByText("You don't have any unfinished designs.")).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getAllByTestId('catalog-card')).toHaveLength(2);
+    view.unmount();
+    mock.drafts.data = [];
+    render(page());
+    expect(await screen.findByText('No drafts')).toBeVisible();
+    expect(screen.getByText("You don't have any unfinished designs.")).toBeVisible();
+  });
 
   it('does not surface background owner list failures on the standard public view', () => {
     mock.drafts.error = new Error('Synthetic unavailable drafts');
