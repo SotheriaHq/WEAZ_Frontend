@@ -81,4 +81,17 @@ describe('Studio overview truthful compact presentation',()=>{
     expect(await screen.findByRole('button',{name:'Choose overview period, Year to date'})).toBeVisible();
     expect(await screen.findByText('₦300.00')).toBeVisible();
   });
+  it('renders authoritative current Reviews and keeps the cohort clear across sales periods',async()=>{
+    vi.mocked(brandApi.getDashboardOverview).mockImplementation(async (_brand,range)=>({
+      range,currency:'NGN',kpis:{totalRevenue:300,totalOrders:6,paidOrders:3,paidAmountCount:3,reviewCount:2,reviewScore:4.5},actionRequired:[],
+    }));
+    mount();
+    expect(await screen.findByText('4.5 / 5.0')).toBeVisible();
+    expect(screen.getByText('2 current reviews (all time)')).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'Choose overview period, Last 30 days'}));
+    fireEvent.click(await screen.findByRole('menuitemradio',{name:'Year to date'}));
+    await waitFor(()=>expect(brandApi.getDashboardOverview).toHaveBeenCalledWith('brand-id','ytd'));
+    expect(await screen.findByText('4.5 / 5.0')).toBeVisible();
+    expect(screen.getByText('2 current reviews (all time)')).toBeVisible();
+  });
 });

@@ -39,7 +39,7 @@ export function presentDashboardMetrics(overview: DashboardOverview | null | und
   const revenue = periodSupported && paidComplete ? currencyLabel(kpi.totalRevenue, overview?.currency) : unavailable;
   const average = periodSupported && paidComplete && !paidEmpty ? currencyLabel(kpi.avgOrderValue, overview?.currency) : unavailable;
   const reportedReviews = count(kpi.reviewCount) ? kpi.reviewCount : null;
-  const reviews = reportedReviews !== null && reportedReviews > 0 && numberValue(kpi.reviewScore) && kpi.reviewScore <= 5 ? `${kpi.reviewScore} / 5.0` : unavailable;
+  const reviews = reportedReviews !== null && reportedReviews > 0 && numberValue(kpi.reviewScore) && kpi.reviewScore >= 1 && kpi.reviewScore <= 5 ? `${kpi.reviewScore} / 5.0` : unavailable;
   return {
     periodSupported,
     revenue,
@@ -51,6 +51,6 @@ export function presentDashboardMetrics(overview: DashboardOverview | null | und
     patches: countLabel(kpi.patches),
     products: countLabel(kpi.activeProducts),
     reviews,
-    reviewsSubtitle: reportedReviews === 0 ? 'No reviews yet' : reportedReviews !== null && reviews !== unavailable ? `Based on ${countLabel(kpi.reviewCount)} reviews` : 'Unavailable',
+    reviewsSubtitle: reportedReviews === 0 ? 'No current reviews' : reportedReviews !== null && reviews !== unavailable ? `${countLabel(kpi.reviewCount)} current review${reportedReviews === 1 ? '' : 's'} (all time)` : 'Unavailable',
   };
 }
