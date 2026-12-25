@@ -1,0 +1,19 @@
+name: Public review summary truth
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - '.github/workflows/public-review-summary-contract.yml'
+      - 'src/**'
+jobs:
+  review-summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/__tests__/ProductReviewSection.test.tsx src/__tests__/ReviewsTab.test.tsx

@@ -165,7 +165,7 @@ describe('signed-in Catalog initial list failures', () => {
     render(<QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/profile?tab=Reviews']}><Catalog/></MemoryRouter>
     </QueryClientProvider>);
-    expect(await screen.findByText('2 verified reviews')).toBeVisible();
+    expect(await screen.findByText('2 reviews')).toBeVisible();
     expect(screen.getByText('Standard feedback')).toBeVisible();
     expect(screen.getByText('Custom feedback')).toBeVisible();
     expect(mock.lifecycleReviews).toHaveBeenCalledWith(canonicalId,{limit:20},'test-owner');
@@ -181,7 +181,7 @@ describe('signed-in Catalog initial list failures', () => {
         <ProfileRouteProvider profileId="atelier-slug" defaultTab="Reviews"><Catalog/></ProfileRouteProvider>
       </MemoryRouter>
     </QueryClientProvider>);
-    expect(await screen.findByText('2 verified reviews')).toBeVisible();
+    expect(await screen.findByText('2 reviews')).toBeVisible();
     expect(mock.lifecycleReviews).toHaveBeenCalledWith(resolvedOwnerId,{limit:20},'test-owner');
     expect(mock.lifecycleReviews).not.toHaveBeenCalledWith('atelier-slug',expect.anything(),expect.anything());
     expect(screen.queryByRole('button',{name:'Edit'})).not.toBeInTheDocument();
