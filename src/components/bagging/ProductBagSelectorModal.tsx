@@ -6,6 +6,9 @@ import { useBagging } from '@/hooks/useBagging';
 import Button from '@/components/ui/Button';
 import type { BagStatus } from '@/api/StoreApi';
 
+const SELECTED_OPTION = 'border-[var(--wiez-action-brand,#9333ea)] bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm';
+const AVAILABLE_OPTION = 'border-[var(--wiez-border-subtle,#e5e7eb)] bg-white text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
+
 type BagProductInput = {
   id: string;
   name?: string;
@@ -187,8 +190,8 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                                   onClick={() => setSelectedSize(size)}
                                   className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
                                     selected
-                                      ? 'border-[var(--wiez-action-brand,#9333ea)] bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
-                                      : 'border-[var(--wiez-border-subtle,#e5e7eb)] bg-white text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'
+                                      ? SELECTED_OPTION
+                                      : AVAILABLE_OPTION
                                   }`}
                                 >
                                   {size}
@@ -222,8 +225,8 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                                   onClick={() => setSelectedColor(color)}
                                   className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
                                     selected
-                                      ? 'border-rose-500 bg-rose-500 text-white'
-                                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'
+                                      ? SELECTED_OPTION
+                                      : AVAILABLE_OPTION
                                   }`}
                                 >
                                   {color}
@@ -252,7 +255,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                         >
                           <span aria-hidden="true">-</span>
                         </button>
-                        <span className="min-w-12 text-center text-base font-semibold text-slate-950 dark:text-white">
+                        <span className="min-w-12 text-center text-base font-bold aru-price-current tabular-nums">
                           {quantity}
                         </span>
                         <button

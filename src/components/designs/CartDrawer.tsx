@@ -304,8 +304,8 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                     Your Bag
                   </h2>
                   {combinedQuantity > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 text-[10px] font-semibold">
-                      {combinedQuantity} {combinedQuantity === 1 ? 'item' : 'items'}
+                    <span className="px-1.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 text-[10px]">
+                      <strong className="font-bold aru-price-current tabular-nums">{combinedQuantity}</strong> {combinedQuantity === 1 ? 'item' : 'items'}
                     </span>
                   )}
                 </div>
@@ -473,7 +473,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                               >
                                 <Minus size={10} />
                               </button>
-                              <span className="w-6 text-center text-xs font-semibold text-gray-900 dark:text-white">
+                              <span className="w-6 text-center text-xs font-bold aru-price-current tabular-nums">
                                 {item.quantity}
                               </span>
                               <button
@@ -565,8 +565,8 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                                 </span>
                                 <span className="block min-w-0 space-y-1">
                                   <span className="block break-words text-xs font-semibold text-gray-900 dark:text-white">{customLine.sourceTitle}</span>
-                                  <span className="block break-words text-[10px] text-gray-500 dark:text-gray-400">{customLine.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{customLine.measurementCount}</strong> measurements{customLine.rushSelected ? ' · Rush' : ''}</span>
-                                  <span className="block break-words text-sm font-bold text-primary tabular-nums">{formatPrice(customLine.buyerPriceSummary.grandTotal, customLine.buyerPriceSummary.currency)}</span>
+                                  <span className="block break-words text-[10px] text-gray-500 dark:text-gray-400">{customLine.sourceBrandName || 'Custom order'} · Qty: <strong className="font-bold aru-price-current tabular-nums">1</strong> · <strong className="font-bold aru-price-current tabular-nums">{customLine.measurementCount}</strong> measurements{customLine.rushSelected ? ' · Rush' : ''}</span>
+                                  <span className="block break-words text-sm font-bold aru-price-current tabular-nums">{formatPrice(customLine.buyerPriceSummary.grandTotal, customLine.buyerPriceSummary.currency)}</span>
                                 </span>
                               </button>
 
@@ -607,13 +607,13 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                   <div className="space-y-0.5 mb-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-gray-700 dark:text-gray-300">Store items</span>
-                      <span className="font-medium text-gray-900 dark:text-white">{formatPrice(subtotal)}</span>
+                      <span className="font-bold aru-price-current tabular-nums">{formatPrice(subtotal)}</span>
                     </div>
 
                     {customBagItems.length > 0 && (
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-gray-700 dark:text-gray-300">Custom requests</span>
-                        <span className="font-medium text-gray-900 dark:text-white">{formatPrice(customSubtotal)}</span>
+                        <span className="font-bold aru-price-current tabular-nums">{formatPrice(customSubtotal)}</span>
                       </div>
                     )}
                     
@@ -625,8 +625,8 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                     </div>
                     
                     <div className="flex items-center justify-between pt-1 border-t border-gray-200 dark:border-gray-800">
-                      <span className="text-xs font-semibold text-gray-900 dark:text-white">Total</span>
-                      <span className="text-sm font-bold text-gray-900 dark:text-white">{formatPrice(total)}</span>
+                      <span className="text-xs text-gray-900 dark:text-white">Total</span>
+                      <span className="text-sm font-bold aru-price-current tabular-nums">{formatPrice(total)}</span>
                     </div>
                     <ChargeCurrencyNotice total={total} currency={currency} />
                   </div>
