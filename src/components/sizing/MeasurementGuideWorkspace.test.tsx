@@ -15,25 +15,28 @@ describe('responsive measurement workspace', () => {
     expect(getVisibleGuides('ALL', 'inseam').map(p => p.key)).toEqual(['INSEAM']);
   });
 
-  it('switches region, selects a point and updates the body view and scrollable instructions', () => {
+  it('switches region with a fixed front figure and truthful side-only instructions', () => {
     render(<MeasurementGuideWorkspace unit="cm" onUnitChange={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /Lower body/ }));
     const list = screen.getByRole('listbox', { name: 'Measurement points' });
     expect(within(list).getAllByRole('option')).toHaveLength(10);
     fireEvent.click(within(list).getByRole('option', { name: /Total Crotch/ }));
-    expect(screen.getByRole('img', { name: /Total Crotch.*side view/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Total Crotch.*front view.*side measurement instructions/ })).toBeTruthy();
+    expect(screen.getByText(/Measured from the side/)).toBeTruthy();
     expect(screen.getByText(/front waistband, through the legs, to the back waistband/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Side' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Side' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
-  it('changes the mobile pane without resetting the selected guide', () => {
+  it('keeps every registered point reachable and instructions visible beside the figure', () => {
     render(<MeasurementGuideWorkspace unit="cm" onUnitChange={vi.fn()} />);
+    const list=screen.getByRole('listbox',{name:'Measurement points'});
+    expect(within(list).getAllByRole('option')).toHaveLength(MEASUREMENT_GUIDES.length);
+    expect(screen.getByRole('img',{name:/Chest.*front view/i})).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'elbow' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Instructions' }));
-    expect(screen.getByRole('tab', { name: 'Instructions' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('img', { name: /Elbow Circumference.*side view/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Find point' }));
-    expect(screen.getByRole('option', { name: /Elbow Circumference/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('option',{name:/Elbow Circumference/}).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('img',{name:/Elbow Circumference.*front view.*side measurement instructions/})).toBeTruthy();
+    expect(screen.getByLabelText('Complete measurement instructions')).toBeTruthy();
   });
 
   it('filters by search and retains the shared unit control without scrolling the page', () => {
