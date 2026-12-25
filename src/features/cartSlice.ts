@@ -34,6 +34,7 @@ export interface CartItem {
   id: string;
   productId: string;
   quantity: number;
+  maxQuantity?: number;
   selectedSize?: string | null;
   selectedColor?: string | null;
   product: CartItemProduct;
