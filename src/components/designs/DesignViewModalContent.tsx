@@ -178,6 +178,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
   const activeMedia = mediaItems[activeMediaIndex] ?? fallbackMedia;
   const activeMediaId = activeMedia?.id ?? itemId;
+  const selectedMediaIdRef = React.useRef<string | null>(activeMediaId);
+  selectedMediaIdRef.current = activeMediaId;
   const savedStatusQuery = useSavedStatusQuery('COLLECTION_MEDIA', activeMediaId, {
     enabled: Boolean(open && activeMediaId && isAuth),
   });
@@ -253,8 +255,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   React.useEffect(() => {
     if (!open || !itemId) return;
 
-    setCommentCount(itemCommentsCount);
     setExternalComment(null);
+    setCommentText('');
+    setShowCommentEmojiPicker(false);
     const seeded: ModalMedia = {
       id: itemId,
       type: itemMediaType?.toUpperCase().includes('VIDEO') ? 'POST_VIDEO' : 'POST_IMAGE',
@@ -274,7 +277,10 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       return [seeded];
     });
     setActiveMediaIndex(0);
-  }, [open, itemCommentsCount, itemId, itemMediaType, itemMediaUrl]);
+  }, [open, itemId, itemMediaType, itemMediaUrl]);
+  React.useEffect(() => {
+    if (open) setCommentCount(itemCommentsCount);
+  }, [open, itemId, itemCommentsCount]);
 
   React.useEffect(() => {
     let mounted = true;
@@ -344,7 +350,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
         if (!mounted) return;
         setMediaItems(nextMedias);
 
-        const preferredId = itemId;
+        const preferredId = selectedMediaIdRef.current ?? itemId;
         const idx = nextMedias.findIndex((m) => m.id === preferredId);
         setActiveMediaIndex(idx >= 0 ? idx : 0);
       } catch {
@@ -1105,11 +1111,14 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
   const desktopMedia = (
     <div className="relative h-full min-h-0 min-w-0 overflow-hidden" data-runway-content={embeddedPanel ? "true" : undefined}
+      data-runway-gallery={embeddedPanel && showMediaNav ? "true" : undefined}
       tabIndex={embeddedPanel && showMediaNav ? 0 : undefined}
       aria-label={embeddedPanel && showMediaNav ? 'Design photos, use left and right arrows' : undefined}
       onKeyDown={embeddedPanel && showMediaNav ? (event) => {
-        if (event.target !== event.currentTarget || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        if (event.target !== event.currentTarget || !['ArrowLeft', 'ArrowRight'].includes(event.key) ||
+            event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
         event.preventDefault();
+        event.stopPropagation();
         stepMedia(event.key === 'ArrowLeft' ? -1 : 1);
       } : undefined}
       onTouchStart={embeddedPanel ? (event) => {
@@ -1125,7 +1134,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
         const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
         if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.5) stepMedia(dx < 0 ? 1 : -1);
       } : undefined}>
-              <div className={embeddedPanel ? "h-full w-full overflow-hidden bg-transparent" : CONTENT_DISPLAY_FRAME_CLASS}>
+              <div className={embeddedPanel ? "desktop-runway-gallery-frame h-full w-full overflow-hidden bg-transparent" : CONTENT_DISPLAY_FRAME_CLASS}>
                 <MediaRenderer
                   kind={activeMedia?.type === 'POST_VIDEO' ? 'video' : 'image'}
                   src={activeMedia?.url || ''}
@@ -1168,9 +1177,24 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   >
                     <span aria-hidden="true" className="text-lg">›</span>
                   </button>
-                  <div className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full px-3 py-1 text-xs">
+                  {embeddedPanel ? (
+                    <div className="desktop-runway-media-strip" aria-label="Design gallery">
+                      <span aria-live="polite">{activeMediaIndex + 1} / {mediaItems.length}</span>
+                      <div className="desktop-runway-media-strip-items">
+                        {mediaItems.map((media, index) => (
+                          <button key={media.id} type="button" aria-label={`View image ${index + 1}`} aria-current={index === activeMediaIndex ? 'true' : undefined}
+                            onClick={event => { event.stopPropagation(); setActiveMediaIndex(index); }}>
+                            {media.type === 'POST_VIDEO' ? <span aria-hidden="true">▶</span> : (
+                              <ImageWithFallback src={media.url} fileId={media.fileId ?? undefined} alt="" fit="contain"
+                                className="h-full w-full" containerClassName="h-full w-full" rounded="none" loading="lazy"/>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : <div className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full px-3 py-1 text-xs">
                     {activeMediaIndex + 1} / {mediaItems.length}
-                  </div>
+                  </div>}
                 </>
               ) : null}
             </div>
@@ -1224,6 +1248,12 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   </div>
 
                 </div>
+
+                  {embeddedPanel && item?.id ? <div className="desktop-runway-reaction">
+                    <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
+                      initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
+                      ownerId={item.brandId} parentCollectionId={item.collectionId} size={19} />
+                  </div> : null}
 
                 {/* Title + description */}
                 <div className={embeddedPanel ? 'relative' : undefined}>
@@ -1296,11 +1326,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     tiles hold a fixed height so nothing reflows when a label
                     changes length. */}
                 <div className={embeddedPanel ? "desktop-runway-action-grid" : "grid grid-cols-6 gap-1.5"}>
-                  {embeddedPanel && item?.id ? <div className="desktop-runway-reaction">
-                    <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
-                      initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
-                      ownerId={item.brandId} parentCollectionId={item.collectionId} size={19} />
-                  </div> : null}
                   <button
                     type="button"
                     disabled={
@@ -1345,9 +1370,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         brandBagBlocked
                       }
                     />
-                    {embeddedPanel ? null : <span className={ACTION_TILE_LABEL_CLASS}>
+                    <span className={ACTION_TILE_LABEL_CLASS}>
                       {openingCustomComposer ? 'Loading' : BAG_IT_LABEL}
-                    </span>}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -1471,7 +1496,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
               {/* Sticky composer — pinned below the scrolling feed. */}
               <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "relative shrink-0 p-2" : "hidden") : "relative shrink-0 p-3"} onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-1.5 rounded-xl bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/10">
+                <div className={embeddedPanel ? "desktop-runway-comment-composer" : "flex items-center gap-1.5 rounded-xl bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/10"}>
                   <input
                     type="text"
                     value={commentText}
@@ -1485,6 +1510,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       }
                     }}
                     disabled={postingComment}
+                    aria-label="Add a comment"
                     placeholder="Add a comment..."
                     maxLength={500}
                     className="flex-1 border-none bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-white dark:placeholder:text-white/50"

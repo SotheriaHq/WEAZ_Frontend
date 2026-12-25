@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { createRunwayWheelGesture, runwaySwipeDirection } from './desktopRunwayGesture';
 import DesktopRunwayFeed, { requiresRunwayDesignRestore, seededRunwayRank, uniqueRunwayDesigns } from './DesktopRunwayFeed';
 
-const mocks = vi.hoisted(() => ({ fetchDiscovery: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetchDiscovery: vi.fn(), mediaKey: vi.fn() }));
 vi.mock('@/api/MarketApi', () => ({ getDesktopRunwayDiscovery: mocks.fetchDiscovery }));
 vi.mock('react-redux', () => ({useSelector: () => 'fixture-viewer'}));
 const render = (child: React.ReactElement) => {
@@ -18,7 +18,7 @@ vi.mock('./RunwayExposure', () => ({ default: ({ children }: {children: React.Re
 vi.mock('@/components/ImageWithFallback', () => ({ default: ({alt}: {alt: string}) => <span role="img" aria-label={alt}/> }));
 vi.mock('@/components/designs/DesignViewModalContent', () => ({
   default: ({item,embeddedPanel}: {item: MarketItem;embeddedPanel: {target: HTMLElement; detailsExpanded: boolean}}) =>
-    <>{item.collectionTitle}{createPortal(<div>{embeddedPanel.detailsExpanded ? item.collectionTitle : 'Details collapsed'}</div>, embeddedPanel.target)}</>,
+    <><div tabIndex={0} data-runway-gallery="true" onKeyDown={event => {if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') mocks.mediaKey(event.key);}}>{item.collectionTitle}</div>{createPortal(<div>{embeddedPanel.detailsExpanded ? item.collectionTitle : 'Details collapsed'}</div>, embeddedPanel.target)}</>,
 }));
 
 const item = (name: string, tag: string, id = name): MarketItem => ({
@@ -36,6 +36,20 @@ afterEach(() => {
 });
 
 describe('desktop fixed-stage Runway', () => {
+  it('uses stage left/right for media and keeps one direction-aware look at a time', () => {
+    mocks.mediaKey.mockClear();
+    render(<DesktopRunwayFeed items={[a,b]}/>);
+    const stage=screen.getByRole('region',{name:'Scroll through designs'});
+    fireEvent.keyDown(stage,{key:'ArrowRight'});
+    expect(mocks.mediaKey).toHaveBeenCalledWith('ArrowRight');
+    expect(stage.querySelector('[data-active-design]')).toHaveAttribute('data-active-design','Adire');
+    fireEvent.keyDown(stage,{key:'ArrowDown'});
+    expect(stage.querySelector('[data-active-design]')).toHaveAttribute('data-slide-direction','forward');
+    expect(stage.querySelectorAll('[data-active-design]')).toHaveLength(1);
+    fireEvent.keyDown(stage,{key:'ArrowUp'});
+    expect(stage.querySelector('[data-active-design]')).toHaveAttribute('data-slide-direction','backward');
+  });
+
   it('deduplicates repeated design media, excludes the initial rail anchor, and keeps panel stable when choosing a design', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', {configurable: true, value: vi.fn()});
     expect(uniqueRunwayDesigns([a, duplicate, b])).toEqual([a,b]);

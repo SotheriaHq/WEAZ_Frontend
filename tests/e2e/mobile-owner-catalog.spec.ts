@@ -42,6 +42,11 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false){
     if(path.includes('/designs/user/')||path.includes('/collections/user/')){
       return ok({items:path.includes('/designs/user/')&&!url.searchParams.has('onlyDeleted')?(visitor?[visitorDesign]:ownerStates?[design,pendingDesign,failedDesign]:[design]):[],hasNextPage:false});
     }
+    if(path.endsWith('/collections/market') && visitor) return ok({
+      items:[{id:'media-01',collectionId:'design-01',designId:'design-01',legacyCollectionId:'design-01',entityType:'DESIGN',coverMediaId:'media-01',mediaType:'POST_IMAGE',mediaUrl:cover,width:400,height:520,createdAt:'2026-11-01T00:00:00Z',collection:{id:'design-01',title:visitorDesign.title,description:'Fixture details',tags:[],minPrice:visitorDesign.minPrice,owner:{id:brandId,brandName:'Fixture Atelier',username:'fixtureatelier'}},commentsCount:8,threadsCount:4}],
+      hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:true,exhaustedReason:'NONE',
+    });
+    if(path.endsWith('/comments-unified')) return ok({items:[],hasNextPage:false,endCursor:null});
     if(path.includes('/draft'))return ok({items:ownerStates?[draftDesign]:[],hasNextPage:false});
     if(path.includes('/saved'))return ok({});
     if(path.includes('/notification'))return ok({items:[],unreadCount:2,total:0});
@@ -211,4 +216,22 @@ test('actual owner status tabs keep pending, draft and failed cards readable bel
     await expect(body.getByText(status).first()).toBeVisible();
     if(action)await expect(body.getByRole('button',{name:action})).toBeVisible();
   }
+});
+
+test('actual Catalog comment entry focuses exact desktop Runway comments and Back returns to the source tab',async({page})=>{
+  await page.setViewportSize({width:1440,height:850});
+  await installOwnerMocks(page,true);
+  const source='/profile/'+brandId+'?tab=Content';
+  await page.goto(source);
+  await dismissConsent(page);
+  const card=page.locator('[data-public-content-card="true"]').first();
+  await expect(card).toBeVisible({timeout:20000});
+  await card.getByRole('button',{name:/Open comments/i}).click();
+  await expect(page).toHaveURL(/\/runway\?.*comments=1/);
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await expect(meta.getByRole('region',{name:'Comments'})).toBeFocused({timeout:20000});
+  await expect(meta.getByRole('heading',{name:/A deliberately exceptionally long full garment title/})).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp('/profile/'+brandId+'\\?tab=Content$'));
+  await expect(card).toBeVisible({timeout:20000});
 });
