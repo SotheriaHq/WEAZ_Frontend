@@ -1,5 +1,5 @@
 import ThreadButton from '@/components/ui/ThreadButton';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import EmojiPicker, { EmojiStyle, Theme } from 'emoji-picker-react';
 import { useNavigate } from 'react-router-dom';
@@ -75,7 +75,7 @@ export type DesignViewModalProps = {
   onClose: () => void;
   onCommentCountChange?: (newCount: number) => void;
   backLabel?: string | null;
-  embeddedPanel?: { target: HTMLElement; detailsExpanded: boolean; actionsExpanded: boolean; commentsExpanded: boolean };
+  embeddedPanel?: { target: HTMLElement; detailsExpanded: boolean; actionsExpanded: boolean; commentsExpanded: boolean; focusComments?: boolean };
 };
 
 type ModalMedia = {
@@ -106,6 +106,18 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const descriptionDialog = React.useRef<HTMLDialogElement>(null);
   const [descriptionNeedsLayer, setDescriptionNeedsLayer] = React.useState(false);
   const embeddedTarget = embeddedPanel?.target;
+  const commentsFocusRef = useRef<HTMLDivElement>(null);
+  const shouldFocusComments = Boolean(embeddedPanel?.focusComments);
+  useEffect(() => {
+    if (!shouldFocusComments || !embeddedTarget) return;
+    const frame = window.requestAnimationFrame(() => {
+      const region = commentsFocusRef.current;
+      if (!region) return;
+      region.focus({ preventScroll: true });
+      region.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [shouldFocusComments, embeddedTarget, item?.collectionId, item?.id]);
   React.useLayoutEffect(() => {
     if (!embeddedTarget || !descriptionMeasure.current) return;
     const measure = descriptionMeasure.current;
@@ -1442,7 +1454,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
               {/* Comments sit directly on the panel surface: no card, no border,
                   no tinted inner box — the list scrolls inline against the modal
                   background so the text reads as part of the content. */}
-              <div className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "min-h-0 flex-1 overflow-hidden px-2 py-2" : "hidden") : "min-h-0 flex-1 overflow-hidden px-3.5 py-3 md:px-4"}>
+              <div ref={commentsFocusRef} role="region" aria-label="Comments" tabIndex={-1} className={embeddedPanel ? (embeddedPanel.commentsExpanded ? "min-h-0 flex-1 overflow-hidden px-2 py-2" : "hidden") : "min-h-0 flex-1 overflow-hidden px-3.5 py-3 md:px-4"}>
                 <DesignCommentsPanel
                   boundedDesktopPaging={isEmbedded}
                   mediaId={activeMediaId ?? item.id}

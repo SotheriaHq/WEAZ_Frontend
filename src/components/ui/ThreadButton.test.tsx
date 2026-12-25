@@ -73,7 +73,7 @@ describe('Runway Thread control', () => {
     const toggle = vi.mocked(ReactionsApi.toggleCollectionMediaThread);
     let confirm: ((count: number) => void) | undefined;
     toggle.mockReturnValueOnce(new Promise((resolve) => {
-      confirm = (threads) => resolve({ threads } as Awaited<ReturnType<typeof ReactionsApi.toggleCollectionMediaThread>>);
+      confirm = (threads) => resolve({ threads, threaded: true, dislikes: 0 });
     }));
     const store = makeStore();
     const initial = render(fixture(store, 9));
@@ -112,7 +112,7 @@ describe('Runway Thread control', () => {
 
   it('unthreads from one to zero and animates only the glyph', async () => {
     const toggle = vi.mocked(ReactionsApi.toggleCollectionMediaThread);
-    toggle.mockResolvedValueOnce({ threads: 0 } as Awaited<ReturnType<typeof ReactionsApi.toggleCollectionMediaThread>>);
+    toggle.mockResolvedValueOnce({ threads: 0, threaded: false, dislikes: 0 });
     render(fixture(makeStore(), 1, true));
     const count = screen.getByRole('button', { name: 'View 1 thread' });
     fireEvent.click(screen.getByRole('button', { name: 'Unthread' }));

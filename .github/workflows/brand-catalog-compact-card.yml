@@ -1,0 +1,19 @@
+name: Brand catalog compact cards
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - '.github/workflows/brand-catalog-compact-card.yml'
+      - 'src/**'
+jobs:
+  mounted-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/pages/catalog/Catalog.compactCards.test.tsx src/lib/catalogRunwayResume.test.ts src/api/ReactionsApi.test.ts src/components/ui/ThreadButton.test.tsx src/components/runway/DesktopRunwayFeed.test.tsx src/lib/runwayDesignFocus.test.ts

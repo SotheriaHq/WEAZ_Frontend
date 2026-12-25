@@ -14,7 +14,7 @@ import ManageAccessModal from './ManageAccessModal';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { apiClient } from '@/api/httpClient';
 import { toast } from 'sonner';
-import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST } from '@/constants/clipping';
+import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST, CLIP_OWN_CONTENT_TOAST } from '@/constants/clipping';
 import type { RootState } from '@/store';
 
 import { getCatalogEntityCardCopy, resolveCatalogEntityCardBranch } from './catalogEntityCardModel';
@@ -27,6 +27,9 @@ export interface CollectionCardProps {
   collection: CollectionDto;
   cardKind?: 'design' | 'collection';
   onClick?: (id: string) => void;
+  onOpenComments?: (id: string) => void;
+  onOpenPublishedDesign?: (id: string) => void;
+  brandScopedCatalog?: boolean;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
   onRestore?: (id: string) => void;
@@ -49,6 +52,9 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   collection, 
   cardKind,
   onClick,
+  onOpenComments,
+  onOpenPublishedDesign,
+  brandScopedCatalog = false,
   onEdit, 
   onDelete,
   onRestore,
@@ -277,6 +283,8 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   const showStacked = Boolean(saleBand && baseBand);
   const singleBand = saleBand ?? baseBand;
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
+  const viewerId = useSelector((s: RootState) => s.user.profile?.id);
+  const ownsCard = Boolean(viewerId && collection.ownerId && viewerId === collection.ownerId);
   const [isSavedLocal, setIsSavedLocal] = useState(false);
   const [saveBusyLocal, setSaveBusyLocal] = useState(false);
   const isControlled = typeof isSavedProp === 'boolean' && typeof onToggleSave === 'function';
@@ -308,6 +316,10 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
 
   const handleToggleSave = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (ownsCard) {
+      toast.info(CLIP_OWN_CONTENT_TOAST);
+      return;
+    }
     if (isControlled) {
       onToggleSave?.(collection.id);
       return;
@@ -341,9 +353,20 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   const richTextBelow = publicTextBelow || (ownerTextBelow && !isDraft && !isDeleted && !clientStatus && backendStatus === "PUBLISHED");
   const layoutTextBelow = ownerTextBelow || richTextBelow;
   const canSharePublicCard = String(collection.visibility ?? "").toUpperCase() === "PUBLIC" && backendStatus === "PUBLISHED";
+  const scopedDesignCard = brandScopedCatalog && cardBranch === 'design' && richTextBelow;
+  const compactPublishedDesign = scopedDesignCard && canSharePublicCard && canOpenCard;
+  const openCardComments = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!canOpenCard || !canSharePublicCard || !onOpenComments) return;
+    commentsMotion.trigger();
+    onOpenComments(collection.id);
+  };
   const openPublicCard = (event: React.MouseEvent) => {
     event.stopPropagation();
-    if (canOpenCard) onClick?.(collection.id);
+    if (canOpenCard) {
+      if (compactPublishedDesign && onOpenPublishedDesign) onOpenPublishedDesign(collection.id);
+      else onClick?.(collection.id);
+    }
   };
   const sharePublicCard = async (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -364,12 +387,14 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
     <div 
       data-entity-type={entityType}
       data-card-branch={cardBranch}
+      data-catalog-entity-id={collection.id}
+      data-compact-brand-design={compactPublishedDesign ? 'true' : undefined}
       data-card-layout={layoutTextBelow ? 'image-text' : 'overlay'}
       data-public-content-card={publicTextBelow ? 'true' : undefined}
       className={`relative group w-full overflow-hidden shadow-md transition-transform duration-200 rounded-xl ${ownerTextBelow ? 'border border-theme bg-[color:var(--surface-base)]' : publicTextBelow ? 'bg-[color:var(--surface-base)]' : ''} ${
         canOpenCard ? 'cursor-pointer md:hover:scale-[1.02]' : 'cursor-default'
       }`}
-      onClick={canOpenCard ? () => onClick?.(collection.id) : undefined}
+      onClick={canOpenCard ? (compactPublishedDesign ? openPublicCard : () => onClick?.(collection.id)) : undefined}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -535,6 +560,26 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
               </DropdownMenu>
             </Dropdown>
           </div>
+        )}
+
+        {compactPublishedDesign && (
+          <>
+            <button type="button" className="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--brand-accent)]"
+              aria-label={`${copy.viewLabel}: ${displayTitle}`} onClick={openPublicCard}>
+              <span aria-hidden="true" className="absolute bottom-1 left-2 hidden text-xs font-semibold text-[color:var(--brand-accent)] md:group-hover:inline md:group-focus-within:inline">{copy.viewLabel} ↗</span>
+            </button>
+            <div className="absolute left-1 top-1 z-20 flex items-center gap-1" aria-label="Design interactions">
+              <ThreadButton variant="catalog" contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount}
+                initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} size={20} />
+              <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center border-0 bg-transparent disabled:opacity-50"
+                onClick={(event) => {clipMotion.trigger(); void handleToggleSave(event);}}
+                disabled={resolvedSaveBusy || ownsCard} aria-pressed={resolvedSaved}
+                aria-label={ownsCard ? 'Clip unavailable on your own design' : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}
+                title={ownsCard ? CLIP_OWN_CONTENT_TOAST : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
+                <span ref={clipMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="clip" size={20} active={resolvedSaved} /></span>
+              </button>
+            </div>
+          </>
         )}
 
         {/* Vertical Action Bar (like in Reels) - Right side */}
@@ -832,8 +877,8 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
       )}
 
       {richTextBelow && (
-        <div data-public-card-metadata={publicTextBelow ? true : undefined} data-owner-card-metadata={ownerTextBelow ? true : undefined} className="min-w-0 space-y-1.5 px-2.5 py-2 text-theme">
-          {(brandName || username) && (
+        <div data-public-card-metadata={publicTextBelow ? true : undefined} data-owner-card-metadata={ownerTextBelow ? true : undefined} className={`min-w-0 text-theme ${compactPublishedDesign ? 'px-2 py-1 space-y-0.5' : 'px-2.5 py-2 space-y-1.5'}`}>
+          {!scopedDesignCard && (brandName || username) && (
             <div className="flex min-w-0 items-start gap-2">
               <ImageWithFallback src={brandLogo} fileId={collection.brandLogoFileId} alt="" fit="cover" containerClassName="size-7 shrink-0 rounded-sm" rounded="sm" fallbackName={brandName || username || 'B'} />
               <div className="min-w-0 flex-1 break-words">
@@ -843,15 +888,24 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             </div>
           )}
           <h3 className="text-sm font-bold leading-snug [overflow-wrap:anywhere]">{displayTitle}</h3>
-          {previewSources.length > 1 && previewSources[hoverFrame]?.productName && <p className="text-xs text-theme-secondary [overflow-wrap:anywhere]">{previewSources[hoverFrame].productName}</p>}
+          {!compactPublishedDesign && previewSources.length > 1 && previewSources[hoverFrame]?.productName && <p className="text-xs text-theme-secondary [overflow-wrap:anywhere]">{previewSources[hoverFrame].productName}</p>}
           <div className="flex flex-wrap items-baseline justify-between gap-1">
             {(baseBand || saleBand) && <div className="min-w-0 [overflow-wrap:anywhere]">
               {showStacked && baseBand && <p className="text-[10px] aru-price-former" aria-label="Original price">{baseBand}</p>}
               <p className="text-xs font-bold aru-price-current" aria-label={saleBand ? "Sale price" : "Price band"}>{singleBand}</p>
             </div>}
-            <span className="text-xs text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
+            {!compactPublishedDesign && <span className="text-xs text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>}
           </div>
-          {hasPersistedCollectionId && (
+          {compactPublishedDesign ? (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1">
+              <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
+              {onOpenComments && <button type="button" className="inline-flex min-h-9 items-center gap-1" onClick={openCardComments} aria-label={`Open comments (${commentsCount}) for ${displayTitle}`}>
+                <span ref={commentsMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="comments-chat" size={20} /></span>
+                <span className="text-xs font-medium">{commentsCount}</span>
+              </button>}
+              <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>
+            </div>
+          ) : hasPersistedCollectionId && (!scopedDesignCard || canSharePublicCard) ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Design interactions">
               <ThreadButton contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount} initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} />
               <button type="button" className="inline-flex min-h-9 items-center justify-center" onClick={(event) => { clipMotion.trigger(); handleToggleSave(event); }} disabled={resolvedSaveBusy} aria-label={resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
@@ -863,8 +917,8 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
               </button>
               {canSharePublicCard && <button type="button" className="inline-flex min-h-9 items-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>}
             </div>
-          )}
-          {canOpenCard && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)] text-left" onClick={openPublicCard}>{copy.viewLabel}</button>}
+          ) : null}
+          {canOpenCard && !compactPublishedDesign && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)] text-left" onClick={openPublicCard}>{copy.viewLabel}</button>}
         </div>
       )}
     </div>

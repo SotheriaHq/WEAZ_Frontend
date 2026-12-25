@@ -290,7 +290,16 @@ const Runway: React.FC<RunwayProps> = () => {
   };
   const [viewItem, setViewItem] = useState<MarketItem | null>(null);
   const [commentsItem, setCommentsItem] = useState<MarketItem | null>(null);
-  const closeCommentsSheet = useCallback(() => setCommentsItem(null), []);
+  const closeCommentsSheet = useCallback(() => {
+    setCommentsItem(null);
+    if (searchParams.get('comments') === '1') {
+      setSearchParams(prev => {
+        const next = new URLSearchParams(prev);
+        next.delete('comments');
+        return next;
+      }, { replace: true, state: location.state });
+    }
+  }, [searchParams, setSearchParams, location.state]);
   const [error, setError] = useState<string | null>(null);
   useMarketSignals('Runway');
   const isMobileReels = useSelector(selectIsMobile);
@@ -379,6 +388,8 @@ const Runway: React.FC<RunwayProps> = () => {
   }, [refetch]);
 
   const isDesignFocus = searchParams.get('feedMode') === 'designFocus';
+  const focusCommentsRequested = isDesignFocus && searchParams.get('comments') === '1';
+  const openedFocusComments = useRef<string | null>(null);
   const isPinnedMode = searchParams.get('feedMode') === 'searchPinned' || isDesignFocus;
   const pinnedQuery = isDesignFocus ? '' : searchParams.get('query') ?? '';
   const focusMediaId = isDesignFocus ? searchParams.get('anchorMediaId') ?? undefined : undefined;
@@ -402,6 +413,18 @@ const Runway: React.FC<RunwayProps> = () => {
       .filter((item) => item.designId === pinnedAnchorId || item.collectionId === pinnedAnchorId)
       .map((item) => focusMediaId && item.id === focusMediaId ? { ...item, initialMediaId: focusMediaId } : item);
   }, [isDesignFocus, pinnedItems, pinnedFeed.data, pinnedAnchorId, focusMediaId]);
+
+  useEffect(() => {
+    if (!focusCommentsRequested || !isMobileReels || !pinnedAnchorId) {
+      if (!focusCommentsRequested) openedFocusComments.current = null;
+      return;
+    }
+    const matched = presentationItems.find(item =>
+      item.designId === pinnedAnchorId || item.collectionId === pinnedAnchorId);
+    if (!matched || openedFocusComments.current === pinnedAnchorId) return;
+    openedFocusComments.current = pinnedAnchorId;
+    setCommentsItem(matched);
+  }, [focusCommentsRequested, isMobileReels, pinnedAnchorId, presentationItems]);
 
   useEffect(() => {
     setPinnedCursor(undefined);
@@ -860,7 +883,7 @@ const Runway: React.FC<RunwayProps> = () => {
       );
     }
 
-    if (!desktopGallery && presentationItems.length > 0) return (
+    if ((!desktopGallery || focusCommentsRequested) && presentationItems.length > 0) return (
       <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full flex-col gap-0 overflow-hidden bg-[color:var(--surface-primary)] px-2 pb-2">
         <RunwayQueueNotices />
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
@@ -868,7 +891,7 @@ const Runway: React.FC<RunwayProps> = () => {
           <div className="flex items-center gap-3 text-sm"><button type="button" onClick={exitPinnedToDefaultFeed}>{isDesignFocus ? '↩️ Back' : 'Exit pin'}</button>{!isDesignFocus && <button type="button" onClick={broadenPinnedSearch}>Broaden search</button>}</div>
         </div>
         <div className="min-h-0 flex-1">
-          <DesktopRunwayFeed remoteDiscovery key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}
+          <DesktopRunwayFeed remoteDiscovery focusComments={focusCommentsRequested} key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}
             discoveryItems={isDesignFocus ? runwayReelsItems : undefined} discoveryHasMore={isDesignFocus ? !feedQuery.isPlaceholderData && reelsHasMore : undefined} discoveryLoadingMore={isDesignFocus ? reelsFetchingMore : undefined} onLoadMoreDiscovery={isDesignFocus ? () => void handleReelsLoadMore() : undefined}
             onPickExternal={isDesignFocus ? entry => navigate(buildRunwayDesignFocusHref(runwayIdentity(entry), new URLSearchParams({openMedia:entry.id}).toString()), {state:{returnTo:location.pathname+location.search}}) : undefined} />
         </div>
