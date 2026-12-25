@@ -1,0 +1,101 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import StoreProductCard, { type StoreProduct } from './StoreProductCard';
+import { clearCachedMediaUrls } from '@/utils/mediaUrlCache';
+
+const api = vi.hoisted(() => ({ getSignedS3Url: vi.fn(), getSignedFileUrl: vi.fn(), getSignedMediaSourceUrl: vi.fn() }));
+vi.mock('@/api/BrandApi', () => ({ brandApi: api }));
+vi.mock('react-redux', () => ({
+  useDispatch: () => vi.fn(),
+  useSelector: (selector: (state: unknown) => unknown) => selector({
+    user: { isAuthenticated: false, profile: null }, wishlist: { wishlistedIds: new Set() },
+  }),
+}));
+vi.mock('@/features/wishlistSlice', () => ({ addToWishlist: vi.fn(), removeFromWishlist: vi.fn() }));
+vi.mock('@/hooks/useBagging', () => ({ useBagging: () => ({ bagProduct: vi.fn(), getPulseStatus: () => 'enabled', loadingByProductId: {} }) }));
+vi.mock('@/currency/PriceEstimate', () => ({ PriceEstimate: () => null }));
+vi.mock('@/components/icons/AruIcon', () => ({ AruIcon: () => null }));
+vi.mock('@/components/icons/useAruMotionFeedback', () => ({ useAruMotionFeedback: () => ({ ref: null, trigger: vi.fn() }) }));
+
+const raw = 'https://account.r2.cloudflarestorage.com/private/synthetic-product.webp';
+const first = 'https://media.example.invalid/public/synthetic-first.webp';
+const second = 'https://media.example.invalid/public/synthetic-second.webp';
+
+const product = (id: string, url?: string): StoreProduct => ({
+  id, collectionId: '', brandId: 'brand-fixture', name: `Fixture ${id}`,
+  price: 10000, effectivePrice: 10000, isOnSale: false,
+  thumbnail: url, images: url ? [url] : [], sizes: [], sizeAvailability: [], colors: [],
+  totalStock: 1, isLowStock: false, isOutOfStock: false, isFeatured: false,
+  threadsCount: 0, viewsCount: 0,
+  brand: { id: 'brand-fixture', name: 'Fixture brand', currency: 'NGN', acceptsOrders: true },
+});
+
+describe('Store product card media entry', () => {
+  beforeEach(() => {
+    clearCachedMediaUrls();
+    vi.resetAllMocks();
+  });
+
+  it('renders the current usable source on cold entry and warm remount without preliminary no-image or a signing request', async () => {
+    let view = render(<StoreProductCard product={product('a', first)} />);
+    expect(screen.getByAltText('Fixture a')).toHaveAttribute('src', first);
+    expect(screen.queryByText('No image')).not.toBeInTheDocument();
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByAltText('Fixture a')).toHaveAttribute('src', first);
+    view.unmount();
+    view = render(<StoreProductCard product={product('a', first)} />);
+    expect(screen.getByAltText('Fixture a')).toHaveAttribute('src', first);
+    expect(api.getSignedS3Url).not.toHaveBeenCalled();
+    expect(api.getSignedFileUrl).not.toHaveBeenCalled();
+  });
+
+  it('normalizes the owner catalogue legacy object image entries without throwing or false missing media', async () => {
+    const ownerProduct = { ...product('owner'), images: [{ url: first }] as unknown as string[] };
+    render(<StoreProductCard product={ownerProduct} isOwnerView />);
+    expect(screen.getByAltText('Fixture owner')).toHaveAttribute('src', first);
+    expect(screen.queryByText('No image')).not.toBeInTheDocument();
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByAltText('Fixture owner')).toHaveAttribute('src', first);
+  });
+
+  it('does not label a pending resolver missing, then reuses the exact same-session cached entry', async () => {
+    let resolve!: (value: string) => void;
+    api.getSignedS3Url.mockImplementation(() => new Promise((done) => { resolve = done; }));
+    const view = render(<StoreProductCard product={product('a', raw)} />);
+    expect(view.container.querySelector('img')).toBeNull();
+    expect(screen.queryByText('No image')).not.toBeInTheDocument();
+    await act(async () => { resolve(first); });
+    await waitFor(() => expect(screen.getByAltText('Fixture a')).toHaveAttribute('src', first));
+    view.unmount();
+    render(<StoreProductCard product={product('a', raw)} />);
+    expect(screen.getByAltText('Fixture a')).toHaveAttribute('src', first);
+    expect(api.getSignedS3Url).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a late prior-actor capability and a former product while displaying a newly supplied source immediately', async () => {
+    let resolve!: (value: string) => void;
+    api.getSignedS3Url.mockImplementation(() => new Promise((done) => { resolve = done; }));
+    const view = render(<StoreProductCard product={product('a', raw)} />);
+    await act(async () => { clearCachedMediaUrls(); });
+    await act(async () => { resolve(first); });
+    expect(view.container.querySelector('img')).toBeNull();
+    expect(api.getSignedS3Url).toHaveBeenCalledTimes(1);
+    view.rerender(<StoreProductCard product={product('b', second)} />);
+    expect(screen.getByAltText('Fixture b')).toHaveAttribute('src', second);
+    expect(screen.queryByAltText('Fixture a')).not.toBeInTheDocument();
+    await act(async () => { clearCachedMediaUrls(); });
+    expect(view.container.querySelector('img')).toBeNull();
+  });
+
+  it('shows unavailable only after actual resolution failure or no source, and handles browser image errors', async () => {
+    api.getSignedS3Url.mockResolvedValue(null);
+    const view = render(<StoreProductCard product={product('a', raw)} />);
+    expect(screen.queryByText('No image')).not.toBeInTheDocument();
+    expect(await screen.findByText('No image')).toBeInTheDocument();
+    view.rerender(<StoreProductCard product={product('b', first)} />);
+    await act(async () => { fireEvent.error(screen.getByAltText('Fixture b')); });
+    expect(await screen.findByText('No image')).toBeInTheDocument();
+    view.rerender(<StoreProductCard product={product('c')} />);
+    expect(screen.getByText('No image')).toBeInTheDocument();
+  });
+});

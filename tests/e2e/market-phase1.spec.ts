@@ -398,6 +398,33 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     });
   }
 
+  test('compact Market top controls: card media cold and warm routes never announce missing usable media', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await installMarketMocks(page, { localOnly: true, expandedFixture: true });
+    await page.addInitScript(() => {
+      const doc = document as Document & { marketMissingMediaCount?: number };
+      doc.marketMissingMediaCount = 0;
+      new MutationObserver(() => {
+        if ([...document.querySelectorAll('[data-card-branch="product"]')].some((card) =>
+          [...card.querySelectorAll('span')].some((span) => span.textContent === 'No image'),
+        )) doc.marketMissingMediaCount = (doc.marketMissingMediaCount ?? 0) + 1;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await dismissCookieBanner(page);
+    const catalog = page.locator('#market-all-pieces');
+    const firstCard = catalog.locator('[data-market-cell]').first();
+    await expect(firstCard.getByRole('heading', { name: 'Silk Adire Slip Dress' })).toBeVisible();
+    await expect(firstCard.getByAltText('Silk Adire Slip Dress')).toHaveAttribute('src', IMG_FIXTURE);
+    await catalog.getByRole('link', { name: 'View all', exact: true }).click();
+    await expect(page).toHaveURL(/view=all/);
+    await expect(firstCard.getByAltText('Silk Adire Slip Dress')).toHaveAttribute('src', IMG_FIXTURE);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/view=all/);
+    await expect(firstCard.getByAltText('Silk Adire Slip Dress')).toHaveAttribute('src', IMG_FIXTURE);
+    expect(await page.evaluate(() => (document as Document & { marketMissingMediaCount?: number }).marketMissingMediaCount)).toBe(0);
+  });
+
   test('compact Market top controls: actual preview, style rail and full route at 390px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
