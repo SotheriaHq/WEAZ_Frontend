@@ -11,6 +11,12 @@ export function classifyPayoutSyncError(error: unknown): PayoutSyncNotice {
   if (response?.status===428 || ['STEP_UP_REQUIRED','MFA_ENROLLMENT_REQUIRED','PARENT_SESSION_VERIFICATION_REQUIRED'].includes(code ?? '')) {
     return {tone:'error',security:true,message:'Verification could not be opened. Use Password & security to check your verification method, then return and save again.'};
   }
+  if (response?.status===503 && code==='PAYOUT_DESTINATION_EXECUTION_UNAVAILABLE') {
+    return {tone:'error',message:'Payout-account synchronization is temporarily unavailable. Contact support before trying again.'};
+  }
+  if (response?.status===503 && code==='PAYOUT_BANK_CLAIMS_NOT_READY') {
+    return {tone:'error',message:'Payout-account ownership checks are temporarily unavailable. Refresh status or contact support before trying again.'};
+  }
   if (response?.status===429) return {tone:'error',message:'Too many attempts. Wait a minute before trying again.'};
   if (response?.status===403) return {tone:'error',message:'This action was not allowed. Check your account access and verified email before retrying.'};
   if (response?.status===401) return {tone:'error',message:'Your sign-in is no longer valid. Sign in again before retrying.'};

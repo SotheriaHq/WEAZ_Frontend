@@ -9,6 +9,12 @@ describe('payout result is authoritative',()=>{
  it('explicit sandbox status cannot be misrepresented as ownership verification',()=>{
    expect(payoutSyncOutcome({status:'ACTIVE',isReady:true,resolution:{status:'SYNTHETIC'}} as StorePaymentAccountSummary,'Synced').notice.message).toContain('ownership is not verified');
  });
+ it('reports only the two typed 503 responses without treating unknown outcomes as confirmed',()=>{
+   expect(classifyPayoutSyncError({response:{status:503,data:{code:'PAYOUT_DESTINATION_EXECUTION_UNAVAILABLE'}}}).message).toContain('synchronization is temporarily unavailable');
+   expect(classifyPayoutSyncError({response:{status:503,data:{data:{code:'PAYOUT_BANK_CLAIMS_NOT_READY'}}}}).message).toContain('ownership checks are temporarily unavailable');
+   expect(classifyPayoutSyncError({response:{status:503,data:{code:'UNKNOWN'}}}).message).toContain('could not confirm');
+   expect(classifyPayoutSyncError({response:{status:500,data:{code:'PAYOUT_DESTINATION_EXECUTION_UNAVAILABLE'}}}).message).toContain('could not confirm');
+ });
  it('428 failures are visible security recovery, network failures unknown',()=>{
    expect(classifyPayoutSyncError({response:{status:428}}).security).toBe(true);
    expect(classifyPayoutSyncError(new Error('fixture')).message).toContain('could not confirm');
