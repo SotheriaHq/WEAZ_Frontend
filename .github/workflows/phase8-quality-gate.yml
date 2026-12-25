@@ -133,7 +133,7 @@ jobs:
         run: npx vitest run src/components/runway/DesktopRunwayFeed.test.tsx src/components/runway/RunwayReelsFeed.test.tsx
 
       - name: Mobile owner catalogue and About presentation
-        run: npx vitest run src/pages/catalog/Catalog.phase3.test.ts src/components/profile/tabs/AboutTab.test.tsx
+        run: npx vitest run src/pages/catalog/Catalog.phase3.test.ts src/components/profile/tabs/AboutTab.test.tsx src/components/reviews/ReviewsTab.audience.test.tsx
 
       - name: Composed Market URL state, page merging, Island navigation & Liquid Glass optics
         run: npx vitest run src/features/market-v2/marketV2.test.ts src/features/market-v2/marketPhase1.test.tsx src/features/market-v2/marketAudiencePrivacy.test.tsx src/__tests__/marketComposedPageLayout.test.tsx src/__tests__/marketSectionComposedPage.test.tsx src/__tests__/searchSuggestions.test.ts src/lib/searchHistory.test.ts src/components/search/SearchBar.audiencePrivacy.test.tsx src/features/search/useCommittedSearch.test.tsx src/pages/SearchResultsPage.test.tsx src/lib/searchRouting.test.ts src/lib/runwayDesignFocus.test.ts src/components/search/SearchProductRefine.test.tsx src/components/navigation/islandBottomNav.test.ts src/components/ui/__tests__/liquidGlassOptics.test.ts

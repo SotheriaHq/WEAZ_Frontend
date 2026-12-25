@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import reviewApi, { type ReviewDto, type ReviewListDto, type ReviewSummaryDto, type UpdateReviewPayload } from '@/api/ReviewApi';
 import DeleteReviewConfirmDialog from './DeleteReviewConfirmDialog';
@@ -38,20 +38,21 @@ function ReviewSkeleton() {
   );
 }
 
-export default function ReviewsTab({
+function ReviewsTabForAudience({
   brandId,
   currentUserId,
   initialItems = [],
   initialSummary = emptySummary,
 }: ReviewsTabProps) {
-  const [items, setItems] = useState<ReviewDto[]>(initialItems);
-  const [summary, setSummary] = useState<ReviewSummaryDto>(initialSummary);
+  const [items, setItems] = useState<ReviewDto[]>(brandId ? [] : initialItems);
+  const [summary, setSummary] = useState<ReviewSummaryDto>(brandId ? emptySummary : initialSummary);
   const [loading, setLoading] = useState(Boolean(brandId));
   const [error, setError] = useState<string | null>(null);
-  const [featureDisabled, setFeatureDisabled] = useState(false);
   const [editingReview, setEditingReview] = useState<ReviewDto | null>(null);
   const [deleteReview, setDeleteReview] = useState<ReviewDto | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const latestRequest = useRef(0);
+  const mounted = useRef(false);
 
   const applyList = useCallback((list: ReviewListDto) => {
     setItems(list.items);
@@ -63,28 +64,27 @@ export default function ReviewsTab({
       setLoading(false);
       return;
     }
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
-    setFeatureDisabled(false);
     try {
       const response = await reviewApi.getBrandReviews(brandId, { limit: 20 }, currentUserId);
-      applyList(response);
-    } catch (nextError) {
-      const status = (nextError as { status?: number })?.status;
-      if (status === 403) {
-        setFeatureDisabled(true);
+      if (mounted.current && latestRequest.current === request) applyList(response);
+    } catch {
+      if (mounted.current && latestRequest.current === request) {
         setItems([]);
         setSummary(emptySummary);
-      } else {
-        setError(nextError instanceof Error ? nextError.message : 'Unable to load reviews.');
+        setError('Verified reviews could not be loaded. Please try again later.');
       }
     } finally {
-      setLoading(false);
+      if (mounted.current && latestRequest.current === request) setLoading(false);
     }
   }, [applyList, brandId, currentUserId]);
 
   useEffect(() => {
+    mounted.current = true;
     void load();
+    return () => { mounted.current = false; latestRequest.current += 1; };
   }, [load]);
 
   const hasReviews = items.length > 0;
@@ -95,10 +95,12 @@ export default function ReviewsTab({
 
   const handleEdit = async (payload: UpdateReviewPayload) => {
     if (!editingReview) return;
-    const updated = await reviewApi.updateReview(editingReview.id, payload);
-    setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-    setEditingReview(null);
-    toast.success('Review updated');
+    await reviewApi.updateReview(editingReview.id, payload);
+    if (mounted.current) {
+      setEditingReview(null);
+      toast.success('Review updated');
+      if (brandId) void load();
+    }
   };
 
   const handleDelete = async () => {
@@ -119,10 +121,6 @@ export default function ReviewsTab({
       setDeleting(false);
     }
   };
-
-  if (featureDisabled) {
-    return null;
-  }
 
   if (loading) {
     return <ReviewSkeleton />;
@@ -184,4 +182,9 @@ export default function ReviewsTab({
       />
     </section>
   );
+}
+
+export default function ReviewsTab(props: ReviewsTabProps) {
+  // Scope both response data and pending edit/delete UI to the exact profile and viewer.
+  return <ReviewsTabForAudience key={JSON.stringify([props.brandId ?? null, props.currentUserId ?? null])} {...props} />;
 }

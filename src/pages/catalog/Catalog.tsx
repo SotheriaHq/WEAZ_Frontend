@@ -20,7 +20,7 @@ import AddCollectionDropdown from '../../components/profile/AddCollectionDropdow
 import ProfileHeaderSkeleton from '../../components/profile/ProfileHeaderSkeleton';
 import ScrollAssist from '../../components/ui/ScrollAssist';
 import ProfileImageModal from '../../components/profile/ProfileImageModal';
-import ReviewsTab from '../../components/profile/tabs/ReviewsTab';
+import ReviewsTab from '@/components/reviews/ReviewsTab';
 import AboutTab from '../../components/profile/tabs/AboutTab';
 import InlineCollectionViewer from '../../components/collections/InlineCollectionViewer';
 import CatalogEntityCard from '../../components/profile/CatalogEntityCard';
@@ -36,8 +36,7 @@ import {
 } from '@/features/designs/designPublishJob';
 import { readDesignPublishRecovery } from '@/features/designs/designPublishRecovery';
 import ProfileHeaderQuickEditModal from '../../components/profile/ProfileHeaderQuickEditModal';
-import type { BrandProfileDto, CollectionDto, ReviewRatingDistributionItem } from '../../types/profile';
-import type { ProductReviewResponse } from '../../api/ReviewsApi';
+import type { BrandProfileDto, CollectionDto } from '../../types/profile';
 import { useSignedFileUrl as useSignedFileUrlHook } from '../../hooks/useSignedFileUrl';
 import type { StoreStatusResponse } from '../../api/StoreApi';
 import CatalogShopTab from '@/components/catalog/CatalogShopTab';
@@ -88,12 +87,6 @@ import ComingSoon from '../placeholders/ComingSoon';
 
 type TabType = 'Content' | 'Store' | 'Reviews' | 'Us' | 'Drafts';
 type VisibilityFilter = CatalogVisibilityFilter;
-type BrandReviewsCache = {
-  reviews: ProductReviewResponse[];
-  averageRating: number;
-  totalReviews: number;
-  ratingDistribution: ReviewRatingDistributionItem[];
-};
 const VISIBILITY_FILTERS: VisibilityFilter[] = ['Public', 'Private'];
 const OWNER_VISIBILITY_FILTERS: VisibilityFilter[] = [
   'Public',
@@ -218,18 +211,8 @@ const ProfilePage: React.FC = () => {
     collections,
     collectionsLoading,
     collectionsError,
-    reviews,
-    averageRating,
-    totalReviews,
-    ratingDistribution,
-    reviewsLoading,
-    reviewsError,
-    loadedReviewsBrandId,
-    reviewFlags,
-    reviewFlagsLoading,
     displayData,
     fetchCollections,
-    fetchReviews,
     fetchBrandProfile,
     brandProfileError,
     deleteCollection: deleteOwnedCollection,
@@ -511,30 +494,6 @@ const ProfilePage: React.FC = () => {
   }, [fetchCollections, isOwner, location.pathname, location.search, location.state, navigate, publishTasks, user?.id]);
 
   const isEditModalOpen = searchParams.get('modal') === 'brand-setup';
-  const activeReviewsBrandId = isOwner
-    ? user?.id ?? null
-    : isVisitorView
-      ? routeBrandId ?? null
-      : null;
-  const cachedReviewsForActiveBrand = activeReviewsBrandId
-    ? queryClient.getQueryData<BrandReviewsCache>(queryKeys.reviews.brand(activeReviewsBrandId))
-    : undefined;
-  const hasLoadedActiveReviews =
-    Boolean(activeReviewsBrandId) && loadedReviewsBrandId === activeReviewsBrandId;
-  const reviewsDisplayData: BrandReviewsCache = hasLoadedActiveReviews
-    ? { reviews, averageRating, totalReviews, ratingDistribution }
-    : cachedReviewsForActiveBrand ?? {
-        reviews: [],
-        averageRating: 0,
-        totalReviews: 0,
-        ratingDistribution: [],
-      };
-  const reviewsTabLoading =
-    Boolean(activeReviewsBrandId) &&
-    !hasLoadedActiveReviews &&
-    !cachedReviewsForActiveBrand &&
-    reviewsLoading;
-
   const getHasDismissedBrandSetup = useCallback(() => {
     const DISMISS_KEY = 'wiez.brandProfileSetup.dismissedUntil';
     if (typeof window === 'undefined') return false;
@@ -543,23 +502,7 @@ const ProfilePage: React.FC = () => {
     return Boolean(dismissedUntil && dismissedUntil > Date.now());
   }, []);
 
-  useEffect(() => {
-    if (activeTab !== 'Reviews' || reviewFlagsLoading || !reviewFlags.readEnabled) {
-      return;
-    }
 
-    if (activeReviewsBrandId && loadedReviewsBrandId !== activeReviewsBrandId && !reviewsLoading) {
-      void fetchReviews(activeReviewsBrandId);
-    }
-  }, [
-    activeTab,
-    activeReviewsBrandId,
-    fetchReviews,
-    loadedReviewsBrandId,
-    reviewFlags.readEnabled,
-    reviewFlagsLoading,
-    reviewsLoading,
-  ]);
 
 
 
@@ -762,6 +705,10 @@ const ProfilePage: React.FC = () => {
   const visitorOwnerUserId =
     (typeof visitorProfileQuery.data?.id === 'string' && visitorProfileQuery.data.id.trim()) ||
     normalizedRouteBrandId;
+  const reviewsBrandId = isOwner
+    ? ownerBrandId ?? null
+    : isVisitorView ? visitorProfileQuery.data?.id ?? null : null;
+
   const visitorCollectionsQuery = useBrandCollectionsQuery(
     { ownerId: visitorOwnerUserId, visibility: 'all', scope: 'design' },
     {
@@ -2662,32 +2609,12 @@ const ProfilePage: React.FC = () => {
             )}
 
             {activeTab === 'Reviews' && (
-              !reviewFlagsLoading && !reviewFlags.readEnabled ? (
-                <CatalogTabNotice
-                  title="No reviews yet"
-                  description={
-                    isOwner
-                      ? 'Your customer feedback will appear here once buyers start sharing their experience.'
-                      : 'Verified buyer feedback will appear here once customers start sharing their experience.'
-                  }
-                />
-              ) : reviewsError ? (
-                <CatalogTabNotice
-                  title="Reviews unavailable"
-                  description="We couldn't load reviews right now. Please try again shortly."
-                />
+              reviewsBrandId ? (
+                <ReviewsTab brandId={reviewsBrandId} currentUserId={user?.id || null} />
+              ) : isVisitorView && visitorProfileQuery.isPending ? (
+                <p role="status" className="px-3 py-4 text-sm text-theme-secondary">Loading reviews…</p>
               ) : (
-                <ReviewsTab
-                  brandId={shopBrandId || routeBrandId || user?.id || null}
-                  currentUserId={user?.id || null}
-                  reviews={reviewsDisplayData.reviews}
-                  averageRating={reviewsDisplayData.averageRating}
-                  totalReviews={reviewsDisplayData.totalReviews}
-                  ratingDistribution={reviewsDisplayData.ratingDistribution}
-                  isLoading={reviewsTabLoading}
-                  isOwner={isOwner}
-                  brandRepliesEnabled={reviewFlags.brandRepliesEnabled}
-                />
+                <CatalogTabNotice title="Reviews unavailable" description="We couldn't confirm the brand for this profile." />
               )
             )}
 

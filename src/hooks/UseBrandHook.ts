@@ -537,13 +537,7 @@ export const useBrandProfile = () => {
     }
   }, [user?.id, hasBrandMembership]);
 
-  useEffect(() => {
-    if (!ownerBrandId || !hasBrandMembership || reviewFlagsLoading || !reviewFlags.readEnabled) {
-      return;
-    }
 
-    void fetchReviews(ownerBrandId);
-  }, [ownerBrandId, hasBrandMembership, fetchReviews, reviewFlags.readEnabled, reviewFlagsLoading]);
 
   const defaultFallbackTags = user?.brandTags ?? [];
 
