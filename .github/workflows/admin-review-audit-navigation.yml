@@ -1,0 +1,25 @@
+name: Admin review analytics and audit navigation
+on:
+  pull_request:
+    paths:
+      - 'src/pages/admin/AdminReviewsPage.tsx'
+      - 'src/pages/admin/AdminReviewsPage.test.tsx'
+      - 'src/pages/admin/AdminAuditPage.tsx'
+      - 'src/lib/adminReviewRoutes.ts'
+      - '.github/workflows/admin-review-audit-navigation.yml'
+permissions:
+  contents: read
+jobs:
+  admin-review-audit-navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Mounted moderation analytics and exact audit target
+        run: npx vitest run src/pages/admin/AdminReviewsPage.test.tsx
