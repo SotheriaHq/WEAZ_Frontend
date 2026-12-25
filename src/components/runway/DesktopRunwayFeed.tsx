@@ -7,6 +7,7 @@ import type { MarketItem } from '@/types/market';
 import DesignViewModalContent from '@/components/designs/DesignViewModalContent';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import RunwayExposure from './RunwayExposure';
+import RunwayGuide from './RunwayGuide';
 import { useLockShellViewport } from '@/components/navigation/IslandBottomNav';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import './desktopRunwayStage.css';
@@ -79,6 +80,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
   const direction = movement.current.direction;
   const viewport = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const [hasExplored, setHasExplored] = useState(false);
 
   const railSource = useMemo(() => uniqueRunwayDesigns(discoveryItems ? [...source, ...discoveryItems] : source), [source, discoveryItems]);
   const accountId = useSelector((state: RootState) => state.user.profile?.id);
@@ -102,12 +104,15 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
   const candidates = (remoteDiscovery ? remoteItems : railSource).filter(item => runwayIdentity(item) !== anchorDesignId);
   const move = (next: number) => {
     const item = source[next];
-    if (!item) return;
+    if (!item || runwayIdentity(item) === activeId) return;
+    setHasExplored(true);
     setActiveId(runwayIdentity(item));
   };
   const latest = useRef({ source });
   latest.current = { source };
   const step = (direction: number) => {
+    const current = Math.max(0, latest.current.source.findIndex(item => runwayIdentity(item) === activeId));
+    if (latest.current.source[current + direction]) setHasExplored(true);
     setActiveId(previous => {
       const items = latest.current.source;
       const current = Math.max(0, items.findIndex(item => runwayIdentity(item) === previous));
@@ -149,11 +154,12 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
   return (
     <div className="desktop-runway-stage">
       <section className="desktop-runway-center" aria-label="Runway stage">
-        <div className="desktop-runway-stage-controls">
+        <RunwayGuide key={accountId ?? "guest"} actorId={accountId} auto={!focusComments}>
           <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous design">↑</button>
-          <span aria-live="polite">{index + 1} / {source.length} · Scroll for looks</span>
+          <span className="desktop-runway-progress" aria-live="polite">{index + 1} / {source.length}</span>
+          {!hasExplored && source.length > 1 ? <span className="desktop-runway-scroll-cue">Scroll to explore <span aria-hidden="true" className="desktop-runway-scroll-chevron">⌄</span></span> : null}
           <button type="button" onClick={() => move(index + 1)} disabled={index === source.length - 1} aria-label="Next design">↓</button>
-        </div>
+        </RunwayGuide>
         <div ref={viewport} className="desktop-runway-viewport" role="region" aria-label="Scroll through designs" tabIndex={0}
           aria-description="Use the mouse wheel or up and down arrows to change designs. Left and right arrows change images."
           onKeyDown={event => {
@@ -219,6 +225,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
         <div className="desktop-runway-rail-list">
           {candidates.map(item => <button type="button" key={runwayIdentity(item)} className="desktop-runway-rail-card" aria-label={item.collectionTitle} aria-current={runwayIdentity(item) === runwayIdentity(active) ? 'true' : undefined} onClick={() => {
             const next = source.findIndex(entry => runwayIdentity(entry) === runwayIdentity(item));
+            setHasExplored(true);
             if (next >= 0) move(next);
             else if (onPickExternal) onPickExternal(item);
             else {

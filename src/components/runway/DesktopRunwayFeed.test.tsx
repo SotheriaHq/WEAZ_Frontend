@@ -183,4 +183,27 @@ describe('single-design stage input', () => {
     fireEvent.click(within(rail).getByRole('button',{name:'Retry'}));
     await within(rail).findByRole('button',{name:'Buba'});
   });
+  it('shows a first-use guide once for the active actor, keeps stage navigation available, and can replay', () => {
+    localStorage.removeItem('wiez_tour_runway_web:fixture-viewer');
+    const view=render(<DesktopRunwayFeed items={[a,b]}/>);
+    const guide=screen.getByRole('region',{name:'Runway guide'});
+    expect(guide).toHaveTextContent('1/3 · Explore looks');
+    expect(screen.getByText('Scroll to explore',{exact:false})).toBeVisible();
+    fireEvent.keyDown(screen.getByRole('region',{name:'Scroll through designs'}),{key:'ArrowDown'});
+    expect(screen.getByRole('region',{name:'Scroll through designs'}).querySelector('[data-active-design]')).toHaveAttribute('data-active-design','Buba');
+    expect(screen.queryByText('Scroll to explore',{exact:false})).not.toBeInTheDocument();
+    fireEvent.click(within(guide).getByRole('button',{name:'Next'}));
+    expect(guide).toHaveTextContent('2/3 · Join the conversation');
+    fireEvent.click(within(guide).getByRole('button',{name:'Next'}));
+    expect(guide).toHaveTextContent('3/3 · Connect with a brand');
+    fireEvent.click(within(guide).getByRole('button',{name:'Done'}));
+    expect(guide).not.toBeInTheDocument();
+    view.unmount();
+    render(<DesktopRunwayFeed items={[a,b]}/>);
+    expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Runway help'}));
+    expect(screen.getByRole('region',{name:'Runway guide'})).toHaveTextContent('1/3 · Explore looks');
+    fireEvent.click(screen.getByRole('button',{name:'Skip'}));
+  });
+
 });

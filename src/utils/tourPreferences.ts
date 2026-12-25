@@ -1,5 +1,5 @@
 
-export type TourKey = 'wiez_tour_design_create' | 'wiez_tour_product_create';
+export type TourKey = 'wiez_tour_design_create' | 'wiez_tour_product_create' | 'wiez_tour_runway_web';
 
 const userScopedKey = (tourKey: TourKey, userId?: string | null): string | null => {
   const normalized = String(userId ?? '').trim();
