@@ -3,10 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Catalog from './Catalog';
+import { ProfileRouteProvider } from '@/context/ProfileRouteContext';
 import { createPublishTask, savePublishTasks, updatePublishTask } from '@/utils/publishTracker';
 
 const mock = vi.hoisted(() => ({
-  user: { id: 'test-owner', type: 'BRAND', brandDescription: 'Test fashion studio description', brandTags: ['test'], brandCountry: 'Nigeria' },
+  user: { id: 'test-owner', type: 'BRAND', brandDescription: 'Test fashion studio description', brandTags: ['test'], brandCountry: 'Nigeria', storeId: undefined as string | undefined },
   drafts: { error: null as Error | null, data: undefined as unknown[] | undefined },
   deleted: { error: null as Error | null, data: undefined as unknown[] | undefined },
   refetch: vi.fn(),
@@ -14,6 +15,8 @@ const mock = vi.hoisted(() => ({
   collections: [] as Array<Record<string, unknown>>,
   fetchCollections: vi.fn(async () => undefined),
   reviewFlags: { readEnabled: false },
+  visitor: { data: undefined as Record<string, unknown> | undefined, isPending: false },
+  lifecycleReviews: vi.fn(),
   displayData: { brandName: 'Test Studio', username: 'test-studio' },
   dispatch: vi.fn(),
 }));
@@ -35,7 +38,7 @@ vi.mock('@/hooks/useSignedFileUrl', () => ({
   useSignedFileUrl: () => ({}),
 }));
 vi.mock('@/context/BrandPatchContext', () => ({
-  useBrandPatchState: () => ({}),
+  useBrandPatchState: () => ({getPatched:()=>false,isLoading:()=>false,ensureStatus:vi.fn(),toggleStatus:vi.fn()}),
 }));
 vi.mock('@/lib/brandAccess', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/brandAccess')>(),
@@ -49,8 +52,9 @@ vi.mock('@/query/queries', async (importOriginal) => ({
     filters.onlyDeleted ? mock.deleted : mock.idle,
   useMyDraftCollectionsQuery: () => ({ ...mock.drafts, refetch: mock.refetch }),
   useBrandPrivateAccessStatesQuery: () => mock.idle,
-  useBrandProfileQuery: () => mock.idle,
+  useBrandProfileQuery: () => mock.visitor,
 }));
+vi.mock('@/api/ReviewApi', () => ({ default: { getBrandReviews: (...args: unknown[]) => mock.lifecycleReviews(...args) } }));
 vi.mock('@/components/catalog/OwnerCatalogMediaHeader', () => ({
   default: ({ profile }: { profile: { firstName: string } }) => <h1>{profile.firstName}</h1>,
 }));
@@ -80,6 +84,9 @@ describe('signed-in Catalog initial list failures', () => {
       removeEventListener: vi.fn(),
     })));
     mock.user.type = 'BRAND';
+    mock.user.storeId = undefined;
+    mock.visitor = { data: undefined, isPending: false };
+    mock.lifecycleReviews.mockReset();
     mock.collections = [];
     savePublishTasks([]);
     mock.drafts.error = null;
@@ -145,6 +152,39 @@ describe('signed-in Catalog initial list failures', () => {
     expect(screen.getAllByText('Same title: 4')).toHaveLength(2);
     expect(screen.queryByText('Same title: 0')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('catalog-card').map(card => card.getAttribute('data-id'))).toEqual(['canonical-design','different-design']);
+  });
+
+  const canonicalId='11111111-1111-4111-8111-111111111111';
+  const resolvedOwnerId='22222222-2222-4222-8222-222222222222';
+  const list={items:[{id:'standard-review',rating:3,verifiedPurchase:true,satisfaction:'NONE',targetType:'PRODUCT',reviewText:'Standard feedback',status:'APPROVED',reviewerId:'',createdAt:'2026-12-24T01:00:00Z'},{id:'custom-review',rating:3,verifiedPurchase:true,satisfaction:'NONE',targetType:'DESIGN',reviewText:'Custom feedback',status:'APPROVED',reviewerId:'',createdAt:'2026-12-24T02:00:00Z'}],
+    summary:{averageRating:3,reviewCount:2,ratingBreakdown:{1:0,2:0,3:2,4:0,5:0},satisfactionDistribution:{NONE:2,ANGRY:0,SAD:0,OKAY:0,HAPPY:0,EXCITED:0}},nextCursor:null};
+
+  it('owner Profile Reviews uses the selected canonical brand and lifecycle endpoint even when legacy read is disabled',async()=>{
+    mock.user.storeId=canonicalId;
+    mock.lifecycleReviews.mockResolvedValue(list);
+    render(<QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/profile?tab=Reviews']}><Catalog/></MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByText('2 verified reviews')).toBeVisible();
+    expect(screen.getByText('Standard feedback')).toBeVisible();
+    expect(screen.getByText('Custom feedback')).toBeVisible();
+    expect(mock.lifecycleReviews).toHaveBeenCalledWith(canonicalId,{limit:20},'test-owner');
+    expect(screen.queryByText('No reviews yet')).not.toBeInTheDocument();
+  });
+
+  it('visitor Profile Reviews waits for the resolved profile owner ID and never sends the raw route alias',async()=>{
+    mock.user.type='REGULAR';
+    mock.visitor={data:{id:resolvedOwnerId,brandFullName:'Public atelier',description:'Public fashion studio',tags:[],contactInfo:{},socialLinks:{},country:'Nigeria',state:'Lagos',city:'Ikeja',logoImage:null,bannerImage:null},isPending:false};
+    mock.lifecycleReviews.mockResolvedValue(list);
+    render(<QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/brand/atelier-slug?tab=Reviews']}>
+        <ProfileRouteProvider profileId="atelier-slug" defaultTab="Reviews"><Catalog/></ProfileRouteProvider>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByText('2 verified reviews')).toBeVisible();
+    expect(mock.lifecycleReviews).toHaveBeenCalledWith(resolvedOwnerId,{limit:20},'test-owner');
+    expect(mock.lifecycleReviews).not.toHaveBeenCalledWith('atelier-slug',expect.anything(),expect.anything());
+    expect(screen.queryByRole('button',{name:'Edit'})).not.toBeInTheDocument();
   });
 
 });
