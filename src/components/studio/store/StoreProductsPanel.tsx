@@ -3213,7 +3213,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
               {/* ─── Main image area ─── */}
               <div
-                className="relative flex flex-1 items-center justify-center overflow-hidden"
+                className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+                role="group"
+                aria-label="Collection gallery image"
                 onTouchStart={onTouchStart}
                 onTouchEnd={onTouchEnd}
               >
@@ -3273,8 +3275,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         alt={selectedCollectionGalleryImage.alt}
                         fit="contain"
                         rounded="none"
-                        containerClassName="h-full w-full flex items-center justify-center"
-                        className="h-auto max-h-screen w-auto max-w-screen object-contain"
+                        containerClassName="h-full w-full"
+                        maxHeightClassName="max-h-full"
+                        className="h-full w-full object-contain object-center"
                         fallbackName={selectedCollectionGalleryImage.productName || collectionGallerySourceName || 'Collection'}
                       />
                     </div>
