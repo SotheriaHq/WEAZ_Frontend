@@ -1,0 +1,19 @@
+name: Brand Finance display contract
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - '.github/workflows/brand-finance-display-contract.yml'
+      - 'src/**'
+jobs:
+  finance-display:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/__tests__/dashboard/FinancePage.test.tsx
