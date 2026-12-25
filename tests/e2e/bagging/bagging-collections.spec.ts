@@ -15,7 +15,7 @@ test.describe('collection bagging', () => {
 
     await page.getByRole('button', { name: /add all to bag/i }).click();
     await expect(page.getByRole('dialog', { name: /add collection to bag/i })).toBeVisible({ timeout: 15000 });
-    await page.getByRole('button', { name: /add \d+ items to bag/i }).click();
+    await page.getByRole('button', { name: /add \d+ items? to bag/i }).click();
     await expect(page.getByText(/added \d+ items? to your bag/i)).toBeVisible({ timeout: 15000 });
   });
 
