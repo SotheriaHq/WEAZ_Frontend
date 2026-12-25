@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 
 vi.mock('@/api/StoreApi', () => api);
+vi.mock('@/api/httpClient', async importOriginal => ({...await importOriginal<typeof import('@/api/httpClient')>(),getApiSecurityIdentity:()=> 'owner:session:0:User',getApiSessionScope:()=>1}));
 vi.mock('sonner', () => ({ toast: toastMock }));
 vi.mock('@/components/media/MediaRenderer', () => ({ default: () => null }));
 vi.mock('@/components/forms/UniversalSelect', () => ({
@@ -89,7 +90,7 @@ async function ready() {
   const select = await screen.findByLabelText('Settlement bank');
   await waitFor(() => expect(screen.queryByText('Loading payout details...')).toBeNull());
   fireEvent.change(select, { target: { value: '058' } });
-  return screen.getByPlaceholderText('0001234567');
+  return screen.getByLabelText('Account number');
 }
 
 beforeEach(() => {
@@ -122,7 +123,7 @@ describe('Studio payout destination lookup', () => {
     expect(screen.queryByText(/Test-mode limit is active/)).not.toBeInTheDocument();
     expect(screen.queryByText(/sandbox option for development verification/)).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: FULL_NUMBER } });
-    expect(await screen.findByText('Account name found')).toBeInTheDocument();
+    expect(await screen.findByText('Account name found · ownership not verified')).toBeInTheDocument();
     expect(screen.queryByText(/Test-mode limit is active/)).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Settlement bank'), { target: { value: '001' } });
@@ -135,9 +136,10 @@ describe('Studio payout destination lookup', () => {
     mount();
     fireEvent.change(await ready(), { target: { value: FULL_NUMBER } });
 
-    expect(await screen.findByText('Account name found')).toBeInTheDocument();
+    expect(await screen.findByText('Account name found · ownership not verified')).toBeInTheDocument();
     expect(screen.getByText('ADA OBI')).toBeInTheDocument();
-    expect(screen.queryByText(/verified/i)).toBeNull();
+    expect(screen.getByText('Account name found · ownership not verified')).toBeInTheDocument();
+    expect(screen.queryByText(/^ownership verified$/i)).toBeNull();
     expect(screen.queryByText(new RegExp(FULL_NUMBER))).toBeNull();
     expect(screen.getByText(/\*{6}6789/)).toBeInTheDocument();
     expect(screen.getByDisplayValue('Owner Name')).toBeInTheDocument();
@@ -178,7 +180,7 @@ describe('Studio payout destination lookup', () => {
     await act(async () => { first.resolve(lookup(FULL_NUMBER, 'LATE HOLDER')); });
 
     expect(screen.queryByText('LATE HOLDER')).toBeNull();
-    expect(screen.queryByText('Account name found')).toBeNull();
+    expect(screen.queryByText('Account name found · ownership not verified')).toBeNull();
     expect(screen.getByDisplayValue(FULL_NUMBER.slice(0, 9))).toBeInTheDocument();
     expect(api.updateStorePaymentAccount).not.toHaveBeenCalled();
   });
@@ -237,7 +239,7 @@ describe('Studio payout destination lookup', () => {
 
     expect(await screen.findByText(/couldn't confirm the account name/i)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /this is my business payout account/i })).toBeNull();
-    expect(screen.queryByText('Account name found')).toBeNull();
+    expect(screen.queryByText('Account name found · ownership not verified')).toBeNull();
   });
 
   it('marks the lookup expired when the server refuses the confirmation, keeps the inputs and looks it up again', async () => {
@@ -263,7 +265,7 @@ describe('Studio payout destination lookup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Look up again' }));
     await waitFor(() => expect(api.verifyStorePaymentAccount).toHaveBeenCalledTimes(2));
     expect(api.verifyStorePaymentAccount.mock.calls[1][0]).toEqual({ bankCode: '058', accountNumber: FULL_NUMBER });
-    expect(await screen.findByText('Account name found')).toBeInTheDocument();
+    expect(await screen.findByText('Account name found · ownership not verified')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('checkbox', { name: /this is my business payout account/i }));
     fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
@@ -333,17 +335,16 @@ describe('Studio payout destination lookup', () => {
     const bank = await screen.findByLabelText('Settlement bank');
     await screen.findByRole('option', { name: 'Test Bank' });
     fireEvent.change(bank, { target: { value: '001' } });
-    fireEvent.change(screen.getByPlaceholderText('0001234567'), { target: { value: FULL_NUMBER } });
-    expect(await screen.findByText('Test account found')).toBeInTheDocument();
-    expect(screen.getByText('Test account placeholder name')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Account number'), { target: { value: FULL_NUMBER } });
+    expect(await screen.findByText('Sandbox result · ownership not verified')).toBeInTheDocument();
     expect(screen.getByText('FIXTURE BRAND')).toBeInTheDocument();
-    expect(screen.queryByText('Account name found')).not.toBeInTheDocument();
+    expect(screen.queryByText('Account name found · ownership not verified')).not.toBeInTheDocument();
     expect(screen.queryByText('Name on the bank account')).not.toBeInTheDocument();
-    expect(screen.getByText(/not a verified bank name or ownership check/i)).toBeInTheDocument();
+    expect(screen.getByText('For testing only.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
     expect(toastMock.error).toHaveBeenCalledWith('Confirm this test payout destination before saving');
     expect(api.updateStorePaymentAccount).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this test payout destination/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /confirm this test destination/i }));
     fireEvent.click(screen.getByRole('button', { name: /save and sync account/i }));
     await waitFor(() => expect(api.updateStorePaymentAccount).toHaveBeenCalledTimes(1));
     expect(api.updateStorePaymentAccount.mock.calls[0][0]).toMatchObject({ bankCode: '001', confirmationToken: 'synthetic-test-token' });
@@ -443,7 +444,7 @@ describe('Studio payout destination lookup', () => {
     mount();
     await screen.findByRole('button', { name: 'Resync account' });
     fireEvent.change(screen.getByLabelText('Settlement bank'), { target: { value: '057' } });
-    fireEvent.change(screen.getByPlaceholderText('Leave blank to reuse the saved account'), { target: { value: OTHER_NUMBER } });
+    fireEvent.change(screen.getByLabelText('Account number'), { target: { value: OTHER_NUMBER } });
     await screen.findByText('FIXTURE HOLDER');
     fireEvent.click(screen.getByRole('checkbox', { name: /this is my business payout account/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes and sync' }));
