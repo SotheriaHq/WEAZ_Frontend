@@ -128,7 +128,11 @@ describe('Market See All (composed)', () => {
     getSectionFacets.mockResolvedValue(FACETS);
     renderAt('/market/sections/new-in?sort=price_asc');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'New in' })).toBeInTheDocument();
+    const title = await screen.findByRole('heading', { level: 1, name: 'New in' });
+    const back = screen.getByRole('link', { name: 'Back to Market' });
+    expect(back).toHaveTextContent('←');
+    expect(back.parentElement).toContainElement(title);
+    expect(screen.queryByText('Market', { exact: true })).not.toBeInTheDocument();
     expect(screen.getByText('Fresh this week')).toBeInTheDocument();
     expect(await screen.findByText('2 pieces; facets on')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Market/ })).toHaveAttribute('href', '/market?sort=price_asc');
@@ -181,6 +185,8 @@ describe('Market See All (composed)', () => {
 
     await waitFor(() => expect(listProps.at(-1)?.list.errorKind).toBeTruthy());
     expect(screen.getByTestId('list')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Market section' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Market' })).toHaveAttribute('href', '/market');
     expect(screen.queryByText('classic section page')).not.toBeInTheDocument();
   });
 });
