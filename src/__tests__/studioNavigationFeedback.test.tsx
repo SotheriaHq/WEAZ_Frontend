@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import navbar from '@/components/Navbar.tsx?raw';
 import studioScaffold from '@/components/studio/StudioScaffold.tsx?raw';
 import { useEffect } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStudioNativeNavBridge } from '@/hooks/useStudioNativeNavBridge';
@@ -71,6 +71,48 @@ it('rejects protocol-relative external navigation', async () => {
   await act(async () => { window.__WIEZ_STUDIO_NAV__?.('//other.example/studio'); });
   expect(window.location.pathname).toBe('/studio');
   expect(window.location.search).toContain('tab=customers');
+});
+
+it('preserves each deliberate native Studio hop for in-page Back, with a direct-entry boundary', async () => {
+  history.replaceState(null, '', '/studio?surface=mobile-app');
+  const postMessage = vi.fn();
+  window.ReactNativeWebView = { postMessage };
+  render(<BrowserRouter><Bridge /></BrowserRouter>);
+  const entryIndex = history.state.idx;
+
+  await act(async () => { window.__WIEZ_STUDIO_NAV__?.('/studio?tab=store', { replace: false }); });
+  expect(screen.getByLabelText('Studio location')).toHaveTextContent('tab=store');
+  expect(history.state.idx).toBe(entryIndex + 1);
+  await act(async () => { window.__WIEZ_STUDIO_NAV__?.('/studio?tab=orders', { replace: false }); });
+  expect(screen.getByLabelText('Studio location')).toHaveTextContent('tab=orders');
+  expect(history.state.idx).toBe(entryIndex + 2);
+
+  act(() => { history.back(); });
+  await waitFor(() => expect(screen.getByLabelText('Studio location')).toHaveTextContent('tab=store'));
+  expect(history.state.idx).toBe(entryIndex + 1);
+  act(() => { history.back(); });
+  await waitFor(() => expect(screen.getByLabelText('Studio location')).not.toHaveTextContent('tab='));
+  expect(history.state.idx).toBe(entryIndex);
+
+  expect(postMessage.mock.calls.map(([raw]) => JSON.parse(raw).path)).toEqual([
+    '/studio?surface=mobile-app',
+    '/studio?tab=store&surface=mobile-app',
+    '/studio?tab=orders&surface=mobile-app',
+    '/studio?tab=store&surface=mobile-app',
+    '/studio?surface=mobile-app',
+  ]);
+});
+
+it('uses replacement for a non-interactive boot redirect and does not invent a previous Studio page', async () => {
+  history.replaceState(null, '', '/studio?surface=mobile-app');
+  window.ReactNativeWebView = { postMessage: vi.fn() };
+  render(<BrowserRouter><Bridge /></BrowserRouter>);
+  const entryIndex = history.state.idx;
+  await act(async () => { window.__WIEZ_STUDIO_NAV__?.('/studio?tab=store', { replace: true }); });
+  expect(screen.getByLabelText('Studio location')).toHaveTextContent('tab=store');
+  expect(history.state.idx).toBe(entryIndex);
+  await act(async () => { window.__WIEZ_STUDIO_NAV__?.('/studio?tab=store', { replace: false }); });
+  expect(history.state.idx).toBe(entryIndex);
 });
 
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
