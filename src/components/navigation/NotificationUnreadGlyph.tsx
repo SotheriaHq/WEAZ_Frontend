@@ -15,9 +15,9 @@ export function NotificationCountSlot({ count }: { count: number }) {
 
 export default function NotificationUnreadGlyph({ count, children = '🔔' }: { count: number; children?: ReactNode }) {
   return (
-    <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap leading-none">
-      <span className="inline-flex shrink-0 items-center text-xl leading-none">{children}</span>
-      <NotificationCountSlot count={count} />
+    <span aria-hidden="true" className="relative inline-flex shrink-0 items-center justify-center leading-none">
+      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-xl leading-none">{children}</span>
+      <CountBadge count={count} placement="overlay" className="!text-[11px] ![text-shadow:none]"/>
     </span>
   );
 }

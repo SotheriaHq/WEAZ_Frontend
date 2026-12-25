@@ -72,6 +72,11 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
   const [activeId, setActiveId] = useState(() => source.find(item => runwayIdentity(item) === initialDesignId) ? initialDesignId : source[0] ? runwayIdentity(source[0]) : null);
   const index = Math.max(0, source.findIndex(item => runwayIdentity(item) === activeId));
   const active = source[index];
+  const movement = useRef({index, direction:'still'});
+  if (movement.current.index !== index) movement.current = {
+    index, direction:index < movement.current.index ? 'backward' : 'forward',
+  };
+  const direction = movement.current.direction;
   const viewport = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
 
@@ -150,10 +155,19 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
           <button type="button" onClick={() => move(index + 1)} disabled={index === source.length - 1} aria-label="Next design">↓</button>
         </div>
         <div ref={viewport} className="desktop-runway-viewport" role="region" aria-label="Scroll through designs" tabIndex={0}
-          aria-description="Use the mouse wheel or up and down arrows to change designs. Left and right arrows within the photo change images."
+          aria-description="Use the mouse wheel or up and down arrows to change designs. Left and right arrows change images."
           onKeyDown={event => {
             const element = event.target as HTMLElement;
             if (!event.currentTarget.contains(element) || element.closest('button,input,textarea,select,video,[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
+            if (['ArrowLeft','ArrowRight'].includes(event.key)) {
+              const gallery = event.currentTarget.querySelector<HTMLElement>('[data-runway-gallery="true"]');
+              if (gallery && element === event.currentTarget && !event.repeat) {
+                event.preventDefault();
+                gallery.focus({preventScroll:true});
+                gallery.dispatchEvent(new KeyboardEvent('keydown',{key:event.key,bubbles:true,cancelable:true}));
+              }
+              return;
+            }
             const direction = ['ArrowDown','PageDown'].includes(event.key) ? 1 : ['ArrowUp','PageUp'].includes(event.key) ? -1 : 0;
             if (direction) {event.preventDefault(); if (!event.repeat) step(direction);}
             else if (event.key === 'Home' || event.key === 'End') {event.preventDefault(); move(event.key === 'Home' ? 0 : source.length-1);}
@@ -172,7 +186,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
             const direction = runwaySwipeDirection(point.clientX-start.x,point.clientY-start.y);
             if(direction) step(direction);
           }}>
-          <div key={runwayIdentity(active)} data-active-design={runwayIdentity(active)} className="desktop-runway-slide">
+          <div key={runwayIdentity(active)} data-active-design={runwayIdentity(active)} data-slide-direction={direction} className="desktop-runway-slide">
             {target ? (
               <RunwayExposure designId={runwayIdentity(active)} className="h-full min-h-0 w-full">
                 <DesignViewModalContent open item={active} onClose={() => {}}

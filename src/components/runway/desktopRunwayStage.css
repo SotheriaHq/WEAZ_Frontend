@@ -1,6 +1,6 @@
 .desktop-runway-stage {
   --details-width: clamp(255px, 22vw, 345px);
-  --discovery-width: clamp(118px, 12vw, 192px);
+  --discovery-width: clamp(148px, 15vw, 240px);
   display:grid;
   grid-template-columns: var(--details-width) minmax(0,1fr) var(--discovery-width);
   grid-template-rows: minmax(0,1fr);
@@ -20,7 +20,7 @@
 .desktop-runway-stage-controls span {font-size:12px;min-width:55px;text-align:center;font-variant-numeric:tabular-nums;}
 .desktop-runway-viewport {width:100%;flex:1;min-height:0;overflow:hidden;overscroll-behavior:contain;scrollbar-width:none;border-radius:0;background:transparent;touch-action:pinch-zoom;}
 .desktop-runway-viewport::-webkit-scrollbar {display:none;}
-.desktop-runway-slide {height:100%;width:100%;overflow:hidden;animation:desktop-runway-reveal 150ms ease-out both;}
+.desktop-runway-slide {height:100%;width:100%;overflow:hidden;animation:desktop-runway-reveal 220ms cubic-bezier(.2,.75,.25,1) both;}
 .desktop-runway-metadata,.desktop-runway-discovery {min-width:0;min-height:0;overflow:hidden;border:0;border-radius:0;display:flex;flex-direction:column;background:transparent;}
 .desktop-runway-information {display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden;}
 .desktop-runway-section-controls {gap:4px;padding:0 6px 6px;}
@@ -51,21 +51,25 @@
 .desktop-runway-filter {display:grid;gap:4px;}
 .desktop-runway-filter select {min-height:27px;}
 .desktop-runway-slide [data-runway-content] {touch-action:pinch-zoom;}
-@keyframes desktop-runway-reveal {from {opacity:.65;} to {opacity:1;}}
-@media(prefers-reduced-motion:reduce) {.desktop-runway-slide {animation:none;}}
+@keyframes desktop-runway-reveal {from {opacity:.78;} to {opacity:1;}}
+.desktop-runway-slide[data-slide-direction=forward] {animation-name:desktop-runway-forward;}
+.desktop-runway-slide[data-slide-direction=backward] {animation-name:desktop-runway-backward;}
+@keyframes desktop-runway-forward {from{opacity:.6;transform:translateY(7%);}to{opacity:1;transform:translateY(0);}}
+@keyframes desktop-runway-backward {from{opacity:.6;transform:translateY(-7%);}to{opacity:1;transform:translateY(0);}}
+@media(prefers-reduced-motion:reduce) {.desktop-runway-slide {animation:none!important;}}
 
-.desktop-runway-actions .desktop-runway-action-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;}
-.desktop-runway-actions .desktop-runway-action-grid > button, .desktop-runway-actions .desktop-runway-reaction button {height:36px;min-height:36px;min-width:0;font-size:11px;line-height:1.1;border:0;box-shadow:none;background:transparent;text-shadow:none;color:var(--text-primary);}
+.desktop-runway-actions .desktop-runway-action-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;}
+.desktop-runway-actions .desktop-runway-action-grid > button, .desktop-runway-reaction button {height:36px;min-height:36px;min-width:0;font-size:11px;line-height:1.1;border:0;box-shadow:none;background:transparent;text-shadow:none;color:var(--text-primary);}
 .desktop-runway-actions .desktop-runway-action-grid > button:hover {background:var(--surface-muted);}
-.desktop-runway-actions .desktop-runway-action-grid > button[aria-label="Bag It"] {background:transparent;color:var(--color-primary,var(--text-primary));}
-.desktop-runway-actions .desktop-runway-reaction {min-height:36px;display:grid;place-items:center;color:var(--text-primary);}
-.desktop-runway-actions .desktop-runway-reaction * {text-shadow:none;filter:none;}
-.desktop-runway-actions .desktop-runway-reaction .thread-button--runway {color:inherit;}
+.desktop-runway-actions .desktop-runway-action-grid > button[aria-label="Bag It"] {grid-column:1/-1;order:-1;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;height:32px;min-height:32px;border-radius:8px;background:var(--color-primary,var(--brand-primary));color:white;}
+.desktop-runway-reaction {min-height:22px;display:flex;align-items:center;color:var(--text-primary);}
+.desktop-runway-reaction * {text-shadow:none;filter:none;}
+.desktop-runway-reaction .thread-button--runway {color:inherit;}
 .desktop-runway-meta-body button[aria-label="Post comment"]:disabled {box-shadow:none;}
 
-.desktop-runway-actions .desktop-runway-reaction .thread-button-root {display:flex;flex-direction:column;align-items:center;gap:0;}
-.desktop-runway-actions .desktop-runway-reaction .thread-button-root button {min-height:17px;height:auto;line-height:1;padding:0;color:var(--text-primary);font-size:10px;}
-.desktop-runway-actions .desktop-runway-action-grid > button:has(.bag-pulse-icon) {background:transparent!important;box-shadow:none!important;color:var(--color-primary,#6c34b7);}
+.desktop-runway-reaction .thread-button-root {display:flex;flex-direction:row;align-items:center;gap:4px;}
+.desktop-runway-reaction .thread-button-root button {min-height:17px;height:auto;line-height:1;padding:0;color:var(--text-primary);font-size:10px;}
+.desktop-runway-actions .desktop-runway-action-grid > button:has(.bag-pulse-icon) {box-shadow:none!important;}
 .desktop-runway-actions .bag-pulse-core {background:transparent!important;box-shadow:none!important;border:0!important;color:inherit;}
 
 .desktop-runway-details .truncate {white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
@@ -78,10 +82,16 @@
 .desktop-runway-filter input,.desktop-runway-filter select {border:0;border-radius:0;border-bottom:1px solid var(--border-default);}
 .desktop-runway-meta-body [data-runway-content] {background:transparent;}
 
+.desktop-runway-actions .desktop-runway-action-grid > button[aria-label="Bag It"]:disabled {opacity:.65;cursor:not-allowed;}
+@media (min-width:1280px) {
+  .desktop-runway-stage {--discovery-width:clamp(250px,21vw,300px);}
+  .desktop-runway-rail-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;align-content:start;justify-items:stretch;gap:8px;}
+  .desktop-runway-rail-list > :not(.desktop-runway-rail-card) {grid-column:1/-1;}
+}
 @media (min-width:1600px) {
   .desktop-runway-stage {
     --details-width: clamp(360px,22vw,410px);
-    --discovery-width: clamp(260px,17vw,320px);
+    --discovery-width: clamp(325px,21vw,400px);
     column-gap:14px;
   }
   .desktop-runway-discovery {padding-inline:8px;}
@@ -100,3 +110,24 @@
   .desktop-runway-details h1,.desktop-runway-details h2 {font-size:16px;}
   .desktop-runway-details p {font-size:13px;line-height:1.4;}
 }
+
+[data-runway-gallery=true] .desktop-runway-gallery-frame {box-sizing:border-box;padding-bottom:5.5rem;}
+.desktop-runway-media-strip {position:absolute;inset:auto 0 0;z-index:15;padding:5px 8px 8px;background:var(--surface-primary);display:flex;flex-direction:column;gap:3px;align-items:center;max-width:100%;font-size:11px;}
+.desktop-runway-media-strip-items {display:flex;max-width:100%;overflow-x:auto;gap:5px;justify-content:safe center;scrollbar-width:thin;}
+.desktop-runway-media-strip-items button {flex:0 0 40px;width:40px;height:48px;overflow:hidden;border-radius:6px;border:1px solid var(--border-default);padding:2px;background:var(--surface-muted);}
+.desktop-runway-media-strip-items button[aria-current=true] {border:2px solid var(--color-primary,var(--brand-primary));}
+.desktop-runway-comment-composer {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px;padding:4px 0;border-bottom:1px solid var(--border-default);min-width:0;}
+.desktop-runway-comment-composer input {width:100%;padding:6px 2px;}
+.desktop-runway-comment-composer button[aria-label="Post comment"] {height:32px;background:var(--color-primary,var(--brand-primary));color:white;}
+.desktop-runway-rail-list {gap:8px;}
+.desktop-runway-discovery .desktop-runway-rail-card {padding:3px;text-align:left;align-items:flex-start;font-size:11px;}
+.desktop-runway-rail-card>span:last-child {padding-inline:2px;}
+
+/* Keep all five action labels readable in narrow desktop metadata without clipping. */
+.desktop-runway-actions .desktop-runway-action-grid > button {padding-inline:1px;}
+.desktop-runway-actions .desktop-runway-action-grid > button > span:last-child {width:auto;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
+.desktop-runway-actions .desktop-runway-action-grid > button[aria-label="Bag It"] > span:last-child {width:auto;font-size:12px;}
+/* A visible keyboard focus affordance remains, but not a full photo-frame border. */
+.desktop-runway-viewport:focus-visible,.desktop-runway-slide [data-runway-content]:focus-visible {outline:none;}
+.desktop-runway-stage:has(.desktop-runway-viewport:focus-visible) .desktop-runway-stage-controls,
+.desktop-runway-stage:has([data-runway-content]:focus-visible) .desktop-runway-stage-controls {box-shadow:inset 0 -2px var(--color-primary,var(--brand-primary));}

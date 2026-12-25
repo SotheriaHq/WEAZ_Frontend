@@ -16,7 +16,11 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false) {
+  let oldRequested = false;
+  let releaseOld = () => {};
+  const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
+  let currentRequests = 0;
   await page.addInitScript(() => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
@@ -54,6 +58,16 @@ async function installMocks(page:Page, longDescription = false) {
       if(index>=0)return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:image(index)}},...(index===0?[{id:'media-1-angle',mediaType:'POST_IMAGE',file:{url:image(1)}}]:[])]});
     }
     if(path.endsWith('/comments-unified')){
+      if(commentScenario && path.includes('/col-1/')){
+        oldRequested = true;
+        await oldGate;
+        return route.fulfill({status:503,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic outgoing error'})}).catch(()=>{});
+      }
+      if(commentScenario && path.includes('/col-2/')){
+        currentRequests++;
+        if(currentRequests <= 2) return route.fulfill({status:503,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic current error'})});
+        return ok({items:[{id:'fresh-comment',targetType:'COLLECTION',targetId:'col-2',userId:'fixture-author',depth:0,contentSanitized:'Current look recovered comment',createdAt:'2026-01-01T00:00:00Z',user:{id:'fixture-author',username:'fixture'},updatedAt:'2026-01-01T00:00:00Z',threadCount:0,replyCount:0}],hasNextPage:false,endCursor:null});
+      }
       const cursor=url.searchParams.get('cursor');
       const comments=(start:number,count:number)=>Array.from({length:count},(_,i)=>({
         id:`comment-${start+i}`, targetType:'COLLECTION', targetId:'col-1', userId:'fixture-author', depth:0,
@@ -69,6 +83,7 @@ async function installMocks(page:Page, longDescription = false) {
     if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
     return ok({});
   });
+  return {oldRequested:()=>oldRequested,releaseOld};
 }
 
 async function dismissFixtureConsent(page:Page) {
@@ -97,12 +112,30 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     if(viewport.width >= 1600){
       expect(before!.width).toBeGreaterThanOrEqual(360);
       const railBounds=await rail.boundingBox();
-      expect(railBounds!.width).toBeGreaterThanOrEqual(260);
-      expect(railBounds!.width).toBeLessThanOrEqual(321);
+      expect(railBounds!.width).toBeGreaterThanOrEqual(325);
+      expect(railBounds!.width).toBeLessThanOrEqual(401);
       const columns=await rail.locator('.desktop-runway-rail-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
       expect(columns).toBe(2);
     }
 
+    if(viewport.width >= 1280){
+      const columns=await rail.locator('.desktop-runway-rail-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+      expect(columns).toBe(2);
+    }
+    const bag = meta.getByRole('button',{name:'Bag It'});
+    const actions = meta.locator('.desktop-runway-action-grid');
+    const secondary = actions.locator(':scope > button:not([aria-label="Bag It"])');
+    const [bagBounds,actionBounds]=await Promise.all([bag.boundingBox(),actions.boundingBox()]);
+    expect(bagBounds!.width).toBeCloseTo(actionBounds!.width,0);
+    expect(await secondary.count()).toBe(5);
+    const actionRows=await secondary.evaluateAll(els=>els.map(el=>Math.round(el.getBoundingClientRect().y)));
+    expect(new Set(actionRows).size).toBe(1);
+    const message=meta.getByRole('button',{name:'Message',exact:true});
+    const label=message.getByText('Message',{exact:true});
+    expect(await label.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,ellipsis:getComputedStyle(el).textOverflow}))).toEqual({overflow:0,ellipsis:'clip'});
+    const bagLabel=bag.getByText('Bag It',{exact:true});
+    expect(await bagLabel.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThan(bagBounds!.width/2);
+    expect(await bag.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     expect(before!.x + before!.width).toBeLessThan((stageBefore?.x ?? 0) + 2);
     const post=await meta.getByRole('button',{name:'Post comment'}).boundingBox();
     expect(post).not.toBeNull();
@@ -292,11 +325,16 @@ test('1918 × 874 viewport has one design during wheel momentum, keyboard and sw
   await assertActive(0);
   const photo=stage.locator('[data-runway-content]');
   await expect(photo.getByRole('button',{name:'Next image'})).toBeVisible();
-  await photo.focus();
-  await photo.press('ArrowRight');
+  const gallery = photo.getByLabel('Design gallery');
+  await expect(gallery.getByRole('button',{name:'View image 1'})).toHaveAttribute('aria-current','true');
+  await expect(gallery.getByRole('button',{name:'View image 2'}).locator('img')).toBeVisible();
+  await stage.focus();
+  await stage.press('ArrowRight');
   await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[1].width);
   await assertActive(0);
+  await expect(gallery.getByRole('button',{name:'View image 2'})).toHaveAttribute('aria-current','true');
   await photo.press('ArrowLeft');
+  expect(await photo.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('none');
   await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[0].width);
   expect(await stage.evaluate(el=>(el as HTMLElement & {__maxStages?:number}).__maxStages)).toBe(1);
   expect(await stage.locator('.desktop-runway-slide').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
@@ -304,4 +342,27 @@ test('1918 × 874 viewport has one design during wheel momentum, keyboard and sw
   expect(await stage.boundingBox()).toEqual(primary);
   expect(await meta.boundingBox()).toEqual(metadata);
   await page.screenshot({path:info.outputPath('one-content-1918x874.png')});
+});
+
+test('real Runway current comments recover and an outgoing failure cannot replace the current look', async ({page}, info) => {
+  await page.setViewportSize({width:1440,height:900});
+  const control = await installMocks(page,false,true);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  await expect.poll(control.oldRequested).toBeTruthy();
+  await stage.focus();
+  await stage.press('ArrowDown');
+  await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await expect(meta.getByText('Could not load comments.')).toBeVisible({timeout:15000});
+  await expect(meta.getByText('No comments yet')).toHaveCount(0);
+  await meta.getByRole('button',{name:'Retry comments'}).click();
+  await expect(meta.getByText('Current look recovered comment')).toBeVisible({timeout:15000});
+  control.releaseOld();
+  await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await expect(meta.getByText('Current look recovered comment')).toBeVisible();
+  await expect(meta.getByText('Could not load comments.')).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('comment-retry-current-look.png'),animations:'disabled'});
 });

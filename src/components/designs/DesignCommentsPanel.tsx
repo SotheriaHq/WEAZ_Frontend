@@ -62,7 +62,8 @@ const DesignCommentsPanel: React.FC<Props> = ({
   const [text, setText] = React.useState('');
   const [postedOk, setPostedOk] = React.useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = React.useState(false);
-  const errorToastShown = React.useRef(false);
+  const requestGeneration = React.useRef(0);
+  const [initialFailed, setInitialFailed] = React.useState(false);
   const commentNodeRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
   const [searchParams] = useSearchParams();
   const highlightCommentId = searchParams.get('commentId');
@@ -93,31 +94,31 @@ const DesignCommentsPanel: React.FC<Props> = ({
   }, [dispatch, externalComment, items.length, joinComment, mediaId, onCommentAdded]);
 
   const loadInitial = async (forceRefresh = false) => {
+    const generation = requestGeneration.current;
     setBusy(true);
+    setInitialFailed(false);
     try {
       const res = await fetchUnifiedCollectionCommentsQuery(queryClient, collectionId, {
         limit: 20,
         forceRefresh,
       });
+      if (generation !== requestGeneration.current) return;
       const list = Array.isArray(res.items) ? res.items : [];
       setItems(list);
       dispatch(updateCommentCount({ contentType: 'COLLECTION_MEDIA', contentId: mediaId, commentCount: list.length }));
       list.forEach((c) => joinComment(c.id));
       setCursor(res.endCursor);
       setHasNext(res.hasNextPage);
-      errorToastShown.current = false;
     } catch {
-      if (!errorToastShown.current) {
-        toast.error('Failed to load comments');
-        errorToastShown.current = true;
-      }
+      if (generation === requestGeneration.current) setInitialFailed(true);
     } finally {
-      setBusy(false);
+      if (generation === requestGeneration.current) setBusy(false);
     }
   };
 
   const loadMore = async () => {
     if (busy || !hasNext) return;
+    const generation = requestGeneration.current;
     setBusy(true);
     setPageFailed(false);
     try {
@@ -125,6 +126,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
         cursor,
         limit: 20,
       });
+      if (generation !== requestGeneration.current) return;
       const more = Array.isArray(res.items) ? res.items : [];
       const next = mergeAndSort(items ?? [], more);
       setItems(next);
@@ -133,15 +135,16 @@ const DesignCommentsPanel: React.FC<Props> = ({
       setCursor(res.endCursor);
       setHasNext(res.hasNextPage);
     } catch {
-      setPageFailed(true);
+      if (generation === requestGeneration.current) setPageFailed(true);
     } finally {
-      setBusy(false);
+      if (generation === requestGeneration.current) setBusy(false);
     }
   };
 
   React.useEffect(() => {
+    requestGeneration.current += 1;
     setItems([]); setCursor(null); setHasNext(false);
-    setWindowIndex(0); setPageFailed(false); windowPositions.current = {};
+    setWindowIndex(0); setPageFailed(false); setInitialFailed(false); windowPositions.current = {};
     void loadInitial();
     joinCollectionMedia(mediaId);
     joinCollection(collectionId);
@@ -185,7 +188,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
 
     const unsubMedia = onComment(`COLLECTION_MEDIA:${mediaId}`, applyEvent);
     const unsubCollection = onComment(`COLLECTION:${collectionId}`, applyEvent);
-    return () => { unsubMedia(); unsubCollection(); };
+    return () => { requestGeneration.current += 1; unsubMedia(); unsubCollection(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mediaId, collectionId]);
 
@@ -329,7 +332,13 @@ const DesignCommentsPanel: React.FC<Props> = ({
               )}
             </div>
           ))}
-          {!items.length && !busy && (
+          {initialFailed && !busy && (
+            <div role="status" className="flex min-h-[110px] flex-col items-center justify-center gap-2 px-3 text-center">
+              <p className="text-xs text-theme-secondary">Could not load comments.</p>
+              <button type="button" className="text-xs font-semibold text-primary underline" onClick={() => void loadInitial(true)}>Retry comments</button>
+            </div>
+          )}
+          {!items.length && !busy && !initialFailed && (
             <div className="flex min-h-[160px] flex-col items-center justify-center px-5 text-center">
               <div className="mb-2 inline-flex items-center justify-center opacity-85" aria-hidden="true">
                 <AruIcon name="comments-chat" size={32} />
