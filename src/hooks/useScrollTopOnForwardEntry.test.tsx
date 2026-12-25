@@ -46,6 +46,7 @@ it('leaves the position alone on Back and on query changes', async () => {
   const router = mount();
   await act(() => router.navigate('/collections/one'));
   await act(() => router.navigate('/collections/one?tab=gallery'));
+  expect(scrollTo).toHaveBeenCalledTimes(1);
   await act(() => router.navigate('/store'));
   scrollTo.mockReset();
   await act(() => router.navigate(-1));

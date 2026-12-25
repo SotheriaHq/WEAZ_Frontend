@@ -1,4 +1,3 @@
-// AUTO-GENERATED - DO NOT EDIT DIRECTLY
 import type { LegalDocumentKey } from '@/api/LegalApi';
 
 export type LegalPageDefinition = {
