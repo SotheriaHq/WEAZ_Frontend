@@ -2,7 +2,7 @@ import { formatMoney } from '@/utils/moneyFormatting';
 import { getMediaUrlIdentity, isRenewableMediaUrl, isStorageProviderUrl, isUsableMediaUrl } from '@/utils/mediaUrlPolicy';
 import { getCachedMediaUrl, resolveCachedMediaUrl } from '@/utils/mediaUrlCache';
 import { getMediaSessionEpoch, subscribeMediaSession } from '@/utils/mediaUrlSession';
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store';
 import { addToWishlist, removeFromWishlist } from '@/features/wishlistSlice';
@@ -195,7 +195,9 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = (props) => {
   ]), [product.id, product.thumbnail, product.images, product.media]);
   const accepted = useRef({ epoch, sourceIdentity });
   const mediaAllowed = accepted.current.epoch === epoch || accepted.current.sourceIdentity !== sourceIdentity;
-  if (mediaAllowed) accepted.current = { epoch, sourceIdentity };
+  useLayoutEffect(() => {
+    if (mediaAllowed) accepted.current = { epoch, sourceIdentity };
+  }, [epoch, mediaAllowed, sourceIdentity]);
   return <StoreProductCardContent key={`${sourceIdentity}:${epoch}:${mediaAllowed}`} {...props} mediaAllowed={mediaAllowed} mediaEpoch={epoch} />;
 };
 
@@ -566,7 +568,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
           reading copy sits in the body below. */}
       <ProductTile.Media>
         {pendingImage && !displayImage?.url && !imgError ? (
-          <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-gray-100 via-gray-50 to-gray-100 dark:from-zinc-900/60 dark:via-zinc-800/50 dark:to-zinc-900/60" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gray-100 dark:bg-zinc-900/60" />
         ) : null}
 
         {!imgError && displayImage?.url ? (
