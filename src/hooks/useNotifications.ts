@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { RootState, AppDispatch } from '@/store';
 import { useRealtime } from '@/realtime';
-import { toast } from 'sonner';
+import { captureNotificationSession, closeOnNotificationSessionChange, showSessionNotificationToast } from '@/utils/notificationPresentation';
 import { summarizeNotificationForToast } from '@/utils/notificationToast';
 import { determineNotificationRoute } from '@/utils/notificationRouting';
 import { refreshOwnerCatalogQueries, useNotificationSettingsQuery } from '@/query/queries';
@@ -102,7 +102,10 @@ export function useNotificationsBootstrap() {
     if (!userId) return;
     const { joinUser, onNotification, onNotificationDeleted } = realtime;
     joinUser(userId);
+    const current = captureNotificationSession(userId);
+    let active = true;
     const unsub = onNotification((payload: any) => {
+      if (!active || !current()) return;
       const now = Date.now();
       dispatch(
         ingestRealtime({
@@ -125,7 +128,7 @@ export function useNotificationsBootstrap() {
       );
       const toastLine = summarizeNotificationForToast(payload);
       if (toastLine) {
-        toast.info(toastLine);
+        showSessionNotificationToast(toastLine, current);
       }
 
       const type = String(payload?.type || '').toUpperCase();
@@ -160,8 +163,11 @@ export function useNotificationsBootstrap() {
               tag: `WIEZ:${payload.id}`,
             },
           );
+          const stopWatching = closeOnNotificationSessionChange(current, () => desktopNotification.close());
+          desktopNotification.onclose = () => stopWatching();
           desktopNotification.onclick = () => {
             try {
+              if (!current()) return;
               window.focus();
               const normalized = {
                 id: payload.id,
@@ -183,6 +189,7 @@ export function useNotificationsBootstrap() {
             } catch {
               // Best-effort: never let a notification click throw.
             } finally {
+              stopWatching();
               desktopNotification.close();
             }
           };
@@ -192,7 +199,7 @@ export function useNotificationsBootstrap() {
       }
     });
     const unsubDeleted = onNotificationDeleted((payload: any) => {
-      if (!payload?.id) return;
+      if (!active || !current() || !payload?.id) return;
       dispatch(
         removeNotification({
           id: payload.id,
@@ -204,6 +211,7 @@ export function useNotificationsBootstrap() {
       );
     });
     return () => {
+      active = false;
       unsub();
       unsubDeleted();
     };

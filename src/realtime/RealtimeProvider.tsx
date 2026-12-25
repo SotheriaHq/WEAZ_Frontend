@@ -4,7 +4,7 @@ import { env } from '@/config/env';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { wsApplied, incrementCommentCount, decrementCommentCount } from '@/features/engagementSlice';
-import { getApiSecurityIdentity, subscribeAccessToken } from '@/api/httpClient';
+import { getApiSecurityIdentity, getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
 import { bindWebSessionSocket } from './webSessionSocket';
 
 interface ThreadEventPayload {
@@ -328,8 +328,14 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
   const onNotification = useCallback((handler: (payload: any) => void) => {
     const s = socketRef.current;
     if (!s) return () => void 0;
-    s.on('notification.created', handler);
-    return () => { s.off('notification.created', handler); };
+    const scope = getApiSessionScope();
+    let active = true;
+    const guarded = (payload: any) => {
+      if (active && socketRef.current === s && identity &&
+        getApiSecurityIdentity() === identity && getApiSessionScope() === scope) handler(payload);
+    };
+    s.on('notification.created', guarded);
+    return () => { active = false; s.off('notification.created', guarded); };
     // socketConnected is the intentional resubscribe trigger; the rule cannot
     // see the socketRef read that makes it load-bearing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -338,8 +344,14 @@ export const RealtimeProvider: React.FC<React.PropsWithChildren> = ({ children }
   const onNotificationDeleted = useCallback((handler: (payload: any) => void) => {
     const s = socketRef.current;
     if (!s) return () => void 0;
-    s.on('notification.deleted', handler);
-    return () => { s.off('notification.deleted', handler); };
+    const scope = getApiSessionScope();
+    let active = true;
+    const guarded = (payload: any) => {
+      if (active && socketRef.current === s && identity &&
+        getApiSecurityIdentity() === identity && getApiSessionScope() === scope) handler(payload);
+    };
+    s.on('notification.deleted', guarded);
+    return () => { active = false; s.off('notification.deleted', guarded); };
     // socketConnected is the intentional resubscribe trigger; the rule cannot
     // see the socketRef read that makes it load-bearing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
