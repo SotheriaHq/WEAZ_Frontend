@@ -469,6 +469,106 @@ describe('buyer custom order detail', () => {
     }
   });
 
+  it.each([
+    ['PENDING', 'QUEUED', 'Pending', false],
+    ['UP_NEXT', 'QUEUED', 'Up Next', false],
+    [undefined, 'QUEUED', 'Queued', false],
+    ['ACTIVE', 'IN_PRODUCTION', 'In production', true],
+  ] as const)('does not turn a waiting queue into a scheduled order (%s)', async (lane, status, label, active) => {
+    const id = 'custom-queue-' + (lane ?? 'legacy');
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder.mockResolvedValue({
+      id, status, paymentStatus: 'PAID', currentProgressStage: 'DESIGN_MODE',
+      source: { title: 'Synthetic queued garment', brandName: 'Fixture brand', mediaUrls: [] },
+      buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+      queue: lane ? { lane, queueExpiresAt: '2099-02-01T00:00:00Z', canCancel: false } : undefined,
+      promisedProductionAt: '2020-01-01T00:00:00Z', promisedDeliveryAt: '2020-02-01T00:00:00Z',
+      originalPromisedDeliveryAt: '2020-01-25T00:00:00Z',
+      schedule: { state: 'OVERDUE', daysOverdue: 8, daysRemaining: null },
+      delayDispute: { eligible: true, basis: 'DELIVERY' },
+      progressEvents: [], timelineEvents: [], extensionRequests: [], disputes: [],
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom&orderId=' + id]}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    const current = await screen.findByText('Current status');
+    if (!active) expect(current.parentElement).toHaveTextContent(label);
+    const production = screen.getByText('Production deadline').parentElement;
+    const delivery = screen.getByText('Delivery deadline').parentElement;
+    const details = screen.getByRole('region', { name: 'Order progress and details' });
+    const promise = within(details).getByText('Delivery promise').parentElement;
+    if (active) {
+      expect(production).not.toHaveTextContent('Not scheduled');
+      expect(delivery).not.toHaveTextContent('Not scheduled');
+      expect(promise).toHaveTextContent('8 days late');
+      expect(screen.getByRole('button', { name: 'Report the delay to ARU' })).toBeVisible();
+    } else {
+      expect(production).toHaveTextContent('Not scheduled');
+      expect(delivery).toHaveTextContent('Not scheduled');
+      expect(promise).toHaveTextContent('Not scheduled');
+      expect(promise).not.toHaveTextContent('days late');
+      expect(promise).not.toHaveTextContent('Originally');
+      expect(within(details).getByText('Not started')).toBeVisible();
+      expect(within(details).getByRole('list', { name: 'Production stages' }).querySelector('[aria-current="step"]')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Report the delay to ARU' })).not.toBeInTheDocument();
+      if (lane) expect(screen.getByText(/Cancellation deadline:/)).toBeVisible();
+    }
+  });
+
+  it('lets the loaded active order supersede a stale waiting preview from the list', async () => {
+    const id = 'custom-active-after-preview';
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder.mockResolvedValue({
+      id, status: 'IN_PRODUCTION', paymentStatus: 'PAID', currentProgressStage: 'DESIGN_MODE',
+      source: { title: 'Synthetic preview garment', brandName: 'Fixture brand', mediaUrls: [] },
+      buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+      promisedProductionAt: '2020-01-01T00:00:00Z', promisedDeliveryAt: '2020-02-01T00:00:00Z',
+      schedule: { state: 'OVERDUE', daysOverdue: 8 }, delayDispute: { eligible: true, basis: 'DELIVERY' },
+      progressEvents: [], timelineEvents: [], extensionRequests: [], disputes: [],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(['profile','orders','me',auth.buyerId], {
+      standardOrders: [], standardSummaryByOrderId: {}, customSummaryByOrderId: {},
+      customOrders: [{ id, status: 'QUEUED', paymentStatus: 'PAID', currentProgressStage: 'ORDER_PLACED',
+        sourceTitle: 'Synthetic preview garment', brand: { name: 'Fixture brand' }, createdAt: '2020-01-01T00:00:00Z',
+        buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' }, queue: { lane: 'PENDING' } }],
+    });
+    render(<QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom']}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: /Synthetic preview garment/ }));
+    const details = await screen.findByRole('region', { name: 'Order progress and details' });
+    expect(within(details).getByText('Delivery promise').parentElement).toHaveTextContent('8 days late');
+    expect(within(details).getByText('Delivery promise').parentElement).not.toHaveTextContent('Not scheduled');
+    expect(screen.getByRole('button', { name: 'Report the delay to ARU' })).toBeVisible();
+  });
+
+  it('retains an existing delay report and its closure action while an order waits', async () => {
+    const id = 'custom-waiting-existing-report';
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder.mockResolvedValue({
+      id, status: 'QUEUED', paymentStatus: 'PAID', currentProgressStage: 'DESIGN_MODE',
+      source: { title: 'Synthetic queued garment', brandName: 'Fixture brand', mediaUrls: [] },
+      buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+      queue: { lane: 'PENDING', canCancel: false }, delayDispute: { eligible: true, basis: 'DELIVERY' },
+      progressEvents: [], timelineEvents: [], extensionRequests: [],
+      disputes: [{ id: 'existing-report', reasonType: 'UNREASONABLE_DELAY', status: 'OPEN', openedAt: '2020-01-01T00:00:00Z' }],
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom&orderId=' + id]}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByText('Your delay report is open')).toBeVisible();
+    expect(screen.getByText(/Production has not started yet; we will update you here/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'It arrived — close this' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Report the delay to ARU' })).not.toBeInTheDocument();
+  });
+
   it('retries the authorized order read and distinguishes an unavailable order', async () => {
     getBuyerCustomOrder.mockReset();
     getBuyerCustomOrder
