@@ -1552,7 +1552,11 @@ const ProfilePage: React.FC = () => {
   const isDeletedVisibility = visibilityFilter === 'Deleted';
   const isReviewVisibility = Boolean(REVIEW_VISIBILITY_STATUS[visibilityFilter]);
 
-  const ownerEmptyStateDescription = isDraftVisibility
+  const draftSearchHasNoMatches =
+    isDraftVisibility && searchQuery.length > 0 && (drafts.length > 0 || hasPendingDraftTask);
+  const ownerEmptyStateDescription = draftSearchHasNoMatches
+    ? 'Try another title or description, or clear your search to see all drafts.'
+    : isDraftVisibility
     ? "You don't have any unfinished designs."
     : isDeletedVisibility
       ? 'Deleted designs will appear here until permanently removed.'
@@ -2617,7 +2621,9 @@ const ProfilePage: React.FC = () => {
                         isOwner ? (
                           <EmptyState
                             title={
-                              isDraftVisibility
+                              draftSearchHasNoMatches
+                                ? 'No matching drafts'
+                                : isDraftVisibility
                                 ? 'No drafts'
                                 : isDeletedVisibility
                                   ? 'No deleted designs'
