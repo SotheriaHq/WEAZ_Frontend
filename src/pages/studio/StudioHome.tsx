@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { getActiveBrandMembership } from '@/lib/brandAccess';
 import { useSearchParams } from 'react-router-dom';
+import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import StudioScaffold from '@/components/studio/StudioScaffold';
 import DashboardHome from '@/pages/dashboard/DashboardHome';
 import UnifiedOrdersPage from '@/pages/studio/UnifiedOrdersPage';
@@ -34,13 +35,15 @@ const StudioHome: React.FC = () => {
 
 const StudioWorkspace: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const embedded = useEmbeddedSurface() === 'mobile-app';
   const raw = searchParams.get('tab') || 'overview';
   const active = raw === 'shop' || raw === 'products' ? 'store' : raw;
 
   const setActive = (key: string) => {
+    if (key === active) return;
     const next = new URLSearchParams(searchParams);
     next.set('tab', key);
-    setSearchParams(next, { replace: true });
+    setSearchParams(next, { replace: !embedded });
   };
 
   const activeKey = sections[active] ? active : 'overview';
