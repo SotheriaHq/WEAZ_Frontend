@@ -10,6 +10,7 @@ import type { RootState } from '@/store';
 import type { MarketItem } from '@/types/market';
 import { CommentsApi } from '@/api/CommentsApi';
 import { messagingApi } from '@/api/MessagingApi';
+import { resolveExistingBrandConversation } from '@/lib/resolveExistingBrandConversation';
 import useClipTarget from '@/features/clipping/useClipTarget';
 import { brandApi } from '@/api/BrandApi';
 import DesignCommentsPanel from '@/components/designs/DesignCommentsPanel';
@@ -141,6 +142,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const [messageOpen, setMessageOpen] = React.useState(false);
   const [messageText, setMessageText] = React.useState('');
   const [messageBusy, setMessageBusy] = React.useState(false);
+  const [messageRouteBusy, setMessageRouteBusy] = React.useState(false);
+  const messageRouteGeneration = React.useRef(0);
+  const messageRouteInFlight = React.useRef(false);
   const [mediaItems, setMediaItems] = React.useState<ModalMedia[]>([]);
   const [activeMediaIndex, setActiveMediaIndex] = React.useState(0);
   const [loadingMedia, setLoadingMedia] = React.useState(false);
@@ -203,6 +207,42 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const patchBusy = brandId ? isPatchLoading(brandId) : false;
   const isOwnBrandContent = ownsDesignBrand(authProfile, item?.brandId);
   const canMessageBrand = Boolean(brandId) && !isOwnBrandContent;
+  const messageScope = `${open}:${currentUserId ?? ''}:${brandId ?? ''}:${itemId ?? ''}`;
+  const latestMessageScope = React.useRef(messageScope);
+  latestMessageScope.current = messageScope;
+  useEffect(() => {
+    messageRouteGeneration.current += 1;
+    messageRouteInFlight.current = false;
+    setMessageRouteBusy(false);
+    setMessageOpen(false);
+    setMessageText('');
+    return () => { messageRouteGeneration.current += 1; messageRouteInFlight.current = false; };
+  }, [messageScope]);
+  const handleOpenBrandMessage = async () => {
+    if (!brandId || !canMessageBrand || messageRouteInFlight.current) return;
+    if (!isAuth || !currentUserId) {
+      toast.info('Please sign in to message this brand.');
+      return;
+    }
+    if (messageOpen) { setMessageOpen(false); return; }
+    const generation = ++messageRouteGeneration.current;
+    const scope = messageScope;
+    messageRouteInFlight.current = true;
+    setMessageRouteBusy(true);
+    try {
+      const threadId = await resolveExistingBrandConversation(brandId);
+      if (generation !== messageRouteGeneration.current || latestMessageScope.current !== scope) return;
+      if (threadId) navigate(`/messages?threadId=${encodeURIComponent(threadId)}`);
+      else setMessageOpen(true); // No existing conversation: explicit Send is still required.
+    } catch {
+      if (generation === messageRouteGeneration.current && latestMessageScope.current === scope) toast.error('Could not open this brand’s conversation. Please try again.');
+    } finally {
+      if (generation === messageRouteGeneration.current && latestMessageScope.current === scope) {
+        messageRouteInFlight.current = false;
+        setMessageRouteBusy(false);
+      }
+    }
+  };
 
   const handleSendBrandMessage = React.useCallback(async () => {
     if (!isAuth) {
@@ -214,7 +254,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       toast.error('Message must be 1-4000 characters.');
       return;
     }
-    if (!brandId) {
+    if (!brandId || !canMessageBrand) {
       toast.error('Brand is unavailable for this design.');
       return;
     }
@@ -239,7 +279,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     } finally {
       setMessageBusy(false);
     }
-  }, [brandId, isAuth, item, messageText]);
+  }, [brandId, canMessageBrand, isAuth, item, messageText]);
   const ordersOff = areBrandOrdersOff(item);
   const brandBagBlocked = isBrandAccountBlockedFromBagging(authProfile) || ordersOff;
   const bagBlockedMessage = ordersOff ? BRAND_ORDERS_OFF_MESSAGE : BRAND_BAG_BLOCKED_MESSAGE;
@@ -674,6 +714,82 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
         ? 'disabled'
         : 'not_bagged';
 
+  const desktopBagAction = (
+                  <button
+                    type="button"
+                    disabled={
+                      openingCustomComposer ||
+                      resolvingCustomConfiguration ||
+                      isOwnBrandContent ||
+                      brandBagBlocked
+                    }
+                    className={`${ACTION_TILE_CLASS} ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""} ${embeddedPanel ? "text-primary hover:bg-[color:var(--surface-muted)]" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
+                    onClick={() => {
+                      void handleOpenDesignCustomOrder();
+                    }}
+                    title={
+                      brandBagBlocked
+                        ? bagBlockedMessage
+                        : isOwnBrandContent
+                          ? 'Brands cannot place custom orders on their own designs'
+                          : resolvingCustomConfiguration
+                            ? 'Checking custom-order setup for this design'
+                            : !customConfigurationId
+                              ? 'Check custom-order setup for this design'
+                              : 'Bag this design as a custom order'
+                    }
+                    aria-label={BAG_IT_LABEL}
+                  >
+                    <BagPulseIcon
+                      status={
+                        openingCustomComposer || resolvingCustomConfiguration
+                          ? 'bagging'
+                          : isOwnBrandContent ||
+                              brandBagBlocked ||
+                              (!customConfigurationId && !resolvingCustomConfiguration)
+                            ? 'disabled'
+                            : 'not_bagged'
+                      }
+                      context="detail"
+                      size={22}
+                      disabled={
+                        openingCustomComposer ||
+                        resolvingCustomConfiguration ||
+                        isOwnBrandContent ||
+                        brandBagBlocked
+                      }
+                    />
+                    <span className={ACTION_TILE_LABEL_CLASS}>
+                      {openingCustomComposer ? 'Loading' : BAG_IT_LABEL}
+                    </span>
+                  </button>
+  );
+  const desktopMessageAction = (
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenBrandMessage()}
+                    disabled={!canMessageBrand || messageRouteBusy}
+                    aria-label="Message Brand"
+                    aria-busy={messageRouteBusy}
+                    aria-expanded={messageOpen}
+                    title={
+                      isOwnBrandContent
+                        ? 'This is your design'
+                        : canMessageBrand
+                          ? `Message ${item?.brandName ?? 'this brand'}`
+                          : 'Brand unavailable'
+                    }
+                    className={`${ACTION_TILE_CLASS} ${ACTION_TILE_NEUTRAL_CLASS} disabled:opacity-50`}
+                  >
+                    {/* ✉️ is direct message. 💬 is comments, and the two must not
+                        swap — the app settled that split deliberately. */}
+                    <span aria-hidden="true" className="inline-flex items-center leading-none">
+                      <AruIconGlyph def={inboxIconDef} size={17} />
+                    </span>
+                    <span className={ACTION_TILE_LABEL_CLASS}>{messageRouteBusy ? "Opening…" : embeddedPanel ? "Message Brand" : "Message"}</span>
+                  </button>
+  );
+
   const customComposerOverlay =
     customComposerOpen && customConfigurationId ? (
       <OverlayPortal>
@@ -908,7 +1024,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                           }}
                           title={bagTitle}
                           aria-label={BAG_IT_LABEL}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-300"
+                          className={`inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-300 ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""}`}
                         >
                           <BagPulseIcon status={bagStatus} context="detail" size={26} disabled={bagDisabled} />
                           {openingCustomComposer ? 'Loading...' : BAG_IT_LABEL}
@@ -931,8 +1047,10 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setMessageOpen((prev) => !prev)}
-                          disabled={!canMessageBrand}
+                          onClick={() => void handleOpenBrandMessage()}
+                          disabled={!canMessageBrand || messageRouteBusy}
+                          aria-label="Message Brand"
+                          aria-busy={messageRouteBusy}
                           aria-expanded={messageOpen}
                           className={`${mobileActionBtn} disabled:opacity-50`}
                         >
@@ -1326,54 +1444,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     tiles hold a fixed height so nothing reflows when a label
                     changes length. */}
                 <div className={embeddedPanel ? "desktop-runway-action-grid" : "grid grid-cols-6 gap-1.5"}>
-                  <button
-                    type="button"
-                    disabled={
-                      openingCustomComposer ||
-                      resolvingCustomConfiguration ||
-                      isOwnBrandContent ||
-                      brandBagBlocked
-                    }
-                    className={`${ACTION_TILE_CLASS} ${embeddedPanel ? "text-primary hover:bg-[color:var(--surface-muted)]" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
-                    onClick={() => {
-                      void handleOpenDesignCustomOrder();
-                    }}
-                    title={
-                      brandBagBlocked
-                        ? bagBlockedMessage
-                        : isOwnBrandContent
-                          ? 'Brands cannot place custom orders on their own designs'
-                          : resolvingCustomConfiguration
-                            ? 'Checking custom-order setup for this design'
-                            : !customConfigurationId
-                              ? 'Check custom-order setup for this design'
-                              : 'Bag this design as a custom order'
-                    }
-                    aria-label={BAG_IT_LABEL}
-                  >
-                    <BagPulseIcon
-                      status={
-                        openingCustomComposer || resolvingCustomConfiguration
-                          ? 'bagging'
-                          : isOwnBrandContent ||
-                              brandBagBlocked ||
-                              (!customConfigurationId && !resolvingCustomConfiguration)
-                            ? 'disabled'
-                            : 'not_bagged'
-                      }
-                      context="detail"
-                      size={22}
-                      disabled={
-                        openingCustomComposer ||
-                        resolvingCustomConfiguration ||
-                        isOwnBrandContent ||
-                        brandBagBlocked
-                      }
-                    />
-                    <span className={ACTION_TILE_LABEL_CLASS}>
-                      {openingCustomComposer ? 'Loading' : BAG_IT_LABEL}
-                    </span>
-                  </button>
+                  {embeddedPanel ? <div className="desktop-runway-primary-actions">{desktopBagAction}{desktopMessageAction}</div> : <>{desktopBagAction}{desktopMessageAction}</>}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -1390,27 +1462,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     </span>
                     <span className={ACTION_TILE_LABEL_CLASS}>{clipActionLabel(isSaved)}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setMessageOpen((prev) => !prev)}
-                    disabled={!canMessageBrand}
-                    aria-expanded={messageOpen}
-                    title={
-                      isOwnBrandContent
-                        ? 'This is your design'
-                        : canMessageBrand
-                          ? `Message ${item.brandName ?? 'this brand'}`
-                          : 'Brand unavailable'
-                    }
-                    className={`${ACTION_TILE_CLASS} ${ACTION_TILE_NEUTRAL_CLASS} disabled:opacity-50`}
-                  >
-                    {/* ✉️ is direct message. 💬 is comments, and the two must not
-                        swap — the app settled that split deliberately. */}
-                    <span aria-hidden="true" className="inline-flex items-center leading-none">
-                      <AruIconGlyph def={inboxIconDef} size={17} />
-                    </span>
-                    <span className={ACTION_TILE_LABEL_CLASS}>Message</span>
-                  </button>
+
                   <button
                     type="button"
                     onClick={handleShare}

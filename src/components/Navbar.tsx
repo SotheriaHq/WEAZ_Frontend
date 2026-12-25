@@ -661,8 +661,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </FrostedButton>
           ) : null}
 
-          {location.pathname === '/runway' && !isMobileViewport ? <button type="button"
-            className="shrink-0 rounded-full border border-theme px-3 py-1.5 text-xs font-semibold"
+          {(location.pathname === '/' || location.pathname.replace(/\/$/, '') === '/runway') && !isMobileViewport ? <button type="button"
+            className="shrink-0 whitespace-nowrap rounded-full border border-theme px-3 py-1.5 text-xs font-semibold"
             onClick={() => {
               const params = new URLSearchParams(location.search);
               if (params.get('runwayView') === 'gallery') params.delete('runwayView'); else params.set('runwayView','gallery');

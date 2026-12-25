@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4179';
+const brandId='22222222-2222-4222-8222-222222222222';
+const viewerId='11111111-1111-4111-8111-111111111111';
+const threadId='33333333-3333-4333-8333-333333333333';
 const covers = ['#59352f','#426766','#78395d'];
 const titles = ['Adire Coat','Buba Set','Kaftan'];
 const tags = ['adire','lace','linen'];
@@ -12,15 +15,21 @@ const raw = titles.map((title,index) => ({
   id:'media-'+(index+1), collectionId:'col-'+(index+1), designId:'col-'+(index+1), legacyCollectionId:'col-'+(index+1),
   entityType:'DESIGN', coverMediaId:'media-'+(index+1), mediaType:'POST_IMAGE',
   mediaUrl:image(index), ...shapes[index],createdAt:`2026-11-0${index+1}T12:00:00Z`,
-  collection:{id:'col-'+(index+1),title,description:index===1?'A longer detailed description of the handwoven textile and tailoring, shown without shifting the stage.':'Editorial fixture.',tags:[tags[index]],minPrice:75000+index*10000,owner:{id:'brand-1',brandName:'Fixture Atelier',username:'fixtureatelier'}},
+  collection:{id:'col-'+(index+1),title,description:index===1?'A longer detailed description of the handwoven textile and tailoring, shown without shifting the stage.':'Editorial fixture.',tags:[tags[index]],minPrice:75000+index*10000,owner:{id:brandId,brandName:'Fixture Atelier',username:'fixtureatelier'}},
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}) {
   let oldRequested = false;
   let releaseOld = () => {};
   const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
   let currentRequests = 0;
+  const conversationReads:string[]=[];
+  const attemptedSends:string[]=[];
+  const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN'}:null;
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId})).toString('base64url')+'.sig';
+  if(profile) await page.addInitScript(({profile,token})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token});
+
   await page.addInitScript(() => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
@@ -36,7 +45,18 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     const headers = {'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers'] ?? 'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')) return route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')) return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    if(path.endsWith('/custom-order-configuration')) return auth?ok({id:'fixture-configuration'}):ok({});
+    if(path.endsWith('/messaging/conversations/resolve')) {
+      conversationReads.push(url.searchParams.get('brandId')??'');
+      if(auth?.existing)return ok({brandId,threadId,contextType:'INQUIRY',targetUrl:`/messages?threadId=${threadId}`});
+      return route.fulfill({status:404,headers,contentType:'application/json',body:JSON.stringify({message:'No conversation'})});
+    }
+    if(path.endsWith(`/messaging/threads/${threadId}/resolve`))return ok({brandId,threadId,contextType:'INQUIRY',targetUrl:`/messages?threadId=${threadId}`});
+    if(path.includes('/messaging/')&&req.method()==='POST'&&(/\/messages$|\/conversations\/start$/.test(path)))attemptedSends.push(path);
+    if(path.endsWith('/messaging/inbox'))return ok({items:[],hasNextPage:false});
+    if(path.endsWith('/store/status'))return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
+
     if(path.endsWith('/feed/categories')) return ok({categories:[{key:'explore',label:'Explore'},{key:'discover',label:'Discover'},{key:'adire',label:'Adire'}],defaults:{guest:'explore',authenticatedReturningUser:'discover'}});
     if(path.endsWith('/collections/runway-discovery')){
       const anchor=url.searchParams.get('anchorDesignId'), query=url.searchParams.get('query')?.toLowerCase(), tag=url.searchParams.get('tag');
@@ -83,7 +103,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
     return ok({});
   });
-  return {oldRequested:()=>oldRequested,releaseOld};
+  return {oldRequested:()=>oldRequested,releaseOld,conversationReads,attemptedSends};
 }
 
 async function dismissFixtureConsent(page:Page) {
@@ -103,6 +123,8 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
     await dismissFixtureConsent(page);
     await expect(stage).toBeVisible();
+    const guide=page.getByRole('region',{name:'Runway guide'});
+    if(await guide.isVisible()) await guide.getByRole('button',{name:'Skip'}).click();
     await expect(page.getByRole('region',{name:'How to browse Runway'})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Got it'})).toHaveCount(0);
     const before=await meta.boundingBox();
@@ -124,17 +146,22 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     }
     const bag = meta.getByRole('button',{name:'Bag It'});
     const actions = meta.locator('.desktop-runway-action-grid');
-    const secondary = actions.locator(':scope > button:not([aria-label="Bag It"])');
+    const secondary = actions.locator(':scope > button');
     const [bagBounds,actionBounds]=await Promise.all([bag.boundingBox(),actions.boundingBox()]);
-    expect(bagBounds!.width).toBeCloseTo(actionBounds!.width,0);
-    expect(await secondary.count()).toBe(5);
+    expect(bagBounds!.width/actionBounds!.width).toBeGreaterThan(.55);
+    expect(bagBounds!.width/actionBounds!.width).toBeLessThan(.65);
+    expect(await secondary.count()).toBe(4);
     const actionRows=await secondary.evaluateAll(els=>els.map(el=>Math.round(el.getBoundingClientRect().y)));
     expect(new Set(actionRows).size).toBe(1);
-    const message=meta.getByRole('button',{name:'Message',exact:true});
-    const label=message.getByText('Message',{exact:true});
+    const message=meta.getByRole('button',{name:'Message Brand',exact:true});
+    const messageBounds=await message.boundingBox();
+    expect(messageBounds!.y).toBeCloseTo(bagBounds!.y,0);
+    expect(messageBounds!.width/actionBounds!.width).toBeGreaterThan(.35);
+    expect(messageBounds!.width/actionBounds!.width).toBeLessThan(.45);
+    const label=message.getByText('Message Brand',{exact:true});
     expect(await label.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,ellipsis:getComputedStyle(el).textOverflow}))).toEqual({overflow:0,ellipsis:'clip'});
     const bagLabel=bag.getByText('Bag It',{exact:true});
-    expect(await bagLabel.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThan(bagBounds!.width/2);
+    expect(await bagLabel.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThan(bagBounds!.width*.7);
     expect(await bag.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     expect(before!.x + before!.width).toBeLessThan((stageBefore?.x ?? 0) + 2);
     const post=await meta.getByRole('button',{name:'Post comment'}).boundingBox();
@@ -159,13 +186,20 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     const priorRail=await rail.locator('.desktop-runway-rail-card').allTextContents();
     let nextRailRequests=0;
     page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/collections/runway-discovery'))nextRailRequests++;});
+    await expect(page.getByText('Scroll to explore',{exact:false})).toBeVisible();
     await stage.focus();
     await stage.press('ArrowDown');
+    await expect(page.getByText('Scroll to explore',{exact:false})).toHaveCount(0);
     await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
     const description=meta.locator('p:visible').filter({hasText:/A longer detailed description/});
     await expect(description).toHaveCSS('overflow','visible');
     const discoveryImage=rail.locator('img').first();
     await expect(discoveryImage).toHaveCSS('object-fit','contain');
+    await expect(discoveryImage).toHaveCSS('border-top-left-radius','11px');
+    await expect(rail.locator('.desktop-runway-rail-card').first()).toHaveCSS('border-top-left-radius','12px');
+    await expect(stage.locator('.desktop-runway-slide')).toHaveCSS('border-top-left-radius','14px');
+    const ratio=await discoveryImage.evaluate((image:HTMLImageElement)=>{const rect=image.getBoundingClientRect();return Math.abs(rect.width/rect.height-image.naturalWidth/image.naturalHeight);});
+    expect(ratio).toBeLessThan(.03);
     expect(await rail.locator('.desktop-runway-rail-card').allTextContents()).toEqual(priorRail);
     expect(nextRailRequests).toBe(0);
     const after=await meta.boundingBox();
@@ -249,10 +283,13 @@ test('contains portrait, landscape and square, and keeps paging inside the comme
     await expect.poll(()=>image.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[i].width);
     const style=await image.evaluate(el=>({
       fit:getComputedStyle(el).objectFit,
-      natural:(el as HTMLImageElement).naturalWidth/(el as HTMLImageElement).naturalHeight
+      natural:(el as HTMLImageElement).naturalWidth/(el as HTMLImageElement).naturalHeight,
+      actual:el.getBoundingClientRect().width/el.getBoundingClientRect().height
     }));
     expect(style.natural).toBeCloseTo(shapes[i].width/shapes[i].height,4);
     expect(style.fit).toBe('contain');
+    expect(style.actual).toBeCloseTo(style.natural,1);
+    await expect(image).toHaveCSS('border-top-left-radius','11px');
     await page.screenshot({path:info.outputPath(`media-shape-${i+1}.png`),animations:'disabled'});
     if(i<titles.length-1){await stage.focus();await stage.press('ArrowDown');}
   }
@@ -365,4 +402,65 @@ test('real Runway current comments recover and an outgoing failure cannot replac
   await expect(meta.getByText('Current look recovered comment')).toBeVisible();
   await expect(meta.getByText('Could not load comments.')).toHaveCount(0);
   await page.screenshot({path:info.outputPath('comment-retry-current-look.png'),animations:'disabled'});
+});
+
+
+test('homepage desktop Gallery and skippable guide are available without removing stage interaction', async({page})=>{
+  await page.setViewportSize({width:1363,height:850});
+  await installMocks(page);
+  await page.goto('/');
+  await dismissFixtureConsent(page);
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  await expect(guide).toBeVisible();
+  await stage.focus(); await stage.press('ArrowDown');
+  await expect(page.getByRole('complementary',{name:'Design information'}).getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await guide.getByRole('button',{name:'Skip'}).click();
+  await expect(guide).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('region',{name:'Scroll through designs'})).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  await page.getByRole('button',{name:'Runway help'}).click();
+  await expect(guide).toBeVisible();
+  await guide.getByRole('button',{name:'Skip'}).click();
+  await page.locator('nav').getByRole('button',{name:'Gallery view'}).click();
+  await expect(page).toHaveURL(/runwayView=gallery/);
+  await expect(page.locator('nav').getByRole('button',{name:'Stage view'})).toBeVisible();
+});
+
+for (const actor of ['REGULAR','BRAND'] as const) test(`paired Runway actions preserve ${actor} commerce eligibility and do not send on Message Brand`, async({page})=>{
+  await page.setViewportSize({width:1363,height:850});
+  const fixture=await installMocks(page,false,false,{type:actor,existing:true});
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const bag=meta.getByRole('button',{name:'Bag It'});
+  const message=meta.getByRole('button',{name:'Message Brand'});
+  await expect(message).toHaveCount(1);
+  if(actor==='BRAND'){
+    await expect(bag).toBeDisabled();
+    await expect(bag).not.toHaveClass(/aru-bag-action-pulse/);
+  }else{
+    await expect(bag).toBeEnabled();
+    await expect(bag).toHaveClass(/aru-bag-action-pulse/);
+    await expect(bag).toHaveCSS('animation-name','aru-bag-action-breathe');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect(bag).toHaveCSS('animation-name','none');
+  }
+  await message.click();
+  await expect(page).toHaveURL(new RegExp(`/messages\\?threadId=${threadId}`));
+  expect(fixture.conversationReads).toEqual([brandId]);
+  expect(fixture.attemptedSends).toEqual([]);
+});
+test('a missing brand conversation opens the existing composer but sends nothing automatically', async({page})=>{
+  await page.setViewportSize({width:1363,height:850});
+  const fixture=await installMocks(page,false,false,{type:'REGULAR',existing:false});
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await meta.getByRole('button',{name:'Message Brand'}).click();
+  await expect(meta.getByRole('textbox',{name:'Message this brand'})).toBeVisible();
+  await expect(meta.getByRole('button',{name:'Send',exact:true})).toBeDisabled();
+  expect(fixture.conversationReads).toEqual([brandId]);
+  expect(fixture.attemptedSends).toEqual([]);
 });

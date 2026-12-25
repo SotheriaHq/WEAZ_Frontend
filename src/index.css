@@ -3347,6 +3347,15 @@ html:not(.dark) .input-glass:focus {
   }
 }
 
+/* Shared shopper commerce CTA: restrained motion on the enabled control only. */
+.aru-bag-action-pulse:not(:disabled):not([aria-disabled="true"]) {
+  animation: aru-bag-action-breathe 3s ease-in-out infinite;
+  transform-origin: center;
+}
+.aru-bag-action-pulse .bag-pulse-core { animation: none; }
+@keyframes aru-bag-action-breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.018); } }
+@media (prefers-reduced-motion: reduce) { .aru-bag-action-pulse { animation:none !important; } }
+
 .catalog-masonry-grid {
   width: 100%;
   margin-left: 0;
