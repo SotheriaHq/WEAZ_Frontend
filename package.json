@@ -41,7 +41,7 @@
     "test:studio-access": "vitest run src/__tests__/RequireStoreSetup.test.tsx src/__tests__/useStoreSetupStatus.test.tsx src/__tests__/setupRemediation.test.tsx src/__tests__/SettingsNavigation.test.ts",
     "test:studio-cache": "vitest run src/__tests__/StudioGeneralCache.test.tsx src/__tests__/StudioPolicyCache.test.tsx src/__tests__/StudioVerificationCache.test.tsx src/api/StoreSettingsCache.test.ts src/query/queryPersistor.test.ts src/query/queryKeys.test.ts src/auth/studioWorkspaceSwitch.test.ts src/pages/dashboard/DashboardHome.test.tsx src/components/studio/StudioLoadingScreen.test.tsx src/utils/__tests__/studioReadySignal.test.ts src/components/ImageWithFallback.test.tsx src/hooks/useSignedFileUrl.test.tsx src/utils/mediaUrlCache.test.ts src/auth/sessionCleanup.test.ts",
     "test:settings-sections": "node scripts/test-settings-sections.cjs && vitest run src/components/settings/SettingsSectionHeading.test.tsx",
-    "test:notification-settings": "vitest run src/notifications/notificationSettingsStore.test.ts src/components/settings/tabs/NotificationSettings.test.tsx"
+    "test:notification-settings": "vitest run src/notifications/notificationSettingsStore.test.ts src/components/settings/tabs/NotificationSettings.test.tsx src/realtime/RealtimeProvider.test.tsx src/utils/notificationPresentation.test.tsx"
   },
   "dependencies": {
     "@emoji-mart/data": "^1.2.1",
