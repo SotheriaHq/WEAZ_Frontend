@@ -27,6 +27,7 @@ export interface InitializeUnifiedCheckoutRequest {
   validationSessionId?: string;
   expectedTotalMinor?: number;
   standardDeliveryAcceptance?: { quoteId: string; accepted: true };
+  customQueueDisclosureAcceptance?: CustomQueueDisclosureAcceptance;
   expectedCurrency?: string;
   acceptPaystackProviderFee?: boolean;
 }
@@ -44,6 +45,9 @@ export interface UnifiedCheckoutQuoteLine {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  lineTotalMinor?: number;
+  queueJumpFeeMinor?: number;
+  prioritySelected?: boolean;
 }
 
 export type StandardDeliverySelection = { addressId: string; destinationId: string; sellers: { sellerId: string; methodId: string }[] };
@@ -62,8 +66,30 @@ export type StandardDeliveryOptions = {
 } | { status: 'UNAVAILABLE'; reason?: string; destinations?: { destinationId: string; countryLabel: string; subdivisionLabel: string }[] };
 export const STANDARD_DELIVERY_REQUOTE_REQUIRED = 'STANDARD_DELIVERY_REQUOTE_REQUIRED';
 
+export const CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED = 'CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED';
+export type CustomQueueDisclosureAcceptance = { quoteId: string; version: 'CUSTOM_QUEUE_WAIT_V1'; digest: string; accepted: true };
+export type CustomQueueDisclosureTerms = {
+  waitingDays: number; retainOpensHoursBeforeExpiry: number; retainClosesHoursBeforeExpiry: number;
+  cancellationVatWithheld: boolean; garmentDeductionPercent: number; jumpDeductionPercent: number;
+  deliveryRefundedInFull: boolean; paidPriorityPercent: number; maxConsecutivePriorityPromotions: number;
+  capturedBeforeActive: boolean; laneAndDatesNotGuaranteed: boolean;
+  paidJumpOptional: boolean; shopperCancellationProcessingFeeRefunded: boolean; companyCausedPaymentRecoverySeparatePolicy: boolean;
+};
+export type CustomQueueDisclosureLine = {
+  lineId: string; brandId: string; brandName: string | null;
+  advisory: 'CAPACITY_AVAILABLE_NOW' | 'WAIT_EXPECTED';
+  protectedUpNext: boolean; waitingCount: number; prioritySelected: boolean; priorityAvailable: boolean;
+  jumpFeeMinor: number; lineTotalMinor: number; currency: string;
+};
+export type CustomQueueDisclosure = {
+  status: 'AVAILABLE'; required: boolean; quoteId: string; version: 'CUSTOM_QUEUE_WAIT_V1';
+  paymentPolicyVersion: string; digest: string; expiresAt: string; quotedAt: string;
+  terms: CustomQueueDisclosureTerms; lines: CustomQueueDisclosureLine[];
+} | { status: 'UNAVAILABLE'; required: boolean; reason: 'QUEUE_ADVISORY_UNAVAILABLE' };
+
 export interface UnifiedCheckoutQuote {
   standardDelivery?: StandardDeliveryQuote;
+  customQueueDisclosure?: CustomQueueDisclosure;
   currency: string;
   payable: boolean;
   items: UnifiedCheckoutQuoteLine[];

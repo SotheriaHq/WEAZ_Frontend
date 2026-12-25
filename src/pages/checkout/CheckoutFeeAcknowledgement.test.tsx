@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import CheckoutPage from './CheckoutPage';
+import { exactQueueMinor } from './CustomQueueCheckoutDisclosure';
 
 const mocks=vi.hoisted(()=>{
   const address={id:'fixture-address',customerName:'Ada Test',firstName:'Ada',lastName:'Test',street:'1 Allen Avenue',apartment:'',city:'Ikeja',state:'Lagos',postalCode:'100001',country:'Nigeria',phone:'+2348030000000',contactEmail:'buyer@example.test'};
@@ -10,7 +11,7 @@ const mocks=vi.hoisted(()=>{
 });
 vi.mock('react-redux',()=>({useDispatch:()=>mocks.dispatch,useSelector:(fn:(s:unknown)=>unknown)=>fn(mocks.state)}));
 vi.mock('@/features/cartSlice',()=>({fetchCart:()=>({type:'cart/fetch'}),closeCartDrawer:()=>({type:'cart/close'}),selectCartPriceChangeNotices:()=>[],selectCartRemovedItemNotices:()=>[]}));
-vi.mock('@/api/PaymentApi',()=>({CHECKOUT_TOTAL_CHANGED:'CHECKOUT_TOTAL_CHANGED',STANDARD_DELIVERY_REQUOTE_REQUIRED:'STANDARD_DELIVERY_REQUOTE_REQUIRED',paymentApi:{
+vi.mock('@/api/PaymentApi',()=>({CHECKOUT_TOTAL_CHANGED:'CHECKOUT_TOTAL_CHANGED',CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED:'CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED',STANDARD_DELIVERY_REQUOTE_REQUIRED:'STANDARD_DELIVERY_REQUOTE_REQUIRED',paymentApi:{
   getPolicy:async()=>({paystack:{customCardEntryEnabled:false,cardholderNameMatchMode:'soft'}}),listSavedCards:async()=>[],
   getStandardDeliveryOptions:mocks.options,quoteUnified:mocks.quoteUnified,initializeUnified:mocks.initialize,validateCard:mocks.validateCard,
 }}));
@@ -169,4 +170,138 @@ it('returns to legacy checkout only after an explicit opt-out and sends no promi
     Object.assign(mocks.state.cart,{items:[],subtotal:0});
     mocks.customBag.mockReset();
   }
+});
+
+const queueTerms = {waitingDays:42,retainOpensHoursBeforeExpiry:48,retainClosesHoursBeforeExpiry:12,cancellationVatWithheld:true,garmentDeductionPercent:10,jumpDeductionPercent:10,deliveryRefundedInFull:true,paidPriorityPercent:20,maxConsecutivePriorityPromotions:2,capturedBeforeActive:true,laneAndDatesNotGuaranteed:true,paidJumpOptional:true,shopperCancellationProcessingFeeRefunded:false,companyCausedPaymentRecoverySeparatePolicy:true};
+const customLine={lineType:'CUSTOM_ORDER',lineId:'custom-fixture',brandId:'seller-fixture',brandName:'Fixture Brand',lineTotal:97500,lineTotalMinor:9750000,queueJumpFeeMinor:0,prioritySelected:false};
+const standardLine={lineType:'STANDARD_ITEM',lineId:'line-fixture'};
+const queueQuote=(revision:number)=>{const quotedAt=new Date(Date.now()-1000).toISOString(); return ({ ...mocks.quote, quotedAt, expiresAt:new Date(Date.now()+900000).toISOString(), items:[standardLine,customLine],standardSubtotal:95000,customSubtotal:97500,grandTotal:192500,grandTotalMinor:19250000,
+  customQueueDisclosure:{status:'AVAILABLE',required:true,quoteId:'queue-quote-'+revision,version:'CUSTOM_QUEUE_WAIT_V1',paymentPolicyVersion:'payment-v1',digest:String(revision).repeat(64),quotedAt,expiresAt:new Date(Date.now()+800000).toISOString(),terms:queueTerms,
+    lines:[{lineId:'custom-fixture',brandId:'seller-fixture',brandName:'Fixture Brand',advisory:revision===1?'CAPACITY_AVAILABLE_NOW':'WAIT_EXPECTED',protectedUpNext:true,waitingCount:2,prioritySelected:false,priorityAvailable:true,jumpFeeMinor:0,lineTotalMinor:9750000,currency:'NGN'}]}});};
+
+it('requires exact server queue acceptance for a mixed hosted checkout and resets it after material requote',async()=>{
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.customBag.mockReset();
+  Object.assign(mocks.state.cart,{items:mocks.standardCart,subtotal:95000});
+  let revision=1;
+  mocks.quoteUnified.mockReset().mockImplementation(()=>Promise.resolve(queueQuote(revision)));
+  mocks.initialize.mockReset().mockImplementationOnce(async()=>{revision=2;throw {response:{status:409,data:{code:'CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED'}}};})
+    .mockResolvedValueOnce({reference:'TH-UC-queue-fixture',gateway:'PAYSTACK'});
+  const mounted=render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/><Route path="/bag/payment-return" element={<p>Hosted payment route</p>}/></Routes></MemoryRouter>);
+  try {
+    await screen.findByText('Custom fixture');
+    fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+    fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+    const policy=await screen.findByRole('region',{name:'Custom order payment terms'});
+    expect(within(policy).getByText(/Capacity is available now/)).toBeVisible();
+    expect(within(policy).getByText(/not guaranteed/)).toBeVisible();
+    expect(within(policy).getByText(/Paid queue jump is optional.*Company-caused or stuck-payment/)).toBeVisible();
+    expect(within(policy).getByText(/Paid priority charge:/)).toHaveTextContent('₦0.00');
+    const consent=within(policy).getByRole('checkbox',{name:/I understand the current custom-order queue/});
+    const cta=screen.getByRole('button',{name:'Add new card securely'});
+    expect(consent).not.toBeChecked();
+    expect(cta).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox',{name:/I confirm these payment details are correct/}));
+    fireEvent.click(screen.getByRole('checkbox',{name:/I understand the payment processing fee/}));
+    fireEvent.click(cta);
+    expect(mocks.initialize).not.toHaveBeenCalled();
+    fireEvent.click(consent);
+    expect(cta).not.toBeDisabled();
+    fireEvent.click(cta);
+    await waitFor(()=>expect(mocks.initialize).toHaveBeenCalledTimes(1));
+    expect(mocks.initialize.mock.calls[0][0]).toMatchObject({customQueueDisclosureAcceptance:{quoteId:'queue-quote-1',version:'CUSTOM_QUEUE_WAIT_V1',digest:'1'.repeat(64),accepted:true}});
+    expect(await screen.findByText(/Queue conditions changed before payment/)).toBeVisible();
+    const refreshed=await screen.findByRole('checkbox',{name:/I understand the current custom-order queue/});
+    await screen.findByText(/A wait is expected/);
+    expect(refreshed).not.toBeChecked();
+    expect(cta).toBeDisabled();
+    expect(mocks.initialize).toHaveBeenCalledTimes(1);
+    fireEvent.click(refreshed);
+    const fee=screen.getByRole('checkbox',{name:/I understand the payment processing fee/});
+    if (!(fee as HTMLInputElement).checked) fireEvent.click(fee);
+    fireEvent.click(cta);
+    await waitFor(()=>expect(mocks.initialize).toHaveBeenCalledTimes(2));
+    expect(mocks.initialize.mock.calls[1][0]).toMatchObject({customQueueDisclosureAcceptance:{quoteId:'queue-quote-2',version:'CUSTOM_QUEUE_WAIT_V1',digest:'2'.repeat(64),accepted:true}});
+    expect(mocks.initialize.mock.calls[1][0].idempotencyKey).not.toBe(mocks.initialize.mock.calls[0][0].idempotencyKey);
+  } finally {
+    mounted.unmount();
+    Object.assign(mocks.state.cart,{items:[],subtotal:0});
+    mocks.customBag.mockReset();
+  }
+});
+
+it.each([true,false])('blocks hosted payment when the server queue advisory is unavailable (required=%s)',async(required)=>{
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.initialize.mockReset();
+  mocks.customBag.mockReset();
+  mocks.quoteUnified.mockReset().mockResolvedValue({...mocks.quote,items:[customLine],payable:false,customQueueDisclosure:{status:'UNAVAILABLE',required,reason:'QUEUE_ADVISORY_UNAVAILABLE'}});
+  render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/></Routes></MemoryRouter>);
+  await screen.findByText('Custom fixture');
+  fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+  fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+  expect(await screen.findByText(/Payment cannot start until the current terms can be confirmed/)).toBeVisible();
+  expect(screen.queryByRole('checkbox',{name:/I understand the current custom-order queue/})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Add new card securely'})).toBeDisabled();
+  expect(mocks.initialize).not.toHaveBeenCalled();
+});
+
+it('does not accept a valid-looking advisory for a different custom checkout session', async()=>{
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.initialize.mockReset();
+  mocks.customBag.mockReset();
+  const valid=queueQuote(1);
+  mocks.quoteUnified.mockReset().mockResolvedValue({...valid,items:[customLine],customQueueDisclosure:{...valid.customQueueDisclosure,lines:valid.customQueueDisclosure.lines.map(line=>({...line,lineId:'other-session'}))}});
+  render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/></Routes></MemoryRouter>);
+  await screen.findByText('Custom fixture');
+  fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+  fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+  expect(await screen.findByText(/Payment cannot start until the current terms can be confirmed/)).toBeVisible();
+  expect(screen.queryByRole('checkbox',{name:/I understand the current custom-order queue/})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Add new card securely'})).toBeDisabled();
+  expect(mocks.initialize).not.toHaveBeenCalled();
+});
+
+
+it.each(['wrong brand','wrong brand name','wrong major amount','wrong minor amount','wrong priority fee','wrong priority selection','missing canonical amount','expired disclosure','disclosure after quote expiry','future issued date','missing policy flag','bag mismatch','duplicate custom row','malformed line','wrong custom subtotal','wrong checkout total','null disclosure'] as const)('blocks the actual hosted checkout on %s without a payment attempt', async (issue) => {
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.initialize.mockReset();
+  mocks.customBag.mockReset();
+  const valid = queueQuote(1);
+  const row = {...customLine};
+  const disclosure = {...valid.customQueueDisclosure, lines: valid.customQueueDisclosure.lines.map(line => ({...line}))};
+  if (issue === 'wrong brand') row.brandId = 'other-brand';
+  if (issue === 'wrong brand name') row.brandName = 'Different Brand';
+  if (issue === 'wrong major amount') row.lineTotal = 97501;
+  if (issue === 'wrong minor amount') row.lineTotalMinor += 1;
+  if (issue === 'wrong priority fee') row.queueJumpFeeMinor = 100;
+  if (issue === 'wrong priority selection') row.prioritySelected = true;
+  if (issue === 'missing canonical amount') delete (row as Partial<typeof row>).lineTotalMinor;
+  if (issue === 'expired disclosure') disclosure.expiresAt = new Date(Date.now()-1).toISOString();
+  if (issue === 'disclosure after quote expiry') disclosure.expiresAt = new Date(Date.now()+1800000).toISOString();
+  if (issue === 'future issued date') disclosure.quotedAt = new Date(Date.now()+120000).toISOString();
+  if (issue === 'missing policy flag') disclosure.terms = {...disclosure.terms, paidJumpOptional:false};
+  if (issue === 'bag mismatch') {
+    row.lineTotal = 98000; row.lineTotalMinor = 9800000; disclosure.lines[0].lineTotalMinor = 9800000;
+  }
+  if (issue === 'malformed line') disclosure.lines = [null as unknown as typeof disclosure.lines[number]];
+  mocks.quoteUnified.mockReset().mockResolvedValue({...valid, items: issue === 'duplicate custom row' ? [row,row] : [row], customSubtotal: issue === 'wrong custom subtotal' ? 97000 : valid.customSubtotal, grandTotalMinor: issue === 'wrong checkout total' ? valid.grandTotalMinor+1 : valid.grandTotalMinor, customQueueDisclosure: issue === 'null disclosure' ? null : disclosure});
+  render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/></Routes></MemoryRouter>);
+  await screen.findByText('Custom fixture');
+  fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+  fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+  expect(await screen.findByText(/Payment cannot start until the current terms can be confirmed/)).toBeVisible();
+  expect(screen.queryByRole('checkbox',{name:/I understand the current custom-order queue/})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Add new card securely'})).toBeDisabled();
+  expect(mocks.initialize).not.toHaveBeenCalled();
+});
+
+
+it('uses backend-compatible currency minor units without silently rounding', () => {
+  expect(exactQueueMinor(97500.15, 'NGN')).toBe(9750015);
+  expect(exactQueueMinor(97500.151, 'NGN')).toBeNull();
+  expect(exactQueueMinor(12, 'JPY')).toBe(12);
+  expect(exactQueueMinor(12.5, 'JPY')).toBeNull();
+  expect(exactQueueMinor(12.345, 'KWD')).toBe(12345);
+  expect(exactQueueMinor(12.3456, 'KWD')).toBeNull();
+  expect(exactQueueMinor(10, 'bad')).toBeNull();
 });

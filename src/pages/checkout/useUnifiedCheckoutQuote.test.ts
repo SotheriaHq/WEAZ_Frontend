@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   estimateUnifiedShipping,
@@ -50,7 +50,7 @@ describe('useUnifiedCheckoutQuote', () => {
 
   it('stays idle without a shipping state or payable lines', () => {
     const { result } = renderHook(() =>
-      useUnifiedCheckoutQuote({ shippingState: '', bagSignature: 'a:1', enabled: true }),
+      useUnifiedCheckoutQuote({ actorId: 'actor-a', shippingState: '', bagSignature: 'a:1', enabled: true }),
     );
     expect(result.current.status).toBe('idle');
     expect(quoteUnified).not.toHaveBeenCalled();
@@ -60,7 +60,7 @@ describe('useUnifiedCheckoutQuote', () => {
     quoteUnified.mockResolvedValueOnce(quote(1000)).mockResolvedValueOnce(quote(2000));
     const { result, rerender } = renderHook(
       ({ signature }) =>
-        useUnifiedCheckoutQuote({ shippingState: 'Lagos', bagSignature: signature, enabled: true }),
+        useUnifiedCheckoutQuote({ actorId: 'actor-a', shippingState: 'Lagos', bagSignature: signature, enabled: true }),
       { initialProps: { signature: 'a:1' } },
     );
     await waitFor(() => expect(result.current.quote?.grandTotal).toBe(1000));
@@ -71,10 +71,47 @@ describe('useUnifiedCheckoutQuote', () => {
     expect(quoteUnified).toHaveBeenCalledTimes(2);
   });
 
+  it('drops a previous buyer quote immediately even if the next buyer has the same signature', async () => {
+    quoteUnified.mockResolvedValueOnce(quote(1000)).mockResolvedValueOnce(quote(2000));
+    const { result, rerender } = renderHook(
+      ({ actorId }) => useUnifiedCheckoutQuote({ actorId, shippingState: 'Lagos', bagSignature: 'same:1', enabled: true }),
+      { initialProps: { actorId: 'actor-a' } },
+    );
+    await waitFor(() => expect(result.current.quote?.grandTotal).toBe(1000));
+    rerender({ actorId: 'actor-b' });
+    expect(result.current.quote).toBeNull();
+    await waitFor(() => expect(result.current.quote?.grandTotal).toBe(2000));
+    expect(quoteUnified).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards late quote responses from a previous buyer', async () => {
+    let resolveOld: (value: ReturnType<typeof quote>) => void = () => {};
+    quoteUnified.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; })).mockResolvedValueOnce(quote(2000));
+    const { result, rerender } = renderHook(
+      ({ actorId }) => useUnifiedCheckoutQuote({ actorId, shippingState: 'Lagos', bagSignature: 'same:1', enabled: true }),
+      { initialProps: { actorId: 'actor-a' } },
+    );
+    rerender({ actorId: 'actor-b' });
+    await waitFor(() => expect(result.current.quote?.grandTotal).toBe(2000));
+    await act(async () => resolveOld(quote(1000)));
+    expect(result.current.quote?.grandTotal).toBe(2000);
+  });
+
+  it('invalidates accepted display immediately on explicit refresh', async () => {
+    let resolveFresh: (value: ReturnType<typeof quote>) => void = () => {};
+    quoteUnified.mockResolvedValueOnce(quote(1000)).mockImplementationOnce(() => new Promise(resolve => { resolveFresh = resolve; }));
+    const { result } = renderHook(() => useUnifiedCheckoutQuote({ actorId: 'actor-a', shippingState: 'Lagos', bagSignature: 'same:1', enabled: true }));
+    await waitFor(() => expect(result.current.quote?.grandTotal).toBe(1000));
+    act(() => result.current.refresh());
+    expect(result.current.quote).toBeNull();
+    await act(async () => resolveFresh(quote(2000)));
+    await waitFor(() => expect(result.current.quote?.grandTotal).toBe(2000));
+  });
+
   it('reports an error without inventing a total', async () => {
     quoteUnified.mockRejectedValueOnce(new Error('offline'));
     const { result } = renderHook(() =>
-      useUnifiedCheckoutQuote({ shippingState: 'Lagos', bagSignature: 'a:1', enabled: true }),
+      useUnifiedCheckoutQuote({ actorId: 'actor-a', shippingState: 'Lagos', bagSignature: 'a:1', enabled: true }),
     );
     await waitFor(() => expect(result.current.status).toBe('error'));
     expect(result.current.quote).toBeNull();
