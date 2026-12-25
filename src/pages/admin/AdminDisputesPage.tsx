@@ -1,5 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
+import { useSearchParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { isAdminRecordId, visibleAdminRecord, type AdminRecordSelection } from './adminExactRecord';
 import { retryAdminVerification } from '@/auth/adminVerificationRequirement';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -51,11 +55,25 @@ function relativeAge(iso: string): string {
 
 const AdminDisputesPage: React.FC = () => {
   const { hasPermission } = useAdminPermissions();
+  const actorId=useSelector((state:RootState)=>state.user.profile?.id??null);
+  const canRead=Boolean(actorId)&&hasPermission('DISPUTES_READ');
+  const [query,setQuery]=useSearchParams();
+  const linkedCase=query.get('orderCase');
+  const linkedCaseValid=isAdminRecordId(linkedCase);
   const [showCreate, setShowCreate] = useState(false);
-  const [selectedGeneric, setSelectedGeneric] = useState<AdminDispute | null>(null);
-  const [selectedOrderDisputeId, setSelectedOrderDisputeId] = useState<string | null>(
-    null,
-  );
+  const [genericSelection,setGenericSelection]=useState<AdminRecordSelection<AdminDispute>|null>(null);
+  const [orderSelection,setOrderSelection]=useState<AdminRecordSelection<{id:string}>|null>(null);
+  const selectedGeneric=visibleAdminRecord(genericSelection,actorId,canRead,linkedCase);
+  const selectedOrderDisputeId=canRead ? linkedCase!==null ? linkedCaseValid?linkedCase:null
+    : visibleAdminRecord(orderSelection,actorId,canRead,null)?.id??null : null;
+  useEffect(()=>{
+    if(linkedCase!==null||!canRead){setGenericSelection(null);setOrderSelection(null);}
+    else {
+      setGenericSelection(previous=>previous?.actorId===actorId?previous:null);
+      setOrderSelection(previous=>previous?.actorId===actorId?previous:null);
+    }
+  },[linkedCase,actorId,canRead]);
+  const clearLinkedCase=()=>{if(linkedCase!==null){const next=new URLSearchParams(query);next.delete('orderCase');setQuery(next,{replace:true});}};
   const [filters, setFilters] = useState<DisputeQueueFilters>({
     ownership: '',
     kind: '',
@@ -77,13 +95,16 @@ const AdminDisputesPage: React.FC = () => {
   );
 
   const openRow = (row: UnifiedDisputeRow) => {
-    if (row.kind === 'ORDER') setSelectedOrderDisputeId(row.id);
-    else if (row.generic) setSelectedGeneric(row.generic);
+    if(!actorId||!canRead)return;
+    clearLinkedCase();
+    if(row.kind==='ORDER'){setGenericSelection(null);setOrderSelection({actorId,origin:'manual',record:{id:row.id}});}
+    else if(row.generic){setOrderSelection(null);setGenericSelection({actorId,origin:'manual',record:row.generic});}
   };
 
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Disputes' }]} />
+      {linkedCase !== null && !linkedCaseValid && <p role="alert">Invalid dispute link. Use the dispute queue to find the record.</p>}
 
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
@@ -236,16 +257,16 @@ const AdminDisputesPage: React.FC = () => {
       <DisputeDetailModal
         dispute={selectedGeneric}
         open={!!selectedGeneric}
-        onClose={() => setSelectedGeneric(null)}
+        onClose={() => setGenericSelection(null)}
         onUpdated={() => {
-          setSelectedGeneric(null);
+          setGenericSelection(null);
           void reload();
         }}
       />
       <DisputeQueueDetailDrawer
-        key={selectedOrderDisputeId ?? 'closed'}
+        key={actorId+':'+(selectedOrderDisputeId??'closed')}
         disputeId={selectedOrderDisputeId}
-        onClose={() => setSelectedOrderDisputeId(null)}
+        onClose={() => {setOrderSelection(null);clearLinkedCase();}}
         onChanged={() => void reload()}
       />
     </div>
@@ -253,3 +274,4 @@ const AdminDisputesPage: React.FC = () => {
 };
 
 export default AdminDisputesPage;
+
