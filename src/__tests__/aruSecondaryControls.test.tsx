@@ -82,7 +82,8 @@ describe('ARu secondary controls', () => {
     </>);
     expect(screen.getByRole('button', { name: 'Quick Share' })).toHaveClass('aru-secondary-control');
     expect(screen.getByRole('button', { name: 'Update Fittings' })).not.toHaveClass('aru-secondary-control');
-    expect(screen.getByRole('button', { name: 'New pieces', pressed: false })).toHaveClass('aru-secondary-control');
+    expect(screen.getByRole('button', { name: 'New pieces', pressed: false })).toHaveClass('bg-neutral-200', 'dark:bg-neutral-800');
+    expect(screen.getByRole('button', { name: 'New pieces', pressed: false })).not.toHaveClass('aru-secondary-control');
     expect(screen.getByRole('button', { name: 'Made to order', pressed: true })).not.toHaveClass('aru-secondary-control');
     expect(screen.getByRole('button', { name: /No matches/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Quick Share' }));
