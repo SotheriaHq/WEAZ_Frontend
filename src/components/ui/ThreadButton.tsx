@@ -38,7 +38,7 @@ type Props = {
   size?: number;
   ownerId?: string;
   parentCollectionId?: string;
-  variant?: 'standard' | 'runway';
+  variant?: 'standard' | 'runway' | 'catalog';
 };
 
 const ThreadButton: React.FC<Props> = ({
@@ -53,6 +53,8 @@ const ThreadButton: React.FC<Props> = ({
   variant = 'standard',
 }) => {
   const isRunway = variant === 'runway';
+  const isCatalog = variant === 'catalog';
+  const scopedThread = isRunway || isCatalog;
   const dispatch = useDispatch();
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const me = useSelector((s: RootState) => s.user.profile?.id);
@@ -75,26 +77,26 @@ const ThreadButton: React.FC<Props> = ({
 
   const item = useMemo(() => {
     const scoped = stateItem?.runwayThreads?.[viewerScope];
-    if (isRunway && scoped) {
+    if (scopedThread && scoped) {
       return scoped;
     }
-    if (!isRunway && stateItem) {
+    if (!scopedThread && stateItem) {
       return {
         threadedByMe: stateItem.threadedByMe ?? !!initialThreaded,
         threadCount: stateItem.threadCount ?? initialCount,
       };
     }
-    return { threadedByMe: (!isRunway || isAuth) && !!initialThreaded, threadCount: initialCount };
-  }, [stateItem, initialThreaded, initialCount, isRunway, isAuth, viewerScope]);
+    return { threadedByMe: (!scopedThread || isAuth) && !!initialThreaded, threadCount: initialCount };
+  }, [stateItem, initialThreaded, initialCount, scopedThread, isAuth, viewerScope]);
 
   const recordRunwayThread = useCallback((
     threadedByMe: boolean,
     threadCount: number,
     source: 'feed' | 'mutation' | 'realtime',
   ) => {
-    if (!isRunway) return;
+    if (!scopedThread) return;
     dispatch(syncRunwayThread({ contentType, contentId, viewerScope, threadedByMe, threadCount, source }));
-  }, [dispatch, contentType, contentId, viewerScope, isRunway]);
+  }, [dispatch, contentType, contentId, viewerScope, scopedThread]);
 
   const shouldFetchInitialThreadState = initialThreaded === undefined && isAuth && Boolean(contentId);
   const threadStatusQuery = useThreadedStatusQuery(contentType, contentId, {
@@ -349,13 +351,14 @@ const ThreadButton: React.FC<Props> = ({
             ? await ReactionsApi.toggleCollectionThread(contentId)
             : await ReactionsApi.toggleCollectionMediaThread(contentId);
 
-        recordRunwayThread(desiredThreaded, res.threads, 'mutation');
+        currentThreadedRef.current = res.threaded;
+        recordRunwayThread(res.threaded, res.threads, 'mutation');
         dispatch(
           reconcile({
             contentType,
             contentId,
             threadCount: res.threads,
-            threadedByMe: desiredThreaded,
+            threadedByMe: res.threaded,
           }),
         );
 
@@ -399,6 +402,7 @@ const ThreadButton: React.FC<Props> = ({
           }
 
           triggerRevert();
+          if (isCatalog) toast.error('Unable to update thread. Please try again.');
         }
       } finally {
         setBusy(false);
@@ -424,6 +428,7 @@ const ThreadButton: React.FC<Props> = ({
       playThreadAnimation,
       recordRunwayThread,
       triggerRevert,
+      isCatalog,
     ],
   );
 
@@ -440,7 +445,7 @@ const ThreadButton: React.FC<Props> = ({
     [busy, runToggle],
   );
 
-  const rootClassNames = ['thread-button-root', isRunway ? 'thread-button-root--runway' : '', className ?? ''].filter(Boolean).join(' ');
+  const rootClassNames = ['thread-button-root', isRunway ? 'thread-button-root--runway' : '', isCatalog ? 'thread-button-root--catalog-photo' : '', className ?? ''].filter(Boolean).join(' ');
 
   const buttonClassNames = [
     'thread-toggle-btn',
@@ -462,7 +467,7 @@ const ThreadButton: React.FC<Props> = ({
         disabled={initializing}
         aria-label={item.threadedByMe ? 'Unthread' : 'Thread'}
         aria-busy={busy}
-        aria-pressed={isRunway ? item.threadedByMe : undefined}
+        aria-pressed={scopedThread ? item.threadedByMe : undefined}
         data-threaded={item.threadedByMe ? 'true' : 'false'}
         data-thread-state={visualState}
         className={buttonClassNames}

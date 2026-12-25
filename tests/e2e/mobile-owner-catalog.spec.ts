@@ -144,12 +144,17 @@ for(const width of [320,390,1440]){
     await expect(metadata.getByRole('button',{name:/Open comments/})).toBeVisible();
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath(`public-card-${width}.png`),fullPage:true,animations:'disabled'});
-    await metadata.getByRole('button',{name:/View design/i}).click();
+    const viewDesign=media.getByRole('button',{name:/View design/i});
+    await expect(viewDesign).toBeVisible();
+    const compactHeight=await metadata.evaluate(el=>({height:el.getBoundingClientRect().height,title:el.querySelector('h3')!.getBoundingClientRect().height}));
+    // At the 320px edge, the deliberately long six-figure range and full action labels may wrap; never truncate or shrink to fit.
+    expect(compactHeight.height-compactHeight.title).toBeLessThanOrEqual(width === 320 ? 126 : 102);
+    await viewDesign.click();
     await expect(page).toHaveURL(/\/runway\?.*design/i);
   });
 }
 
-for (const width of [390,1440]) {
+for (const width of [320,390,1440]) {
   test(`actual owner My Content keeps full image and management below/around it ${width}`,async({page},info)=>{
     await page.setViewportSize({width,height:850});
     await installOwnerMocks(page,false,true);
@@ -168,7 +173,11 @@ for (const width of [390,1440]) {
     });
     expect(ownerGap).toBeGreaterThanOrEqual(-1);
     expect(await media.locator('img').first().evaluate(e=>getComputedStyle(e).objectFit)).toBe('contain');
-    await expect(body.getByRole('button',{name:/View design/i})).toBeVisible();
+    await expect(media.getByRole('button',{name:/View design/i})).toBeVisible();
+    await expect(media.getByRole('button',{name:/Clip unavailable on your own design/i})).toBeDisabled();
+    const compactHeight=await body.evaluate(el=>({height:el.getBoundingClientRect().height,title:el.querySelector('h3')!.getBoundingClientRect().height}));
+    // Preserve the normal narrow card's full action/price labels with a four-pixel layout tolerance.
+    expect(compactHeight.height-compactHeight.title).toBeLessThanOrEqual(width === 320 ? 106 : 102);
     await expect(body.getByRole('button',{name:/Open comments/i})).toBeVisible();
     await card.getByRole('button',{name:'Manage Owner Design'}).click();
     await expect(page.getByRole('menuitem',{name:/Edit/i})).toBeVisible();

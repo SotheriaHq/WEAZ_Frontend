@@ -22,6 +22,9 @@ interface CollectionsGridProps {
   onRestore?: (id: string) => void;
   onPermanentDelete?: (id: string) => void;
   onCollectionClick?: (id: string) => void;
+  onOpenPublishedDesign?: (id: string) => void;
+  onOpenComments?: (id: string) => void;
+  brandScopedCatalog?: boolean;
   isDraft?: boolean;
   isDeleted?: boolean;
   onRetryPublish?: (id: string) => void;
@@ -49,6 +52,9 @@ const CollectionsGridComponent: React.FC<CollectionsGridProps> = ({
   onRestore,
   onPermanentDelete,
   onCollectionClick,
+  onOpenPublishedDesign,
+  onOpenComments,
+  brandScopedCatalog = false,
   isDraft,
   isDeleted,
   onRetryPublish,
@@ -187,6 +193,9 @@ const CollectionsGridComponent: React.FC<CollectionsGridProps> = ({
             impliedStatus={impliedStatus}
             impliedEntityLabel={impliedEntityLabel}
             onClick={onCollectionClick}
+            onOpenPublishedDesign={onOpenPublishedDesign}
+            onOpenComments={onOpenComments}
+            brandScopedCatalog={brandScopedCatalog}
             onEdit={onEdit} 
             onDelete={onDelete}
             onRestore={onRestore}

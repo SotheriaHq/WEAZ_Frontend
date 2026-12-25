@@ -150,3 +150,11 @@
     font-size: 9px;
   }
 }
+
+/* Compact catalog photo actions are transparent, independently keyboard-accessible. */
+.thread-button-root--catalog-photo { flex-direction: row; gap: 0; }
+.thread-button-root--catalog-photo .thread-toggle-btn { display: inline-flex; align-items:center; justify-content:center; min-width: 32px; min-height: 36px; }
+.thread-button-root--catalog-photo .thread-count-btn { display:inline-flex; align-items:center; justify-content:center; min-width: 18px; min-height: 36px; margin:0; font-size:12px; color:var(--brand-accent); }
+.thread-button-root--catalog-photo .thread-activity-indicator__glyph,
+.thread-button-root--catalog-photo .thread-activity-indicator--active .thread-activity-indicator__glyph { filter:none; }
+.thread-button-root--catalog-photo .thread-toggle-btn:hover { transform:none; }

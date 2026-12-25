@@ -64,6 +64,7 @@ import {
   clearPublishFailedDesignId,
 } from '@/utils/publishTracker';
 import { buildDesignRoute } from '@/utils/catalogRoutes';
+import { getCatalogResumeKey, peekCatalogResume, rememberCatalogResume, consumeCatalogResume } from '@/lib/catalogRunwayResume';
 import {
   resolveVisibilityFilterFromQuery,
   type CatalogVisibilityFilter,
@@ -243,7 +244,9 @@ const ProfilePage: React.FC = () => {
   const queryClient = useQueryClient();
   const isMobile = useSelector(selectIsMobile);
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const catalogOrigin = location.pathname + location.search + location.hash;
+  const catalogResumeKey = getCatalogResumeKey(user?.id ?? 'guest', catalogOrigin);
+  const [searchQuery, setSearchQuery] = useState(() => peekCatalogResume(catalogResumeKey)?.query ?? '');
   
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
 
@@ -1266,6 +1269,14 @@ const ProfilePage: React.FC = () => {
     });
   }, [handleEditCollection, isVisitorView, location.pathname, location.search, location.hash, navigate, setSearchParams, visibilityFilter]);
   
+  const openPublishedDesignInRunway = useCallback((id: string, comments = false) => {
+    if (isLocalPublishTaskId(id) || visibilityFilter !== 'Public') return;
+    rememberCatalogResume(catalogResumeKey, { y: window.scrollY, query: searchQuery, designId: id });
+    navigate(`${buildDesignRoute({ legacyCollectionId: id })}${comments ? '?comments=1' : ''}`, {
+      state: { returnTo: catalogOrigin, returnLabel: 'Back to content' },
+    });
+  }, [catalogOrigin, catalogResumeKey, navigate, searchQuery, visibilityFilter]);
+
   let displayCollections: CollectionDto[] = [];
   if (visibilityFilter === 'Drafts') {
     displayCollections = drafts;
@@ -1522,6 +1533,21 @@ const ProfilePage: React.FC = () => {
       : visibilityFilter === 'Deleted'
         ? deletedDesignsQuery.isLoading && !deletedDesignsInitialized
         : collectionsLoading && !hasPendingLiveTask;
+  const catalogResume = peekCatalogResume(catalogResumeKey);
+  useEffect(() => {
+    if (!catalogResume || activeTab !== 'Content' || visibilityFilter !== 'Public') return;
+    if (searchQuery !== catalogResume.query) {
+      setSearchQuery(catalogResume.query);
+      return;
+    }
+    if (isOwner ? ownerContentLoading : visitorLoading) return;
+    if (!decoratedCollections.some(entry => entry.id === catalogResume.designId)) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (!consumeCatalogResume(catalogResumeKey, catalogResume)) return;
+      window.scrollTo(0, catalogResume.y);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeTab, visibilityFilter, catalogResumeKey, catalogResume, searchQuery, isOwner, ownerContentLoading, visitorLoading, decoratedCollections]);
   const isDraftVisibility = visibilityFilter === 'Drafts';
   const isDeletedVisibility = visibilityFilter === 'Deleted';
   const isReviewVisibility = Boolean(REVIEW_VISIBILITY_STATUS[visibilityFilter]);
@@ -2430,6 +2456,7 @@ const ProfilePage: React.FC = () => {
                                   <CatalogEntityCard
                                     key={collection.id}
                                     collection={collection}
+                                    brandScopedCatalog
                                     onClick={() => {
                                       setSelectedCollectionId(collection.id);
                                       setSearchParams((prev) => {
@@ -2570,6 +2597,9 @@ const ProfilePage: React.FC = () => {
                           collections={decoratedCollections}
                           compactCards={!isMobile}
                           ownerMobileTextBelow={isOwner}
+                          brandScopedCatalog
+                          onOpenPublishedDesign={(id) => openPublishedDesignInRunway(id)}
+                          onOpenComments={(id) => openPublishedDesignInRunway(id, true)}
                           isDraft={isDraftVisibility}
                           isDeleted={isDeletedVisibility}
                           onEdit={isOwner ? handleEditCollection : undefined}
