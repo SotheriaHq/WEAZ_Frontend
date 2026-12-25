@@ -328,3 +328,42 @@ test.describe('Island Bottom Nav Frosted Glass & Layering', () => {
     await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeHidden();
   });
 });
+
+test('aligns the mobile active Island indicator with the selected control across real routes, resizing and scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await installAppMocks(page, 'light');
+  await page.goto('/market', { waitUntil: 'domcontentloaded' });
+  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+  await expect(nav).toBeVisible({ timeout: 30_000 });
+  await dismissPrivacyDialog(page);
+  const align = async (label: string) => {
+    await expect(nav.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect.poll(async () => nav.locator('.island-glide').evaluate((glide) => {
+      const selected = glide.parentElement?.querySelector('button[aria-current="page"]');
+      if (!selected) return { aligned: false, diagnostic: 'no selected dock control' };
+      const a = selected.getBoundingClientRect(), b = glide.getBoundingClientRect();
+      const values = [b.left - a.left, b.right - a.right, b.top - a.top, b.bottom - a.bottom];
+      return { aligned: values.every(value => Math.abs(value) <= 1.5) && Number(getComputedStyle(glide).opacity) >= 0.99,
+        diagnostic: values.map(value => Number(value.toFixed(2))) };
+    }), { timeout: 5_000, message: `Indicator edges must follow ${label}` }).toMatchObject({ aligned: true });
+  };
+  const choose = async (label: string) => {
+    const direct = nav.getByRole('button', { name: label, exact: true });
+    if (!(await direct.isVisible().catch(() => false))) {
+      await nav.getByRole('button', { name: /More sections/ }).click();
+    }
+    await direct.click();
+  };
+  for (const width of [320, 360, 390, 430, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    await align('Market');
+    await page.evaluate(() => window.scrollTo(0, 420));
+    await align('Market');
+    await choose('Size Charts');
+    await expect(page).toHaveURL(/\/size-charts/);
+    await align('Size Charts');
+    await choose('Market');
+    await expect(page).toHaveURL(/\/market$/);
+    await align('Market');
+  }
+});

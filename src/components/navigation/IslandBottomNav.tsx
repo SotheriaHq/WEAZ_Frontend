@@ -193,31 +193,38 @@ const ITEM_SELECTED_CLASS = 'text-[color:var(--wiez-lg-active-text)]';
 
 const MORE_GLIDE_KEY = '__island_more__';
 
-type GlideFrame = { x: number; y: number; w: number; h: number };
+type GlideFrame = { x: number; y: number; w: number; h: number; snap: boolean };
 
 function IslandGlide({
   targetKey,
   itemRefs,
+  rowRef,
   rowWidth,
+  layoutKey,
 }: {
   targetKey: string | null;
   itemRefs: React.MutableRefObject<Map<string, HTMLButtonElement>>;
+  rowRef: React.MutableRefObject<HTMLDivElement | null>;
   rowWidth: number;
+  layoutKey: string;
 }) {
   const [frame, setFrame] = useState<GlideFrame | null>(null);
+  const previousLayoutRef = useRef<string | null>(null);
   useLayoutEffect(() => {
+    const row = rowRef.current;
     const el = targetKey ? itemRefs.current.get(targetKey) : undefined;
-    if (!el) {
+    const layoutVersion = JSON.stringify([rowWidth, layoutKey]);
+    const snap = previousLayoutRef.current !== layoutVersion;
+    previousLayoutRef.current = layoutVersion;
+    if (!row || !el || el.offsetParent !== row || !el.offsetWidth || !el.offsetHeight) {
       setFrame(null);
       return;
     }
-    const next = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+    const next = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, snap };
     setFrame((prev) =>
-      prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h ? prev : next,
+      prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h && prev.snap === next.snap ? prev : next,
     );
-    // The glide renders after the items, so their refs exist on first measure;
-    // a resized row (rowWidth) re-measures.
-  }, [targetKey, itemRefs, rowWidth]);
+  }, [targetKey, itemRefs, rowRef, rowWidth, layoutKey]);
   const glassW = frame?.w ?? 0;
   const glassH = frame?.h ?? 0;
   const material = useMemo(() => {
@@ -237,6 +244,7 @@ function IslandGlide({
         height: glassH,
         transform: `translate3d(${frame?.x ?? 0}px, ${frame?.y ?? 0}px, 0)`,
         opacity: frame ? 1 : 0,
+        transition: frame?.snap ? 'opacity 160ms ease' : undefined,
         backgroundImage: material ? `url("${material}")` : undefined,
       }}
     />
@@ -549,7 +557,9 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
                 (moreOpen || overflowHasSelection ? MORE_GLIDE_KEY : null)
               }
               itemRefs={itemRefs}
+              rowRef={rowRef}
               rowWidth={rowWidth}
+              layoutKey={JSON.stringify([...visibleItems.map(item => item.key), ...(overflowItems.length > 0 ? [MORE_GLIDE_KEY] : [])])}
             />
           </div>
         </div>
