@@ -177,7 +177,7 @@ test('bulk sizes replace the untouched Add Color seed and readiness counts only 
   await page.goto(path);
   await dismissConsent(page);
   await page.getByRole('dialog',{name:/^Guide:/}).getByRole('button',{name:'Skip tour'}).click();
-  await page.getByRole('button',{name:/Operations/}).click();
+  await page.getByRole('button',{name:'2 Operations',exact:true}).click();
   const variants = page.locator('#product-variants-section');
   await expect(variants).toBeVisible();
   const addColor = variants.getByRole('button',{name:'+ Add Color'});
