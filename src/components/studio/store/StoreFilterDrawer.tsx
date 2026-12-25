@@ -50,7 +50,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
 
   useScrollLock(true);
   useOverlayBackClose(true, onClose);
-  useFocusTrap({ active: true, containerRef: panelRef, onEscape: onClose });
+  useFocusTrap({ active: true, containerRef: panelRef, onEscape: onClose, preventFocusScroll: embedded });
 
   const valueOf = (group: StoreFilterGroup) => draft[group.key] ?? group.value;
   const canReset = Boolean(draftSearch) || groups.some((group) => valueOf(group) !== group.defaultValue);
@@ -119,7 +119,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
         >
           <span className="h-1 w-10 rounded-full bg-black/15 dark:bg-white/20" />
         </div>
-        <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-3 md:pt-6">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-3 md:pt-6">
           <h2 id={titleId} className="text-lg font-extrabold text-[color:var(--wiez-text-primary)]">
             {title}
           </h2>
@@ -133,7 +133,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pb-6">
+        <div className="min-h-0 flex-1 touch-pan-y space-y-6 overflow-y-auto overscroll-y-contain px-5 pb-6">
           {onSearchChange && (
             <form onSubmit={(event) => { event.preventDefault(); apply(); }}>
               <label htmlFor={searchId} className="mb-2 block text-sm font-bold text-[color:var(--wiez-text-primary)]">Search</label>
@@ -177,7 +177,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
         </div>
 
         <div
-          className={`flex items-center gap-3 px-5 pt-3 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.25)] ${
+          className={`flex shrink-0 items-center gap-3 px-5 pt-3 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.25)] ${
             embedded
               ? 'pb-[calc(env(safe-area-inset-bottom)+6rem)]'
               : 'pb-[max(1.25rem,env(safe-area-inset-bottom))]'

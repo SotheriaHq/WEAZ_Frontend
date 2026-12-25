@@ -9,8 +9,9 @@ export function useFocusTrap(opts: {
   onEscape?: () => void;
   initialFocusSelector?: string;
   restoreFocusTo?: React.RefObject<HTMLElement | null>;
+  preventFocusScroll?: boolean;
 }) {
-  const { active, containerRef, onEscape, initialFocusSelector, restoreFocusTo } = opts;
+  const { active, containerRef, onEscape, initialFocusSelector, restoreFocusTo, preventFocusScroll = false } = opts;
   const onEscapeRef = useRef<typeof onEscape>(onEscape);
 
   useEffect(() => {
@@ -27,13 +28,15 @@ export function useFocusTrap(opts: {
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
+    let live = true;
+    const focus = (target: HTMLElement) => preventFocusScroll ? target.focus({ preventScroll: true }) : target.focus();
     const focusInitial = () => {
-      if (!container) return;
+      if (!live || !container.isConnected) return;
       const bySelector = initialFocusSelector
         ? (container.querySelector(initialFocusSelector) as HTMLElement | null)
         : null;
       const first = bySelector ?? (container.querySelector(FOCUSABLE_SELECTOR) as HTMLElement | null);
-      (first ?? container).focus?.();
+      focus(first ?? container);
     };
 
     queueMicrotask(focusInitial);
@@ -54,7 +57,7 @@ export function useFocusTrap(opts: {
 
       if (focusables.length === 0) {
         e.preventDefault();
-        (containerRef.current as HTMLElement).focus?.();
+        focus(containerRef.current as HTMLElement);
         return;
       }
 
@@ -65,12 +68,12 @@ export function useFocusTrap(opts: {
       if (e.shiftKey) {
         if (!current || current === first || !containerRef.current.contains(current)) {
           e.preventDefault();
-          last.focus();
+          focus(last);
         }
       } else {
         if (!current || current === last || !containerRef.current.contains(current)) {
           e.preventDefault();
-          first.focus();
+          focus(first);
         }
       }
     };
@@ -78,9 +81,10 @@ export function useFocusTrap(opts: {
     document.addEventListener('keydown', onKeyDown);
 
     return () => {
+      live = false;
       document.removeEventListener('keydown', onKeyDown);
       const restoreTarget = restoreTargetSnapshot ?? previouslyFocused;
-      restoreTarget?.focus?.();
+      if (restoreTarget?.isConnected) focus(restoreTarget);
     };
-  }, [active, containerRef, initialFocusSelector, restoreFocusTo]);
+  }, [active, containerRef, initialFocusSelector, restoreFocusTo, preventFocusScroll]);
 }
