@@ -24,6 +24,7 @@ import { incomingCreditsIconDef } from '@/components/icons/definitions/incoming-
 import { heldFundsIconDef } from '@/components/icons/definitions/held-funds';
 import { frozenFundsIconDef } from '@/components/icons/definitions/frozen-funds';
 import { customMadeIconDef } from '@/components/icons/definitions/custom-made';
+import { formatCustomOrderCode } from '@/components/custom-orders/customOrderFormatting';
 
 const STATUS_THEME: Record<string, string> = {
   PENDING_APPROVAL: 'bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200',
@@ -152,8 +153,23 @@ const getReferenceTone = (referenceType?: string | null) => {
   return 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-200';
 };
 
-const formatReferenceCode = (referenceId?: string | null) =>
-  referenceId ? `#${String(referenceId).slice(0, 8).toUpperCase()}` : null;
+const isCustomReference = (referenceType?: string | null) =>
+  String(referenceType ?? '').trim().toUpperCase().replaceAll('_', '') === 'CUSTOMORDER';
+
+const formatReferenceCode = (referenceId?: string | null, referenceType?: string | null) =>
+  referenceId
+    ? isCustomReference(referenceType) ? formatCustomOrderCode(referenceId) : `#${String(referenceId).slice(0, 8).toUpperCase()}`
+    : null;
+
+const formatFinanceReferenceText = (text: string | null | undefined, transaction: IncomingTransaction) => {
+  if (!text) return text;
+  const id = transaction.referenceId;
+  const type = String(transaction.referenceType ?? '').trim().toUpperCase();
+  const code = formatReferenceCode(id, type);
+  if (!id || !code || !['ORDER', 'CUSTOMORDER'].includes(type) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return text;
+  // Rewrite only the matching order identifier in known ledger display strings; never change stored entries or unrelated text.
+  return text.replaceAll(id, code).replaceAll(id.toUpperCase(), code);
+};
 
 const normalizeHoldType = (value?: string | null) => String(value || '').trim().toUpperCase();
 
@@ -205,6 +221,13 @@ const buildSellerReceiptStates = (transaction: IncomingTransaction) => {
 
 const toArrayOrItems = <T,>(value: any): T[] =>
   Array.isArray(value?.items) ? value.items : Array.isArray(value) ? value : [];
+
+const toFinanceItems = <T,>(value: unknown): T[] => {
+  if (Array.isArray(value)) return value as T[];
+  const items = (value as {items?: unknown} | null)?.items;
+  if (Array.isArray(items)) return items as T[];
+  throw new Error('Finance list unavailable');
+};
 
 const FinancePage: React.FC = () => {
   const navigate = useNavigate();
@@ -262,14 +285,14 @@ const FinancePage: React.FC = () => {
   const incomingResource = useCachedResource({
     ...sectionOptions,
     queryKey: [...sectionKey, 'incoming'],
-    queryFn: async () => toArrayOrItems<IncomingTransaction>(
+    queryFn: async () => toFinanceItems<IncomingTransaction>(
       await brandApi.getIncomingTransactions(brandId!, { page: 1, limit: 20 }),
     ),
   });
   const heldResource = useCachedResource({
     ...sectionOptions,
     queryKey: [...sectionKey, 'held'],
-    queryFn: async () => toArrayOrItems<HeldFundsItem>(
+    queryFn: async () => toFinanceItems<HeldFundsItem>(
       await brandApi.getHeldFunds(brandId!, { page: 1, limit: 20 }),
     ),
   });
@@ -289,14 +312,6 @@ const FinancePage: React.FC = () => {
     () => incomingTransactions.reduce((sum, item) => sum + Number(item.amount || 0), 0),
     [incomingTransactions],
   );
-  const customOrderIncomingCount = useMemo(
-    () =>
-      incomingTransactions.filter(
-        (item) => String(item.referenceType || '').trim().toUpperCase() === 'CUSTOMORDER',
-      ).length,
-    [incomingTransactions],
-  );
-
   const acceptedReleaseByCustomOrderId = useMemo(() => {
     const map = new Map<
       string,
@@ -754,12 +769,12 @@ const FinancePage: React.FC = () => {
               <h2 className="text-sm font-semibold" id="heldResource-heading">Held Funds</h2>
               <FinanceInfoButton label="About held funds" controls="finance-held-info" open={heldInfoOpen} onToggle={() => setHeldInfoOpen((open) => !open)} />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-200">
+            {heldResource.data !== undefined && <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-200">
               <span className="inline-flex items-center" aria-hidden="true">
                 <AruIconGlyph def={heldFundsIconDef} size={16} />
               </span>
-              {overview?.activeEscrowHolds ?? displayHeldFunds.length} open hold{(overview?.activeEscrowHolds ?? displayHeldFunds.length) === 1 ? '' : 's'}
-            </div>
+              {displayHeldFunds.length} hold{displayHeldFunds.length === 1 ? '' : 's'} shown
+            </div>}
           </div>
         </div>
         <p id="finance-held-info" hidden={!heldInfoOpen} className="border-b border-gray-100 px-3 py-2 text-xs leading-5 text-gray-600 dark:border-gray-800 dark:text-gray-300">
@@ -773,7 +788,7 @@ const FinancePage: React.FC = () => {
                 <button type="button" onClick={() => void openHeldFundDetail(hold)} className="block w-full min-w-0 px-3 py-2.5 text-left hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 dark:hover:bg-gray-800/40" aria-label={`View held funds: ${hold.title}`}>
                   <span className="block text-sm font-semibold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white">{hold.title}</span>
                   <span className="mt-0.5 block text-xs leading-snug text-gray-600 [overflow-wrap:anywhere] dark:text-gray-300">
-                    {[formatHoldTypeLabel(hold.holdType), formatReferenceCode(hold.referenceId), hold.counterparty || 'Buyer'].filter(Boolean).join(' · ')}
+                    {[formatHoldTypeLabel(hold.holdType), formatReferenceCode(hold.referenceId, hold.holdType), hold.counterparty || 'Buyer'].filter(Boolean).join(' · ')}
                   </span>
                   <span className="mt-2 flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
                     <span className="min-w-0 text-gray-600 [overflow-wrap:anywhere] dark:text-gray-300">
@@ -826,7 +841,7 @@ const FinancePage: React.FC = () => {
                       <div className="font-medium text-gray-900 dark:text-white">{hold.title}</div>
                       {hold.queueLane ? <p className="mt-1 text-xs font-semibold text-violet-700 dark:text-violet-200">Queue lane: {hold.queueLane.replaceAll('_', ' ')}. Priority fee held: {formatCurrency(Number(hold.queueJumpHeldAmount ?? 0), hold.currency || currency)}.</p> : null}
                       <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {formatHoldTypeLabel(hold.holdType)} {hold.referenceId ? `• ${formatReferenceCode(hold.referenceId)}` : ''}
+                        {formatHoldTypeLabel(hold.holdType)} {hold.referenceId ? `• ${formatReferenceCode(hold.referenceId, hold.holdType)}` : ''}
                       </div>
                     </td>
                     <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">{hold.counterparty || 'Buyer'}</td>
@@ -900,12 +915,12 @@ const FinancePage: React.FC = () => {
                 Credits released into your brand wallet after shipment, delivery, or custom-order milestones.
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 dark:bg-violet-500/10 dark:text-violet-200">
+            {incomingResource.data !== undefined && <div className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 dark:bg-violet-500/10 dark:text-violet-200">
               <span className="inline-flex items-center" aria-hidden="true">
-                <AruIconGlyph def={customMadeIconDef} size={15} active />
+                <AruIconGlyph def={incomingCreditsIconDef} size={15} active />
               </span>
-              {customOrderIncomingCount} custom-order credit{customOrderIncomingCount === 1 ? '' : 's'}
-            </div>
+              {incomingTransactions.length} credit{incomingTransactions.length === 1 ? '' : 's'} shown
+            </div>}
           </div>
         </div>
         {incomingResource.error && incomingTransactions.length > 0 ? <FinanceRetry label="incoming transactions" retry={incomingResource.refetch} /> : null}
@@ -942,7 +957,7 @@ const FinancePage: React.FC = () => {
                     >
                       <td className="px-3 py-2 sm:px-4">
                         <div className="font-medium text-gray-900 dark:text-white">
-                          {transaction.title || transaction.description || 'Incoming transaction'}
+                          {formatFinanceReferenceText(transaction.title || transaction.description, transaction) || 'Incoming transaction'}
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <span
@@ -952,15 +967,15 @@ const FinancePage: React.FC = () => {
                           >
                             {formatReferenceLabel(transaction.referenceType)}
                           </span>
-                          {formatReferenceCode(transaction.referenceId) ? (
+                          {formatReferenceCode(transaction.referenceId, transaction.referenceType) ? (
                             <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
-                              {formatReferenceCode(transaction.referenceId)}
+                              {formatReferenceCode(transaction.referenceId, transaction.referenceType)}
                             </span>
                           ) : null}
                         </div>
                         {transaction.description && transaction.description !== transaction.title ? (
                           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                            {transaction.description}
+                            {formatFinanceReferenceText(transaction.description, transaction)}
                           </div>
                         ) : null}
                       </td>
@@ -1086,9 +1101,9 @@ const FinancePage: React.FC = () => {
                     <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
                       {formatHoldTypeLabel(selectedHeldFund.holdType)}
                     </span>
-                    {formatReferenceCode(selectedHeldFund.referenceId) ? (
+                    {formatReferenceCode(selectedHeldFund.referenceId, selectedHeldFund.holdType) ? (
                       <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
-                        {formatReferenceCode(selectedHeldFund.referenceId)}
+                        {formatReferenceCode(selectedHeldFund.referenceId, selectedHeldFund.holdType)}
                       </span>
                     ) : null}
                   </div>
@@ -1224,14 +1239,14 @@ const FinancePage: React.FC = () => {
                     >
                       {formatReferenceLabel(selectedTransaction.referenceType)}
                     </span>
-                    {formatReferenceCode(selectedTransaction.referenceId) ? (
+                    {formatReferenceCode(selectedTransaction.referenceId, selectedTransaction.referenceType) ? (
                       <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
-                        {formatReferenceCode(selectedTransaction.referenceId)}
+                        {formatReferenceCode(selectedTransaction.referenceId, selectedTransaction.referenceType)}
                       </span>
                     ) : null}
                   </div>
                   <h3 className="mt-3 text-xl font-bold text-gray-900 dark:text-white">
-                    {selectedTransaction.title || selectedTransaction.description || 'Incoming transaction'}
+                    {formatFinanceReferenceText(selectedTransaction.title || selectedTransaction.description, selectedTransaction) || 'Incoming transaction'}
                   </h3>
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     {selectedTransaction.counterparty || 'Buyer'} •{' '}

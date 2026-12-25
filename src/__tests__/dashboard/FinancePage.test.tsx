@@ -157,6 +157,40 @@ describe('FinancePage', () => {
     expect(api.getIncomingTransactions).toHaveBeenCalledTimes(1);
   });
 
+  it('labels displayed mixed holds and credits and never renders the raw ledger order UUID', async () => {
+    const custom = 'dba00001-1111-2222-3333-444444444444';
+    const standard = 'ba000002-1111-2222-3333-444444444444';
+    api.getPayoutOverview.mockResolvedValue({ ...overview, activeEscrowHolds: 1 });
+    api.getHeldFunds.mockResolvedValue({ items: [
+      { id:'held-1', holdType:'STANDARD_ORDER', referenceId:standard, title:'Standard piece',currency:'NGN',grossAmount:97500,releasedNetAmount:0,heldNetAmount:87750,status:'HELD' },
+      { id:'held-2', holdType:'CUSTOM_ORDER', referenceId:custom, title:'Custom piece',currency:'NGN',grossAmount:10000,releasedNetAmount:0,heldNetAmount:9000,status:'HELD' },
+      { id:'held-3', holdType:'CUSTOM_ORDER', referenceId:'cab00003-1111-2222-3333-444444444444',title:'Second custom piece',currency:'NGN',grossAmount:10000,releasedNetAmount:0,heldNetAmount:9000,status:'HELD' },
+    ] });
+    api.getIncomingTransactions.mockResolvedValue({ items: [
+      { id:'credit-a',referenceType:'CustomOrder',referenceId:custom,title:'Custom garment',description:`Immediate custom-order release for ${custom}`,stage:'ACCEPTED_RELEASE',amount:73392,currency:'NGN',createdAt:'2026-12-01T00:00:00.000Z' },
+      { id:'credit-b',referenceType:'Order',referenceId:standard,title:'Standard garment',description:`Final escrow release for order ${standard}`,stage:'DELIVERED_RELEASE',amount:10000,currency:'NGN',createdAt:'2026-12-01T00:00:00.000Z' },
+    ] });
+    renderPage();
+    expect(await screen.findByText('3 holds shown')).toBeVisible();
+    expect(await screen.findByText('2 credits shown')).toBeVisible();
+    expect(screen.queryByText('1 open hold')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 custom-order credit')).not.toBeInTheDocument();
+    expect(screen.getByText('Immediate custom-order release for #CO-DBA00001')).toBeVisible();
+    expect(screen.getByText('Final escrow release for order #BA000002')).toBeVisible();
+    expect(document.body.textContent).not.toContain(custom);
+    expect(document.body.textContent).not.toContain(standard);
+    expect(api.requestPayout).not.toHaveBeenCalled();
+  });
+
+  it('does not fabricate zero displayed holds when the list payload is unavailable', async () => {
+    api.getHeldFunds.mockResolvedValue({ message: 'unavailable' });
+    renderPage();
+    const held = await screen.findByRole('region', { name: 'Held Funds' });
+    expect(await within(held).findByRole('button', { name: 'Retry held funds' })).toBeVisible();
+    expect(within(held).queryByText('0 holds shown')).not.toBeInTheDocument();
+    expect(within(held).queryByText('No held funds right now.')).not.toBeInTheDocument();
+  });
+
   it('keeps payout off below the minimum', async () => {
     api.getPayoutOverview.mockResolvedValue({ ...overview, availableBalance: 4000 });
     renderPage();
