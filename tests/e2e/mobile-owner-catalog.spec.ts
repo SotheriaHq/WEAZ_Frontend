@@ -10,19 +10,23 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false){
+  const secondProduct={...product,id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
+  const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
   const pendingDesign={...design,id:'pending-design-01',title:'Owner Pending Design',status:'IN_REVIEW',publicationStatus:'IN_REVIEW'};
   const failedDesign={...design,id:'failed-design-01',title:'Owner Failed Design',status:'FAILED',publicationStatus:'FAILED'};
   const draftDesign={...design,id:'draft-design-01',title:'Owner Draft Design',status:'DRAFT',publicationStatus:'DRAFT',visibility:'PRIVATE'};
   const viewer=visitor ? {id:'22222222-2222-4222-8222-222222222222',type:'REGULAR',role:'USER',firstName:'Fixture',lastName:'Shopper',username:'fixtureshopper',isEmailVerified:true,gender:'MAN',email:'synthetic@example.invalid'} : user;
   const visitorDesign={...design,title:'A deliberately exceptionally long full garment title with details visible in narrow cards',brandName:'Fixture Atelier',username:'fixtureatelier',minPrice:1234567.89,maxPrice:9876543.21,threadsCount:4,commentsCount:8};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewer.id,sid:"33333333-3333-4333-8333-333333333333",authVersion:1,role:"USER"})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue})=>{
-    localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
-    localStorage.setItem('ARU_USER',JSON.stringify(profile));
+  await page.addInitScript(({profile,tokenValue,isGuest})=>{
+    if (!isGuest) {
+      localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
+      localStorage.setItem('ARU_USER',JSON.stringify(profile));
+    }
     localStorage.setItem('theme','light');
     localStorage.setItem('wiez.theme','light');
-  },{profile:viewer,tokenValue:token});
+  },{profile:viewer,tokenValue:token,isGuest:guest});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -35,8 +39,18 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false){
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:viewer,...viewer});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
-    if(path.endsWith('/brands/'+brandId+'/products')||path.endsWith('/store/brands/'+brandId+'/products'))return ok({items:[product],total:1,hasNextPage:false,nextCursor:null});
-    if(path.endsWith('/products/categories'))return ok([{id:'cat-1',slug:'outerwear',name:'Outerwear',description:null}]);
+    if(path.endsWith('/brands/'+brandId+'/products')||path.endsWith('/store/brands/'+brandId+'/products')){
+      const category=url.searchParams.get('category');
+      const query=url.searchParams.get('q')?.toLowerCase();
+      let items=storeCounts?[product,secondProduct]:[product];
+      if(category) items=items.filter(item=>item.categorySlug===category);
+      if(query) items=items.filter(item=>item.name.toLowerCase().includes(query));
+      if(url.searchParams.get('sortBy')==='price_asc') items.sort((a,b)=>a.price-b.price);
+      return ok({items,total:items.length,hasNextPage:false,nextCursor:null});
+    }
+    if(storeCounts && path.endsWith('/store-collections/user/'+brandId))return ok({items:[collection],hasNextPage:false});
+    if(storeCounts && (path.endsWith('/store-collections/'+collection.id)||path.endsWith('/collections/'+collection.id)))return ok(collection);
+    if(path.endsWith('/products/categories'))return ok([{id:'cat-1',slug:'outerwear',name:'Outerwear',description:null},...(storeCounts?[{id:'cat-2',slug:'dresses',name:'Dresses & Gowns',description:null}]:[])]);
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.includes('/private-access/my-states'))return ok([]);
     if(path.includes('/designs/user/')||path.includes('/collections/user/')){
@@ -235,3 +249,93 @@ test('actual Catalog comment entry focuses exact desktop Runway comments and Bac
   await expect(page).toHaveURL(new RegExp('/profile/'+brandId+'\\?tab=Content$'));
   await expect(card).toBeVisible({timeout:20000});
 });
+
+for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as const) {
+  test(`public Store hides inventory totals at ${width}px (${guest?'guest':'shopper'})`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,true,false,true,guest);
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const main=page.locator('main');
+    const dress=main.getByText('Fixture Dress',{exact:true});
+    const jacket=main.getByText('Owner Product',{exact:true});
+    const counts=main.getByText(/^\d+ (items?|products?|variants?)$/i);
+    await expect(dress).toBeVisible({timeout:20000});
+    await expect(jacket).toBeVisible();
+    await expect(main.getByTitle('Low Stock')).toBeVisible();
+    await expect(counts).toHaveCount(0);
+    if(width<768){
+      await main.getByText(/Filter and sort ·/).click();
+      await main.getByRole('combobox',{name:'Category'}).selectOption('dresses');
+      await main.getByRole('combobox',{name:'Sort by'}).selectOption('price_asc');
+    }else{
+      await main.getByRole('button',{name:'Dresses & Gowns',exact:true}).click();
+      await main.getByRole('button',{name:/Newest/}).click();
+      await page.getByRole('menuitem',{name:/Price: Low to High/}).click();
+    }
+    await expect(dress).toBeVisible();
+    await expect(jacket).toHaveCount(0);
+    await expect(counts).toHaveCount(0);
+    if(width<768){
+      await main.getByRole('combobox',{name:'Category'}).selectOption('ALL');
+      await main.getByText(/Filter and sort ·/).click();
+    }else{
+      await main.getByRole('button',{name:'Clear all',exact:true}).click();
+      await expect(jacket).toBeVisible();
+      await main.getByRole('button',{name:'Open search'}).click();
+      await main.getByPlaceholder('Search store...').fill('Fixture Dress');
+      await expect(jacket).toHaveCount(0);
+      await expect(dress).toBeVisible();
+      await main.getByRole('button',{name:'Clear search',exact:true}).click();
+      await expect(jacket).toBeVisible();
+      await main.getByPlaceholder('Search store...').fill('Fixture Dress');
+      await expect(jacket).toHaveCount(0);
+      await main.getByRole('button',{name:'Close search'}).click();
+      await expect(main.getByRole('button',{name:'Open search'})).toBeVisible();
+      await expect(main.getByPlaceholder('Search store...')).toHaveCount(0);
+    }
+    await expect(jacket).toBeVisible();
+    await expect(counts).toHaveCount(0);
+    await main.getByRole('button',{name:'View all',exact:true}).click();
+    await expect(main.getByRole('heading',{name:'All Collections'})).toBeVisible();
+    await expect(counts).toHaveCount(0);
+    await main.getByRole('button',{name:'Back to products'}).click();
+    await main.getByText('Fixture Collection',{exact:true}).click();
+    await expect(main.getByRole('heading',{name:'Fixture Collection'})).toBeVisible();
+    await expect(counts).toHaveCount(0);
+    await expect(main.getByRole('button',{name:'Add All to Bag'})).toBeVisible();
+    await main.getByRole('button',{name:'Store',exact:true}).click();
+    await expect(jacket).toBeVisible();
+    await expect(counts).toHaveCount(0);
+    await noHorizontalOverflow(page);
+  });
+}
+
+test('owner Store retains aggregate counts and filtered singular count',async({page})=>{
+  await page.setViewportSize({width:1440,height:850});
+  await installOwnerMocks(page,false,false,true);
+  await page.goto('/profile?tab=Store');
+  await dismissConsent(page);
+  const main=page.locator('main');
+  await expect(main.getByText('2 items',{exact:true})).toHaveCount(2,{timeout:20000});
+  await main.getByRole('button',{name:'Dresses & Gowns',exact:true}).click();
+  await expect(main.getByText('1 item',{exact:true})).toBeVisible();
+  await main.getByRole('button',{name:'Clear all',exact:true}).click();
+  await expect(main.getByText('2 items',{exact:true})).toHaveCount(2);
+  await main.getByText('Fixture Collection',{exact:true}).click();
+  await expect(main.getByText('2 products',{exact:true})).toBeVisible();
+});
+
+for(const viewer of ['guest','shopper','owner'] as const){
+  test(`canonical Store collection keeps count owner-only (${viewer})`,async({page})=>{
+    await page.setViewportSize({width:1440,height:850});
+    await installOwnerMocks(page,viewer!=='owner',false,true,viewer==='guest');
+    await page.goto('/collections/collection-01');
+    await dismissConsent(page);
+    const main=page.locator('main');
+    await expect(main.getByRole('heading',{name:'Fixture Collection'})).toBeVisible({timeout:20000});
+    await expect(main.getByText('Fixture Dress',{exact:true})).toBeVisible();
+    await expect(main.getByText('2 products',{exact:true})).toHaveCount(viewer==='owner'?1:0);
+    await expect(main.getByRole('button',{name:'Add All to Bag'})).toBeVisible();
+  });
+}

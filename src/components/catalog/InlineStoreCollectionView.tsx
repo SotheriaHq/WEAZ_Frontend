@@ -16,6 +16,7 @@ import { normalizeSizingMode, type SizingMode } from '@/types/sizing';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import { useCollectionDetailQuery } from '@/query/queries';
 import { isPublishedCatalogProduct, isPublishedCatalogCollection } from '@/utils/isPublishedCatalogProduct';
+import { canManageCatalog, getActiveBrandId } from '@/lib/brandAccess';
 import { areBrandOrdersOff, BRAND_ORDERS_OFF_MESSAGE, isBrandAccountBlockedFromBagging, BRAND_BAG_BLOCKED_MESSAGE } from '@/lib/baggingAccess';
 
 interface CollectionProduct {
@@ -43,6 +44,7 @@ interface InlineStoreCollectionViewProps {
   onViewProduct: (product: StoreProduct) => void;
   brandName?: string;
   brandId?: string;
+  isOwner?: boolean;
 }
 
 const formatPrice = (value?: number | null) => {
@@ -106,6 +108,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   onViewProduct,
   brandName,
   brandId,
+  isOwner,
 }) => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -377,6 +380,14 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     );
   }
 
+  // A standalone collection route has no profile-level ownership flag.
+  // Resolve it against the same active brand and catalog permission as the profile.
+  const detailOwnerId = detail.ownerId ?? detail.owner?.id;
+  const ownerBrandId = getActiveBrandId(viewer) ?? viewer?.id;
+  const showInventoryCount = isAuth && (isOwner ?? Boolean(
+    detailOwnerId && canManageCatalog(viewer) &&
+    (detailOwnerId === ownerBrandId || detailOwnerId === viewer?.id),
+  ));
   const title = detail.title || detail.name || 'Collection';
   const description = detail.description || null;
   const tags: string[] = Array.isArray(detail.tags) ? detail.tags : [];
@@ -411,11 +422,11 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
                 {description}
               </p>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-              <span className="inline-flex items-center gap-1">
-                <Package className="w-3.5 h-3.5" />
+            {(showInventoryCount || priceRange) && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+              {showInventoryCount && <span className="inline-flex items-center gap-1">
+                <Package className="w-3.5 h-3.5" aria-hidden="true" />
                 {products.length} product{products.length === 1 ? '' : 's'}
-              </span>
+              </span>}
               {priceRange && (
                 <span className="font-bold aru-price-current">
                   {priceRange.min === priceRange.max
@@ -423,7 +434,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
                     : `${formatPrice(priceRange.min)} – ${formatPrice(priceRange.max)}`}
                 </span>
               )}
-            </div>
+            </div>}
             {tags.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {tags.slice(0, 6).map((t) => (
