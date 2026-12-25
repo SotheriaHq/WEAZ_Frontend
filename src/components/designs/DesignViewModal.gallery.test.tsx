@@ -144,6 +144,7 @@ describe('desktop Runway gallery exact-slot rendering', () => {
     await act(async () => deny.resolve(null));
     expect(await stage().findByRole('img', { name: 'Media unavailable' })).toBeVisible();
     expect(mocks.privateUrl).not.toHaveBeenCalled();
+    expect(mocks.publicUrl.mock.calls.filter(([id]) => id === 'f2')).toHaveLength(1);
 
     next();
     expect(stage().getByRole('img', { name: 'Media unavailable' })).toBeVisible();

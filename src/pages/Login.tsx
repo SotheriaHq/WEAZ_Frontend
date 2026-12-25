@@ -1208,9 +1208,6 @@ const LoginPage = () => {
                 <Link to="/forgot-password" className="auth-quiet-btn font-medium underline">
                   Forgot password?
                 </Link>
-                <Link to="/account-reactivation" className="auth-quiet-btn font-medium underline">
-                  Need help with account access?
-                </Link>
               </nav>
 
               {/* Divider */}
