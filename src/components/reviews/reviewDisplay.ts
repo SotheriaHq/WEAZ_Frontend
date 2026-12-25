@@ -56,8 +56,12 @@ export const formatReviewDate = (value?: string | null) => {
 export const formatEditWindow = (value?: string | null) => {
   if (!value) return 'Edit window unavailable';
   const remainingMs = new Date(value).getTime() - Date.now();
+  if (!Number.isFinite(remainingMs)) return 'Edit window unavailable';
   if (remainingMs <= 0) return 'Edit window expired';
-  const hours = Math.floor(remainingMs / (60 * 60 * 1000));
-  const minutes = Math.max(1, Math.ceil((remainingMs % (60 * 60 * 1000)) / (60 * 1000)));
-  return hours > 0 ? `${hours}h ${minutes}m left to edit` : `${minutes}m left to edit`;
+  const totalMinutes = Math.floor(remainingMs / 60_000);
+  if (totalMinutes === 0) return 'Less than 1m left to edit';
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m left to edit`;
+  return `${hours}h${minutes > 0 ? ` ${minutes}m` : ''} left to edit`;
 };
