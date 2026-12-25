@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type React from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -119,6 +119,16 @@ const renderLogin = () =>
     </MemoryRouter>,
   );
 
+const expectOnlyPasswordRecoveryLink = () => {
+  const recoveryNav = within(screen.getByRole('navigation', { name: 'Account recovery' }));
+  expect(recoveryNav.getAllByRole('link')).toHaveLength(1);
+  expect(recoveryNav.getByRole('link', { name: /^forgot password\?$/i }))
+    .toHaveAttribute('href', '/forgot-password');
+  expect(screen.queryByRole('link', { name: /need help with account access/i })).not.toBeInTheDocument();
+  expect(screen.getByTestId('login-google-button')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /^sign up$/i })).toHaveAttribute('href', '/signup');
+};
+
 const enterEmailAndContinue = async (
   methods: { password: boolean; google: boolean; passwordSetupAvailable: boolean },
 ) => {
@@ -233,6 +243,7 @@ describe('LoginPage Google progressive auth', () => {
     expect(container.querySelector('input[type="password"]')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/new password/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
+    expectOnlyPasswordRecoveryLink();
   });
 
   it('calls login-options only after Continue and renders password login for password accounts', async () => {
@@ -247,7 +258,7 @@ describe('LoginPage Google progressive auth', () => {
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /email me a sign-in code instead/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /forgot password/i })).toBeInTheDocument();
+    expectOnlyPasswordRecoveryLink();
   });
 
   it('offers code sign-in from the password step when the server gives its uniform answer', async () => {
@@ -270,6 +281,7 @@ describe('LoginPage Google progressive auth', () => {
     expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toHaveValue('ada@example.com');
     expect(screen.getByRole('button', { name: /create a password with email code/i })).toBeInTheDocument();
+    expectOnlyPasswordRecoveryLink();
   });
 
   it('uses the existing email input to safely reset a bound sign-in challenge without a second email action', async () => {
