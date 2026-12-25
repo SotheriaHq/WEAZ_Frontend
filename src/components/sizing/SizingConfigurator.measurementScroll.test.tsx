@@ -35,9 +35,9 @@ describe('product sizing uses the same bounded measurement viewport', () => {
     const group=screen.getByRole('group',{name:'Measurement points'});
     const region=within(group).getByRole('region',{name:'Available measurement points'});
     expect(within(region).getAllByRole('button')).toHaveLength(12);
-    const measured=vi.spyOn(region,'getBoundingClientRect').mockReturnValue({height:180} as DOMRect);
     fireEvent.click(within(group).getByRole('button',{name:'Show all 38 points'}));
-    expect(region).toHaveStyle({height:'180px'});
+    expect(region).toHaveClass('absolute','inset-0');
+    expect(group.querySelector('[data-measurement-sizing-probe]')?.firstElementChild?.children).toHaveLength(12);
     expect(within(region).getAllByRole('button')).toHaveLength(38);
     const point=within(region).getByRole('button',{name:'Synthetic point 38'});
     fireEvent.click(point);
@@ -46,6 +46,5 @@ describe('product sizing uses the same bounded measurement viewport', () => {
     expect(within(region).getAllByRole('button')).toHaveLength(12);
     fireEvent.click(within(group).getByRole('button',{name:'Show all 38 points'}));
     expect(within(region).getByRole('button',{name:'Synthetic point 38'})).toHaveAttribute('aria-pressed','true');
-    measured.mockRestore();
   });
 });

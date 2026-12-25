@@ -59,10 +59,10 @@ async function settleDocumentScroll(page:Page){
   // Real browser smooth scrolling can outlive scrollIntoViewIfNeeded; establish a
   // stationary page before a new interaction, and compare again after it settles.
   await page.evaluate(()=>new Promise<void>((resolve,reject)=>{
-    let previous=window.scrollY,still=0,frames=0;
+    let previous=[window.scrollY,document.documentElement.scrollHeight],still=0,frames=0;
     const frame=()=>{
-      const current=window.scrollY;
-      still=Math.abs(current-previous)<0.5?still+1:0;
+      const current=[window.scrollY,document.documentElement.scrollHeight];
+      still=current.every((value,index)=>Math.abs(value-previous[index])<0.5)?still+1:0;
       previous=current;
       if(still>=8)return resolve();
       if(++frames>180)return reject(Error('Document scroll did not settle'));
@@ -72,7 +72,7 @@ async function settleDocumentScroll(page:Page){
   }));
 }
 
-for(const width of [390,1440]){
+for(const width of [390,557,986,1440]){
   test('design commercial measurement picker inline scroll at '+width+'px',async({page})=>{
     await page.setViewportSize({width,height:820});
     await installOwnerMocks(page);
@@ -92,18 +92,39 @@ for(const width of [390,1440]){
       const r=group.querySelector('[role="region"]')!;
       return {groupHeight:group.getBoundingClientRect().height,height:r.getBoundingClientRect().height,documentHeight:document.documentElement.scrollHeight,scroll:window.scrollY,internalScroll:r.scrollTop,scrollHeight:r.scrollHeight};
     });
+    const geometry=async()=>page.evaluate(()=>{
+      let node=document.querySelector('[role="group"][aria-label="Measurement points"]') as HTMLElement|null;
+      const boxes=[];
+      for(let depth=0;node&&depth<7;depth++,node=node.parentElement){
+        const bounds=node.getBoundingClientRect();
+        boxes.push({depth,tag:node.tagName,role:node.getAttribute('role'),height:bounds.height,width:bounds.width,
+          children:Array.from(node.children).map(child=>({tag:child.tagName,role:child.getAttribute('role'),height:child.getBoundingClientRect().height,width:child.getBoundingClientRect().width}))});
+      }
+      return boxes;
+    });
     const before=await metrics();
+    const beforeGeometry=await geometry();
     const first=await region.getByRole('button').first().elementHandle();
     await trigger.click();
     await expect(region.getByRole('button')).toHaveCount(38);
     await expect(region).toHaveAttribute('tabindex','0');
     await settleDocumentScroll(page);
     const expanded=await metrics();
+    console.log('measurement geometry',JSON.stringify({width,before,expanded,beforeGeometry,expandedGeometry:await geometry()}));
     expect(Math.abs(expanded.height-before.height)).toBeLessThanOrEqual(1);
     expect(Math.abs(expanded.groupHeight-before.groupHeight)).toBeLessThanOrEqual(1);
     expect(Math.abs(expanded.documentHeight-before.documentHeight)).toBeLessThanOrEqual(2);
     expect(Math.abs(expanded.scroll-before.scroll)).toBeLessThanOrEqual(2);
     expect(expanded.scrollHeight).toBeGreaterThan(expanded.height);
+    await group.getByRole('button',{name:'Show less'}).click();
+    await expect(region.getByRole('button')).toHaveCount(14);
+    await settleDocumentScroll(page);
+    const pureCollapsed=await metrics();
+    console.log('pure collapse geometry',JSON.stringify({width,pureCollapsed,collapsedGeometry:await geometry()}));
+    expect(Math.abs(pureCollapsed.documentHeight-before.documentHeight)).toBeLessThanOrEqual(2);
+    expect(Math.abs(pureCollapsed.groupHeight-before.groupHeight)).toBeLessThanOrEqual(1);
+    await trigger.click();
+    await expect(region.getByRole('button')).toHaveCount(38);
     expect(await region.getByRole('button').first().evaluate((node, previous)=>node===previous,first)).toBe(true);
     await region.evaluate(element=>{(element as HTMLElement).focus({preventScroll:true})});
     await expect(region).toBeFocused();
@@ -128,10 +149,31 @@ for(const width of [390,1440]){
     await collapse.click();
     await expect(region.getByRole('button')).toHaveCount(14);
     const collapsed=await metrics();
+    console.log('selection collapse geometry',JSON.stringify({width,collapsed,collapsedGeometry:await geometry()}));
     expect(collapsed.internalScroll).toBe(0);
     expect(Math.abs(collapsed.height-before.height)).toBeLessThanOrEqual(1);
     expect(Math.abs(collapsed.documentHeight-before.documentHeight)).toBeLessThanOrEqual(2);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
+    if(width===986||width===1440){
+      await page.setViewportSize({width:557,height:820});
+      await settleDocumentScroll(page);
+      const narrowCollapsed=await metrics();
+      await page.setViewportSize({width,height:820});
+      await settleDocumentScroll(page);
+      await trigger.click();
+      await expect(region.getByRole('button')).toHaveCount(38);
+      await page.setViewportSize({width:557,height:820});
+      await settleDocumentScroll(page);
+      const resizedExpanded=await metrics();
+      console.log('resize expanded geometry',JSON.stringify({narrowCollapsed,resizedExpanded}));
+      expect(Math.abs(resizedExpanded.height-narrowCollapsed.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(resizedExpanded.groupHeight-narrowCollapsed.groupHeight)).toBeLessThanOrEqual(1);
+      expect(Math.abs(resizedExpanded.documentHeight-narrowCollapsed.documentHeight)).toBeLessThanOrEqual(2);
+      await group.getByRole('button',{name:'Show less'}).click();
+      await expect(region.getByRole('button')).toHaveCount(14);
+      await settleDocumentScroll(page);
+      expect(Math.abs((await metrics()).documentHeight-resizedExpanded.documentHeight)).toBeLessThanOrEqual(2);
+    }
     expect(await region.getByRole('button').first().evaluate((node, previous)=>node===previous,first)).toBe(true);
   });
 }

@@ -13,16 +13,10 @@ type Props = {
 
 export function StableMeasurementOptions({ options, selectedKeys, onToggle, disabled, initialLimit, emptyLabel }: Props) {
   const [expanded, setExpanded] = useState(false);
-  const [previewHeight, setPreviewHeight] = useState<number | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const viewportId = useId();
   const toggleExpanded = () => {
-    if (!expanded) {
-      const height = viewport.current?.getBoundingClientRect().height;
-      setPreviewHeight(typeof height === 'number' && height > 0 ? height : null);
-    } else if (viewport.current) {
-      viewport.current.scrollTop = 0;
-    }
+    if (expanded && viewport.current) viewport.current.scrollTop = 0;
     setExpanded(!expanded);
   };
   const scrollOptions = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -59,7 +53,14 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
     return Array.from(known.values());
   }, [options, savedKeys, selectedKeys]);
   const selected = new Set(selectedKeys);
-  const shown = expanded ? visibleOptions : visibleOptions.slice(0, initialLimit);
+  const initialOptions = visibleOptions.slice(0, initialLimit);
+  const shown = expanded ? visibleOptions : initialOptions;
+  const gridStyle = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 9rem), 1fr))' };
+  const slotClass = 'grid min-h-9 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold';
+  const labelContent = (label: string, pressed: boolean) => <>
+    <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+    <span className="inline-grid size-4 shrink-0 place-items-center text-[11px] leading-none" aria-hidden="true">{pressed ? '✓' : '+'}</span>
+  </>;
 
   return (
     <div className="rounded-xl bg-purple-500/[0.02] p-2 dark:bg-white/[0.02]" role="group" aria-label="Measurement points">
@@ -70,6 +71,15 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
         </span>
       </div>
       {shown.length ? (
+        <div className="relative min-w-0">
+          {expanded && (
+            <div aria-hidden="true" data-measurement-sizing-probe className="invisible pointer-events-none min-w-0 overflow-x-hidden overflow-y-auto"
+              style={{ scrollbarGutter: 'stable', scrollbarWidth: 'thin' }}>
+              <div className="grid auto-rows-fr gap-1.5" style={gridStyle}>
+                {initialOptions.map(({ key, label }) => <div key={key} className={slotClass}>{labelContent(label, selected.has(key))}</div>)}
+              </div>
+            </div>
+          )}
         <div
           id={viewportId}
           ref={viewport}
@@ -77,9 +87,8 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
           aria-label="Available measurement points"
           tabIndex={expanded ? 0 : undefined}
           onKeyDown={scrollOptions}
-          className="min-w-0 overflow-x-hidden overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+          className={`min-w-0 overflow-x-hidden overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${expanded ? "absolute inset-0" : ""}`}
           style={{
-            height: expanded && previewHeight !== null ? previewHeight : undefined,
             scrollbarGutter: 'stable',
             scrollbarWidth: 'thin',
             overflowAnchor: 'none',
@@ -88,7 +97,7 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
         >
         <div
           className="grid auto-rows-fr gap-1.5"
-          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 9rem), 1fr))' }}
+          style={gridStyle}
         >
           {shown.map(({ key, label }) => {
             const pressed = selected.has(key);
@@ -100,17 +109,17 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
                 aria-pressed={pressed}
                 onClick={() => onToggle(key)}
                 disabled={disabled}
-                className={`grid min-h-9 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 disabled:opacity-60 ${
+                className={`${slotClass} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 disabled:opacity-60 ${
                   pressed
                     ? 'bg-purple-600 text-white'
                     : 'bg-black/[0.05] text-slate-700 hover:bg-purple-500/10 dark:bg-white/[0.08] dark:text-slate-200'
                 }`}
               >
-                <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
-                <span className="inline-grid size-4 shrink-0 place-items-center text-[11px] leading-none" aria-hidden="true">{pressed ? '✓' : '+'}</span>
+                {labelContent(label, pressed)}
               </button>
             );
           })}
+        </div>
         </div>
         </div>
       ) : <p className="text-xs text-slate-500 dark:text-slate-400">{emptyLabel}</p>}
