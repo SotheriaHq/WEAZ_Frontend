@@ -80,13 +80,26 @@ assertIncludes('src/hooks/useSignedFileUrl.ts', 'staleTime: mustRefresh ? 0 : WI
 assertIncludes('src/hooks/useSignedFileUrl.ts', '!isUsableMediaUrl(cached)', 'expired cached capabilities must be removed');
 assertIncludes('src/hooks/useSignedFileUrl.ts', 'getMediaUrlExpiryMs(url)', 'mounted media must schedule an expiry refresh');
 
+const designGalleryResolver = 'src/components/designs/useDesignGalleryMedia.ts';
+assertIncludes('src/components/designs/DesignViewModalContent.tsx', 'useDesignGalleryMedia(', 'design modal must use the scoped gallery resolver');
 assertOrder(
-  'src/components/designs/DesignViewModalContent.tsx',
-  'queryKeys.media.publicUrl(m.fileId)',
-  'queryKeys.media.signedUrl(m.fileId)',
+  designGalleryResolver,
+  'brandApi.getPublicFileUrl(fileId)',
+  'brandApi.getPrivateSignedFileUrl(fileId',
   'design modal media hydration must stay public-first',
 );
-assertIncludes('src/components/designs/DesignViewModalContent.tsx', 'retry: false', 'design modal media fallback must not retry public-denial loops');
+assertOrder(
+  designGalleryResolver,
+  'if (!viewerId) return null;',
+  'brandApi.getPrivateSignedFileUrl(fileId',
+  'design modal must not request an authenticated fallback for a guest',
+);
+assertIncludes(designGalleryResolver, 'resolveCachedMediaUrl(', 'gallery lookup must deduplicate in-flight capabilities');
+assertIncludes(designGalleryResolver, 'getMediaSessionEpoch() === epoch', 'gallery media must be fenced by current session');
+if ((read(designGalleryResolver).match(/brandApi\.getPublicFileUrl\(/g) ?? []).length !== 1) {
+  fail(`${designGalleryResolver}: design modal media fallback must make exactly one public lookup, not retry public-denial loops`);
+}
+assertNotMatches(designGalleryResolver, /brandApi\.getSignedFileUrl\(/, 'design modal must not repeat the public lookup through the combined signing resolver');
 assertIncludes('src/components/ImageWithFallback.tsx', 'isUsableInitialUrl(src)', 'stable public URLs must be used directly');
 assertIncludes('src/components/ImageWithFallback.tsx', 'resolveSignedUrl', 'signed URL resolution must stay deduped');
 
