@@ -7,6 +7,7 @@ import Catalog from './Catalog';
 const mock = vi.hoisted(() => ({
   user: { id:'fixture-owner',type:'BRAND',brandDescription:'Synthetic fashion studio description',brandTags:['test'],brandCountry:'Nigeria' },
   mobile:false,
+  storeStatus:undefined as undefined | {isStoreOpen:boolean;isSetupComplete:boolean},
   owner:true,
   cards:[
     { id:'navy-design',entityType:'DESIGN',domain:'DESIGN',ownerId:'fixture-owner',title:'Navy Silver Long Complete Ceremony Garment',name:'Navy Silver',description:'Synthetic Navy Silver',visibility:'PUBLIC',isPublic:true,publicationStatus:'PUBLISHED',itemCount:4,minPrice:139000,brandName:'Synthetic Repeated Atelier',username:'fixture-repeat-brand',coverImage:'/fixture.svg',isThreaded:false,threadsCount:2,commentsCount:3,createdAt:'2026-01-01',updatedAt:'2026-01-01' },
@@ -30,7 +31,7 @@ vi.mock('@/hooks/useSignedFileUrl',()=>({useSignedFileUrl:()=>({})}));
 vi.mock('@/context/BrandPatchContext',()=>({useBrandPatchState:()=>mock.patch}));
 vi.mock('@/lib/brandAccess',async(importOriginal)=>({...await importOriginal<typeof import('@/lib/brandAccess')>(),canManageCatalog:(u:{type?:string})=>u?.type==='BRAND'}));
 vi.mock('@/query/queries',async(importOriginal)=>({...await importOriginal<typeof import('@/query/queries')>(),
-  refreshOwnerCatalogQueries:vi.fn(),useStoreStatusQuery:()=>mock.idle,
+  refreshOwnerCatalogQueries:vi.fn(),useStoreStatusQuery:()=>mock.storeStatus?{data:mock.storeStatus}:mock.idle,
   useBrandCollectionsQuery:(filters:{onlyDeleted?:boolean;ownerId?:string})=>!mock.owner&&!filters.onlyDeleted?{data:mock.cards}:mock.idle,
   useMyDraftCollectionsQuery:()=>mock.idle,useBrandPrivateAccessStatesQuery:()=>mock.idle,
   useBrandProfileQuery:()=>mock.owner?mock.idle:{data:mock.guestProfile},
@@ -54,7 +55,7 @@ const FocusRoute=()=>{
 };
 describe('mounted brand content cards',()=>{
   beforeEach(()=>{
-    vi.clearAllMocks();mock.get.mockResolvedValue({data:{}});mock.post.mockResolvedValue({data:{}});
+    vi.clearAllMocks();mock.storeStatus=undefined;mock.get.mockResolvedValue({data:{}});mock.post.mockResolvedValue({data:{}});
     vi.stubGlobal('matchMedia',vi.fn((media:string)=>({matches:false,media,addListener:vi.fn(),removeListener:vi.fn(),addEventListener:vi.fn(),removeEventListener:vi.fn()})));
     Object.defineProperty(window,'scrollY',{configurable:true,value:420});
     window.scrollTo=vi.fn();
@@ -90,4 +91,18 @@ describe('mounted brand content cards',()=>{
     expect(screen.queryByText('Ivory ceremony')).not.toBeInTheDocument();
     expect(mock.post).not.toHaveBeenCalled();
   });
+  it.each([false,true])('does not call public Reviews for a definitively closed own store (setup complete %s)',async(isSetupComplete)=>{
+    mock.owner=true;mock.mobile=false;mock.storeStatus={isStoreOpen:false,isSetupComplete};
+    render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/profile?tab=Reviews']}><Routes>
+      <Route path="/profile" element={<Catalog/>}/><Route path="/studio" element={<FocusRoute/>}/>
+    </Routes></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('Reviews are not publicly visible')).toBeVisible();
+    expect(screen.queryByText('No verified reviews yet.')).not.toBeInTheDocument();
+    expect(mock.get.mock.calls.some(([path])=>typeof path==='string' && path.startsWith('/reviews/brand/'))).toBe(false);
+    if(isSetupComplete){
+      fireEvent.click(screen.getByRole('button',{name:'Open Studio Reviews'}));
+      expect(await screen.findByTestId('focus-route')).toHaveTextContent('/studio?tab=reviews');
+    }else expect(screen.getByText('Complete store setup to access Studio Reviews.')).toBeVisible();
+  });
+
 });

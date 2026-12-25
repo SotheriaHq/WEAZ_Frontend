@@ -2639,7 +2639,17 @@ const ProfilePage: React.FC = () => {
             )}
 
             {activeTab === 'Reviews' && (
-              reviewsBrandId ? (
+              isOwner && storeStatusQuery.isLoading && !storeStatusQuery.data ? (
+                <p role="status" className="px-3 py-4 text-sm text-theme-secondary">Checking store review availability…</p>
+              ) : isOwner && !storeStatusQuery.error && storeStatusQuery.data?.isStoreOpen === false ? (
+                <section aria-label="Public review availability" className="mx-auto max-w-2xl space-y-2 px-4 py-6 text-center">
+                  <h2 className="text-base font-bold text-theme">Reviews are not publicly visible</h2>
+                  <p className="text-sm text-theme-secondary">Your store is closed. Public reviews are not available while the store is closed; this does not mean your review history is empty.</p>
+                  {storeStatusQuery.data.isSetupComplete === true ? (
+                    <button type="button" className="text-sm font-semibold text-primary underline underline-offset-4" onClick={()=>navigate('/studio?tab=reviews')}>Open Studio Reviews</button>
+                  ) : <p className="text-xs text-theme-secondary">Complete store setup to access Studio Reviews.</p>}
+                </section>
+              ) : reviewsBrandId ? (
                 <ReviewsTab brandId={reviewsBrandId} currentUserId={user?.id || null} />
               ) : isVisitorView && visitorProfileQuery.isPending ? (
                 <p role="status" className="px-3 py-4 text-sm text-theme-secondary">Loading reviews…</p>
