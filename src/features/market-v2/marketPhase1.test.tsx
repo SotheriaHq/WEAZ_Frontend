@@ -4,6 +4,8 @@ import type { PropsWithChildren } from 'react';
 import { queryKeys } from '@/query/queryKeys';
 import { useMarketPagedList } from './useMarketPagedList';
 import { MarketListToolbar } from '@/components/market/composed/MarketListToolbar';
+import { MarketBrandTile } from '@/components/market/MarketEntityCards';
+import type { MarketSectionItem } from '@/api/MarketApi';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,7 +15,10 @@ import type { MarketFacets, MarketV2ListPage } from '@/api/MarketV2Api';
 import { EMPTY_MARKET_FILTERS, type MarketFilters } from './marketFilterState';
 import { mergeStableMarketCategories, withStableMarketCategoryFacets } from './stabilizeMarketCategories';
 import { MarketFilterSheet } from '@/components/market/composed/MarketFilterSheet';
+import { MarketFilterChip } from '@/components/market/composed/MarketFilterControls';
 import SearchField from '@/components/SearchField';
+
+vi.mock('@/components/ImageWithFallback', () => ({ default: ({ alt }: { alt: string }) => <span aria-hidden="true">{alt}</span> }));
 
 vi.mock('react-redux', () => ({
   useSelector: (select: (state: { ui: { isMobile: boolean } }) => unknown) => select({ ui: { isMobile: false } }),
@@ -63,6 +68,30 @@ describe('mergeStableMarketCategories', () => {
   });
 });
 
+describe('Market chip state presentation', () => {
+  it('keeps enabled inactive chips neutral and selected chips accented, with inactive and disabled controls distinct', () => {
+    const toggle = vi.fn();
+    const { rerender } = render(<MarketFilterChip label="Outerwear" pressed={false} onToggle={toggle} />);
+    const chip = screen.getByRole('button', { name: 'Outerwear' });
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+    expect(chip).toHaveClass('bg-neutral-200', 'dark:bg-neutral-800');
+    expect(chip).not.toHaveClass('aru-secondary-control');
+    expect(chip).toBeEnabled();
+    fireEvent.click(chip);
+    expect(toggle).toHaveBeenCalledOnce();
+    rerender(<MarketFilterChip label="Outerwear" pressed onToggle={toggle} />);
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(chip).toHaveTextContent('✓');
+    expect(chip).toHaveClass('bg-[color:var(--wiez-action-brand)]');
+    expect(chip).not.toHaveClass('bg-neutral-200');
+    rerender(<MarketFilterChip label="Outerwear" pressed={false} disabled onToggle={toggle} />);
+    expect(chip).toBeDisabled();
+    expect(chip).not.toHaveClass('bg-neutral-200');
+    fireEvent.click(chip);
+    expect(toggle).toHaveBeenCalledOnce();
+  });
+});
+
 describe('MarketFilterSheet draft isolation and Clear all', () => {
   it('clears only draft filters and sort on Clear all without calling onApply until Show results', () => {
     const appliedFilters: MarketFilters = {
@@ -96,6 +125,9 @@ describe('MarketFilterSheet draft isolation and Clear all', () => {
     );
 
     expect(screen.getByText('Sort by')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Menswear' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dresses' })).toBeInTheDocument();
+    expect(screen.queryByText(/^12$/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Price: low to high/i })).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
@@ -200,6 +232,31 @@ describe('Market list sort transitions', () => {
     await waitFor(() => expect(result.current.sortEffective).toBe('price_asc'));
     expect(result.current.fallbackReason).toBeNull();
     queryClient.clear();
+  });
+});
+
+describe('Market shopper inventory caption privacy', () => {
+  it('keeps active-filter status and updating indication without exact aggregate counts', () => {
+    const props = {
+      filters: { ...EMPTY_MARKET_FILTERS, category: [CAT_DRESSES] }, facets: FACETS,
+      availableSorts: ['price_asc'] as const, sort: 'price_asc' as const, sortEffective: null,
+      defaultOrderLabel: 'Default order', total: 13, updating: false,
+      onFilters: vi.fn(), onSort: vi.fn(), onOpenFilters: vi.fn(),
+    };
+    const result = render(<MarketListToolbar {...props} sheetAtAllWidths />);
+    expect(screen.queryByText('13 pieces')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sort & filter 1/i })).toBeInTheDocument();
+    result.rerender(<MarketListToolbar {...props} updating sheetAtAllWidths />);
+    expect(screen.getByText('Updating…')).toBeInTheDocument();
+  });
+
+  it('keeps brand discovery navigation without showing the brand inventory count', () => {
+    const onOpen = vi.fn();
+    const item = { id: 'b', entityType: 'BRAND', title: 'Fixture brand', stats: { products: 3 } } as unknown as MarketSectionItem;
+    render(<MarketBrandTile item={item} onOpen={onOpen} />);
+    expect(screen.queryByText('3 pieces')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Fixture brand/i }));
+    expect(onOpen).toHaveBeenCalledWith(item);
   });
 });
 

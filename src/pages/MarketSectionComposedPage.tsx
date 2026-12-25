@@ -134,21 +134,24 @@ export default function MarketSectionComposedPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-5 sm:px-6 sm:pt-7 lg:px-8">
-      <header className="mb-6 space-y-3">
-        <Link
-          to={marketHref}
-          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg text-sm font-bold text-[color:var(--wiez-text-secondary)] hover:text-[color:var(--wiez-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
-        >
-          <span aria-hidden="true">‹</span> Market
-        </Link>
-        <h1 className="text-3xl font-extrabold tracking-tight text-[color:var(--wiez-text-primary)] sm:text-4xl">
-          {section?.title ?? (list.isLoading ? ' ' : 'Market')}
-        </h1>
+    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-2 sm:px-6 sm:pt-3 lg:px-8">
+      <header className="mb-3 space-y-2 sm:mb-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link
+            to={marketHref}
+            aria-label="Back to Market"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl font-bold text-[color:var(--wiez-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
+          >
+            <span aria-hidden="true">←</span>
+          </Link>
+          <h1 className="min-w-0 break-words text-xl font-extrabold leading-tight tracking-tight text-[color:var(--wiez-text-primary)] [overflow-wrap:anywhere] sm:text-2xl">
+            {section?.title ?? 'Market section'}
+          </h1>
+        </div>
         {section?.subtitle ? (
           <p className="text-sm font-semibold text-[color:var(--wiez-text-secondary)]">{section.subtitle}</p>
         ) : null}
-        <div aria-live="polite" className="space-y-2">
+        <div aria-live="polite" hidden={online && !linkCorrected} className="space-y-2">
           {!online ? (
             <MarketNotice emoji="📡" tone="warning">
               You are offline. Showing what already loaded; new pieces appear when you reconnect.

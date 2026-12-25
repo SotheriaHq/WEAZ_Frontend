@@ -117,6 +117,8 @@ function MarketComposedHome({
   const sections = page?.sections ?? [];
   const hero = sections[0]?.template === 'CURATED_LIST' && sections[0].items.length > 0 ? sections[0] : null;
   const filtered = hasActiveMarketFilters(filters);
+  const homeQuery = serializeMarketUrlState({ filters, sort }).toString();
+  const homeHref = `/market${homeQuery ? `?${homeQuery}` : ''}`;
   const fullQuery = serializeMarketUrlState({ filters, sort });
   fullQuery.set('view', 'all');
   const pageCopy = marketErrorCopy(home.pageErrorKind);
@@ -137,6 +139,7 @@ function MarketComposedHome({
         onOpen={openCatalogItem}
         onTrackSignal={trackMarketSignal}
         topControls
+        backHref={fullCatalog ? homeHref : undefined}
         showCatalog={fullCatalog || (!emptyMarket && sectionsSettled)}
         previewLimit={fullCatalog ? undefined : 3}
         viewAll={!fullCatalog && catalog.items.length > 0 ? <Link to={`/market?${fullQuery.toString()}`} onClick={beforeOpenFullCatalog} className="font-bold text-[color:var(--wiez-text-primary)]">View all</Link> : undefined}

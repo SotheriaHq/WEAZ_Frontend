@@ -1,6 +1,8 @@
 import { formatMoney } from '@/utils/moneyFormatting';
-import { isStorageProviderUrl } from '@/utils/mediaUrlPolicy';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getMediaUrlIdentity, isRenewableMediaUrl, isStorageProviderUrl, isUsableMediaUrl } from '@/utils/mediaUrlPolicy';
+import { getCachedMediaUrl, resolveCachedMediaUrl } from '@/utils/mediaUrlCache';
+import { getMediaSessionEpoch, subscribeMediaSession } from '@/utils/mediaUrlSession';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store';
 import { addToWishlist, removeFromWishlist } from '@/features/wishlistSlice';
@@ -110,6 +112,7 @@ interface StoreProductCardProps {
   isOwnerView?: boolean;
   onEdit?: (product: StoreProduct) => void;
   priority?: boolean;
+  alignMarketCard?: boolean;
 }
 
 type GallerySource = {
@@ -125,8 +128,18 @@ type ResolvedGalleryImage = {
 
 const MAX_GALLERY_ITEMS = 6;
 
-const normalizeGalleryUrl = (value?: string | null) => {
-  const raw = String(value ?? '').trim();
+const galleryUrlFrom = (value: unknown): string | null => {
+  if (typeof value === 'string') return value.trim() || null;
+  if (value && typeof value === 'object' && 'url' in value && typeof value.url === 'string') return value.url.trim() || null;
+  return null;
+};
+const galleryIdentityFrom = (value: unknown): string | null => {
+  const url = galleryUrlFrom(value);
+  return url ? getMediaUrlIdentity(url) : null;
+};
+
+const normalizeGalleryUrl = (value: unknown) => {
+  const raw = galleryUrlFrom(value);
   if (!raw) return null;
 
   try {
@@ -137,40 +150,69 @@ const normalizeGalleryUrl = (value?: string | null) => {
   }
 };
 
-const resolveGallerySource = async (source: GallerySource): Promise<string | null> => {
-  const rawUrl = source.url ?? '';
-  const isUnsignedR2 = isStorageProviderUrl(rawUrl);
-  const alreadySigned =
-    rawUrl.includes('X-Amz-Signature') ||
-    rawUrl.includes('X-Amz-Credential') ||
-    rawUrl.includes('Signature=');
+const galleryCacheKey = (source: GallerySource) =>
+  `file:${source.fileId ?? 'none'}:source:${source.url ? getMediaUrlIdentity(source.url) : 'none'}`;
 
-  if (rawUrl && isUnsignedR2 && !alreadySigned) {
-    try {
-      const signed = await brandApi.getSignedS3Url(rawUrl);
-      if (signed) return signed;
-    } catch {
-      /* fall through */
-    }
-  }
-
-  if (alreadySigned && rawUrl) {
-    return rawUrl;
-  }
-
-  if (source.fileId) {
-    try {
-      const signed = await brandApi.getSignedFileUrl(source.fileId);
-      if (signed) return signed;
-    } catch {
-      /* fall through */
-    }
-  }
-
-  return source.url ?? null;
+const immediateGallerySource = (source: GallerySource): ResolvedGalleryImage | null => {
+  const url = isUsableMediaUrl(source.url) ? source.url! : getCachedMediaUrl(galleryCacheKey(source));
+  return url ? { key: source.key, url } : null;
 };
 
-export const StoreProductCard: React.FC<StoreProductCardProps> = ({
+const resolveGallerySource = async (source: GallerySource, epoch: number): Promise<string | null> => {
+  if (epoch !== getMediaSessionEpoch()) return null;
+  const immediate = immediateGallerySource(source);
+  if (immediate) return immediate.url;
+  return resolveCachedMediaUrl(galleryCacheKey(source), async () => {
+    const rawUrl = source.url ?? '';
+    if (epoch !== getMediaSessionEpoch()) return null;
+    if (rawUrl && isRenewableMediaUrl(rawUrl) && !isStorageProviderUrl(rawUrl)) {
+      try {
+        const signed = await brandApi.getSignedMediaSourceUrl(rawUrl);
+        if (epoch !== getMediaSessionEpoch()) return null;
+        if (signed) return signed;
+      } catch {
+        if (epoch !== getMediaSessionEpoch()) return null;
+      }
+    }
+    if (rawUrl && isStorageProviderUrl(rawUrl)) {
+      try {
+        const signed = await brandApi.getSignedS3Url(rawUrl);
+        if (epoch !== getMediaSessionEpoch()) return null;
+        if (signed) return signed;
+      } catch {
+        if (epoch !== getMediaSessionEpoch()) return null;
+      }
+    }
+    if (source.fileId && epoch === getMediaSessionEpoch()) {
+      try {
+        const signed = await brandApi.getSignedFileUrl(source.fileId);
+        if (epoch !== getMediaSessionEpoch()) return null;
+        if (signed) return signed;
+      } catch {
+        if (epoch !== getMediaSessionEpoch()) return null;
+      }
+    }
+    return null;
+  });
+};
+
+export const StoreProductCard: React.FC<StoreProductCardProps> = (props) => {
+  const epoch = useSyncExternalStore(subscribeMediaSession, getMediaSessionEpoch, getMediaSessionEpoch);
+  const product = props.product;
+  const sourceIdentity = useMemo(() => JSON.stringify([
+    product.id, galleryIdentityFrom(product.thumbnail),
+    (Array.isArray(product.images) ? product.images : []).map(galleryIdentityFrom),
+    product.media?.map((item) => [item.id, item.fileUploadId, galleryIdentityFrom(item.url)]),
+  ]), [product.id, product.thumbnail, product.images, product.media]);
+  const accepted = useRef({ epoch, sourceIdentity });
+  const mediaAllowed = accepted.current.epoch === epoch || accepted.current.sourceIdentity !== sourceIdentity;
+  useLayoutEffect(() => {
+    if (mediaAllowed) accepted.current = { epoch, sourceIdentity };
+  }, [epoch, mediaAllowed, sourceIdentity]);
+  return <StoreProductCardContent key={`${sourceIdentity}:${epoch}:${mediaAllowed}`} {...props} mediaAllowed={mediaAllowed} mediaEpoch={epoch} />;
+};
+
+const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: boolean; mediaEpoch: number }> = ({
   product,
   onViewProduct,
   className = '',
@@ -179,6 +221,9 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   isOwnerView = false,
   onEdit,
   priority = false,
+  mediaAllowed,
+  mediaEpoch,
+  alignMarketCard = false,
 }) => {
   const dispatch = useDispatch<AppDispatch>();
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
@@ -187,6 +232,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   const { bagProduct, getPulseStatus, loadingByProductId } = useBagging();
 
   const [imgError, setImgError] = useState(false);
+  const [resolutionDone, setResolutionDone] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [galleryRequested, setGalleryRequested] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
@@ -331,11 +377,12 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
       return undefined;
     };
 
-    const appendSource = (source: { fileId?: string; url?: string | null }) => {
+    const appendSource = (source: { fileId?: string; url?: unknown }) => {
       const fileId = typeof source.fileId === 'string' && source.fileId.trim().length > 0
         ? source.fileId.trim()
         : undefined;
-      const normalizedUrl = normalizeGalleryUrl(source.url);
+      const rawUrl = galleryUrlFrom(source.url);
+      const normalizedUrl = normalizeGalleryUrl(rawUrl);
       const key = fileId ?? (normalizedUrl ? `url:${normalizedUrl}` : null);
       if (!key || seen.has(key)) {
         return;
@@ -345,10 +392,11 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
       sources.push({
         key,
         fileId,
-        url: source.url ?? normalizedUrl,
+        url: rawUrl ?? normalizedUrl,
       });
     };
 
+    const images = Array.isArray(product.images) ? product.images : [];
     const primaryMedia = product.media?.find((item) => item.isPrimary) ?? product.media?.[0];
     const secondaryMedia = product.media && product.media.length > 1
       ? product.media.find((item) => !item.isPrimary) ?? product.media[1]
@@ -356,12 +404,12 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
 
     appendSource({
       fileId: resolveMediaFileId(primaryMedia),
-      url: primaryMedia?.url || product.thumbnail || product.images[0] || null,
+      url: primaryMedia?.url || product.thumbnail || images[0] || null,
     });
 
     appendSource({
       fileId: resolveMediaFileId(secondaryMedia),
-      url: secondaryMedia?.url || (product.images.length > 1 ? product.images[1] : null),
+      url: secondaryMedia?.url || (images.length > 1 ? images[1] : null),
     });
 
     product.media?.forEach((item) => {
@@ -369,7 +417,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
     });
 
 
-    product.images.forEach((imageUrl) => {
+    images.forEach((imageUrl) => {
       appendSource({ url: imageUrl });
     });
 
@@ -377,22 +425,25 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   }, [product.images, product.media, product.thumbnail]);
 
   const requestedSources = useMemo(
-    () => (galleryRequested ? gallerySources : gallerySources.slice(0, 1)),
-    [galleryRequested, gallerySources],
+    () => !mediaAllowed ? [] : (galleryRequested ? gallerySources : gallerySources.slice(0, 1)),
+    [galleryRequested, gallerySources, mediaAllowed],
   );
 
   useEffect(() => {
     let alive = true;
 
     const resolveImages = async () => {
+      setResolutionDone(false);
       if (requestedSources.length === 0) {
         setResolvedGalleryImages([]);
+        setResolutionDone(mediaAllowed);
         return;
       }
 
-      const resolved = await Promise.all(requestedSources.map(resolveGallerySource));
+      const resolved = await Promise.all(requestedSources.map((source) => resolveGallerySource(source, mediaEpoch)));
 
-      if (!alive) return;
+      if (!alive || mediaEpoch !== getMediaSessionEpoch()) return;
+      setResolutionDone(true);
 
       setResolvedGalleryImages(
         resolved.reduce<ResolvedGalleryImage[]>((acc, candidate, index) => {
@@ -412,7 +463,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
     return () => {
       alive = false;
     };
-  }, [requestedSources]);
+  }, [requestedSources, mediaAllowed, mediaEpoch]);
 
   const galleryImages = useMemo(
     () => resolvedGalleryImages.filter((entry) => !failedGalleryKeys.includes(entry.key)),
@@ -429,7 +480,10 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
     : isHovered && galleryImages[1]
       ? galleryImages[1]
       : galleryImages[0] ?? null;
-  const hasDisplayImage = Boolean(activeImage?.url || desiredImage?.url);
+  const initialImage = requestedSources[0] && !failedGalleryKeys.includes(requestedSources[0].key)
+    ? immediateGallerySource(requestedSources[0]) : null;
+  const displayImage = mediaAllowed ? activeImage ?? desiredImage ?? initialImage : null;
+  const pendingImage = !mediaAllowed || (!resolutionDone && requestedSources.length > 0);
 
   useEffect(() => {
     if (!isHovered || !hoverGalleryEnabled) {
@@ -441,11 +495,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
   useEffect(() => {
     let cancelled = false;
 
-    if (!desiredImage?.url) {
-      setActiveImage(null);
-      setImgError(false);
-      return;
-    }
+    if (!desiredImage?.url) return;
 
     if (activeImage?.key === desiredImage.key && activeImage.url === desiredImage.url) {
       setImgError(false);
@@ -453,15 +503,19 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
     }
 
     setImgError(false);
+    if (!activeImage) {
+      setActiveImage(desiredImage);
+      return;
+    }
 
     const preloader = new window.Image();
     preloader.decoding = 'async';
     preloader.onload = () => {
-      if (cancelled) return;
+      if (cancelled || mediaEpoch !== getMediaSessionEpoch()) return;
       setActiveImage(desiredImage);
     };
     preloader.onerror = () => {
-      if (cancelled) return;
+      if (cancelled || mediaEpoch !== getMediaSessionEpoch()) return;
       if (galleryImages.length > 1) {
         setFailedGalleryKeys((prev) => (
           prev.includes(desiredImage.key) ? prev : [...prev, desiredImage.key]
@@ -478,16 +532,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
       preloader.onload = null;
       preloader.onerror = null;
     };
-  }, [activeImage?.key, activeImage?.url, desiredImage, galleryImages.length]);
-
-  useEffect(() => {
-    setFailedGalleryKeys([]);
-    setResolvedGalleryImages([]);
-    setPreviewIndex(0);
-    setActiveImage(null);
-    setImgError(false);
-    setGalleryRequested(false);
-  }, [product.id]);
+  }, [activeImage?.key, activeImage?.url, desiredImage, galleryImages.length, mediaEpoch]);
 
   const movePreview = useCallback((direction: -1 | 1) => {
     if (!hoverGalleryEnabled) {
@@ -521,7 +566,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
     <ProductTile.Root
       data-entity-type={product.entityType ?? 'PRODUCT'}
       data-card-branch="product"
-      className={`cursor-pointer ${className}`}
+      className={`cursor-pointer ${alignMarketCard ? 'min-w-0 flex-1' : ''} ${className}`}
       onClick={handleCardClick}
       onMouseEnter={() => {
         setIsHovered(true);
@@ -536,14 +581,14 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
           colour. Nothing is laid across it except small corner controls; all
           reading copy sits in the body below. */}
       <ProductTile.Media>
-        {hasDisplayImage && !activeImage?.url && !imgError ? (
-          <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-gray-100 via-gray-50 to-gray-100 dark:from-zinc-900/60 dark:via-zinc-800/50 dark:to-zinc-900/60" />
+        {pendingImage && !displayImage?.url && !imgError ? (
+          <div aria-hidden="true" className="absolute inset-0 bg-gray-100 dark:bg-zinc-900/60" />
         ) : null}
 
-        {!imgError && activeImage?.url ? (
+        {!imgError && displayImage?.url ? (
           <MediaRenderer
             kind="image"
-            src={activeImage.url}
+            src={displayImage.url}
             alt={product.name}
             fit="cover"
             className="absolute inset-0 block h-full w-full max-w-full"
@@ -553,8 +598,8 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
             fetchPriority={priority ? 'high' : 'low'}
             onError={() => {
               setFailedGalleryKeys((prev) => (
-                activeImage?.key && !prev.includes(activeImage.key)
-                  ? [...prev, activeImage.key]
+                displayImage?.key && !prev.includes(displayImage.key)
+                  ? [...prev, displayImage.key]
                   : prev
               ));
               setActiveImage(null);
@@ -563,7 +608,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
               }
             }}
           />
-        ) : !hasDisplayImage || imgError ? (
+        ) : !pendingImage || imgError ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="mb-1.5 text-3xl">🖼️</span>
             <span className="text-xs text-gray-400 dark:text-zinc-500">No image</span>
@@ -736,7 +781,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
 
       <ProductTile.Body>
         <div className="min-w-0">
-          <ProductTile.Title>{product.name}</ProductTile.Title>
+          <ProductTile.Title wrap={alignMarketCard}>{product.name}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
             {isOwnerView ? (
               <span className="inline-flex items-center gap-1">
@@ -744,11 +789,11 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = ({
                 {product.viewsCount} views
               </span>
             ) : (
-              <span className="truncate">{product.brand.name}</span>
+              <span className={alignMarketCard ? 'min-w-0 break-words [overflow-wrap:anywhere]' : 'truncate'}>{product.brand.name}</span>
             )}
           </ProductTile.Meta>
 
-          <div className="mt-1 flex items-center justify-between gap-1.5">
+          <div className={`mt-1 flex items-center justify-between gap-1.5 ${alignMarketCard ? 'min-w-0 flex-wrap' : ''}`}>
             <ProductTile.Price
               price={formatPrice(product.effectivePrice, product.brand.currency)}
               compareAt={

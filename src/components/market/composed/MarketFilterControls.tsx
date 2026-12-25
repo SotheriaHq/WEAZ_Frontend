@@ -17,14 +17,13 @@ const FULFILMENTS: MarketFulfilment[] = ['READY_TO_WEAR', 'MADE_TO_ORDER'];
 
 interface ChipProps {
   label: string;
-  count?: number | null;
   pressed: boolean;
   disabled?: boolean;
   disabledReason?: string;
   onToggle: () => void;
 }
 
-export function MarketFilterChip({ label, count, pressed, disabled = false, disabledReason, onToggle }: ChipProps) {
+export function MarketFilterChip({ label, pressed, disabled = false, disabledReason, onToggle }: ChipProps) {
   return (
     <button
       type="button"
@@ -37,16 +36,11 @@ export function MarketFilterChip({ label, count, pressed, disabled = false, disa
           ? 'bg-[color:var(--wiez-action-brand)] text-white font-bold'
           : disabled
             ? 'bg-black/[0.05] text-theme opacity-60 dark:bg-white/10'
-            : 'aru-secondary-control'
+            : 'bg-neutral-200 text-[color:var(--wiez-text-primary)] hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700'
       }`}
     >
       {pressed ? <span aria-hidden="true">✓</span> : null}
       <span className="break-words">{label}</span>
-      {typeof count === 'number' ? (
-        <span className="min-w-[1.5rem] text-right tabular-nums text-[11px] font-bold text-current">
-          {count.toLocaleString('en-NG')}
-        </span>
-      ) : null}
       {disabled && !pressed ? <span className="sr-only">, no items</span> : null}
     </button>
   );
@@ -81,7 +75,6 @@ export function MarketFacetChipGroup({
             <MarketFilterChip
               key={option.value}
               label={option.label}
-              count={option.count}
               pressed={pressed}
               disabled={!pressed && (option.disabled || !canAdd)}
               disabledReason={option.disabled ? 'No pieces match' : 'Up to 24 filters at once'}
@@ -152,7 +145,6 @@ export function MarketPriceGroup({
               <MarketFilterChip
                 key={`${band.min}-${band.max}`}
                 label={formatPriceRange(band.min, band.max)}
-                count={band.count}
                 pressed={pressed}
                 disabled={!pressed && band.count === 0}
                 disabledReason="No pieces match"
@@ -259,7 +251,6 @@ export function MarketFilterControls({
               <MarketFilterChip
                 key={option.value}
                 label={option.label}
-                count={facets ? option.count : null}
                 pressed={pressed}
                 disabled={!pressed && (option.disabled || (!canAdd && filters.fulfilment === null))}
                 disabledReason={option.disabled ? 'No pieces match' : 'Up to 24 filters at once'}
@@ -276,7 +267,6 @@ export function MarketFilterControls({
         <div className="flex flex-wrap gap-2">
           <MarketFilterChip
             label="On sale"
-            count={onSaleCount ?? null}
             pressed={filters.onSale}
             disabled={!filters.onSale && (!canAdd || onSaleCount === 0)}
             disabledReason={onSaleCount === 0 ? 'No pieces match' : 'Up to 24 filters at once'}
@@ -284,7 +274,6 @@ export function MarketFilterControls({
           />
           <MarketFilterChip
             label="In stock"
-            count={inStockCount ?? null}
             pressed={filters.inStockOnly}
             disabled={!filters.inStockOnly && (!canAdd || inStockCount === 0)}
             disabledReason={inStockCount === 0 ? 'No pieces match' : 'Up to 24 filters at once'}

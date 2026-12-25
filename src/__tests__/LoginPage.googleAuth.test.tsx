@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type React from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -119,6 +119,16 @@ const renderLogin = () =>
     </MemoryRouter>,
   );
 
+const expectOnlyPasswordRecoveryLink = () => {
+  const recoveryNav = within(screen.getByRole('navigation', { name: 'Account recovery' }));
+  expect(recoveryNav.getAllByRole('link')).toHaveLength(1);
+  expect(recoveryNav.getByRole('link', { name: /^forgot password\?$/i }))
+    .toHaveAttribute('href', '/forgot-password');
+  expect(screen.queryByRole('link', { name: /need help with account access/i })).not.toBeInTheDocument();
+  expect(screen.getByTestId('login-google-button')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /^sign up$/i })).toHaveAttribute('href', '/signup');
+};
+
 const enterEmailAndContinue = async (
   methods: { password: boolean; google: boolean; passwordSetupAvailable: boolean },
 ) => {
@@ -232,6 +242,8 @@ describe('LoginPage Google progressive auth', () => {
     expect(screen.getByRole('button', { name: /^continue$/i })).toBeInTheDocument();
     expect(container.querySelector('input[type="password"]')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/new password/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
+    expectOnlyPasswordRecoveryLink();
   });
 
   it('calls login-options only after Continue and renders password login for password accounts', async () => {
@@ -244,6 +256,9 @@ describe('LoginPage Google progressive auth', () => {
     expect(screen.getByText(/^password$/i)).toBeInTheDocument();
     expect(container.querySelector('input[type="password"]')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /email me a sign-in code instead/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
+    expectOnlyPasswordRecoveryLink();
   });
 
   it('offers code sign-in from the password step when the server gives its uniform answer', async () => {
@@ -263,7 +278,24 @@ describe('LoginPage Google progressive auth', () => {
     });
     expect(screen.getByPlaceholderText(/enter your code/i)).toBeInTheDocument();
     expect(screen.getByText(/if there’s an account for this email, we’ll send a sign-in code/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/email address/i)).toHaveValue('ada@example.com');
     expect(screen.getByRole('button', { name: /create a password with email code/i })).toBeInTheDocument();
+    expectOnlyPasswordRecoveryLink();
+  });
+
+  it('uses the existing email input to safely reset a bound sign-in challenge without a second email action', async () => {
+    await enterEmailAndContinue({ password: true, google: false, passwordSetupAvailable: false });
+    requestEmailLoginCode.mockResolvedValueOnce({ message: 'Sent' });
+    fireEvent.click(screen.getByRole('button', { name: /email me a sign-in code instead/i }));
+    const code = await screen.findByLabelText('Sign-in code');
+    fireEvent.change(code, {target:{value:'123456'}});
+    expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/email address/i), {target:{value:'grace@example.com'}});
+    expect(screen.queryByLabelText('Sign-in code')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name:/^continue$/i})).toBeEnabled();
+    expect(confirmEmailLoginCode).not.toHaveBeenCalled();
+    expect(requestEmailLoginCode).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the password step available when the code request fails', async () => {
@@ -314,6 +346,7 @@ describe('LoginPage Google progressive auth', () => {
 
     const verificationInput = screen.getByPlaceholderText(/verification code/i);
     expect(verificationInput).toHaveAttribute('type', 'password');
+    expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /show verification code/i }));
     expect(verificationInput).toHaveAttribute('type', 'text');
 
@@ -330,6 +363,7 @@ describe('LoginPage Google progressive auth', () => {
       });
     });
 
+    expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText(/^new password$/i), {
       target: { value: 'very-long-password-12345' },
     });
@@ -346,6 +380,8 @@ describe('LoginPage Google progressive auth', () => {
     });
 
     expect(await screen.findByText(/password created/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sign in with new password/i })).toBeInTheDocument();
     expect(persistAccessToken).not.toHaveBeenCalled();
     expect(dispatchMock).not.toHaveBeenCalled();
   });

@@ -32,9 +32,9 @@ import {
   clearStoreProgressLocally,
   markStoreOpenPending,
   readStoreProgressLocally,
-  sanitizeSingleSocialLink,
-  normalizeStoreWebsite,
-  validateStoreSocialHandle,
+  buildStoreLinkUpdates,
+  STORE_SOCIAL_INPUT_MAX_LENGTH,
+  type StoreLinkValues,
   saveStoreProgressLocally,
 } from '@/utils/storeSetup';
 import { primeStoreSetupStatusCache } from '@/hooks/useStoreSetupStatus';
@@ -121,7 +121,7 @@ type WizardSaveState = 'idle' | 'saving' | 'saved' | 'error';
 const MAX_STORE_DESCRIPTION_LEN = 500;
 const MAX_STORE_TAGLINE_LEN = 100;
 const MAX_STORE_CONTACT_EMAIL_LEN = 254;
-const MAX_STORE_SOCIAL_HANDLE_LEN = 60;
+const MAX_STORE_SOCIAL_HANDLE_LEN = STORE_SOCIAL_INPUT_MAX_LENGTH;
 const STORE_SETUP_WIZARD_VERSION = 2;
 
 const sanitizeWizardData = (data: StoreWizardData): StoreWizardData => {
@@ -180,6 +180,7 @@ const StoreCreationWizard: React.FC = () => {
   const queryClient = useQueryClient();
   const [isLoadingDraft, setIsLoadingDraft] = useState(true);
   
+  const savedSocialLinksRef = useRef<StoreLinkValues>({});
   const lastSavedPayloadRef = useRef<string>('');
   const lastSavedPolicyRef = useRef<string>('');
   const saveTimerRef = useRef<number | null>(null);
@@ -208,19 +209,17 @@ const StoreCreationWizard: React.FC = () => {
 
   const buildSavePayload = useCallback(() => {
     const resolvedTags = normalizeBrandSpecializations(wizardData.categories);
-    const website = normalizeStoreWebsite(wizardData.website);
     const payload: StoreProfileUpdateData = {
       tagline: wizardData.tagline,
       description: wizardData.description,
-      ...(validateStoreSocialHandle('instagram', wizardData.instagram) ? { socialInstagram: wizardData.instagram } : {}),
-      ...(validateStoreSocialHandle('tiktok', wizardData.tiktok) ? { socialTiktok: wizardData.tiktok } : {}),
-      ...(validateStoreSocialHandle('twitter', wizardData.twitter) ? { socialTwitter: wizardData.twitter } : {}),
-      ...(website !== null ? { socialWebsite: website } : {}),
+      // Only a completed/explicitly skipped social step can persist syntax-valid changes.
+      // Unchanged historical links are omitted; local input stays a draft until then.
+      ...(currentStep === 'social' ? {} : buildStoreLinkUpdates(wizardData, savedSocialLinksRef.current)),
       contactEmail: wizardData.contactEmail,
       tags: resolvedTags,
     };
     return payload;
-  }, [wizardData]);
+  }, [wizardData, currentStep]);
 
   const buildPolicyPayload = useCallback(() => {
     const hasSizeChart = Boolean(wizardData.sizeChartUrl || wizardData.sizeChartPresetKey);
@@ -271,6 +270,7 @@ const StoreCreationWizard: React.FC = () => {
 
   const persistProgress = useCallback(
     async (reason?: string) => {
+      if (isLoadingDraft) return;
       const payload = buildSavePayload();
       const policyPayload = buildPolicyPayload();
       const serialized = JSON.stringify(payload);
@@ -294,7 +294,7 @@ const StoreCreationWizard: React.FC = () => {
         setSaveState('error');
       }
     },
-    [buildSavePayload, buildPolicyPayload]
+    [buildSavePayload, buildPolicyPayload, isLoadingDraft]
   );
 
   useEffect(() => {
@@ -315,6 +315,7 @@ const StoreCreationWizard: React.FC = () => {
       }
 
       let serverEssentialsComplete = false;
+      let savedSocialLinks:StoreLinkValues = {};
       let nextData: StoreWizardData = localDraftForMerge
         ? { ...initialData, ...(localDraftForMerge as Partial<StoreWizardData>) }
         : initialData;
@@ -326,6 +327,7 @@ const StoreCreationWizard: React.FC = () => {
         }
 
         if (response?.profile) {
+          savedSocialLinks = {instagram:response.profile.socialInstagram??'',tiktok:response.profile.socialTiktok??'',twitter:response.profile.socialTwitter??'',website:response.profile.socialWebsite??''};
           serverEssentialsComplete = Boolean(response.profile.description && response.profile.tags?.length);
           nextData = {
             ...nextData, // Keep local draft data for policies, products, collections
@@ -450,12 +452,16 @@ const StoreCreationWizard: React.FC = () => {
         const sanitized = sanitizeWizardData({
           ...nextData,
           categories: restoredCategories,
-          ...sanitizeSingleSocialLink(nextData),
           shippingRegions: sanitizeShippingRegions(nextData.shippingRegions),
           returnWindow: sanitizeReturnWindow(nextData.returnWindow),
           responseTimeSla: sanitizeResponseTimeSla(nextData.responseTimeSla),
           customOrderLeadTime: sanitizeCustomOrderLeadTime(nextData.customOrderLeadTime),
         });
+        // A pre-existing value can be longer than current input limits; never truncate it into an accidental PATCH.
+        for (const field of ['instagram','tiktok','twitter','website'] as const) {
+          if (savedSocialLinks[field] !== undefined && nextData[field] === savedSocialLinks[field]) sanitized[field] = nextData[field];
+        }
+        savedSocialLinksRef.current = savedSocialLinks;
         setWizardData(sanitized);
         setCurrentStep(restoreWizardStep(localDraft));
         setIsLoadingDraft(false);
@@ -608,6 +614,7 @@ const StoreCreationWizard: React.FC = () => {
       {currentStep === 'social' && (
         <StoreSocialStep
           data={wizardData}
+          savedLinks={savedSocialLinksRef.current}
           onChange={handleDataChange}
           onBack={goToPrevStep}
           onSkip={goToNextStep}

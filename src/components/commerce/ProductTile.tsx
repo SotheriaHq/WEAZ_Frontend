@@ -57,11 +57,11 @@ function ProductTileBody({ className = '', children, ...rest }: DivProps) {
   );
 }
 
-function ProductTileTitle({ className = '', children, ...rest }: React.HTMLAttributes<HTMLHeadingElement>) {
+function ProductTileTitle({ className = '', children, wrap = false, ...rest }: React.HTMLAttributes<HTMLHeadingElement> & { wrap?: boolean }) {
   return (
     <h3
       {...rest}
-      className={`line-clamp-2 min-h-[2.75em] break-words text-xs font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm ${className}`}
+      className={`${wrap ? '' : 'line-clamp-2'} min-h-[2.75em] break-words text-xs font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm ${className}`}
     >
       {children}
     </h3>
