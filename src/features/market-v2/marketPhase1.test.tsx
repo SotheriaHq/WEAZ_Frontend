@@ -4,6 +4,8 @@ import type { PropsWithChildren } from 'react';
 import { queryKeys } from '@/query/queryKeys';
 import { useMarketPagedList } from './useMarketPagedList';
 import { MarketListToolbar } from '@/components/market/composed/MarketListToolbar';
+import { MarketBrandTile } from '@/components/market/MarketEntityCards';
+import type { MarketSectionItem } from '@/api/MarketApi';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,6 +16,8 @@ import { EMPTY_MARKET_FILTERS, type MarketFilters } from './marketFilterState';
 import { mergeStableMarketCategories, withStableMarketCategoryFacets } from './stabilizeMarketCategories';
 import { MarketFilterSheet } from '@/components/market/composed/MarketFilterSheet';
 import SearchField from '@/components/SearchField';
+
+vi.mock('@/components/ImageWithFallback', () => ({ default: ({ alt }: { alt: string }) => <span aria-hidden="true">{alt}</span> }));
 
 vi.mock('react-redux', () => ({
   useSelector: (select: (state: { ui: { isMobile: boolean } }) => unknown) => select({ ui: { isMobile: false } }),
@@ -200,6 +204,31 @@ describe('Market list sort transitions', () => {
     await waitFor(() => expect(result.current.sortEffective).toBe('price_asc'));
     expect(result.current.fallbackReason).toBeNull();
     queryClient.clear();
+  });
+});
+
+describe('Market shopper inventory caption privacy', () => {
+  it('keeps active-filter status and updating indication without exact aggregate counts', () => {
+    const props = {
+      filters: { ...EMPTY_MARKET_FILTERS, category: [CAT_DRESSES] }, facets: FACETS,
+      availableSorts: ['price_asc'] as const, sort: 'price_asc' as const, sortEffective: null,
+      defaultOrderLabel: 'Default order', total: 13, updating: false,
+      onFilters: vi.fn(), onSort: vi.fn(), onOpenFilters: vi.fn(),
+    };
+    const result = render(<MarketListToolbar {...props} sheetAtAllWidths />);
+    expect(screen.queryByText('13 pieces')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sort & filter 1/i })).toBeInTheDocument();
+    result.rerender(<MarketListToolbar {...props} updating sheetAtAllWidths />);
+    expect(screen.getByText('Updating…')).toBeInTheDocument();
+  });
+
+  it('keeps brand discovery navigation without showing the brand inventory count', () => {
+    const onOpen = vi.fn();
+    const item = { id: 'b', entityType: 'BRAND', title: 'Fixture brand', stats: { products: 3 } } as unknown as MarketSectionItem;
+    render(<MarketBrandTile item={item} onOpen={onOpen} />);
+    expect(screen.queryByText('3 pieces')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Fixture brand/i }));
+    expect(onOpen).toHaveBeenCalledWith(item);
   });
 });
 
