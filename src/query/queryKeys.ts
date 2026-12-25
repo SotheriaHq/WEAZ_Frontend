@@ -196,7 +196,7 @@ export const queryKeys = {
   },
   reviews: {
     brand: (brandId?: string | null) => ['reviews', 'brand', normalizeId(brandId)] as const,
-    mine: () => ['reviews', 'mine'] as const,
+    mine: (buyerId?: string | null) => ['reviews', 'mine', normalizeId(buyerId)] as const,
   },
   runway: {
     feedCategories: () =>

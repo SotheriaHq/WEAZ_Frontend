@@ -413,10 +413,10 @@ export const reviewApi = {
     }
   },
 
-  async updateReview(reviewId: string, payload: UpdateReviewPayload): Promise<ReviewDto> {
+  async updateReview(reviewId: string, payload: UpdateReviewPayload, viewerId?: string | null): Promise<ReviewDto> {
     try {
       const response = await apiClient.patch(`/reviews/${reviewId}`, payload, { headers: idempotencyHeaders() });
-      return normalizeReview(extractData(response));
+      return normalizeReview(extractData(response), viewerId);
     } catch (error) {
       throw normalizeReviewApiError(error, 'Unable to update review');
     }
