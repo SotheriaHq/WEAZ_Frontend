@@ -3,6 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
+import { classifyPayoutSyncError, payoutSyncOutcome, type PayoutSyncNotice } from '@/lib/payoutSyncNotice';
+import { getApiSecurityIdentity, getApiSessionScope } from '@/api/httpClient';
 import { PAYOUT_ACCOUNT_ANCHOR_ID } from '@/lib/payoutAccountIssue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
@@ -321,6 +323,8 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const isSuperAdmin = currentUserRole === 'SuperAdmin';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<PayoutSyncNotice | null>(null);
+  const syncInFlight = useRef(false);
   const [syncAction, setSyncAction] = useState<'primary' | 'resync' | null>(null);
   const [accountResponse, setAccountResponse] = useState<StorePaymentAccountResponse | null>(null);
   const [banks, setBanks] = useState<StorePaymentBankOption[]>([]);
@@ -340,6 +344,9 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       `${state.user.profile?.id ?? ''}:${state.user.profile?.activeBrandId ?? ''}`,
   );
 
+  const sessionKey = JSON.stringify([scopeKey,getApiSecurityIdentity(),getApiSessionScope()]);
+  const currentSession = useRef(sessionKey);
+  currentSession.current = sessionKey;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [focused, setFocused] = useState(false);
@@ -433,6 +440,9 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   }, [onStatusChange]);
 
   const loadPanel = useCallback(async (silent = false, preserveDraft = false) => {
+    const identity=getApiSecurityIdentity(), epoch=getApiSessionScope();
+    const current=()=>currentSession.current===sessionKey && identity===getApiSecurityIdentity() && epoch===getApiSessionScope();
+    if (!current()) return;
     if (!silent) {
       setLoading(true);
     }
@@ -442,6 +452,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         listStorePaymentBanks(),
       ]);
 
+      if (!current()) return;
       if (accountResult.status !== 'fulfilled') {
         throw accountResult.reason;
       }
@@ -457,18 +468,20 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         toast.error(resolveUserFacingMessage(bankLoadMessage, 'Unable to load settlement bank options right now'));
       }
     } catch (error: any) {
-      if (!preserveDraft) {
+      if (current() && !preserveDraft) {
         toast.error(resolveUserFacingMessage(error?.response?.data?.message, 'Unable to load your payout account settings'));
       }
     } finally {
-      if (!silent) {
+      if (current() && !silent) {
         setLoading(false);
       }
     }
-  }, [applyLoadedPanelData]);
+  }, [applyLoadedPanelData, sessionKey]);
 
   useEffect(() => {
     let cancelled = false;
+    const identity=getApiSecurityIdentity(), epoch=getApiSessionScope();
+    const current=()=>!cancelled && currentSession.current===sessionKey && identity===getApiSecurityIdentity() && epoch===getApiSessionScope();
 
     const run = async () => {
       setLoading(true);
@@ -477,7 +490,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           getStorePaymentAccount(),
           listStorePaymentBanks(),
         ]);
-        if (cancelled) return;
+        if (!current()) return;
 
         if (accountResult.status !== 'fulfilled') {
           throw accountResult.reason;
@@ -494,10 +507,10 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           toast.error(resolveUserFacingMessage(bankLoadMessage, 'Unable to load settlement bank options right now'));
         }
       } catch (error: any) {
-        if (cancelled) return;
+        if (!current()) return;
         toast.error(resolveUserFacingMessage(error?.response?.data?.message, 'Unable to load your payout account settings'));
       } finally {
-        if (!cancelled) {
+        if (current()) {
           setLoading(false);
         }
       }
@@ -508,18 +521,28 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       cancelled = true;
     };
     // `scopeKey` reloads the panel when the session or workspace changes.
-  }, [applyLoadedPanelData, scopeKey]);
+  }, [applyLoadedPanelData, sessionKey]);
 
-  const loadedScopeRef = useRef(scopeKey);
+  const loadedScopeRef = useRef(sessionKey);
   useEffect(() => {
-    if (loadedScopeRef.current === scopeKey) return;
-    loadedScopeRef.current = scopeKey;
+    if (loadedScopeRef.current === sessionKey) return;
+    loadedScopeRef.current = sessionKey;
+    setSyncNotice(null);
+    setAccountResponse(null);
+    setBanks([]);
+    setPrimaryContactName('');
+    setPrimaryContactEmail('');
+    setPrimaryContactPhone('');
+    syncInFlight.current=false;
+    setSaving(false);
+    setSyncAction(null);
+    setBankChangeConfirmOpen(false);
     lookupRunRef.current += 1;
     lookupAbortRef.current?.abort();
     setAccountNumber('');
     setLookupState(IDLE_LOOKUP);
     setDestinationConfirmed(false);
-  }, [scopeKey]);
+  }, [sessionKey]);
 
   const account = accountResponse?.account ?? null;
   const statusMeta = getStatusMeta(account?.status);
@@ -662,6 +685,11 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     successMessage: string;
     action?: 'primary' | 'resync';
   }) => {
+    const identity=getApiSecurityIdentity(), epoch=getApiSessionScope();
+    const current=()=>currentSession.current===sessionKey && identity===getApiSecurityIdentity() && epoch===getApiSessionScope();
+    if (!current() || syncInFlight.current) return;
+    if (!identity) { setSyncNotice({tone:'error',message:'Your sign-in could not be confirmed. Sign in again before saving.'}); return; }
+    setSyncNotice(null);
     const resolvedBankCode = bankCode || account?.bankCode || '';
     const resolvedAccountNumber = useExistingAccountNumber
       ? undefined
@@ -709,10 +737,11 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       return;
     }
 
+    syncInFlight.current=true;
     setSaving(true);
     setSyncAction(action);
     try {
-      await updateStorePaymentAccount({
+      const saved = await updateStorePaymentAccount({
         bankCode: resolvedBankCode,
         accountNumber: resolvedAccountNumber,
         primaryContactName: primaryContactName.trim() || undefined,
@@ -722,23 +751,31 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           : (normalizePhoneToE164(trimmedPhone) ?? undefined),
         ...(confirmationToken ? { confirmationToken } : {}),
       });
-      setAccountNumber('');
-      setDestinationConfirmed(false);
-      await loadPanel(true);
-      toast.success(successMessage);
+      if (!current()) return;
+      const outcome = payoutSyncOutcome(saved.account, successMessage);
+      applyLoadedPanelData(saved, banks, !outcome.synced);
+      setSyncNotice(outcome.notice);
+      if (saved.account?.bankCode===resolvedBankCode && saved.account?.maskedAccountNumber && (useExistingAccountNumber || saved.account.maskedAccountNumber.endsWith((resolvedAccountNumber ?? '').slice(-4)))) {
+        setAccountNumber('');
+        setDestinationConfirmed(false);
+      }
+      if (outcome.synced) toast.success(outcome.notice.message);
     } catch (error: any) {
+      if (!current()) return;
       if (!useExistingAccountNumber && isDestinationConfirmationRequired(error)) {
         expireLookup(`${resolvedBankCode}:${resolvedAccountNumber}`);
-        toast.error(LOOKUP_EXPIRED_MESSAGE);
+        setSyncNotice({tone:'error',message:LOOKUP_EXPIRED_MESSAGE});
       } else {
-        toast.error(resolveUserFacingMessage(error?.response?.data?.message, 'Unable to sync the payout account'));
+        setSyncNotice(classifyPayoutSyncError(error));
       }
       await loadPanel(true, true).catch(() => {});
     } finally {
-      setSaving(false);
-      setSyncAction(null);
+      if (current()) { syncInFlight.current=false; setSaving(false); setSyncAction(null); }
     }
   }, [
+    sessionKey,
+    applyLoadedPanelData,
+    banks,
     account?.bankCode,
     accountNumber,
     bankCode,
@@ -803,7 +840,8 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     const lookupKey = currentLookupKey;
     const lookupBankCode = bankCode;
     const lookupNumber = normalizedAccountNumber;
-    const isCurrent = () => lookupRunRef.current === runId && !controller.signal.aborted;
+    const identity=getApiSecurityIdentity(), epoch=getApiSessionScope();
+    const isCurrent = () => lookupRunRef.current === runId && !controller.signal.aborted && currentSession.current===sessionKey && identity===getApiSecurityIdentity() && epoch===getApiSessionScope();
 
     setLookupState({ ...IDLE_LOOKUP, status: 'looking_up', key: lookupKey });
 
@@ -880,7 +918,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
     // Only the bank + number start a lookup; everything else is read through
     // the generation guard.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLookupKey, lookupAttempt]);
+  }, [currentLookupKey, lookupAttempt, sessionKey]);
 
   useEffect(() => {
     if (lookupState.status !== 'found' || lookupState.confirmationDeadline === null) return;
@@ -1067,45 +1105,36 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
             disabled={loading || saving}
           />
         </div>
-        {hasTemporaryTestBankOption && bankCode === '001' ? (
+        {hasTemporaryTestBankOption && bankCode === '001' && !currentLookup ? (
           <div className="md:col-span-2 rounded-lg bg-[color:var(--surface-muted)] px-3 py-2 text-xs text-[color:var(--text-secondary)]">
             Test Bank (001) is a sandbox option for development verification.
           </div>
         ) : null}
 
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            {hasExistingAccount ? 'Account number (optional for resync)' : 'Account number'}
+          <label htmlFor="payout-account-number" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            Account number
           </label>
           <input
+            id="payout-account-number"
             type="text"
             value={accountNumber}
             onChange={(event) =>
               setAccountNumber(event.target.value.replace(/\D+/g, '').slice(0, 10))
             }
             inputMode="numeric"
-            placeholder={hasExistingAccount ? 'Leave blank to reuse the saved account' : '0001234567'}
+            placeholder={hasExistingAccount ? 'Leave blank to reuse saved account' : '10 digits'}
             disabled={loading || saving}
             className={inputClassName}
           />
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {bankChanged
-              ? 'Enter the 10-digit account number again when switching the settlement bank.'
-              : hasExistingAccount
-              ? `Saved account on file: ${account?.maskedAccountNumber || '—'}. Enter a new number only when you are replacing the bank account.`
-              : 'Enter a 10-digit account number and we will look up the name on the account.'}
+            {bankChanged ? 'Enter the number for the new bank.' : hasExistingAccount ? 'Leave blank to resync the saved account.' : '10-digit NUBAN'}
           </p>
           <div role="status" aria-live="polite" className="space-y-1.5">
             {lookupState.status === 'looking_up' && lookupState.key === currentLookupKey ? (
               <div className="inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
                 <InlineSpinner />
                 Looking up the account name...
-              </div>
-            ) : null}
-            {currentLookup ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-100">
-                <div className="font-semibold">{currentLookup.synthetic ? 'Test account found' : 'Account name found'}</div>
-                <div className="mt-1 break-words">{currentLookup.message}</div>
               </div>
             ) : null}
             {lookupState.status === 'expired' && lookupState.key === currentLookupKey ? (
@@ -1150,7 +1179,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           <div className="space-y-3 md:col-span-2">
             <div className={metaCardClassName}>
               <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                {currentLookup.synthetic ? 'Test account placeholder name' : 'Name on the bank account'}
+                {currentLookup.synthetic ? 'Sandbox result · ownership not verified' : 'Account name found · ownership not verified'}
               </div>
               <div className="mt-1 break-words text-sm font-semibold text-gray-900 dark:text-white">
                 {lookedUpAccountName}
@@ -1168,11 +1197,11 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
                 className="mt-0.5 h-5 w-5 shrink-0 accent-brand-primary"
               />
               <span className="break-words">
-                {currentLookup.synthetic ? 'Confirm this test payout destination' : 'This is my business payout account'}
+                {currentLookup.synthetic ? 'I confirm this test destination' : 'This is my business payout account'}
                 <span className="mt-0.5 block text-xs font-normal text-gray-600 dark:text-gray-400">
                   {currentLookup.synthetic
-                    ? 'This is a synthetic test result, not a verified bank name or ownership check.'
-                    : "Finding the name doesn't confirm who owns the account. We check ownership separately before payouts."}
+                    ? 'For testing only.'
+                    : 'Ownership is checked separately before payouts.'}
                 </span>
               </span>
             </label>
@@ -1222,6 +1251,10 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         </div>
       </div>
 
+      {syncNotice && <div role={syncNotice.tone === 'error' ? 'alert' : 'status'} className="rounded-xl px-3 py-2 text-sm break-words bg-[color:var(--surface-muted)] text-[color:var(--text-primary)]">
+        <p>{syncNotice.message}</p>
+        {syncNotice.security && <Link to="/settings?tab=account-security" className="inline-flex min-h-11 items-center font-semibold underline">Open Password &amp; security</Link>}
+      </div>}
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
