@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { StableMeasurementOptions } from './StableMeasurementOptions';
 
 const options = Array.from({ length: 15 }, (_, index) => ({ key: `K${index}`, label: index === 1 ? 'Shoulder to Floor with Heels' : `Point ${index}` }));
@@ -72,12 +72,15 @@ describe('measurement selection slots', () => {
     render(<Fixture />);
     const group = screen.getByRole('group', { name: 'Measurement points' });
     const region = within(group).getByRole('region', { name: 'Available measurement points' });
-    const measure = vi.spyOn(region, 'getBoundingClientRect').mockReturnValue({height:231.5} as DOMRect);
     const first = within(group).getByRole('button', {name:'Point 0'});
     const trigger = within(group).getByRole('button', { name: 'Show all 15 points' });
     expect(trigger).toHaveAttribute('aria-controls',region.id);
     fireEvent.click(trigger);
-    expect(region).toHaveStyle({height:'231.5px'});
+    expect(region).toHaveClass('absolute','inset-0');
+    const probe=group.querySelector('[data-measurement-sizing-probe]')!;
+    expect(probe).toHaveAttribute('aria-hidden','true');
+    expect(probe.querySelectorAll('button')).toHaveLength(0);
+    expect(probe.firstElementChild?.children).toHaveLength(12);
     expect(region).toHaveAttribute('tabindex','0');
     expect(region).toHaveClass('overflow-y-auto');
     expect(trigger).toHaveAttribute('aria-expanded','true');
@@ -93,11 +96,11 @@ describe('measurement selection slots', () => {
     expect(region.scrollTop).toBe(100);
     expect(within(region).getByRole('button',{name:'Point 14'})).toHaveAttribute('aria-pressed','true');
     fireEvent.click(trigger);
-    expect(region.style.height).toBe('');
+    expect(region).not.toHaveClass('absolute');
+    expect(group.querySelector('[data-measurement-sizing-probe]')).toBeNull();
     expect(region.scrollTop).toBe(0);
     expect(within(region).getAllByRole('button')).toHaveLength(12);
     expect(within(region).getByRole('button',{name:'Point 0'})).toBe(first);
-    measure.mockRestore();
   });
 
 });
