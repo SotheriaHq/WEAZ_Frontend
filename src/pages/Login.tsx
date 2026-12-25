@@ -1202,15 +1202,6 @@ const LoginPage = () => {
                   </button>
                 ) : null}
 
-                {loginStep !== 'email' && (
-                  <button
-                    type="button"
-                    onClick={resetProgressiveFlow}
-                    className="auth-quiet-btn text-xs font-medium"
-                  >
-                    Use a different email
-                  </button>
-                  )}
               </form>
 
               <nav aria-label="Account recovery" className="mt-4 flex flex-wrap justify-center gap-4 text-xs">
