@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ADMIN_REVIEW_ID_PARAM, safeAdminReviewId } from '@/lib/adminReviewRoutes';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import {
@@ -108,8 +110,16 @@ const AdminReviewsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<AdminReviewAnalytics | null>(null);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
-  const [detail, setDetail] = useState<AdminLifecycleReview | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const analyticsRequest = useRef(0);
+  const detailRequest = useRef(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawReviewId = searchParams.get(ADMIN_REVIEW_ID_PARAM);
+  const requestedReviewId = safeAdminReviewId(rawReviewId);
+  const [detailState, setDetailState] = useState<{ id: string; loading: boolean; data: AdminLifecycleReview | null; error: string | null } | null>(null);
+  const currentDetail = detailState?.id === requestedReviewId ? detailState : null;
+  const detail = currentDetail?.data ?? null;
+  const detailLoading = Boolean(requestedReviewId && (!currentDetail || currentDetail.loading));
+  const detailError = rawReviewId !== null && !requestedReviewId ? 'Invalid review identifier.' : currentDetail?.error ?? null;
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [reason, setReason] = useState('');
 
@@ -154,32 +164,65 @@ const AdminReviewsPage: React.FC = () => {
   }, [loadReviews]);
 
   const loadAnalytics = useCallback(async () => {
+    const request = ++analyticsRequest.current;
+    setAnalytics(null);
     setAnalyticsError(null);
     try {
       const response = await adminReviewsApi.getReviewAnalytics();
+      if (request !== analyticsRequest.current) return;
       const payload = unwrapApiResponse<AdminReviewAnalytics>(response.data as any);
       setAnalytics(payload ?? null);
     } catch (err: any) {
-      setAnalytics(null);
+      if (request !== analyticsRequest.current) return;
       setAnalyticsError(err?.response?.data?.message || 'Failed to load review analytics');
     }
   }, []);
 
   useEffect(() => {
     void loadAnalytics();
+    return () => { analyticsRequest.current++; };
   }, [loadAnalytics]);
 
-  const loadDetail = async (reviewId: string) => {
-    setDetailLoading(true);
+  const loadDetail = useCallback(async (reviewId: string) => {
+    const request = ++detailRequest.current;
+    setDetailState({ id: reviewId, loading: true, data: null, error: null });
     try {
       const response = await adminReviewsApi.getLifecycleReview(reviewId);
+      if (request !== detailRequest.current) return;
       const payload = unwrapApiResponse<AdminLifecycleReview>(response.data as any);
-      setDetail(payload ?? null);
+      if (!payload || payload.id !== reviewId) throw new Error('The requested review could not be confirmed.');
+      setDetailState({ id: reviewId, loading: false, data: payload, error: null });
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to load review detail');
-    } finally {
-      setDetailLoading(false);
+      if (request !== detailRequest.current) return;
+      setDetailState({ id: reviewId, loading: false, data: null, error: err?.response?.data?.message || err?.message || 'Failed to load review detail' });
     }
+  }, []);
+
+  useEffect(() => {
+    if (requestedReviewId) void loadDetail(requestedReviewId);
+    else setDetailState(null);
+    setPendingAction(null);
+    setReason('');
+    return () => { detailRequest.current++; };
+  }, [requestedReviewId, loadDetail]);
+
+  const openReviewDetail = (reviewId: string) => {
+    const safeId = safeAdminReviewId(reviewId);
+    if (!safeId) return;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set(ADMIN_REVIEW_ID_PARAM, safeId);
+      return next;
+    }, { replace: true });
+  };
+
+  const closeReviewDetail = () => {
+    detailRequest.current++;
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete(ADMIN_REVIEW_ID_PARAM);
+      return next;
+    }, { replace: true });
   };
 
   const runModeration = async (review: AdminLifecycleReview, action: 'APPROVE' | 'HIDE' | 'FLAG', actionReason?: string) => {
@@ -199,10 +242,11 @@ const AdminReviewsPage: React.FC = () => {
       toast.success(action === 'APPROVE' ? 'Review approved' : action === 'HIDE' ? 'Review hidden' : 'Review flagged');
       setPendingAction(null);
       setReason('');
-      await loadReviews();
-      if (detail?.id === review.id) {
-        await loadDetail(review.id);
-      }
+      await Promise.all([
+        loadReviews(),
+        loadAnalytics(),
+        ...(requestedReviewId === review.id ? [loadDetail(review.id)] : []),
+      ]);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to update review status');
     }
@@ -258,6 +302,7 @@ const AdminReviewsPage: React.FC = () => {
           </div>
         ) : !analytics ? (
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <p role="status" className="col-span-full text-sm text-gray-500">Loading review analytics…</p>
             {Array.from({ length: 5 }).map((_, index) => (
               <div key={index} className="h-20 animate-pulse rounded-lg bg-gray-100 dark:bg-white/[0.08]" />
             ))}
@@ -432,7 +477,7 @@ const AdminReviewsPage: React.FC = () => {
                       <div className="flex flex-wrap justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => void loadDetail(review.id)}
+                          onClick={() => openReviewDetail(review.id)}
                           className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/[0.08]"
                         >
                           View detail
@@ -485,7 +530,7 @@ const AdminReviewsPage: React.FC = () => {
         </div>
       )}
 
-      {(detail || detailLoading) && (
+      {rawReviewId !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="dialog" aria-label="Review detail">
           <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-950">
             <div className="flex items-start justify-between gap-4">
@@ -495,15 +540,23 @@ const AdminReviewsPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setDetail(null)}
+                onClick={closeReviewDetail}
                 className="rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-white/[0.08]"
               >
                 Close
               </button>
             </div>
 
-            {detailLoading || !detail ? (
-              <div className="mt-4 h-48 animate-pulse rounded-xl bg-gray-100 dark:bg-white/[0.08]" />
+            {detailError ? (
+              <div role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                {detailError}
+                {requestedReviewId && <button type="button" onClick={() => void loadDetail(requestedReviewId)} className="ml-3 font-semibold underline">Retry review</button>}
+              </div>
+            ) : detailLoading || !detail ? (
+              <div role="status" className="mt-4 space-y-2">
+                <p className="text-sm text-gray-500">Loading requested review…</p>
+                <div className="h-48 animate-pulse rounded-xl bg-gray-100 dark:bg-white/[0.08]" />
+              </div>
             ) : (
               <div className="mt-5 space-y-5">
                 <div className="rounded-xl border border-gray-200 p-4 dark:border-white/10">

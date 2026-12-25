@@ -4,6 +4,7 @@ import { adminAuditApi } from '@/api/AdminApi';
 import type { AdminAuditLog } from '@/types/admin';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { unwrapApiResponse } from '@/types/auth';
+import { adminReviewDetailPath } from '@/lib/adminReviewRoutes';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 
 
@@ -53,13 +54,14 @@ const actionBadgeColor = (action: string) => {
   return 'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300';
 };
 
-const targetRoute = (log: AdminAuditLog): string => {
+const targetRoute = (log: AdminAuditLog): string | null => {
   const t = (log.targetType || '').toLowerCase();
   if (t === 'user') return '/admin/users';
   if (t === 'brand') return '/admin/brands';
   if (t === 'collection') return '/admin/content?tab=designs';
   if (t === 'product') return '/admin/content?tab=products';
-  return '/admin/audit';
+  if (t === 'review' && log.action === 'ADMIN_MODERATION_ITEM_UPDATE') return adminReviewDetailPath(log.targetId);
+  return null;
 };
 
 const humanTargetType = (type: string | null): string => {
@@ -233,6 +235,7 @@ const AdminAuditPage: React.FC = () => {
         <div className="space-y-2">
           {logs.map((log) => {
             const isExpanded = expandedId === log.id;
+            const route = log.targetId ? targetRoute(log) : null;
             const actorLabel = log.actor
               ? `${log.actor.firstName} ${log.actor.lastName}`.trim()
               : log.actorUserId.slice(0, 8) + '...';
@@ -327,10 +330,10 @@ const AdminAuditPage: React.FC = () => {
                           {log.ipAddress}
                         </span>
                       )}
-                      {log.targetId && (
+                      {route && (
                         <button
                           type="button"
-                          onClick={() => navigate(targetRoute(log))}
+                          onClick={() => navigate(route)}
                           className="text-purple-600 dark:text-fuchsia-400 font-semibold hover:underline"
                         >
                           View {humanTargetType(log.targetType)}

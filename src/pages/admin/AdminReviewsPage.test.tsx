@@ -1,8 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import AdminReviewsPage from './AdminReviewsPage';
+import AdminAuditPage from './AdminAuditPage';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
-const { getLifecycleReviews, getLifecycleReview, getReviewAnalytics, approveLifecycleReview, hideLifecycleReview, flagLifecycleReview, permissionState } = vi.hoisted(() => ({
+const { getLifecycleReviews, getLifecycleReview, getReviewAnalytics, approveLifecycleReview, hideLifecycleReview, flagLifecycleReview, permissionState, auditState } = vi.hoisted(() => ({
   getLifecycleReviews: vi.fn(),
   getLifecycleReview: vi.fn(),
   getReviewAnalytics: vi.fn(),
@@ -10,9 +12,11 @@ const { getLifecycleReviews, getLifecycleReview, getReviewAnalytics, approveLife
   hideLifecycleReview: vi.fn(),
   flagLifecycleReview: vi.fn(),
   permissionState: { canModerate: true },
+  auditState: { items: [] as any[] },
 }));
 
 vi.mock('@/api/AdminApi', () => ({
+  adminAuditApi: { list: vi.fn() },
   adminReviewsApi: {
     getLifecycleReviews,
     getLifecycleReview,
@@ -23,6 +27,9 @@ vi.mock('@/api/AdminApi', () => ({
   },
 }));
 
+vi.mock('@/hooks/useInfiniteScroll', () => ({
+  useInfiniteScroll: () => ({ items: auditState.items, isLoading:false,isLoadingMore:false,hasMore:false,error:null,sentinelRef:{current:null} }),
+}));
 vi.mock('@/components/admin/AdminBreadcrumb', () => ({
   default: () => <nav aria-label="Breadcrumb">Reviews</nav>,
 }));
@@ -101,6 +108,18 @@ const lifecycleReview = {
   },
 };
 
+function LocationProbe() {
+  const location=useLocation(); const navigate=useNavigate();
+  return <><output aria-label="Current route">{location.pathname+location.search}</output><button onClick={()=>navigate(-1)}>History back</button></>;
+}
+const renderPage=(path='/admin/reviews')=>render(<MemoryRouter initialEntries={[path]}>
+  <Routes>
+    <Route path="/admin/reviews" element={<AdminReviewsPage/>}/>
+    <Route path="/admin/audit" element={<AdminAuditPage/>}/>
+  </Routes>
+  <LocationProbe/>
+</MemoryRouter>);
+
 describe('AdminReviewsPage', () => {
   afterEach(() => {
     cleanup();
@@ -152,10 +171,11 @@ describe('AdminReviewsPage', () => {
     hideLifecycleReview.mockResolvedValue({ data: { data: { ...lifecycleReview, status: 'HIDDEN' } } });
     flagLifecycleReview.mockResolvedValue({ data: { data: lifecycleReview } });
     permissionState.canModerate = true;
+    auditState.items = [];
   });
 
   it('renders lifecycle reviews with moderation actions and no hard delete action', async () => {
-    render(<AdminReviewsPage />);
+    renderPage();
 
     expect(await screen.findByText('Buyer One')).toBeTruthy();
     expect(screen.getAllByText('Reviewed Product').length).toBeGreaterThan(0);
@@ -166,7 +186,7 @@ describe('AdminReviewsPage', () => {
   });
 
   it('approves a lifecycle review through the admin moderation endpoint', async () => {
-    render(<AdminReviewsPage />);
+    renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
 
@@ -176,12 +196,62 @@ describe('AdminReviewsPage', () => {
   it('hides moderation actions for permission-limited admins', async () => {
     permissionState.canModerate = false;
 
-    render(<AdminReviewsPage />);
+    renderPage();
 
     expect((await screen.findAllByText('Buyer One')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Flag' })).toBeNull();
     expect(screen.getByRole('button', { name: 'View detail' })).toBeTruthy();
+  });
+  it('reloads authoritative analytics immediately after moderation instead of leaving flagged totals stale', async()=>{
+    renderPage();
+    const flagged=await screen.findByText('Flagged',{selector:'p',exact:true});
+    expect(within(flagged.parentElement!).getByText('1',{exact:true})).toBeVisible();
+    const prior=await getReviewAnalytics.mock.results[0].value;
+    let finish!: (value:unknown)=>void;
+    getReviewAnalytics.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    fireEvent.click(await screen.findByRole('button',{name:'Approve'}));
+    await waitFor(()=>expect(getReviewAnalytics).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Loading review analytics…')).toBeVisible();
+    expect(screen.queryByText('Flagged',{selector:'p',exact:true})).toBeNull();
+    await act(async()=>finish({data:{data:{...prior.data.data,flaggedCount:0}}}));
+    const updated=await screen.findByText('Flagged',{selector:'p',exact:true});
+    expect(within(updated.parentElement!).getByText('0',{exact:true})).toBeVisible();
+    expect(approveLifecycleReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the exact audit target even when it is absent from the current review list, and closes/back correctly',async()=>{
+    auditState.items=[{
+      id:'audit-1',action:'ADMIN_MODERATION_ITEM_UPDATE',targetType:'Review',targetId:'review-1',
+      actorUserId:'actor-1',actor:{firstName:'Synthetic',lastName:'Admin'},
+      previousState:{status:'FLAGGED'},newState:{status:'APPROVED'},createdAt:'2026-12-24T10:00:00.000Z',
+    }];
+    getLifecycleReviews.mockResolvedValue({data:{data:{items:[],nextCursor:null}}});
+    renderPage('/admin/audit');
+    fireEvent.click(screen.getByRole('button',{name:/Moderation Item Update/}));
+    fireEvent.click(screen.getByRole('button',{name:'View Review'}));
+    expect(screen.getByLabelText('Current route')).toHaveTextContent('/admin/reviews?reviewId=review-1');
+    expect(getLifecycleReview).toHaveBeenCalledWith('review-1');
+    const dialog=await screen.findByRole('dialog',{name:'Review detail'});
+    expect(await within(dialog).findByText('review-1',{exact:true})).toBeVisible();
+    expect(within(dialog).getByText('Excellent fit and delivery.')).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button',{name:'Close'}));
+    expect(screen.queryByRole('dialog',{name:'Review detail'})).toBeNull();
+    expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/admin\/reviews$/);
+    fireEvent.click(screen.getByRole('button',{name:'History back'}));
+    expect(screen.getByLabelText('Current route')).toHaveTextContent('/admin/audit');
+  });
+
+  it('fails closed for an invalid or mismatched exact review ID',async()=>{
+    const invalid=renderPage('/admin/reviews?reviewId=..%2Fother');
+    expect(screen.getByRole('dialog',{name:'Review detail'})).toHaveTextContent('Invalid review identifier.');
+    expect(getLifecycleReview).not.toHaveBeenCalled();
+    invalid.unmount();
+    getLifecycleReview.mockResolvedValue({data:{data:{...lifecycleReview,id:'other-review'}}});
+    renderPage('/admin/reviews?reviewId=review-1');
+    const dialog=await screen.findByRole('dialog',{name:'Review detail'});
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The requested review could not be confirmed.');
+    expect(within(dialog).queryByText('other-review')).toBeNull();
   });
 });
