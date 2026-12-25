@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 interface ScrollEntry {
   y: number;
@@ -49,9 +49,10 @@ export const ScrollRestoreProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-export const useScrollRestore = (key: string, containerSelector?: string) => {
+export const useScrollRestore = (key: string, containerSelector?: string, preserveInitialPosition = false) => {
   const context = React.useContext(ScrollRestoreContext);
   const containerRef = useRef<HTMLElement | null>(null);
+  const restoringInitialPosition = useRef(false);
 
   if (!context) {
     throw new Error('useScrollRestore must be used within ScrollRestoreProvider');
@@ -59,7 +60,51 @@ export const useScrollRestore = (key: string, containerSelector?: string) => {
 
   const { saveScrollPosition, getScrollPosition } = context;
 
+  // Opt-in for view changes sharing the same mounted route. Capture the
+  // destination's intended position before a layout-induced scroll event can
+  // rewrite its cache entry; later retries use that immutable target.
+  useLayoutEffect(() => {
+    if (!preserveInitialPosition) return;
+    const entry = getScrollPosition(key);
+    if (!entry) return;
+    const container = containerSelector
+      ? (document.querySelector(containerSelector) as HTMLElement | null)
+      : null;
+    const target = entry.y;
+    restoringInitialPosition.current = true;
+    const restore = () => {
+      if (!restoringInitialPosition.current) return;
+      if (container) container.scrollTop = target;
+      else window.scrollTo(0, target);
+    };
+    restore();
+    const timers = [50, 150, 350, 750].map(delay => window.setTimeout(restore, delay));
+    const finish = () => {
+      restoringInitialPosition.current = false;
+      timers.forEach(timer => window.clearTimeout(timer));
+    };
+    const end = window.setTimeout(finish, 800);
+    // A deliberate scroll/navigation interaction immediately takes priority
+    // over the short restoration retry window.
+    const keyScroll = (event: KeyboardEvent) => {
+      if (['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)) finish();
+    };
+    window.addEventListener('wheel', finish, { passive: true });
+    window.addEventListener('touchstart', finish, { passive: true });
+    window.addEventListener('pointerdown', finish, { passive: true });
+    window.addEventListener('keydown', keyScroll);
+    return () => {
+      finish();
+      window.clearTimeout(end);
+      window.removeEventListener('wheel', finish);
+      window.removeEventListener('touchstart', finish);
+      window.removeEventListener('pointerdown', finish);
+      window.removeEventListener('keydown', keyScroll);
+    };
+  }, [key, containerSelector, getScrollPosition, preserveInitialPosition]);
+
   useEffect(() => {
+    if (preserveInitialPosition) return;
     const restore = () => {
       const container = containerSelector
         ? (document.querySelector(containerSelector) as HTMLElement | null)
@@ -77,9 +122,10 @@ export const useScrollRestore = (key: string, containerSelector?: string) => {
     const timers = [0, 50, 150, 350, 750].map((delay) => window.setTimeout(restore, delay));
 
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [key, containerSelector, getScrollPosition]);
+  }, [key, containerSelector, getScrollPosition, preserveInitialPosition]);
 
   const handleScroll = useCallback(() => {
+    if (restoringInitialPosition.current) return;
     const container = containerSelector ? (document.querySelector(containerSelector) as HTMLElement) : null;
     const y = container ? container.scrollTop : window.scrollY;
     const existing = getScrollPosition(key);

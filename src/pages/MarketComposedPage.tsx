@@ -79,7 +79,7 @@ function MarketComposedHome({
   const [searchParams] = useSearchParams();
   const fullCatalog = searchParams.get('view') === 'all';
   const scrollKey = fullCatalog ? FULL_MARKET_SCROLL_KEY : SCROLL_KEY;
-  const { saveScrollPosition } = useScrollRestore(scrollKey);
+  const { saveScrollPosition } = useScrollRestore(scrollKey, undefined, true);
   const online = useIsOnline();
   const gridHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
