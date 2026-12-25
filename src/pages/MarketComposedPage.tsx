@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { AppDispatch, RootState } from '@/store';
 import type { MarketV2Section } from '@/api/MarketV2Api';
 import { fetchWishlist } from '@/features/wishlistSlice';
@@ -17,16 +17,18 @@ import { MarketPagedListSection } from '@/components/market/composed/MarketPaged
 import { marketErrorCopy } from '@/components/market/composed/marketCopy';
 import {
   hasActiveMarketFilters,
+  serializeMarketUrlState,
   type MarketAudience,
   type MarketFilters,
 } from '@/features/market-v2/marketFilterState';
 import { useMarketUrlState } from '@/features/market-v2/useMarketUrlState';
 import { useMarketHome } from '@/features/market-v2/useMarketHome';
 import { useMarketItemOpener } from '@/features/market-v2/useMarketItemOpener';
-import { useIsOnline, useStaleOnReturn } from '@/features/market-v2/useMarketFreshness';
+import { useIsOnline } from '@/features/market-v2/useMarketFreshness';
 import { marketAudienceLabel } from '@/features/market-v2/appliedFilters';
 
 const SCROLL_KEY = 'MARKET_PLACE_COMPOSED';
+const FULL_MARKET_SCROLL_KEY = 'MARKET_PLACE_COMPOSED_FULL';
 const AUDIENCES: MarketAudience[] = ['MEN', 'WOMEN', 'UNISEX'];
 
 function SectionsSkeleton() {
@@ -74,16 +76,22 @@ function MarketComposedHome({
   const { filters, sort, commit, linkCorrected, dismissLinkCorrection } = url;
   const { trackMarketSignal, flushMarketSignals } = signals;
   const { page, catalog } = home;
-  const { saveScrollPosition } = useScrollRestore(SCROLL_KEY);
+  const [searchParams] = useSearchParams();
+  const fullCatalog = searchParams.get('view') === 'all';
+  const scrollKey = fullCatalog ? FULL_MARKET_SCROLL_KEY : SCROLL_KEY;
+  const { saveScrollPosition } = useScrollRestore(scrollKey);
   const online = useIsOnline();
   const gridHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const stale = useStaleOnReturn(Math.min(home.pageUpdatedAt || Infinity, catalog.dataUpdatedAt || Infinity) || 0);
 
   useEffect(() => {
     if (isAuth) void dispatch(fetchWishlist({ page: 1, limit: 100 }));
   }, [dispatch, isAuth]);
 
-  const beforeNavigate = useCallback(() => saveScrollPosition(SCROLL_KEY, window.scrollY), [saveScrollPosition]);
+  const beforeNavigate = useCallback(() => saveScrollPosition(scrollKey, window.scrollY), [saveScrollPosition, scrollKey]);
+  const beforeOpenFullCatalog = useCallback(() => {
+    beforeNavigate();
+    saveScrollPosition(FULL_MARKET_SCROLL_KEY, 0);
+  }, [beforeNavigate, saveScrollPosition]);
   const flush = useCallback(() => void flushMarketSignals(), [flushMarketSignals]);
   const { openFor, overlay } = useMarketItemOpener({ track: trackMarketSignal, flush, beforeNavigate });
   const openSection = useCallback(
@@ -109,10 +117,8 @@ function MarketComposedHome({
   const sections = page?.sections ?? [];
   const hero = sections[0]?.template === 'CURATED_LIST' && sections[0].items.length > 0 ? sections[0] : null;
   const filtered = hasActiveMarketFilters(filters);
-  const refresh = () => {
-    home.retryPage();
-    catalog.refresh();
-  };
+  const fullQuery = serializeMarketUrlState({ filters, sort });
+  fullQuery.set('view', 'all');
   const pageCopy = marketErrorCopy(home.pageErrorKind);
   const sectionsSettled = Boolean(page) || Boolean(home.pageErrorKind) || home.pagePaused;
   const emptyMarket = !filtered && catalog.total === 0 && sections.length === 0 && !catalog.isLoading && sectionsSettled;
@@ -121,7 +127,7 @@ function MarketComposedHome({
     <div className="mx-auto w-full max-w-[1440px] px-4 pb-4 pt-2 sm:px-6 sm:pt-3 lg:px-8 lg:pb-12">
       <MarketPagedListSection
         id="market-all-pieces"
-        heading={filtered ? "Matching pieces" : "Market catalogue"}
+        heading={filtered ? "Matching pieces" : "Market Pieces"}
         headingRef={gridHeadingRef}
         list={catalog}
         filters={filters}
@@ -131,7 +137,9 @@ function MarketComposedHome({
         onOpen={openCatalogItem}
         onTrackSignal={trackMarketSignal}
         topControls
-        showCatalog={!emptyMarket && sectionsSettled}
+        showCatalog={fullCatalog || (!emptyMarket && sectionsSettled)}
+        previewLimit={fullCatalog ? undefined : 3}
+        viewAll={!fullCatalog && catalog.items.length > 0 ? <Link to={`/market?${fullQuery.toString()}`} onClick={beforeOpenFullCatalog} className="font-bold text-[color:var(--wiez-text-primary)]">View all</Link> : undefined}
         leadingControls={<div role="group" aria-label="Audience" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
             <MarketFilterChip label="All" pressed={filters.audience.length === 0} onToggle={() => setAudience(null)} />
             {AUDIENCES.map((value) => (
@@ -144,7 +152,7 @@ function MarketComposedHome({
             ))}
           </div>}
         beforeCatalog={<div className="space-y-4 sm:space-y-6">
-        <div aria-live="polite" hidden={online && !linkCorrected && !stale && !page?.partial} className="space-y-2">
+        <div aria-live="polite" hidden={online && !linkCorrected && !page?.partial} className="space-y-2">
             {!online ? (
               <MarketNotice emoji="📡" tone="warning">
                 You are offline. Showing what already loaded; new pieces appear when you reconnect.
@@ -153,11 +161,6 @@ function MarketComposedHome({
             {linkCorrected ? (
               <MarketNotice emoji="🔗" onDismiss={dismissLinkCorrection}>
                 Some filters in this link could not be used, so they were removed.
-              </MarketNotice>
-            ) : null}
-            {stale && online ? (
-              <MarketNotice emoji="🔄" actionLabel="Refresh" onAction={refresh}>
-                New pieces may be available.
               </MarketNotice>
             ) : null}
             {page?.partial ? (
@@ -183,11 +186,11 @@ function MarketComposedHome({
           </div>
         ) : null}
 
-        {hasActiveMarketFilters({ ...filters, category: [] }) ? null : (
+        {fullCatalog || hasActiveMarketFilters({ ...filters, category: [] }) ? null : (
           <SponsoredCategoryPlacement categories={filters.category} online={online} />
         )}
 
-        {!sectionsSettled ? (
+        {fullCatalog ? null : !sectionsSettled ? (
           <SectionsSkeleton />
         ) : home.pageErrorKind && !page ? (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-black/[0.04] px-4 py-3 dark:bg-white/[0.06]" role="alert">

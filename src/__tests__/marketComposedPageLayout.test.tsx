@@ -42,7 +42,7 @@ vi.mock('@/components/market/composed/MarketComposedRail', () => ({
   MarketComposedRail: ({ section }: { section: { key: string } }) => <section data-testid={`rail-${section.key}`} />,
 }));
 vi.mock('@/components/market/composed/MarketPagedListSection', () => ({
-  MarketPagedListSection: ({ beforeCatalog, showCatalog, topControls, leadingControls }: { beforeCatalog: React.ReactNode; showCatalog: boolean; topControls: boolean; leadingControls: React.ReactNode }) => <>{topControls ? <div data-testid="market-top-controls">{leadingControls}<button>Sort &amp; filter</button></div> : null}{beforeCatalog}{showCatalog ? <section data-testid="catalogue-grid" /> : null}</>,
+  MarketPagedListSection: ({ beforeCatalog, showCatalog, topControls, leadingControls, previewLimit, viewAll }: { beforeCatalog: React.ReactNode; showCatalog: boolean; topControls: boolean; leadingControls: React.ReactNode; previewLimit?: number; viewAll?: React.ReactNode }) => <>{topControls ? <div data-testid="market-top-controls">{leadingControls}<button>Sort &amp; filter</button></div> : null}{beforeCatalog}{showCatalog ? <section data-testid="catalogue-grid" data-preview-limit={previewLimit}>{viewAll}</section> : null}</>,
 }));
 vi.mock('@/features/market-v2/useMarketHome', () => ({
   useMarketHome: () => ({
@@ -53,7 +53,7 @@ vi.mock('@/features/market-v2/useMarketHome', () => ({
     pageUpdatedAt: 0,
     retryPage: vi.fn(),
     catalog: {
-      items: [],
+      items: Array.from({ length: home.catalogTotal }, (_, index) => ({ id: String(index) })),
       total: home.catalogTotal,
       isLoading: home.catalogLoading,
       facets: null,
@@ -65,8 +65,8 @@ vi.mock('@/features/market-v2/useMarketHome', () => ({
 
 const { default: MarketComposedPage } = await import('@/pages/MarketComposedPage');
 
-const view = () => (
-  <MemoryRouter initialEntries={['/market']}>
+const view = (location = '/market') => (
+  <MemoryRouter initialEntries={[location]}>
     <MarketComposedPage />
   </MemoryRouter>
 );
@@ -100,6 +100,17 @@ describe('Market home layout stability', () => {
     expect(screen.queryByText('All pieces')).not.toBeInTheDocument();
     expect(rail).toBeInTheDocument();
     expect(screen.getByTestId('catalogue-grid')).toBeInTheDocument();
+  });
+
+  it('caps the home preview and links to a full catalogue without discovery rails', () => {
+    home = { ...home, page: { sections: [{ key: 'shop-by-style', template: 'RAIL', items: [{}] }], epoch: 'e1' } };
+    const preview = render(view());
+    expect(screen.getByTestId('catalogue-grid')).toHaveAttribute('data-preview-limit', '3');
+    expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/market?view=all');
+    preview.unmount();
+    render(view('/market?view=all'));
+    expect(screen.getByTestId('catalogue-grid')).not.toHaveAttribute('data-preview-limit');
+    expect(screen.queryByTestId('rail-shop-by-style')).not.toBeInTheDocument();
   });
 
   it('shows what already loaded while offline instead of waiting on the paused sections', () => {

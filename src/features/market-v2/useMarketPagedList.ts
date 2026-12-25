@@ -84,7 +84,8 @@ export function useMarketPagedList<P>({
     enabled,
     retry: retryMarketV2Request,
     staleTime: LIST_STALE_TIME_MS,
-    refetchOnReconnect: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     placeholderData: (previous, previousQuery) => enabled && isSameMarketPlaceholderAudience(stableKey, previousQuery?.queryKey) ? previous : undefined,
   });
 

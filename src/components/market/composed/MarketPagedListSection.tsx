@@ -41,6 +41,8 @@ export interface MarketPagedListSectionProps {
   readonly hideHeading?: boolean;
   readonly showCatalog?: boolean;
   readonly beforeCatalog?: ReactNode;
+  readonly previewLimit?: number;
+  readonly viewAll?: ReactNode;
 }
 
 export function MarketPagedListSection({
@@ -62,6 +64,8 @@ export function MarketPagedListSection({
   hideHeading = false,
   showCatalog = true,
   beforeCatalog,
+  previewLimit,
+  viewAll,
 }: MarketPagedListSectionProps) {
   const ownHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const titleRef = headingRef ?? ownHeadingRef;
@@ -197,11 +201,11 @@ export function MarketPagedListSection({
             </div>
           ) : (
             <MarketCatalogGrid
-              items={list.items}
+              items={previewLimit === undefined ? list.items : list.items.slice(0, previewLimit)}
               loading={list.isLoading && !list.firstPage}
               isFetchingNextPage={list.isFetchingNextPage}
-              hasNextPage={list.hasNextPage}
-              nextPageErrorKind={list.nextPageErrorKind}
+              hasNextPage={previewLimit === undefined && list.hasNextPage}
+              nextPageErrorKind={previewLimit === undefined ? list.nextPageErrorKind : null}
               onLoadMore={list.loadMore}
               onRetry={list.retry}
               context={context}
@@ -223,6 +227,7 @@ export function MarketPagedListSection({
               exhausted={null}
             />
           )}
+          {viewAll ? <div className="mt-3 flex justify-end">{viewAll}</div> : null}
         </div>
       </div> : null}
 

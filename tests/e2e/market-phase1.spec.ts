@@ -79,10 +79,19 @@ const BASE_FACETS = {
   price: { min: 35000, max: 145000, count: 3, bands: [{ min: 30000, max: 100000, count: 2 }] },
 };
 
-async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean } = {}) {
+async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean; expandedFixture?: boolean } = {}) {
   let errorNextCatalog = Boolean(options.catalogErrorOnce);
   const catalogRequests: string[] = [];
   const facetsRequests: string[] = [];
+  const catalogItems = options.expandedFixture
+    ? [...ITEMS, ...Array.from({ length: 3 }, (_, index) => ({
+        ...ITEMS[0], id: `fixture-extra-${index}`, sourceId: `fixture-extra-${index}`, title: `Fixture extra piece ${index + 1}`,
+      }))]
+    : ITEMS;
+  const styles = Array.from({ length: 5 }, (_, index) => ({
+    ...ITEMS[index % ITEMS.length], id: `fixture-style-${index}`, sourceId: `fixture-style-${index}`,
+    entityType: 'CATEGORY', sourceType: 'MIXED', title: `Fixture style ${index + 1}`,
+  }));
 
   await page.addInitScript(() => {
     window.localStorage.setItem(
@@ -126,6 +135,14 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
                 items: ITEMS.slice(0, 2),
                 viewAll: { enabled: true, label: 'View all', availableSorts: ['newest', 'price_asc', 'price_desc'] },
               },
+              ...(options.expandedFixture ? [{
+                key: 'shop-by-style',
+                title: 'Shop by Style',
+                template: 'RAIL',
+                layout: 'CATEGORY_GRID',
+                items: styles,
+                viewAll: { enabled: false, label: 'View all', availableSorts: [] },
+              }] : []),
             ],
           },
         }),
@@ -148,7 +165,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
       const priceMax = Number(searchParams.get('price.max'));
       const sort = searchParams.get('sort');
 
-      let nonCategoryFiltered = [...ITEMS];
+      let nonCategoryFiltered = [...catalogItems];
       if (colorFilter) {
         nonCategoryFiltered = colorFilter === 'indigo'
           ? nonCategoryFiltered.filter((item) => item.tags.includes('indigo') || item.tags.includes('adire'))
@@ -189,8 +206,11 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
           statusCode: 200,
           message: 'OK',
           data: {
-            items: filtered,
-            pagination: { hasNextPage: false, nextCursor: null },
+            items: options.expandedFixture ? (searchParams.get('cursor') ? filtered.slice(4) : filtered.slice(0, 4)) : filtered,
+            pagination: {
+              hasNextPage: Boolean(options.expandedFixture && !searchParams.get('cursor') && filtered.length > 4),
+              nextCursor: options.expandedFixture && !searchParams.get('cursor') && filtered.length > 4 ? 'fixture-next' : null,
+            },
             availableSorts: ['popular', 'newest', 'price_asc', 'price_desc'],
             sort: { requested: sort, effective: sort ?? 'popular' },
             meta: { fallbackReason: null, notice: null },
@@ -317,6 +337,52 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       await expect(page.getByRole('dialog')).toBeVisible();
     });
   }
+
+  test('compact Market top controls: actual preview, style rail and full route at 390px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { catalogRequests } = await installMarketMocks(page, { localOnly: true, expandedFixture: true });
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await dismissCookieBanner(page);
+    const styleRail = page.getByRole('list', { name: 'Shop by Style' });
+    const catalog = page.locator('#market-all-pieces');
+    const cards = catalog.locator('[data-market-cell]');
+    await expect(styleRail.locator('[data-market-cell]')).toHaveCount(5);
+    await expect(cards).toHaveCount(3);
+    expect(await styleRail.evaluate((el) => ({
+      overflow: el.scrollWidth > el.clientWidth,
+      singleRow: getComputedStyle(el).flexWrap === 'nowrap',
+    }))).toEqual({ overflow: true, singleRow: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const layoutBefore = await page.getByRole('heading', { name: 'Fresh Drops' }).boundingBox();
+    const filter = page.getByRole('button', { name: /Sort & filter/i });
+    await filter.click();
+    const dialog = page.getByRole('dialog', { name: 'Sort & filter' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close filters' }).click();
+    await expect(dialog).toHaveCount(0);
+    const layoutAfter = await page.getByRole('heading', { name: 'Fresh Drops' }).boundingBox();
+    expect(Math.abs(layoutBefore!.y - layoutAfter!.y)).toBeLessThanOrEqual(2);
+    await captureEvidence(page, 'market-preview-390.png');
+    const viewAll = catalog.getByRole('link', { name: 'View all', exact: true });
+    await viewAll.scrollIntoViewIfNeeded();
+    const homeScroll = await page.evaluate(() => window.scrollY);
+    expect(homeScroll).toBeGreaterThan(100);
+    await viewAll.click();
+    await expect(page).toHaveURL(/view=all/);
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThanOrEqual(2);
+    await expect(page.getByRole('list', { name: 'Shop by Style' })).toHaveCount(0);
+    await expect.poll(async () => [4, 6].includes(await cards.count())).toBeTruthy();
+    await captureEvidence(page, 'market-full-catalog-390.png');
+    const loadMore = catalog.getByRole('button', { name: 'Load more pieces' });
+    if (await loadMore.isVisible().catch(() => false)) await loadMore.click();
+    await expect(cards).toHaveCount(6);
+    expect(catalogRequests.some((query) => new URLSearchParams(query).has('cursor'))).toBeTruthy();
+    await page.goBack();
+    await expect(page).not.toHaveURL(/view=all/);
+    await expect(cards).toHaveCount(3);
+    await expect.poll(async()=>Math.abs(await page.evaluate(()=>window.scrollY)-homeScroll)).toBeLessThanOrEqual(5);
+  });
 
   test('Desktop: removes inline search & redundant category bar, routes to /search?type=product, keeps icon clear of placeholder, and preserves stable categories on empty results', async ({
     page,

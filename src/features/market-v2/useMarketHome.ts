@@ -62,6 +62,8 @@ export function useMarketHome({
     enabled,
     retry: retryMarketV2Request,
     staleTime: PAGE_STALE_TIME_MS,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     placeholderData: (previous, previousQuery) => ready && isSameMarketPlaceholderAudience(pageKey, previousQuery?.queryKey) ? previous : undefined,
   });
 
