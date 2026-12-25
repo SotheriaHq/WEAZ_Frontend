@@ -26,7 +26,7 @@ async function ready(){
  return input;
 }
 describe('payout account save feedback',()=>{
- beforeEach(()=>{vi.resetAllMocks();fixture.get.mockResolvedValue(pending);fixture.banks.mockResolvedValue([bank]);fixture.verify.mockResolvedValue({bankCode:'001',bankName:'Test Bank',accountName:'Fixture Name',maskedAccountNumber:'******7890',confirmationToken:'fixture-confirmation',resolution:{status:'SYNTHETIC'}});});
+ beforeEach(()=>{vi.resetAllMocks();Object.defineProperty(window,'matchMedia',{configurable:true,writable:true,value:(query:string)=>({matches:false,media:query,addEventListener:()=>{},removeEventListener:()=>{}})});fixture.get.mockResolvedValue(pending);fixture.banks.mockResolvedValue([bank]);fixture.verify.mockResolvedValue({bankCode:'001',bankName:'Test Bank',accountName:'Fixture Name',maskedAccountNumber:'******7890',confirmationToken:'fixture-confirmation',resolution:{status:'SYNTHETIC'}});});
  it('shows persistent genuine MFA failure, preserves confirmation and opens security settings',async()=>{
    fixture.save.mockRejectedValue(new SecurityVerificationError('Open Password & security to set up verification, then retry this action.'));
    const input=await ready();

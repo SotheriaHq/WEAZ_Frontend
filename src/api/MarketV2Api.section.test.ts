@@ -5,7 +5,7 @@ const get = vi.fn();
 vi.mock('./httpClient', () => ({ apiClient: { get: (...args: unknown[]) => get(...args) } }));
 
 import { EMPTY_MARKET_FILTERS } from '@/features/market-v2/marketFilterState';
-import { marketV2Api, parseMarketSectionResponse } from './MarketV2Api';
+import { marketV2Api, marketV2ErrorKind, retryMarketV2Request, MARKET_READ_TIMEOUT_MS, parseMarketSectionResponse } from './MarketV2Api';
 
 const notFound = () =>
   new AxiosError('Not Found', 'ERR_BAD_REQUEST', undefined, undefined, {
@@ -35,5 +35,32 @@ describe('See All for a list the server no longer composes', () => {
 
   it('treats a section without sorts and meta as moved', () => {
     expect(parseMarketSectionResponse({ section: { key: 'old', title: 'Old', items: [] } })).toEqual({ kind: 'moved' });
+  });
+});
+
+
+describe('Market public reads and transport recovery', () => {
+  beforeEach(() => { get.mockReset(); });
+  it('distinguishes an expired timeout from a failed connection and never automatically retries a timeout or cancellation', () => {
+    const timeout = new AxiosError('timeout', 'ECONNABORTED');
+    const network = new AxiosError('network failed', 'ERR_NETWORK');
+    expect(marketV2ErrorKind(timeout)).toBe('timeout');
+    expect(marketV2ErrorKind(network)).toBe('network');
+    expect(retryMarketV2Request(0, timeout)).toBe(false);
+    expect(retryMarketV2Request(0, new AxiosError('cancelled','ERR_CANCELED'))).toBe(false);
+    expect(retryMarketV2Request(0, network)).toBe(true);
+    expect(retryMarketV2Request(1, network)).toBe(false);
+  });
+  it('bounds exact catalog GET separately, preserving filter, facet and abort semantics', async () => {
+    get.mockRejectedValue(new AxiosError('timeout','ETIMEDOUT'));
+    const signal = new AbortController().signal;
+    await expect(marketV2Api.getCatalog({filters:{...EMPTY_MARKET_FILTERS,inStockOnly:true},includeFacets:true}, {signal})).rejects.toBeInstanceOf(AxiosError);
+    const [path, config] = get.mock.calls[0];
+    expect(path).toBe('/market/catalog');
+    expect(config.timeout).toBe(MARKET_READ_TIMEOUT_MS);
+    expect(config.signal).toBe(signal);
+    expect(config.params.get('limit')).toBe('24');
+    expect(config.params.get('includeFacets')).toBe('1');
+    expect(config.params.get('inStockOnly')).toBe('1');
   });
 });

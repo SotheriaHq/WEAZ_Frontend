@@ -23,9 +23,15 @@ export function marketErrorCopy(kind: MarketV2ErrorKind | null): ErrorCopy {
   switch (kind) {
     case 'network':
       return {
-        title: 'You seem to be offline',
-        body: 'Check your connection, then try again.',
-        nextPage: 'More pieces could not load. Check your connection and try again.',
+        title: 'Market could not connect',
+        body: 'We could not reach these pieces. Try again in a moment.',
+        nextPage: 'More pieces could not load. Please try again.',
+      };
+    case 'timeout':
+      return {
+        title: 'Market is taking longer than expected',
+        body: 'These pieces did not load in time. Try again in a moment.',
+        nextPage: 'More pieces took too long to load. Please try again.',
       };
     case 'rate-limited':
       return {
