@@ -209,7 +209,12 @@ for(const width of [320,360,390,430,1440]){
     expect(await list.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
     await settleDocumentScroll(page);expect(Math.abs(await page.evaluate(()=>window.scrollY)-before)).toBeLessThanOrEqual(2);
     await guide.getByRole('searchbox').fill('crotch');
-    await expect(guide.getByRole('img',{name:/front view.*side measurement instructions/})).toBeVisible();
+    // Search matches labels and summaries (e.g. Thigh and Inseam), so explicitly select the intended side-only measurement.
+    const crotch=list.getByRole('option',{name:/Total Crotch \/ Rise/i});
+    await expect(crotch).toBeVisible();
+    await crotch.click();
+    await expect(crotch).toHaveAttribute('aria-selected','true');
+    await expect(guide.getByRole('img',{name:/Total Crotch.*front view.*side measurement instructions/})).toBeVisible();
     await expect(guide.getByText(/Measured from the side/)).toBeVisible();
     await expect(guide.getByRole('button',{name:'Side',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
