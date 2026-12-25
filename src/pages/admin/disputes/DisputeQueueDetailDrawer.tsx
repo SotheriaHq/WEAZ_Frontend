@@ -36,7 +36,15 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   const actorId = useSelector((state: RootState) => state.user.profile?.id);
   const canRefund = isAdmin && permissions.includes(ADMIN_PERMISSION_CODE_BY_KEY.DISPUTES_REFUND);
   const refundPermissionMessage = 'Refund outcomes require the dispute refund permission. Reassign this case to an authorized refund admin, or request a handover if you cannot reassign it.';
-  const [detail, setDetail] = useState<DisputeQueueDetail | null>(null);
+  const canRead=Boolean(actorId)&&hasPermission('DISPUTES_READ');
+  const canReadColleagues=canRead&&hasPermission('USERS_READ')&&(hasPermission('DISPUTES_HANDOVER_REQUEST')||hasPermission('DISPUTES_HANDOVER_APPROVE'));
+  const scope=canRead&&actorId&&disputeId?JSON.stringify([actorId,disputeId]):null;
+  const scopeRef=useRef(scope);scopeRef.current=scope;
+  const readSequence=useRef(0);
+  const [loadedDetail,setDetail]=useState<{scope:string;record:DisputeQueueDetail}|null>(null);
+  const detail=scope&&loadedDetail?.scope===scope&&loadedDetail.record.id===disputeId?loadedDetail.record:null;
+  const mountedRef=useRef(true);
+  useEffect(()=>{mountedRef.current=true;return()=>{mountedRef.current=false;readSequence.current+=1;};},[]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const pendingAction = useRef(false);
@@ -52,7 +60,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   const [admins, setAdmins] = useState<AdminUser[]>([]);
 
   useEffect(() => {
-    if (!disputeId) return;
+    if (!scope||!canReadColleagues){setAdmins([]);return;}
     let cancelled = false;
     void (async () => {
       try {
@@ -61,7 +69,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
           response.data as never,
         );
         const items = Array.isArray(data) ? data : (data.items ?? []);
-        if (!cancelled) {
+        if (!cancelled&&scopeRef.current===scope) {
           setAdmins(
             items.filter((user) =>
               String(user.role ?? '').toLowerCase().includes('admin'),
@@ -76,7 +84,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
     return () => {
       cancelled = true;
     };
-  }, [disputeId]);
+  }, [scope,canReadColleagues]);
 
   const adminOptions = useMemo(
     () =>
@@ -93,23 +101,29 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
   );
 
   const load = useCallback(async () => {
-    if (!disputeId) return;
-    setLoading(true);
+    if (!scope||!disputeId)return;
+    const read=++readSequence.current;
+    const current=()=>mountedRef.current&&scopeRef.current===scope&&readSequence.current===read;
+    setLoading(true);setDetail(null);
     setError(null);
     try {
-      setDetail(await customOrdersAdminApi.getQueuedDispute(disputeId));
+      const result=await customOrdersAdminApi.getQueuedDispute(disputeId);
+      if(!current())return;
+      if(!result||result.id!==disputeId)throw Error('Unconfirmed dispute');
+      setDetail({scope,record:result});
       setOutcomeNeedsCheck(false);
     } catch (loadError: any) {
+      if(!current())return;
       setError(
         loadError?.response?.data?.message || 'This dispute could not be loaded.',
       );
     } finally {
-      setLoading(false);
+      if(current())setLoading(false);
     }
-  }, [disputeId]);
+  }, [disputeId,scope]);
 
   useEffect(() => {
-    if (!disputeId) {
+    if (!scope) {
       setDetail(null);
       setResolution('');
       setNote('');
@@ -118,16 +132,18 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
       return;
     }
     void load();
-  }, [disputeId, load]);
+  }, [scope, load]);
 
   const run = async (action: () => Promise<DisputeQueueDetail>, appliesOutcome = false) => {
-    if (pendingAction.current) return;
+    if (pendingAction.current||!scope||!mountedRef.current||scopeRef.current!==scope||detail?.id!==disputeId) return;
     pendingAction.current = true;
     setBusy(true);
     setError(null);
     try {
       const updated = await action();
-      setDetail(updated);
+      if(!mountedRef.current||scopeRef.current!==scope)return;
+      if(!updated||updated.id!==disputeId)throw Error('Unconfirmed dispute update');
+      setDetail({scope,record:updated});
       if (appliesOutcome) {
         setResolution('');
         setNote('');
@@ -150,7 +166,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
     }
   };
 
-  if (!disputeId) return null;
+  if (!scope || !disputeId) return null;
 
   const selectedOption = detail?.resolutionOptions.find(
     (option) => option.resolution === resolution,
@@ -204,7 +220,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
         ) : null}
 
         {loading || !detail ? (
-          <p className="mt-6 text-sm text-gray-500">Loading...</p>
+          error?<button type="button" className="mt-6 font-semibold text-primary" onClick={()=>void load()}>Retry exact dispute</button>:<p className="mt-6 text-sm text-gray-500">Loading...</p>
         ) : (
           <div className="mt-6 space-y-6">
             <section className="grid grid-cols-2 gap-3 text-sm">
@@ -600,3 +616,4 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
 };
 
 export default DisputeQueueDetailDrawer;
+
