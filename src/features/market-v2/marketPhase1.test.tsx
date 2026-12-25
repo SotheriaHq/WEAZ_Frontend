@@ -15,6 +15,7 @@ import type { MarketFacets, MarketV2ListPage } from '@/api/MarketV2Api';
 import { EMPTY_MARKET_FILTERS, type MarketFilters } from './marketFilterState';
 import { mergeStableMarketCategories, withStableMarketCategoryFacets } from './stabilizeMarketCategories';
 import { MarketFilterSheet } from '@/components/market/composed/MarketFilterSheet';
+import { MarketFilterChip } from '@/components/market/composed/MarketFilterControls';
 import SearchField from '@/components/SearchField';
 
 vi.mock('@/components/ImageWithFallback', () => ({ default: ({ alt }: { alt: string }) => <span aria-hidden="true">{alt}</span> }));
@@ -67,6 +68,30 @@ describe('mergeStableMarketCategories', () => {
   });
 });
 
+describe('Market chip state presentation', () => {
+  it('keeps enabled inactive chips neutral and selected chips accented, with inactive and disabled controls distinct', () => {
+    const toggle = vi.fn();
+    const { rerender } = render(<MarketFilterChip label="Outerwear" pressed={false} onToggle={toggle} />);
+    const chip = screen.getByRole('button', { name: 'Outerwear' });
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+    expect(chip).toHaveClass('bg-neutral-200', 'dark:bg-neutral-800');
+    expect(chip).not.toHaveClass('aru-secondary-control');
+    expect(chip).toBeEnabled();
+    fireEvent.click(chip);
+    expect(toggle).toHaveBeenCalledOnce();
+    rerender(<MarketFilterChip label="Outerwear" pressed onToggle={toggle} />);
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(chip).toHaveTextContent('✓');
+    expect(chip).toHaveClass('bg-[color:var(--wiez-action-brand)]');
+    expect(chip).not.toHaveClass('bg-neutral-200');
+    rerender(<MarketFilterChip label="Outerwear" pressed={false} disabled onToggle={toggle} />);
+    expect(chip).toBeDisabled();
+    expect(chip).not.toHaveClass('bg-neutral-200');
+    fireEvent.click(chip);
+    expect(toggle).toHaveBeenCalledOnce();
+  });
+});
+
 describe('MarketFilterSheet draft isolation and Clear all', () => {
   it('clears only draft filters and sort on Clear all without calling onApply until Show results', () => {
     const appliedFilters: MarketFilters = {
@@ -100,6 +125,9 @@ describe('MarketFilterSheet draft isolation and Clear all', () => {
     );
 
     expect(screen.getByText('Sort by')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Menswear' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dresses' })).toBeInTheDocument();
+    expect(screen.queryByText(/^12$/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Price: low to high/i })).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));

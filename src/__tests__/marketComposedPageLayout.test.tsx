@@ -42,7 +42,7 @@ vi.mock('@/components/market/composed/MarketComposedRail', () => ({
   MarketComposedRail: ({ section }: { section: { key: string } }) => <section data-testid={`rail-${section.key}`} />,
 }));
 vi.mock('@/components/market/composed/MarketPagedListSection', () => ({
-  MarketPagedListSection: ({ beforeCatalog, showCatalog, topControls, leadingControls, previewLimit, viewAll }: { beforeCatalog: React.ReactNode; showCatalog: boolean; topControls: boolean; leadingControls: React.ReactNode; previewLimit?: number; viewAll?: React.ReactNode }) => <>{topControls ? <div data-testid="market-top-controls">{leadingControls}<button>Sort &amp; filter</button></div> : null}{beforeCatalog}{showCatalog ? <section data-testid="catalogue-grid" data-preview-limit={previewLimit}>{viewAll}</section> : null}</>,
+  MarketPagedListSection: ({ beforeCatalog, showCatalog, topControls, leadingControls, previewLimit, viewAll, backHref }: { beforeCatalog: React.ReactNode; showCatalog: boolean; topControls: boolean; leadingControls: React.ReactNode; previewLimit?: number; viewAll?: React.ReactNode; backHref?: string }) => <>{topControls ? <div data-testid="market-top-controls" data-back-href={backHref}>{leadingControls}<button>Sort &amp; filter</button></div> : null}{beforeCatalog}{showCatalog ? <section data-testid="catalogue-grid" data-preview-limit={previewLimit}>{viewAll}</section> : null}</>,
 }));
 vi.mock('@/features/market-v2/useMarketHome', () => ({
   useMarketHome: () => ({
@@ -111,6 +111,7 @@ describe('Market home layout stability', () => {
     render(view('/market?view=all'));
     expect(screen.getByTestId('catalogue-grid')).not.toHaveAttribute('data-preview-limit');
     expect(screen.queryByTestId('rail-shop-by-style')).not.toBeInTheDocument();
+    expect(screen.getByTestId('market-top-controls')).toHaveAttribute('data-back-href', '/market');
   });
 
   it('shows what already loaded while offline instead of waiting on the paused sections', () => {

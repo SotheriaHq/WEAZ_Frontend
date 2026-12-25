@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject, type ReactNod
 import type { MarketSignalEvent } from '@/api/MarketApi';
 import type { MarketFacets } from '@/api/MarketV2Api';
 import Button from '@/components/ui/Button';
+import { Link } from 'react-router-dom';
 import { MarketCatalogGrid } from './MarketCatalogGrid';
 import { MarketListToolbar } from './MarketListToolbar';
 import { MarketFilterControls } from './MarketFilterControls';
@@ -43,6 +44,7 @@ export interface MarketPagedListSectionProps {
   readonly beforeCatalog?: ReactNode;
   readonly previewLimit?: number;
   readonly viewAll?: ReactNode;
+  readonly backHref?: string;
 }
 
 export function MarketPagedListSection({
@@ -66,6 +68,7 @@ export function MarketPagedListSection({
   beforeCatalog,
   previewLimit,
   viewAll,
+  backHref,
 }: MarketPagedListSectionProps) {
   const ownHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const titleRef = headingRef ?? ownHeadingRef;
@@ -116,6 +119,12 @@ export function MarketPagedListSection({
 
   return (
     <section id={topControls ? undefined : id} aria-labelledby={headingId} className={`${topControls ? "space-y-4" : "space-y-5"} scroll-mt-24`}>
+      {topControls && backHref ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <Link to={backHref} aria-label="Back to Market" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl font-bold text-[color:var(--wiez-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"><span aria-hidden="true">←</span></Link>
+          <h2 id={headingId} ref={titleRef} tabIndex={-1} className="min-w-0 break-words text-xl font-extrabold leading-tight tracking-tight text-[color:var(--wiez-text-primary)] outline-none [overflow-wrap:anywhere] sm:text-2xl">{heading}</h2>
+        </div>
+      ) : null}
       {!topControls ? (
       <h2
         id={headingId}
@@ -165,7 +174,7 @@ export function MarketPagedListSection({
       </div>
 
       {beforeCatalog}
-      {topControls ? <h2 id={headingId} ref={titleRef} tabIndex={-1} className="sr-only">{heading}</h2> : null}
+      {topControls && !backHref ? <h2 id={headingId} ref={titleRef} tabIndex={-1} className="sr-only">{heading}</h2> : null}
       {showCatalog ? <div id={topControls ? id : undefined} className="flex gap-8 scroll-mt-24">
         {!topControls ? <aside aria-label="Filters" className="hidden w-64 shrink-0 md:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain pb-6 pr-1">
