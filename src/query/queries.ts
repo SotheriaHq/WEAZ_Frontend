@@ -131,6 +131,11 @@ export function useBrandProfileQuery(brandId?: string | null, options?: EnabledO
     },
     enabled: isEnabled(brandId, options?.enabled ?? true),
     retry: 1,
+    staleTime: 30_000,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+    initialData: () => brandApi.getCachedBrandProfile?.(brandId)?.data ?? undefined,
+    initialDataUpdatedAt: () => brandApi.getCachedBrandProfile?.(brandId)?.updatedAt,
   });
 }
 

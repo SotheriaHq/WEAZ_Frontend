@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ImageWithFallback from './ImageWithFallback';
+import { clearCachedMediaUrls } from '@/utils/mediaUrlCache';
 
 const brandApiMock = vi.hoisted(() => ({
   getSignedMediaSourceUrl: vi.fn(),
@@ -17,8 +18,8 @@ vi.mock('@/api/BrandApi', () => ({
 }));
 
 vi.mock('./media/MediaRenderer', () => ({
-  default: ({ src, alt }: { src: string; alt: string }) => (
-    <div data-testid="rendered-media" data-src={src} aria-label={alt} />
+  default: ({ src, alt, onLoad, onError }: { src: string; alt: string; onLoad?: () => void; onError?: () => void }) => (
+    <div data-testid="rendered-media" data-src={src} aria-label={alt} onClick={onLoad} onDoubleClick={onError} />
   ),
 }));
 
@@ -29,6 +30,7 @@ vi.mock('./DefaultAvatar', () => ({
 describe('ImageWithFallback', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearCachedMediaUrls();
     brandApiMock.getSignedMediaSourceUrl.mockResolvedValue(null);
     sessionStorage.clear();
   });
@@ -40,6 +42,22 @@ describe('ImageWithFallback', () => {
     brandApiMock.getSignedFileUrl.mockReturnValue(new Promise(() => {}));
     mounted.rerender(<ImageWithFallback fileId="second-brand-avatar" alt="Brand B" keepPreviousOnReload />);
     expect(screen.queryAllByTestId('rendered-media').some(node => node.getAttribute('data-src') === first)).toBe(false);
+  });
+
+  it('uses an immediate initials fallback until paint and retains only the exact decoded identity in-session', () => {
+    const src = 'https://cdn.example.com/fixture-avatar.jpg';
+    const mount = render(<ImageWithFallback src={src} alt="Synthetic brand" keepPreviousOnReload waitForDecode fallbackWhileLoading />);
+    expect(screen.getByTestId('fallback-avatar')).toHaveTextContent('Synthetic brand');
+    fireEvent.click(screen.getByTestId('rendered-media'));
+    expect(screen.queryByTestId('fallback-avatar')).not.toBeInTheDocument();
+    mount.unmount();
+    const warm = render(<ImageWithFallback src={src} alt="Synthetic brand" keepPreviousOnReload waitForDecode fallbackWhileLoading />);
+    expect(screen.queryByTestId('fallback-avatar')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('rendered-media').some(node => node.getAttribute('data-src') === src)).toBe(true);
+    act(() => clearCachedMediaUrls());
+    // Do not paint the old account URL from local component state at the epoch transition.
+    expect(screen.getByTestId('fallback-avatar')).toHaveTextContent('Synthetic brand');
+    warm.unmount();
   });
 
   it('does not render a raw private S3 URL when a durable file id can resolve it', async () => {

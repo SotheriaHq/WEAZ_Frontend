@@ -65,6 +65,8 @@ const AvatarCard: React.FC<AvatarCardProps> = ({
           fallbackName={fallbackInitials ?? name ?? undefined}
           maxHeightClassName="max-h-full"
           keepPreviousOnReload
+          waitForDecode
+          fallbackWhileLoading
         />
       ) : (
         <DefaultAvatar name={fallbackInitials ?? name ?? alt ?? 'User'} className="w-full h-full" />
