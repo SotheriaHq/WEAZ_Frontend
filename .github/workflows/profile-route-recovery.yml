@@ -1,0 +1,31 @@
+name: Profile route recovery
+on:
+  pull_request:
+    paths:
+      - 'src/utils/staleBundle.ts'
+      - 'src/main.tsx'
+      - 'src/components/RootErrorBoundary.tsx'
+      - 'src/components/RouteRecoveryScreen.tsx'
+      - 'src/pages/ErrorPage.tsx'
+      - 'src/components/modals/GlobalModalRouter.tsx'
+      - 'src/__tests__/staleBundle.test.ts'
+      - 'src/__tests__/RootErrorBoundary.test.tsx'
+      - 'src/__tests__/ErrorPageRecovery.test.tsx'
+      - 'src/components/profile/EditProfileModal.test.tsx'
+      - '.github/workflows/profile-route-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  profile-route-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Mounted stale chunk and post-recovery profile setup
+        run: npx vitest run src/__tests__/staleBundle.test.ts src/__tests__/RootErrorBoundary.test.tsx src/__tests__/ErrorPageRecovery.test.tsx src/__tests__/appRouterStartup.test.tsx src/components/profile/EditProfileModal.test.tsx

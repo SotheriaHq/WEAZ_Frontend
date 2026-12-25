@@ -14,35 +14,16 @@ import { QueryProvider } from './query/QueryProvider';
 import RootErrorBoundary, { removeBootSplash } from './components/RootErrorBoundary';
 import { initClientDiagnostics } from './utils/clientDiagnostics';
 import { initBuildVersionGuard } from './utils/buildVersionGuard';
-import { STALE_BUNDLE_SESSION_KEYS, installChunkFailureRecovery } from './utils/staleBundle';
+import { STALE_BUNDLE_SESSION_KEYS, installChunkFailureRecovery, requestStaleChunkReload } from './utils/staleBundle';
 import { initSentry } from './observability/sentry';
 import { initConsentEffects } from './privacy/thirdPartyLoaders';
 
 initSentry();
 initConsentEffects();
 
-const STALE_CHUNK_RELOAD_KEY = 'vite:preloadError:reloadedAt';
-
 initClientDiagnostics();
 initBuildVersionGuard();
-
-const reloadForStaleChunks = (): boolean => {
-  const last = Number(sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY) || 0);
-  if (Date.now() - last <= 10_000) {
-    return false;
-  }
-  sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, String(Date.now()));
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.set('_r', String(Date.now()));
-    window.location.replace(url.toString());
-  } catch {
-    window.location.reload();
-  }
-  return true;
-};
-
-installChunkFailureRecovery(reloadForStaleChunks);
+installChunkFailureRecovery(requestStaleChunkReload);
 
 const BootSplashCleanup: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   useEffect(() => {

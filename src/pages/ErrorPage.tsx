@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import RouteRecoveryScreen from '@/components/RouteRecoveryScreen';
 import { useRouteError, isRouteErrorResponse, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home, RefreshCcw, AlertTriangle, WifiOff, ServerCrash, ShieldX } from 'lucide-react';
@@ -16,12 +17,19 @@ const ErrorPage: React.FC = () => {
   const navigate = useNavigate();
   console.error('ErrorPage caught:', error);
 
-  const [recovering] = useState<boolean>(() => {
-    if (isRouteErrorResponse(error) || !shouldRecoverFromStaleBundle(error)) {
-      return false;
+  const eligible = !isRouteErrorResponse(error) && shouldRecoverFromStaleBundle(error);
+  const [recovering, setRecovering] = useState(eligible);
+  const attemptedError = useRef<unknown>(null);
+
+  useEffect(() => {
+    if (!eligible) {
+      setRecovering(false);
+      return;
     }
-    return recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.router);
-  });
+    if (attemptedError.current === error) return;
+    attemptedError.current = error;
+    setRecovering(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.router));
+  }, [eligible, error]);
 
   useEffect(() => {
     if (!isRouteErrorResponse(error)) {
@@ -40,7 +48,7 @@ const ErrorPage: React.FC = () => {
   }, []);
 
   if (recovering) {
-    return <div className="min-h-screen bg-[#0a0a0a]" aria-busy="true" />;
+    return <RouteRecoveryScreen />;
   }
 
   let status = 500;

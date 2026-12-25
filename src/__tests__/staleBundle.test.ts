@@ -79,7 +79,7 @@ describe('page-wide chunk failure listeners', () => {
     }) as typeof window.addEventListener);
     cleanups.push(() => spy.mockRestore());
     const { installChunkFailureRecovery } = await load();
-    const reload = vi.fn();
+    const reload = vi.fn(() => true);
     installChunkFailureRecovery(reload);
     return { added, reload };
   };
@@ -103,6 +103,19 @@ describe('page-wide chunk failure listeners', () => {
     added['vite:preloadError'](event);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('does not hide import errors when automatic reload is throttled or unavailable', async () => {
+    setOnline(true);
+    const { added, reload } = await install();
+    reload.mockReturnValue(false);
+    const event = preloadEvent();
+    added['vite:preloadError'](event);
+    expect(event.defaultPrevented).toBe(false);
+    const rejected = rejection(new Error('Failed to fetch dynamically imported module: x.js'));
+    added.unhandledrejection(rejected);
+    expect(rejected.defaultPrevented).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the app on screen when a chunk fails offline', async () => {
@@ -158,10 +171,17 @@ describe('recovering', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the two boundaries on separate budgets', async () => {
-    const { recoverFromStaleBundle, STALE_BUNDLE_SESSION_KEYS } = await load();
-
-    expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.router)).toBe(true);
-    expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root)).toBe(true);
+  it('shares the immediate reload budget across global preload and both boundaries', async () => {
+    const { requestStaleChunkReload, recoverFromStaleBundle, STALE_BUNDLE_SESSION_KEYS } = await load();
+    const dateNow = vi.spyOn(Date,'now').mockReturnValue(100_000);
+    try {
+      expect(requestStaleChunkReload()).toBe(true);
+      expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.router)).toBe(false);
+      expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root)).toBe(false);
+      expect(replace).toHaveBeenCalledTimes(1);
+      dateNow.mockReturnValue(111_000);
+      expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.router)).toBe(true);
+      expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root)).toBe(false);
+    } finally { dateNow.mockRestore(); }
   });
 });

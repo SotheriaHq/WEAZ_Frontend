@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 const captureClientException = vi.fn();
 vi.mock('../observability/sentry', () => ({
@@ -75,5 +75,8 @@ describe('RootErrorBoundary', () => {
 
     expect(replace).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("You're offline")).toBeNull();
+    expect(screen.getByRole('heading',{name:'Updating ARU…'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Reload screen'}));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
