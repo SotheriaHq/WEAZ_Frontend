@@ -31,13 +31,17 @@ export type MarketV2ErrorKind =
   | 'rate-limited'
   | 'busy'
   | 'network'
+  | 'timeout'
   | 'server';
 
 export function marketV2ErrorKind(error: unknown): MarketV2ErrorKind {
   if (error instanceof MarketV2ContractError) return 'contract';
   if (isAxiosError(error)) {
     const status = error.response?.status;
-    if (!error.response) return 'network';
+    if (!error.response) {
+      if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return 'timeout';
+      return 'network';
+    }
     if (status === 404) return 'unavailable';
     if (status === 503) return 'busy';
     if (status === 429) return 'rate-limited';
@@ -53,6 +57,8 @@ export function marketV2ErrorKind(error: unknown): MarketV2ErrorKind {
 
 export const retryMarketV2Request = (failureCount: number, error: unknown): boolean => {
   const kind = marketV2ErrorKind(error);
+  if (isAxiosError(error) && error.code === 'ERR_CANCELED') return false;
+  // A timed-out read is already expensive; the visible retry lets the user choose.
   return (kind === 'network' || kind === 'server') && failureCount < 1;
 };
 
@@ -490,6 +496,9 @@ export function buildMarketListQuery(request: MarketListRequest): URLSearchParam
   return params;
 }
 
+// Public read-only Market routes can take close to the global 15s on a slow connection.
+// Bound these reads separately, without changing auth, payment, or other API timeouts.
+export const MARKET_READ_TIMEOUT_MS = 25000;
 export const MARKET_HOME_SECTION_LIMIT = 8;
 export const MARKET_CATALOG_PAGE_SIZE = 24;
 export const MARKET_SECTION_PAGE_SIZE = 24;
@@ -504,7 +513,7 @@ export const marketV2Api = {
       anonymousSessionId: request.anonymousSessionId,
     });
     params.set('limit', String(MARKET_HOME_SECTION_LIMIT));
-    const response = await apiClient.get('/market/page', { params, signal: options?.signal });
+    const response = await apiClient.get('/market/page', { params, signal: options?.signal, timeout: MARKET_READ_TIMEOUT_MS });
     return parseMarketPageResponse(response.data);
   },
 
@@ -515,6 +524,7 @@ export const marketV2Api = {
     const response = await apiClient.get('/market/catalog', {
       params: buildMarketListQuery({ limit: MARKET_CATALOG_PAGE_SIZE, ...request }),
       signal: options?.signal,
+      timeout: MARKET_READ_TIMEOUT_MS,
     });
     return parseMarketCatalogResponse(response.data);
   },
@@ -528,6 +538,7 @@ export const marketV2Api = {
       const response = await apiClient.get(`/market/sections/${encodeURIComponent(key)}`, {
         params: buildMarketListQuery({ limit: MARKET_SECTION_PAGE_SIZE, ...request }),
         signal: options?.signal,
+        timeout: MARKET_READ_TIMEOUT_MS,
       });
       return parseMarketSectionResponse(response.data);
     } catch (error) {
@@ -545,7 +556,7 @@ export const marketV2Api = {
       anonymousSessionId: request.anonymousSessionId,
     });
     params.set('surface', 'CATALOG');
-    const response = await apiClient.get('/market/facets', { params, signal: options?.signal });
+    const response = await apiClient.get('/market/facets', { params, signal: options?.signal, timeout: MARKET_READ_TIMEOUT_MS });
     return parseMarketFacets(response.data);
   },
 
@@ -560,7 +571,7 @@ export const marketV2Api = {
     });
     params.set('surface', 'SEE_ALL');
     params.set('sectionKey', key);
-    const response = await apiClient.get('/market/facets', { params, signal: options?.signal });
+    const response = await apiClient.get('/market/facets', { params, signal: options?.signal, timeout: MARKET_READ_TIMEOUT_MS });
     return parseMarketFacets(response.data);
   },
 };
