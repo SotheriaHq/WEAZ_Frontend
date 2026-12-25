@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -10,12 +10,10 @@ import ImageWithFallback from '@/components/ImageWithFallback';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import ReviewComposerModal from '@/components/reviews/ReviewComposerModal';
-import ReviewFormModal from '@/components/reviews/ReviewFormModal';
-import ReviewPromptCard from '@/components/reviews/ReviewPromptCard';
+import OrderReviewPrompts from '@/components/reviews/OrderReviewPrompts';
 import { useReviewRuntimeFlags } from '@/hooks/useReviewRuntimeFlags';
 import { CustomOrderBadge, formatDateTime } from '@/components/custom-orders/CustomOrderUi';
 import { formatCustomOrderCode } from '@/components/custom-orders/customOrderFormatting';
-import reviewApi, { type ReviewPromptDto, type SubmitReviewPayload } from '@/api/ReviewApi';
 import useCachedResource from '@/hooks/useCachedResource';
 import { useSmartBack } from '@/hooks/useSmartBack';
 
@@ -100,6 +98,7 @@ const StatCard: React.FC<{ label: string; value: number; tone: string }> = ({ la
 
 const MyOrders: React.FC = () => {
   const location = useLocation();
+  const buyerId = useSelector((state: RootState) => state.user.profile?.id ?? null);
   const navigate = useNavigate();
   const smartBack = useSmartBack();
   const { flags } = useReviewRuntimeFlags();
@@ -111,15 +110,11 @@ const MyOrders: React.FC = () => {
   const [customStatusFilter, setCustomStatusFilter] = useState('ALL');
   const [customSearchQuery, setCustomSearchQuery] = useState('');
   const deferredCustomSearchQuery = useDeferredValue(customSearchQuery);
-  const buyerId = useSelector((state: RootState) => state.user.profile?.id ?? null);
   const listViewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (listViewport.current) listViewport.current.scrollTop = 0;
   }, [page, ordersView, activeTab, statusFilter, searchQuery, customStatusFilter, deferredCustomSearchQuery]);
   const [activeReviewItem, setActiveReviewItem] = useState<any | null>(null);
-  const [reviewPrompts, setReviewPrompts] = useState<ReviewPromptDto[]>([]);
-  const [activeReviewPrompt, setActiveReviewPrompt] = useState<ReviewPromptDto | null>(null);
-  const [skippingPromptId, setSkippingPromptId] = useState<string | null>(null);
 
   useEffect(() => {
     const paymentFailureReason =
@@ -188,47 +183,6 @@ const MyOrders: React.FC = () => {
   const orderLoadFailed = Boolean(ordersError || (ordersView === 'custom' && ordersData?.customOrdersFailed));
   const hasVisibleOrders = (ordersView === 'standard' ? orders.length : customOrders.length) > 0;
 
-  const loadReviewPrompts = useCallback(async () => {
-    if (flags.captureEnabled !== true) {
-      setReviewPrompts([]);
-      return;
-    }
-
-    try {
-      const prompts = await reviewApi.listReviewPrompts();
-      setReviewPrompts(prompts);
-    } catch (error) {
-      const status = (error as { status?: number })?.status;
-      if (status !== 401 && status !== 403) {
-        toast.error(error instanceof Error ? error.message : 'Failed to load review prompts');
-      }
-    }
-  }, [flags.captureEnabled]);
-
-  useEffect(() => {
-    void loadReviewPrompts();
-  }, [loadReviewPrompts]);
-
-  const submitPromptReview = async (payload: SubmitReviewPayload) => {
-    const saved = await reviewApi.submitReview(payload);
-    setReviewPrompts((current) => current.filter((prompt) => prompt.id !== payload.promptId));
-    setActiveReviewPrompt(null);
-    toast.success(saved.status === 'PENDING_MODERATION' ? 'Review submitted for moderation' : 'Review submitted');
-  };
-
-  const skipPrompt = async (prompt: ReviewPromptDto) => {
-    setSkippingPromptId(prompt.id);
-    try {
-      await reviewApi.skipReviewPrompt(prompt.id);
-      setReviewPrompts((current) => current.filter((item) => item.id !== prompt.id));
-      toast.success('Review prompt skipped');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Unable to skip review prompt');
-    } finally {
-      setSkippingPromptId(null);
-    }
-  };
-
   const standardStats = useMemo(() => ({
     total: orders.length,
     active: orders.filter((order) => ['PROCESSING', 'SHIPPED'].includes(order.status)).length,
@@ -295,27 +249,7 @@ const MyOrders: React.FC = () => {
         </div>
       </section>
 
-      {reviewPrompts.length > 0 ? (
-        <section className="space-y-3 rounded-2xl border border-emerald-200 bg-white p-4 dark:border-emerald-500/20 dark:bg-white/[0.03]">
-          <div>
-            <h2 className="text-sm font-bold text-gray-900 dark:text-white">Reviews waiting for you</h2>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              These prompts are optional and only appear after completed purchases.
-            </p>
-          </div>
-          <div className="max-h-[22rem] space-y-2 overflow-y-auto overscroll-contain">
-          {reviewPrompts.map((prompt) => (
-            <ReviewPromptCard
-              key={prompt.id}
-              prompt={prompt}
-              onReview={setActiveReviewPrompt}
-              onSkip={(item) => void skipPrompt(item)}
-              skipping={skippingPromptId === prompt.id}
-            />
-          ))}
-          </div>
-        </section>
-      ) : null}
+      {buyerId && <OrderReviewPrompts key={buyerId} buyerId={buyerId} />}
 
       {!loading && ordersView === 'standard' ? (
         <>
@@ -642,13 +576,7 @@ const MyOrders: React.FC = () => {
           await loadOrders();
         }}
       />
-      <ReviewFormModal
-        open={Boolean(activeReviewPrompt)}
-        mode="create"
-        prompt={activeReviewPrompt}
-        onClose={() => setActiveReviewPrompt(null)}
-        onSubmit={(payload) => submitPromptReview(payload as SubmitReviewPayload)}
-      />
+
     </div>
   );
 };
