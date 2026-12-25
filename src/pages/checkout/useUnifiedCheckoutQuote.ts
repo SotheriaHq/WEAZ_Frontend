@@ -55,8 +55,10 @@ export function useUnifiedCheckoutQuote(params: {
 
   const currentQuote = state.key === key ? state.quote : null;
   const deliveryExpiry = currentQuote?.standardDelivery?.status === 'AVAILABLE' ? currentQuote.standardDelivery.expiresAt : null;
-  const expiresAt = currentQuote?.expiresAt && deliveryExpiry && deliveryExpiry < currentQuote.expiresAt
-    ? deliveryExpiry : currentQuote?.expiresAt;
+  const queueExpiry = currentQuote?.customQueueDisclosure?.status === 'AVAILABLE' ? currentQuote.customQueueDisclosure.expiresAt : null;
+  const expiries = [currentQuote?.expiresAt, deliveryExpiry, queueExpiry]
+    .filter((value): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value)));
+  const expiresAt = expiries.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   useEffect(() => {
     if (!expiresAt) return;
     const delay = new Date(expiresAt).getTime() - Date.now();

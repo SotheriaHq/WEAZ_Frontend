@@ -10,7 +10,7 @@ const mocks=vi.hoisted(()=>{
 });
 vi.mock('react-redux',()=>({useDispatch:()=>mocks.dispatch,useSelector:(fn:(s:unknown)=>unknown)=>fn(mocks.state)}));
 vi.mock('@/features/cartSlice',()=>({fetchCart:()=>({type:'cart/fetch'}),closeCartDrawer:()=>({type:'cart/close'}),selectCartPriceChangeNotices:()=>[],selectCartRemovedItemNotices:()=>[]}));
-vi.mock('@/api/PaymentApi',()=>({CHECKOUT_TOTAL_CHANGED:'CHECKOUT_TOTAL_CHANGED',STANDARD_DELIVERY_REQUOTE_REQUIRED:'STANDARD_DELIVERY_REQUOTE_REQUIRED',paymentApi:{
+vi.mock('@/api/PaymentApi',()=>({CHECKOUT_TOTAL_CHANGED:'CHECKOUT_TOTAL_CHANGED',CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED:'CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED',STANDARD_DELIVERY_REQUOTE_REQUIRED:'STANDARD_DELIVERY_REQUOTE_REQUIRED',paymentApi:{
   getPolicy:async()=>({paystack:{customCardEntryEnabled:false,cardholderNameMatchMode:'soft'}}),listSavedCards:async()=>[],
   getStandardDeliveryOptions:mocks.options,quoteUnified:mocks.quoteUnified,initializeUnified:mocks.initialize,validateCard:mocks.validateCard,
 }}));
@@ -169,4 +169,92 @@ it('returns to legacy checkout only after an explicit opt-out and sends no promi
     Object.assign(mocks.state.cart,{items:[],subtotal:0});
     mocks.customBag.mockReset();
   }
+});
+
+const queueTerms = {waitingDays:42,retainOpensHoursBeforeExpiry:48,retainClosesHoursBeforeExpiry:12,cancellationVatWithheld:true,garmentDeductionPercent:10,jumpDeductionPercent:10,deliveryRefundedInFull:true,paidPriorityPercent:20,maxConsecutivePriorityPromotions:2,capturedBeforeActive:true,laneAndDatesNotGuaranteed:true};
+const customLine={lineType:'CUSTOM_ORDER',lineId:'custom-fixture'};
+const standardLine={lineType:'STANDARD_ITEM',lineId:'line-fixture'};
+const queueQuote=(revision:number)=>({...mocks.quote,items:[standardLine,customLine],standardSubtotal:95000,customSubtotal:97500,grandTotal:192500,grandTotalMinor:19250000,
+  customQueueDisclosure:{status:'AVAILABLE',required:true,quoteId:'queue-quote-'+revision,version:'CUSTOM_QUEUE_WAIT_V1',paymentPolicyVersion:'payment-v1',digest:String(revision).repeat(64),quotedAt:'2026-12-01T00:00:00Z',expiresAt:'2099-01-01T00:00:00Z',terms:queueTerms,
+    lines:[{lineId:'custom-fixture',brandId:'seller-fixture',brandName:'Fixture Brand',advisory:revision===1?'CAPACITY_AVAILABLE_NOW':'WAIT_EXPECTED',protectedUpNext:true,waitingCount:2,prioritySelected:false,priorityAvailable:true,jumpFeeMinor:0,lineTotalMinor:9750000,currency:'NGN'}]}});
+
+it('requires exact server queue acceptance for a mixed hosted checkout and resets it after material requote',async()=>{
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.customBag.mockReset();
+  Object.assign(mocks.state.cart,{items:mocks.standardCart,subtotal:95000});
+  let revision=1;
+  mocks.quoteUnified.mockReset().mockImplementation(()=>Promise.resolve(queueQuote(revision)));
+  mocks.initialize.mockReset().mockImplementationOnce(async()=>{revision=2;throw {response:{status:409,data:{code:'CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED'}}};})
+    .mockResolvedValueOnce({reference:'TH-UC-queue-fixture',gateway:'PAYSTACK'});
+  const mounted=render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/><Route path="/bag/payment-return" element={<p>Hosted payment route</p>}/></Routes></MemoryRouter>);
+  try {
+    await screen.findByText('Custom fixture');
+    fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+    fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+    const policy=await screen.findByRole('region',{name:'Custom order payment terms'});
+    expect(within(policy).getByText(/Capacity is available now/)).toBeVisible();
+    expect(within(policy).getByText(/not guaranteed/)).toBeVisible();
+    expect(within(policy).getByText(/Paid priority charge:/)).toHaveTextContent('₦0.00');
+    const consent=within(policy).getByRole('checkbox',{name:/I understand the current custom-order queue/});
+    const cta=screen.getByRole('button',{name:'Add new card securely'});
+    expect(consent).not.toBeChecked();
+    expect(cta).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox',{name:/I confirm these payment details are correct/}));
+    fireEvent.click(screen.getByRole('checkbox',{name:/I understand the payment processing fee/}));
+    fireEvent.click(cta);
+    expect(mocks.initialize).not.toHaveBeenCalled();
+    fireEvent.click(consent);
+    expect(cta).not.toBeDisabled();
+    fireEvent.click(cta);
+    await waitFor(()=>expect(mocks.initialize).toHaveBeenCalledTimes(1));
+    expect(mocks.initialize.mock.calls[0][0]).toMatchObject({customQueueDisclosureAcceptance:{quoteId:'queue-quote-1',version:'CUSTOM_QUEUE_WAIT_V1',digest:'1'.repeat(64),accepted:true}});
+    expect(await screen.findByText(/Queue conditions changed before payment/)).toBeVisible();
+    const refreshed=await screen.findByRole('checkbox',{name:/I understand the current custom-order queue/});
+    await screen.findByText(/A wait is expected/);
+    expect(refreshed).not.toBeChecked();
+    expect(cta).toBeDisabled();
+    expect(mocks.initialize).toHaveBeenCalledTimes(1);
+    fireEvent.click(refreshed);
+    const fee=screen.getByRole('checkbox',{name:/I understand the payment processing fee/});
+    if (!(fee as HTMLInputElement).checked) fireEvent.click(fee);
+    fireEvent.click(cta);
+    await waitFor(()=>expect(mocks.initialize).toHaveBeenCalledTimes(2));
+    expect(mocks.initialize.mock.calls[1][0]).toMatchObject({customQueueDisclosureAcceptance:{quoteId:'queue-quote-2',version:'CUSTOM_QUEUE_WAIT_V1',digest:'2'.repeat(64),accepted:true}});
+    expect(mocks.initialize.mock.calls[1][0].idempotencyKey).not.toBe(mocks.initialize.mock.calls[0][0].idempotencyKey);
+  } finally {
+    mounted.unmount();
+    Object.assign(mocks.state.cart,{items:[],subtotal:0});
+    mocks.customBag.mockReset();
+  }
+});
+
+it('blocks hosted payment when the required server queue advisory is unavailable',async()=>{
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.initialize.mockReset();
+  mocks.customBag.mockReset();
+  mocks.quoteUnified.mockReset().mockResolvedValue({...mocks.quote,items:[customLine],payable:false,customQueueDisclosure:{status:'UNAVAILABLE',required:true,reason:'QUEUE_ADVISORY_UNAVAILABLE'}});
+  render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/></Routes></MemoryRouter>);
+  await screen.findByText('Custom fixture');
+  fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+  fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+  expect(await screen.findByText(/Payment cannot start until the current terms can be confirmed/)).toBeVisible();
+  expect(screen.queryByRole('checkbox',{name:/I understand the current custom-order queue/})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Add new card securely'})).toBeDisabled();
+  expect(mocks.initialize).not.toHaveBeenCalled();
+});
+
+it('does not accept a valid-looking advisory for a different custom checkout session', async()=>{
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.initialize.mockReset();
+  mocks.customBag.mockReset();
+  const valid=queueQuote(1);
+  mocks.quoteUnified.mockReset().mockResolvedValue({...valid,items:[customLine],customQueueDisclosure:{...valid.customQueueDisclosure,lines:valid.customQueueDisclosure.lines.map(line=>({...line,lineId:'other-session'}))}});
+  render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/></Routes></MemoryRouter>);
+  await screen.findByText('Custom fixture');
+  fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+  fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+  expect(await screen.findByText(/Payment cannot start until the current terms can be confirmed/)).toBeVisible();
+  expect(screen.queryByRole('checkbox',{name:/I understand the current custom-order queue/})).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Add new card securely'})).toBeDisabled();
+  expect(mocks.initialize).not.toHaveBeenCalled();
 });
