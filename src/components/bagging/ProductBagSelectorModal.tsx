@@ -36,6 +36,16 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [submitting, setSubmitting] = useState(false);
+  const [submissionUnconfirmed, setSubmissionUnconfirmed] = useState(false);
+  const pendingSubmission = React.useRef(false);
+  const submissionGeneration = React.useRef(0);
+
+  useEffect(() => {
+    submissionGeneration.current += 1;
+    setSubmissionUnconfirmed(false);
+    return () => { submissionGeneration.current += 1; };
+  }, [isOpen, product?.id]);
 
   useFocusTrap({
     containerRef: dialogRef,
@@ -52,20 +62,20 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
     setQuantity(1);
   }, [isOpen, product, status]);
 
-  const isLoading = Boolean(product && loadingByProductId[product.id]);
+  const isLoading = submitting || Boolean(product && loadingByProductId[product.id]);
 
   const requiresSize = Boolean(status?.standard.requiresSize);
   const requiresColor = Boolean(status?.standard.requiresColor);
 
   const canSubmit = useMemo(() => {
-    if (!status?.standard.available || status.standard.stock <= 0 || !product) return false;
+    if (!status?.standard.available || !product) return false;
     if (requiresSize && !selectedSize) return false;
     if (requiresColor && !selectedColor) return false;
-    return !isLoading;
-  }, [isLoading, product, requiresColor, requiresSize, selectedColor, selectedSize, status]);
+    return !isLoading && !submissionUnconfirmed;
+  }, [isLoading, product, requiresColor, requiresSize, selectedColor, selectedSize, status, submissionUnconfirmed]);
 
   const handleSubmit = async () => {
-    if (!product || !status || !canSubmit) return;
+    if (!product || !status || !canSubmit || pendingSubmission.current) return;
     if (status.custom.fittingState === 'MISSING' || status.custom.fittingState === 'PARTIAL') {
       onRequireFittings?.(product, status);
       return;
@@ -81,12 +91,24 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
       );
       return;
     }
-    await addStandard(product.id, {
-      size: selectedSize,
-      color: selectedColor,
-      quantity,
-    });
-    onClose();
+    const generation = submissionGeneration.current;
+    pendingSubmission.current = true;
+    setSubmitting(true);
+    try {
+      const result = await addStandard(product.id, {
+        size: selectedSize,
+        color: selectedColor,
+        quantity,
+      });
+      if (submissionGeneration.current !== generation) return;
+      if (result) onClose();
+      else setSubmissionUnconfirmed(true);
+    } catch {
+      if (submissionGeneration.current === generation) setSubmissionUnconfirmed(true);
+    } finally {
+      pendingSubmission.current = false;
+      setSubmitting(false);
+    }
   };
 
   const sizeOptions = status?.standard.sizes ?? [];
@@ -245,6 +267,11 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                     </section>
                   </div>
 
+                  {submissionUnconfirmed && (
+                    <p role="alert" className="mt-4 text-sm text-slate-700 dark:text-slate-300">
+                      We could not confirm this bag update. Close and check your Bag before trying again.
+                    </p>
+                  )}
                   <div className="mt-8 flex items-center gap-3 border-t border-[var(--wiez-border-subtle,#e5e7eb)] pt-5 dark:border-white/10">
                     <Button
                       type="button"
