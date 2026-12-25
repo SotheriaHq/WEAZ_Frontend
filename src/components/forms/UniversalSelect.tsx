@@ -37,6 +37,7 @@ interface UniversalSelectProps {
   size?: 'sm' | 'md' | 'lg';
   compact?: boolean;
   fitContent?: boolean;
+  reserveErrorSpace?: boolean;
 }
 
 const normalizeSearchText = (value: string): string =>
@@ -75,6 +76,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
   size = 'md',
   compact = false,
   fitContent = false,
+  reserveErrorSpace = true,
 }) => {
   const isSmall = compact || size === 'sm';
   const isSearchable = searchable !== undefined ? searchable : options.length > 10;
@@ -522,13 +524,13 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
 
         {dropdown}
       </div>
-      <div className="min-h-[1.25rem] mt-1 text-xs transition-opacity duration-150 flex items-start" aria-live="polite">
+      {(reserveErrorSpace || error) && <div className="min-h-[1.25rem] mt-1 text-xs transition-opacity duration-150 flex items-start" aria-live="polite">
         {error ? (
           <p role="alert" className="text-xs font-medium text-rose-500 dark:text-rose-400 leading-4">{error}</p>
         ) : (
           <span className="invisible select-none pointer-events-none leading-4" aria-hidden="true">&nbsp;</span>
         )}
-      </div>
+      </div>}
     </div>
   );
 };
