@@ -154,8 +154,6 @@ export function MarketCollectionCard({ item, onOpen, productImages, className = 
 
 export function MarketBrandTile({ item, onOpen, className = '' }: CardProps) {
   const logo = item.brand?.logoUrl || item.media?.thumbnailUrl || item.media?.url || null;
-  const pieces = piecesLabel(item.stats?.products);
-
   return (
     <button
       type="button"
@@ -176,7 +174,6 @@ export function MarketBrandTile({ item, onOpen, className = '' }: CardProps) {
         />
       </div>
       <span className="line-clamp-2 text-xs font-bold leading-snug text-gray-900 dark:text-white">{item.title}</span>
-      {pieces ? <span className="-mt-1 text-[11px] font-semibold text-gray-500 dark:text-zinc-400">{pieces}</span> : null}
     </button>
   );
 }
