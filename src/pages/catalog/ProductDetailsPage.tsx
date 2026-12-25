@@ -18,7 +18,9 @@ import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store';
 import { addToWishlist, checkWishlistStatus, removeFromWishlist } from '@/features/wishlistSlice';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSecurityIdentity, getApiSessionScope } from '@/api/httpClient';
+import { VerifiedBrandBadge } from '@/components/brand/VerifiedBrandBadge';
+import ProductBrandConversationAction from '@/components/messaging/ProductBrandConversationAction';
 import { normalizeProductDto, type ProductDto } from '@/api/ProductApi';
 import useCachedResource from '@/hooks/useCachedResource';
 import MediaRenderer from '@/components/media/MediaRenderer';
@@ -33,7 +35,7 @@ import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagging } from '@/hooks/useBagging';
-import { BRAND_ORDERS_OFF_MESSAGE, areBrandOrdersOff } from '@/lib/baggingAccess';
+import { BRAND_ORDERS_OFF_MESSAGE, BRAND_BAG_BLOCKED_MESSAGE, areBrandOrdersOff, isBrandAccountBlockedFromBagging } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import ProductReviewSection from '@/components/reviews/ProductReviewSection';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
@@ -186,8 +188,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     data: product = null,
     loading,
     error: fetchError,
+    refetch,
   } = useCachedResource<ProductDto | null>({
-    queryKey: ['products', 'detail', id],
+    queryKey: ['products', 'detail', id, getApiSecurityIdentity(), getApiSessionScope()],
+    retainPreviousData: false,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get(`/products/${id}`, {
         params: { includeDeleted: false },
@@ -195,12 +199,13 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
       });
       const raw = response.data?.data ?? response.data;
       const normalized = normalizeProductDto(raw as ProductDto | null);
-      if (!normalized) throw new Error('Product not found');
+      if (!normalized || normalized.id !== id) throw new Error('Invalid product response');
       return normalized;
     },
     enabled: Boolean(id),
   });
-  const error = fetchError ? 'Failed to load product' : null;
+  const error = fetchError;
+  const missing = (fetchError as { response?: { status?: number } } | null)?.response?.status === 404;
 
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const detailsHandleRef = useRef<HTMLButtonElement>(null);
@@ -401,7 +406,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   if (error || !product) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <h2 className="text-xl font-semibold">Product Not Found</h2>
+        <h2 className="text-xl font-semibold">{missing ? 'Product not found' : 'Unable to load product'}</h2>
+        {!missing && <button onClick={() => void refetch()} className="text-purple-600 hover:underline">Try again</button>}
         <button onClick={smartBack} className="text-purple-600 hover:underline">
           Go Back
         </button>
@@ -411,8 +417,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
 
   const handleAddToCart = async () => {
     if (!product) return;
-    if (isOwnProduct || isStudioStoreView) {
-      toast.info('You cannot add your own product to bag.');
+    if (brandBlocked || isOwnProduct || isStudioStoreView || ordersOff) {
+      toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : ordersOff ? BRAND_ORDERS_OFF_MESSAGE : 'You cannot add your own product to bag.');
       return;
     }
 
@@ -497,8 +503,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
 
   const handleStartCustomOrder = async () => {
     if (!product?.id) return;
-    if (isOwnProduct || isStudioStoreView) {
-      toast.info('Custom-order checkout is hidden on your own product view.');
+    if (brandBlocked || isOwnProduct || isStudioStoreView || ordersOff) {
+      toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : ordersOff ? BRAND_ORDERS_OFF_MESSAGE : 'Custom-order checkout is hidden on your own product view.');
       return;
     }
     if (startingCustomOrder) {
@@ -539,9 +545,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     .filter(Boolean);
   const isOwnProduct = viewerCandidates.some((viewerId) => ownerCandidates.includes(viewerId));
   const showAddToBag = !isStudioStoreView && !isOwnProduct;
+  const brandBlocked = isBrandAccountBlockedFromBagging(currentUser);
   const bagButtonLoading = Boolean(loadingByProductId[product.id]);
   const ordersOff = areBrandOrdersOff(product.brand);
-  const bagPulseStatus = ordersOff
+  const bagPulseStatus = ordersOff || brandBlocked
     ? 'disabled'
     : getPulseStatus(product.id, isOutOfStock || !showAddToBag);
   const compareAt = typeof product.compareAtPrice === 'number' && product.compareAtPrice > currentPrice
@@ -580,6 +587,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
       return;
     }
 
+    if (brandBlocked || ordersOff || isOwnProduct) { toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : ordersOff ? BRAND_ORDERS_OFF_MESSAGE : 'You cannot bag your own product.'); return; }
     setSavingMeasurements(true);
     try {
       await SizeFitApi.updateProfile({ measurements: normalised });
@@ -797,6 +805,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                   >
                     {product.brand.name}
                   </Link>
+                  {(product.brand as { isVerified?: boolean }).isVerified === true && <VerifiedBrandBadge size={24} className="drop-shadow-sm" />}
+
                   <ChevronRight size={14} className="text-slate-400" />
                 </>
               )}
@@ -1088,14 +1098,14 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
 
                 {showAddToBag ? (
                   <div className="space-y-2.5">
-                    <div className={`grid gap-2 ${isCustomAvailable && !isCustomOrderOnly ? 'sm:grid-cols-2' : ''}`}>
+                    <div data-testid="product-primary-actions" className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-stretch gap-2">
                       {isCustomAvailable ? (
-                        <span className="block w-full" title={customOrderUnavailableReason ?? undefined}>
+                        <span className={`block min-w-0 w-full ${!isCustomOrderOnly ? 'col-span-2' : ''}`} title={customOrderUnavailableReason ?? undefined}>
                           <button
                             onClick={handleStartCustomOrder}
                             type="button"
-                            disabled={ordersOff || startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-500/10 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:text-emerald-200"
+                            disabled={brandBlocked || ordersOff || startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
+                            className="inline-flex min-h-12 w-full min-w-0 items-center justify-center gap-1 rounded-full border border-[color:var(--wiez-action-brand)]/40 bg-[color:var(--surface-muted)] px-2 py-2 text-xs font-semibold text-[color:var(--wiez-action-brand)] transition disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {startingCustomOrder ? (
                               'Opening custom-order bag...'
@@ -1111,26 +1121,27 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                       {!isCustomOrderOnly ? (
                         <button
                           onClick={handleAddToCart}
-                          disabled={isOutOfStock || ordersOff || bagButtonLoading}
-                          className={`w-full font-bold py-3.5 rounded-full transition-all flex items-center justify-center gap-2 ${
-                            isOutOfStock || ordersOff
+                          disabled={brandBlocked || isOutOfStock || ordersOff || bagButtonLoading}
+                          className={`w-full min-w-0 min-h-12 font-bold px-2 py-2 rounded-full transition-all flex items-center justify-center gap-1 text-sm ${
+                            brandBlocked || isOutOfStock || ordersOff || bagButtonLoading
                               ? 'bg-slate-300 dark:bg-white/15 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                              : 'bg-emerald-500 hover:bg-emerald-400 text-black'
+                              : `bg-[color:var(--brand-primary)] hover:bg-[color:var(--brand-primary-strong)] text-white ${isAuth && !brandBlocked ? 'aru-bag-action-pulse' : ''}`
                           }`}
                         >
                           <BagPulseIcon
                             status={bagPulseStatus}
                             context="detail"
                             size={32}
-                            disabled={isOutOfStock || ordersOff || bagButtonLoading}
+                            disabled={brandBlocked || isOutOfStock || ordersOff || bagButtonLoading}
                           />
                           <span>{isOutOfStock ? 'Sold Out' : BAG_IT_LABEL}</span>
                         </button>
                       ) : null}
+                      <ProductBrandConversationAction brandId={product.brand?.id ?? product.brandId} actorId={currentUser?.id} authenticated={isAuth} blocked={isOwnProduct} allowNewConversation={!brandBlocked} fullWidth={!isCustomAvailable && isCustomOrderOnly} />
                     </div>
-                    {ordersOff ? (
+                    {brandBlocked || ordersOff ? (
                       <p role="status" className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {BRAND_ORDERS_OFF_MESSAGE}
+                        {brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : BRAND_ORDERS_OFF_MESSAGE}
                       </p>
                     ) : null}
                     <button

@@ -12,22 +12,73 @@ const SOCIAL_LINK_FIELDS = ['instagram', 'tiktok', 'twitter'] as const;
 export type StoreSocialLinkField = (typeof SOCIAL_LINK_FIELDS)[number];
 
 export const STORE_WEBSITE_MAX_LENGTH = 200;
+export const STORE_SOCIAL_INPUT_MAX_LENGTH = 512;
+export type StoreLinkFields = StoreSocialLinkField | 'website';
+export type StoreLinkValues = Partial<Record<StoreLinkFields,string>>;
+const socialHosts: Record<StoreSocialLinkField,readonly string[]> = {
+  instagram:['instagram.com','www.instagram.com'],
+  tiktok:['tiktok.com','www.tiktok.com'],
+  twitter:['x.com','www.x.com','twitter.com','www.twitter.com','mobile.twitter.com'],
+};
+const allSocialHosts = [...Object.values(socialHosts).flat(),'facebook.com','www.facebook.com','m.facebook.com'];
+const instagramReserved = new Set('p reel reels stories explore accounts direct about share developer legal privacy terms help api graphql challenge'.split(' '));
+const twitterReserved = new Set('home explore search notifications messages settings compose i intent share hashtag login signup account about privacy tos help'.split(' '));
+const privateSuffixes = new Set('localhost local internal home lan intranet test invalid example onion arpa'.split(' '));
+// eslint-disable-next-line no-control-regex
+const unsafeLinkCharacters = /[\s\x00-\x1f\x7f<>"'`\\]/;
 
 export function normalizeStoreWebsite(value: string): string | null {
   if (!value.trim()) return '';
+  const authority=value.trim().match(/^(?:https:\/\/)?([^/?#]+)/i)?.[1];
+  if(!authority || Array.from(authority).some(char=>char.charCodeAt(0)>127)) return null;
   const parsed = parseBrandOutboundLink('website', value);
-  return parsed && parsed.href.length <= STORE_WEBSITE_MAX_LENGTH ? parsed.href : null;
+  if (!parsed || parsed.href.length > STORE_WEBSITE_MAX_LENGTH || parsed.hostname.split('.').some(label=>label.startsWith('xn--')) || privateSuffixes.has(parsed.hostname.split('.').at(-1)??'')) return null;
+  return parsed.href;
+}
+
+export function normalizeStoreSocialProfile(platform: StoreSocialLinkField, input: string): string | null {
+  const value = input.trim();
+  if (!value) return '';
+  if (value.length > STORE_SOCIAL_INPUT_MAX_LENGTH || unsafeLinkCharacters.test(value)) return null;
+  let handle:string;
+  if (/^@?[A-Za-z0-9._]+$/.test(value) && !allSocialHosts.includes(value.replace(/^@/,'').toLowerCase())) {
+    handle = value.replace(/^@/,'');
+  } else {
+    // Validate the raw path, not URL-normalized traversal or encoded path segments.
+    const raw = value.match(/^(?:https:\/\/)?([^/?#]+)(\/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$/i);
+    if (!raw || !socialHosts[platform].includes(raw[1].toLowerCase()) || !raw[2]) return null;
+    const path = raw[2];
+    const match = platform === 'tiktok' ? path.match(/^\/@([A-Za-z0-9._]+)\/?$/) : path.match(/^\/([A-Za-z0-9._]+)\/?$/);
+    if (!match) return null;
+    handle = match[1];
+  }
+  const lower=handle.toLowerCase();
+  if (platform === 'instagram' && (!/^[A-Za-z0-9._]{1,30}$/.test(handle) || handle.startsWith('.') || handle.endsWith('.') || handle.includes('..') || instagramReserved.has(lower))) return null;
+  if (platform === 'twitter' && (!/^[A-Za-z0-9_]{1,15}$/.test(handle) || twitterReserved.has(lower))) return null;
+  if (platform === 'tiktok' && (!/^[A-Za-z0-9._]{2,24}$/.test(handle) || handle.endsWith('.'))) return null;
+  return `https://${socialHosts[platform][0]}/${platform==='tiktok'?'@':''}${handle}`;
 }
 
 export function validateStoreSocialHandle(platform: string, value: string): boolean {
-  if (!value) return true;
-  const handle = value.startsWith('@') ? value.slice(1) : value;
-  const patterns: Record<string, RegExp> = {
-    instagram: /^[a-zA-Z0-9._]{1,30}$/,
-    tiktok: /^[a-zA-Z0-9._]{1,24}$/,
-    twitter: /^[a-zA-Z0-9_]{1,15}$/,
-  };
-  return patterns[platform]?.test(handle) ?? false;
+  return SOCIAL_LINK_FIELDS.includes(platform as StoreSocialLinkField) && normalizeStoreSocialProfile(platform as StoreSocialLinkField,value) !== null;
+}
+
+export function normalizeStoreLink(field: StoreLinkFields,value:string):string|null {
+  return field==='website'?normalizeStoreWebsite(value):normalizeStoreSocialProfile(field,value);
+}
+
+// A historical value is not claimed valid; unchanged values are omitted from PATCH.
+// A missing server baseline must never turn an empty draft into an accidental clear.
+export function buildStoreLinkUpdates(values:StoreLinkValues,saved:StoreLinkValues) {
+  const updates: Partial<Record<'socialInstagram'|'socialTiktok'|'socialTwitter'|'socialWebsite',string>> = {};
+  const keys = {instagram:'socialInstagram',tiktok:'socialTiktok',twitter:'socialTwitter',website:'socialWebsite'} as const;
+  for (const field of [...SOCIAL_LINK_FIELDS,'website'] as const) {
+    const value=values[field]??'';
+    if(value===saved[field] || (!value.trim() && saved[field]===undefined)) continue;
+    const normalized=normalizeStoreLink(field,value);
+    if(normalized!==null) updates[keys[field]]=normalized;
+  }
+  return updates;
 }
 
 export const sanitizeSingleSocialLink = <

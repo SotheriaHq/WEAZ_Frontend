@@ -1,0 +1,30 @@
+import {expect,test} from '@playwright/test';
+test('remeasures the actual Island on same-width account-dependent item changes',async({page})=>{
+ await page.setViewportSize({width:390,height:760});
+ await page.goto('/tests/fixtures/island-geometry.html');
+ const nav=page.getByRole('navigation',{name:'Primary navigation'});
+ const market=nav.getByRole('button',{name:'Market',exact:true});
+ await expect(market).toHaveAttribute('aria-current','page');
+ const geometry=async()=>nav.locator('.island-glide').evaluate(glide=>{
+  const control=glide.parentElement?.querySelector('button[aria-current="page"]');
+  if(!control)return {aligned:false,edges:[]};
+  const a=control.getBoundingClientRect(),b=glide.getBoundingClientRect();
+  const edges=[b.left-a.left,b.right-a.right,b.top-a.top,b.bottom-a.bottom].map(v=>Number(v.toFixed(2)));
+  return {aligned:edges.every(v=>Math.abs(v)<=1.5)&&Number(getComputedStyle(glide).opacity)>=0.99,edges};
+ });
+ const align=()=>expect.poll(geometry,{timeout:5000}).toMatchObject({aligned:true});
+ await align();
+ const original=await market.boundingBox();
+ await page.getByRole('button',{name:'Change account navigation'}).click();
+ await expect(nav.getByRole('button',{name:'Bag, 2 items'})).toBeVisible();
+ await expect(nav.getByRole('button',{name:'Messages, 12 unread'})).toBeVisible();
+ await expect(market).toHaveAttribute('aria-current','page');
+ const next=await market.boundingBox();
+ expect(Math.abs(original!.x-next!.x)).toBeGreaterThan(8);
+ await align();
+ await page.evaluate(()=>window.scrollTo(0,500));
+ await align();
+ await page.getByRole('button',{name:'Change account navigation'}).click();
+ await expect(nav.getByRole('button',{name:'Bag, 2 items'})).toHaveCount(0);
+ await align();
+});

@@ -1,0 +1,47 @@
+name: Mobile Island geometry regression
+on:
+  pull_request:
+    paths:
+      - 'src/components/navigation/IslandBottomNav.tsx'
+      - 'src/index.css'
+      - 'tests/e2e/island-layering.spec.ts'
+      - 'playwright.island-geometry.config.ts'
+      - 'playwright.island-mounted.config.ts'
+      - 'tests/e2e/island-mounted-geometry.spec.ts'
+      - 'tests/fixtures/island-geometry.*'
+      - '.github/workflows/island-geometry-regression.yml'
+permissions:
+  contents: read
+jobs:
+  island-geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - name: Prepare local-only fixture build
+        env:
+          VITE_API_BASE_URL: https://audit-fixture.invalid
+          VITE_API_WITH_CREDENTIALS: "false"
+          VITE_SENTRY_DSN: ""
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('vite.config.ts')
+          s=p.read_text()
+          s=s.replace('import { sentryVitePlugin } from "@sentry/vite-plugin";','')
+          start=s.index('      sentryVitePlugin({')
+          end=s.index('    }),',start)+len('    }),')
+          s=s[:start]+s[end:]
+          assert 'sentryVitePlugin' not in s
+          p.write_text(s)
+          PY
+          env -u SENTRY_AUTH_TOKEN -u SENTRY_ORG -u SENTRY_PROJECT -u SENTRY_RELEASE npm run build
+      - name: Verify actual mobile dock geometry at 320, 360, 390, 430 pixels
+        run: npx playwright test --config=playwright.island-geometry.config.ts
+      - name: Verify mounted same-width navigation-list changes
+        run: npx playwright test --config=playwright.island-mounted.config.ts

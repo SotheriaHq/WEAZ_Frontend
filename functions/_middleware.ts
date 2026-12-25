@@ -94,12 +94,12 @@ export const onRequest: PagesFunction = async (context) => {
 
       if (redirectResponse.status >= 300 && redirectResponse.status < 400) {
         const location = redirectResponse.headers.get('location');
-        if (location && (publicSeoOrigin || new URL(location, url).origin === url.origin)) {
+        if (location && new URL(location, url).origin === url.origin) {
           return new Response(null, {
             status: 301,
             headers: {
               Location: location,
-              'Cache-Control': publicSeoOrigin ? 'public, max-age=300' : 'no-store',
+              'Cache-Control': 'private, no-store',
               ...(publicSeoOrigin ? {} : { 'X-Robots-Tag': 'noindex, nofollow' }),
             },
           });
@@ -128,16 +128,11 @@ export const onRequest: PagesFunction = async (context) => {
     const html = await response.text();
     if (!html.trim()) return noindexHtml(await context.next());
 
-    const cacheControl =
-      response.status === 200
-        ? 'public, max-age=300'
-        : 'public, max-age=60';
-
     return new Response(html, {
       status: response.status,
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': cacheControl,
+        'Cache-Control': 'no-store',
         Vary: 'User-Agent',
         ...BOT_HTML_SECURITY_HEADERS,
         ...(response.status === 200 ? {} : { 'X-Robots-Tag': 'noindex, nofollow' }),

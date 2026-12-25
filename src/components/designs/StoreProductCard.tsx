@@ -112,6 +112,7 @@ interface StoreProductCardProps {
   isOwnerView?: boolean;
   onEdit?: (product: StoreProduct) => void;
   priority?: boolean;
+  alignMarketCard?: boolean;
 }
 
 type GallerySource = {
@@ -222,6 +223,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
   priority = false,
   mediaAllowed,
   mediaEpoch,
+  alignMarketCard = false,
 }) => {
   const dispatch = useDispatch<AppDispatch>();
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
@@ -564,7 +566,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
     <ProductTile.Root
       data-entity-type={product.entityType ?? 'PRODUCT'}
       data-card-branch="product"
-      className={`cursor-pointer ${className}`}
+      className={`cursor-pointer ${alignMarketCard ? 'min-w-0 flex-1' : ''} ${className}`}
       onClick={handleCardClick}
       onMouseEnter={() => {
         setIsHovered(true);
@@ -779,7 +781,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
 
       <ProductTile.Body>
         <div className="min-w-0">
-          <ProductTile.Title>{product.name}</ProductTile.Title>
+          <ProductTile.Title wrap={alignMarketCard}>{product.name}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
             {isOwnerView ? (
               <span className="inline-flex items-center gap-1">
@@ -787,11 +789,11 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
                 {product.viewsCount} views
               </span>
             ) : (
-              <span className="truncate">{product.brand.name}</span>
+              <span className={alignMarketCard ? 'min-w-0 break-words [overflow-wrap:anywhere]' : 'truncate'}>{product.brand.name}</span>
             )}
           </ProductTile.Meta>
 
-          <div className="mt-1 flex items-center justify-between gap-1.5">
+          <div className={`mt-1 flex items-center justify-between gap-1.5 ${alignMarketCard ? 'min-w-0 flex-wrap' : ''}`}>
             <ProductTile.Price
               price={formatPrice(product.effectivePrice, product.brand.currency)}
               compareAt={
