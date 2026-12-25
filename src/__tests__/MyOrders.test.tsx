@@ -52,10 +52,12 @@ describe('MyOrders review CTA gating', () => {
   it('loads lifecycle prompts when capture is on even with legacy write off', async () => {
     vi.mocked(reviewsApi.getRuntimeFlags).mockResolvedValue({ readEnabled: false, writeEnabled: false, brandRepliesEnabled: false, captureEnabled: true });
     getMyOrders.mockResolvedValue({ items: [], totalPages: 1 });
-    listReviewPrompts.mockResolvedValue([{ id: 'prompt-fixture', buyerId: 'buyer', orderId: 'order-fixture', targetType: 'BRAND', status: 'SHOWN' }]);
+    listReviewPrompts.mockResolvedValue([{ id: 'prompt-fixture', buyerId: 'fixture-buyer', orderId: 'order-fixture', targetType: 'BRAND', status: 'SHOWN' }]);
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><MyOrders /></MemoryRouter></QueryClientProvider>);
-    expect(await screen.findByRole('heading', { name: 'Reviews waiting for you' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Reviews waiting for you (1)' })).toBeVisible();
     expect(listReviewPrompts).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Write review' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Show reviews/ }));
     expect(screen.getByRole('button', { name: 'Write review' })).toBeVisible();
   });
   it('hides write review CTA when runtime write access is disabled', async () => {
