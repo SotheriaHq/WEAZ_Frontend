@@ -12,7 +12,6 @@ import { CommentsApi } from '@/api/CommentsApi';
 import { messagingApi } from '@/api/MessagingApi';
 import { resolveExistingBrandConversation } from '@/lib/resolveExistingBrandConversation';
 import useClipTarget from '@/features/clipping/useClipTarget';
-import { brandApi } from '@/api/BrandApi';
 import DesignCommentsPanel from '@/components/designs/DesignCommentsPanel';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import useImagePreload from '@/hooks/useImagePreload';
@@ -23,7 +22,6 @@ import { selectIsMobile } from '@/features/uiSlice';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { formatPrice } from '@/utils/helpers';
 import { getAvatarFallback, resolveProfileImageSource } from '@/utils/profileImage';
-import { MuseLoader } from '@/components/loaders/MuseLoader';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagFlow } from '@/features/bagging/BagFlowProvider';
@@ -63,12 +61,11 @@ import { buildDesignUrl } from '@/utils/publicUrlBuilder';
 import { buildBrandProfilePathFromMarketItem } from '@/utils/brandProfileRoute';
 import {
   fetchActiveCustomOrderConfigurationQuery,
-  fetchCollectionDetailQuery,
   useSavedStatusQuery,
 } from '@/query/queries';
-import { WIEZ_QUERY_STALE_TIME_MS } from '@/query/queryClient';
-import { queryKeys } from '@/query/queryKeys';
 import ReportContentButton from '@/components/content-integrity/ReportContentButton';
+import { useDesignGalleryMedia } from './useDesignGalleryMedia';
+import DesignGalleryPending from './DesignGalleryPending';
 
 export type DesignViewModalProps = {
   open: boolean;
@@ -77,13 +74,6 @@ export type DesignViewModalProps = {
   onCommentCountChange?: (newCount: number) => void;
   backLabel?: string | null;
   embeddedPanel?: { target: HTMLElement; detailsExpanded: boolean; actionsExpanded: boolean; commentsExpanded: boolean; focusComments?: boolean };
-};
-
-type ModalMedia = {
-  id: string;
-  type: 'POST_IMAGE' | 'POST_VIDEO';
-  url: string;
-  fileId?: string | null;
 };
 
 const ACTION_TILE_CLASS =
@@ -145,9 +135,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const [messageRouteBusy, setMessageRouteBusy] = React.useState(false);
   const messageRouteGeneration = React.useRef(0);
   const messageRouteInFlight = React.useRef(false);
-  const [mediaItems, setMediaItems] = React.useState<ModalMedia[]>([]);
-  const [activeMediaIndex, setActiveMediaIndex] = React.useState(0);
-  const [loadingMedia, setLoadingMedia] = React.useState(false);
   const [customComposerOpen, setCustomComposerOpen] = React.useState(false);
   const [customConfigurationId, setCustomConfigurationId] = React.useState<string | null>(null);
   const [openingCustomComposer, setOpeningCustomComposer] = React.useState(false);
@@ -171,19 +158,12 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const itemMediaUrl = item?.media?.url ?? null;
   const itemCommentsCount = item?.commentsCount ?? 0;
 
-  const fallbackMedia = React.useMemo<ModalMedia | null>(() => {
-    if (!itemId) return null;
-    return {
-      id: itemId,
-      type: itemMediaType?.toUpperCase().includes('VIDEO') ? 'POST_VIDEO' : 'POST_IMAGE',
-      url: itemMediaUrl || '',
-    };
-  }, [itemId, itemMediaType, itemMediaUrl]);
-
-  const activeMedia = mediaItems[activeMediaIndex] ?? fallbackMedia;
+  const { mediaItems, activeMedia, activeMediaIndex, selectMedia, stepMedia } = useDesignGalleryMedia({
+    open, itemId, collectionId: itemCollectionId, initialType: itemMediaType, initialUrl: itemMediaUrl,
+    embedded: isEmbedded, viewerId: isAuth && currentUserId ? currentUserId : null,
+  });
   const activeMediaId = activeMedia?.id ?? itemId;
-  const selectedMediaIdRef = React.useRef<string | null>(activeMediaId);
-  selectedMediaIdRef.current = activeMediaId;
+  const mediaPending = activeMedia?.status === 'pending';
   const savedStatusQuery = useSavedStatusQuery('COLLECTION_MEDIA', activeMediaId, {
     enabled: Boolean(open && activeMediaId && isAuth),
   });
@@ -298,117 +278,10 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     setExternalComment(null);
     setCommentText('');
     setShowCommentEmojiPicker(false);
-    const seeded: ModalMedia = {
-      id: itemId,
-      type: itemMediaType?.toUpperCase().includes('VIDEO') ? 'POST_VIDEO' : 'POST_IMAGE',
-      url: itemMediaUrl || '',
-    };
-
-    setMediaItems((current) => {
-      const existing = current[0];
-      if (
-        current.length === 1 &&
-        existing?.id === seeded.id &&
-        existing?.type === seeded.type &&
-        existing?.url === seeded.url
-      ) {
-        return current;
-      }
-      return [seeded];
-    });
-    setActiveMediaIndex(0);
   }, [open, itemId, itemMediaType, itemMediaUrl]);
   React.useEffect(() => {
     if (open) setCommentCount(itemCommentsCount);
   }, [open, itemId, itemCommentsCount]);
-
-  React.useEffect(() => {
-    let mounted = true;
-
-    const loadAllDesignMedia = async () => {
-      if (!open || !itemCollectionId) return;
-
-      setLoadingMedia(true);
-      try {
-        const detail = await fetchCollectionDetailQuery(queryClient, itemCollectionId, 'design');
-        const rawMedias = Array.isArray(detail?.medias) ? detail.medias : [];
-
-        const parsed: ModalMedia[] = rawMedias
-          .map((m: any): ModalMedia | null => {
-            const mediaId = typeof m?.id === 'string' ? m.id : null;
-            if (!mediaId) return null;
-            const file = m?.file;
-            const rawType = String(m?.mediaType ?? file?.mimeType ?? '').toUpperCase();
-            const mediaType: 'POST_IMAGE' | 'POST_VIDEO' = rawType.includes('VIDEO') ? 'POST_VIDEO' : 'POST_IMAGE';
-            const fileId = typeof file?.id === 'string' ? file.id : null;
-            const url = fileId ? (isEmbedded && mediaId === itemId ? itemMediaUrl || '' : '') : String(file?.s3Url ?? file?.url ?? '');
-            return { id: mediaId, type: mediaType, url, fileId };
-          })
-          .filter((m: ModalMedia | null): m is ModalMedia => Boolean(m));
-
-        if (!mounted) return;
-        if (parsed.length > 0) {
-          setMediaItems(parsed);
-          const seedIdx = parsed.findIndex((m) => m.id === itemId);
-          setActiveMediaIndex(seedIdx >= 0 ? seedIdx : 0);
-        }
-
-        const hydrated = await Promise.all(
-          parsed.map(async (m) => {
-            if (!m.fileId) return m;
-            if (m.url && /^https?:\/\//i.test(m.url)) return m;
-            let publicUrl: string | null = null;
-            try {
-              publicUrl = await queryClient.fetchQuery({
-                queryKey: queryKeys.media.publicUrl(m.fileId),
-                queryFn: () => brandApi.getPublicFileUrl(String(m.fileId)),
-                staleTime: WIEZ_QUERY_STALE_TIME_MS,
-                retry: false,
-              });
-            } catch {
-              publicUrl = null;
-            }
-
-            try {
-              const signed = publicUrl ?? await queryClient.fetchQuery({
-                queryKey: queryKeys.media.signedUrl(m.fileId),
-                queryFn: () => brandApi.getPrivateSignedFileUrl(String(m.fileId)),
-                staleTime: WIEZ_QUERY_STALE_TIME_MS,
-                gcTime: WIEZ_QUERY_STALE_TIME_MS,
-                retry: false,
-              });
-              return { ...m, url: signed || m.url };
-            } catch {
-              return m;
-            }
-          }),
-        );
-
-        const deduped = hydrated.filter((m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx);
-        const nextMedias = deduped.length > 0 ? deduped : (fallbackMedia ? [fallbackMedia] : []);
-
-        if (!mounted) return;
-        setMediaItems(nextMedias);
-
-        const preferredId = selectedMediaIdRef.current ?? itemId;
-        const idx = nextMedias.findIndex((m) => m.id === preferredId);
-        setActiveMediaIndex(idx >= 0 ? idx : 0);
-      } catch {
-        if (!mounted) return;
-        if (fallbackMedia) {
-          setMediaItems([fallbackMedia]);
-          setActiveMediaIndex(0);
-        }
-      } finally {
-        if (mounted) setLoadingMedia(false);
-      }
-    };
-
-    void loadAllDesignMedia();
-    return () => {
-      mounted = false;
-    };
-  }, [open, itemCollectionId, itemId, fallbackMedia, queryClient, isEmbedded, itemMediaUrl]);
 
   React.useEffect(() => {
     let mounted = true;
@@ -489,46 +362,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     if (!open || !canPatchBrand || !brandId) return;
     void ensureStatus(brandId);
   }, [brandId, canPatchBrand, ensureStatus, open]);
-
-  React.useEffect(() => {
-    if (!open) return;
-
-    const target = mediaItems[activeMediaIndex];
-    if (!target?.fileId) return;
-    if (target.url && /^https?:\/\//i.test(target.url)) return;
-
-    let cancelled = false;
-    const fileId = String(target.fileId);
-
-    void (async () => {
-      let resolved: string | null = null;
-      try {
-        resolved = await brandApi.getSignedFileUrl(fileId);
-      } catch {
-        resolved = null;
-      }
-      if (cancelled || !resolved) return;
-
-      setMediaItems((current) =>
-        current.map((media) =>
-          media.fileId === fileId && !media.url ? { ...media, url: resolved } : media,
-        ),
-      );
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, activeMediaIndex, mediaItems]);
-
-  const stepMedia = React.useCallback(
-    (delta: number) => {
-      setActiveMediaIndex(
-        (prev) => (prev + delta + mediaItems.length) % mediaItems.length,
-      );
-    },
-    [mediaItems.length],
-  );
 
   React.useEffect(() => {
     if (!open || isEmbedded || mediaItems.length < 2) return;
@@ -872,8 +705,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 onClose();
               }}
             >
-              {isVideoMedia ? (
+              {mediaPending ? <DesignGalleryPending /> : isVideoMedia ? (
                 <MediaRenderer
+                  key={activeMedia?.id}
                   kind="video"
                   src={activeMedia?.url || ''}
                   fit="contain"
@@ -884,18 +718,12 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 />
               ) : (
                 <PinchZoomImage
+                  key={activeMedia?.id}
                   src={activeMedia?.url || ''}
                   alt={item.collectionTitle || 'Design image'}
                   className="h-full max-h-full"
                 />
               )}
-
-              {/* Only show media spinner when we have no usable preview yet */}
-              {loadingMedia && !activeMedia?.url ? (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <MuseLoader size={28} />
-                </div>
-              ) : null}
 
               {showMediaNav ? (
                 <>
@@ -1253,7 +1081,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
         if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.5) stepMedia(dx < 0 ? 1 : -1);
       } : undefined}>
               <div className={embeddedPanel ? "desktop-runway-gallery-frame h-full w-full overflow-hidden bg-transparent" : CONTENT_DISPLAY_FRAME_CLASS}>
-                <MediaRenderer
+                {mediaPending ? <DesignGalleryPending /> : <MediaRenderer
+                  key={activeMedia?.id}
                   kind={activeMedia?.type === 'POST_VIDEO' ? 'video' : 'image'}
                   src={activeMedia?.url || ''}
                   fit="contain" // Override MediaRenderer's default cover constraints
@@ -1262,14 +1091,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   maxHeightClassName={embeddedPanel ? "max-h-full" : ""}
                   allowScroll={!embeddedPanel}
                   controls={true}
-                />
+                />}
               </div>
-
-              {loadingMedia && (!embeddedPanel || !activeMedia?.url) ? (
-                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/25">
-                  <MuseLoader size={30} />
-                </div>
-              ) : null}
 
               {showMediaNav ? (
                 <>
@@ -1301,9 +1124,11 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       <div className="desktop-runway-media-strip-items">
                         {mediaItems.map((media, index) => (
                           <button key={media.id} type="button" aria-label={`View image ${index + 1}`} aria-current={index === activeMediaIndex ? 'true' : undefined}
-                            onClick={event => { event.stopPropagation(); setActiveMediaIndex(index); }}>
-                            {media.type === 'POST_VIDEO' ? <span aria-hidden="true">▶</span> : (
-                              <ImageWithFallback src={media.url} fileId={media.fileId ?? undefined} alt="" fit="contain"
+                            onClick={event => { event.stopPropagation(); selectMedia(index); }}>
+                            {media.type === 'POST_VIDEO' ? <span aria-hidden="true">▶</span> : media.status === 'pending' ? (
+                              <span aria-hidden="true" className="block h-full w-full bg-black/5 dark:bg-white/5" />
+                            ) : (
+                              <ImageWithFallback src={media.url} alt="" fit="contain"
                                 className="h-full w-full" containerClassName="h-full w-full" rounded="none" loading="lazy"/>
                             )}
                           </button>

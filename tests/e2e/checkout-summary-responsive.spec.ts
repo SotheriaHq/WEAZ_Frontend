@@ -187,17 +187,22 @@ for (const {theme,width} of [
     const size=selector.getByRole('button',{name:'M',exact:true});
     const teal=selector.getByRole('button',{name:'Petroleum Teal',exact:true});
     const black=selector.getByRole('button',{name:'Black',exact:true});
+    const selectedColor='rgb(147, 51, 234)'; // --wiez-action-brand in both themes
     await size.click();
+    await expect(size).toHaveAttribute('aria-pressed','true');
+    await expect(size).toHaveCSS('background-color',selectedColor);
+    await expect(size).toHaveCSS('border-top-color',selectedColor);
     await teal.click();
     await expect(teal).toHaveAttribute('aria-pressed','true');
-    const selectedBg=await size.evaluate(el=>getComputedStyle(el).backgroundColor);
-    const selectedBorder=await size.evaluate(el=>getComputedStyle(el).borderTopColor);
-    await expect(teal).toHaveCSS('background-color',selectedBg);
-    await expect(teal).toHaveCSS('border-top-color',selectedBorder);
-    expect(await black.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(selectedBg);
+    await expect(teal).toHaveCSS('background-color',selectedColor);
+    await expect(teal).toHaveCSS('border-top-color',selectedColor);
+    await expect(black).toHaveAttribute('aria-pressed','false');
+    await expect(black).not.toHaveCSS('background-color',selectedColor);
     await black.click();
-    await expect(black).toHaveCSS('background-color',selectedBg);
+    await expect(black).toHaveAttribute('aria-pressed','true');
+    await expect(black).toHaveCSS('background-color',selectedColor);
     await expect(teal).toHaveAttribute('aria-pressed','false');
+    await expect(teal).not.toHaveCSS('background-color',selectedColor);
     const quantity=selector.getByRole('button',{name:'Decrease quantity'}).locator('xpath=following-sibling::span[1]');
     await expect(quantity).toHaveText('1');
     await expect(quantity).toHaveCSS('font-weight','700');

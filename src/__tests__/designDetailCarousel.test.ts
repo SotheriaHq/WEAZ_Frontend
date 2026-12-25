@@ -71,7 +71,7 @@ describe('the content viewer controls', () => {
   );
 
   it('keeps the arrows out of the scrolling frame', () => {
-    const frame = source.indexOf('className={CONTENT_DISPLAY_FRAME_CLASS}');
+    const frame = source.indexOf(' : CONTENT_DISPLAY_FRAME_CLASS}');
     const arrow = source.indexOf('aria-label="Previous image"', frame);
     expect(frame).toBeGreaterThan(-1);
     expect(arrow).toBeGreaterThan(frame);
@@ -80,12 +80,12 @@ describe('the content viewer controls', () => {
     const opens = (between.match(/<div\b/g) ?? []).length;
     const closes = (between.match(/<\/div>/g) ?? []).length;
 
-    expect(between).toContain('<MediaRenderer');
+    expect(between).toContain('{mediaPending ? <DesignGalleryPending /> : <MediaRenderer');
     expect(closes).toBeGreaterThan(opens);
   });
 
   it('lets the media scroll inside the wrapper that carries the overlay', () => {
-    const frame = source.indexOf('className={CONTENT_DISPLAY_FRAME_CLASS}');
+    const frame = source.indexOf(' : CONTENT_DISPLAY_FRAME_CLASS}');
     expect(frame).toBeGreaterThan(-1);
 
     const before = source.slice(0, frame);
