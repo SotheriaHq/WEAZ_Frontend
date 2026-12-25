@@ -30,3 +30,44 @@ export async function getApprovedCollectionTags(
 export function isStaleAutoRestoredCollection(status: number, restoredId: string | null, currentId: string): boolean {
   return (status === 404 || status === 410) && restoredId !== null && restoredId === currentId;
 }
+
+export function readPersistedCollectionClassification(detail: {
+  categoryId?: unknown; categoryTypeId?: unknown; subCategoryId?: unknown; type?: unknown;
+}) {
+  const id = (value: unknown) => typeof value === 'string' && value.trim() ? value : '';
+  const type = detail.type === 'MALE' || detail.type === 'FEMALE' || detail.type === 'EVERYBODY'
+    ? detail.type : null;
+  return {
+    categoryId: id(detail.categoryId),
+    // The stored canonical ID wins over a compatibility alias.
+    categoryTypeId: id(detail.categoryTypeId) || id(detail.subCategoryId),
+    type,
+  };
+}
+
+export function reconcileCollectionGarmentType(
+  categoryId: string,
+  current: string,
+  categories: readonly { id: string; types: readonly { id: string }[] }[],
+): string {
+  // A draft can hydrate before the taxonomy request returns. An empty lookup
+  // isn't proof that the saved garment type is invalid.
+  if (categories.length === 0) return current;
+  const category = categories.find((entry) => entry.id === categoryId);
+  if (!category) return '';
+  return category.types.some((type) => type.id === current)
+    ? current : category.types[0]?.id ?? '';
+}
+
+export async function applyInferredCollectionTags(
+  load: () => Promise<string[]>,
+  canApply: () => boolean,
+  apply: (tags: string[]) => void,
+): Promise<void> {
+  try {
+    const approved = await load();
+    if (canApply()) apply(approved);
+  } catch {
+    if (canApply()) apply([]);
+  }
+}

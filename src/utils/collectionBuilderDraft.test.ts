@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection } from './collectionBuilderDraft';
+import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
   it('protects hydrated collection filter IDs from later product-derived suggestions', () => {
@@ -56,4 +56,42 @@ describe('hybrid collection builder', () => {
     expect(source).toContain('hasManualTagEdits ? normalizedTags : await loadApprovedTags(inferredTagCandidates)');
     expect(source).toContain('primaryProductId && !selectedProductIds.includes(primaryProductId)');
   });
+  it('keeps server classification across taxonomy hydration and recognizes the legacy garment alias', () => {
+    const saved = readPersistedCollectionClassification({
+      categoryId: 'saved-family', categoryTypeId: 'saved-type', subCategoryId: 'legacy-type', type: 'EVERYBODY',
+    });
+    expect(saved).toEqual({categoryId: 'saved-family', categoryTypeId: 'saved-type', type: 'EVERYBODY'});
+    const categories = [{id:'product-family', types:[{id:'inferred-type'}]}, {id:'saved-family', types:[{id:'default-type'}, {id:'saved-type'}]}];
+    expect(reconcileCollectionGarmentType(saved.categoryId, saved.categoryTypeId, [])).toBe('saved-type');
+    expect(reconcileCollectionGarmentType(saved.categoryId, saved.categoryTypeId, categories)).toBe('saved-type');
+    expect(reconcileCollectionGarmentType('product-family', saved.categoryTypeId, categories)).toBe('inferred-type');
+    expect(readPersistedCollectionClassification({subCategoryId: 'legacy-type'})).toEqual({categoryId: '', categoryTypeId: 'legacy-type', type: null});
+    expect(readPersistedCollectionClassification({})).toEqual({categoryId: '', categoryTypeId: '', type: null});
+    const hydrate = source.slice(source.indexOf('const classification = readPersistedCollectionClassification'), source.indexOf('const detailFilterSelection = normalizeFilterSelectionFromDetail'));
+    expect(hydrate).toContain('setHasManualCategoryEdit(true)');
+    expect(hydrate).toContain('setHasManualSubCategoryEdit(true)');
+    expect(hydrate).toContain('setHasManualAudienceEdit(true)');
+    expect(source).toContain('!hasManualAudienceEdit && genderCounts.size > 0');
+  });
+
+  it('does not allow late inferred tags to overwrite restored or manually selected tags, but preserves inference for missing metadata', async () => {
+    let unlocked = true;
+    let resolve!: (tags: string[]) => void;
+    const apply = vi.fn();
+    const loading = applyInferredCollectionTags(() => new Promise<string[]>((done) => { resolve = done; }), () => unlocked, apply);
+    unlocked = false;
+    resolve(['product-tag']);
+    await loading;
+    expect(apply).not.toHaveBeenCalled();
+    await applyInferredCollectionTags(() => Promise.reject(new Error('lookup failed')), () => unlocked, apply);
+    expect(apply).not.toHaveBeenCalled();
+    unlocked = true;
+    await applyInferredCollectionTags(() => Promise.resolve(['approved-product-tag']), () => unlocked, apply);
+    expect(apply).toHaveBeenCalledExactlyOnceWith(['approved-product-tag']);
+    const suggested = source.slice(source.indexOf('Suggested tags from filters:'), source.indexOf('placeholder="Add hashtag..."'));
+    expect(suggested).toContain('setHasManualTagEdits(true)');
+    expect(suggested).toContain('[...prev, suggestion]');
+    expect(source).toContain('!controller.signal.aborted && !manualTagEditsRef.current');
+  });
+
 });
