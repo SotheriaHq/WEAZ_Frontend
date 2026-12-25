@@ -16,4 +16,13 @@ describe('authoritative dashboard values', () => {
     expect(presentDashboardMetrics(null,'7d')).toMatchObject({revenue:'—',orders:'—',average:'—',patches:'—',products:'—',reviewsSubtitle:'Unavailable'});
     expect(presentDashboardMetrics({range:'7d',kpis:{totalRevenue:10,totalOrders:1,paidOrders:1,paidAmountCount:1,avgOrderValue:10}},'7d').revenue).toBe('—');
   });
+  it('shows the canonical current review cohort regardless of the sales range and never invents an average', () => {
+    const data={range:'30d',currency:'NGN',kpis:{reviewCount:2,reviewScore:4.5}};
+    expect(presentDashboardMetrics(data,'30d')).toMatchObject({reviews:'4.5 / 5.0',reviewsSubtitle:'2 current reviews (all time)'});
+    expect(presentDashboardMetrics(data,'7d')).toMatchObject({reviews:'4.5 / 5.0',reviewsSubtitle:'2 current reviews (all time)'});
+    expect(presentDashboardMetrics({...data,kpis:{reviewCount:1,reviewScore:5}},'30d')).toMatchObject({reviews:'5 / 5.0',reviewsSubtitle:'1 current review (all time)'});
+    expect(presentDashboardMetrics({...data,kpis:{reviewCount:0,reviewScore:null}},'30d')).toMatchObject({reviews:'—',reviewsSubtitle:'No current reviews'});
+    expect(presentDashboardMetrics({...data,kpis:{reviewCount:null,reviewScore:null}},'30d')).toMatchObject({reviews:'—',reviewsSubtitle:'Unavailable'});
+    expect(presentDashboardMetrics({...data,kpis:{reviewCount:2,reviewScore:0}},'30d')).toMatchObject({reviews:'—',reviewsSubtitle:'Unavailable'});
+  });
 });
