@@ -133,3 +133,42 @@ for (const width of [320,390,1440]) {
     });
   }
 }
+
+
+test.describe('Embedded Store touch filter stability', () => {
+  test.use({ isMobile: true, hasTouch: true });
+  for (const width of [320, 390]) {
+    test(`can tap, change, dismiss and reopen the filter at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 730 });
+      await installOwnerMocks(page);
+      await page.goto('/studio?surface=mobile-app&tab=store');
+      const trigger = page.getByTestId('studio-store-first-row').getByRole('button', { name: /Search, filter and sort/ });
+      await expect(trigger).toBeVisible({ timeout: 25000 });
+      await trigger.tap();
+      const dialog = page.getByRole('dialog', { name: 'Filter products' });
+      await expect(dialog).toBeVisible();
+      const before = await dialog.boundingBox();
+      const drafts = dialog.getByRole('button', { name: 'Product Drafts', exact: true });
+      await drafts.tap();
+      await expect(drafts).toHaveAttribute('aria-pressed', 'true');
+      await expect(dialog).toBeVisible();
+      const after = await dialog.boundingBox();
+      expect(Math.abs(before!.y - after!.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(before!.height - after!.height)).toBeLessThanOrEqual(2);
+      const price = dialog.getByRole('button', { name: 'Price low-high', exact: true });
+      await price.tap();
+      await expect(price).toHaveAttribute('aria-pressed', 'true');
+      await page.screenshot({ path: info.outputPath('store-filter-touch.png'), animations: 'disabled' });
+      await dialog.getByRole('button', { name: 'Show results' }).tap();
+      await expect(dialog).toBeHidden();
+      await trigger.tap();
+      await expect(drafts).toHaveAttribute('aria-pressed', 'true');
+      await expect(price).toHaveAttribute('aria-pressed', 'true');
+      await dialog.getByRole('button', { name: 'Clear all' }).tap();
+      await dialog.getByRole('button', { name: 'Show results' }).tap();
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await noHorizontalOverflow(page);
+    });
+  }
+});

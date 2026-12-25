@@ -125,6 +125,27 @@ describe('store filter drawer', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
+  it('prevents programmatic focus from moving the embedded page and retains a usable filter body', async () => {
+    const { list } = groups();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    const { unmount } = render(<MemoryRouter initialEntries={['/studio?surface=mobile-app&tab=store']}>
+      <StoreFilterDrawer open title="Filter products" groups={list} onClose={vi.fn()} />
+    </MemoryRouter>);
+    try {
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Close filters' })).toHaveFocus());
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      const scrollBody = screen.getByRole('button', { name: 'Drafts' }).closest('.overflow-y-auto');
+      expect(scrollBody?.className).toContain('touch-pan-y');
+      fireEvent.click(screen.getByRole('button', { name: 'Drafts' }));
+      expect(screen.getByRole('button', { name: 'Drafts' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('dialog')).toBeVisible();
+    } finally {
+      unmount();
+      focus.mockRestore();
+      sessionStorage.clear();
+    }
+  });
+
   it('keeps the compact Store create controls and the scoped native-width account menu', () => {
     expect(catalogSource).toContain('Create Product');
     expect(catalogSource).toContain('Create Collection');
