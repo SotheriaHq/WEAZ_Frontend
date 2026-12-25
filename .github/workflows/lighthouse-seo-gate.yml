@@ -46,6 +46,9 @@ jobs:
           path: test-results/runway-desktop-stage
           if-no-files-found: ignore
 
+      - name: Product detail commerce action geometry and exact messaging route
+        run: npx playwright test --config playwright.product-commerce.config.ts
+
       - name: Market compact top controls at 390, 1069 and 1440px
         env:
           MARKET_EVIDENCE_DIR: test-results/market-compact-visuals

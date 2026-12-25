@@ -5,6 +5,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { useImagePreload } from '@/hooks/useImagePreload';
 import { productApi } from '@/api/ProductApi';
+import { getApiSecurityIdentity, getApiSessionScope } from '@/api/httpClient';
+import { VerifiedBrandBadge } from '@/components/brand/VerifiedBrandBadge';
+import ProductBrandConversationAction from '@/components/messaging/ProductBrandConversationAction';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { toToastMessage } from '@/utils/errorMessage';
@@ -23,7 +26,7 @@ import { normalizeSizingMode } from '@/types/sizing';
 import { useActiveCustomOrderConfiguration } from '@/hooks/useActiveCustomOrderConfiguration';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagging } from '@/hooks/useBagging';
-import { BRAND_ORDERS_OFF_MESSAGE, areBrandOrdersOff } from '@/lib/baggingAccess';
+import { BRAND_ORDERS_OFF_MESSAGE, BRAND_BAG_BLOCKED_MESSAGE, areBrandOrdersOff, isBrandAccountBlockedFromBagging } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
@@ -196,7 +199,7 @@ export default function InlineProductDetail({
   }, [isAuth, requiredMeasurementKeys]);
 
   const productDetailQuery = useQuery({
-    queryKey: ['market', 'product-detail', product.id],
+    queryKey: ['market', 'product-detail', product.id, getApiSecurityIdentity(), getApiSessionScope()],
     queryFn: () => productApi.getProduct(product.id),
     enabled: Boolean(product.id),
     staleTime: 5 * 60 * 1000,
@@ -204,7 +207,7 @@ export default function InlineProductDetail({
   });
   const galleryProduct = useMemo(() => {
     const detail = productDetailQuery.data;
-    if (!detail) return product;
+    if (!detail || detail.id !== product.id) return product;
     const detailMedia = Array.isArray(detail.media) ? detail.media : [];
     const detailImages = Array.isArray(detail.images) ? detail.images : [];
     return {
@@ -337,9 +340,10 @@ export default function InlineProductDetail({
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
     .filter(Boolean);
   const isOwnProduct = viewerCandidates.some((viewerId) => ownerCandidates.includes(viewerId));
+  const brandBlocked = isBrandAccountBlockedFromBagging(currentUser);
   const bagButtonLoading = Boolean(loadingByProductId[product.id]);
   const ordersOff = areBrandOrdersOff(product.brand);
-  const bagPulseStatus = ordersOff
+  const bagPulseStatus = ordersOff || brandBlocked
     ? 'disabled'
     : getPulseStatus(product.id, isStrictlyOutOfStock || isOwnProduct);
   const customOrderUnavailableReason = customOrderAvailability.isAvailable
@@ -426,6 +430,7 @@ export default function InlineProductDetail({
   });
 
   const handleAddToBag = async () => {
+    if (brandBlocked || ordersOff) { toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : BRAND_ORDERS_OFF_MESSAGE); return; }
     if (isOwnProduct) {
       toast.info('You cannot bag your own product.');
       return;
@@ -496,6 +501,7 @@ export default function InlineProductDetail({
   };
 
   const handleStartCustomOrder = async () => {
+    if (brandBlocked || ordersOff) { toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : BRAND_ORDERS_OFF_MESSAGE); return; }
     if (isOwnProduct) {
       toast.info('You cannot start a custom order on your own product.');
       return;
@@ -529,6 +535,7 @@ export default function InlineProductDetail({
       return;
     }
 
+    if (brandBlocked || ordersOff || isOwnProduct) { toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : ordersOff ? BRAND_ORDERS_OFF_MESSAGE : 'You cannot bag your own product.'); return; }
     setSavingMeasurements(true);
     try {
       await SizeFitApi.updateProfile({ measurements: normalized });
@@ -703,6 +710,7 @@ export default function InlineProductDetail({
                 <p className="text-sm font-medium text-purple-600 dark:text-purple-400 mb-1">{brandName}</p>
               )
             )}
+            {(galleryProduct.brand as { isVerified?: boolean } | undefined)?.isVerified === true && <VerifiedBrandBadge size={24} className="mb-1 drop-shadow-sm" />}
             <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{product.name}</h1>
             {isCustomOrderProduct && (
               <div className="mt-2 inline-flex items-center gap-2">
@@ -846,16 +854,16 @@ export default function InlineProductDetail({
 
           {/* Action Buttons */}
           {!isOwnProduct ? (
-            <div className={`mb-3 grid gap-3 ${isCustomOrderProduct && !isCustomOrderOnly ? 'sm:grid-cols-2' : ''}`}>
+            <div data-testid="product-primary-actions" className="mb-3 grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-stretch gap-2">
               {isCustomOrderProduct ? (
-                <span className="block w-full" title={customOrderUnavailableReason ?? undefined}>
+                <span className={`block min-w-0 w-full ${!isCustomOrderOnly ? 'col-span-2' : ''}`} title={customOrderUnavailableReason ?? undefined}>
                   <Button
                     variant="outline"
                     onClick={() => {
                       void handleStartCustomOrder();
                     }}
-                    disabled={ordersOff || startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
-                    className="w-full h-12 rounded-xl text-sm font-semibold !border-[color:var(--wiez-action-brand)]/40 !text-[color:var(--wiez-action-brand)]"
+                    disabled={brandBlocked || ordersOff || startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
+                    className="w-full min-w-0 min-h-12 h-auto py-2 px-2 rounded-xl text-xs font-semibold !border-[color:var(--wiez-action-brand)]/40 !text-[color:var(--wiez-action-brand)]"
                   >
                     <span aria-hidden="true" className="inline-flex items-center">
                       <AruIcon name="bag-it" size={16} active />
@@ -871,25 +879,26 @@ export default function InlineProductDetail({
                   size="lg"
                   fullWidth
                   onClick={handleAddToBag}
-                  disabled={ordersOff || isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
-                  className="h-14 rounded-xl text-base font-semibold shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40"
+                  disabled={brandBlocked || ordersOff || isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
+                  className={`min-w-0 min-h-12 h-auto py-2 px-2 rounded-xl text-sm font-semibold shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 ${isAuth && !brandBlocked && !ordersOff && !isStrictlyOutOfStock && !startingCustomOrder && !bagButtonLoading ? "aru-bag-action-pulse" : ""}`}
                 >
                   <span className="inline-flex items-center justify-center gap-2">
                     <BagPulseIcon
                       status={bagPulseStatus}
                       context="detail"
                       size={32}
-                      disabled={ordersOff || isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
+                      disabled={brandBlocked || ordersOff || isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
                     />
                     <span>{bagButtonLoading ? 'Bagging...' : BAG_IT_LABEL}</span>
                   </span>
                 </Button>
               ) : null}
+              <ProductBrandConversationAction brandId={product.brand?.id ?? product.brandId} actorId={currentUser?.id} authenticated={isAuth} blocked={isOwnProduct} allowNewConversation={!brandBlocked} fullWidth={!isCustomOrderProduct && isCustomOrderOnly} />
             </div>
           ) : null}
-          {ordersOff && !isOwnProduct ? (
+          {(brandBlocked || ordersOff) && !isOwnProduct ? (
             <p role="status" className="mb-3 text-xs font-medium text-slate-500 dark:text-slate-400">
-              {BRAND_ORDERS_OFF_MESSAGE}
+              {brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : BRAND_ORDERS_OFF_MESSAGE}
             </p>
           ) : null}
 
