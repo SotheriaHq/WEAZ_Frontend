@@ -106,3 +106,14 @@ it('automatically elevates CSS modal selects while retaining the body portal', (
   expect(surface?.parentElement).toBe(document.body);
   expect(surface?.style.zIndex).toBe('calc(var(--z-modal) + 1)');
 });
+
+
+it('lets standalone filter controls opt out of empty validation space without suppressing errors or changing form defaults', () => {
+  const props = { label: 'Status', value: '', onChange: vi.fn(), options: [{ value: '', label: 'All statuses' }] };
+  const { container, rerender } = render(<UniversalSelect {...props} reserveErrorSpace={false} />);
+  expect(container.querySelector('[aria-live="polite"]')).toBeNull();
+  rerender(<UniversalSelect {...props} reserveErrorSpace={false} error="Choose a status" />);
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a status');
+  rerender(<UniversalSelect {...props} />);
+  expect(container.querySelector('[aria-live="polite"]')).toBeInTheDocument();
+});

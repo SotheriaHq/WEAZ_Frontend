@@ -183,6 +183,16 @@ describe('OrderManagement', () => {
       expect(screen.getAllByText('Customer 1')[0]).toBeInTheDocument();
     });
 
+    const statusControl = screen.getByRole('button', { name: 'All statuses' });
+    const sortControl = screen.getByRole('button', { name: 'Cycle order sort' });
+    expect(statusControl.parentElement?.parentElement?.querySelector('[aria-live="polite"]')).toBeNull();
+    expect(sortControl.parentElement).toContainElement(statusControl);
+    expect(sortControl.parentElement?.className).toContain('items-start');
+    expect(sortControl.className).toContain('min-h-10');
+    expect(sortControl).toHaveTextContent('Newest');
+    fireEvent.click(sortControl);
+    expect(sortControl).toHaveTextContent('Oldest');
+
     const pendingTab = screen.getByTitle('Pending');
     fireEvent.click(pendingTab);
 

@@ -630,8 +630,8 @@ const OrderManagement: React.FC = () => {
               setSearchQuery(event.target.value);
             }}
           />
-          <div className="flex items-center gap-2">
-            <div className="flex-1 min-w-[130px] sm:min-w-[180px]">
+          <div className="flex min-w-0 items-start gap-2">
+            <div className="min-w-0 flex-1 sm:min-w-[180px]">
               <UniversalSelect
                 value={statusFilter}
                 onChange={(value) => {
@@ -639,13 +639,14 @@ const OrderManagement: React.FC = () => {
                 }}
                 options={STATUS_SELECT_OPTIONS}
                 placeholder="All statuses"
+                reserveErrorSpace={false}
                 compact
               />
             </div>
             <button
               type="button"
               onClick={cycleSort}
-              className="shrink-0 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 transition hover:border-orange-300 hover:text-orange-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white"
+              className="min-h-10 shrink-0 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 transition hover:border-orange-300 hover:text-orange-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white"
               aria-label="Cycle order sort"
             >
               {SORT_OPTIONS.find((option) => option.value === sortBy)?.label || 'Newest'}
