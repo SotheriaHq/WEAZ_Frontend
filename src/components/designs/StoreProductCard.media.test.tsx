@@ -49,6 +49,15 @@ describe('Store product card media entry', () => {
     expect(api.getSignedFileUrl).not.toHaveBeenCalled();
   });
 
+  it('normalizes the owner catalogue legacy object image entries without throwing or false missing media', async () => {
+    const ownerProduct = { ...product('owner'), images: [{ url: first }] as unknown as string[] };
+    render(<StoreProductCard product={ownerProduct} isOwnerView />);
+    expect(screen.getByAltText('Fixture owner')).toHaveAttribute('src', first);
+    expect(screen.queryByText('No image')).not.toBeInTheDocument();
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByAltText('Fixture owner')).toHaveAttribute('src', first);
+  });
+
   it('does not label a pending resolver missing, then reuses the exact same-session cached entry', async () => {
     let resolve!: (value: string) => void;
     api.getSignedS3Url.mockImplementation(() => new Promise((done) => { resolve = done; }));

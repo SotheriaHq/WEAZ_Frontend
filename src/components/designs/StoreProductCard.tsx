@@ -127,8 +127,18 @@ type ResolvedGalleryImage = {
 
 const MAX_GALLERY_ITEMS = 6;
 
-const normalizeGalleryUrl = (value?: string | null) => {
-  const raw = String(value ?? '').trim();
+const galleryUrlFrom = (value: unknown): string | null => {
+  if (typeof value === 'string') return value.trim() || null;
+  if (value && typeof value === 'object' && 'url' in value && typeof value.url === 'string') return value.url.trim() || null;
+  return null;
+};
+const galleryIdentityFrom = (value: unknown): string | null => {
+  const url = galleryUrlFrom(value);
+  return url ? getMediaUrlIdentity(url) : null;
+};
+
+const normalizeGalleryUrl = (value: unknown) => {
+  const raw = galleryUrlFrom(value);
   if (!raw) return null;
 
   try {
@@ -189,9 +199,9 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = (props) => {
   const epoch = useSyncExternalStore(subscribeMediaSession, getMediaSessionEpoch, getMediaSessionEpoch);
   const product = props.product;
   const sourceIdentity = useMemo(() => JSON.stringify([
-    product.id, product.thumbnail ? getMediaUrlIdentity(product.thumbnail) : null,
-    product.images.map(getMediaUrlIdentity),
-    product.media?.map((item) => [item.id, item.fileUploadId, item.url ? getMediaUrlIdentity(item.url) : null]),
+    product.id, galleryIdentityFrom(product.thumbnail),
+    (Array.isArray(product.images) ? product.images : []).map(galleryIdentityFrom),
+    product.media?.map((item) => [item.id, item.fileUploadId, galleryIdentityFrom(item.url)]),
   ]), [product.id, product.thumbnail, product.images, product.media]);
   const accepted = useRef({ epoch, sourceIdentity });
   const mediaAllowed = accepted.current.epoch === epoch || accepted.current.sourceIdentity !== sourceIdentity;
@@ -365,11 +375,12 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
       return undefined;
     };
 
-    const appendSource = (source: { fileId?: string; url?: string | null }) => {
+    const appendSource = (source: { fileId?: string; url?: unknown }) => {
       const fileId = typeof source.fileId === 'string' && source.fileId.trim().length > 0
         ? source.fileId.trim()
         : undefined;
-      const normalizedUrl = normalizeGalleryUrl(source.url);
+      const rawUrl = galleryUrlFrom(source.url);
+      const normalizedUrl = normalizeGalleryUrl(rawUrl);
       const key = fileId ?? (normalizedUrl ? `url:${normalizedUrl}` : null);
       if (!key || seen.has(key)) {
         return;
@@ -379,10 +390,11 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
       sources.push({
         key,
         fileId,
-        url: source.url ?? normalizedUrl,
+        url: rawUrl ?? normalizedUrl,
       });
     };
 
+    const images = Array.isArray(product.images) ? product.images : [];
     const primaryMedia = product.media?.find((item) => item.isPrimary) ?? product.media?.[0];
     const secondaryMedia = product.media && product.media.length > 1
       ? product.media.find((item) => !item.isPrimary) ?? product.media[1]
@@ -390,12 +402,12 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
 
     appendSource({
       fileId: resolveMediaFileId(primaryMedia),
-      url: primaryMedia?.url || product.thumbnail || product.images[0] || null,
+      url: primaryMedia?.url || product.thumbnail || images[0] || null,
     });
 
     appendSource({
       fileId: resolveMediaFileId(secondaryMedia),
-      url: secondaryMedia?.url || (product.images.length > 1 ? product.images[1] : null),
+      url: secondaryMedia?.url || (images.length > 1 ? images[1] : null),
     });
 
     product.media?.forEach((item) => {
@@ -403,7 +415,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
     });
 
 
-    product.images.forEach((imageUrl) => {
+    images.forEach((imageUrl) => {
       appendSource({ url: imageUrl });
     });
 
