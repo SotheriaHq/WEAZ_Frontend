@@ -34,15 +34,16 @@ export function MarketFilterChip({ label, count, pressed, disabled = false, disa
       onClick={onToggle}
       className={`inline-flex min-h-[32px] max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] disabled:cursor-not-allowed ${
         pressed
-          ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft font-bold'
+          ? 'bg-[color:var(--wiez-action-brand)] text-white font-bold'
           : disabled
             ? 'bg-black/[0.05] text-theme opacity-60 dark:bg-white/10'
             : 'aru-secondary-control'
       }`}
     >
+      {pressed ? <span aria-hidden="true">✓</span> : null}
       <span className="break-words">{label}</span>
       {typeof count === 'number' ? (
-        <span className="min-w-[1.5rem] text-right tabular-nums text-[11px] font-bold text-[color:var(--wiez-text-secondary)]">
+        <span className="min-w-[1.5rem] text-right tabular-nums text-[11px] font-bold text-current">
           {count.toLocaleString('en-NG')}
         </span>
       ) : null}

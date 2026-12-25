@@ -106,8 +106,9 @@ function MarketComposedRailImpl({
   if (items.length === 0) return null;
   const headingId = `market-section-${section.key}`;
   const secondary = section.reason ?? section.subtitle;
+  const styleRail = section.key === 'shop-by-style';
   const widthClass =
-    format === 'product-grid' || format === 'category-grid'
+    styleRail ? 'w-[112px] shrink-0 snap-start sm:w-[148px]' : format === 'product-grid' || format === 'category-grid'
       ? 'snap-start'
       : `shrink-0 snap-start ${RAIL_ITEM_WIDTH[format] ?? ''}`;
   const sectionSort = sort && section.viewAll.availableSorts.includes(sort) ? sort : null;
@@ -179,7 +180,7 @@ function MarketComposedRailImpl({
         aria-labelledby={headingId}
         onScroll={checkScroll}
         onKeyDown={handleKeyDown}
-        className={`${SCROLLER_BASE} motion-reduce:scroll-auto ${SCROLLER_LAYOUT[format]}`}
+        className={`${SCROLLER_BASE} motion-reduce:scroll-auto ${styleRail ? 'flex flex-nowrap gap-3 overflow-x-auto' : SCROLLER_LAYOUT[format]}`}
       >
         {items.map((item, offset) => {
           const index = startIndex + offset;

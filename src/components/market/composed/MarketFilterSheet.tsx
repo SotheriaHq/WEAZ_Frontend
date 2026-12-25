@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import type { MarketFacets } from '@/api/MarketV2Api';
@@ -42,6 +43,7 @@ export function MarketFilterSheet({
   onClose,
   showAudience = true,
 }: MarketFilterSheetProps) {
+  const reduceMotion = useReducedMotion();
   const isMobile = useSelector(selectIsMobile);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
@@ -70,8 +72,6 @@ export function MarketFilterSheet({
     return defaultOrderLabel ? [{ value: null, label: defaultOrderLabel }, ...options] : options;
   }, [availableSorts, defaultOrderLabel]);
 
-  if (!open) return null;
-
   const draftCount = countActiveMarketFilters(draft);
   const hasDraftChanges =
     marketFiltersKey(draft) !== marketFiltersKey(filters) || draftSort !== sort;
@@ -84,7 +84,7 @@ export function MarketFilterSheet({
 
   return (
     <OverlayPortal>
-      <div className="fixed inset-0 z-layer-modal flex items-end justify-center sm:items-center">
+      <AnimatePresence>{open ? <motion.div key="market-filter-sheet" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.16 }} className="fixed inset-0 z-layer-modal flex items-end justify-center sm:items-center">
         <button
           type="button"
           aria-label="Dismiss filters"
@@ -92,13 +92,17 @@ export function MarketFilterSheet({
           onClick={onClose}
           className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm dark:bg-black/60"
         />
-        <div
+        <motion.div
+          initial={{ y: reduceMotion ? 0 : 18 }}
+          animate={{ y: 0 }}
+          exit={{ y: reduceMotion ? 0 : 18 }}
+          transition={{ duration: reduceMotion ? 0 : 0.16 }}
           ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className="relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl bg-[color:var(--surface-primary)] shadow-2xl outline-none motion-safe:animate-slideDown sm:max-w-lg sm:rounded-3xl"
+          className="relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl bg-[color:var(--surface-primary)] shadow-2xl outline-none sm:max-w-lg sm:rounded-3xl"
         >
           <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
             <h2 id={titleId} className="text-lg font-extrabold text-[color:var(--wiez-text-primary)]">
@@ -195,8 +199,8 @@ export function MarketFilterSheet({
               Show results
             </Button>
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div> : null}</AnimatePresence>
     </OverlayPortal>
   );
 }
