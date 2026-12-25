@@ -1,9 +1,11 @@
 import React, { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import { adminDashboardApi } from '../../api/AdminApi';
 import { unwrapApiResponse } from '@/types/auth';
 import ImageWithFallback from '@/components/ImageWithFallback';
-import useCachedResource from '@/hooks/useCachedResource';
 import { WIEZ_COUNT_STALE_TIME_MS } from '@/query/queryClient';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { canAccessAdminPath } from '@/components/admin/adminNavigation';
@@ -27,16 +29,20 @@ type RecentLog = {
 };
 
 type DashboardStats = {
-  totalUsers: number;
-  activeUsers30d: number;
-  dailySignupCount: number;
+  attentionCountVersion?: number;
+  verificationQueueCount?: number | null;
+  totalUsers?: number | null;
+  activeUsers30d?: number | null;
+  dailySignupCount?: number | null;
+  signupDayTimezone?: string | null;
+  activeUsersMetric?: 'USER_RECORD_UPDATED_30D';
   showDailySignupCount: boolean;
-  totalBrands: number;
-  pendingVerifications: number;
-  pendingPayouts: number;
-  openDisputes: number;
-  ordersNeedingAttention?: number;
-  customOrdersNeedingAttention?: number;
+  totalBrands?: number | null;
+  pendingVerifications?: number | null;
+  pendingPayouts?: number | null;
+  openDisputes?: number | null;
+  ordersNeedingAttention?: number | null;
+  customOrdersNeedingAttention?: number | null;
   totalDesigns?: number;
   totalProducts?: number;
   totalCollections?: number;
@@ -44,11 +50,13 @@ type DashboardStats = {
 };
 
 type LiveBadges = {
-  customOrdersNeedingAttention: number;
-  openDisputes: number;
-  pendingPayouts: number;
-  pendingVerifications: number;
-  ordersNeedingAttention: number;
+  attentionCountVersion?: number;
+  verificationQueueCount?: number | null;
+  customOrdersNeedingAttention?: number | null;
+  openDisputes?: number | null;
+  pendingPayouts?: number | null;
+  pendingVerifications?: number | null;
+  ordersNeedingAttention?: number | null;
 };
 
 const humanAction = (action: string, verificationDecisionStatus?: string | null): { label: string; verb: string } => {
@@ -141,8 +149,13 @@ const METRIC_TILE_BASE =
 const METRIC_TILE_INTERACTIVE =
   'transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-purple-500/10';
 
+const readCount = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+const formatCount = (value: unknown): string => readCount(value)?.toLocaleString() ?? 'Unavailable';
+
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const actorId = useSelector((state: RootState) => state.user.profile?.id ?? null);
   const { hasPermission, isSuperAdmin } = useAdminPermissions();
 
   const access = useMemo(
@@ -151,69 +164,91 @@ const AdminDashboard: React.FC = () => {
   );
 
   const canOpen = useCallback(
-    (route: string) => canAccessAdminPath(route, access),
-    [access],
+    (route: string) => {
+      if (route === '/admin/users?tab=in-review') return isSuperAdmin || hasPermission('BRANDS_VERIFY');
+      if (route === '/admin/users?tab=brands' || route === '/admin/brands') return isSuperAdmin || hasPermission('BRANDS_READ');
+      if (route === '/admin/users') return isSuperAdmin || hasPermission('USERS_READ');
+      return route.startsWith('/admin/') && canAccessAdminPath(route, access);
+    },
+    [access, hasPermission, isSuperAdmin],
   );
 
   const canReadDashboard = hasPermission('DASHBOARD_READ');
 
 
-  const { data: stats, loading, error: statsError, refetch: retryStats } = useCachedResource<DashboardStats>({
-    queryKey: ['admin', 'dashboard', 'stats'],
+  const statsQuery = useQuery({
+    queryKey: ['admin', 'dashboard', 'stats', actorId],
     queryFn: async () => {
       const res = await adminDashboardApi.getStats();
-      return unwrapApiResponse<DashboardStats>(res.data as any);
+      const data = unwrapApiResponse<DashboardStats>(res.data as any);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Dashboard metrics unavailable.');
+      return data;
     },
-    enabled: canReadDashboard,
+    enabled: canReadDashboard && Boolean(actorId),
     staleTime: 60_000,
     refetchInterval: 60_000,
   });
-
-  const { data: badges, error: badgeError, refetch: retryBadges } = useCachedResource<LiveBadges>({
-    queryKey: ['admin', 'dashboard', 'badges'],
+  const badgesQuery = useQuery({
+    queryKey: ['admin', 'dashboard', 'badges', actorId],
     queryFn: async () => {
       const res = await adminDashboardApi.getLiveBadges();
-      return unwrapApiResponse<LiveBadges>(res.data as any);
+      const data = unwrapApiResponse<LiveBadges>(res.data as any);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Attention counts unavailable.');
+      return data;
     },
-    enabled: canReadDashboard,
+    enabled: canReadDashboard && Boolean(actorId),
     staleTime: WIEZ_COUNT_STALE_TIME_MS,
     refetchInterval: 20_000,
   });
-
-  const pendingVerifications =
-    badges?.pendingVerifications ?? stats?.pendingVerifications;
-  const openDisputes = badges?.openDisputes ?? stats?.openDisputes;
-  const pendingPayouts = badges?.pendingPayouts ?? stats?.pendingPayouts;
-  const ordersNeedingAttention =
-    badges?.ordersNeedingAttention ?? stats?.ordersNeedingAttention;
-  const customAttentionCount =
-    badges?.customOrdersNeedingAttention ?? stats?.customOrdersNeedingAttention ?? 0;
-
+  const { data: stats, isLoading: loading, error: statsError, refetch: retryStats } = statsQuery;
+  const { data: badges, error: badgeError, refetch: retryBadges } = badgesQuery;
+  const stale = Boolean(statsError || badgeError);
+  const recentLogs = Array.isArray(stats?.recentLogs) ? stats.recentLogs : undefined;
+  const readAttention = (key: Exclude<keyof LiveBadges, 'attentionCountVersion'>) => {
+    if (badges?.[key] === null) return { value: undefined, basis: 'Count unavailable' };
+    const guarded = key === 'customOrdersNeedingAttention' || key === 'pendingPayouts';
+    const badgeCount = readCount(badges?.[key]);
+    const fresh = guarded && badgeCount === 0 && badges?.attentionCountVersion !== 2 ? undefined : badgeCount;
+    if (fresh !== undefined) return {
+      value: fresh,
+      basis: key === 'openDisputes' && badges?.attentionCountVersion !== 2
+        ? 'Legacy count · reopened not included'
+        : badgeError ? 'Previous response' : 'Attention count',
+    };
+    const statsCount = readCount(stats?.[key]);
+    const snapshot = guarded && statsCount === 0 && stats?.attentionCountVersion !== 2 ? undefined : statsCount;
+    return {
+      value: snapshot,
+      basis: snapshot === undefined ? 'Count unavailable'
+        : key === 'openDisputes' && stats?.attentionCountVersion !== 2
+          ? 'Legacy snapshot · reopened not included'
+          : statsError ? 'Previous overview response' : 'Overview snapshot',
+    };
+  };
+  const pendingVerifications = readAttention('pendingVerifications');
+  const verificationQueue = readAttention('verificationQueueCount');
+  const openDisputes = readAttention('openDisputes');
+  const pendingPayouts = readAttention('pendingPayouts');
+  const ordersNeedingAttention = readAttention('ordersNeedingAttention');
+  const customAttention = readAttention('customOrdersNeedingAttention');
   const primaryCards = [
-    { label: 'Total Users', value: stats?.totalUsers, change: stats?.activeUsers30d != null ? `${stats.activeUsers30d.toLocaleString()} active in 30d` : 'Registered users', changeType: 'up' as const, color: 'indigo', route: '/admin/users' },
-    { label: 'Active Brands', value: stats?.totalBrands, change: 'Active on platform', changeType: 'neutral' as const, color: 'fuchsia', route: '/admin/brands' },
-    { label: 'Pending Reviews', value: pendingVerifications, change: 'Action Required', changeType: 'warning' as const, color: 'amber', route: '/admin/moderation' },
-    { label: 'Open Disputes', value: openDisputes, change: 'Needs attention', changeType: 'warning' as const, color: 'red', route: '/admin/disputes' },
+    { label: 'Total Users', value: readCount(stats?.totalUsers), change: 'Registered accounts (excludes SuperAdmins)', changeType: 'neutral' as const, color: 'indigo', route: '/admin/users' },
+    { label: 'Total Brands', value: readCount(stats?.totalBrands), change: 'Registered brands', changeType: 'neutral' as const, color: 'fuchsia', route: '/admin/users?tab=brands' },
+    { label: 'Pending Verifications', value: pendingVerifications.value, change: pendingVerifications.basis, changeType: 'warning' as const, color: 'amber', route: '/admin/users?tab=in-review' },
+    { label: 'Open Disputes', value: openDisputes.value, change: openDisputes.basis, changeType: 'warning' as const, color: 'red', route: '/admin/disputes' },
   ];
 
-  const secondaryMetrics = useMemo(() => {
-    const base = [
-      { label: 'Active (30d)', value: stats?.activeUsers30d?.toLocaleString() ?? '—', route: '/admin/users' },
-      { label: 'Pending Payouts', value: pendingPayouts?.toLocaleString() ?? '—', route: '/admin/payouts' },
-      { label: 'Orders to Ship', value: ordersNeedingAttention?.toLocaleString() ?? '—', route: '/admin/orders' },
-      { label: 'Verifications', value: pendingVerifications?.toLocaleString() ?? '—', route: '/admin/brands' },
-      { label: 'Audit Events', value: stats?.recentLogs?.length?.toString() ?? '—', route: '/admin/audit' },
-      { label: 'Products', value: stats?.totalProducts?.toLocaleString() ?? '—', route: '/admin/content?tab=products' },
-      { label: 'Designs', value: stats?.totalDesigns?.toLocaleString() ?? '—', route: '/admin/content?tab=designs' },
-      { label: 'Collections', value: stats?.totalCollections?.toLocaleString() ?? '—', route: '/admin/content?tab=collections' },
-    ];
-    if (!stats?.showDailySignupCount) return base;
-    return [
-      base[0],
-      { label: 'Signups Today', value: stats?.dailySignupCount?.toLocaleString() ?? '—', route: '/admin/users' },
-      ...base.slice(1),
-    ];
-  }, [stats, pendingPayouts, ordersNeedingAttention, pendingVerifications]);
+  const secondaryMetrics = [
+    { label: 'User records updated (30 days)', value: readCount(stats?.activeUsers30d), route: '/admin/users', basis: 'Record updates, not logins' },
+    ...(stats?.showDailySignupCount === true ? [{ label: 'Signups Today', value: readCount(stats.dailySignupCount), route: '/admin/users', basis: stats.signupDayTimezone ? `Server calendar · ${stats.signupDayTimezone}` : 'Server calendar (zone not reported)' }] : []),
+    { label: 'Open document verification queue', value: verificationQueue.value, route: '/admin/users?tab=in-review', basis: verificationQueue.basis },
+    { label: 'Payouts awaiting completion', value: pendingPayouts.value, route: '/admin/payouts', basis: pendingPayouts.basis },
+    { label: 'Paid orders pending 7+ days', value: ordersNeedingAttention.value, route: '/admin/orders', basis: ordersNeedingAttention.basis },
+    { label: 'Recent activity entries', value: recentLogs?.length, route: '/admin/audit', basis: 'Recent response only' },
+    { label: 'Products', value: readCount(stats?.totalProducts), route: '/admin/content?tab=products', basis: 'Overview' },
+    { label: 'Designs', value: readCount(stats?.totalDesigns), route: '/admin/content?tab=designs', basis: 'Overview' },
+    { label: 'Collections', value: readCount(stats?.totalCollections), route: '/admin/content?tab=collections', basis: 'Overview' },
+  ];
 
   const linkSections = useMemo(() => {
     const sections: Array<{
@@ -228,7 +263,8 @@ const AdminDashboard: React.FC = () => {
         shadow: 'shadow-fuchsia-500/10',
         items: [
           { label: 'Manage Users', route: '/admin/users' },
-          { label: 'Manage Brands', route: '/admin/brands' },
+          { label: 'Manage Brands', route: '/admin/users?tab=brands' },
+          { label: 'Store Verifications', route: '/admin/users?tab=in-review', count: verificationQueue.value },
           { label: 'Manage Content', route: '/admin/content' },
           { label: 'Finance Workspace', route: '/admin/finance' },
         ],
@@ -239,8 +275,8 @@ const AdminDashboard: React.FC = () => {
         shadow: 'shadow-amber-500/10',
         items: [
           { label: 'Content Moderation', route: '/admin/moderation' },
-          { label: 'Disputes', route: '/admin/disputes', count: stats?.openDisputes },
-          { label: 'Payouts', route: '/admin/payouts', count: stats?.pendingPayouts },
+          { label: 'Disputes', route: '/admin/disputes', count: openDisputes.value },
+          { label: 'Payouts', route: '/admin/payouts', count: pendingPayouts.value },
           { label: 'Audit Log', route: '/admin/audit' },
         ],
       },
@@ -263,11 +299,11 @@ const AdminDashboard: React.FC = () => {
         items: section.items.filter((item) => canOpen(item.route)),
       }))
       .filter((section) => section.items.length > 0);
-  }, [canOpen, stats]);
+  }, [canOpen, verificationQueue.value, openDisputes.value, pendingPayouts.value]);
 
   const openLogTarget = useCallback(
     (targetRoute: string | null | undefined) => {
-      const target = targetRoute && canOpen(targetRoute) ? targetRoute : '/admin/audit';
+      const target = targetRoute && targetRoute.startsWith('/admin/') && canOpen(targetRoute) ? targetRoute : '/admin/audit';
       if (!canOpen(target)) return;
       navigate(target);
     },
@@ -281,15 +317,9 @@ const AdminDashboard: React.FC = () => {
     red: { glow: 'bg-rose-500/10', text: 'text-rose-400' },
   };
 
-  const formatValue = (value: number | undefined) => {
-    if (value === undefined) return '—';
-    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-    if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-    return value.toLocaleString();
-  };
-
   const relativeTime = (dateStr: string) => {
     const diff = Date.now() - new Date(dateStr).getTime();
+    if (!Number.isFinite(diff) || diff < 0) return 'Time unavailable';
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return 'Just now';
     if (mins < 60) return `${mins}m ago`;
@@ -317,12 +347,10 @@ const AdminDashboard: React.FC = () => {
         <section className="rounded-2xl border border-amber-200/70 bg-amber-50/70 px-6 py-10 text-center dark:border-amber-500/30 dark:bg-amber-500/10">
           <p className="text-4xl" aria-hidden="true">🔑</p>
           <h3 className="mt-3 text-lg font-bold text-amber-900 dark:text-amber-100">
-            This admin account has no permissions yet
+            Dashboard access is not granted
           </h3>
           <p className="mx-auto mt-2 max-w-md text-sm text-amber-800/90 dark:text-amber-200/90">
-            Your account is active, but nothing has been granted to it — so there
-            are no figures to show and no consoles to open. Ask a SuperAdmin to
-            grant your permissions from Users → Team → Manage.
+            Your account does not have Dashboard Read access. Other pages you have permission to use remain available. Ask an authorized SuperAdmin if this dashboard is required for your work.
           </p>
         </section>
       </div>
@@ -333,21 +361,23 @@ const AdminDashboard: React.FC = () => {
     <div className="space-y-8">
       <div>
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Platform Overview</h2>
-        <div className="mt-1 flex items-center gap-2">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-          <span className="text-[10px] font-medium uppercase tracking-widest text-gray-500 dark:text-gray-400">Live System Status: Optimal</span>
+        <p className="text-xs text-theme-secondary">Dashboard metrics describe records and operational queues; use System monitoring for health.</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-theme-secondary">
+          <span role="status">{!actorId ? 'Dashboard unavailable until sign-in is confirmed' : stale ? (stats || badges ? 'Refresh failed · showing available previous responses' : 'Dashboard data unavailable') : statsQuery.isFetching || badgesQuery.isFetching ? 'Refreshing dashboard data…' : 'Dashboard responses loaded'}</span>
+          <button type="button" className="font-semibold text-primary underline" disabled={statsQuery.isFetching || badgesQuery.isFetching} onClick={() => void Promise.all([retryStats(), retryBadges()])}>Refresh dashboard</button>
+          {canOpen('/admin/monitoring') && <button type="button" className="font-semibold text-primary underline" onClick={() => navigate('/admin/monitoring')}>System monitoring</button>}
         </div>
       </div>
 
 
       {/* Always-visible danger flag: custom orders escalated for admin review.
           Beats/pulses so the admin can't miss it even without opening notifications. */}
-      {!loading && customAttentionCount > 0 && canOpen('/admin/orders') ? (
+      {customAttention.value !== undefined && customAttention.value > 0 && canOpen('/admin/orders') ? (
         <button
           type="button"
           onClick={() => navigate('/admin/orders?tab=custom&attention=1')}
           className="group flex w-full items-center gap-4 rounded-2xl border border-rose-300/70 bg-gradient-to-r from-rose-50 to-rose-100/60 px-5 py-4 text-left shadow-sm shadow-rose-500/10 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-rose-500/20 dark:border-rose-500/30 dark:from-rose-500/10 dark:to-rose-500/5"
-          aria-label={`${customAttentionCount} custom orders need admin review`}
+          aria-label={`${customAttention.value} custom orders need admin review`}
         >
           <span className="relative flex h-11 w-11 shrink-0 items-center justify-center">
             <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-rose-400/40" />
@@ -355,10 +385,10 @@ const AdminDashboard: React.FC = () => {
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-rose-700 dark:text-rose-200">
-              {customAttentionCount} custom {customAttentionCount === 1 ? 'order needs' : 'orders need'} your review
+              {customAttention.value} custom {customAttention.value === 1 ? 'order needs' : 'orders need'} your review
             </p>
             <p className="mt-0.5 text-xs font-medium text-rose-600/90 dark:text-rose-200/80">
-              These orders were escalated and are waiting on an admin action. Tap to open the queue.
+              Escalated for admin action · {customAttention.basis}.
             </p>
           </div>
           <span aria-hidden className="shrink-0 rounded-full bg-rose-500 px-3 py-1 text-xs font-bold text-white">Review now →</span>
@@ -374,9 +404,9 @@ const AdminDashboard: React.FC = () => {
               <div className={`absolute -right-4 -top-4 h-20 w-20 rounded-full blur-2xl ${colors.glow}`} />
               <p className="mb-1 text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{card.label}</p>
               <p className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-                {loading ? <span className="inline-block h-8 w-16 animate-pulse rounded bg-gray-200 dark:bg-white/10" /> : formatValue(card.value)}
+                {loading && card.value === undefined ? <span className="inline-block h-8 w-16 animate-pulse rounded bg-gray-200 dark:bg-white/10" /> : formatCount(card.value)}
               </p>
-              <div className={`mt-3 flex items-center gap-1 text-[10px] font-bold ${card.changeType === 'up' ? 'text-emerald-600 dark:text-emerald-400' : colors.text}`}>
+              <div className={`mt-3 flex items-center gap-1 text-[10px] font-bold ${colors.text}`}>
                 <span>{card.change}</span>
               </div>
             </>
@@ -404,7 +434,8 @@ const AdminDashboard: React.FC = () => {
           const body = (
             <>
               <p className="text-[10px] font-bold uppercase tracking-tighter text-gray-500 dark:text-gray-500">{metric.label}</p>
-              <p className="text-lg font-bold text-gray-900 dark:text-white">{loading ? '...' : metric.value}</p>
+              <p className="text-lg font-bold text-gray-900 dark:text-white">{loading && metric.value === undefined ? 'Loading…' : formatCount(metric.value)}</p>
+              <p className="text-xs text-theme-secondary">{metric.basis}</p>
             </>
           );
 
@@ -447,9 +478,9 @@ const AdminDashboard: React.FC = () => {
                   </div>
                 ))}
               </div>
-            ) : stats?.recentLogs?.length ? (
+            ) : recentLogs?.length ? (
               <div className="divide-y divide-gray-100/80 dark:divide-white/5">
-                {stats.recentLogs.slice(0, 6).map((log) => {
+                {recentLogs.slice(0, 6).map((log) => {
                   const { verb } = humanAction(log.action, log.verificationDecisionStatus);
                   const targetLabel = log.targetName || (log.targetId ? `${log.targetId.slice(0, 8)}...` : '');
                   const shouldShowTarget = log.action !== 'USER_SIGNUP' && Boolean(targetLabel) && targetLabel !== log.actorName;
@@ -488,22 +519,22 @@ const AdminDashboard: React.FC = () => {
                 })}
               </div>
             ) : (
-              <div className="py-8 text-center text-sm text-gray-400 dark:text-gray-500">No recent activity</div>
+              <div className="py-8 text-center text-sm text-gray-400 dark:text-gray-500">{recentLogs ? 'No recent activity' : 'Recent activity unavailable'}</div>
             )}
           </div>
         </div>
 
         <div className="flex flex-col overflow-hidden rounded-2xl border border-purple-200/30 bg-gradient-to-br from-white/90 to-indigo-50/30 shadow-sm shadow-indigo-500/10 backdrop-blur-sm dark:border-white/10 dark:from-white/[0.05] dark:to-indigo-900/10 lg:col-span-4">
           <div className="px-5 pt-5 pb-3">
-            <h3 className="text-base font-bold text-gray-900 dark:text-white">Live Activity</h3>
+            <h3 className="text-base font-bold text-gray-900 dark:text-white">Recent activity timeline</h3>
           </div>
           <div className="flex-1 space-y-1 px-5 pb-5">
             {loading ? (
               <div className="space-y-4">
                 {[1, 2, 3].map((i) => <div key={i} className="h-12 animate-pulse rounded bg-gray-100 dark:bg-white/5" />)}
               </div>
-            ) : stats?.recentLogs?.length ? (
-              stats.recentLogs.slice(0, 5).map((log, index) => {
+            ) : recentLogs?.length ? (
+              recentLogs.slice(0, 5).map((log, index) => {
                 const { label } = humanAction(log.action, log.verificationDecisionStatus);
                 const targetLabel = log.targetName || (log.targetId ? `${log.targetId.slice(0, 8)}...` : '');
                 const shouldShowTarget = log.action !== 'USER_SIGNUP' && Boolean(targetLabel) && targetLabel !== log.actorName;
@@ -511,10 +542,10 @@ const AdminDashboard: React.FC = () => {
                   <button
                     key={log.id}
                     type="button"
-                    onClick={() => navigate(log.targetRoute || '/admin/audit')}
+                    onClick={() => openLogTarget(log.targetRoute)}
                     className="relative -mx-1 flex w-full gap-3 rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-gray-50/50 dark:hover:bg-white/[0.03]"
                   >
-                    {index < Math.min((stats?.recentLogs?.length ?? 0) - 1, 4) ? (
+                    {index < Math.min((recentLogs?.length ?? 0) - 1, 4) ? (
                       <div className="absolute left-[6px] top-[30px] h-[calc(100%-14px)] w-px bg-gray-200/80 dark:bg-white/10" />
                     ) : null}
                     <div
@@ -539,7 +570,7 @@ const AdminDashboard: React.FC = () => {
                 );
               })
             ) : (
-              <div className="py-6 text-center text-sm text-gray-400 dark:text-gray-500">No live activity</div>
+              <div className="py-6 text-center text-sm text-gray-400 dark:text-gray-500">{recentLogs ? 'No recent activity' : 'Recent activity unavailable'}</div>
             )}
           </div>
         </div>

@@ -1,0 +1,24 @@
+name: Admin dashboard metric contract
+on:
+  pull_request:
+    paths:
+      - 'src/api/AdminApi.ts'
+      - 'src/pages/admin/AdminDashboard.tsx'
+      - 'src/pages/admin/AdminDashboard.test.tsx'
+      - '.github/workflows/admin-dashboard-metrics.yml'
+permissions:
+  contents: read
+jobs:
+  admin-dashboard-metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Mounted legacy and authoritative version 2 dashboard contracts
+        run: npx vitest run src/pages/admin/AdminDashboard.test.tsx

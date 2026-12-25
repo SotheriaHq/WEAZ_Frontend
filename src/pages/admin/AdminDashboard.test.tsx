@@ -1,9 +1,9 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { AxiosHeaders, type AxiosResponse } from 'axios';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminDashboardApi } from '@/api/AdminApi';
 import AdminDashboard from './AdminDashboard';
@@ -43,6 +43,11 @@ function mockTrend(data: unknown) {
   trend.mockResolvedValue(response(data));
 }
 
+function CurrentRoute() {
+  const location = useLocation();
+  return <output data-testid="location">{location.pathname}{location.search}</output>;
+}
+
 function renderOverview() {
   const store = configureStore({
     reducer: { user: (state = { profile: { id: 'admin-fixture' } }) => state },
@@ -52,7 +57,7 @@ function renderOverview() {
     <QueryClientProvider client={client}>
       <Provider store={store}>
         <MemoryRouter initialEntries={['/admin']}>
-          <AdminDashboard />
+          <AdminDashboard /><CurrentRoute />
         </MemoryRouter>
       </Provider>
     </QueryClientProvider>,
@@ -65,12 +70,12 @@ describe('Admin Overview daily signup trend', () => {
     permissions.hasPermission.mockReturnValue(true);
     permissions.isSuperAdmin = true;
     stats.mockResolvedValue(response({
-      totalUsers: 12, activeUsers30d: 6, dailySignupCount: 4, showDailySignupCount: true,
+      totalUsers: 12, activeUsers30d: 6, attentionCountVersion: 2, dailySignupCount: 4, showDailySignupCount: true,
       totalBrands: 3, pendingVerifications: 9, pendingPayouts: 9, openDisputes: 9,
       ordersNeedingAttention: 9, customOrdersNeedingAttention: 0, recentLogs: [],
     }));
     liveBadges.mockResolvedValue(response({
-      customOrdersNeedingAttention: 1, openDisputes: 2, pendingPayouts: 3,
+      attentionCountVersion: 2, verificationQueueCount: 7, customOrdersNeedingAttention: 1, openDisputes: 2, pendingPayouts: 3,
       pendingVerifications: 4, ordersNeedingAttention: 5,
     }));
   });
@@ -167,6 +172,69 @@ describe('Admin Overview daily signup trend', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry signup trend' }));
     expect(await screen.findByText('No signups in this period.')).toBeInTheDocument();
     expect(screen.queryByText(/Published snapshot as of|Showing the previous result/)).not.toBeInTheDocument();
+  });
+
+  it('uses truthful dashboard definitions and opens the actual document verification queue', async () => {
+    mockTrend(trendResponse('raw'));
+    renderOverview();
+    const verification = await screen.findByRole('button', { name: /Pending Verifications/ });
+    await waitFor(()=>expect(verification).toHaveTextContent('4'));
+    expect(screen.getByRole('button',{name:/Open document verification queue/})).toHaveTextContent('7');
+    expect(screen.getByRole('button', { name: /Total Brands/ })).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: /Paid orders pending 7\+ days/ })).toHaveTextContent('5');
+    expect(screen.getByRole('button', { name: /User records updated \(30 days\)/ })).toHaveTextContent('6');
+    expect(screen.queryByText(/Live System Status|Orders to Ship|Active Brands|Pending Reviews/)).not.toBeInTheDocument();
+    fireEvent.click(verification);
+    expect(screen.getByTestId('location')).toHaveTextContent('/admin/users?tab=in-review');
+  });
+
+  it('distinguishes authoritative zero, an explicitly unavailable count, and malformed values', async () => {
+    mockTrend(trendResponse('raw'));
+    liveBadges.mockResolvedValue(response({
+      attentionCountVersion: 2, pendingVerifications: 0, openDisputes: 0,
+      pendingPayouts: null, customOrdersNeedingAttention: null, ordersNeedingAttention: -1,
+    }));
+    renderOverview();
+    await waitFor(()=>expect(screen.getByRole('button', { name: /Pending Verifications/ })).toHaveTextContent(/Pending Verifications\s*0/));
+    expect(screen.getByRole('button', { name: /Open Disputes/ })).toHaveTextContent(/Open Disputes\s*0/);
+    const payouts = screen.getByRole('button', { name: /Payouts awaiting completion/ });
+    expect(payouts).toHaveTextContent('Unavailable');
+    expect(payouts).not.toHaveTextContent('9');
+    expect(screen.getByRole('button',{name:/Paid orders pending 7\+ days/})).toHaveTextContent('Overview snapshot');
+    expect(screen.queryByRole('button',{name:/custom orders need admin review/})).not.toBeInTheDocument();
+  });
+
+  it('does not mistake legacy ambiguous zero for a proven empty payout or custom-order queue', async () => {
+    mockTrend(trendResponse('raw'));
+    stats.mockResolvedValue(response({totalUsers:12, pendingPayouts:0, customOrdersNeedingAttention:0}) as any);
+    liveBadges.mockResolvedValue(response({ pendingVerifications:0, pendingPayouts:0, customOrdersNeedingAttention:0, openDisputes:2 }) as any);
+    renderOverview();
+    await waitFor(()=>expect(screen.getByRole('button',{name:/Payouts awaiting completion/})).toHaveTextContent('Unavailable'));
+    expect(screen.queryByRole('button',{name:/custom orders need admin review/})).not.toBeInTheDocument();
+    expect(screen.getByRole('button',{name:/Open Disputes/})).toHaveTextContent('reopened not included');
+  });
+
+  it('reports both requests unavailable without fake zero, no-activity or optimal-system claims', async () => {
+    mockTrend(trendResponse('raw'));
+    stats.mockRejectedValue(new Error('Offline stats'));
+    liveBadges.mockRejectedValue(new Error('Offline counts'));
+    renderOverview();
+    expect(await screen.findByText('Dashboard data unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('button',{name:/Total Users/})).toHaveTextContent('Unavailable');
+    expect(screen.getByRole('button',{name:/Payouts awaiting completion/})).toHaveTextContent('Unavailable');
+    expect(screen.queryByText('No recent activity')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Recent activity unavailable')).toHaveLength(2);
+    expect(screen.getByRole('button',{name:'Refresh dashboard'})).toBeEnabled();
+  });
+
+  it('does not route to a verification workspace without its exact permission', async () => {
+    permissions.isSuperAdmin=false;
+    permissions.hasPermission.mockImplementation((permission:string) => ['DASHBOARD_READ','USERS_READ'].includes(permission));
+    mockTrend(trendResponse('raw'));
+    renderOverview();
+    expect(await screen.findByText('Pending Verifications')).toBeVisible();
+    expect(screen.queryByRole('button',{name:/Pending Verifications/})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Store Verifications'})).not.toBeInTheDocument();
   });
 
   it('does not request a trend without Dashboard Read access', () => {
