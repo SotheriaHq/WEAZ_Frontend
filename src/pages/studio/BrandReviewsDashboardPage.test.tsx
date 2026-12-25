@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import BrandReviewsDashboardPage from './BrandReviewsDashboardPage';
@@ -124,7 +124,7 @@ describe('BrandReviewsDashboardPage', () => {
   it('renders read-only brand review dashboard data without buyer delete controls', async () => {
     renderPage();
 
-    expect(await screen.findByText('Reviews Dashboard')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Reviews' })).toBeTruthy();
     expect((await screen.findAllByText('Tailored Jacket')).length).toBeGreaterThan(0);
     expect(screen.getByText('The stitching and delivery were excellent.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /delete/i })).toBeNull();
@@ -147,5 +147,57 @@ describe('BrandReviewsDashboardPage', () => {
         details: 'This looks unrelated to the order.',
       }),
     );
+  });
+});
+
+describe('Studio review filter identity', () => {
+  beforeEach(()=>{vi.clearAllMocks();});
+  afterEach(()=>cleanup());
+
+  it('removes old actionable rows immediately while exact target/status query is pending', async()=>{
+    const design={...review,id:'review-design',targetType:'DESIGN',designId:'design-1',productId:null,reviewText:'Synthetic design review',target:{type:'DESIGN',id:'design-1',name:'Design sample'}};
+    let resolveDesign!: (value: unknown)=>void;
+    let resolvePending!: (value: unknown)=>void;
+    getBrandLifecycleDashboard.mockImplementation((query: {targetType?: string;status?:string})=>{
+      if(query.status==='PENDING_MODERATION')return new Promise(resolve=>{resolvePending=resolve;});
+      if(query.targetType==='DESIGN')return new Promise(resolve=>{resolveDesign=resolve;});
+      if(query.targetType==='PRODUCT')return Promise.resolve(dashboard);
+      return Promise.resolve({...dashboard,items:[review,design]});
+    });
+    renderPage();
+    await screen.findByText('The stitching and delivery were excellent.');
+    fireEvent.change(screen.getByLabelText('Target type'),{target:{value:'PRODUCT'}});
+    await waitFor(()=>expect(getBrandLifecycleDashboard).toHaveBeenCalledWith({limit:50,targetType:'PRODUCT'}));
+    await screen.findByText('The stitching and delivery were excellent.');
+    fireEvent.change(screen.getByLabelText('Target type'),{target:{value:'DESIGN'}});
+    await waitFor(()=>expect(getBrandLifecycleDashboard).toHaveBeenCalledWith({limit:50,targetType:'DESIGN'}));
+    expect(screen.getByText('Loading reviews for these filters…')).toBeVisible();
+    expect(screen.queryByText('The stitching and delivery were excellent.')).toBeNull();
+    expect(screen.queryByRole('button',{name:'Report'})).toBeNull();
+    expect(screen.queryByText('No lifecycle reviews match these filters.')).toBeNull();
+    await act(async()=>resolveDesign({...dashboard,items:[design]}));
+    await screen.findByText('Synthetic design review');
+    expect(screen.getAllByRole('button',{name:'Report'})).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Status'),{target:{value:'PENDING_MODERATION'}});
+    await waitFor(()=>expect(getBrandLifecycleDashboard).toHaveBeenCalledWith({limit:50,targetType:'DESIGN',status:'PENDING_MODERATION'}));
+    expect(screen.queryByText('Synthetic design review')).toBeNull();
+    expect(screen.queryByRole('button',{name:'Report'})).toBeNull();
+    await act(async()=>resolvePending({...dashboard,items:[]}));
+    expect(await screen.findByText('No lifecycle reviews match these filters.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'Clear filters'}));
+    await screen.findByText('Synthetic design review');
+    expect(screen.getByText('The stitching and delivery were excellent.')).toBeVisible();
+    expect(screen.getAllByRole('button',{name:'Report'})).toHaveLength(2);
+    expect(reportBrandLifecycleReview).not.toHaveBeenCalled();
+  });
+  it('shows the server-confirmed report or moderation state instead of another report action',async()=>{
+    const reported={...review,id:'reported',status:'FLAGGED',hiddenReason:'Brand report: OFF_TOPIC',reviewText:'Reported review'};
+    const generic={...review,id:'flagged',status:'FLAGGED',hiddenReason:'Manual moderation',reviewText:'Flagged review'};
+    getBrandLifecycleDashboard.mockResolvedValue({...dashboard,items:[reported,generic,review]});
+    renderPage();
+    expect(await screen.findByText('Reported',{exact:true})).toBeVisible();
+    expect(screen.getByText('Flagged for moderation',{exact:true})).toBeVisible();
+    expect(screen.getAllByRole('button',{name:'Report'})).toHaveLength(1);
+    expect(reportBrandLifecycleReview).not.toHaveBeenCalled();
   });
 });

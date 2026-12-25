@@ -1,0 +1,24 @@
+name: Studio Reviews filter identity regression
+on:
+  pull_request:
+    paths:
+      - 'src/pages/studio/BrandReviewsDashboardPage.tsx'
+      - 'src/pages/studio/BrandReviewsDashboardPage.test.tsx'
+      - 'tests/e2e/mobile-studio-reviews.spec.ts'
+      - '.github/workflows/studio-review-filter-regression.yml'
+permissions:
+  contents: read
+jobs:
+  studio-review-filter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Mounted Studio review filter transition
+        run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.test.tsx src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx
