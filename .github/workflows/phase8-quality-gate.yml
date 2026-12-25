@@ -46,7 +46,7 @@ jobs:
         run: npm run build
 
       - name: Compact Studio Reviews
-        run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx
+        run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts
 
       - name: Compact working hours editor
         run: npx vitest run src/components/store/WorkingHoursEditor.compact.test.tsx
