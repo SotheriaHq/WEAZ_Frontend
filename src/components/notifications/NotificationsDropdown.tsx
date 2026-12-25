@@ -12,7 +12,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { getActorDisplayName, normalizeNotification } from '@/utils/notificationAdapter';
 import type { NormalizedNotification } from '@/utils/notificationAdapter';
-import { determineActorRoute, resolveBagNotificationLinks, resolveNotificationClickRoute, isAdminVerificationVisitNotification } from '@/utils/notificationRouting';
+import { determineActorRoute, resolveBagNotificationLinks, resolveNotificationClickRoute, notificationActionLabel, isAdminVerificationVisitNotification } from '@/utils/notificationRouting';
 import { trackDropdownOpen, trackDropdownClose, trackMarkAllRead } from '@/utils/notificationTelemetry';
 import { NotificationTypes, getActionText } from '@/types/notificationTypes';
 import { NotificationIcon } from '@/components/notifications/NotificationIcon';
@@ -530,7 +530,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                     }}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${isUnread ? 'Unread' : 'Read'} notification: ${/[.!?]$/.test(actionText) ? actionText : `${actionText}.`} ${timeAgo(n.createdAt)}`}
+                    aria-label={`${isUnread ? 'Unread' : 'Read'} notification: ${/[.!?]$/.test(actionText) ? actionText : `${actionText}.`} ${timeAgo(n.createdAt)}. ${notificationActionLabel(n, isAdminConsoleUser)}`}
                   >
                     <div className="flex items-start gap-2">
                       <div className="h-6 w-6 rounded-md bg-[color:var(--brand-primary)]/15 flex items-center justify-center shrink-0 border border-theme">

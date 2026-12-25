@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NotificationsDropdown } from './NotificationsDropdown';
+import { NotificationItem } from './NotificationItem';
+import { normalizeNotification } from '@/utils/notificationAdapter';
 
 const scope = vi.hoisted(() => ({ role: 'User', type: 'REGULAR', item: null as Record<string, unknown> | null }));
 const message = 'Your custom order is waiting for a response. Review the saved offer, delivery information, and available options before deciding what happens next.';
@@ -28,7 +30,7 @@ vi.mock('@/components/ui/OverlayPortal', () => ({
 vi.mock('@/hooks/useFocusTrap', () => ({ useFocusTrap: vi.fn() }));
 
 function CurrentPath() {
-  return <output data-testid="current-path">{useLocation().pathname}</output>;
+  return <output data-testid="current-path">{useLocation().pathname + useLocation().search}</output>;
 }
 
 describe('global dropdown notification previews', () => {
@@ -82,6 +84,31 @@ describe('global dropdown notification previews', () => {
       expect(screen.getByTestId('current-path')).toHaveTextContent(orderRoute);
     },
   );
+
+  it.each([['User','REGULAR','/settings?tab=account-security'],['User','BRAND','/settings?tab=account-security'],['Admin','REGULAR','/admin']])('opens historical email verification on its exact destination for %s/%s', (role,type,to) => {
+    scope.role=role;scope.type=type;
+    const body='Your email is verified. Your account is now secured and ready.';
+    scope.item={id:'email-verified',type:'SIGNUP',message:body,targetUrl:'/',payload:{action:'EMAIL_VERIFIED',targetUrl:'/'},isRead:true};
+    mount();
+    expect(screen.getByTestId('notification-preview-message')).toHaveTextContent(body);
+    fireEvent.keyDown(screen.getByRole('button',{name:/Read notification: Your email is verified/}),{key:'Enter'});
+    expect(screen.getByTestId('current-path')).toHaveTextContent(to);
+  });
+
+  it('does not repeat the visible notification sentence in the full row and preserves distinct context', () => {
+    const body='Your email is verified. Your account is now secured and ready.';
+    const props={onAvatarClick:vi.fn(),onUsernameClick:vi.fn(),onBodyClick:vi.fn(),onMarkRead:vi.fn(),fullPage:true};
+    const note=normalizeNotification({id:'email',type:'SIGNUP',message:body,payload:{action:'EMAIL_VERIFIED',targetUrl:'/'},isRead:false});
+    const view=render(<NotificationItem {...props} notification={note}/>);
+    expect(screen.getAllByText(body,{exact:true})).toHaveLength(1);
+    expect(screen.getByText('View account security')).toBeInTheDocument();
+    const distinct={...note,id:'distinct',type:'UNKNOWN',actor:{id:'person',username:'Person',firstName:null,lastName:null,profileImage:null},target:{type:'USER' as const,id:'person',preview:'Distinct context'}};
+    view.rerender(<NotificationItem {...props} notification={distinct}/>);
+    expect(screen.getByText('Distinct context')).toBeInTheDocument();
+    expect(screen.getByText(body)).toBeInTheDocument();
+    view.rerender(<NotificationItem {...props} notification={{...distinct,id:'identical',target:{...distinct.target,preview:body}}}/>);
+    expect(screen.getAllByText(body,{exact:true})).toHaveLength(1);
+  });
 
   it('fits a narrow screen with gutters and retains View all', () => {
     vi.stubGlobal('innerWidth', 260);
