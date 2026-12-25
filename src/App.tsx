@@ -117,6 +117,7 @@ const AruIconGalleryPage = import.meta.env.DEV
 const AdminScaffold = lazy(() => import('./components/admin/AdminScaffold'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
+const AdminNeedsAttentionPage = lazy(() => import('./pages/admin/AdminNeedsAttentionPage'));
 const AdminMfaRecoveryPage = lazy(() => import('./pages/admin/AdminMfaRecoveryPage'));
 const AdminBrandVerificationReviewPage = lazy(() => import('./pages/admin/AdminBrandVerificationReviewPage'));
 const AdminContentManagementPage = lazy(() => import('./pages/admin/AdminContentManagementPage'));
@@ -985,6 +986,7 @@ const router = createBrowserRouter([
         ),
         children: [
           { index: true, element: <AdminDashboard /> },
+          { path: 'needs-attention', element: <RequireAdminPermission permission="DASHBOARD_READ">{withRouteFallback(<AdminNeedsAttentionPage />)}</RequireAdminPermission> },
           { path: 'custom-orders', element: <RequireAdminPermission permission="MODERATION_READ"><AdminCustomOrdersPage /></RequireAdminPermission> },
           { path: 'custom-orders/:orderId', element: <RequireAdminPermission permission="MODERATION_READ"><AdminCustomOrderDetailPage /></RequireAdminPermission> },
           { path: 'users', element: <RequireAdminPermission permission={['USERS_READ', 'BRANDS_READ', 'BRANDS_VERIFY']}><AdminUsersPage /></RequireAdminPermission> },
@@ -1117,3 +1119,4 @@ const App: React.FC = () => (
 );
 
 export default App;
+
