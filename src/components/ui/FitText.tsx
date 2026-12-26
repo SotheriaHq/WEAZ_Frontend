@@ -32,18 +32,24 @@ const FitText: React.FC<FitTextProps> = ({ text, maxPx, minPx = 8, className, fi
       el.style.fontSize = `${maxPx}px`;
       const available = box.clientWidth;
       if (!available) return;
-      const needed = el.scrollWidth;
+      const intrinsicWidth = () => {
+        if (!fillAvailable) return el.scrollWidth;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Math.ceil(range.getBoundingClientRect().width);
+      };
+      const needed = intrinsicWidth();
       if (needed > available) {
         let fitted = Math.max(minPx, Math.floor((maxPx * available) / needed));
         el.style.fontSize = `${fitted}px`;
         if (fillAvailable) {
-          while (fitted > minPx && el.scrollWidth > available) {
+          while (fitted > minPx && intrinsicWidth() > available) {
             fitted -= 1;
             el.style.fontSize = `${fitted}px`;
           }
           // At the minimum readable size, wrap unusually long identity text
           // rather than clipping it or resizing the surrounding header repeatedly.
-          if (el.scrollWidth > available) {
+          if (intrinsicWidth() > available) {
             el.style.whiteSpace = 'normal';
             el.style.overflowWrap = 'anywhere';
           }

@@ -477,7 +477,17 @@ for (const [width,height] of [[390,700],[960,500],[1440,936]] as const) {
     for(const text of ['Fixture Atelier','Lagos, Lagos, Nigeria']){
       const identity=main.getByText(text,{exact:true}).first();
       await expect(identity).toBeVisible();
-      expect(await identity.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1)).toBe(true);
+      const geometry=await identity.evaluate(el=>{
+        const wrapper=el.parentElement!;const bounds=wrapper.getBoundingClientRect();
+        const range=document.createRange();range.selectNodeContents(el);
+        const rects=Array.from(range.getClientRects());
+        return {horizontal:rects.length>0&&rects.every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1),
+          vertical:rects.length>0&&rects.every(r=>r.top>=bounds.top-2&&r.bottom<=bounds.bottom+2),
+          contentWidth:wrapper.scrollWidth,wrapperWidth:wrapper.clientWidth};
+      });
+      expect(geometry.horizontal,`${text} horizontal ${JSON.stringify(geometry)}`).toBe(true);
+      expect(geometry.vertical,`${text} vertical ${JSON.stringify(geometry)}`).toBe(true);
+      expect(geometry.contentWidth).toBeLessThanOrEqual(geometry.wrapperWidth+1);
     }
     await title.scrollIntoViewIfNeeded();
     const origin=await title.boundingBox();
