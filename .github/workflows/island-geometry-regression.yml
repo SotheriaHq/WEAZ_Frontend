@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'src/components/navigation/IslandBottomNav.tsx'
+      - 'src/components/SideBar.tsx'
+      - 'src/App.tsx'
+      - 'tests/e2e/main-island-route.spec.ts'
+      - 'playwright.main-island-route.config.ts'
       - 'src/index.css'
       - 'tests/e2e/island-layering.spec.ts'
       - 'playwright.island-geometry.config.ts'
@@ -45,3 +49,5 @@ jobs:
         run: npx playwright test --config=playwright.island-geometry.config.ts
       - name: Verify mounted same-width navigation-list changes
         run: npx playwright test --config=playwright.island-mounted.config.ts
+      - name: Measure committed route and visible shell frames on mobile
+        run: npx playwright test --config=playwright.main-island-route.config.ts
