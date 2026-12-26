@@ -9,6 +9,7 @@ import { reviewsApi } from '@/api/ReviewsApi';
 
 const getMyOrders = vi.fn();
 const listReviewPrompts = vi.fn();
+const listCustomOrders = vi.fn(async () => ({ items: [] as Array<Record<string, unknown>> }));
 vi.mock('@/api/ReviewApi', () => ({ default: { listReviewPrompts: (...args: unknown[]) => listReviewPrompts(...args) } }));
 
 vi.mock('react-redux', () => ({ useSelector: (select: (state: unknown) => unknown) => select({ user: { profile: { id: 'fixture-buyer' } } }) }));
@@ -25,8 +26,8 @@ vi.mock('@/api/StoreApi', () => ({
   getMyOrders: (...args: unknown[]) => getMyOrders(...args),
 }));
 
-vi.mock('@/api/CustomOrderApi', () => ({ customOrdersBuyerApi: { list: async () => ({ items: [] }) } }));
-vi.mock('@/api/MessagingApi', () => ({ messagingApi: { getBulkOrderSummaries: async () => ({ items: [] }) } }));
+vi.mock('@/api/CustomOrderApi', () => ({ customOrdersBuyerApi: { list: () => listCustomOrders() } }));
+vi.mock('@/api/MessagingApi', () => ({ messagingApi: { getBulkOrderSummaries: async () => ({ items: [] }), getBulkCustomOrderSummaries: async () => ({ items: [] }) } }));
 
 vi.mock('@/components/reviews/ReviewComposerModal', () => ({
   default: () => null,
@@ -121,5 +122,25 @@ describe('MyOrders review CTA gating', () => {
     expect(screen.queryByText('No orders yet')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('No orders yet')).toBeInTheDocument();
+  });
+  it.each([
+    ['COMPLETED', 'READY_FOR_DELIVERY', false],
+    ['CLOSED', 'READY_FOR_DELIVERY', false],
+    ['DISPUTED', 'ORDER_RECEIVED', false],
+    ['DELIVERY_ISSUE_REPORTED', 'READY_FOR_DELIVERY', false],
+    ['REFUND_IN_PROGRESS', 'ORDER_RECEIVED', false],
+    ['CANCELLED_BY_BUYER_PRE_ACCEPTANCE', 'ORDER_PLACED', false],
+    ['IN_PRODUCTION', 'DESIGN_MODE', true],
+  ])('for a %s custom order shows its %s stage: %s', async (status, stage, shown) => {
+    vi.mocked(reviewsApi.getRuntimeFlags).mockResolvedValue({ readEnabled: false, writeEnabled: false, brandRepliesEnabled: false });
+    getMyOrders.mockResolvedValue({ items: [], totalPages: 1 });
+    listCustomOrders.mockResolvedValueOnce({ items: [{
+      id: 'custom-fixture', status, paymentStatus: 'PAID', currentProgressStage: stage, sourceTitle: 'Fixture garment',
+      brand: { name: 'Fixture brand' }, createdAt: '2026-12-01T00:00:00Z', buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+    }] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><MyOrders /></MemoryRouter></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Custom Orders' }));
+    expect(await screen.findByText('Fixture garment')).toBeInTheDocument();
+    expect(screen.queryAllByText(/Order Placed|Order Received|Design Mode|Ready For Delivery/)).toHaveLength(shown ? 1 : 0);
   });
 });

@@ -6,6 +6,8 @@ import { hasOrderReceipt, OrderDetailRows, OrderReceiptView } from '@/components
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
+import { buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
+import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
@@ -36,7 +38,6 @@ import {
   type CustomOrderListItem,
   type CustomOrderPaymentVerificationResult,
   type CustomOrderProgressStage,
-  type CustomOrderStatus,
 } from '@/api/CustomOrderApi';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import {
@@ -120,18 +121,8 @@ const normalizeStatus = (value: string | undefined): string => {
   return value.trim().toUpperCase().replace(/\s+/g, '_');
 };
 
-const formatCurrency = (amount: number, currency: string): string => {
-  const safeCurrency = currency && currency.length === 3 ? currency : 'USD';
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: safeCurrency,
-      maximumFractionDigits: 0,
-    }).format(amount ?? 0);
-  } catch {
-    return `${safeCurrency} ${amount ?? 0}`;
-  }
-};
+const formatCurrency = (amount: number, currency: string): string =>
+  formatMoney(Number(amount ?? 0), currency || 'NGN');
 
 const formatDate = (iso: string): string => {
   const parsed = new Date(iso);
@@ -258,31 +249,6 @@ const getBuyerCustomDescription = (stage?: CustomOrderProgressStage | null) => {
       return 'The order is complete on the brand side and waiting for delivery handoff.';
     default:
       return 'Payment is complete and your custom order is now active in the brand workspace.';
-  }
-};
-
-const buyerLifecyclePresentation = (status?: CustomOrderStatus | null) => {
-  switch (status) {
-    case 'READY_FOR_DISPATCH':
-      return { label: 'Ready for dispatch', headline: 'Your custom order is ready for dispatch', description: 'The brand has finished production and is preparing the delivery handoff.' };
-    case 'IN_TRANSIT':
-      return { label: 'In transit', headline: 'Your custom order is on its way', description: 'The brand has handed the order to delivery.' };
-    case 'DELIVERED_PENDING_BUYER_CONFIRMATION':
-      return { label: 'Delivered — awaiting confirmation', headline: 'The brand marked your custom order delivered', description: 'Confirm delivery only after you receive your order.' };
-    case 'COMPLETED':
-      return { label: 'Completed', headline: 'Your custom order is complete', description: 'You can view the order details and payment records below.' };
-    case 'CLOSED':
-      return { label: 'Closed', headline: 'This custom order is closed', description: 'You can view the order details and payment records below.' };
-    case 'REFUND_IN_PROGRESS':
-      return { label: 'Refund in progress', headline: 'A refund is in progress', description: 'Follow the refund status below. This does not mean the refund has reached your account.' };
-    case 'DISPUTED':
-    case 'DELIVERY_ISSUE_REPORTED':
-      return { label: 'Issue under review', headline: 'An issue with your custom order is under review', description: 'Follow the current issue and any available actions below.' };
-    case 'REJECTED_BY_BRAND':
-    case 'CANCELLED_BY_BUYER_PRE_ACCEPTANCE':
-      return { label: 'Cancelled', headline: 'This custom order was cancelled', description: 'Follow any refund status and order records below.' };
-    default:
-      return null;
   }
 };
 
@@ -1818,7 +1784,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   }
 
   return (
-    <div className={mode === 'full' ? '' : 'space-y-4 lg:sticky lg:top-24 lg:self-start'}>
+    <div className={mode === 'full' ? '' : 'min-w-0 space-y-4 lg:sticky lg:top-24'}>
       {mode === 'full' && buyerId && (activeView === 'standard' ? standardStatus === 'COMPLETED' : customStatus === 'COMPLETED') && <OrderReviewPrompts key={buyerId} buyerId={buyerId} />}
       <section className={mode === 'full' ? '' : 'glass-panel rounded-3xl border border-gray-200/70 bg-white/70 p-4 backdrop-blur-md dark:border-white/10 dark:bg-white/5 sm:p-5'}>
         <div className="mb-2 flex items-center justify-between gap-3">

@@ -14,6 +14,7 @@ import OrderReviewPrompts from '@/components/reviews/OrderReviewPrompts';
 import { useReviewRuntimeFlags } from '@/hooks/useReviewRuntimeFlags';
 import { CustomOrderBadge, formatDateTime } from '@/components/custom-orders/CustomOrderUi';
 import { formatCustomOrderCode } from '@/components/custom-orders/customOrderFormatting';
+import { buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
 import useCachedResource from '@/hooks/useCachedResource';
 import { useSmartBack } from '@/hooks/useSmartBack';
 
@@ -537,7 +538,9 @@ const MyOrders: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-2">
                         <CustomOrderBadge value={order.status} />
                         <CustomOrderBadge value={order.paymentStatus} type="payment" />
-                        <CustomOrderBadge value={order.currentProgressStage ?? 'ORDER_PLACED'} type="stage" />
+                        {buyerLifecyclePresentation(order.status) ? null : (
+                          <CustomOrderBadge value={order.currentProgressStage ?? 'ORDER_PLACED'} type="stage" />
+                        )}
                       </div>
                       <span aria-hidden="true" className="text-base text-gray-300 transition-colors group-hover:text-gray-500 dark:text-gray-600 dark:group-hover:text-gray-400">›</span>
                     </div>
