@@ -807,7 +807,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
                 />
               </FieldShell>
               <FieldShell
-                label="Settlement delay hours"
+                label={formValues.finalReleaseTrigger === 'BUYER_CONFIRMATION_IMMEDIATE' && formValues.orderType === 'STANDARD_ORDER' ? 'Delay after automatic confirmation (hours)' : 'Settlement delay hours'}
                 error={formErrors.settlementDelayHours}
               >
                 <input
@@ -839,9 +839,18 @@ const AdminSettlementPoliciesPage: React.FC = () => {
                     value as SettlementPolicyFormValues['finalReleaseTrigger'],
                   )
                 }
-                options={[...SETTLEMENT_TRIGGER_OPTIONS]}
+                options={SETTLEMENT_TRIGGER_OPTIONS.some(option => option.value === formValues.finalReleaseTrigger)
+                  ? [...SETTLEMENT_TRIGGER_OPTIONS]
+                  : [...SETTLEMENT_TRIGGER_OPTIONS, { value: formValues.finalReleaseTrigger, label: `Unknown recorded trigger: ${formValues.finalReleaseTrigger}`, disabled: true }]}
+                error={formErrors.finalReleaseTrigger}
+                label="Final release trigger"
                 placeholder="Final release trigger"
               />
+              {formValues.finalReleaseTrigger === 'BUYER_CONFIRMATION_IMMEDIATE' ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Explicit valid buyer receipt makes the final settlement eligible without extra delay, unless a dispute, refund, or safety hold applies. This is prospective only: existing order snapshots and no-confirmation timing remain unchanged. Eligibility is not payout.
+                </p>
+              ) : null}
               <ToggleField
                 label="Default policy"
                 checked={formValues.isDefault}

@@ -897,7 +897,7 @@ export const adminFinanceApi = {
     upfrontReleasePercent?: number;
     settlementDelayHours?: number;
     autoReleaseDays?: number;
-    finalReleaseTrigger?: 'BUYER_DELIVERY_CONFIRMED' | 'AUTO_AFTER_DELIVERY' | 'ADMIN_APPROVED';
+    finalReleaseTrigger?: 'BUYER_CONFIRMATION' | 'BUYER_CONFIRMATION_IMMEDIATE' | 'BUYER_TIMEOUT' | 'ADMIN_APPROVAL' | 'DISPUTE_RESOLUTION';
     isDefault?: boolean;
     isActive?: boolean;
     effectiveFrom?: string;
@@ -915,7 +915,7 @@ export const adminFinanceApi = {
       upfrontReleasePercent?: number;
       settlementDelayHours?: number;
       autoReleaseDays?: number;
-      finalReleaseTrigger?: 'BUYER_DELIVERY_CONFIRMED' | 'AUTO_AFTER_DELIVERY' | 'ADMIN_APPROVED';
+      finalReleaseTrigger?: 'BUYER_CONFIRMATION' | 'BUYER_CONFIRMATION_IMMEDIATE' | 'BUYER_TIMEOUT' | 'ADMIN_APPROVAL' | 'DISPUTE_RESOLUTION';
       isDefault?: boolean;
       isActive?: boolean;
       effectiveFrom?: string;
