@@ -9,9 +9,13 @@ describe('authenticator setup key', () => {
     expect(groupSetupKey(' JBSW Y3DP ').replace(/ /g, '')).toBe('JBSWY3DP');
   });
 
-  it('offers copy and open-in-app actions next to a tap-to-select key', () => {
+  it('makes the purple key itself the copy control, with an open-in-app link', () => {
     const source = readFileSync('src/components/settings/MfaSettingsPanel.tsx', 'utf8');
-    expect(source).toContain('Copy setup key');
+    expect(source).toContain('aria-label="Copy setup key"');
+    expect(source).toContain('<button type="button" data-setup-key=""');
+    expect(source).toContain('📋');
+    expect(source).toContain('var(--wiez-text-title');
+    expect(source).toContain('Copied.');
     expect(source).toContain('navigator.clipboard.writeText(flow.setup?.secret');
     expect(source).toContain('href={flow.setup.uri}');
     expect(source).toContain('Open in authenticator app');

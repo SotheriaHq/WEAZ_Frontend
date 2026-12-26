@@ -104,17 +104,22 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
     {flow.step === 'authenticator' && flow.setup ? <>
       <p>Scan this QR code in an authenticator app, or enter the setup key manually. On this phone, open the app directly or copy the key. Keep this key private.</p>
       <div className="w-fit bg-white p-3"><QRCodeSVG value={flow.setup.uri} size={180} title="Authenticator setup QR code" /></div>
-      {/* Grouped in fours so it can be read and typed; one tap selects the whole key. */}
-      <p data-setup-key="" className="select-all break-all font-mono text-base tracking-wider" aria-label="Authenticator setup key">{groupSetupKey(flow.setup.secret)}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" className="min-h-11" onClick={async () => {
-          try { await navigator.clipboard.writeText(flow.setup?.secret ?? ''); setKeyCopy('copied'); }
-          catch { setKeyCopy('failed'); }
-        }}>Copy setup key</Button>
-        <a href={flow.setup.uri} className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium wiez-lg-surface wiez-lg-regular wiez-lg-borderless wiez-lg-interactive">Open in authenticator app</a>
+      {/* The key itself is the copy control: a copy icon, ARU purple so it reads as
+          clickable, grouped in fours for reading; a tap copies the raw key. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" data-setup-key="" aria-label="Copy setup key"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-left font-mono text-base font-semibold tracking-wider break-all underline decoration-dotted underline-offset-4 text-[color:var(--wiez-text-title,var(--wiez-action-brand))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
+          onClick={async () => {
+            try { await navigator.clipboard.writeText(flow.setup?.secret ?? ''); setKeyCopy('copied'); }
+            catch { setKeyCopy('failed'); }
+          }}>
+          <span aria-hidden="true" className="no-underline">📋</span>
+          <span className="select-all">{groupSetupKey(flow.setup.secret)}</span>
+        </button>
+        <a href={flow.setup.uri} className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 text-[color:var(--wiez-text-title,var(--wiez-action-brand))]">Open in authenticator app</a>
       </div>
-      {keyCopy === 'copied' ? <p role="status">Setup key copied. Paste it into your authenticator app as a setup key.</p> : null}
-      {keyCopy === 'failed' ? <p role="alert">Copy is unavailable. Tap the key to select it, then copy it.</p> : null}
+      {keyCopy === 'copied' ? <p role="status">Copied. Paste it into your authenticator app as a setup key.</p> : null}
+      {keyCopy === 'failed' ? <p role="alert">Copy is unavailable here. Type the key into your authenticator app, or use Open in authenticator app.</p> : null}
       <TextField id="mfa-totp-code" label="Authenticator code" aria-label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" value={flow.code} maxLength={6} onChange={event => flow.setCode(event.target.value.replace(/\D/g, ''))} />
     </> : null}
     {flow.step === 'passkey' ? <>
