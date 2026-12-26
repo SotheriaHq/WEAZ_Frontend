@@ -8,7 +8,7 @@ import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import NotificationUnreadGlyph from '@/components/navigation/NotificationUnreadGlyph';
-import IslandBottomNav from '@/components/navigation/IslandBottomNav';
+import IslandBottomNav, { ISLAND_BOTTOM_NAV_BREAKPOINT_PX } from '@/components/navigation/IslandBottomNav';
 import { useMessagingUnreadCount } from '@/hooks/useMessagingUnreadCount';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { runwayIconDef } from '@/components/icons/definitions/runway';
@@ -146,7 +146,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
     typeof window !== 'undefined' && Number.isFinite(window.innerWidth)
       ? window.innerWidth
       : viewportWidth;
-  const isMobile = liveViewportWidth < MOBILE_BREAKPOINT;
+  // Messages uses the same tablet breakpoint as its single-pane thread
+  // layout. Keep the shell margin and rail decision on the same viewport
+  // state so the fixed thread cannot run underneath a desktop rail.
+  const isMobile = location.pathname === '/messages'
+    ? viewportWidth < ISLAND_BOTTOM_NAV_BREAKPOINT_PX
+    : liveViewportWidth < MOBILE_BREAKPOINT;
   const isProfileRoute = isOwnProfilePath(location.pathname, user?.id);
   const isAdminConsoleUser = user?.role === 'SuperAdmin' || user?.role === 'Admin';
   const storeSetupComplete = useStoreSetupStatus();

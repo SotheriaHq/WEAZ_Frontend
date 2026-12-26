@@ -6,7 +6,7 @@ const brandId = '22222222-2222-4222-8222-222222222222';
 const threadId = '33333333-3333-4333-8333-333333333333';
 const participantName = 'Synthetic Atelier with a long name';
 const profile = { id: actorId, type: 'REGULAR', role: 'USER', email: 'synthetic-shopper@example.com',
-  firstName: 'Synthetic', lastName: 'Shopper', username: 'syntheticshopper', isEmailVerified: true };
+  firstName: 'Synthetic', lastName: 'Shopper', username: 'syntheticshopper', isEmailVerified: true, gender: 'MAN' };
 const participant = { id: brandId, displayName: participantName, username: 'syntheticatelier' };
 const now = '2026-12-01T10:00:00.000Z';
 const conversation = { threadId, contextType: 'DIRECT', title: 'A long synthetic conversation title about garment delivery',
@@ -81,6 +81,9 @@ for (const width of [390, 760, 768, 820, 1363]) {
     await expect(row).toBeVisible({ timeout: 30_000 });
     const listGeometry = await geometry(row);
     expect(listGeometry.overlap, JSON.stringify(listGeometry)).toBeLessThanOrEqual(1);
+    if (width < 1024) {
+      await expect(page.getByPlaceholder('Type a message...')).toHaveCount(0);
+    }
     await row.click();
     const heading = page.getByRole('heading', { name: participantName, exact: true });
     await expect(heading).toBeVisible();
@@ -99,6 +102,9 @@ for (const width of [390, 760, 768, 820, 1363]) {
     expect(composeGeometry.bottom).toBeLessThanOrEqual(936 + 1);
     const details = page.getByTitle('Conversation details', { exact: true });
     await expect(details).toBeVisible();
+    await details.click();
+    await expect(page.getByRole('button', { name: 'Close conversation details', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close conversation details', exact: true }).click({ position: { x: 10, y: 10 } });
     if (width < 1024) {
       await back.click();
       await expect(row).toBeVisible();
@@ -107,11 +113,14 @@ for (const width of [390, 760, 768, 820, 1363]) {
   });
 }
 
-test('Messages resize from tablet to 760px keeps the list and composer independent', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 936 });
+test('Messages resize from desktop through tablet to 760px keeps list and composer independent', async ({ page }) => {
+  await page.setViewportSize({ width: 1363, height: 936 });
   await setup(page);
   const row = page.getByRole('button', { name: new RegExp(participantName) });
   await expect(row).toBeVisible({ timeout: 30_000 });
+  await page.setViewportSize({ width: 820, height: 936 });
+  await expect(row).toBeVisible();
+  await expect.poll(async () => (await geometry(row)).overlap).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 760, height: 936 });
   await expect.poll(async () => (await geometry(row)).overlap).toBeLessThanOrEqual(1);
   await row.click();

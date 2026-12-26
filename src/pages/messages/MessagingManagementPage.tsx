@@ -19,7 +19,7 @@ import {
 import DesignViewModal from '@/components/designs/DesignViewModal';
 import { getDesignDetail } from '@/api/DesignApi';
 import { loadMessageDesignContext } from '@/utils/designMarketItem';
-import { selectIsMobile } from '@/features/uiSlice';
+import { selectIsMobile, selectViewportWidth } from '@/features/uiSlice';
 import type { MarketItem } from '@/types/market';
 import { useRealtime } from '@/realtime/RealtimeProvider';
 import ImageWithFallback from '@/components/ImageWithFallback';
@@ -436,6 +436,8 @@ const MessagingManagementPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const profile = useSelector((state: RootState) => state.user.profile);
+  const viewportWidth = useSelector(selectViewportWidth);
+  const compactMessaging = viewportWidth < ISLAND_BOTTOM_NAV_BREAKPOINT_PX;
   const surface: Surface = hasActiveBrandMembership(profile) ? 'BRAND' : 'BUYER';
   const [brandId, setBrandId] = useState<string | null>(null);
   const actorId = profile?.id;
@@ -728,6 +730,16 @@ const MessagingManagementPage: React.FC = () => {
     const queryThreadId = params.get('threadId') || params.get('thread');
     const hasExplicitContext = Boolean(queryOrderId || queryCustomOrderId || queryThreadId);
 
+    // A narrow inbox is a list until the reader explicitly opens a thread.
+    // Desktop may still auto-select its first row in the split-pane layout.
+    if (!hasExplicitContext) {
+      contextResolveKeyRef.current = null;
+      if (compactMessaging) {
+        if (activeId) setActiveId('');
+        return;
+      }
+    }
+
     if (conversations.length === 0 && !hasExplicitContext) {
       setActiveId('');
       return;
@@ -735,19 +747,20 @@ const MessagingManagementPage: React.FC = () => {
 
     if (queryOrderId) {
       const t = conversations.find((i) => i.contextType === 'STANDARD_ORDER' && i.orderId === queryOrderId);
-      if (t) { setActiveId(t.id); return; }
+      if (t) { contextResolveKeyRef.current = null; setActiveId(t.id); return; }
     }
     if (queryCustomOrderId) {
       const t = conversations.find((i) => i.contextType === 'CUSTOM_ORDER' && i.customOrderId === queryCustomOrderId);
-      if (t) { setActiveId(t.id); return; }
+      if (t) { contextResolveKeyRef.current = null; setActiveId(t.id); return; }
     }
 
     if (queryThreadId) {
-      if (conversations.some((i) => i.id === queryThreadId)) { setActiveId(queryThreadId); return; }
+      if (conversations.some((i) => i.id === queryThreadId)) { contextResolveKeyRef.current = null; setActiveId(queryThreadId); return; }
       const resolveKey = `t:${queryThreadId}`;
       if (contextResolveKeyRef.current !== resolveKey) {
         contextResolveKeyRef.current = resolveKey;
         void messagingApi.resolveThreadRoute(queryThreadId).then((resolved) => {
+          if (contextResolveKeyRef.current !== resolveKey) return;
           setResolvedThreadFallback(resolved);
           setActiveId(resolved.threadId);
         }).catch(() => {});
@@ -768,7 +781,7 @@ const MessagingManagementPage: React.FC = () => {
             customOrderId: queryCustomOrderId ?? undefined,
           });
         }).then((resolved) => {
-          if (!resolved?.threadId) return;
+          if (contextResolveKeyRef.current !== resolveKey || !resolved?.threadId) return;
           const enriched: ResolvedThreadRoute = {
             ...resolved,
             orderId: resolved.orderId ?? queryOrderId ?? null,
@@ -780,6 +793,7 @@ const MessagingManagementPage: React.FC = () => {
             void refreshInbox();
           }
         }).catch(() => {
+          if (contextResolveKeyRef.current !== resolveKey) return;
           toast.error('Could not open the conversation for this order.', {
             action: {
               label: 'Retry',
@@ -794,7 +808,7 @@ const MessagingManagementPage: React.FC = () => {
     if (!hasExplicitContext && (!activeId || !conversations.some((i) => i.id === activeId))) {
       setActiveId(conversations[0].id);
     }
-  }, [activeId, contextRetryNonce, conversations, params, refreshInbox, setParams]);
+  }, [activeId, compactMessaging, contextRetryNonce, conversations, params, refreshInbox, setParams]);
 
   const clearLocalUnread = useCallback((conversationId: string) => {
     setConversations((prev) =>
@@ -1677,7 +1691,7 @@ const MessagingManagementPage: React.FC = () => {
                   {/* Content */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
-                      <span className={`truncate text-[13px] ${isActive ? 'font-semibold text-purple-900 dark:text-purple-200' : item.hasUnread ? 'font-bold text-theme' : 'font-medium text-theme-secondary'}`}>
+                      <span className={`min-w-0 break-words [overflow-wrap:anywhere] text-[13px] ${isActive ? 'font-semibold text-purple-900 dark:text-purple-200' : item.hasUnread ? 'font-bold text-theme' : 'font-medium text-theme-secondary'}`}>
                         {item.participantName}
                       </span>
                       {/*
@@ -1748,8 +1762,8 @@ const MessagingManagementPage: React.FC = () => {
         ) : (
           <>
             {/* Chat header */}
-            <div className="shrink-0 flex items-center justify-between gap-3 bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm px-4 py-3">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm px-4 py-3">
+              <div className="flex flex-1 items-center gap-3 min-w-[min(100%,12rem)]">
                 {/*
                   The way back to the message list — and on a phone, the ONLY way.
 
@@ -1766,7 +1780,14 @@ const MessagingManagementPage: React.FC = () => {
                 */}
                 <button
                   type="button"
-                  onClick={() => setActiveId('')}
+                  onClick={() => {
+                    contextResolveKeyRef.current = null;
+                    setResolvedThreadFallback(null);
+                    setActiveId('');
+                    const next = new URLSearchParams(params);
+                    for (const key of ['threadId', 'thread', 'orderId', 'customOrderId', 'messageId']) next.delete(key);
+                    setParams(next, { replace: true });
+                  }}
                   aria-label="Back to messages"
                   title="Back to messages"
                   className="lg:hidden -ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl transition-colors hover:bg-gray-100 active:bg-gray-200 dark:hover:bg-white/10 dark:active:bg-white/[0.15]"
@@ -1793,13 +1814,13 @@ const MessagingManagementPage: React.FC = () => {
                 </div>
 
                 <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-theme truncate">{activeConversation.participantName}</h2>
-                  <p className="text-[11px] text-theme-secondary truncate">{activeConversation.title}</p>
+                  <h2 className="break-words [overflow-wrap:anywhere] text-sm font-semibold text-theme">{activeConversation.participantName}</h2>
+                  <p className="break-words [overflow-wrap:anywhere] text-[11px] text-theme-secondary">{activeConversation.title}</p>
                 </div>
               </div>
 
               {/* Action buttons */}
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
                 {threadOrders.length > 0 && (
                   <>
                     {/* Rule 9: no native <select> anywhere in the product. */}
@@ -1823,8 +1844,9 @@ const MessagingManagementPage: React.FC = () => {
                         placeholder="Select order"
                         size="sm"
                         compact
-                        fitContent
-                        className="shrink-0"
+                        selectedAllowWrap
+                        optionAllowWrap
+                        className="min-w-0 w-[min(100%,16rem)]"
                       />
                     )}
                   </>
@@ -1886,7 +1908,7 @@ const MessagingManagementPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowContactDetails(true)}
-                  className="rounded-lg px-2.5 py-1.5 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5 xl:hidden"
+                  className="rounded-lg px-2.5 py-1.5 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5 2xl:hidden"
                   title="Conversation details"
                 >
                   <span aria-hidden="true" className="inline-flex items-center">
