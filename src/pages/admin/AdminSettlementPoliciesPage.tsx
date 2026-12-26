@@ -425,7 +425,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/admin/finance/settlement-policies')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
+          className="pb-3 text-sm font-semibold transition-all border-b-2 border-calm text-calm-text"
         >
           Settlement Policies
         </button>

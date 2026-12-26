@@ -133,7 +133,7 @@ const THEMES: Record<string, Record<string, string>> = {
   payment: {
     PAID: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
     PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
-    REQUIRES_ACTION: 'bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300',
+    REQUIRES_ACTION: 'bg-calm-tint text-calm-text',
     PROCESSING: 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
     FAILED: 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300',
     CANCELLED: 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300',
@@ -194,7 +194,7 @@ const LEDGER_TYPE_STYLES: Record<string, string> = {
   ESCROW_RELEASE:
     'bg-sky-500/10 text-sky-700 ring-sky-500/20 dark:text-sky-300',
   PAYOUT_DISBURSED:
-    'bg-violet-500/10 text-violet-700 ring-violet-500/20 dark:text-violet-300',
+    'bg-calm-tint text-calm-text ring-black/5',
   REFUND_ISSUED:
     'bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-300',
   REVERSAL:
@@ -969,7 +969,7 @@ const AdminFinancePage: React.FC = () => {
       {isSuperAdmin && canProcess && <StandardDeliveryPilot />}
       <QueueRefundAttention />
       <SubscriptionCompensations />
-      <section className="space-y-3 rounded-2xl border border-violet-200 p-4 dark:border-violet-900">
+      <section className="space-y-3 rounded-2xl border border-calm-border p-4">
         <h2 className="font-bold">Custom-order capture liabilities</h2>
         <div className="grid grid-cols-2 gap-3"><div><p className="text-xs">Waiting-order holds</p><p className="font-bold tabular-nums">{overview?.queuedCustomHeldAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.queuedCustomHeldAmount, overview.currency)}</p></div><div><p className="text-xs">Refund obligations processing</p><p className="font-bold tabular-nums">{overview?.pendingRefundAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.pendingRefundAmount, overview.currency)}</p></div></div>
         <p className="text-xs text-slate-600 dark:text-slate-300">Pending and Up Next captures remain liabilities, separate from earned commission and payout eligibility. Refunds may be pending, settled or need attention. Payment totals include each capture once; partial refunds affect only their recorded custom-order share.</p>
@@ -979,7 +979,7 @@ const AdminFinancePage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/admin/finance')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
+          className="pb-3 text-sm font-semibold transition-all border-b-2 border-calm text-calm-text"
         >
           Finance Control
         </button>
@@ -1023,7 +1023,7 @@ const AdminFinancePage: React.FC = () => {
                 type="button"
                 onClick={() => void handleRepairCustomSettlements()}
                 disabled={busyKey === 'repair:custom-settlements'}
-                className="neu-pressed-button px-4 py-2 text-sm font-semibold text-violet-900 dark:text-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                className="neu-pressed-button px-4 py-2 text-sm font-semibold text-calm-text disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {busyKey === 'repair:custom-settlements'
                   ? 'Repairing...'
@@ -1833,7 +1833,7 @@ const AdminFinancePage: React.FC = () => {
               <Badge tone={orderStatusTone(customOrderDetail.status)} label={prettify(customOrderDetail.status)} />
               <Badge tone={toneFor(customOrderDetail.paymentStatus, 'payment')} label={prettify(customOrderDetail.paymentStatus)} />
               {customOrderDetail.currentProgressStage ? (
-                <Badge tone="bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300" label={prettify(customOrderDetail.currentProgressStage)} />
+                <Badge tone="bg-calm-tint text-calm-text" label={prettify(customOrderDetail.currentProgressStage)} />
               ) : null}
             </div>
 

@@ -37,7 +37,7 @@ const verificationStatusTone = (status: string) => {
   if (upper === 'ADDITIONAL_INFO_REQUESTED') {
     return 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200 border-amber-200 dark:border-amber-500/30';
   }
-  return 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200 border-purple-200 dark:border-purple-500/30';
+  return 'bg-calm-tint text-calm-text border-calm-border';
 };
 
 const formatStatusLabel = (status: string) => {
@@ -184,9 +184,9 @@ const InReviewPanel: React.FC = () => {
     <div className="space-y-5">
       {/* Metrics Section */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="rounded-2xl border border-purple-200/70 bg-purple-50/80 p-4 shadow-sm dark:border-purple-500/30 dark:bg-purple-500/10">
-          <p className="text-xs font-semibold uppercase tracking-wide text-purple-700 dark:text-purple-300">Pending Review</p>
-          <p className="mt-2 text-2xl font-black text-purple-900 dark:text-purple-100">{metrics.total}</p>
+        <div className="rounded-2xl border border-calm-border bg-calm-tint p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wide text-calm-text">Pending Review</p>
+          <p className="mt-2 text-2xl font-black text-calm-text">{metrics.total}</p>
         </div>
         <div className="rounded-2xl border border-blue-200/70 bg-blue-50/80 p-4 shadow-sm dark:border-blue-500/30 dark:bg-blue-500/10">
           <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">In Review</p>
@@ -212,7 +212,7 @@ const InReviewPanel: React.FC = () => {
               placeholder="Search brand, owner, or email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="col-span-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-purple-400 md:col-span-2 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="col-span-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-calm-border md:col-span-2 dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
             <FilterDropdown
               value={statusFilter}
@@ -260,7 +260,7 @@ const InReviewPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => void loadFirst()}
-              className="mt-3 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 dark:border-purple-500/30 dark:bg-purple-500/10 dark:text-purple-300"
+              className="mt-3 rounded-xl border border-calm-border bg-calm-tint px-4 py-2 text-xs font-semibold text-calm-text hover:bg-calm-tint"
             >
               🔄 Retry Loading Queue
             </button>
@@ -285,7 +285,7 @@ const InReviewPanel: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[960px] text-sm">
               <thead>
-                <tr className="border-b-2 border-purple-100/80 bg-gray-50/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-gray-400">
+                <tr className="border-b-2 border-calm-border bg-gray-50/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-gray-400">
                   <th className="px-4 py-3">Brand</th>
                   <th className="px-4 py-3">UID</th>
                   <th className="px-4 py-3">Owner</th>
@@ -304,11 +304,11 @@ const InReviewPanel: React.FC = () => {
                   return (
                     <tr
                       key={item.id}
-                      className="border-b border-gray-100/90 transition-colors even:bg-gray-50/40 hover:bg-purple-50/50 dark:border-white/5 dark:even:bg-white/[0.02] dark:hover:bg-white/5"
+                      className="border-b border-gray-100/90 transition-colors even:bg-gray-50/40 hover:bg-calm-tint dark:border-white/5 dark:even:bg-white/[0.02] dark:hover:bg-white/5"
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-gray-200/70 bg-purple-100 dark:border-white/10 dark:bg-purple-500/20">
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-gray-200/70 bg-calm-tint dark:border-white/10">
                             {item.owner?.profileImage ? (
                               <ImageWithFallback
                                 src={item.owner.profileImage}
@@ -319,7 +319,7 @@ const InReviewPanel: React.FC = () => {
                                 rounded="xl"
                               />
                             ) : (
-                              <div className="flex h-full w-full items-center justify-center text-xs font-bold text-purple-700 dark:text-purple-300">
+                              <div className="flex h-full w-full items-center justify-center text-xs font-bold text-calm-text">
                                 {String(item.name || 'BR').slice(0, 2).toUpperCase()}
                               </div>
                             )}
@@ -334,7 +334,7 @@ const InReviewPanel: React.FC = () => {
                           <div className="flex items-center gap-1.5 font-mono text-xs">
                             <Link
                               to={`/u/${item.owner.username}`}
-                              className="font-semibold text-purple-600 hover:underline dark:text-purple-400"
+                              className="font-semibold text-calm-text hover:underline"
                             >
                               {brandUid}
                             </Link>
@@ -439,7 +439,7 @@ const InReviewPanel: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-purple-100 dark:border-white/10 dark:bg-purple-500/20">
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-calm-tint dark:border-white/10">
                         {item.owner?.profileImage ? (
                           <ImageWithFallback
                             src={item.owner.profileImage}
@@ -450,7 +450,7 @@ const InReviewPanel: React.FC = () => {
                             rounded="xl"
                           />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center text-sm font-bold text-purple-700 dark:text-purple-300">
+                          <div className="flex h-full w-full items-center justify-center text-sm font-bold text-calm-text">
                             {String(item.name || 'BR').slice(0, 2).toUpperCase()}
                           </div>
                         )}
@@ -478,7 +478,7 @@ const InReviewPanel: React.FC = () => {
                         </span>
                       ) : null}
                     </span>
-                    <span className="font-mono text-purple-600 dark:text-purple-400">{brandUid}</span>
+                    <span className="font-mono text-calm-text">{brandUid}</span>
                     <span>{isClaimed ? 'Claimed' : 'Unclaimed'}</span>
                   </div>
 

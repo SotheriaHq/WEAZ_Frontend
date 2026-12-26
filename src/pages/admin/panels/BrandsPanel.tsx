@@ -71,7 +71,7 @@ const verificationState = (
   if (status === 'PENDING') {
     return {
       label: 'Awaiting review',
-      tone: 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200',
+      tone: 'bg-calm-tint text-calm-text',
       hint: 'Submitted and waiting to be claimed.',
       approved: false,
     };

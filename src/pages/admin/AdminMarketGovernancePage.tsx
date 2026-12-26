@@ -257,7 +257,7 @@ const Field: React.FC<{ label: string; children: React.ReactNode; hint?: string 
 );
 
 const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-purple-400 dark:border-white/10 dark:bg-black/20 dark:text-white';
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-calm-border dark:border-white/10 dark:bg-black/20 dark:text-white';
 
 const panelClass =
   'rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]';
@@ -860,7 +860,7 @@ const AdminMarketGovernancePage: React.FC = () => {
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Market Governance' }]} />
 
-      <section className="rounded-2xl border border-purple-200/40 bg-gradient-to-br from-white/95 via-[#f8f3ff] to-[#efe6ff] p-5 shadow-md shadow-purple-500/10 dark:border-white/10 dark:from-white/10 dark:via-[#140c1d] dark:to-[#1a1026]">
+      <section className="rounded-2xl border border-calm-border bg-gradient-to-br from-white/95 via-[#f8f3ff] to-[#efe6ff] p-5 shadow-md shadow-black/10 dark:border-white/10 dark:from-white/10 dark:via-[#140c1d] dark:to-[#1a1026]">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-950 dark:text-white">Market Governance</h1>

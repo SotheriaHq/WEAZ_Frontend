@@ -93,7 +93,7 @@ export default function BrandAutoPublishCard({ brandId, brandName }: Props) {
           <button
             type="button"
             onClick={() => setDialogOpen(true)}
-            className="rounded-md border border-gray-200 px-2 py-1 text-xs font-semibold text-gray-700 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/[0.08]"
+            className="rounded-md border border-gray-200 px-2 py-1 text-xs font-semibold text-gray-700 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/[0.08]"
           >
             {status.enabled ? 'Turn off' : 'Turn on'}
           </button>
@@ -132,7 +132,7 @@ export default function BrandAutoPublishCard({ brandId, brandName }: Props) {
               placeholder="Why is this changing? Saved to the audit log."
               aria-invalid={Boolean(reasonError)}
               aria-describedby={reasonError ? 'auto-publish-reason-error' : undefined}
-              className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+              className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             />
             {reasonError ? (
               <p id="auto-publish-reason-error" className="mt-1 text-xs font-semibold text-red-600">

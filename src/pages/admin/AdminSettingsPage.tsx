@@ -434,7 +434,7 @@ const AdminSettingsPage: React.FC = () => {
                       <td className="px-3 py-2.5">{config.isActive ? 'Yes' : 'No'}</td>
                       <td className="px-3 py-2.5 text-gray-500">{config.createdBy?.email ?? '—'}</td>
                       <td className="px-3 py-2.5">
-                        <button type="button" className="text-xs text-purple-600 hover:underline">
+                        <button type="button" className="text-xs text-calm-text hover:underline">
                           Edit
                         </button>
                       </td>
@@ -559,7 +559,7 @@ const AdminSettingsPage: React.FC = () => {
                       disabled={saveStatus.messaging === 'saving'}
                       value={val || '24'}
                       onChange={(e) => setMessagingVal(rule.key, e.target.value)}
-                      className="w-20 shrink-0 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none focus:ring-1 focus:ring-purple-400/50 dark:border-white/10 dark:bg-white/5"
+                      className="w-20 shrink-0 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none focus:ring-1 focus:ring-focus/50 dark:border-white/10 dark:bg-white/5"
                     />
                   </div>
                 </div>
@@ -605,7 +605,7 @@ const AdminSettingsPage: React.FC = () => {
                 disabled={saveStatus.reviews === 'saving'}
                 value={reviewConfigDraft}
                 onChange={(e) => setReviewConfigDraft(e.target.value)}
-                className="w-24 shrink-0 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none focus:ring-1 focus:ring-purple-400/50 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                className="w-24 shrink-0 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none focus:ring-1 focus:ring-focus/50 dark:border-white/10 dark:bg-white/5 dark:text-white"
                 aria-label="Review edit window hours"
               />
             </div>
@@ -682,7 +682,7 @@ const AdminSettingsPage: React.FC = () => {
                   key={key}
                   className={`rounded-xl border p-3.5 transition-colors ${
                     changed
-                      ? 'border-purple-300 bg-purple-50/50 dark:border-purple-500/30 dark:bg-purple-500/5'
+                      ? 'border-calm-border bg-calm-tint'
                       : 'border-gray-200/60 bg-white/60 dark:border-white/[0.08] dark:bg-white/[0.02]'
                   }`}
                 >
@@ -692,7 +692,7 @@ const AdminSettingsPage: React.FC = () => {
                       <p className="text-[11px] text-gray-500 dark:text-gray-400">{info.hint}</p>
                     </div>
                     {changed && (
-                      <span className="shrink-0 rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-600 dark:bg-purple-500/20 dark:text-purple-400">
+                      <span className="shrink-0 rounded bg-calm-tint px-1.5 py-0.5 text-[10px] font-semibold text-calm-text">
                         Changed
                       </span>
                     )}
@@ -704,7 +704,7 @@ const AdminSettingsPage: React.FC = () => {
                       step="any"
                       value={editedLimits[key] ?? ''}
                       onChange={(e) => setEditedLimits((prev) => ({ ...prev, [key]: e.target.value }))}
-                      className="min-w-0 flex-1 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none transition-shadow focus:ring-1 focus:ring-purple-400/50 dark:border-white/10 dark:bg-white/5"
+                      className="min-w-0 flex-1 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none transition-shadow focus:ring-1 focus:ring-focus/50 dark:border-white/10 dark:bg-white/5"
                     />
                     <UniversalSelect
                       value={unit}

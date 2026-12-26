@@ -315,7 +315,7 @@ const AdminModerationPage: React.FC = () => {
             {genericQueue.map((item) => (
               <div
                 key={item.id}
-                className="rounded-xl border border-purple-200/30 bg-white/60 p-4 backdrop-blur-sm dark:border-white/10 dark:bg-white/5"
+                className="rounded-xl border border-calm-border bg-white/60 p-4 backdrop-blur-sm dark:border-white/10 dark:bg-white/5"
               >
                 <div className="flex items-center justify-between gap-4">
                   <div>

@@ -538,27 +538,27 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
               value={filters.q}
               onChange={(event) => setFilters((current) => ({ ...current, q: event.target.value }))}
               placeholder="Search title or brand"
-              className="w-full min-h-10 rounded-lg border border-gray-200 bg-white py-1.5 pl-9 pr-3 text-xs text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+              className="w-full min-h-10 rounded-lg border border-gray-200 bg-white py-1.5 pl-9 pr-3 text-xs text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             />
           </div>
           <input
             value={filters.brandId}
             onChange={(event) => setFilters((current) => ({ ...current, brandId: event.target.value }))}
             placeholder="Brand ID"
-            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
           />
           <input
             type="date"
             value={filters.from}
             onChange={(event) => setFilters((current) => ({ ...current, from: event.target.value }))}
-            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             aria-label="Submitted after"
           />
           <input
             type="date"
             value={filters.to}
             onChange={(event) => setFilters((current) => ({ ...current, to: event.target.value }))}
-            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             aria-label="Submitted before"
           />
         </div>
@@ -569,7 +569,7 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
           <button
             type="button"
             onClick={() => setFilters({ status: 'ALL', entityType: 'ALL', trustTier: 'ALL', reviewMode: 'ALL', brandId: '', q: '', from: '', to: '' })}
-            className="text-xs font-semibold text-purple-600 hover:text-purple-700 dark:text-purple-300"
+            className="text-xs font-semibold text-calm-text hover:text-link"
           >
             Clear filters
           </button>
@@ -640,7 +640,7 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
                             <div className="font-semibold text-gray-900 dark:text-white">{submission.target.title || 'Untitled content'}</div>
                             <div className="text-xs text-gray-500">{submission.entityType === 'PRODUCT' ? 'Product' : 'Design'}</div>
                             {submission.previousStatus === 'CHANGES_REQUESTED' && (
-                              <div className="mt-1 inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-200">
+                              <div className="mt-1 inline-flex rounded-full bg-calm-tint px-2 py-0.5 text-[11px] font-semibold text-calm-text">
                                 Answered a change request
                               </div>
                             )}
@@ -751,7 +751,7 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
                           rows={2}
                           maxLength={500}
                           placeholder="Resolution note"
-                          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
                         />
                         <button
                           type="button"
@@ -798,7 +798,7 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
                       className={
                         'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
                         (selected.target.customOrderEnabled
-                          ? 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-200'
+                          ? 'bg-calm-tint text-calm-text'
                           : 'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300')
                       }
                     >
@@ -1027,7 +1027,7 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
             rows={5}
             maxLength={1000}
             placeholder="Optional admin note"
-            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
           />
           <div className="flex justify-end gap-2">
             <button

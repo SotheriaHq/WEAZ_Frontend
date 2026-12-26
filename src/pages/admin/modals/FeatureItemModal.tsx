@@ -127,7 +127,7 @@ const FeatureItemModal: React.FC<Props> = ({ placement, onClose, onSuccess }) =>
           onChange={(e) => setSearch(e.target.value)}
           placeholder={`Search ${searchType.toLowerCase()}s by name…`}
           aria-label={`Search ${searchType.toLowerCase()}s`}
-          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-purple-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-calm-border dark:border-white/10 dark:bg-black/20 dark:text-white"
         />
 
         {/* Results */}
@@ -145,7 +145,7 @@ const FeatureItemModal: React.FC<Props> = ({ placement, onClose, onSuccess }) =>
                 disabled={!item.eligible}
                 className={`flex w-full items-center gap-3 border-b border-gray-100 px-3 py-3 text-left transition last:border-b-0 dark:border-white/5 ${
                   selected?.entityId === item.entityId
-                    ? 'bg-purple-50 dark:bg-purple-500/10'
+                    ? 'bg-calm-tint'
                     : item.eligible
                       ? 'hover:bg-gray-50 dark:hover:bg-white/5'
                       : 'cursor-not-allowed opacity-50'
@@ -166,7 +166,7 @@ const FeatureItemModal: React.FC<Props> = ({ placement, onClose, onSuccess }) =>
                 </div>
                 {item.eligible ? (
                   selected?.entityId === item.entityId ? (
-                    <span className="shrink-0 rounded-full bg-purple-100 px-2 py-1 text-[10px] font-bold text-purple-700 dark:bg-purple-500/20 dark:text-purple-200">
+                    <span className="shrink-0 rounded-full bg-calm-tint px-2 py-1 text-[10px] font-bold text-calm-text">
                       ✅ Selected
                     </span>
                   ) : (

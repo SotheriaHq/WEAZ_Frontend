@@ -141,13 +141,13 @@ const statusBadge = (status: string | null | undefined) => {
 };
 
 const PRIMARY_CARD_BASE =
-  'group relative overflow-hidden rounded-2xl border border-purple-200/30 bg-gradient-to-br from-white/90 to-purple-50/70 p-5 text-left backdrop-blur-sm dark:border-white/10 dark:from-white/[0.06] dark:to-purple-900/20';
+  'group relative overflow-hidden rounded-2xl border border-calm-border bg-gradient-to-br from-white/90 to-neutral-50/70 p-5 text-left backdrop-blur-sm dark:border-white/10 dark:from-white/[0.06] dark:to-neutral-900/20';
 const PRIMARY_CARD_INTERACTIVE =
-  'transition-all hover:-translate-y-0.5 hover:scale-[1.01] hover:border-purple-300/50 hover:shadow-xl hover:shadow-purple-500/10 dark:hover:border-white/20 dark:hover:shadow-black/30';
+  'transition-all hover:-translate-y-0.5 hover:scale-[1.01] hover:border-calm-border hover:shadow-xl hover:shadow-black/10 dark:hover:border-white/20 dark:hover:shadow-black/30';
 const METRIC_TILE_BASE =
-  'flex flex-col items-center rounded-xl border border-purple-200/30 bg-gradient-to-br from-white/80 to-purple-50/40 p-3 dark:border-white/10 dark:from-white/[0.05] dark:to-purple-900/10';
+  'flex flex-col items-center rounded-xl border border-calm-border bg-gradient-to-br from-white/80 to-neutral-50/40 p-3 dark:border-white/10 dark:from-white/[0.05] dark:to-neutral-900/10';
 const METRIC_TILE_INTERACTIVE =
-  'transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-purple-500/10';
+  'transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/10';
 
 const readCount = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
@@ -259,8 +259,8 @@ const AdminDashboard: React.FC = () => {
     }> = [
       {
         title: 'Quick Actions',
-        gradient: 'to-fuchsia-50/30 dark:to-fuchsia-900/10',
-        shadow: 'shadow-fuchsia-500/10',
+        gradient: 'to-neutral-50/30 dark:to-neutral-900/10',
+        shadow: 'shadow-black/10',
         items: [
           { label: 'Manage Users', route: '/admin/users' },
           { label: 'Manage Brands', route: '/admin/users?tab=brands' },
@@ -312,7 +312,7 @@ const AdminDashboard: React.FC = () => {
 
   const colorMap: Record<string, { glow: string; text: string }> = {
     indigo: { glow: 'bg-indigo-500/10', text: 'text-indigo-400' },
-    fuchsia: { glow: 'bg-fuchsia-500/10', text: 'text-fuchsia-400' },
+    fuchsia: { glow: 'bg-calm-tint', text: 'text-calm' },
     amber: { glow: 'bg-amber-500/10', text: 'text-amber-400' },
     red: { glow: 'bg-rose-500/10', text: 'text-rose-400' },
   };
@@ -458,11 +458,11 @@ const AdminDashboard: React.FC = () => {
       <AdminSignupTrend />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="overflow-hidden rounded-2xl border border-purple-200/30 bg-gradient-to-br from-white/90 to-purple-50/40 shadow-sm shadow-purple-500/10 backdrop-blur-sm dark:border-white/10 dark:from-white/[0.05] dark:to-purple-900/10 lg:col-span-8">
+        <div className="overflow-hidden rounded-2xl border border-calm-border bg-gradient-to-br from-white/90 to-neutral-50/40 shadow-sm shadow-black/10 backdrop-blur-sm dark:border-white/10 dark:from-white/[0.05] dark:to-neutral-900/10 lg:col-span-8">
           <div className="flex items-center justify-between px-5 pt-5 pb-3">
             <h3 className="text-base font-bold text-gray-900 dark:text-white">Recent Activity</h3>
             {canOpen('/admin/audit') ? (
-              <button onClick={() => navigate('/admin/audit')} className="text-xs font-bold text-purple-600 hover:underline dark:text-fuchsia-400">View All</button>
+              <button onClick={() => navigate('/admin/audit')} className="text-xs font-bold text-calm-text hover:underline">View All</button>
             ) : null}
           </div>
           <div className="px-5 pb-5">
@@ -506,14 +506,14 @@ const AdminDashboard: React.FC = () => {
                         <p className="text-[13px] leading-snug text-gray-700 dark:text-gray-200">
                           <span className="font-semibold text-gray-900 dark:text-white">{log.actorName || 'User'}</span>{' '}
                           <span className={`font-medium ${actionColor(log.action, log.verificationDecisionStatus)}`}>{verb}</span>{' '}
-                          {shouldShowTarget ? <span className="font-semibold text-gray-900 transition-colors group-hover:text-purple-600 dark:text-white dark:group-hover:text-fuchsia-400">{targetLabel}</span> : null}
+                          {shouldShowTarget ? <span className="font-semibold text-gray-900 transition-colors group-hover:text-link dark:text-white">{targetLabel}</span> : null}
                         </p>
                         <div className="mt-0.5 flex items-center gap-2">
                           <span className="text-[10px] text-gray-400 dark:text-gray-500">{relativeTime(log.createdAt)}</span>
                           {log.targetStatus ? statusBadge(log.targetStatus) : null}
                         </div>
                       </div>
-                      <span aria-hidden="true" className="shrink-0 text-gray-300 transition-colors group-hover:text-purple-400 dark:text-gray-600">›</span>
+                      <span aria-hidden="true" className="shrink-0 text-gray-300 transition-colors group-hover:text-calm dark:text-gray-600">›</span>
                     </button>
                   );
                 })}
@@ -524,7 +524,7 @@ const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-col overflow-hidden rounded-2xl border border-purple-200/30 bg-gradient-to-br from-white/90 to-indigo-50/30 shadow-sm shadow-indigo-500/10 backdrop-blur-sm dark:border-white/10 dark:from-white/[0.05] dark:to-indigo-900/10 lg:col-span-4">
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-calm-border bg-gradient-to-br from-white/90 to-indigo-50/30 shadow-sm shadow-indigo-500/10 backdrop-blur-sm dark:border-white/10 dark:from-white/[0.05] dark:to-indigo-900/10 lg:col-span-4">
           <div className="px-5 pt-5 pb-3">
             <h3 className="text-base font-bold text-gray-900 dark:text-white">Recent activity timeline</h3>
           </div>
@@ -592,7 +592,7 @@ const AdminDashboard: React.FC = () => {
                     {link.count != null && link.count > 0 ? (
                       <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">{link.count}</span>
                     ) : null}
-                    <span aria-hidden="true" className="text-gray-300 transition-colors group-hover:text-purple-400 dark:text-gray-600">›</span>
+                    <span aria-hidden="true" className="text-gray-300 transition-colors group-hover:text-calm dark:text-gray-600">›</span>
                   </div>
                 </button>
               ))}
