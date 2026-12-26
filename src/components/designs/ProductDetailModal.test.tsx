@@ -160,10 +160,10 @@ describe('Wave 4A Product Detail Vertical Slice (ProductDetailModal)', () => {
 
     const wishlistBtns = screen.getAllByRole('button', { name: /Add to Wishlist/i });
     const secondaryWishlistBtn = wishlistBtns[1];
-    expect(secondaryWishlistBtn).toHaveClass('wiez-lg-surface');
+    expect(secondaryWishlistBtn).toHaveClass('aru-secondary-control', 'border-transparent');
 
     const shareBtn = screen.getByRole('button', { name: /Share product/i });
-    expect(shareBtn).toHaveClass('wiez-lg-surface');
+    expect(shareBtn).toHaveClass('aru-secondary-control', 'border-transparent');
   });
 
   it('shows each low size count without selection and never estimates one', () => {
