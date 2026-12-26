@@ -124,7 +124,7 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await dismissFixtureConsent(page);
     await expect(stage).toBeVisible();
     const guide=page.getByRole('region',{name:'Runway guide'});
-    if(await guide.isVisible()) await guide.getByRole('button',{name:'Skip'}).click();
+    if(await guide.isVisible()) await guide.getByRole('button',{name:'Skip tour'}).click();
     await expect(page.getByRole('region',{name:'How to browse Runway'})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Got it'})).toHaveCount(0);
     const before=await meta.boundingBox();
@@ -150,7 +150,12 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     const [bagBounds,actionBounds]=await Promise.all([bag.boundingBox(),actions.boundingBox()]);
     expect(bagBounds!.width/actionBounds!.width).toBeGreaterThan(.55);
     expect(bagBounds!.width/actionBounds!.width).toBeLessThan(.65);
-    expect(await secondary.count()).toBe(4);
+    // Clip moved onto the media with threads, as on mobile.
+    expect(await secondary.count()).toBe(3);
+    const mediaRail=stage.locator('.desktop-runway-media-rail');
+    await expect(mediaRail).toBeVisible();
+    await expect(mediaRail.getByRole('button',{name:/^Clip/})).toBeVisible();
+    await expect(page.locator('.desktop-runway-progress')).toHaveCount(0);
     const actionRows=await secondary.evaluateAll(els=>els.map(el=>Math.round(el.getBoundingClientRect().y)));
     expect(new Set(actionRows).size).toBe(1);
     const message=meta.getByRole('button',{name:'Message Brand',exact:true});
@@ -208,6 +213,8 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
       expect(Math.abs(after![key]-before![key])).toBeLessThanOrEqual(2);
       expect(Math.abs(stageAfter![key]-stageBefore![key])).toBeLessThanOrEqual(2);
     }
+    await expect(rail.getByRole('searchbox')).toHaveCount(0);
+    await rail.getByRole('button',{name:'Search designs'}).click();
     await rail.getByRole('searchbox').fill('Kaftan');
     await rail.getByRole('button',{name:'Apply filters'}).click();
     await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(0);
@@ -215,12 +222,15 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await rail.getByRole('button',{name:'Kaftan'}).click();
     await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
     await rail.getByRole('searchbox').clear();
+    await rail.getByRole('button',{name:'Apply filters'}).click();
+    await rail.getByRole('button',{name:'Filter by tag'}).click();
     await rail.getByRole('textbox',{name:'Filter discovery by tag'}).fill('adire');
     await rail.getByRole('button',{name:'Apply filters'}).click();
     await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(0);
     await expect(rail.getByRole('button',{name:'Buba Set'})).toHaveCount(0);
     await rail.getByRole('textbox',{name:'Filter discovery by tag'}).clear();
     await rail.getByRole('button',{name:'Apply filters'}).click();
+    await rail.getByRole('button',{name:'Sort designs'}).click();
     await rail.getByRole('combobox',{name:'Sort discovery'}).selectOption('newest');
     await page.screenshot({path:info.outputPath(`stage-${viewport.width}.png`),animations:'disabled'});
     await expect(page.getByRole('button',{name:'Hide details'})).toHaveCount(0);
@@ -244,6 +254,10 @@ test('exact public focus opens a recommendation and Back restores the original d
   const rail=page.getByRole('complementary',{name:'Discover more designs'});
   await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
   await dismissFixtureConsent(page);
+  // The guide opens on first visit; its card now sits by the on-media
+  // controls, beside the Discover rail, so close it before using the rail.
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  if(await guide.isVisible()) await guide.getByRole('button',{name:'Skip tour'}).click();
   await rail.getByRole('button',{name:'Buba Set'}).click();
   await expect(page).toHaveURL(/anchorDesignId=col-2/);
   await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
@@ -422,7 +436,7 @@ test('homepage desktop Gallery and skippable guide are available without removin
   expect(await stage.boundingBox()).toEqual(stageWithGuide);
   await stage.focus(); await stage.press('ArrowDown');
   await expect(page.getByRole('complementary',{name:'Design information'}).getByRole('heading',{name:'Buba Set'})).toBeVisible();
-  await guide.getByRole('button',{name:'Skip'}).click();
+  await guide.getByRole('button',{name:'Skip tour'}).click();
   await expect(guide).toHaveCount(0);
   expect(await stage.boundingBox()).toEqual(stageWithGuide);
   const meta=page.getByRole('complementary',{name:'Design information'});
@@ -448,7 +462,7 @@ test('homepage desktop Gallery and skippable guide are available without removin
   await expect(guide).toHaveCount(0);
   await page.getByRole('button',{name:'Runway help'}).click();
   await expect(guide).toBeVisible();
-  await guide.getByRole('button',{name:'Skip'}).click();
+  await guide.getByRole('button',{name:'Skip tour'}).click();
   await page.locator('nav').getByRole('button',{name:'Gallery view'}).click();
   await expect(page).toHaveURL(/runwayView=gallery/);
   await expect(page.locator('nav').getByRole('button',{name:'Stage view'})).toBeVisible();

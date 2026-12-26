@@ -1,14 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'sonner';
-import {
-  PAYOUT_ACCOUNT_SETTINGS_PATH,
-  resolvePayoutAccountIssue,
-} from '@/lib/payoutAccountIssue';
-import { brandApi, type PayoutChallenge } from '@/api/BrandApi';
-import PayoutConfirmDialog from '@/components/payouts/PayoutConfirmDialog';
-import { showNotice } from '@/components/ui/NoticeModal';
+import { brandApi } from '@/api/BrandApi';
+import PayoutRequestFlow from '@/components/payouts/PayoutRequestFlow';
 import { customOrdersBrandApi, type CustomOrderDetail } from '@/api/CustomOrderApi';
 import { getStoreStatus } from '@/api/StoreApi';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
@@ -230,12 +223,10 @@ const toFinanceItems = <T,>(value: unknown): T[] => {
 };
 
 const FinancePage: React.FC = () => {
-  const navigate = useNavigate();
   const [balanceInfoOpen, setBalanceInfoOpen] = useState(false);
   const [heldInfoOpen, setHeldInfoOpen] = useState(false);
   const user = useSelector((state: RootState) => state.user.profile);
-  const [requesting, setRequesting] = useState(false);
-  const [payoutChallenge, setPayoutChallenge] = useState<PayoutChallenge | null>(null);
+  const [payoutFlowOpen, setPayoutFlowOpen] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<IncomingTransaction | null>(null);
   const [selectedHeldFund, setSelectedHeldFund] = useState<HeldFundsItem | null>(null);
   const [selectedHeldStandardOrder, setSelectedHeldStandardOrder] = useState<any | null>(null);
@@ -579,42 +570,13 @@ const FinancePage: React.FC = () => {
   }, [currency, formatCurrency, heldBreakdown, selectedHeldCustomOrder, selectedHeldFund]);
 
   const canRequestPayout = useMemo(
-    () => Boolean(brandId) && !loading && !balanceResource.error && !requesting && availableBalance >= 5000,
-    [availableBalance, balanceResource.error, brandId, loading, requesting],
+    () => Boolean(brandId) && !loading && !balanceResource.error && availableBalance >= 5000,
+    [availableBalance, balanceResource.error, brandId, loading],
   );
 
-  const handleRequestPayout = async () => {
+  const handleRequestPayout = () => {
     if (!brandId) return;
-    if (availableBalance < 5000) {
-      toast.error('Minimum payout amount is ₦5,000');
-      return;
-    }
-
-    setRequesting(true);
-    try {
-      const challenge = await brandApi.requestPayout(brandId, availableBalance);
-      setPayoutChallenge(challenge);
-      toast.success(`Confirmation code sent to ${challenge.emailHint}`);
-    } catch (error: any) {
-      const issue = resolvePayoutAccountIssue(error);
-      if (issue) {
-        showNotice({
-          tone: 'action',
-          emoji: '🏦',
-          title: issue.title,
-          message: issue.message,
-          detail: `Your ${formatCurrency(availableBalance)} stays in your available balance while you do this. Nothing is lost.`,
-          action: {
-            label: issue.ctaLabel,
-            onSelect: () => navigate(PAYOUT_ACCOUNT_SETTINGS_PATH),
-          },
-        });
-        return;
-      }
-      toast.error(error?.response?.data?.message || 'Failed to request payout');
-    } finally {
-      setRequesting(false);
-    }
+    setPayoutFlowOpen(true);
   };
 
   const openHeldFundDetail = useCallback(
@@ -725,7 +687,7 @@ const FinancePage: React.FC = () => {
             disabled={!canRequestPayout}
             className="min-h-11 rounded-full bg-purple-600 px-5 text-sm font-bold text-white shadow-md transition-opacity hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {requesting ? 'Submitting…' : 'Request payout ›'}
+            Request payout ›
           </button>
         </div>
 
@@ -1319,26 +1281,11 @@ const FinancePage: React.FC = () => {
         ) : null}
       </Modal>
 
-      <PayoutConfirmDialog
-        open={Boolean(payoutChallenge)}
+      <PayoutRequestFlow
+        open={payoutFlowOpen}
         brandId={brandId ?? ''}
-        challenge={payoutChallenge}
-        onCancel={() => setPayoutChallenge(null)}
-        onConfirmed={() => {
-          setPayoutChallenge(null);
-          void refetchFinance();
-        }}
-        onResend={async () => {
-          if (!brandId) return null;
-          try {
-            return await brandApi.requestPayout(brandId, availableBalance);
-          } catch (error: any) {
-            toast.error(
-              error?.response?.data?.message || 'Could not send a new code.',
-            );
-            return null;
-          }
-        }}
+        onClose={() => setPayoutFlowOpen(false)}
+        onSubmitted={() => void refetchFinance()}
       />
     </div>
   );

@@ -34,6 +34,8 @@ vi.mock('@/components/forms/UniversalSelect', () => ({
 const FULL_NUMBER = '0123456789';
 const OTHER_NUMBER = '9876543210';
 
+const transfersReady = { transferRecipientCode: 'RCP_fixture', transferRecipientActive: true };
+
 function accountResponse(account: Record<string, unknown> = {}) {
   return {
     brandId: 'brand',
@@ -353,7 +355,7 @@ describe('Studio payout destination lookup', () => {
   it('distinguishes synthetic sync and setup readiness from actual payout eligibility', async () => {
     api.getStorePaymentAccount.mockResolvedValue(accountResponse({
       status: 'ACTIVE', isReady: true, bankCode: '001', bankName: 'Test Bank', maskedAccountNumber: '******6789',
-      accountName: 'FIXTURE CONTACT', resolution: { status: 'SYNTHETIC' },
+      accountName: 'FIXTURE CONTACT', resolution: { status: 'SYNTHETIC' }, ...transfersReady,
       ownership: { status: 'UNVERIFIED', reasonCode: 'SYNTHETIC_RESOLUTION_NOT_AUTHORITATIVE', nextAction: 'CONTACT_SUPPORT', updatedAt: null },
       payoutEligibility: { status: 'NOT_ENFORCED', reasonCode: null },
     }));
@@ -369,7 +371,7 @@ describe('Studio payout destination lookup', () => {
   it('still identifies a saved Test Bank when synthetic ownership evaluation has not finished', async () => {
     api.getStorePaymentAccount.mockResolvedValue(accountResponse({
       status: 'ACTIVE', isReady: true, bankCode: '001', bankName: 'Test Bank', maskedAccountNumber: '******6789',
-      accountName: 'FIXTURE CONTACT', resolution: { status: 'RESOLVED' },
+      accountName: 'FIXTURE CONTACT', resolution: { status: 'RESOLVED' }, ...transfersReady,
       payoutEligibility: { status: 'NOT_ENFORCED', reasonCode: null },
     }));
     mount();
@@ -381,7 +383,7 @@ describe('Studio payout destination lookup', () => {
   it('shows actual payout eligibility only for explicitly eligible, verified real destinations', async () => {
     api.getStorePaymentAccount.mockResolvedValue(accountResponse({
       status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Fixture Bank', maskedAccountNumber: '******6789',
-      resolution: { status: 'RESOLVED' },
+      resolution: { status: 'RESOLVED' }, ...transfersReady,
       ownership: { status: 'VERIFIED', reasonCode: null, nextAction: 'NONE', updatedAt: null },
       payoutEligibility: { status: 'ELIGIBLE', reasonCode: null },
     }));
@@ -455,9 +457,19 @@ describe('Studio payout destination lookup', () => {
     expect(api.updateStorePaymentAccount.mock.calls[0][0]).toMatchObject({ bankCode: '057', accountNumber: OTHER_NUMBER, confirmationToken: 'change-fixture-token' });
   });
 
-  it('makes no ownership claim when the server sends no ownership state', async () => {
+  it('says plainly when a saved account cannot receive transfers yet', async () => {
     api.getStorePaymentAccount.mockResolvedValue(
       accountResponse({ status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Guaranty Trust Bank', maskedAccountNumber: '******6789' }),
+    );
+    mount();
+
+    expect(await screen.findByText('Not set up for transfers yet')).toBeInTheDocument();
+    expect(screen.queryByText('Payout account synced')).not.toBeInTheDocument();
+  });
+
+  it('makes no ownership claim when the server sends no ownership state', async () => {
+    api.getStorePaymentAccount.mockResolvedValue(
+      accountResponse({ status: 'ACTIVE', isReady: true, bankCode: '058', bankName: 'Guaranty Trust Bank', maskedAccountNumber: '******6789' , ...transfersReady }),
     );
     mount();
 
