@@ -114,7 +114,7 @@ export function MarketFacetChipGroup({
             runningAnimation.current?.cancel();
             setExpanded((value) => !value);
           }}
-          className="text-xs font-bold text-purple-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
+          className="text-xs font-bold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
         >
           {expanded ? 'Show fewer' : `Show all ${options.length}`}
         </button>
