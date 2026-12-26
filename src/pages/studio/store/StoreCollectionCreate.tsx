@@ -1713,6 +1713,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
   }, [primaryProductId, selectedProductIds]);
 
   const ensureCollectionSession = useCallback(async () => {
+    if (!editorMountedRef.current) throw new Error('Collection editor changed.');
     if (prefillCollectionId && (collectionSessionId !== prefillCollectionId || hydratedSessionRef.current !== prefillCollectionId)) {
       throw new Error("Wait for this collection to finish loading.");
     }
@@ -1912,7 +1913,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
         toast.success("Collection updated.");
         await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collections"] });
         await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collectionProducts"] });
-        navigate(STUDIO_COLLECTIONS_URL, { replace: true });
+        if (editorMountedRef.current) navigate(STUDIO_COLLECTIONS_URL, { replace: true });
         return;
       }
 
@@ -1949,7 +1950,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       );
       await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collections"] });
       await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collectionProducts"] });
-      navigate(STUDIO_COLLECTIONS_URL, { replace: true });
+      if (editorMountedRef.current) navigate(STUDIO_COLLECTIONS_URL, { replace: true });
     } catch (error: any) {
       const rawMessage = error?.response?.data?.message;
       if (rawMessage && typeof rawMessage === "object") {
