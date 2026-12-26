@@ -12,7 +12,7 @@ const garment='Embroidered festival outerwear with layered sleeves';
 const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
-async function installOwnerMocks(page:Page,theme:'light'|'dark'='light'){
+async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileFixture=false){
   const themedUser={...user,themePreference:theme};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue,themeValue})=>{
@@ -35,7 +35,7 @@ async function installOwnerMocks(page:Page,theme:'light'|'dark'='light'){
     if(path.endsWith('/users/me/preferences'))return ok({themePreference:theme});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/categories'))return ok([{id:categoryId,slug:'outerwear',name:'Outerwear',types,subCategories:types,subcategories:types}]);
-    if(path.endsWith('/categories/filters'))return ok([]);
+    if(path.endsWith('/categories/filters'))return ok(textileFixture?[{id:'dim-fabric',slug:'fabric',name:'Fabric',isMulti:true,appliesTo:['PRODUCT'],values:[{id:'fabric-adire',slug:'adire',name:'Adire'}]},{id:'dim-color',slug:'color-family',name:'Color Family',isMulti:true,appliesTo:['PRODUCT'],values:[{id:'color-blue',slug:'blue',name:'Blue'},{id:'color-white',slug:'white',name:'White'},{id:'color-multi',slug:'multicolor',name:'Multicolor'}]}]:[]);
     if(path.endsWith('/store-collections/user/'+brandId))return ok({items:[{id:'collection-1',title:collection,categoryId,isAvailableInStore:true}]});
     if(path.endsWith('/store/policies'))return ok({});
     if(path.endsWith('/brands/'+brandId))return ok(brand);
@@ -171,7 +171,7 @@ for(const {width,theme,embedded} of [{width:390,theme:'light' as const,embedded:
   });
 }
 
-test('bulk sizes replace the untouched Add Color seed and readiness counts only completed unique options', async ({page}) => {
+test('bulk sizes replace the untouched Add Colorway seed and readiness counts only completed unique options', async ({page}) => {
   await page.setViewportSize({width:390,height:820});
   await installOwnerMocks(page);
   await page.goto(path);
@@ -180,10 +180,10 @@ test('bulk sizes replace the untouched Add Color seed and readiness counts only 
   await page.getByRole('button',{name:'2 Operations',exact:true}).click();
   const variants = page.locator('#product-variants-section');
   await expect(variants).toBeVisible();
-  const addColor = variants.getByRole('button',{name:'+ Add Color'});
+  const addColor = variants.getByRole('button',{name:'+ Add Colorway'});
   if (!(await addColor.isVisible())) await variants.getByRole('button',{name:/Variants/}).click();
   await addColor.click();
-  await variants.getByPlaceholder('e.g. Green').fill('Ink');
+  await variants.getByRole('textbox',{name:'Colorway'}).fill('Ink');
   const sizeInputs = variants.getByPlaceholder('Size',{exact:true});
   await expect(sizeInputs).toHaveCount(1);
   await expect(variants).toContainText('0/5 completed size variants');
@@ -206,3 +206,27 @@ test('bulk sizes replace the untouched Add Color seed and readiness counts only 
   await sizeInputs.nth(4).fill('XL');
   await expect(variants).toContainText('Go-live ready: 5/5 size variants.');
 });
+
+for(const width of [320,390,1440]){
+ test(`complete Adire colorway remains readable and one stock option per size at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:850});await installOwnerMocks(page,'light',true);await page.goto(path);await dismissConsent(page);
+  await page.getByRole('dialog',{name:/^Guide:/}).getByRole('button',{name:'Skip tour'}).click();
+  await page.getByTestId('product-title-input').fill('Adire Ceremony Garment');
+  const details=page.locator('#product-style-details-field');await details.getByText('Color family',{exact:true}).click();
+  for(const name of ['Blue','White','Multicolor'])await details.getByText(name,{exact:true}).click();
+  await details.getByText('Fabric',{exact:true}).click();await details.getByText('Adire',{exact:true}).click();
+  await expect(details).toContainText('Adire');
+  await page.getByRole('button',{name:'2 Operations',exact:true}).click();const variants=page.locator('#product-variants-section');
+  const add=variants.getByRole('button',{name:'+ Add Colorway'});if(!(await add.isVisible()))await variants.getByRole('button',{name:/Variants/}).click();await add.click();
+  const colorway=variants.getByRole('textbox',{name:'Colorway',exact:true});const label='Indigo / White Adire hand-dyed';await colorway.fill(label);await expect(colorway).toHaveValue(label);
+  expect((await colorway.boundingBox())!.width).toBeGreaterThan(145);await noHorizontalOverflow(page);
+  await colorway.fill('A'.repeat(41));await expect(colorway).toHaveValue('A'.repeat(41));await expect(variants.getByText('Keep each colorway to 40 characters or fewer.',{exact:true})).toBeVisible();await colorway.fill(label);
+  await variants.getByPlaceholder('e.g. S, M, L, XL').fill('XS,S,M,L,XL,XS');await variants.getByRole('button',{name:'Add',exact:true}).click();
+  const sizes=variants.getByPlaceholder('Size',{exact:true});await expect(sizes).toHaveCount(5);await expect(colorway).toHaveCount(1);await expect(colorway).toHaveValue(label);await expect(variants).toContainText('Go-live ready: 5/5 size variants.');
+  for(const field of await variants.getByPlaceholder('Stock',{exact:true}).all())await field.fill('1');await expect(variants).toContainText('Total variant stock: 5');
+  await add.click();const colors=variants.getByRole('textbox',{name:'Colorway',exact:true});await expect(colors).toHaveCount(2);await colors.nth(1).fill('Indigo / Gold Adire');
+  await variants.getByPlaceholder('e.g. S, M, L, XL').nth(1).fill('M');await variants.getByRole('button',{name:'Add',exact:true}).nth(1).click();await expect(sizes).toHaveCount(6);
+  await expect.poll(async()=>{const values=await variants.locator('[data-product-variant-sku]').allTextContents();return values.length===6&&new Set(values).size===6&&!values.includes('auto-SKU');}).toBe(true);
+  await noHorizontalOverflow(page);
+ });
+}
