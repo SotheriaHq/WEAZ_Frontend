@@ -51,12 +51,12 @@ describe('Studio overview truthful compact presentation',()=>{
     const shell=()=> <MemoryRouter initialEntries={['/studio']}><StudioSidebar active="overview" onSelect={select}/><Route/></MemoryRouter>;
     const mounted=render(shell());
     const aside=within(mounted.container.querySelector('aside')!);
-    const initial=aside.getByRole('button',{name:'Messages',exact:true});
+    const initial=aside.getByRole('button',{name:/^Messages$/});
     const slot=initial.lastElementChild!;
     expect(slot).toHaveClass('w-8','shrink-0');
     expect(slot).toBeEmptyDOMElement();
     studioUnread=102;mounted.rerender(shell());
-    const updated=aside.getByRole('button',{name:'Messages, 102 unread',exact:true});
+    const updated=aside.getByRole('button',{name:/^Messages, 102 unread$/});
     expect(updated.lastElementChild).toBe(slot);
     const count=within(updated).getByText('99+');
     expect(count.className).toContain('text-[color:var(--brand-primary,#9333ea)]');
