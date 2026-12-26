@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSecurityIdentity, getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
+import { adminAlertsApi } from '@/api/AdminApi';
 import { unwrapApiResponse } from '@/types/auth';
 import type { AdminOperationalAlert, AdminPayout } from '@/types/admin';
 import type { DisputeQueueRow } from '@/api/CustomOrderApi';
@@ -58,12 +59,16 @@ const sources: Source[] = [
     }
   })),
   {
-    key:'alerts',label:'Open operational alerts',permission:'ALERTS_READ',queue:'/admin/monitoring',path:'/admin/alerts',params:{limit:LIMIT,status:'OPEN'},
+    key:'alerts',label:'Open operational alerts',permission:'ALERTS_READ',queue:'/admin/monitoring',path:'/admin/alerts',params:{limit:String(LIMIT),status:'OPEN'},
     map(raw) {
-      const row=raw as AdminOperationalAlert;
+      const row=raw as Omit<AdminOperationalAlert,'severity'|'category'|'status'>&{severity:unknown;category:unknown;status:unknown};
       if(!idOf(row?.id))throw Error('Malformed alert response');
-      if(row.status!=='OPEN'||!['INFO','WARNING','ERROR','CRITICAL'].includes(row.severity))throw Error('Malformed open alert response');
-      return {id:row.id,title:statusText(row.category)+' alert',status:statusText(row.severity)+' · Open',reason:'Inspect event in monitoring',date:asDate(row.firstSeenAt),due:null,
+      if(row.status!=='OPEN')throw Error('Malformed open alert status');
+      // Alert severity is stored as a string on the server. An unfamiliar value
+      // cannot assert urgency, but does not invalidate an otherwise confirmed open record.
+      const severity=typeof row.severity==='string'&&['INFO','WARNING','ERROR','CRITICAL'].includes(row.severity)?statusText(row.severity):row.severity==='HIGH'?'High (nonstandard)':'Severity not reported';
+      const category=typeof row.category==='string'&&['AUTH','PAYMENT','WEBHOOK','UPLOAD','ADMIN','RANKING','QUEUE','MIGRATION','SECURITY','SYSTEM'].includes(row.category)?statusText(row.category):'Operational';
+      return {id:row.id,title:category+' alert',status:severity+' · Open',reason:'Inspect event in monitoring',date:asDate(row.firstSeenAt),due:null,
         owner:'unknown',urgent:row.severity==='CRITICAL',link:'/admin/monitoring?alertId='+encodeURIComponent(row.id),action:'Open alert'};
     }
   }
@@ -80,14 +85,33 @@ const additionalQueues = [
   {permission:'VERIFICATION_PHYSICAL_READ',label:'Physical verification visits',to:'/admin/verification/visits'},
 ];
 
-async function readSource(source:Source,actor:string,signal:AbortSignal):Promise<QueuePage>{
-  const response=await apiClient.get(source.path,{params:source.params,signal});
+function assertCurrentSession(actor:string,scope:number,signal:AbortSignal){
+  const identity=getApiSecurityIdentity();
+  if(signal.aborted||scope!==getApiSessionScope()||!identity||identity.split(':')[0]!==actor)throw Error('Administrator session changed');
+}
+
+async function readAlertTotal(actor:string,scope:number,signal:AbortSignal):Promise<number>{
+  assertCurrentSession(actor,scope,signal);
+  const response=await adminAlertsApi.summary({signal});
+  assertCurrentSession(actor,scope,signal);
+  const data=unwrapApiResponse<{open?:unknown}>(response.data);
+  if(typeof data?.open!=='number'||!Number.isSafeInteger(data.open)||data.open<0)throw Error('Open alert total unavailable');
+  return data.open;
+}
+
+async function readSource(source:Source,actor:string,scope:number,signal:AbortSignal):Promise<QueuePage>{
+  assertCurrentSession(actor,scope,signal);
+  const response=source.key==='alerts'?await adminAlertsApi.list({limit:String(LIMIT),status:'OPEN'},{signal}):await apiClient.get(source.path,{params:source.params,signal});
+  assertCurrentSession(actor,scope,signal);
   const data=unwrapApiResponse<{items?:unknown[];nextCursor?:string|null;total?:number}|unknown[]>(response.data);
   const items=Array.isArray(data)?data:data?.items;
   if(!Array.isArray(items))throw Error('Queue response unavailable');
   const rows=items.slice(0,LIMIT).map(item=>source.map(item,actor)).filter((item):item is Row=>!!item);
   if(new Set(rows.map(row=>row.id)).size!==rows.length)throw Error('Duplicate queue records');
-  return {rows,more:(!Array.isArray(data)&&Boolean(data.nextCursor || (typeof data.total==='number'&&data.total>LIMIT)))||items.length>=LIMIT};
+  const more=source.key==='alerts'&&!Array.isArray(data)
+    ? Boolean(data.nextCursor)
+    : (!Array.isArray(data)&&Boolean(data.nextCursor || (typeof data.total==='number'&&data.total>LIMIT)))||items.length>=LIMIT;
+  return {rows,more};
 }
 
 function when(value:string|null){return value?new Date(value).toLocaleString():'Not reported'}
@@ -104,25 +128,34 @@ type Filter = 'all'|'urgent'|'unclaimed'|'mine'|'assigned';
 
 export default function AdminNeedsAttentionPage(){
   const actor = useSelector((state:RootState)=>state.user.profile?.id??null);
+  const sessionScope=useSyncExternalStore(subscribeAccessToken,getApiSessionScope,()=>-1);
+  const identity=useSyncExternalStore(subscribeAccessToken,getApiSecurityIdentity,()=>null);
   const {hasPermission,isSuperAdmin}=useAdminPermissions();
   const allowed=(permission:string)=>isSuperAdmin||hasPermission(permission);
+  const currentSession=Boolean(actor&&identity&&identity.split(':')[0]===actor);
   const permitted=sources.filter(source=>allowed(source.permission));
   const shortcuts=additionalQueues.filter(item=>allowed(item.permission));
   const [filter,setFilter]=useState<Filter>('all');
+  const alertTotal=useQuery({
+    queryKey:['admin','needs-attention',actor,sessionScope,'alerts-total'],
+    queryFn:({signal})=>readAlertTotal(actor!,sessionScope,signal),
+    enabled:currentSession&&allowed('DASHBOARD_READ')&&allowed('ALERTS_READ'),
+    retry:false,staleTime:30_000,refetchOnWindowFocus:false,
+  });
   const results=useQueries({queries:permitted.map(source=>({
-    queryKey:['admin','needs-attention',actor,source.key],
-    queryFn:({signal}:{signal:AbortSignal})=>readSource(source,actor!,signal),
-    enabled:Boolean(actor)&&allowed('DASHBOARD_READ'),
+    queryKey:['admin','needs-attention',actor,sessionScope,source.key],
+    queryFn:({signal}:{signal:AbortSignal})=>readSource(source,actor!,sessionScope,signal),
+    enabled:currentSession&&allowed('DASHBOARD_READ'),
     retry:false,staleTime:30_000,refetchOnWindowFocus:false,
   }))});
   const pages=useMemo(()=>permitted.map((source,index)=>({source,query:results[index]})),[permitted,results]);
   const isMatching=(row:Row)=>filter==='all'||(filter==='urgent'&&row.urgent)||(filter==='unclaimed'&&row.owner==='unclaimed')||(filter==='mine'&&row.owner==='mine')||(filter==='assigned'&&(row.owner==='mine'||row.owner==='other'));
-  if(!actor||!allowed('DASHBOARD_READ'))return <p role="status">Needs Attention requires a confirmed administrator session and Dashboard Read access.</p>;
+  if(!currentSession||!allowed('DASHBOARD_READ'))return <p role="status">Needs Attention requires a confirmed administrator session and Dashboard Read access.</p>;
   return <main className="space-y-5 min-w-0 break-words">
     <AdminBreadcrumb segments={[{label:'Needs Attention'}]}/>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-bold">Needs Attention</h1><p className="text-sm text-theme-secondary">Review loaded queue items, then use the existing dedicated workspace to take an authorized action.</p></div>
-      <button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" disabled={!pages.length||pages.some(({query})=>query.isFetching)} onClick={()=>void Promise.all(pages.map(({query})=>query.refetch()))}>Refresh worklist</button>
+      <button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" disabled={!pages.length||pages.some(({query})=>query.isFetching)||alertTotal.isFetching} onClick={()=>void Promise.all([...pages.map(({query})=>query.refetch()),...(allowed('ALERTS_READ')?[alertTotal.refetch()]:[])])}>Refresh worklist</button>
     </div>
     <div role="group" aria-label="Filter loaded records" className="flex flex-wrap gap-2">
       {([['all','All loaded'],['urgent','Urgent or overdue'],['unclaimed','Unclaimed'],['mine','Assigned to me'],['assigned','Assigned (all)']] as const).map(([value,label])=>
@@ -130,13 +163,17 @@ export default function AdminNeedsAttentionPage(){
     </div>
     <p className="text-xs text-theme-secondary">Up to {LIMIT} results per source. Filters apply to loaded records only. An unknown deadline or owner is not treated as overdue or unclaimed.</p>
     {pages.map(({source,query})=>{
-      const verification=adminVerificationRequirement(query.error);
+      const isAlerts=source.key==='alerts';
+      const verification=adminVerificationRequirement(query.error)||(isAlerts?adminVerificationRequirement(alertTotal.error):null);
+      const totalConfirmed=isAlerts&&!alertTotal.error&&!alertTotal.isFetching&&alertTotal.data!==undefined;
       const rows=query.data?.rows.filter(isMatching).sort((a,b)=>Number(b.urgent)-Number(a.urgent)||(Date.parse(a.date??'')||Infinity)-(Date.parse(b.date??'')||Infinity))??[];
       return <section key={source.key} aria-label={source.label} className="rounded-xl border border-[var(--border-default)] p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-bold">{source.label}</h2><Link className="min-h-11 inline-flex items-center text-sm font-semibold text-primary" to={source.queue}>Open full queue</Link></div>
-        {verification?<div><p role="alert">{verification}</p><button type="button" onClick={()=>retryAdminVerification(async()=>{await query.refetch()})}>Continue security verification</button></div>:
-        query.error?<div role="alert" className="text-sm text-theme-secondary">Queue unavailable. No current count can be confirmed. <button type="button" className="text-primary font-semibold" onClick={()=>void query.refetch()}>Retry {source.label}</button></div>:
+        {isAlerts&&!verification&&<p className="text-xs text-theme-secondary">{totalConfirmed?`${alertTotal.data} confirmed open ${alertTotal.data===1?'alert':'alerts'} in the full queue` : alertTotal.isFetching?'Checking total open alerts…':'Full queue total unavailable.'}</p>}
+        {verification?<div><p role="alert">{verification}</p><button type="button" onClick={()=>retryAdminVerification(async()=>{await query.refetch();if(isAlerts)await alertTotal.refetch()})}>Continue security verification</button></div>:
+        query.error?<div role="alert" className="text-sm text-theme-secondary">Queue unavailable. {totalConfirmed?'Loaded records cannot be confirmed.':'No current count can be confirmed.'} <button type="button" className="text-primary font-semibold" onClick={()=>void Promise.all([query.refetch(),...(isAlerts?[alertTotal.refetch()]:[])])}>Retry {source.label}</button></div>:
         query.isLoading?<p role="status" className="text-sm text-theme-secondary">Loading {source.label}…</p>:
+        query.isPending?<p role="status" className="text-sm text-theme-secondary">Queue unavailable. No current loaded records can be confirmed.</p>:
         rows.length?<>
           <p className="text-xs text-theme-secondary">{rows.length} matching loaded {rows.length===1?'record':'records'}{query.data?.more?' · more may be available':''}</p>
           <ul className="divide-y divide-[var(--border-default)] max-h-[30rem] overflow-y-auto">{rows.map(row=><li key={row.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 py-2">

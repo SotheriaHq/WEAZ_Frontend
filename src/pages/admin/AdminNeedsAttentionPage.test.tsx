@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
@@ -10,9 +10,9 @@ import { canAccessAdminPath } from '@/components/admin/adminNavigation';
 
 const actor='11111111-1111-4111-8111-111111111111';
 const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const permission=vi.hoisted(()=>({values:new Set<string>()}));
+const permission=vi.hoisted(()=>({values:new Set<string>(),identity:'11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222:1:Admin' as string|null,scope:1,listeners:new Set<()=>void>()}));
 vi.mock('@/hooks/useAdminPermissions',()=>({useAdminPermissions:()=>({isSuperAdmin:false,hasPermission:(p:string)=>permission.values.has(p)})}));
-vi.mock('@/api/httpClient',()=>({apiClient:{get:vi.fn()},getApiSecurityIdentity:()=>null}));
+vi.mock('@/api/httpClient',()=>({apiClient:{get:vi.fn()},getApiSecurityIdentity:()=>permission.identity,getApiSessionScope:()=>permission.scope,subscribeAccessToken:(listener:()=>void)=>{permission.listeners.add(listener);return()=>permission.listeners.delete(listener)}}));
 const get=vi.mocked(apiClient.get);
 const now='2026-12-23T10:00:00.000Z';
 function mockReads(){
@@ -24,6 +24,7 @@ function mockReads(){
     {id:id(3),status:'CLOSED',reasonType:'OTHER'}],total:25}};
   if(path==='/admin/brands/verification-queue')return {data:{items:[{id:id(4),name:'Synthetic verification brand',verificationStatus:'IN_REVIEW',verificationSubmittedAt:now,verificationReviewedById:actor,owner:{email:'private-owner@example.com'}}]}};
   if(path==='/admin/payouts')return {data:{items:[{id:id(5),status:(options?.params as {status?:string}|undefined)?.status,brand:{name:'Synthetic payout brand'},assignedAdminId:null,createdAt:now}]}};
+  if(path==='/admin/alerts/summary')return {data:{open:22,critical:3}};
   if(path==='/admin/alerts')return {data:{items:[{id:id(6),category:'SECURITY',severity:'CRITICAL',status:'OPEN',firstSeenAt:now,message:'private alert metadata'}]}};
   throw Error('Unexpected endpoint');
  });
@@ -34,7 +35,7 @@ function mount(){
  return render(<Provider store={store}><QueryClientProvider client={client}><MemoryRouter initialEntries={['/admin/needs-attention']}><AdminNeedsAttentionPage/></MemoryRouter></QueryClientProvider></Provider>);
 }
 describe('Needs Attention permission and worklist contract',()=>{
- beforeEach(()=>{vi.clearAllMocks();permission.values=new Set(['DASHBOARD_READ']);mockReads()});
+ beforeEach(()=>{vi.clearAllMocks();permission.values=new Set(['DASHBOARD_READ']);permission.identity=actor+':22222222-2222-4222-8222-222222222222:1:Admin';permission.scope=1;mockReads()});
  it('does not call or expose unauthorized operational queues, and only accepts Dashboard Read route permission',()=>{
   mount();expect(get).not.toHaveBeenCalled();expect(screen.queryByRole('region',{name:'Custom-order disputes'})).not.toBeInTheDocument();
   expect(canAccessAdminPath('/admin/needs-attention',{isSuperAdmin:false,hasPermission:()=>false})).toBe(false);
@@ -90,6 +91,60 @@ describe('Needs Attention permission and worklist contract',()=>{
   expect(within(region).getByText('My synthetic dispute')).toBeVisible();
   expect(within(region).queryByText('Synthetic dispute brand')).not.toBeInTheDocument();
   expect(get).toHaveBeenCalledWith('/admin/dispute-queue',expect.objectContaining({params:{limit:20,activeOnly:'true'}}));
+ });
+ it('reads the same alert list and summary as Monitoring and preserves HIGH records without asserting urgency',async()=>{
+  permission.values.add('ALERTS_READ');
+  get.mockImplementation(async path=>path==='/admin/alerts/summary'?{data:{statusCode:200,message:'Success',open:22,critical:3}}:{data:{statusCode:200,message:'Success',items:[
+    {id:id(1),category:'SECURITY',severity:'CRITICAL',status:'OPEN',firstSeenAt:now},
+    {id:id(2),category:'SYSTEM',severity:'HIGH',status:'OPEN',firstSeenAt:now},
+    {id:id(3),category:'PAYMENT',severity:'UNEXPECTED_VALUE',status:'OPEN',firstSeenAt:now},
+    ...Array.from({length:17},(_,i)=>({id:id(i+4),category:'SYSTEM',severity:'INFO',status:'OPEN',firstSeenAt:now})),
+   ],nextCursor:id(20)}});
+  mount();const region=screen.getByRole('region',{name:'Open operational alerts'});
+  expect(await within(region).findByText('22 confirmed open alerts in the full queue')).toBeVisible();
+  expect(await within(region).findByText('High (nonstandard) · Open')).toBeVisible();
+  expect(within(region).getByText('Severity not reported · Open')).toBeVisible();
+  expect(within(region).getByText('20 matching loaded records · more may be available')).toBeVisible();
+  expect(within(region).getByText('Critical · Open · Urgent/overdue')).toBeVisible();
+  expect(get).toHaveBeenCalledWith('/admin/alerts',expect.objectContaining({params:{limit:'20',status:'OPEN'},signal:expect.any(AbortSignal)}));
+  expect(get).toHaveBeenCalledWith('/admin/alerts/summary',expect.objectContaining({signal:expect.any(AbortSignal)}));
+  fireEvent.click(screen.getByRole('button',{name:'Urgent or overdue'}));
+  expect(within(region).getByText('Critical · Open · Urgent/overdue')).toBeVisible();
+  expect(within(region).queryByText('High (nonstandard) · Open')).not.toBeInTheDocument();
+  expect(within(region).queryByText('Severity not reported · Open')).not.toBeInTheDocument();
+ });
+ it('keeps authoritative total separate from an unavailable list and retries both',async()=>{
+  permission.values.add('ALERTS_READ');
+  get.mockImplementation(async path=>path==='/admin/alerts/summary'?{data:{open:22}}:{data:{items:[{id:'bad-id',status:'OPEN',severity:'HIGH'}]}});
+  mount();const region=screen.getByRole('region',{name:'Open operational alerts'});
+  expect(await within(region).findByText('22 confirmed open alerts in the full queue')).toBeVisible();
+  expect(await within(region).findByRole('alert')).toHaveTextContent('Loaded records cannot be confirmed');
+  expect(within(region).queryByText(/No matching records/)).not.toBeInTheDocument();
+  mockReads();fireEvent.click(within(region).getByRole('button',{name:'Retry Open operational alerts'}));
+  expect(await within(region).findByRole('link',{name:'Open alert'})).toHaveAttribute('href','/admin/monitoring?alertId='+id(6));
+ });
+ it('distinguishes confirmed zero from unavailable total with a valid empty list',async()=>{
+  permission.values.add('ALERTS_READ');
+  get.mockImplementation(async path=>path==='/admin/alerts/summary'?{data:{open:0}}:{data:{items:[],nextCursor:null}});
+  mount();const region=screen.getByRole('region',{name:'Open operational alerts'});
+  expect(await within(region).findByText('0 confirmed open alerts in the full queue')).toBeVisible();
+  expect(within(region).getByText('No matching records in this response.')).toBeVisible();
+  get.mockImplementation(async path=>path==='/admin/alerts/summary'?{data:{open:null}}:{data:{items:[],nextCursor:null}});
+  fireEvent.click(screen.getByRole('button',{name:'Refresh worklist'}));
+  expect(await within(region).findByText('Full queue total unavailable.')).toBeVisible();
+  expect(within(region).queryByText('0 confirmed open alerts in the full queue')).not.toBeInTheDocument();
+ });
+ it('discards pending alert reads on session change and never exposes old records or counts',async()=>{
+  permission.values.add('ALERTS_READ');
+  const pending:Array<{resolve:(value:unknown)=>void;signal:AbortSignal}>=[];
+  get.mockImplementation((_path,options)=>new Promise(resolve=>pending.push({resolve,signal:options?.signal as AbortSignal})));
+  mount();await waitFor(()=>expect(pending).toHaveLength(2));
+  act(()=>{permission.scope++;permission.identity=null;permission.listeners.forEach(listener=>listener());});
+  expect(screen.queryByRole('region',{name:'Open operational alerts'})).not.toBeInTheDocument();
+  await waitFor(()=>expect(pending.every(p=>p.signal.aborted)).toBe(true));
+  await act(async()=>{pending.forEach(p=>p.resolve({data:{open:22,items:[{id:id(6),category:'SECURITY',severity:'CRITICAL',status:'OPEN'}]}}));});
+  expect(screen.queryByText(/confirmed open alerts/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('link',{name:'Open alert'})).not.toBeInTheDocument();
  });
  it('does not present malformed or duplicate active rows as a confirmed empty count',async()=>{
   permission.values.add('DISPUTES_READ');
