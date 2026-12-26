@@ -66,6 +66,9 @@ const DisputeProposalPanel: React.FC<Props> = ({ dispute, busy, onRespond }) => 
         {describe(proposal)}
       </p>
 
+      {proposal.resolution === 'PARTIAL_REFUND' ? <p className="mt-2 text-xs leading-5 text-theme-secondary">
+        Processing fees may be excluded from an ordinary dispute award depending on the accepted terms. Mandatory and binding full-refund remedies prevail; a proposal is not evidence of bank credit.
+      </p> : null}
       {proposal.note ? (
         <p className="mt-3 rounded-xl bg-white/70 p-3 text-sm italic leading-6 text-gray-700 dark:bg-white/5 dark:text-gray-300">
           “{proposal.note}”

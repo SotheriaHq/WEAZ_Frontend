@@ -1,8 +1,8 @@
 # ARU Privacy Policy and Data Governance Directive
 
-**Effective Date:** December 13, 2026
+**Effective Date:** December 24, 2026
 
-**Document Version:** 2026.11.28-v1.8
+**Document Version:** 2026.12.24-v1.9
 
 **Applies To:** Web (`{{LEGAL_WEB_DOMAIN}}`), Mobile Applications (iOS / Android), Brand Studio Workspaces, Escrow Ledger Services, and all platform APIs.
 

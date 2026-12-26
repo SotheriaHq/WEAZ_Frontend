@@ -1,8 +1,8 @@
 # ARU Account and Data Deletion Policy
 
-Version: `2026.11.28-v1.8`
+Version: `2026.12.24-v1.9`
 
-Effective Date: December 13, 2026
+Effective Date: December 24, 2026
 
 Governing Entities: Soteria Genesis Limited (Nigeria), operator of ARU
 

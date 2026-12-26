@@ -1,8 +1,8 @@
 # ARU Cookie, Local Storage, and Device Telemetry Directive
 
-**Effective Date:** December 13, 2026
+**Effective Date:** December 24, 2026
 
-**Document Version:** 2026.11.28-v1.8
+**Document Version:** 2026.12.24-v1.9
 
 **Applies To:** Web Applications (`{{LEGAL_WEB_DOMAIN}}`), Mobile Applications (iOS / Android), Brand Studio Workspaces, Embedded WebViews, and all platform APIs.
 

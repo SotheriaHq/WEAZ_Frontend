@@ -37,7 +37,23 @@ export interface QueueBrandSummary {
   buyerOpenOrderCount?: number;
   serverNow: string;
 }
+export type ReasonRefundPolicy = {
+  version: string;
+  cause: 'SHOPPER_VOLUNTARY' | 'BRAND_CANCELLATION' | 'ORDINARY_DISPUTE' | 'STATUTORY_REMEDY' | 'JUMP_NOT_APPLIED' | 'CAPTURE_NOT_FULFILLED';
+  principalAmount: string;
+  processingFeeReimbursement: string;
+  processingFeePayer: 'NONE' | 'BRAND' | 'ARU';
+  totalRefundAmount: string;
+  currency: string;
+  verificationStatus: 'VERIFIED' | 'REQUIRES_RECONCILIATION';
+  actionable: boolean;
+  brandImpact?: { currentAvailable: string; projectedAvailable: string; currentDebt: string; projectedDebt: string };
+  quoteRevision: number;
+  policyNotice: string;
+};
+
 export interface QueueRefundQuote {
+  reasonPolicy?: ReasonRefundPolicy;
   settlement?: { status: 'RECORDED' | 'REQUIRES_RECONCILIATION'; amount?: number; currency?: string; rate?: string };
   settlementIsEstimate?: boolean;
   checkoutProcessingFee?: {scope:'CHECKOUT';currency:string;feeMinor:number;quoteIncludesFee:false};

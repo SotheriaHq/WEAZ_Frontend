@@ -757,7 +757,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
           }}
           className="mt-0.5 h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
         />
-        <span>I understand the payment processing fee is added to my order total and can vary by payment method.</span>
+        <span>I understand the payment processing fee is added to my order total and can vary by payment method. It is ordinarily excluded from voluntary cancellations and ordinary dispute awards; brand-caused cancellations and verified unapplied payments receive the applicable fee reimbursement. Mandatory consumer rights and binding full-refund remedies prevail.</span>
       </label>
       {!feeQuoteKey && <p className="text-xs text-slate-500 dark:text-slate-400">Confirming your total before you can accept the processing fee.</p>}
       {feeConsentError && <p id="checkout-fee-consent-error" role="alert" className="text-sm text-red-600 dark:text-red-400">{feeConsentError}</p>}

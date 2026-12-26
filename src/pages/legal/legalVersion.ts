@@ -1,2 +1,3 @@
-export const LEGAL_PAGE_VERSION = "2026.11.28-v1.8";
-export const LEGAL_PAGE_EFFECTIVE_DATE = "December 13, 2026";
+// AUTO-GENERATED - DO NOT EDIT DIRECTLY
+export const LEGAL_PAGE_VERSION = "2026.12.24-v1.9";
+export const LEGAL_PAGE_EFFECTIVE_DATE = "December 24, 2026";
