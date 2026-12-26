@@ -39,12 +39,41 @@ describe('SeoHead', () => {
     render(<MemoryRouter initialEntries={['/market']}><SeoHead /><Navigation /></MemoryRouter>);
     expect(document.title).toBe('Market | ARU');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(document.title).toBe('ARU');
+    expect(document.title).toBe('Settings | ARU');
     expect(canonical()).toBe('https://custom.example/settings');
     expect(robots()).toBe('noindex,nofollow');
     await act(async () => { resolve({ title: 'Stale Market' } as SeoPageMeta); });
-    expect(document.title).toBe('ARU');
+    expect(document.title).toBe('Settings | ARU');
     expect(SeoApi.resolvePageMeta).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['/profile', 'Profile'], ['/bag/payment-history', 'Payment History'],
+    ['/bag/payment-return', 'Payment Status'], ['/bag/confirmation', 'Order Confirmation'],
+    ['/bag', 'Bag'], ['/checkout', 'Checkout'], ['/orders', 'Orders'],
+    ['/notifications', 'Notifications'], ['/messages', 'Messages'], ['/account/reviews', 'My Reviews'],
+    ['/settings', 'Settings'], ['/settings/collections', 'Collection Settings'],
+    ['/studio', 'Studio'], ['/admin', 'Admin'], ['/dashboard', 'Dashboard'],
+  ])('uses a fixed noindex title for %s without resolving private metadata', (path, label) => {
+    render(<MemoryRouter initialEntries={[`${path}?reference=secret&name=private`]}><SeoHead /></MemoryRouter>);
+    expect(document.title).toBe(`${label} | ARU`);
+    expect(canonical()).toBe(`https://custom.example${path}`);
+    expect(robots()).toBe('noindex,nofollow');
+    expect(SeoApi.resolvePageMeta).not.toHaveBeenCalled();
+  });
+
+  it('does not apply the private own-profile label to an actual public profile', async () => {
+    const meta: SeoPageMeta = {
+      title: 'Public Designer | ARU', description: 'Public profile', robots: 'index,follow',
+      canonicalUrl: 'https://custom.example/u/public-designer', httpStatus: 200,
+      og: { title: 'Public Designer | ARU', description: 'Public profile', type: 'profile', url: 'https://custom.example/u/public-designer' },
+      twitter: { card: 'summary', title: 'Public Designer | ARU', description: 'Public profile' },
+    };
+    vi.mocked(SeoApi.resolvePageMeta).mockResolvedValue(meta);
+    render(<MemoryRouter initialEntries={['/profile/public-designer']}><SeoHead /></MemoryRouter>);
+    await waitFor(() => expect(document.title).toBe(meta.title));
+    expect(robots()).toBe('index,follow');
+    expect(canonical()).toBe(meta.canonicalUrl);
   });
 
   it('preserves resolved dynamic product metadata and configured canonical authority', async () => {

@@ -62,6 +62,26 @@ const STATIC_PAGE_TITLES: Record<string, string> = {
   '/size-charts': `Size Charts | ${PRODUCT_NAME}`,
 };
 
+// Fixed route labels only: never derive private titles from account state,
+// query parameters, order references, or dynamic path segments.
+const PRIVATE_PAGE_TITLES: Record<string, string> = {
+  '/profile': `Profile | ${PRODUCT_NAME}`,
+  '/bag': `Bag | ${PRODUCT_NAME}`,
+  '/checkout': `Checkout | ${PRODUCT_NAME}`,
+  '/bag/payment-history': `Payment History | ${PRODUCT_NAME}`,
+  '/bag/payment-return': `Payment Status | ${PRODUCT_NAME}`,
+  '/bag/confirmation': `Order Confirmation | ${PRODUCT_NAME}`,
+  '/orders': `Orders | ${PRODUCT_NAME}`,
+  '/notifications': `Notifications | ${PRODUCT_NAME}`,
+  '/messages': `Messages | ${PRODUCT_NAME}`,
+  '/account/reviews': `My Reviews | ${PRODUCT_NAME}`,
+  '/settings': `Settings | ${PRODUCT_NAME}`,
+  '/settings/collections': `Collection Settings | ${PRODUCT_NAME}`,
+  '/studio': `Studio | ${PRODUCT_NAME}`,
+  '/admin': `Admin | ${PRODUCT_NAME}`,
+  '/dashboard': `Dashboard | ${PRODUCT_NAME}`,
+};
+
 const applyFallbackMeta = (
   pathname: string,
   robots: 'index,follow' | 'noindex,nofollow' = 'index,follow',
@@ -69,7 +89,7 @@ const applyFallbackMeta = (
   const origin = getAppBaseUrl();
   const canonical = `${origin}${pathname === '/' ? '' : pathname}`;
 
-  const title = STATIC_PAGE_TITLES[pathname] ?? DEFAULT_TITLE;
+  const title = PRIVATE_PAGE_TITLES[pathname] ?? STATIC_PAGE_TITLES[pathname] ?? DEFAULT_TITLE;
   document.title = title;
   upsertMeta('name', 'description', DEFAULT_DESCRIPTION);
   upsertMeta('name', 'robots', robots);
@@ -119,7 +139,7 @@ const SeoHead: React.FC = () => {
     const path = `${location.pathname}${location.search}`;
     let active = true;
 
-    if (isSeoNoindexClientPath(location.pathname)) {
+    if (PRIVATE_PAGE_TITLES[location.pathname] || isSeoNoindexClientPath(location.pathname)) {
       applyFallbackMeta(location.pathname, 'noindex,nofollow');
       trackPageView(path);
       return () => {
