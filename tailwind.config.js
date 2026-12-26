@@ -1,3 +1,21 @@
+// Every colour resolves through a CSS variable in src/styles/color-palette.css
+// (raw palette) or src/index.css (theme roles), so a colour is changed in one
+// place. The standard palette names and shades match Tailwind's defaults.
+const PALETTE_NAMES = [
+  'slate', 'gray', 'zinc', 'neutral', 'stone', 'red', 'orange', 'amber',
+  'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue',
+  'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose', 'lagoon',
+];
+const SHADES = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'];
+const channel = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+const palette = (name) => channel(`palette-${name}`);
+const paletteColors = Object.fromEntries(
+  PALETTE_NAMES.map((name) => [
+    name,
+    Object.fromEntries(SHADES.map((shade) => [shade, palette(`${name}-${shade}`)])),
+  ]),
+);
+
 export default {
   darkMode: "class",
   content: [
@@ -5,6 +23,14 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
+    colors: {
+      inherit: 'inherit',
+      current: 'currentColor',
+      transparent: 'transparent',
+      black: palette('black'),
+      white: palette('white'),
+      ...paletteColors,
+    },
     screens: {
       sm: '480px',
       md: '640px',
@@ -40,8 +66,8 @@ export default {
           primary: 'var(--brand-primary)',
           'primary-strong': 'var(--brand-primary-strong)',
           accent: 'var(--brand-accent)',
-          dark: '#000000',
-          gold: '#D4AF37',
+          dark: palette('black'),
+          gold: palette('gold'),
         },
         aru: {
           mark: 'var(--aru-brand-mark, var(--wiez-brand-mark))',
@@ -49,8 +75,8 @@ export default {
           primary: 'var(--brand-primary)',
           'primary-strong': 'var(--brand-primary-strong)',
           accent: 'var(--brand-accent)',
-          dark: '#000000',
-          gold: '#D4AF37',
+          dark: palette('black'),
+          gold: palette('gold'),
         },
         surface: {
           page: 'var(--wiez-surface-page)',
@@ -93,9 +119,26 @@ export default {
           500: 'rgb(var(--ink-slate-500) / <alpha-value>)',
         },
 
-        dark: '#000000',
-        'light-gray': '#f5f5f4',
-        primary: '#9333EA',
+        dark: palette('black'),
+        'light-gray': palette('stone-100'),
+        primary: palette('purple-600'),
+
+        // Calm second colour and the roles it serves (theme-aware).
+        calm: {
+          DEFAULT: channel('aru-calm'),
+          hover: channel('aru-calm-hover'),
+          text: channel('aru-calm-text'),
+          tint: channel('aru-calm-tint'),
+          border: channel('aru-calm-border'),
+          on: channel('aru-calm-on'),
+        },
+        link: channel('aru-link'),
+        selected: {
+          DEFAULT: channel('aru-selected-bg'),
+          text: channel('aru-selected-text'),
+          border: channel('aru-selected-border'),
+        },
+        focus: channel('aru-focus'),
 
         'outline-variant': 'rgb(var(--m3-outline-variant) / <alpha-value>)',
         outline: 'rgb(var(--m3-outline-variant) / <alpha-value>)',
@@ -110,6 +153,10 @@ export default {
         tertiary: 'rgb(var(--m3-tertiary) / <alpha-value>)',
       },
 
+      // Tailwind's default ring colour (blue-500 at 50%), kept through the palette.
+      ringColor: {
+        DEFAULT: 'rgb(var(--palette-blue-500) / 0.5)',
+      },
       borderColor: {
         DEFAULT: 'var(--border-default)',
         gray: {

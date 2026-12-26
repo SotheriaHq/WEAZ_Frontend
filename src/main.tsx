@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 
 import './styles/web-fonts.css';
+import './styles/color-palette.css';
 import './index.css';
 import App from './App';
 import { RealtimeProvider } from './realtime';
