@@ -866,6 +866,11 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                     <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Opened {formatDateTime(dispute.openedAt)}
                     </div>
+                    {canRespond && dispute.brandRespondByAt ? (
+                      <div className="mt-1 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                        Reply requested by {formatDateTime(dispute.brandRespondByAt)}
+                      </div>
+                    ) : null}
 
                     {dispute.buyerStatement ? (
                       <div className="mt-3 rounded-xl border border-black/10 bg-black/[0.02] px-3 py-2 text-sm text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">
@@ -1342,7 +1347,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
           <span className="flex items-center gap-2 text-sm font-semibold text-rose-900 dark:text-rose-100">
             <span aria-hidden="true">{noticeUrgency === 'urgent' ? '🚨' : '🔴'}</span>
             {noticeUrgency === 'urgent'
-              ? `${openDisputeCount} open dispute${openDisputeCount === 1 ? '' : 's'} need your attention`
+              ? `${openDisputeCount} open dispute${openDisputeCount === 1 ? ' needs' : 's need'} your attention`
               : 'You have an unread notice from the ARU admin team'}
           </span>
           <span className="shrink-0 text-xs font-bold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-300">
