@@ -603,6 +603,15 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
   const extensionBlockedReason = useMemo(() => {
     if (!order) return null;
+    // The server takes production extensions only while the order is in
+    // production (ACCEPTED or IN_PRODUCTION) and refuses them otherwise, so
+    // say so here instead of letting the brand write a reason first.
+    if (openDisputeCount > 0 || order.status === 'DISPUTED') {
+      return 'This order is in dispute, so extra time cannot be requested until ARU resolves it. Reply in the Notices tab.';
+    }
+    if (order.status !== 'ACCEPTED' && order.status !== 'IN_PRODUCTION') {
+      return 'Extra time can only be requested while the order is in production.';
+    }
     if (extensionPolicy?.rushBlocked) {
       return 'This shopper paid for rush production, so extra time cannot be requested on this order. If you cannot meet the date, contact ARU.';
     }
@@ -617,7 +626,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
         : `This order has no extension days left (${extensionPolicy.totalExtensionDaysGranted} of ${extensionPolicy.maxTotalDays} used). Contact ARU if you still cannot meet the date.`;
     }
     return null;
-  }, [extensionPolicy, order, outstandingExtension]);
+  }, [extensionPolicy, openDisputeCount, order, outstandingExtension]);
 
   const handleCreateExtensionRequest = async () => {
     setOperationError('');
