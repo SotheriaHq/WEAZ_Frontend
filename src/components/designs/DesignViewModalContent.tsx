@@ -145,6 +145,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const isMobile = useSelector(selectIsMobile);
   const currentUserId = authProfile?.id;
   const dialogRef = React.useRef<HTMLDivElement>(null);
+  const customComposerRef = React.useRef<HTMLDivElement>(null);
   const [mobileDetailsOpen, setMobileDetailsOpen] = React.useState(false);
   const runwaySwipe = React.useRef<{x: number; y: number} | null>(null);
   const metaSwipeStartYRef = React.useRef<number | null>(null);
@@ -267,8 +268,13 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
   useFocusTrap({
     containerRef: dialogRef,
-    active: open && !isEmbedded,
+    active: Boolean(open && item && !isEmbedded),
     onEscape: onClose,
+  });
+  useFocusTrap({
+    containerRef: customComposerRef,
+    active: Boolean(open && item && customComposerOpen && customConfigurationId),
+    onEscape: () => setCustomComposerOpen(false),
   });
 
 
@@ -634,7 +640,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
             }
           }}
         >
-          <div className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
+          <div ref={customComposerRef} tabIndex={-1} className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
             <button
               type="button"
               aria-label="Close custom order composer"

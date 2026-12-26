@@ -44,19 +44,24 @@ export function useScrollFocusedFieldIntoView(
   useEffect(() => {
     if (!active) return;
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !window.matchMedia?.('(pointer: coarse)').matches) return;
 
+    let timer: number | undefined;
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
       if (!/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
 
-      window.setTimeout(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
         target.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }, 250);
     };
 
     container.addEventListener('focusin', onFocusIn);
-    return () => container.removeEventListener('focusin', onFocusIn);
+    return () => {
+      window.clearTimeout(timer);
+      container.removeEventListener('focusin', onFocusIn);
+    };
   }, [active, containerRef]);
 }

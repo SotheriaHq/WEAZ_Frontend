@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import type { BagStatus } from '@/api/StoreApi';
 import { formatMeasurementLabel } from '@/utils/measurementLabels';
 
@@ -24,6 +26,9 @@ export default function StaleFittingConfirmationModal({
   onContinue,
   onClose,
 }: StaleFittingConfirmationModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap({ active: isOpen, containerRef: dialogRef, onEscape: onClose });
+
   const staleAt = status?.custom.staleAt || status?.customOrder?.staleAt || null;
   const measurementUpdatedAt =
     status?.custom.measurementUpdatedAt || status?.customOrder?.measurementUpdatedAt || null;
@@ -34,11 +39,13 @@ export default function StaleFittingConfirmationModal({
       {isOpen && (
         <div className="fixed inset-0 z-layer-modal flex items-end justify-center bg-black/50 px-4 py-4 sm:items-center">
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.98 }}
             transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className="w-full max-w-lg overflow-hidden rounded-3xl surface-modal shadow-2xl"
+            className="w-full max-w-lg outline-none overflow-hidden rounded-3xl surface-modal shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="stale-fitting-title"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import TagsApi from '@/api/TagsApi';
 import { normalizeHashtagLabel } from '@/utils/creatorMetadata';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
@@ -34,13 +34,8 @@ export default function HashtagPickerModal({
   const [searching, setSearching] = useState(false);
   const searchSeqRef = useRef(0);
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const [dialogMounted, setDialogMounted] = useState(false);
-  const attachDialog = useCallback((node: HTMLDivElement | null) => {
-    dialogRef.current = node;
-    setDialogMounted(Boolean(node));
-  }, []);
   useScrollLock(open);
-  useFocusTrap({ active: open && dialogMounted, containerRef: dialogRef, onEscape: onClose });
+  useFocusTrap({ active: open, containerRef: dialogRef, onEscape: onClose });
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -141,7 +136,7 @@ export default function HashtagPickerModal({
           className="absolute inset-0 bg-black/60"
         />
         <div
-          ref={attachDialog}
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Choose hashtags"

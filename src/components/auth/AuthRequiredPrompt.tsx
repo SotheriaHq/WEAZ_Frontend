@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, LogIn, UserPlus, Heart, Sparkles, Lock } from 'lucide-react';
@@ -26,15 +26,10 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
 }) => {
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const [dialogMounted, setDialogMounted] = useState(false);
-  const attachDialog = useCallback((node: HTMLDivElement | null) => {
-    dialogRef.current = node;
-    setDialogMounted(Boolean(node));
-  }, []);
 
   useFocusTrap({
     containerRef: dialogRef,
-    active: isOpen && dialogMounted,
+    active: isOpen,
     onEscape: onClose,
   });
 
@@ -119,7 +114,7 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
               aria-label={displayTitle}
             >
               <div
-                ref={attachDialog}
+                ref={dialogRef}
                 tabIndex={-1}
                 className="relative w-full max-w-md surface-card rounded-3xl border border-[color:var(--neu-border)] overflow-hidden"
               >

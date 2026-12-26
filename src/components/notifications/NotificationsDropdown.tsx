@@ -125,19 +125,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
     return () => document.removeEventListener('mousedown', handler); 
   }, [open, onClose, anchorRef]);
 
-  useEffect(() => {
-    if (!open) return;
-    
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-  }, [open, onClose]);
-
   const handleBodyClick = useCallback((notification: NormalizedNotification) => {
     navigate(
       resolveNotificationClickRoute(notification, {

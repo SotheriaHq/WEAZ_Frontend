@@ -38,7 +38,7 @@ const BagFittingsModal: React.FC<BagFittingsModalProps> = ({
 
   useFocusTrap({
     containerRef: dialogRef,
-    active: isOpen,
+    active: Boolean(isOpen && product && status),
     onEscape: onClose,
   });
 

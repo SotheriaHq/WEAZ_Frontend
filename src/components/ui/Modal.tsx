@@ -35,14 +35,9 @@ const Modal: React.FC<ModalProps> = ({
 }) => {
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const [panelMounted, setPanelMounted] = React.useState(false);
-  const attachPanel = React.useCallback((element: HTMLDivElement | null) => {
-    panelRef.current = element;
-    setPanelMounted(Boolean(element));
-  }, []);
 
   useFocusTrap({
-    active: open && panelMounted,
+    active: open,
     containerRef: panelRef,
     onEscape: onClose,
   });
@@ -109,7 +104,7 @@ const Modal: React.FC<ModalProps> = ({
               style={{ paddingBottom: keyboardInset ? keyboardInset + 16 : undefined }}
             >
               <div
-                ref={attachPanel}
+                ref={panelRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}

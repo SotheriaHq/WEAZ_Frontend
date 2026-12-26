@@ -30,7 +30,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   useFocusTrap({
     active: open,
     containerRef: panelRef,
-    onEscape: onCancel,
+    onEscape: isLoading ? undefined : onCancel,
   });
 
   if (!open) return null;

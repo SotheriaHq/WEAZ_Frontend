@@ -1,3 +1,4 @@
+import { BAG_ALL_LABEL, BAG_IT_LABEL } from '@/constants/bagging';
 import React, { useRef, useState, useCallback, useMemo } from 'react';
 import { 
   X, 
@@ -677,7 +678,7 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="cart-preview-title" className="text-lg font-semibold text-[color:var(--text-primary)]">
-                  Add Collection to Bag
+                  {BAG_ALL_LABEL}
                 </h2>
                 <p className="mt-0.5 text-sm text-[color:var(--text-secondary)]">
                   {collection.title}
@@ -832,7 +833,7 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
               ) : (
                 <>
                   <ShoppingCart className="w-4 h-4" />
-                  Add {selectedIds.size} Items to Bag
+                  {selectedIds.size === 1 ? BAG_IT_LABEL : allSelected ? BAG_ALL_LABEL : `Bag Selected (${selectedIds.size})`}
                 </>
               )}
             </button>
