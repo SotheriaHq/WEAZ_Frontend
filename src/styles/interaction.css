@@ -54,7 +54,7 @@
 /* No ring, outline or glow on focus anywhere. */
 *:focus,
 *:focus-visible,
-[class*='focus-within:ring']:focus-within {
+*:focus-within {
   outline: none !important;
   --tw-ring-offset-shadow: 0 0 #0000 !important;
   --tw-ring-shadow: 0 0 #0000 !important;
