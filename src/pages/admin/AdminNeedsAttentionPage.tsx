@@ -61,13 +61,13 @@ const sources: Source[] = [
   {
     key:'alerts',label:'Open operational alerts',permission:'ALERTS_READ',queue:'/admin/monitoring',path:'/admin/alerts',params:{limit:String(LIMIT),status:'OPEN'},
     map(raw) {
-      const row=raw as AdminOperationalAlert;
+      const row=raw as Omit<AdminOperationalAlert,'severity'|'category'|'status'>&{severity:unknown;category:unknown;status:unknown};
       if(!idOf(row?.id))throw Error('Malformed alert response');
       if(row.status!=='OPEN')throw Error('Malformed open alert status');
       // Alert severity is stored as a string on the server. An unfamiliar value
       // cannot assert urgency, but does not invalidate an otherwise confirmed open record.
-      const severity=['INFO','WARNING','ERROR','CRITICAL'].includes(row.severity)?statusText(row.severity):row.severity==='HIGH'?'High (nonstandard)':'Severity not reported';
-      const category=['AUTH','PAYMENT','WEBHOOK','UPLOAD','ADMIN','RANKING','QUEUE','MIGRATION','SECURITY','SYSTEM'].includes(row.category)?statusText(row.category):'Operational';
+      const severity=typeof row.severity==='string'&&['INFO','WARNING','ERROR','CRITICAL'].includes(row.severity)?statusText(row.severity):row.severity==='HIGH'?'High (nonstandard)':'Severity not reported';
+      const category=typeof row.category==='string'&&['AUTH','PAYMENT','WEBHOOK','UPLOAD','ADMIN','RANKING','QUEUE','MIGRATION','SECURITY','SYSTEM'].includes(row.category)?statusText(row.category):'Operational';
       return {id:row.id,title:category+' alert',status:severity+' · Open',reason:'Inspect event in monitoring',date:asDate(row.firstSeenAt),due:null,
         owner:'unknown',urgent:row.severity==='CRITICAL',link:'/admin/monitoring?alertId='+encodeURIComponent(row.id),action:'Open alert'};
     }
