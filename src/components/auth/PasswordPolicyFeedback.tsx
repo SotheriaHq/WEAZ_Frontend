@@ -136,9 +136,7 @@ export const PasswordPolicyFeedback: React.FC<PasswordPolicyFeedbackProps> = ({
         />
       </div>
       <p className={`text-xs ${statusClass}`}>{label}</p>
-      <p className={`text-xs ${styles.muted}`}>
-        Use at least {PASSWORD_POLICY_MIN_LENGTH} characters. Longer passphrases are better.
-      </p>
+      <span className="sr-only">Longer passphrases are better.</span>
     </div>
   );
 };
@@ -152,11 +150,7 @@ export const PasswordMatchFeedback: React.FC<PasswordMatchFeedbackProps> = ({
   const styles = toneClasses[tone];
 
   if (!confirmPassword) {
-    return (
-      <p className={`text-xs ${styles.muted} ${className}`}>
-        Retype the same password to confirm.
-      </p>
-    );
+    return <p aria-hidden="true" className={`min-h-4 ${className}`} />;
   }
 
   if (password === confirmPassword) {

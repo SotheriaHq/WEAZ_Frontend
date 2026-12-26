@@ -132,19 +132,9 @@ const ForgotPasswordPage: React.FC = () => {
                 </p>
                 <div className="auth-raised auth-hairline rounded-xl border p-3 mb-6">
                   <p className="text-xs auth-subtext">
-                    Didn't receive an email? Check your spam folder or try again with a different email.
+                    Didn't receive an email? Check your spam folder.
                   </p>
                 </div>
-                <button
-                  onClick={() => {
-                    setSubmitted(false);
-                    setEmail('');
-                    setError(null);
-                  }}
-                  className="text-sm text-[var(--brand-primary)] hover:text-[var(--brand-primary-strong)] transition-colors font-medium"
-                >
-                  Try another email
-                </button>
               </div>
             )}
 

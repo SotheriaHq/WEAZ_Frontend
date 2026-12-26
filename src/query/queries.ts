@@ -12,7 +12,7 @@ import {
   type CustomOrderConfiguration,
   type CustomOrderSourceType,
 } from '@/api/CustomOrderApi';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSecurityIdentity, getApiSessionScope } from '@/api/httpClient';
 import { getNotificationSettingsStore } from '@/notifications/notificationSettingsStore';
 import { ReactionsApi } from '@/api/ReactionsApi';
 import { SizeFitApi } from '@/api/SizeFitApi';
@@ -27,6 +27,11 @@ import type { SizingRegion } from '@/types/sizeFit';
 
 type EnabledOption = { enabled?: boolean };
 type ThreadContentType = 'COLLECTION' | 'COLLECTION_MEDIA';
+function engagementReadScope() {
+  const identity = getApiSecurityIdentity();
+  const generation = getApiSessionScope();
+  return { partition: [identity, generation] as const, config: { _authScope: generation, _securityIdentity: identity ?? undefined } };
+}
 const WIEZ_COMMENT_STALE_TIME_MS = 60 * 1000;
 const WIEZ_NOTIFICATION_SETTINGS_STALE_TIME_MS = 10 * 60 * 1000;
 const EMPTY_COMMENT_PAGE: PageResult<CommentV2Dto> = {
@@ -456,15 +461,15 @@ export function useThreadedStatusQuery(
   contentId?: string | null,
   options?: EnabledOption,
 ) {
+  const scope = engagementReadScope();
   return useQuery({
-    queryKey:
-      contentType === 'COLLECTION_MEDIA'
+    queryKey: [...(contentType === 'COLLECTION_MEDIA'
         ? queryKeys.threaded.collectionMedia(contentId)
-        : queryKeys.threaded.collection(contentId),
+        : queryKeys.threaded.collection(contentId)), ...scope.partition],
     queryFn: () =>
       contentType === 'COLLECTION_MEDIA'
-        ? ReactionsApi.getCollectionMediaIsThreaded(String(contentId))
-        : ReactionsApi.getCollectionIsThreaded(String(contentId)),
+        ? ReactionsApi.getCollectionMediaIsThreaded(String(contentId), scope.config)
+        : ReactionsApi.getCollectionIsThreaded(String(contentId), scope.config),
     enabled: isEnabled(contentId, options?.enabled ?? true),
     staleTime: WIEZ_QUERY_STALE_TIME_MS,
   });
@@ -479,7 +484,8 @@ export async function fetchCommentListQuery(
   if (!targetId) return emptyCommentPage();
   const cursor = options?.cursor ?? null;
   const limit = options?.limit ?? 20;
-  const key = queryKeys.comments.list(targetType, targetId, { cursor, limit });
+  const scope = engagementReadScope();
+  const key = [...queryKeys.comments.list(targetType, targetId, { cursor, limit }), ...scope.partition] as const;
   if (options?.forceRefresh) {
     await queryClient.removeQueries({ queryKey: key, exact: true });
   }
@@ -487,7 +493,7 @@ export async function fetchCommentListQuery(
     queryKey: key,
     queryFn: async () => {
       try {
-        return await CommentsApi.list(targetType, targetId, cursor ?? undefined, limit);
+        return await CommentsApi.list(targetType, targetId, cursor ?? undefined, limit, scope.config);
       } catch (error) {
         if (isHttpStatus(error, 404)) {
           return emptyCommentPage();
@@ -507,7 +513,8 @@ export async function fetchUnifiedCollectionCommentsQuery(
   if (!collectionId) return emptyCommentPage();
   const cursor = options?.cursor ?? null;
   const limit = options?.limit ?? 20;
-  const key = queryKeys.comments.unifiedCollection(collectionId, { cursor, limit });
+  const scope = engagementReadScope();
+  const key = [...queryKeys.comments.unifiedCollection(collectionId, { cursor, limit }), ...scope.partition] as const;
   if (options?.forceRefresh) {
     await queryClient.removeQueries({ queryKey: key, exact: true });
   }
@@ -515,7 +522,7 @@ export async function fetchUnifiedCollectionCommentsQuery(
     queryKey: key,
     queryFn: async () => {
       try {
-        return await CommentsApi.listUnifiedForCollection(collectionId, cursor ?? undefined, limit);
+        return await CommentsApi.listUnifiedForCollection(collectionId, cursor ?? undefined, limit, scope.config);
       } catch (error) {
         if (isHttpStatus(error, 404)) {
           return emptyCommentPage();
@@ -535,7 +542,8 @@ export async function fetchCommentRepliesQuery(
   if (!commentId) return emptyCommentPage();
   const cursor = options?.cursor ?? null;
   const limit = options?.limit ?? 20;
-  const key = queryKeys.comments.replies(commentId, { cursor, limit });
+  const scope = engagementReadScope();
+  const key = [...queryKeys.comments.replies(commentId, { cursor, limit }), ...scope.partition] as const;
   if (options?.forceRefresh) {
     await queryClient.removeQueries({ queryKey: key, exact: true });
   }
@@ -543,7 +551,7 @@ export async function fetchCommentRepliesQuery(
     queryKey: key,
     queryFn: async () => {
       try {
-        return await CommentsApi.replies(commentId, cursor ?? undefined, limit);
+        return await CommentsApi.replies(commentId, cursor ?? undefined, limit, scope.config);
       } catch (error) {
         if (isHttpStatus(error, 404)) {
           return emptyCommentPage();
