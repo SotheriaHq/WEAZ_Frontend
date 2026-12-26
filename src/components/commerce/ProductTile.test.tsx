@@ -173,8 +173,10 @@ describe('content title colour', () => {
     expect(title).toHaveClass('aru-content-title');
     expect(title.className).not.toMatch(/text-gray-900|dark:text-white/);
     const css = readFileSync('src/index.css', 'utf8');
-    expect(css).toMatch(/--wiez-text-title: #9333ea;/);
-    expect(css).toMatch(/--wiez-text-title: #c084fc;/);
+    expect(css).toMatch(/--wiez-text-title: var\(--wiez-brand-accent\);/);
+    expect(css).toMatch(/--wiez-brand-accent: #9333ea;/);
+    expect(css).toMatch(/--wiez-text-title: var\(--wiez-brand-accent-hover\);/);
+    expect(css).toMatch(/--wiez-brand-accent-hover: #c084fc;/);
     expect(css).toMatch(/\.aru-content-title \{\s*color: var\(--wiez-text-title\);/);
   });
 });
