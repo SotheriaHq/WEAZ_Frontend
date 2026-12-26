@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { isCancelledError } from '@tanstack/react-query';
 import { unwrapApiResponse } from '../types/auth';
 import type { AuthUserDto, AuthProfileResponse, AuthTokensResponse } from '../types/auth';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import { env } from '../config/env';
 import { setUser, setUserFromStorage, clearUser } from '../features/userSlice';
 import { resetAdminState } from '../features/adminSlice';
@@ -23,7 +24,7 @@ import { toast } from 'sonner';
 import { watchWebLogouts } from '@/auth/deferredLogout';
 import { queryClient } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
-import { clearWebPrivateSessionState } from '@/auth/sessionCleanup';
+import { clearWebPrivateSessionState, purgeWebPrivateQueryCache } from '@/auth/sessionCleanup';
 import { SecurityVerificationCancelled } from '@/auth/securityChallenge';
 import { isStudioHandoffInFlight } from '@/auth/studioHandoffAuthority';
 import { WebSessionStorageAdapter } from '@/auth/sessionAdapter';
@@ -33,6 +34,8 @@ interface AuthContextType {
   logout: () => void;
   loading: boolean;
   restoring: boolean;
+  sessionUnconfirmed: boolean;
+  retrySession: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -73,19 +76,25 @@ const hasPersistedSessionEvidence = () => {
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const dispatch = useDispatch();
+  const currentUserId = useSelector((state: RootState) => state.user.profile?.id);
+  const [sessionUnconfirmed, setSessionUnconfirmed] = useState(false);
+  const generation = useRef(0);
+  const stopRetry = useRef<() => void>(() => {});
+  const retry = useRef<() => void>(() => {});
   const [loading, setLoading] = useState(() => hasPersistedSessionEvidence());
   const [restoring, setRestoring] = useState(false);
   const authExpiredToastShownRef = useRef(false);
   const bootstrapCompleteRef = useRef(false);
 
   const fetchUserProfile = useCallback(async () => {
+    const expectedGeneration = generation.current;
     const profilePayload = await queryClient.fetchQuery({
       queryKey: queryKeys.auth.profile(),
       staleTime: 0,
       retry: false,
       queryFn: async () => {
         if (!getStoredAccessToken() && !await refreshAccessToken()) {
-          throw new SecurityVerificationCancelled('Sign-in restoration could not finish. Retry when connected.');
+          throw Object.assign(new Error('Sign-in restoration could not finish.'), {sessionRefreshUnavailable:true});
         }
         const response = await apiClient.get('/auth/profile', {
           headers: {
@@ -99,6 +108,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return unwrapApiResponse<AuthProfileResponse | AuthUserDto>(response.data);
       },
     });
+    if (generation.current !== expectedGeneration) throw new SecurityVerificationCancelled();
     const user =
       'user' in profilePayload
         ? (profilePayload as AuthProfileResponse).user
@@ -169,6 +179,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   );
 
   const clearPrivateSession = useCallback(async ({ preserveSharedAuthStorage = false } = {}) => {
+    generation.current++;
+    stopRetry.current();
+    setSessionUnconfirmed(false);
     const cleanup = clearWebPrivateSessionState({ client: queryClient, preserveSharedAuthStorage });
     dispatch(preserveSharedAuthStorage ? setUserFromStorage(null) : clearUser());
     dispatch(resetNotificationsState());
@@ -180,9 +193,69 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     let isMounted = true;
+    const retireGeneration = () => { generation.current++; };
+    let timer: number | undefined;
+    let deadline: number | undefined;
+    let pending = false;
+    let attempt = 0;
+    let receiver = false;
+    const stop = () => { window.clearTimeout(timer); window.clearTimeout(deadline); pending = false; };
+    stopRetry.current = stop;
+    const conceal = () => {
+      dispatch(setUserFromStorage(null));
+      dispatch(resetNotificationsState());
+      dispatch(resetCartState());
+      dispatch(resetWishlistState());
+      dispatch(resetAdminState());
+      setSessionUnconfirmed(true);
+      setLoading(false);
+      setRestoring(false);
+    };
+    const run = async () => {
+      const expected = generation.current;
+      const active = () => isMounted && generation.current === expected;
+      if (!active() || pending || !hasPersistedSessionEvidence() || isStudioHandoffInFlight()) return;
+      pending = true;
+      attempt++;
+      deadline = window.setTimeout(() => { if (active()) conceal(); }, 8_000);
+      try {
+        await fetchUserProfile();
+        if (active()) { setSessionUnconfirmed(false); authExpiredToastShownRef.current = false; }
+      } catch (error) {
+        if (!active() || isExpectedQueryCancellation(error)) return;
+        if (isAxiosError(error) && error.response?.status === 401 &&
+            !(error as typeof error & {sessionRefreshUnavailable?: boolean}).sessionRefreshUnavailable) {
+          await clearPrivateSession({preserveSharedAuthStorage:receiver});
+          if (isMounted) { setLoading(false); setRestoring(false); }
+          return;
+        }
+        console.error('Profile confirmation failed:', error instanceof Error ? error.name : 'Unknown');
+        purgeWebPrivateQueryCache(queryClient);
+        try { toast.dismiss(); } catch {}
+        conceal();
+        const delays = [2_000, 8_000, 30_000];
+        if (attempt <= delays.length) timer = window.setTimeout(() => { if (active()) void run(); }, delays[attempt-1]);
+      } finally {
+        if (active()) {
+          window.clearTimeout(deadline);
+          pending = false;
+          bootstrapCompleteRef.current = true;
+          setLoading(false);
+          setRestoring(false);
+        }
+      }
+    };
+    retry.current = () => {
+      if (pending) return;
+      window.clearTimeout(timer);
+      attempt = 0;
+      void run();
+    };
 
     const onAuthExpired = (event: Event) => {
       if (isStudioHandoffInFlight()) return;
+      setLoading(false);
+      setRestoring(false);
       const shouldNotify = bootstrapCompleteRef.current && hasPersistedSessionEvidence();
       const preserveSharedAuthStorage = (event as CustomEvent)?.detail?.preserveSharedAuthStorage === true;
       if (preserveSharedAuthStorage) void clearPrivateSession({ preserveSharedAuthStorage: true });
@@ -209,8 +282,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         try {
           await clearPrivateSession({ preserveSharedAuthStorage: true });
           if (!event.newValue) return;
-          try { await fetchUserProfile(); }
-          catch (error) { handleProfileError(error, { preserveSharedAuthStorage: true }); }
+          receiver = true;
+          attempt = 0;
+          await run();
         } finally {
           if (isMounted) setRestoring(false);
         }
@@ -221,45 +295,33 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       window.addEventListener('storage', onUserStorage);
     }
 
-    const initialize = async () => {
-      const bootstrapTimeout = window.setTimeout(() => {
-        bootstrapCompleteRef.current = true;
-        if (isMounted) {
-          setLoading(false);
-        }
-      }, 8_000);
-
-      try {
-        if (!hasPersistedSessionEvidence() || isStudioHandoffInFlight()) {
-          return;
-        }
-        await fetchUserProfile();
-        authExpiredToastShownRef.current = false;
-      } catch (error) {
-        if (isExpectedQueryCancellation(error)) {
-          return;
-        }
-        handleProfileError(error);
-        await clearPrivateSession();
-      } finally {
-        window.clearTimeout(bootstrapTimeout);
-        bootstrapCompleteRef.current = true;
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void initialize();
+    if (hasPersistedSessionEvidence() && !isStudioHandoffInFlight()) {
+      dispatch(setUserFromStorage(null));
+      void run();
+    } else {
+      bootstrapCompleteRef.current = true;
+      setLoading(false);
+    }
 
     return () => {
       isMounted = false;
+      // Retire whichever asynchronous attempt belongs to this provider effect.
+      retireGeneration();
+      stop();
       if (typeof window !== 'undefined') {
         window.removeEventListener('auth:expired', onAuthExpired);
         window.removeEventListener('storage', onUserStorage);
       }
     };
-  }, [dispatch, fetchUserProfile, handleProfileError, clearPrivateSession]);
+  }, [dispatch, fetchUserProfile, clearPrivateSession]);
+
+  useEffect(() => {
+    if (sessionUnconfirmed && currentUserId) {
+      generation.current++;
+      stopRetry.current();
+      setSessionUnconfirmed(false);
+    }
+  }, [sessionUnconfirmed, currentUserId]);
 
   const login = async (email: string, password: string) => {
     setLoading(true);
@@ -314,7 +376,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   return (
-    <AuthContext.Provider value={{ login, logout, loading, restoring }}>
+    <AuthContext.Provider value={{ login, logout, loading, restoring, sessionUnconfirmed, retrySession: () => retry.current() }}>
       {children}
     </AuthContext.Provider>
   );
