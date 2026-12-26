@@ -1,3 +1,4 @@
+import { isProtectedSecurityEmail, useSecurityEmailStepUp } from '@/components/settings/useSecurityEmailStepUp';
 import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import { SecurityDevicesPanel } from '@/components/settings/SecurityDevicesPanel';
@@ -17,6 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 
 type EmailSettings = {
   scenarios: Record<string, boolean>;
+  securityCriticalScenarios?: string[];
 };
 
 
@@ -362,6 +364,7 @@ const DISPLAY_CHART_OPTIONS = Object.entries(DISPLAY_CHART_LABELS)
 
 const AccountSecuritySettings: React.FC = () => {
   const { profile } = useSelector((state: RootState) => state.user);
+  const securityStepUp = useSecurityEmailStepUp(profile?.id);
   const { logout } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -532,6 +535,9 @@ const AccountSecuritySettings: React.FC = () => {
 
   const toggleSecurityAlert = async (scenarioKey: string, nextValue: boolean) => {
     if (!emailSettings) return;
+    const proof = !nextValue && isProtectedSecurityEmail(scenarioKey,emailSettings.securityCriticalScenarios)
+      ? await securityStepUp.request() : undefined;
+    if (!nextValue && isProtectedSecurityEmail(scenarioKey,emailSettings.securityCriticalScenarios) && !proof) return;
     const previous = emailSettings.scenarios[scenarioKey];
     setEmailSettingsBusyKey(scenarioKey);
     setEmailSettings({
@@ -545,10 +551,10 @@ const AccountSecuritySettings: React.FC = () => {
     try {
       const updated = await NotificationsApi.updateEmailSettings({
         scenarios: { [scenarioKey]: nextValue },
-      });
+        ...proof?.payload,
+      }, proof?.config);
       setEmailSettings(updated as EmailSettings);
-    } catch (error) {
-      console.error('Failed to update security alert preference', error);
+    } catch {
       setEmailSettings({
         ...emailSettings,
         scenarios: {
@@ -788,7 +794,7 @@ const AccountSecuritySettings: React.FC = () => {
           <div>
             <SettingsSectionHeading className="text-lg font-medium text-gray-900 dark:text-white">Security Alerts</SettingsSectionHeading>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              These preferences save immediately when you toggle them.
+              Turning off a security alert requires password confirmation. Other preferences save immediately.
             </p>
           </div>
           <div className="space-y-3">
@@ -941,6 +947,7 @@ const AccountSecuritySettings: React.FC = () => {
           </div>
         </section>
       </div>
+      {securityStepUp.dialog}
     </div>
   );
 };

@@ -52,8 +52,8 @@ export class NotificationsApi {
     return response.data?.data ?? response.data;
   }
 
-  static async updateEmailSettings(settings: any): Promise<any> {
-    const response = await apiClient.patch('/notifications/email-settings', settings);
+  static async updateEmailSettings(settings: any, config?: SessionRequestConfig): Promise<any> {
+    const response = await apiClient.patch('/notifications/email-settings', settings, config);
     return response.data?.data ?? response.data;
   }
 
