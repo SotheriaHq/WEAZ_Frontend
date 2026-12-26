@@ -232,7 +232,6 @@ const SearchBarForAudience: React.FC<SearchBarWithSuggestionsProps & { audience:
 
           if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !open) {
             event.preventDefault();
-            // Reopen without selecting stale entries from a disabled request.
             setLocalRecent(getRecentSearches(audience));
             setOpen(true);
             setActiveIndex(-1);

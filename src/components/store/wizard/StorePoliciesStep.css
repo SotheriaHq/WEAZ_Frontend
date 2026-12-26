@@ -272,9 +272,6 @@
 }
 
 
-/* The setup wizard lives inside Studio's content width, which can be
-   substantially narrower than the viewport at tablet widths/desktop zoom.
-   Size its grids to the available card space, not the viewport breakpoint. */
 .store-policy-wizard-flow,
 .store-policy-wizard-flow .store-policy-wizard-body,
 .store-policy-wizard-flow .store-policy-settings-grid,
@@ -320,7 +317,6 @@
 }
 
 .store-policy-wizard-flow .store-policy-country-grid {
-  /* At most two cards, falling to one before a flag, copy and check compete. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9.5rem, calc((100% - 0.5rem) / 2))), 1fr));
   gap: 0.5rem;
 }
@@ -384,8 +380,6 @@
 }
 
 
-/* Size chart expansion remains bounded by its own panel. Numeric ranges are
-   not truncated: if the table needs more room, scroll just the table. */
 .store-policy-size-chart,
 .store-policy-size-chart .store-policy-chart-content,
 .store-policy-size-chart .store-policy-chart-preview,

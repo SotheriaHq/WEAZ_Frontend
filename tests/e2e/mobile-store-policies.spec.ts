@@ -41,8 +41,6 @@ async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(wizard&&!['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh')) {
-      // The visual wizard fixture does not save or publish. It intercepts and
-      // blocks the wizard's background autosave (no state-changing request can leave this synthetic page).
       return route.abort();
     }
     if(req.method()==='PATCH'&&(path.endsWith('/store/policies')||path.endsWith('/store/profile'))){writes.push({path,data:req.postDataJSON()});return ok(path.endsWith('/store/policies')?policies:{brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[]});}

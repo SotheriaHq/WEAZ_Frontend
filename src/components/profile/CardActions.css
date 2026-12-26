@@ -170,8 +170,6 @@
 .card-actions__row:has(> :only-child) {
   grid-template-columns: 1fr;
 }
-/* Footer controls are deliberate compact outlined buttons, distinct from
-   the unbacked photo rail. Full labels and existing targets remain intact. */
 [data-compact-brand-design='true'] .card-actions__row {
   display: grid;
   grid-template-columns: minmax(36px,1.25fr) minmax(36px,1fr);

@@ -226,8 +226,6 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
       for(const key of ['board','figure','anatomy','caption','legend','details'] as const)
         current[key].forEach((value,index)=>expect(Math.abs(value-baseline[key][index]),`${key} dimension ${index}`).toBeLessThanOrEqual(1));
     };
-    // The two reported points differ in label length and front/side note.
-    // Follow with every registered point on desktop, including all notes.
     const ankle=list.getByRole('option',{name:'Ankle Circumference',exact:true});
     const waistToKnee=list.getByRole('option',{name:'Waist to Knee Length',exact:true});
     await ankle.click();

@@ -17,7 +17,6 @@ export type IslandBottomNavItem = {
   disabled?: boolean;
   badge?: number;
   badgeKind?: 'items' | 'unread';
-  /** Opt-in backgroundless, fixed-width count for Studio Messages overflow. */
   badgePresentation?: 'count';
 };
 

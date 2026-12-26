@@ -165,7 +165,6 @@
 
 /* Scope the non-border focus treatment to comment typing, never search filters. */
 .desktop-runway-comment-composer > input[type="text"][aria-label="Add a comment"]:is(:focus,:focus-visible) {
-  /* The composer itself provides the visible focus outline, not its inner field. */
   outline:none !important;border:0;border-radius:8px;background:var(--surface-muted);
   box-shadow:none !important;
 }

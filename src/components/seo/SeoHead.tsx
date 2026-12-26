@@ -65,8 +65,6 @@ const STATIC_PAGE_TITLES: Record<string, string> = {
   '/size-charts': `Size Charts | ${PRODUCT_NAME}`,
 };
 
-// Fixed route labels only: never derive private titles from account state,
-// query parameters, order references, or dynamic path segments.
 const PRIVATE_PAGE_TITLES: Record<string, string> = {
   '/profile': `Profile | ${PRODUCT_NAME}`,
   '/bag': `Bag | ${PRODUCT_NAME}`,
@@ -163,12 +161,9 @@ const SeoHead: React.FC = () => {
       };
     }
 
-    // Set reviewed known public route labels while their metadata loads.
     if (STATIC_PAGE_TITLES[location.pathname]) {
       applyFallbackMeta(location.pathname, 'noindex,nofollow');
     }
-    // Clear prior entity title and metadata immediately. Collection metadata is
-    // never indexable while its current public visibility is being resolved.
     if (collectionPath) {
       applyFallbackMeta(location.pathname, 'noindex,nofollow');
       if (!collectionReady) return;

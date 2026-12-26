@@ -41,8 +41,6 @@ async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(wizard&&!['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh')) {
-      // The visual wizard fixture does not save or publish. It intercepts and
-      // blocks the wizard's background autosave (no state-changing request can leave this synthetic page).
       return route.abort();
     }
     if(req.method()==='PATCH'&&(path.endsWith('/store/policies')||path.endsWith('/store/profile'))){writes.push({path,data:req.postDataJSON()});return ok(path.endsWith('/store/policies')?policies:{brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[]});}
@@ -123,7 +121,6 @@ for(const {width,embedded} of [
     expect(rightmost.right).toBeLessThanOrEqual(rightmost.viewportRight+1);
   }
   await noHorizontalOverflow(page);
-  // All preset labels remain present, not ellipsized or clipped by a card.
   for(const preset of await chart.locator('.store-policy-preset').all()){
     const content=await preset.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,labels:Array.from(el.querySelectorAll('h5,p')).map(n=>getComputedStyle(n).textOverflow)}));
     expect(content.overflow).toBeLessThanOrEqual(2);
@@ -136,7 +133,7 @@ for(const {width,embedded} of [
   expect(footerBox.x).toBeGreaterThanOrEqual(-1);
   expect(footerBox.x+footerBox.width).toBeLessThanOrEqual(width+1);
   expect(footerBox.y+footerBox.height).toBeLessThanOrEqual(height+1);
-  await continueButton.click({trial:true}); // inspect reachability; never advance or save
+  await continueButton.click({trial:true});
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded','false');
   await expect(region).toHaveCount(0);

@@ -66,8 +66,6 @@ html {
   touch-action: pan-x pan-y;
   scrollbar-width: none;
 }
-/* The full-stage button toggles metadata, not a pressed visual card.
-   Global press feedback otherwise scales the entire photo under the finger. */
 button.runway-reel-slide,
 button.runway-reel-slide:not(:disabled):active {
   transform: none;
@@ -3949,8 +3947,6 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 }
 
 :is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus-visible {
-  /* Text fields can match :focus-visible even on click. Keep a clear,
-     non-layout-shifting outline rather than an inset underline. */
   outline-width: 3px !important;
 }
 

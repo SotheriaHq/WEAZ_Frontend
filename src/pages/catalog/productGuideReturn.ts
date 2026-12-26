@@ -48,9 +48,6 @@ export function stableProductMediaId(media?: { id?: string; fileUploadId?: strin
   return media?.id && !/^img-\d+$/.test(media.id) ? media.id : undefined;
 }
 
-/** Restore only the explicit guide return, after the fresh product is mounted.
- * A user scroll, tap or keyboard navigation always wins over bounded late-layout retries.
- */
 export function restoreProductGuidePosition(selection: Pick<Selection,'scrollY'|'metadataScrollTop'>) {
   if (selection.scrollY === undefined && selection.metadataScrollTop === undefined) return;
   const y = Number.isFinite(selection.scrollY) ? Math.max(0, selection.scrollY!) : 0;

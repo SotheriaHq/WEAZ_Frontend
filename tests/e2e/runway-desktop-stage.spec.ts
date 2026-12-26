@@ -542,9 +542,6 @@ test.describe('Mobile Runway tap keeps the photo stationary', () => {
       const bounds=await slide.boundingBox();
       if(!bounds) throw new Error('No mobile photo bounds');
       const x=Math.round(bounds.x+bounds.width*.48),y=Math.round(bounds.y+bounds.height*.43);
-      // Pointer hold catches the 80ms active transform that a post-click
-      // screenshot alone misses. Touch taps additionally exercise the real
-      // mobile activation path, including the automatic metadata fade.
       await page.mouse.move(x,y);
       await page.mouse.down();
       try {

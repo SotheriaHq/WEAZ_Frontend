@@ -94,7 +94,6 @@ for(const width of [390,1440])test(`Market quick view traps keyboard, closes nes
   const {reads,writes,commerceWrites}=await install(page,'guest');await page.goto('/market');await dismissFixtureConsent(page);
   const card=page.locator('[data-market-cell]').filter({hasText:title}).first();await expect(card).toBeVisible();
   const opener=card.locator('a[data-market-card]');await expect(opener).toBeVisible();
-  // Pointer activation on the real visible card, not the invisible keyboard anchor.
   await card.getByText(title,{exact:true}).first().click();
   const dialog=page.getByRole('dialog',{name:`Product details: ${title}`});
   await expect(dialog).toBeVisible();await expect(dialog).toHaveAttribute('aria-modal','true');
@@ -115,8 +114,6 @@ for(const width of [390,1440])test(`Market quick view traps keyboard, closes nes
 
 for(const width of [390,1440])test(`Bag Options Escape restores its exact quick-view opener without closing parent at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:850});
-  // The normal eligible CTA intentionally breathes. Exercise pointer activation in
-  // actual reduced-motion mode and keyboard activation with the normal pulse.
   if(width===390)await page.emulateMedia({reducedMotion:'reduce'});
   const {commerceWrites}=await install(page,'REGULAR');
   await page.route(new RegExp('/store/products/'+productId+'/bag-status(?:\\?|$)'),async route=>{

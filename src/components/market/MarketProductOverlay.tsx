@@ -13,7 +13,6 @@ export default function MarketProductOverlay({ product, onClose }: {
   useFocusTrap({
     active: Boolean(product), containerRef: dialogRef, onEscape: onClose,
     initialFocusSelector: '[data-market-quick-view-close]', preventFocusScroll: true,
-    // The opener owns restoration through normal close and bag handoff.
     restoreFocusOnClose: false,
   });
   return (

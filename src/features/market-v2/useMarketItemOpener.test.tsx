@@ -61,7 +61,7 @@ describe('Market quick-view bag handoff', () => {
   it('names the quick view, focuses Close, traps Tab, and restores the exact explicit opener on Escape', async () => {
     mount();
     const trigger = screen.getByRole('button', { name: 'Open coat' });
-    fireEvent.click(trigger); // pointer activation does not necessarily focus the underlying card
+    fireEvent.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Product details: Synthetic coat' }, { timeout: 5000 });
     const closeButton = screen.getByRole('button', { name: /Close/ });
     await waitFor(() => expect(closeButton).toHaveFocus());
