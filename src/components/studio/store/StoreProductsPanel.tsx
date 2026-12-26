@@ -4,13 +4,15 @@ import { studioCollectionCardUrl, studioCollectionEditorUrl } from '@/utils/stud
 import useDebounce from '@/hooks/useDebounce';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import { getStudioProductsPage } from '@/api/StudioStoreApi';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSecurityIdentity, getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
+import { isCurrentProductSearchScope, searchStudioProducts } from './studioProductSearch';
+import type { StoreSearchResult } from './StudioProductLiveSearch';
 import { brandApi } from '@/api/BrandApi';
 import { productApi } from '@/api/ProductApi';
 import { toast } from 'sonner';
@@ -175,6 +177,7 @@ const COLLECTION_LIMIT_OPTIONS = [
 
 interface BackendProduct {
   id: string;
+  brandId?: string;
   name: string;
   price: number;
   salePrice?: number | null;
@@ -398,7 +401,11 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const location = useLocation();
   const queryClient = useQueryClient();
   const user = useSelector((state: RootState) => state.user.profile);
-  const activeBrandId = getActiveBrandMembership(user)?.brandId ?? null;
+  const membership=getActiveBrandMembership(user);
+  const activeBrandId = membership?.brandId ?? null;
+  const searchIdentity=useSyncExternalStore(subscribeAccessToken,getApiSecurityIdentity,()=>null);
+  const searchSession=useSyncExternalStore(subscribeAccessToken,getApiSessionScope,()=>-1);
+  const searchScope=useMemo(()=>user?.id&&activeBrandId&&membership?.isOwner&&searchIdentity&&searchIdentity.split(':')[0]===user.id?{actor:user.id,brand:activeBrandId,session:searchSession,identity:searchIdentity}:null,[user?.id,activeBrandId,membership?.isOwner,searchIdentity,searchSession]);
   const dropdownManager = useDropdownManager();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
 
@@ -496,6 +503,12 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
 
   const [showFiltersMenu, setShowFiltersMenu] = useState(false);
+  const drawerScope=`${user?.id??'none'}:${activeBrandId??'none'}:${searchSession}`;
+  const previousDrawerScope=useRef(drawerScope);
+  const drawerScopeCurrent=previousDrawerScope.current===drawerScope;
+  useEffect(()=>{
+    if(previousDrawerScope.current!==drawerScope){previousDrawerScope.current=drawerScope;setShowFiltersMenu(false);setSearchQuery('');}
+  },[drawerScope]);
   const [showQuickActions, setShowQuickActions] = useState(false);
   const quickActionsTrigger = useRef<HTMLButtonElement>(null);
   const [showDrafts, setShowDrafts] = useState(false);
@@ -1936,6 +1949,26 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     },
   ];
 
+  const loadLiveProducts=useCallback(async(query:string,filters:Record<string,string>,signal:AbortSignal)=>{
+    if(!searchScope)throw Error('Store search unavailable');
+    return searchStudioProducts<BackendProduct>(searchScope,query,filters,signal,product=>{
+      const status=resolveProductStatus(product);
+      const selectedStatus=filters.status??'all';
+      if(selectedStatus==='featured'?product.isFeatured!==true:selectedStatus!=='all'&&statusToFilterTab(status)!==selectedStatus)return null;
+      if(filters.collection&&filters.collection!=='all'&&product.collectionId!==filters.collection)return null;
+      const stock=product.totalStock??0;
+      if(filters.stock==='in_stock'&&stock<=0||filters.stock==='out_of_stock'&&stock!==0||filters.stock==='low_stock'&&(stock<=0||stock>5))return null;
+      const detail=status==='ACTIVE';
+      return {id:product.id,title:product.name,status:status==='ACTIVE'?'Published':getContentStatusLabel(status),
+        action:detail?'View product':status==='DRAFT'?'Edit draft':'Edit product',
+        destination:`/studio/store/products/${encodeURIComponent(product.id)}${detail?'':'/edit'}${status==='DELETED'?'?includeDeleted=true':''}`};
+    });
+  },[searchScope]);
+  const selectLiveProduct=useCallback((result:StoreSearchResult)=>{
+    if(!searchScope||!isCurrentProductSearchScope(searchScope))return;
+    setShowFiltersMenu(false);navigate(result.destination);
+  },[navigate,searchScope]);
+
   const collectionFilterGroups: StoreFilterGroup[] = [
     {
       key: 'status',
@@ -2991,11 +3024,13 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       </div>
 
       <StoreFilterDrawer
-        open={showFiltersMenu}
+        key={`${user?.id??'none'}:${activeBrandId??'none'}:${searchSession}:${outletView}`}
+        open={showFiltersMenu&&drawerScopeCurrent}
         title={outletView === 'collections' ? 'Filter collections' : 'Filter products'}
         groups={outletView === 'collections' ? collectionFilterGroups : productFilterGroups}
         search={outletView === 'collections' ? collectionSearch : searchQuery}
         onSearchChange={outletView === 'collections' ? setCollectionSearch : setSearchQuery}
+        liveSearch={outletView==='products'&&searchScope?{scopeKey:`${searchScope.actor}:${searchScope.brand}:${searchScope.session}`,search:loadLiveProducts,onSelect:selectLiveProduct}:undefined}
         onClose={() => setShowFiltersMenu(false)}
       />
 
