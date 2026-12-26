@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import ProfileActionsBar from '@/components/profile/ProfileActionsBar';
 import { describe, expect, it, vi } from 'vitest';
@@ -48,7 +48,7 @@ describe('EndUserSizeFitModal', () => {
     const opener = screen.getByRole('button', { name: label });
     await user.click(opener);
     const dialog = screen.getByRole('dialog', { name: 'Custom Size/Fits' });
-    const headerClose = within(dialog).getAllByRole('button', { name: 'Close', exact: true })[0];
+    const headerClose = within(dialog).getAllByRole('button', { name: 'Close' })[0];
     await waitFor(() => expect(headerClose).toHaveFocus());
     await user.tab({ shift: true });
     expect(within(dialog).getByRole('button', {name:'Save changes'})).toHaveFocus();
@@ -91,7 +91,7 @@ describe('EndUserSizeFitModal', () => {
     const opener = screen.getByRole('button', { name: 'Update Fittings' });
     await user.click(opener);
     const dialog = screen.getByRole('dialog', {name:'Custom Size/Fits'});
-    const [header, footer] = within(dialog).getAllByRole('button', {name:'Close',exact:true});
+    const [header, footer] = within(dialog).getAllByRole('button', {name:'Close'});
     expect(within(dialog).getByRole('button', {name:'Save changes'})).toBeDisabled();
     await waitFor(()=>expect(header).toHaveFocus());
     await user.tab({shift:true});
