@@ -9,7 +9,6 @@ import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/Custom
 import { buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
 import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import AdminNoticePanel, {
@@ -1874,20 +1873,13 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                 }}
                 className={`relative shrink-0 px-3 pb-2 text-[10px] sm:text-xs font-bold transition-colors focus:outline-none ${
                   active
-                    ? 'text-fuchsia-600 dark:text-fuchsia-400'
+                    ? 'aru-selected text-theme'
                     : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
                 }`}
               >
                 <span className="relative z-10">
                   {opt.split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')}
                 </span>
-                {active ? (
-                  <motion.div
-                    layoutId="activeOrderTabIndicator"
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-fuchsia-500"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  />
-                ) : null}
               </button>
             );
           })}
