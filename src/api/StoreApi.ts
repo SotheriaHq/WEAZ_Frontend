@@ -312,6 +312,9 @@ export interface Order {
   customerName: string;
   shippingAddress?: Record<string, any> | null;
   contactInfo?: Record<string, any> | null;
+  /** True on the brand view while the shopper's email and phone are masked. */
+  contactMasked?: boolean;
+  contactMaskedUntil?: 'DISPATCH' | null;
   sizeFitSnapshot?: Record<string, any> | null;
   items: OrderItem[];
   totalAmount: number;

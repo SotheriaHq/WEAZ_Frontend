@@ -10,8 +10,8 @@ vi.mock('@/components/loaders/MuseLoader', () => ({ MuseLoader: () => null }));
 
 beforeEach(() => vi.clearAllMocks());
 
-function mount(status: string) {
-  mocks.detail.mockResolvedValue({ status, paymentStatus: 'PAID', createdAt: '2026-12-10T10:00:00Z', currency: 'NGN', totalAmount: 12000, orderItems: [] });
+function mount(status: string, extra: Record<string, unknown> = {}) {
+  mocks.detail.mockResolvedValue({ status, paymentStatus: 'PAID', createdAt: '2026-12-10T10:00:00Z', currency: 'NGN', totalAmount: 12000, orderItems: [], ...extra });
   render(<OrderDetailsModal isOpen onClose={vi.fn()} onStatusUpdate={vi.fn()} orderId="fixture-order" brandId="fixture-brand" />);
 }
 
@@ -37,5 +37,18 @@ describe('Studio Standard order progress', () => {
     expect(await screen.findByText(label)).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Order progress' })).not.toBeInTheDocument();
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('shows the masked shopper contact with a note before the order ships', async () => {
+    mount('PROCESSING', { customerEmail: 'd\u2022\u2022\u2022@gmail.com', customerPhone: '\u2022\u2022\u2022\u2022 5678', contactMasked: true, contactMaskedUntil: 'DISPATCH' });
+    expect(await screen.findByText(/d\u2022\u2022\u2022@gmail\.com/)).toBeVisible();
+    expect(screen.getByText(/\u2022\u2022\u2022\u2022 5678/)).toBeVisible();
+    expect(screen.getByText('Full email and phone shown once you dispatch the order')).toBeVisible();
+  });
+
+  it('shows the full shopper contact without the note once shipped', async () => {
+    mount('SHIPPED', { customerEmail: 'dami.ade@gmail.com', customerPhone: '+2348012345678', contactMasked: false, contactMaskedUntil: null });
+    expect(await screen.findByText(/dami\.ade@gmail\.com/)).toBeVisible();
+    expect(screen.queryByText('Full email and phone shown once you dispatch the order')).not.toBeInTheDocument();
   });
 });
