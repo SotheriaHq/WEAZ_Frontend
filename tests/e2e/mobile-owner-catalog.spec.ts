@@ -910,3 +910,30 @@ test('private route titles use fixed generic labels and never resolve private me
   }
   expect(leaked).toEqual([]);
 });
+
+for (const width of [360, 390, 500, 760, 1440]) {
+  test(`visitor brand header keeps the name on the banner and shows whole hashtags at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 850});
+    await installOwnerMocks(page, true);
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const name = page.getByRole('heading', {level: 1, name: /Fixture Atelier/});
+    await expect(name).toBeVisible({timeout: 20000});
+    const banner = page.getByRole('img', {name: /banner/i}).first();
+    await expect(banner).toBeVisible();
+    const [nameBox, bannerBox] = await Promise.all([name.boundingBox(), banner.boundingBox()]);
+    expect(nameBox && bannerBox).toBeTruthy();
+    // The white name rests on the banner and never spills onto the light page.
+    expect(nameBox!.y + nameBox!.height).toBeLessThanOrEqual(bannerBox!.y + bannerBox!.height + 1);
+    expect(nameBox!.y).toBeGreaterThanOrEqual(bannerBox!.y);
+    for (const tag of user.brandTags) {
+      const chip = page.getByText('#' + tag, {exact: true}).first();
+      await expect(chip).toBeVisible();
+      // Each hashtag is shown in full, not cut off at its chip edge.
+      expect(await chip.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const box = await chip.boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    }
+    await noHorizontalOverflow(page);
+  });
+}

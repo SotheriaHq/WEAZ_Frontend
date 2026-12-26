@@ -230,9 +230,10 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 identityTop = bannerBottom - pullUp + rowPadding(16)
                 mt          = pullUp - 16 - nameLineHeight
               pullUp per bp: 56 / 80 / 96 / 112 (matches -mt-14/-mt-20/-mt-24/-mt-28 above)
-              name line-height (clamp font * leading-tight): ~20 / ~22 / ~27 / 30
-              => mt: 20 / 42 / 53 / 66 px. These arbitrary values ARE the tuning knobs. */}
-          <div className={`flex min-w-0 flex-1 flex-col gap-1 ${showBanner ? 'mt-[20px] sm:mt-[42px] md:mt-[53px] lg:mt-[66px]' : ''} ${showBanner ? '' : 'text-gray-900 dark:text-white'}`}>
+              name line-height: FitText fills up to 24px * leading-tight = 30px at every
+              width, plus 4px clearance so descenders never cross onto the page
+              => mt: 6 / 30 / 46 / 62 px. These arbitrary values ARE the tuning knobs. */}
+          <div className={`flex min-w-0 flex-1 flex-col gap-1 ${showBanner ? 'mt-[6px] sm:mt-[30px] md:mt-[46px] lg:mt-[62px]' : ''} ${showBanner ? '' : 'text-gray-900 dark:text-white'}`}>
             {/* NAME + BADGES: one line, always. flex-nowrap keeps the badges
                 glued beside the name; FitText scales the name down to fit the
                 remaining width instead of wrapping or truncating. */}
@@ -287,7 +288,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               </span>
             ) : null}
             {tags.length > 0 ? (
-              <div className={profile.isOwner ? "mt-2 flex w-fit max-w-full min-w-0 flex-wrap gap-1" : "mt-2 grid w-fit max-w-full grid-cols-[repeat(3,minmax(0,auto))] justify-items-start gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide"}>
+              <div className={profile.isOwner ? "mt-2 flex w-fit max-w-full min-w-0 flex-wrap gap-1" : "mt-2 flex w-fit max-w-full min-w-0 flex-wrap gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide"}>
                 {tags.map((tag) => {
                   const color = getTagColor(tag);
                   return (
