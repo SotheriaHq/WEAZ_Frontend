@@ -611,7 +611,7 @@ const AdminOrdersPage: React.FC = () => {
               onChange={(event) =>
                 setCommissionDraft((prev) => ({ ...prev, standard: event.target.value }))
               }
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-hanken-grotesk text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-slate-950 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-hanken-grotesk text-sm font-bold text-slate-900 focus:outline-none dark:border-white/10 dark:bg-slate-950 dark:text-white"
             />
           </label>
 
@@ -627,7 +627,7 @@ const AdminOrdersPage: React.FC = () => {
               onChange={(event) =>
                 setCommissionDraft((prev) => ({ ...prev, custom: event.target.value }))
               }
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-hanken-grotesk text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-white/10 dark:bg-slate-950 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-hanken-grotesk text-sm font-bold text-slate-900 focus:outline-none dark:border-white/10 dark:bg-slate-950 dark:text-white"
             />
           </label>
         </div>
@@ -1107,7 +1107,7 @@ const AdminOrdersPage: React.FC = () => {
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder={activeTab === 'STANDARD' ? 'Search standard orders' : 'Search custom orders'}
-                  className="w-full bg-slate-50/50 dark:bg-slate-950 border border-slate-200/60 dark:border-white/10 rounded-xl px-3.5 py-1.5 font-hanken-grotesk text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-indigo-500/60 transition-all shadow-2xs"
+                  className="w-full bg-slate-50/50 dark:bg-slate-950 border border-slate-200/60 dark:border-white/10 rounded-xl px-3.5 py-1.5 font-hanken-grotesk text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all shadow-2xs"
                 />
               </div>
 
@@ -1167,7 +1167,7 @@ const AdminOrdersPage: React.FC = () => {
                       className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-geist text-xs font-semibold shrink-0 transition neu-pressed-button ${
                         attentionOnly
                           ? 'border-rose-300/80 bg-rose-500/10 text-rose-700 dark:border-rose-500/40 dark:text-rose-300'
-                          : 'border-slate-200/60 text-slate-700 hover:border-slate-300 dark:border-white/10 dark:text-slate-200'
+                          : 'border-slate-200/60 text-slate-700 dark:border-white/10 dark:text-slate-200'
                       }`}
                     >
                       🚩 Needs review{customResultCurrent && !customBusy && customAttentionTotal !== null ? ` (${customAttentionTotal})` : ''}
@@ -1244,7 +1244,7 @@ const AdminOrdersPage: React.FC = () => {
                         type="button"
                         disabled={!canGoPrevCustom || customBusy}
                         onClick={goCustomPrev}
-                        className="rounded-full border border-slate-200 bg-white px-4 py-1.5 font-geist text-xs font-bold text-slate-700 shadow-xs transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+                        className="rounded-full border border-slate-200 bg-white px-4 py-1.5 font-geist text-xs font-bold text-slate-700 shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
                       >
                         ← Previous
                       </button>
@@ -1252,7 +1252,7 @@ const AdminOrdersPage: React.FC = () => {
                         type="button"
                         disabled={!canGoNextCustom || customBusy}
                         onClick={goCustomNext}
-                        className="rounded-full border border-slate-200 bg-white px-4 py-1.5 font-geist text-xs font-bold text-slate-700 shadow-xs transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+                        className="rounded-full border border-slate-200 bg-white px-4 py-1.5 font-geist text-xs font-bold text-slate-700 shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
                       >
                         Next →
                       </button>

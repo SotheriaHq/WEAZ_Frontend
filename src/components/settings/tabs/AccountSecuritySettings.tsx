@@ -240,7 +240,7 @@ const AdminEmailSection: React.FC<AdminEmailSectionProps> = ({ currentEmail }) =
                 type="email"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
+                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition dark:border-white/10 dark:bg-black/20"
                 required
               />
             </label>
@@ -250,7 +250,7 @@ const AdminEmailSection: React.FC<AdminEmailSectionProps> = ({ currentEmail }) =
                 type="email"
                 value={confirmNewEmail}
                 onChange={(e) => setConfirmNewEmail(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
+                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition dark:border-white/10 dark:bg-black/20"
                 required
               />
             </label>
@@ -260,7 +260,7 @@ const AdminEmailSection: React.FC<AdminEmailSectionProps> = ({ currentEmail }) =
             <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
+              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition dark:border-white/10 dark:bg-black/20"
               required
             />
           </label>
@@ -298,7 +298,7 @@ const AdminEmailSection: React.FC<AdminEmailSectionProps> = ({ currentEmail }) =
               value={otp}
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
               placeholder="000000"
-              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 font-mono text-xl tracking-widest outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
+              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 font-mono text-xl tracking-widest outline-none ring-0 transition dark:border-white/10 dark:bg-black/20"
               required
             />
           </label>
@@ -648,7 +648,7 @@ const AccountSecuritySettings: React.FC = () => {
                         type="email"
                         value={newEmail}
                         onChange={(event) => setNewEmail(event.target.value)}
-                        className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
+                        className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition dark:border-white/10 dark:bg-black/20"
                         required
                       />
                     </label>
@@ -658,7 +658,7 @@ const AccountSecuritySettings: React.FC = () => {
                         type="email"
                         value={confirmNewEmail}
                         onChange={(event) => setConfirmNewEmail(event.target.value)}
-                        className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
+                        className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition dark:border-white/10 dark:bg-black/20"
                         required
                       />
                     </label>
@@ -668,7 +668,7 @@ const AccountSecuritySettings: React.FC = () => {
                     <PasswordInput
                       value={emailPassword}
                       onChange={(event) => setEmailPassword(event.target.value)}
-                      className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
+                      className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition dark:border-white/10 dark:bg-black/20"
                       required
                     />
                   </label>

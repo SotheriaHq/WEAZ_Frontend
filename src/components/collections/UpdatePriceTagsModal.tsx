@@ -91,7 +91,7 @@ const UpdatePriceTagsModal: React.FC<Props> = ({ open, onClose, collectionId, cu
             <MoneyInput
               value={minPrice}
               numeric onValueChange={(raw) => setMinPrice(raw === '' ? '' : Number(raw))}
-              className={`w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border focus:ring-2 focus:border-transparent transition-all ${
+              className={`w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border focus:ring-2 transition-all ${
                 priceRangeError.min
                   ? 'border-red-500 focus:ring-red-500'
                   : 'border-gray-300 dark:border-gray-700 focus:ring-purple-500'
@@ -111,7 +111,7 @@ const UpdatePriceTagsModal: React.FC<Props> = ({ open, onClose, collectionId, cu
             <MoneyInput
               value={maxPrice}
               numeric onValueChange={(raw) => setMaxPrice(raw === '' ? '' : Number(raw))}
-              className={`w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border focus:ring-2 focus:border-transparent transition-all ${
+              className={`w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border focus:ring-2 transition-all ${
                 priceRangeError.max
                   ? 'border-red-500 focus:ring-red-500'
                   : 'border-gray-300 dark:border-gray-700 focus:ring-purple-500'

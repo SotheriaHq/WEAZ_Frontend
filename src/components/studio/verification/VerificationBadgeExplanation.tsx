@@ -71,7 +71,7 @@ export default function VerificationBadgeExplanation({
         onFocus={openPanel}
         onBlur={queueClose}
         onClick={() => setOpen((current) => !current)}
-        className={`inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-sky-700 shadow-sm transition hover:border-sky-300 hover:bg-sky-50 ${triggerClassName} dark:border-sky-500/30 dark:text-sky-300 dark:bg-white/5`}
+        className={`inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-sky-700 shadow-sm transition hover:bg-sky-50 ${triggerClassName} dark:border-sky-500/30 dark:text-sky-300 dark:bg-white/5`}
         aria-expanded={open}
         aria-label="Open badge meaning"
       >

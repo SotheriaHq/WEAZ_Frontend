@@ -552,7 +552,7 @@ export default function StoreVerificationPage() {
                   state={{
                     from: `${location.pathname}${location.search}${location.hash}`,
                   }}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white/80 p-3 text-sm text-amber-900 transition hover:border-amber-300 hover:bg-theme dark:border-amber-500/30 dark:text-amber-300"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white/80 p-3 text-sm text-amber-900 transition hover:bg-theme dark:border-amber-500/30 dark:text-amber-300"
                 >
                   <span className="font-semibold">{step.label}</span>
                   <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">

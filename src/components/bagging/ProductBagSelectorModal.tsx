@@ -10,7 +10,7 @@ import { getApiSessionScope } from '@/api/httpClient';
 import { getBagSelectorQuantityLimit, getExistingSelectionQuantity, boundAdditionalQuantity, isBagStockRejection } from '@/features/bagging/bagSelectorInventory';
 
 const SELECTED_OPTION = 'border-[var(--wiez-action-brand,#9333ea)] bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm';
-const AVAILABLE_OPTION = 'border-[var(--wiez-border-subtle,#e5e7eb)] bg-white text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
+const AVAILABLE_OPTION = 'border-[var(--wiez-border-subtle,#e5e7eb)] bg-white text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
 
 type BagProductInput = {
   id: string;
@@ -294,7 +294,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setQuantity((current) => Math.max(1, current - 1))}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                           aria-label="Decrease quantity"
                         >
                           <span aria-hidden="true">-</span>
@@ -306,7 +306,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                           type="button"
                           onClick={() => setQuantity((current) => Math.min(quantityLimit, current + 1))}
                           disabled={quantity >= quantityLimit || isLoading || submissionUnconfirmed}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                           aria-label="Increase quantity"
                         >
                           <span aria-hidden="true">+</span>

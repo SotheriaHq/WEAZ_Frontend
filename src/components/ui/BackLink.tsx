@@ -16,7 +16,7 @@ const VARIANT_CLASSES: Record<BackLinkVariant, string> = {
   link:
     'text-sm font-semibold text-slate-700 underline decoration-slate-400/80 decoration-2 underline-offset-4 hover:text-slate-900 dark:text-slate-200 dark:decoration-slate-500 dark:hover:text-white',
   pill:
-    'rounded-full border border-gray-200/80 bg-white/80 px-4 py-2 text-sm font-semibold text-gray-700 hover:border-fuchsia-300 hover:text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:text-white',
+    'rounded-full border border-gray-200/80 bg-white/80 px-4 py-2 text-sm font-semibold text-gray-700 hover:text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:text-white',
 };
 
 const BackLink: React.FC<BackLinkProps> = ({

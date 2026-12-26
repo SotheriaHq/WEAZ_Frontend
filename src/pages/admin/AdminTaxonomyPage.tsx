@@ -412,7 +412,7 @@ const CategorySuggestionQueue: React.FC<{
                 value={reason}
                 onChange={(event) => onRejectReasonChange(suggestion.id, event.target.value)}
                 placeholder="Reason (required to reject) — the brand sees this"
-                className="mt-3 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500"
+                className="mt-3 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500"
               />
             ) : null}
           </div>
@@ -1829,7 +1829,7 @@ const AdminTaxonomyPage: React.FC = () => {
                   value={categorySearch}
                   onChange={(event) => setCategorySearch(event.target.value)}
                   placeholder="Search garment categories..."
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 pl-10 text-sm text-slate-900 outline-none transition focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 pl-10 text-sm text-slate-900 outline-none transition dark:border-white/10 dark:bg-slate-900 dark:text-white"
                 />
                 <svg className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -2010,7 +2010,7 @@ const AdminTaxonomyPage: React.FC = () => {
                   value={measurementSearch}
                   onChange={(event) => setMeasurementSearch(event.target.value)}
                   placeholder="Search measurement points..."
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2 pl-9 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2 pl-9 text-xs text-slate-900 outline-none dark:border-white/10 dark:bg-slate-900 dark:text-white"
                 />
                 <svg className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -2223,7 +2223,7 @@ const AdminTaxonomyPage: React.FC = () => {
                       return (
                         <div
                           key={pt.id}
-                          className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-indigo-300 dark:border-white/10 dark:bg-slate-900 dark:hover:border-indigo-500/40"
+                          className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition dark:border-white/10 dark:bg-slate-900"
                         >
                           <div>
                             <div className="flex items-start justify-between gap-2">
@@ -2406,7 +2406,7 @@ const AdminTaxonomyPage: React.FC = () => {
                   value={converterInput}
                   onChange={(e) => setConverterInput(e.target.value)}
                   placeholder="Enter value"
-                  className="w-28 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                  className="w-28 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none dark:border-white/10 dark:bg-slate-900 dark:text-white"
                 />
                 <button
                   type="button"
@@ -2441,7 +2441,7 @@ const AdminTaxonomyPage: React.FC = () => {
               value={categoryFormName}
               onChange={(event) => setCategoryFormName(event.target.value)}
               required
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </div>
           <div>
@@ -2451,7 +2451,7 @@ const AdminTaxonomyPage: React.FC = () => {
               onChange={(event) => setCategoryFormDescription(event.target.value)}
               rows={3}
               required
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </div>
           <div>
@@ -2460,7 +2460,7 @@ const AdminTaxonomyPage: React.FC = () => {
               type="number"
               value={categoryFormOrder}
               onChange={(event) => setCategoryFormOrder(event.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </div>
 
@@ -2503,7 +2503,7 @@ const AdminTaxonomyPage: React.FC = () => {
               value={subCategoryFormName}
               onChange={(event) => setSubCategoryFormName(event.target.value)}
               required
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </div>
           <div>
@@ -2513,7 +2513,7 @@ const AdminTaxonomyPage: React.FC = () => {
               onChange={(event) => setSubCategoryFormDescription(event.target.value)}
               rows={3}
               required
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </div>
           <div>
@@ -2522,7 +2522,7 @@ const AdminTaxonomyPage: React.FC = () => {
               type="number"
               value={subCategoryFormOrder}
               onChange={(event) => setSubCategoryFormOrder(event.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </div>
 
@@ -2786,7 +2786,7 @@ const AdminTaxonomyPage: React.FC = () => {
                 }
                 rows={2}
                 placeholder="Required when rejecting this measurement point"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
               />
             </div>
 
@@ -2982,7 +2982,7 @@ const AdminTaxonomyPage: React.FC = () => {
                 }
                 rows={2}
                 placeholder="Required when rejecting this measurement point"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
               />
             </div>
 
@@ -3207,7 +3207,7 @@ const AdminTaxonomyPage: React.FC = () => {
                   onChange={(event) => setSizeChartRejectReason(event.target.value)}
                   rows={2}
                   placeholder="Required when rejecting this size chart request"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
                 />
               </div>
             ) : (

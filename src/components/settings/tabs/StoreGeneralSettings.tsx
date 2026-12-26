@@ -274,7 +274,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
                 disabled={isLoading}
-                className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
+                className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-60"
               />
               <div className="flex flex-col gap-2">
                 <PasswordInput
@@ -282,7 +282,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
                   onChange={(e) => setStoreNamePassword(e.target.value)}
                   placeholder="Confirm password to save"
                   disabled={isLoading || nameChangeLocked}
-                  className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
+                  className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-60"
                 />
                 <button
                   type="button"
@@ -322,7 +322,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
                           ? 'bg-purple-600 text-white border-purple-600'
                           : isDisabled
                             ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed dark:bg-white/10'
-                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-purple-300 hover:text-purple-600 dark:bg-white/5 dark:text-gray-300')
+                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:text-purple-600 dark:bg-white/5 dark:text-gray-300')
                       }
                     >
                       {cat.label}
@@ -360,7 +360,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
               onChange={(e) => setTagline(e.target.value.slice(0, 60))}
               maxLength={60}
               disabled={isLoading}
-              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
+              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-60"
             />
             <p className="text-xs text-gray-400 dark:text-gray-500 text-right">
               {tagline.length}/60 characters
@@ -375,7 +375,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
               disabled={isLoading}
-              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-3 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 resize-none transition-all disabled:opacity-60"
+              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-3 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 resize-none transition-all disabled:opacity-60"
             />
           </div>
 
@@ -387,7 +387,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
               disabled={isLoading}
-              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
+              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-60"
             />
 
             <div className="flex items-start justify-between gap-3 pt-1">

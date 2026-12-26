@@ -224,7 +224,7 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${getPaymentTone(order?.paymentStatus)}`}>
                   {order?.paymentStatus || 'Pending'}
                 </span>
-                <button onClick={onClose} className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white/80 text-lg text-slate-500 transition hover:border-orange-300 hover:text-orange-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white" aria-label="Close">
+                <button onClick={onClose} className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white/80 text-lg text-slate-500 transition hover:text-orange-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white" aria-label="Close">
                   ×
                 </button>
               </div>
