@@ -253,6 +253,17 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
     await expect(finder).toHaveAttribute('aria-selected','true');
     await expect(instructions).toHaveAttribute('aria-selected','false');
     await expect(guide.getByRole('tabpanel',{name:'Instructions'})).toHaveCount(0);
+    const guideSearch=guide.getByRole('searchbox',{name:'Search measurement points'});
+    const searchStyle=()=>guideSearch.evaluate(el=>{const css=getComputedStyle(el);return {bottom:css.borderBottomWidth,outline:css.outlineWidth,outlineStyle:css.outlineStyle,shadow:css.boxShadow};});
+    expect((await searchStyle()).bottom).toBe('0px');
+    await finder.focus();
+    await page.keyboard.press('Tab');
+    await expect(guideSearch).toBeFocused();
+    const focusedSearch=await searchStyle();
+    expect(focusedSearch.bottom).toBe('0px');
+    expect(focusedSearch.shadow).toBe('none');
+    expect(focusedSearch.outlineStyle).toBe('solid');
+    expect(parseFloat(focusedSearch.outline)).toBeGreaterThanOrEqual(2);
     for(const tab of [finder,instructions]){
       const tabGeometry=await tab.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,textOverflow:getComputedStyle(el).textOverflow,height:el.getBoundingClientRect().height}));
       expect(tabGeometry.overflow).toBeLessThanOrEqual(1);

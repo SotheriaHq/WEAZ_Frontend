@@ -27,7 +27,11 @@
 .aru-guide-details>.aru-guide-rail,.aru-guide-details>.aru-guide-instructions{grid-row:2;grid-column:1;min-height:0;min-width:0}
 .aru-guide-details>.aru-guide-rail[hidden],.aru-guide-details>.aru-guide-instructions[hidden]{display:none}
 .aru-guide-rail{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;gap:4px}
-.aru-guide-search{height:36px;min-width:0;width:100%;background:transparent;border:0;border-bottom:1px solid var(--guide-line);padding:5px;color:var(--guide-ink);font-size:16px}
+.aru-guide-search{height:36px;min-width:0;width:100%;background:transparent;border:0;padding:5px;color:var(--guide-ink);font-size:16px}
+.aru-desktop-guide input.aru-guide-search:focus{box-shadow:none!important;outline:none!important}
+.aru-desktop-guide input.aru-guide-search:focus-visible{outline:2px solid var(--guide-accent)!important;outline-offset:-2px}
+@media(forced-colors:active){.aru-desktop-guide input.aru-guide-search:focus-visible{outline-color:Highlight!important}}
+
 .aru-guide-section{display:flex;flex-direction:column;min-width:0;min-height:0}
 .aru-guide-section-title{display:flex;align-items:center;justify-content:space-between;gap:4px;flex:none;color:var(--guide-muted);font-size:11px;line-height:1.25;padding:3px 0}
 .aru-guide-section-title span{color:var(--guide-accent);white-space:nowrap;font-weight:700}
