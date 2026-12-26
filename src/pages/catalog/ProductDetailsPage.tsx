@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useId, useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { useOptionalReturnTo } from '@/hooks/useReturnTo';
 import { 
@@ -46,6 +46,8 @@ import {
   isCustomOrderOnlyProduct,
   isStrictlyOutOfStockProduct,
 } from '@/lib/productAvailability';
+import { getLowSizeCount, getUnsizedLowCount } from '@/lib/lowStock';
+import { SizeStockCount } from '@/components/commerce/SizeStockCount';
 import { resolveVariantColorPresentation } from '@/utils/variantColors';
 import { sortSizesForDisplay } from '@/utils/sizeOrder';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
@@ -182,6 +184,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const location = useLocation();
   const returnTarget = useOptionalReturnTo();
   const dispatch = useDispatch<AppDispatch>();
+  const sizeCountId = useId();
   const currentUser = useSelector((s: RootState) => s.user.profile);
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const wishlistedIds = useSelector((s: RootState) => s.wishlist.wishlistedIds);
@@ -534,6 +537,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     }
     return isStrictlyOutOfStockProduct(product);
   })();
+  const unsizedLowCount = isOutOfStock ? null : getUnsizedLowCount(product);
   const isStudioStoreView = location.pathname.startsWith('/studio/store');
   const ownerCandidates = [
     product.brandId,
@@ -961,7 +965,9 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                           ? (currentVariant?.stock ?? product.totalStock ?? product.stock ?? 0)
                           : isOutOfStock
                             ? 'Out of stock'
-                            : 'In stock'}
+                            : unsizedLowCount !== null
+                              ? `Only ${unsizedLowCount} left`
+                              : 'In stock'}
                     </div>
                     <div>{isCustomOrderOnly ? 'Mode' : isOwnProduct ? 'Stock' : 'Status'}</div>
                   </div>
@@ -1048,22 +1054,27 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                           </button>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          {availableSizes.map((size) => {
+                          {availableSizes.map((size, index) => {
                             const isActive = selectedSize === size;
+                            const lowCount = isCustomOrderOnly ? null : getLowSizeCount(product, size, selectedColor);
+                            const countId = `${sizeCountId}-${index}`;
                             return (
-                              <button
-                                key={size}
-                                onClick={() => setSelectedSize(size)}
-                                type="button"
-                                aria-pressed={isActive}
-                                className={`h-9 min-w-9 px-3 rounded-lg border text-xs font-semibold transition-colors ${
-                                  isActive
-                                    ? 'border-emerald-500 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
-                                    : 'border-black/10 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-emerald-500/60'
-                                }`}
-                              >
-                                {size}
-                              </button>
+                              <div key={size} className="flex flex-col items-center gap-1.5">
+                                <button
+                                  aria-describedby={lowCount === null ? undefined : countId}
+                                  onClick={() => setSelectedSize(size)}
+                                  type="button"
+                                  aria-pressed={isActive}
+                                  className={`h-9 min-w-9 px-3 rounded-lg border text-xs font-semibold transition-colors ${
+                                    isActive
+                                      ? 'border-emerald-500 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
+                                      : 'border-black/10 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-emerald-500/60'
+                                  }`}
+                                >
+                                  {size}
+                                </button>
+                                <SizeStockCount id={countId} count={lowCount} />
+                              </div>
                             );
                           })}
                         </div>

@@ -84,7 +84,7 @@ jobs:
         run: npx vitest run src/utils/publicBrandIdentity.test.ts src/utils/brandPublicIdentity.test.ts src/utils/designMarketItem.test.ts src/utils/publicBrandContact.test.ts src/components/comments/CommentItem.publicPrivacy.test.tsx src/api/MarketApi.test.ts src/api/SearchApi.publicPrivacy.test.ts src/pages/SearchResultsPage.test.tsx
 
       - name: Semantic listing prices
-        run: npx vitest run src/components/commerce/ProductTile.test.tsx
+        run: npx vitest run src/components/commerce/ProductTile.test.tsx src/lib/lowStock.test.ts src/components/catalog/InlineProductDetail.lowStock.test.tsx src/components/designs/ProductDetailModal.test.tsx src/components/designs/StoreProductCard.media.test.tsx src/pages/catalog/ProductDetailsPage.options.test.tsx src/utils/marketProductMapper.test.ts
 
       - name: Focused media and query tests
         run: npm run test:release-boot
@@ -127,7 +127,7 @@ jobs:
         run: npx vitest run --maxWorkers=3 src/auth/sessionCleanup.test.ts src/api/DesignApi.cache.test.ts src/__tests__/dashboard/OrderManagement.test.tsx src/pages/dashboard/dashboardMetrics.test.ts src/pages/dashboard/DashboardHome.test.tsx src/__tests__/OrderDetail.test.tsx src/components/reviews/OrderReviewPrompts.compact.test.tsx
 
       - name: Mobile shopper Bag navigation
-        run: npx vitest run src/pages/bag/BagPage.test.tsx src/components/designs/CartDrawer.page.test.tsx src/__tests__/SettingsNavigation.test.ts
+        run: npx vitest run src/pages/bag/BagPage.test.tsx src/components/designs/CartDrawer.page.test.tsx src/__tests__/SettingsNavigation.test.ts src/features/cartSlice.fetch.test.ts src/features/bagging/bagSelectorInventory.test.ts src/components/bagging/ProductBagSelectorModal.test.tsx
 
       - name: Desktop fixed-stage Runway and mobile reel regressions
         run: npx vitest run src/components/runway/DesktopRunwayFeed.test.tsx src/components/runway/RunwayReelsFeed.test.tsx src/components/designs/DesignCommentsPanel.navigation.test.tsx

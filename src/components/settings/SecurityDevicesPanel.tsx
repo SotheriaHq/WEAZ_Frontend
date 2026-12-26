@@ -1,3 +1,4 @@
+import { useBoundSecurityAuthority } from '@/auth/useBoundSecurityAuthority';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SecuritySessionsApi, captureSessionAuthority, type SecurityDevice, type SecuritySessionAuthority } from '@/api/SecuritySessionsApi';
@@ -88,7 +89,8 @@ export function SecurityDevicesPanel({ actorId }: { actorId: string }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const authority = captureSessionAuthority(actorId);
+  const session = useBoundSecurityAuthority(actorId);
+  const authority = session.identity ? captureSessionAuthority(actorId) : null;
   const client = useQueryClient();
   const root = ['auth', 'security-devices', actorId];
   const devices = useQuery({ queryKey: [...root, authority?.identity ?? null, 'devices', cursor], enabled: Boolean(authority),
@@ -104,7 +106,9 @@ export function SecurityDevicesPanel({ actorId }: { actorId: string }) {
         mounted.current && getApiSecurityIdentity() === scope.identity) revoke.mutate(scope);
     }}>Sign out all other sessions</button>
     {revoke.isError ? <p role="alert">Sign-out failed. Please retry.</p> : null}
-    {devices.isLoading ? <p role="status">Loading devices…</p> : null}
+    {!authority && session.pending ? <p role="status">Confirming your sign-in…</p> : null}
+    {!authority && !session.pending ? <div role="alert"><p>Your current sign-in could not be confirmed.</p><button type="button" className={action} onClick={session.retry}>Retry devices</button></div> : null}
+    {authority && devices.isLoading ? <p role="status">Loading devices…</p> : null}
     {devices.isError ? <button type="button" className={action} onClick={() => { void devices.refetch(); }}>Retry devices</button> : null}
     {authority ? devices.data?.items.map(device => <DeviceCard key={authority.identity + ':' + device.key} device={device} authority={authority} />) : null}
     {devices.data?.items.length === 0 ? <p>No recent device sessions found.</p> : null}
