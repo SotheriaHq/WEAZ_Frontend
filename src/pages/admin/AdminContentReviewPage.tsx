@@ -484,13 +484,17 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
   ];
 
   return (
-    <div className="space-y-6">
-      {!embedded && <AdminBreadcrumb segments={[{ label: 'Content Review' }]} />}
+    <div className="space-y-2">
+      {!embedded && <AdminBreadcrumb compact segments={[{ label: 'Content Review' }]} />}
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Content Review</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-60">
+          {embedded ? (
+            <h2 className="text-base font-bold leading-tight text-gray-900 dark:text-white">Content Review</h2>
+          ) : (
+            <h1 className="text-xl font-bold leading-tight text-gray-900 dark:text-white">Content Review</h1>
+          )}
+          <p className="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
             Product and design submissions that need media integrity review. Approving content does not approve a proposed category; pending categories stay out of public category search and filters.
           </p>
         </div>
@@ -500,65 +504,65 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
             void loadSubmissions();
             void loadReports();
           }}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:bg-white/10"
+          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:bg-white/10"
         >
           <RefreshCw size={16} />
           Refresh
         </button>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {summaryItems.map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.label} className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{item.label}</p>
-                <Icon className={item.tone} size={18} />
+            <div key={item.label} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="flex min-w-0 flex-1 basis-20 items-center gap-1.5">
+                <Icon className={`shrink-0 ${item.tone}`} size={16} aria-hidden="true" />
+                <p className="min-w-0 break-words text-xs font-semibold leading-tight text-gray-500 dark:text-gray-400">{item.label}</p>
               </div>
-              <p className="mt-3 text-2xl font-bold text-gray-900 dark:text-white">{item.value}</p>
+              <p className="shrink-0 text-lg font-bold tabular-nums text-gray-900 dark:text-white">{item.value}</p>
             </div>
           );
         })}
       </section>
 
-      <section className="rounded-xl border border-gray-200/70 bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <UniversalSelect value={filters.status} onChange={(value) => setFilters((current) => ({ ...current, status: value }))} options={STATUS_OPTIONS} />
-          <UniversalSelect value={filters.entityType} onChange={(value) => setFilters((current) => ({ ...current, entityType: value }))} options={TYPE_OPTIONS} />
-          <UniversalSelect value={filters.trustTier} onChange={(value) => setFilters((current) => ({ ...current, trustTier: value }))} options={TRUST_OPTIONS} />
-          <UniversalSelect value={filters.reviewMode} onChange={(value) => setFilters((current) => ({ ...current, reviewMode: value }))} options={REVIEW_MODE_OPTIONS} />
+      <section className="rounded-xl border border-gray-200/70 bg-white/80 p-2 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4">
+          <UniversalSelect value={filters.status} onChange={(value) => setFilters((current) => ({ ...current, status: value }))} options={STATUS_OPTIONS} placeholder="Submission status" size="sm" reserveErrorSpace={false} />
+          <UniversalSelect value={filters.entityType} onChange={(value) => setFilters((current) => ({ ...current, entityType: value }))} options={TYPE_OPTIONS} placeholder="Content type" size="sm" reserveErrorSpace={false} />
+          <UniversalSelect value={filters.trustTier} onChange={(value) => setFilters((current) => ({ ...current, trustTier: value }))} options={TRUST_OPTIONS} placeholder="Trust tier" size="sm" reserveErrorSpace={false} />
+          <UniversalSelect value={filters.reviewMode} onChange={(value) => setFilters((current) => ({ ...current, reviewMode: value }))} options={REVIEW_MODE_OPTIONS} placeholder="Review mode" size="sm" reserveErrorSpace={false} />
           <div className="relative">
-            <Search size={16} className="pointer-events-none absolute left-3 top-3 text-gray-400" />
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               value={filters.q}
               onChange={(event) => setFilters((current) => ({ ...current, q: event.target.value }))}
               placeholder="Search title or brand"
-              className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+              className="w-full min-h-10 rounded-lg border border-gray-200 bg-white py-1.5 pl-9 pr-3 text-xs text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             />
           </div>
           <input
             value={filters.brandId}
             onChange={(event) => setFilters((current) => ({ ...current, brandId: event.target.value }))}
             placeholder="Brand ID"
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
           />
           <input
             type="date"
             value={filters.from}
             onChange={(event) => setFilters((current) => ({ ...current, from: event.target.value }))}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             aria-label="Submitted after"
           />
           <input
             type="date"
             value={filters.to}
             onChange={(event) => setFilters((current) => ({ ...current, to: event.target.value }))}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             aria-label="Submitted before"
           />
         </div>
-        <div className="mt-3 flex items-center justify-between gap-3">
+        <div className="mt-1 flex items-center justify-between gap-2">
           <span className="text-xs text-gray-500 dark:text-gray-400">
             {activeFilterCount === 0 ? 'No filters applied' : `${activeFilterCount} filter${activeFilterCount === 1 ? '' : 's'} applied`}
           </span>

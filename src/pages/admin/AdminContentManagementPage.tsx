@@ -314,24 +314,24 @@ const AdminContentManagementPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <AdminBreadcrumb segments={[{ label: 'Content Management' }]} />
-      <section className="rounded-2xl border border-slate-100/80 bg-white p-5 shadow-xs dark:border-white/5 dark:bg-slate-900">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Content Management</h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+    <div className="space-y-2">
+      <AdminBreadcrumb compact segments={[{ label: 'Content Management' }]} />
+      <section className="rounded-xl border border-slate-100/80 bg-white p-2.5 shadow-xs dark:border-white/5 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-1 basis-60">
+            <h1 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white">Content Management</h1>
+            <p className="mt-0.5 text-xs leading-normal text-slate-500 dark:text-slate-400">
               Moderate and review products, designs, and store collections in one workspace.
             </p>
           </div>
-          <div className="inline-flex items-center rounded-xl border border-slate-200/60 bg-slate-100/70 p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+          <div className="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-200/60 bg-slate-100/70 p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
             {visibleTabs.map((entry) => (
               <button
                 key={entry.key}
                 type="button"
                 aria-pressed={tab === entry.key}
                 onClick={() => updateUrlTab(entry.key)}
-                className={`rounded-lg px-3 py-1.5 transition-all duration-150 ${tab === entry.key ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}
+                className={`min-h-9 rounded-lg px-2.5 py-1.5 text-left transition-all duration-150 ${tab === entry.key ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}
               >
                 {entry.emoji} {entry.label}
               </button>
@@ -352,10 +352,10 @@ const AdminContentManagementPage: React.FC = () => {
         <>
       <div className="rounded-2xl border border-slate-100 bg-white shadow-2xs overflow-hidden flex flex-col dark:border-white/5 dark:bg-slate-900">
         {/* Unified Compact Toolbar */}
-        <div className="border-b border-slate-100 bg-white p-3.5 sm:p-4 flex flex-wrap lg:flex-nowrap gap-3 justify-between items-center dark:border-white/5 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+        <div className="border-b border-slate-100 bg-white p-2 sm:px-3 flex flex-wrap gap-2 justify-between items-center dark:border-white/5 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center gap-2 flex-1 basis-60 min-w-0">
             {/* Search input with icon */}
-            <div className="relative w-full sm:w-64 md:w-72 shrink-0">
+            <div className="relative w-full sm:w-60 lg:w-64 shrink-0">
               <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -366,7 +366,7 @@ const AdminContentManagementPage: React.FC = () => {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={`Search ${tab}...`}
-                className="w-full rounded-xl border border-slate-200/70 bg-slate-50/60 py-1.5 pl-9 pr-7 font-hanken-grotesk text-xs text-slate-900 placeholder:text-slate-400 outline-none transition-all focus:border-purple-500/60 focus:bg-white focus:ring-2 focus:ring-purple-500/10 dark:border-white/10 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-900 shadow-2xs"
+                className="w-full min-h-9 rounded-xl border border-slate-200/70 bg-slate-50/60 py-1.5 pl-9 pr-7 font-hanken-grotesk text-xs text-slate-900 placeholder:text-slate-400 outline-none transition-all focus:border-purple-500/60 focus:bg-white focus:ring-2 focus:ring-purple-500/10 dark:border-white/10 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-900 shadow-2xs"
               />
               {search && (
                 <button
@@ -382,30 +382,36 @@ const AdminContentManagementPage: React.FC = () => {
 
             {/* Designs-specific inline dropdown filters */}
             {tab === 'designs' && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <UniversalSelect
                   value={designVisibility}
                   onChange={(value) => setDesignVisibility(value as '' | 'PUBLIC' | 'PRIVATE')}
                   options={DESIGN_VISIBILITY_OPTIONS}
+                  placeholder="Design visibility"
                   size="sm"
                   fitContent
                   optionCompact
+                  reserveErrorSpace={false}
                 />
                 <UniversalSelect
                   value={designStatus}
                   onChange={(value) => setDesignStatus(value as '' | 'PUBLISHED' | 'ARCHIVED' | 'DRAFT')}
                   options={DESIGN_STATUS_OPTIONS}
+                  placeholder="Design status"
                   size="sm"
                   fitContent
                   optionCompact
+                  reserveErrorSpace={false}
                 />
                 <UniversalSelect
                   value={designSortBy}
                   onChange={(value) => setDesignSortBy(value as '' | 'recent' | 'oldest' | 'views' | 'orders')}
                   options={DESIGN_SORT_OPTIONS}
+                  placeholder="Design sort order"
                   size="sm"
                   fitContent
                   optionCompact
+                  reserveErrorSpace={false}
                 />
                 {(designVisibility || designStatus || designSortBy) && (
                   <button
