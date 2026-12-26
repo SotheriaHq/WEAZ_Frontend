@@ -166,14 +166,14 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
           {/* Collection Name */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-              Collection Name <span className="text-purple-500">*</span>
+              Collection Name <span className="text-calm-text">*</span>
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Summer Essentials 2024"
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all"
+              className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all"
             />
           </div>
 
@@ -190,14 +190,14 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe your collection..."
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all resize-none"
+              className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all resize-none"
             />
           </div>
 
           {/* Cover Image */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-              Cover Image <span className="text-purple-500">*</span>
+              Cover Image <span className="text-calm-text">*</span>
             </label>
             <div
               onClick={() => document.getElementById('cover-upload')?.click()}
@@ -217,7 +217,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
 
               {!coverImage ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-50/50 dark:bg-zinc-800/30 group-hover:bg-gray-100/50 dark:group-hover:bg-zinc-800/50 transition-colors">
-                  <Upload className="w-10 h-10 text-gray-400 dark:text-zinc-600 mb-3 group-hover:text-purple-500 transition-colors" />
+                  <Upload className="w-10 h-10 text-gray-400 dark:text-zinc-600 mb-3 group-hover:text-link transition-colors" />
                   <p className="text-sm text-gray-500 dark:text-zinc-400 mb-1">
                     Click to upload cover image
                   </p>
@@ -260,7 +260,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                   }
                   className={`px-4 py-3 border rounded-xl transition-all text-sm font-medium flex items-center gap-2 ${
                     collectionType === type.id
-                      ? 'bg-purple-600/20 border-purple-500 text-purple-600 dark:text-purple-400'
+                      ? 'bg-calm-tint border-calm text-calm-text'
                       : 'bg-gray-50 dark:bg-zinc-800/30 border-gray-200 dark:border-zinc-700/50 text-gray-600 dark:text-zinc-400 hover:border-gray-300 dark:hover:border-zinc-600'
                   }`}
                 >
@@ -275,7 +275,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
           {collectionType === 'seasonal' && (
             <div className="bg-gray-50 dark:bg-zinc-800/30 border border-gray-200 dark:border-zinc-700/50 rounded-xl p-5 space-y-4">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                <Rocket className="w-4 h-4 text-purple-500" />
+                <Rocket className="w-4 h-4 text-calm-text" />
                 Drop Settings
               </h3>
 
@@ -287,7 +287,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                   type="datetime-local"
                   value={launchDate}
                   onChange={(e) => setLaunchDate(e.target.value)}
-                  className="w-full px-4 py-3 bg-white dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all"
+                  className="w-full px-4 py-3 bg-white dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all"
                 />
               </div>
 
@@ -343,7 +343,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
           {collectionType === 'limited' && (
             <div className="bg-gray-50 dark:bg-zinc-800/30 border border-gray-200 dark:border-zinc-700/50 rounded-xl p-5">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2 mb-4">
-                <Gem className="w-4 h-4 text-purple-500" />
+                <Gem className="w-4 h-4 text-calm-text" />
                 Limited Edition Settings
               </h3>
               <label className="block text-sm font-medium text-gray-600 dark:text-zinc-300 mb-2">
@@ -354,7 +354,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                 value={quantityCap}
                 onChange={(e) => setQuantityCap(e.target.value)}
                 placeholder="e.g., 100"
-                className="w-full px-4 py-3 bg-white dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all"
+                className="w-full px-4 py-3 bg-white dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all"
               />
             </div>
           )}
@@ -362,7 +362,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
           {/* Product Selection */}
           <div>
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-purple-500" />
+              <Layers className="w-4 h-4 text-calm-text" />
               Add Products
             </h3>
 
@@ -387,7 +387,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                     onClick={() => toggleProduct(product)}
                     className={`relative rounded-xl overflow-hidden cursor-pointer transition-all group ${
                       isSelected(product.id)
-                        ? 'ring-2 ring-purple-500 bg-gray-100 dark:bg-zinc-800/50'
+                        ? 'ring-2 ring-black/5 bg-gray-100 dark:bg-zinc-800/50'
                         : 'bg-gray-50 dark:bg-zinc-800/30 hover:bg-gray-100 dark:hover:bg-zinc-800/50'
                     }`}
                   >
@@ -475,7 +475,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
           {/* Visibility Settings */}
           <div className="bg-gray-50 dark:bg-zinc-800/30 border border-gray-200 dark:border-zinc-700/50 rounded-xl p-5 space-y-4">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Eye className="w-4 h-4 text-purple-500" />
+              <Eye className="w-4 h-4 text-calm-text" />
               Visibility
             </h3>
 
@@ -547,7 +547,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
             disabled={!isValid}
             className={`px-6 py-2.5 text-sm font-semibold rounded-xl transition-all shadow-lg inline-flex items-center gap-2 ${
               isValid
-                ? 'bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white shadow-purple-500/25 hover:shadow-purple-500/40'
+                ? 'bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white shadow-black/25 hover:shadow-black/40'
                 : 'bg-gray-300 dark:bg-zinc-700 text-gray-500 cursor-not-allowed shadow-none'
             }`}
           >

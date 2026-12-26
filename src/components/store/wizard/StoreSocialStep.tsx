@@ -149,7 +149,7 @@ const StoreSocialStep: React.FC<StoreSocialStepProps> = ({ data, onChange, onBac
                   type="button"
                   onClick={handleContinue}
                   disabled={!canContinue}
-                  className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-purple-500/20 transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-8 sm:py-2.5 sm:text-sm"
+                  className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-black/20 transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-8 sm:py-2.5 sm:text-sm"
                 >
                   {isSaving ? <MuseLoader size={16} /> : null}
                   {isSaving ? 'Saving...' : 'Continue'}

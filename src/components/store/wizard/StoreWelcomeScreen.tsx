@@ -38,11 +38,11 @@ const StoreWelcomeScreen: React.FC<StoreWelcomeScreenProps> = ({
         <div className="flex justify-center mb-8">
           <div className="relative w-24 h-24 flex items-center justify-center">
             {/* Glow behind icon */}
-            <div className="absolute inset-0 bg-purple-500/30 dark:bg-purple-500/30 rounded-full blur-xl animate-pulse" />
+            <div className="absolute inset-0 bg-calm-tint rounded-full blur-xl animate-pulse" />
             
             {/* Icon Container */}
             <div className="relative z-10 w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-50 dark:from-white/10 dark:to-white/5 rounded-2xl border border-gray-200/50 dark:border-white/10 flex items-center justify-center backdrop-blur-md shadow-lg animate-bounce-slow">
-              <Store className="w-8 h-8 text-purple-600 dark:text-purple-400 drop-shadow-lg" />
+              <Store className="w-8 h-8 text-calm-text drop-shadow-lg" />
             </div>
             
             {/* Plus badge */}
@@ -87,7 +87,7 @@ const StoreWelcomeScreen: React.FC<StoreWelcomeScreenProps> = ({
                   border border-gray-200/50 dark:border-white/5 
                   backdrop-blur-sm"
               >
-                <div className="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform">
+                <div className="w-8 h-8 rounded-lg bg-calm-tint flex items-center justify-center text-calm-text group-hover:scale-110 transition-transform">
                   <Icon className="w-4 h-4" />
                 </div>
                 <span className="text-sm text-gray-700 dark:text-gray-300 font-medium">{label}</span>
@@ -146,7 +146,7 @@ const StoreWelcomeScreen: React.FC<StoreWelcomeScreenProps> = ({
                   focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 dark:focus:ring-offset-[#0f0f0f]
                   ${hasLiveStore 
                     ? 'bg-gray-400 cursor-not-allowed' 
-                    : 'bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 hover:shadow-lg hover:shadow-purple-500/25'
+                    : 'bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 hover:shadow-lg hover:shadow-black/25'
                   }`}
               >
                 <div className="flex items-center justify-center gap-2">

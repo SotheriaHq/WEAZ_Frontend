@@ -132,9 +132,9 @@ const BANK_MARK_TONES: Array<{ bg: string; border: string; text: string }> = [
     text: 'text-rose-900 dark:text-rose-100',
   },
   {
-    bg: 'bg-gradient-to-br from-violet-100 to-indigo-100 dark:from-violet-500/20 dark:to-indigo-500/20',
-    border: 'border-violet-300/40 dark:border-violet-400/40',
-    text: 'text-violet-900 dark:text-violet-100',
+    bg: 'bg-gradient-to-br from-neutral-100 to-indigo-100 dark:from-neutral-500/20 dark:to-indigo-500/20',
+    border: 'border-calm-border',
+    text: 'text-calm-text',
   },
   {
     bg: 'bg-gradient-to-br from-slate-100 to-gray-100 dark:from-slate-500/20 dark:to-gray-500/20',
@@ -945,7 +945,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
       ref={rootRef}
       className={`${panelClassName} space-y-6 scroll-mt-24 transition-shadow duration-500 ${
         focused
-          ? 'ring-2 ring-fuchsia-400 ring-offset-2 ring-offset-white motion-safe:animate-pulse dark:ring-offset-slate-950'
+          ? 'ring-2 ring-black/5 ring-offset-2 ring-offset-white motion-safe:animate-pulse dark:ring-offset-slate-950'
           : ''
       }`}
     >
