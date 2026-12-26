@@ -74,3 +74,13 @@ describe('InlineProductDetail low stock', () => {
     expect(screen.getByText('Only 3 left')).toBeInTheDocument();
   });
 });
+
+describe('InlineProductDetail price', () => {
+  beforeEach(() => { fixture.detail = undefined; });
+
+  it('shows whole naira like the product card, without trailing kobo', () => {
+    show(product({ price: 112500 }));
+    expect(screen.getAllByText(/112,500/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/112,500\.00/)).not.toBeInTheDocument();
+  });
+});
