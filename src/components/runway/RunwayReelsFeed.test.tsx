@@ -108,7 +108,7 @@ describe('public Runway mobile-web reels', () => {
     expect(rail).toContain('background: transparent;');
     expect(rail).toContain('box-shadow: none;');
     expect(rail).toContain('text-shadow:');
-    expect(css).toMatch(/\.runway-reel-slide,\s*\.runway-reel-slide:active \{[^}]*transform: none;[^}]*transition: none;/);
+    expect(css).toMatch(/button\.runway-reel-slide,\s*button\.runway-reel-slide:not\(:disabled\):active \{[^}]*transform: none;[^}]*transition: none;/);
   });
 
   it('mounts an independent comments sheet and locks scrolling on both mobile feed branches', () => {

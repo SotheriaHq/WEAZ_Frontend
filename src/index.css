@@ -68,8 +68,8 @@ html {
 }
 /* The full-stage button toggles metadata, not a pressed visual card.
    Global press feedback otherwise scales the entire photo under the finger. */
-.runway-reel-slide,
-.runway-reel-slide:active {
+button.runway-reel-slide,
+button.runway-reel-slide:not(:disabled):active {
   transform: none;
   transition: none;
 }
