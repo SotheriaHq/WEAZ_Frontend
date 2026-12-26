@@ -24,13 +24,13 @@ export const Badge: React.FC<BadgeProps> = ({
       ? 'bg-[#000000] text-white border-[#000000] shadow-sm' 
       : 'bg-[#000000] text-white border-[#000000] hover:bg-[#000000] shadow-sm',
     secondary: active
-      ? 'bg-selected text-selected-text border-selected-border'
+      ? 'aru-selected'
       : 'bg-calm-tint text-calm-text border-gray-200 hover:bg-calm-tint/70 dark:border-white/10',
     outline: active
-      ? 'bg-selected text-selected-text border-selected-border'
+      ? 'aru-selected'
       : 'bg-transparent text-calm-text border-gray-300 hover:bg-calm-tint dark:border-white/20',
     ghost: active
-      ? 'bg-selected text-selected-text border-transparent'
+      ? 'aru-selected'
       : 'bg-transparent text-calm-text border-transparent hover:bg-calm-tint'
   };
   

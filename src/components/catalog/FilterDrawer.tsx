@@ -143,7 +143,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                          onClick={() => setLocalFilters(prev => ({ ...prev, category: 'ALL' }))}
                          className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
                            localFilters.category === 'ALL' || !localFilters.category
-                             ? 'bg-calm border-calm text-calm-on shadow-lg shadow-black/25'
+                             ? 'aru-selected'
                              : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-calm-border'
                          }`}
                       >
@@ -158,8 +158,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                             onClick={() => setLocalFilters(prev => ({ ...prev, category: isSelected ? 'ALL' : cat.slug }))}
                             className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
                               isSelected
-                                ? 'bg-calm border-transparent text-calm-on shadow-inner'
-                                : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+                                ? 'aru-selected'
+                                : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300'
                             }`}
                           >
                             {cat.name}
@@ -211,8 +211,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Status</h3>
                     <div className="space-y-2">
                       <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 dark:border-white/10 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                        <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${localFilters.onSale ? 'bg-calm border-calm' : 'border-gray-300 dark:border-white/20'}`}>
-                          {localFilters.onSale && <Check size={12} className="text-calm-on" />}
+                        <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${localFilters.onSale ? 'bg-gray-900 border-gray-900 dark:bg-white dark:border-white' : 'border-gray-300 dark:border-white/20'}`}>
+                          {localFilters.onSale && <Check size={12} className="text-white dark:text-gray-900" />}
                         </div>
                         <input
                           type="checkbox"
@@ -223,8 +223,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                         <span className="text-sm text-gray-700 dark:text-gray-300">On Sale Only</span>
                       </label>
                       <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 dark:border-white/10 cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
-                        <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${localFilters.inStockOnly ? 'bg-calm border-calm' : 'border-gray-300 dark:border-white/20'}`}>
-                          {localFilters.inStockOnly && <Check size={12} className="text-calm-on" />}
+                        <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${localFilters.inStockOnly ? 'bg-gray-900 border-gray-900 dark:bg-white dark:border-white' : 'border-gray-300 dark:border-white/20'}`}>
+                          {localFilters.inStockOnly && <Check size={12} className="text-white dark:text-gray-900" />}
                         </div>
                         <input
                           type="checkbox"
@@ -299,8 +299,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                               }
                               className={`px-3.5 py-2 text-xs font-medium rounded-xl border transition-all ${
                                 isSelected
-                                  ? 'bg-calm border-transparent text-calm-on shadow-inner'
-                                  : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+                                  ? 'aru-selected'
+                                  : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300'
                               }`}
                             >
                               {size}

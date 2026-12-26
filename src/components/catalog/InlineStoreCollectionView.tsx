@@ -481,7 +481,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
             onClick={() => setViewMode('products')}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
               viewMode === 'products'
-                ? 'border-calm text-calm-text'
+                ? 'aru-selected'
                 : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
@@ -493,7 +493,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
             onClick={() => setViewMode('gallery')}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
               viewMode === 'gallery'
-                ? 'border-calm text-calm-text'
+                ? 'aru-selected'
                 : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >

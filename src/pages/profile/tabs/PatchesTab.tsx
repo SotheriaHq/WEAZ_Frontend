@@ -227,7 +227,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           {isOwner && (
             <button
               type="button"
-              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200/60 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-500/10 dark:hover:text-red-400 dark:hover:border-red-500/20 transition-all"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200/60 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 transition-all"
               onClick={() => handleUnpatchBrand(brand.id)}
               disabled={unpatchingBrandId === brand.id}
             >
@@ -292,7 +292,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
         {isOwner && (
           <button
             type="button"
-            className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200/60 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-500/10 dark:hover:text-red-400 dark:hover:border-red-500/20 transition-all"
+            className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200/60 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 transition-all"
             onClick={() => handleUnpatchBrand(brand.id)}
             disabled={unpatchingBrandId === brand.id}
           >
@@ -356,7 +356,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
               onClick={() => setViewMode(mode)}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                 viewMode === mode
-                  ? 'bg-calm text-calm-on shadow-sm shadow-black/20'
+                  ? 'aru-selected'
                   : 'text-gray-500 dark:text-gray-400 hover:text-link hover:bg-calm-tint'
               }`}
             >

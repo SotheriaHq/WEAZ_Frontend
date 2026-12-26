@@ -177,7 +177,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
               {activeTab === 'share' ? (
                 <motion.div
                   layoutId="activeShareTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-calm"
+                  className="absolute bottom-0 left-0 right-0 h-0.5 hidden"
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               ) : null}
@@ -200,14 +200,14 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
               {activeTab === 'incoming' ? (
                 <motion.div
                   layoutId="activeShareTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-calm"
+                  className="absolute bottom-0 left-0 right-0 h-0.5 hidden"
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               ) : null}
             </button>
             <button type="button" aria-pressed={activeTab === 'granted'}
               onClick={() => { setRevokeId(null); setActiveTab('granted'); }}
-              className={`relative min-h-9 px-3 pb-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 ${activeTab === 'granted' ? 'border-b-2 border-calm text-calm-text' : 'text-gray-500 dark:text-gray-400'}`}>
+              className={`relative min-h-9 px-3 pb-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 ${activeTab === 'granted' ? 'border-b-2 border-transparent aru-selected' : 'text-gray-500 dark:text-gray-400'}`}>
               Granted access
             </button>
           </div>
