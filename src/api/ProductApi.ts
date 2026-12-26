@@ -258,6 +258,7 @@ export interface ProductDto {
   allowBackorders?: boolean;
   stock?: number;
   totalStock?: number;
+  sizeStock?: Record<string, number> | null;
   lowStockThreshold?: number;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   publicationStatus?: string | null;
