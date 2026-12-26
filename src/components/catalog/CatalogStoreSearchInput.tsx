@@ -38,8 +38,8 @@ export default function CatalogStoreSearchInput({value,onChange,items,status,onS
     window.addEventListener('scroll',measure,true);
     window.visualViewport?.addEventListener('resize',measure);
     window.visualViewport?.addEventListener('scroll',measure);
-    const observer=new ResizeObserver(measure);if(root.current)observer.observe(root.current);
-    return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('scroll',measure);};
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure);if(root.current)observer?.observe(root.current);
+    return()=>{observer?.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);window.visualViewport?.removeEventListener('resize',measure);window.visualViewport?.removeEventListener('scroll',measure);};
   },[visible]);
   useEffect(()=>{const close=(event:MouseEvent)=>{if(root.current&&!root.current.contains(event.target as Node)){setOpen(false);setActiveId(null);}};document.addEventListener('mousedown',close);return()=>document.removeEventListener('mousedown',close);},[]);
   const change=(next:string)=>{onChange(next);setOpen(true);setActiveId(null);};
