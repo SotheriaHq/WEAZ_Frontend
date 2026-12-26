@@ -133,7 +133,7 @@ const THEMES: Record<string, Record<string, string>> = {
   payment: {
     PAID: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
     PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
-    REQUIRES_ACTION: 'bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300',
+    REQUIRES_ACTION: 'bg-calm-tint text-calm-text',
     PROCESSING: 'bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
     FAILED: 'bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300',
     CANCELLED: 'bg-slate-100 text-slate-700 dark:bg-slate-500/10 dark:text-slate-300',
@@ -194,7 +194,7 @@ const LEDGER_TYPE_STYLES: Record<string, string> = {
   ESCROW_RELEASE:
     'bg-sky-500/10 text-sky-700 ring-sky-500/20 dark:text-sky-300',
   PAYOUT_DISBURSED:
-    'bg-violet-500/10 text-violet-700 ring-violet-500/20 dark:text-violet-300',
+    'bg-calm-tint text-calm-text ring-black/5',
   REFUND_ISSUED:
     'bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-300',
   REVERSAL:
@@ -969,7 +969,7 @@ const AdminFinancePage: React.FC = () => {
       {isSuperAdmin && canProcess && <StandardDeliveryPilot />}
       <QueueRefundAttention />
       <SubscriptionCompensations />
-      <section className="space-y-3 rounded-2xl border border-violet-200 p-4 dark:border-violet-900">
+      <section className="space-y-3 rounded-2xl border border-calm-border p-4">
         <h2 className="font-bold">Custom-order capture liabilities</h2>
         <div className="grid grid-cols-2 gap-3"><div><p className="text-xs">Waiting-order holds</p><p className="font-bold tabular-nums">{overview?.queuedCustomHeldAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.queuedCustomHeldAmount, overview.currency)}</p></div><div><p className="text-xs">Refund obligations processing</p><p className="font-bold tabular-nums">{overview?.pendingRefundAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.pendingRefundAmount, overview.currency)}</p></div></div>
         <p className="text-xs text-slate-600 dark:text-slate-300">Pending and Up Next captures remain liabilities, separate from earned commission and payout eligibility. Refunds may be pending, settled or need attention. Payment totals include each capture once; partial refunds affect only their recorded custom-order share.</p>
@@ -979,7 +979,7 @@ const AdminFinancePage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/admin/finance')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
+          className="pb-3 text-sm font-semibold transition-all border-b-2 border-transparent aru-selected"
         >
           Finance Control
         </button>
@@ -1023,7 +1023,7 @@ const AdminFinancePage: React.FC = () => {
                 type="button"
                 onClick={() => void handleRepairCustomSettlements()}
                 disabled={busyKey === 'repair:custom-settlements'}
-                className="neu-pressed-button px-4 py-2 text-sm font-semibold text-violet-900 dark:text-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                className="neu-pressed-button px-4 py-2 text-sm font-semibold text-calm-text disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {busyKey === 'repair:custom-settlements'
                   ? 'Repairing...'
@@ -1115,7 +1115,7 @@ const AdminFinancePage: React.FC = () => {
                         key={document.id}
                         type="button"
                         onClick={() => void openDocumentDetail(document.id)}
-                        className="w-full rounded-2xl border border-black/5 bg-slate-50/70 px-4 py-3 text-left transition hover:border-slate-300 hover:bg-slate-100/80 dark:border-white/5 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+                        className="w-full rounded-2xl border border-black/5 bg-slate-50/70 px-4 py-3 text-left transition hover:bg-slate-100/80 dark:border-white/5 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
@@ -1238,7 +1238,7 @@ const AdminFinancePage: React.FC = () => {
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{prettify(attempt.gateway)} • {attempt.providerMode}</td>
                         <td className="px-4 py-3"><Badge tone={toneFor(attempt.status, 'payment')} label={prettify(attempt.status)} /></td>
                         <td className="px-4 py-3">
-                          <button type="button" onClick={() => navigate(`/admin/finance/payments/${encodeURIComponent(attempt.reference)}`)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                          <button type="button" onClick={() => navigate(`/admin/finance/payments/${encodeURIComponent(attempt.reference)}`)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                             Inspect
                           </button>
                         </td>
@@ -1297,7 +1297,7 @@ const AdminFinancePage: React.FC = () => {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-2">
-                            <button type="button" onClick={() => void openReference(hold.holdType === 'CUSTOM_ORDER' ? 'CustomOrder' : 'Order', hold.referenceId)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                            <button type="button" onClick={() => void openReference(hold.holdType === 'CUSTOM_ORDER' ? 'CustomOrder' : 'Order', hold.referenceId)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                               View order
                             </button>
                             {canProcess && hold.canManualRelease && (
@@ -1393,7 +1393,7 @@ const AdminFinancePage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setSelectedTransactionGroup(group)}
-                              className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+                              className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
                             >
                               Activity
                             </button>
@@ -1463,7 +1463,7 @@ const AdminFinancePage: React.FC = () => {
                                 Read only
                               </span>
                             ) : (
-                              <button type="button" onClick={() => openEditRule(rule)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                              <button type="button" onClick={() => openEditRule(rule)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                                 Edit
                               </button>
                             )}
@@ -1486,7 +1486,7 @@ const AdminFinancePage: React.FC = () => {
                       <button type="button" onClick={() => void handleRunReconciliation('PAYMENTS')} disabled={busyKey === 'run:PAYMENTS'} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-slate-950">
                         {busyKey === 'run:PAYMENTS' ? 'Running...' : '💳 Run payments'}
                       </button>
-                      <button type="button" onClick={() => void handleRunReconciliation('PAYOUTS')} disabled={busyKey === 'run:PAYOUTS'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                      <button type="button" onClick={() => void handleRunReconciliation('PAYOUTS')} disabled={busyKey === 'run:PAYOUTS'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                         {busyKey === 'run:PAYOUTS' ? 'Running...' : '💰 Run payouts'}
                       </button>
                     </>
@@ -1521,7 +1521,7 @@ const AdminFinancePage: React.FC = () => {
                           </td>
                           <td className="px-4 py-3">
                             {canProcess && run.status !== 'COMPLETED' && run.coverage?.tracked ? (
-                              <button type="button" onClick={() => void handleResumeReconciliationRun(run)} disabled={busyKey === `resume:${run.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                              <button type="button" onClick={() => void handleResumeReconciliationRun(run)} disabled={busyKey === `resume:${run.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                                 {busyKey === `resume:${run.id}` ? 'Resuming…' : 'Resume'}
                               </button>
                             ) : '—'}
@@ -1566,8 +1566,8 @@ const AdminFinancePage: React.FC = () => {
                           <td className="px-4 py-3">
                             {canProcess && item.status !== 'RESOLVED' ? (
                               <div className="flex flex-wrap gap-2">
-                                <button type="button" onClick={() => void handleReconciliationAction(item, 'claim')} disabled={busyKey === `claim:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Claim</button>
-                                <button type="button" onClick={() => void handleReconciliationAction(item, 'release')} disabled={busyKey === `release:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Release</button>
+                                <button type="button" onClick={() => void handleReconciliationAction(item, 'claim')} disabled={busyKey === `claim:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Claim</button>
+                                <button type="button" onClick={() => void handleReconciliationAction(item, 'release')} disabled={busyKey === `release:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Release</button>
                                 <button type="button" onClick={() => void handleReconciliationAction(item, 'resolve')} disabled={busyKey === `resolve:${item.id}`} className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">Resolve</button>
                               </div>
                             ) : '—'}
@@ -1579,7 +1579,7 @@ const AdminFinancePage: React.FC = () => {
                 </TableWrap>
                 {reconciliationItemsCursor ? (
                   <div className="pt-4">
-                    <button type="button" onClick={() => void handleLoadMoreReconciliationItems()} disabled={busyKey === 'reconciliation:more'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                    <button type="button" onClick={() => void handleLoadMoreReconciliationItems()} disabled={busyKey === 'reconciliation:more'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                       {busyKey === 'reconciliation:more' ? 'Loading…' : 'Load more'}
                     </button>
                   </div>
@@ -1619,7 +1619,7 @@ const AdminFinancePage: React.FC = () => {
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{document.netAmount ? amountOf(document.netAmount, document.currency) : '—'}</td>
                         <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDate(document.issuedAt)}</td>
                         <td className="px-4 py-3">
-                          <button type="button" onClick={() => void openDocumentDetail(document.id)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                          <button type="button" onClick={() => void openDocumentDetail(document.id)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                             Inspect
                           </button>
                         </td>
@@ -1833,7 +1833,7 @@ const AdminFinancePage: React.FC = () => {
               <Badge tone={orderStatusTone(customOrderDetail.status)} label={prettify(customOrderDetail.status)} />
               <Badge tone={toneFor(customOrderDetail.paymentStatus, 'payment')} label={prettify(customOrderDetail.paymentStatus)} />
               {customOrderDetail.currentProgressStage ? (
-                <Badge tone="bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300" label={prettify(customOrderDetail.currentProgressStage)} />
+                <Badge tone="bg-calm-tint text-calm-text" label={prettify(customOrderDetail.currentProgressStage)} />
               ) : null}
             </div>
 

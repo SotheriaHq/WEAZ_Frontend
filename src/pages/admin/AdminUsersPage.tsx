@@ -90,7 +90,7 @@ const AdminUsersPage: React.FC = () => {
               aria-current={active ? 'page' : undefined}
               className={`-mb-px shrink-0 rounded-t-xl border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
                 active
-                  ? 'border-purple-600 text-purple-700 dark:border-purple-400 dark:text-purple-300'
+                  ? 'aru-selected'
                   : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
               }`}
             >

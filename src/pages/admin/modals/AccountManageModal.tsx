@@ -169,7 +169,7 @@ const PermissionColumn: React.FC<{
                           checked={granted}
                           disabled={loading || blocked}
                           onChange={() => onToggle(code as PermissionCode)}
-                          className="shrink-0 rounded border-gray-300 text-purple-600 focus:ring-purple-500 dark:border-gray-600"
+                          className="shrink-0 rounded border-gray-300 text-calm-text focus:ring-focus dark:border-gray-600"
                         />
                       </label>
                     );
@@ -789,7 +789,7 @@ const AccountManageModal: React.FC<Props> = ({
                 </button>
               )}
               {canChangeRoles && !isDeleted && !isBrandAccount && (role === 'SuperAdmin' || role === 'Admin') && (
-                <button onClick={handleRoleChange} className={`${actionButtonClass} bg-violet-100 text-violet-700 hover:bg-violet-200 dark:bg-violet-500/20 dark:text-violet-200 dark:hover:bg-violet-500/30`}>
+                <button onClick={handleRoleChange} className={`${actionButtonClass} bg-calm-tint text-calm-text hover:bg-calm-tint/70`}>
                   <span>🔁</span> {role === 'SuperAdmin' ? 'Demote to Admin' : 'Promote to SuperAdmin'}
                 </button>
               )}
@@ -840,7 +840,7 @@ const AccountManageModal: React.FC<Props> = ({
                         ? 'Loading storefront state…'
                         : 'This brand has no open storefront to view.'
                   }
-                  className={`${actionButtonClass} bg-violet-100 text-violet-800 hover:bg-violet-200 dark:bg-violet-500/15 dark:text-violet-200 dark:hover:bg-violet-500/25`}
+                  className={`${actionButtonClass} bg-calm-tint text-calm-text hover:bg-calm-tint/70`}
                 >
                   🛍️ View store
                 </button>

@@ -28,7 +28,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 const SELECT_CLASS =
-  'h-9 w-full rounded-xl border border-gray-200 bg-white px-3 py-0 text-sm text-gray-800 outline-none ring-0 transition focus:border-purple-400 dark:border-white/10 dark:bg-black/30 dark:text-gray-200 appearance-none cursor-pointer';
+  'h-9 w-full rounded-xl border border-gray-200 bg-white px-3 py-0 text-sm text-gray-800 outline-none ring-0 transition dark:border-white/10 dark:bg-black/30 dark:text-gray-200 appearance-none cursor-pointer';
 
 function sortUsers(items: AdminUser[], sortBy: SortBy): AdminUser[] {
   if (sortBy === 'created_desc' || sortBy === 'created_asc') return items;
@@ -193,7 +193,7 @@ const AccountsPanel: React.FC<AccountsPanelProps> = ({ mode }) => {
                 placeholder="Name, username, or email..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none transition focus:border-purple-400 dark:border-white/10 dark:bg-black/30 dark:text-white"
+                className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none transition dark:border-white/10 dark:bg-black/30 dark:text-white"
               />
             </div>
 
@@ -280,7 +280,7 @@ const AccountsPanel: React.FC<AccountsPanelProps> = ({ mode }) => {
                         <td className="py-2.5 pr-3 text-gray-500 dark:text-gray-400">@{user.username}</td>
                         <td className="py-2.5 pr-3">
                           {mode === 'team' ? (
-                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${user.role === 'SuperAdmin' ? 'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'}`}>{user.role}</span>
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${user.role === 'SuperAdmin' ? 'bg-calm-tint text-calm-text' : 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'}`}>{user.role}</span>
                           ) : (
                             <span className="text-xs text-gray-500 dark:text-gray-400">{user.type || 'Regular'}</span>
                           )}
@@ -288,7 +288,7 @@ const AccountsPanel: React.FC<AccountsPanelProps> = ({ mode }) => {
                         <td className="py-2.5 pr-3 text-xs text-gray-400 dark:text-gray-500">{new Date(user.createdAt).toLocaleDateString()}</td>
                         {canManage && (
                           <td className="py-2.5">
-                            <button onClick={() => setSelectedUser(user)} className="rounded-lg border border-gray-200 bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-700 hover:bg-purple-100 dark:border-white/10 dark:bg-purple-500/10 dark:text-purple-300 dark:hover:bg-purple-500/15">⚙ Manage</button>
+                            <button onClick={() => setSelectedUser(user)} className="rounded-lg border border-gray-200 bg-calm-tint px-2.5 py-1 text-[11px] font-semibold text-calm-text hover:bg-calm-tint dark:border-white/10">⚙ Manage</button>
                           </td>
                         )}
                       </tr>

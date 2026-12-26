@@ -380,20 +380,20 @@ const AdminReviewsPage: React.FC = () => {
             value={filters.brandId}
             onChange={(event) => setFilters((current) => ({ ...current, brandId: event.target.value }))}
             placeholder="Brand ID"
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
           />
           <input
             type="date"
             value={filters.dateFrom}
             onChange={(event) => setFilters((current) => ({ ...current, dateFrom: event.target.value }))}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             aria-label="Created after"
           />
           <input
             type="date"
             value={filters.dateTo}
             onChange={(event) => setFilters((current) => ({ ...current, dateTo: event.target.value }))}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             aria-label="Created before"
           />
         </div>
@@ -404,7 +404,7 @@ const AdminReviewsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setFilters({ status: 'ALL', targetType: 'ALL', rating: 'ALL', brandId: '', dateFrom: '', dateTo: '' })}
-            className="text-xs font-semibold text-purple-600 hover:text-purple-700 dark:text-purple-300"
+            className="text-xs font-semibold text-calm-text hover:text-link"
           >
             Clear filters
           </button>
@@ -650,7 +650,7 @@ const AdminReviewsPage: React.FC = () => {
               onChange={(event) => setReason(event.target.value)}
               rows={4}
               maxLength={500}
-              className="mt-4 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+              className="mt-4 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
               placeholder="Reason visible in admin detail"
             />
             <div className="mt-4 flex justify-end gap-2">

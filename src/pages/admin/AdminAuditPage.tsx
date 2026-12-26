@@ -182,7 +182,7 @@ const AdminAuditPage: React.FC = () => {
       <AdminBreadcrumb segments={[{ label: 'Audit Log' }]} />
 
       {/* Header */}
-      <div className="rounded-2xl border border-purple-200/40 bg-gradient-to-br from-white/95 via-[#f8f3ff] to-[#efe6ff] p-5 shadow-md shadow-purple-500/10 dark:border-white/10 dark:from-white/10 dark:via-[#140c1d] dark:to-[#1a1026]">
+      <div className="rounded-2xl border border-calm-border bg-gradient-to-br from-white/95 via-[#f8f3ff] to-[#efe6ff] p-5 shadow-md shadow-black/10 dark:border-white/10 dark:from-white/10 dark:via-[#140c1d] dark:to-[#1a1026]">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Audit Log</h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Immutable record of all admin actions across the platform. Read-only.
@@ -194,13 +194,13 @@ const AdminAuditPage: React.FC = () => {
               placeholder="Search actions... (e.g. verify, suspend, moderate)"
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              className="w-full rounded-xl border border-gray-200/80 bg-white px-4 py-2.5 pl-10 text-sm text-gray-900 outline-none focus:border-purple-400 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="w-full rounded-xl border border-gray-200/80 bg-white px-4 py-2.5 pl-10 text-sm text-gray-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
             <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
-          <span className="inline-flex items-center rounded-full bg-purple-100 px-3 py-1.5 text-xs font-semibold text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+          <span className="inline-flex items-center rounded-full bg-calm-tint px-3 py-1.5 text-xs font-semibold text-calm-text">
             {logs.length} entries
           </span>
         </div>
@@ -225,7 +225,7 @@ const AdminAuditPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setActionFilter('')}
-              className="mt-2 text-xs text-purple-600 dark:text-fuchsia-400 font-semibold hover:underline"
+              className="mt-2 text-xs text-calm-text font-semibold hover:underline"
             >
               Clear filter
             </button>
@@ -245,8 +245,8 @@ const AdminAuditPage: React.FC = () => {
                 key={log.id}
                 className={`rounded-xl border transition-all ${
                   isExpanded
-                    ? 'border-purple-300/60 dark:border-purple-500/30 shadow-sm'
-                    : 'border-gray-200/60 dark:border-white/5 hover:border-gray-300/80 dark:hover:border-white/10'
+                    ? 'border-gray-200/60 shadow-sm dark:border-white/5'
+                    : 'border-gray-200/60 dark:border-white/5'
                 } bg-white/80 dark:bg-white/[0.03]`}
               >
                 {/* Summary row */}
@@ -310,8 +310,8 @@ const AdminAuditPage: React.FC = () => {
                       </div>
 
                       {/* New state */}
-                      <div className="rounded-lg bg-purple-50/60 dark:bg-purple-500/5 p-3 border border-purple-100/60 dark:border-purple-500/10">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-2">
+                      <div className="rounded-lg bg-calm-tint p-3 border border-calm-border">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-calm-text mb-2">
                           After
                         </p>
                         {renderState(log.newState)}
@@ -334,7 +334,7 @@ const AdminAuditPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => navigate(route)}
-                          className="text-purple-600 dark:text-fuchsia-400 font-semibold hover:underline"
+                          className="text-calm-text font-semibold hover:underline"
                         >
                           View {humanTargetType(log.targetType)}
                         </button>
