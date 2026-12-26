@@ -204,7 +204,7 @@ test('published edit, Back and New do not restore or mutate the previous collect
   const draft=page.getByRole('article').filter({hasText:names[1]});
   await draft.getByRole('button',{name:`Edit ${names[1]}`,exact:true}).click();
   await expect(page).toHaveURL(/\/studio\/store\/collections\/new\?collectionId=collection-1&mode=edit$/);
-  await expect(page.getByRole('heading',{name:'Edit Collection',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Edit Collection Draft',exact:true})).toBeVisible();
   await expect(page.getByLabel('Title',{exact:true})).toHaveValue(names[1]);
   expect(mutations).toEqual([]);
 });
