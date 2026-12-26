@@ -52,7 +52,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
 
   useFocusTrap({
     containerRef: dialogRef,
-    active: isOpen,
+    active: Boolean(isOpen && product && status),
     onEscape: onClose,
   });
 

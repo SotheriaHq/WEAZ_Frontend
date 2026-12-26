@@ -117,7 +117,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   useFocusTrap({
     containerRef: dialogRef,
-    active: isOpen,
+    active: Boolean(isOpen && product),
     onEscape: onClose,
   });
 

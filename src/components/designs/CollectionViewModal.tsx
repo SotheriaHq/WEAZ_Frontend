@@ -32,7 +32,7 @@ const CollectionViewModal: React.FC<Props> = ({ open, collection, media, onClose
 
   useFocusTrap({
     containerRef: dialogRef,
-    active: open,
+    active: Boolean(open && collection),
     onEscape: onClose,
   });
 

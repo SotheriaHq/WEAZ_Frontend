@@ -1,7 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useInsertionEffect, useRef } from 'react';
 
 const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const activeTraps: symbol[] = [];
+
+const isShown = (element: HTMLElement) =>
+  typeof element.checkVisibility !== 'function' || element.checkVisibility({ visibilityProperty: true });
+
+const getFocusables = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(isShown);
 
 export function useFocusTrap(opts: {
   active: boolean;
@@ -13,6 +21,11 @@ export function useFocusTrap(opts: {
 }) {
   const { active, containerRef, onEscape, initialFocusSelector, restoreFocusTo, preventFocusScroll = false } = opts;
   const onEscapeRef = useRef<typeof onEscape>(onEscape);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  useInsertionEffect(() => {
+    if (active) openerRef.current = document.activeElement as HTMLElement | null;
+  }, [active]);
 
   useEffect(() => {
     onEscapeRef.current = onEscape;
@@ -21,60 +34,58 @@ export function useFocusTrap(opts: {
   useEffect(() => {
     if (!active) return;
 
-    const restoreTargetSnapshot = restoreFocusTo?.current;
-
     const container = containerRef.current;
     if (!container) return;
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const restoreTarget = restoreFocusTo?.current ?? openerRef.current;
+    const trap = Symbol('focus-trap');
+    activeTraps.push(trap);
 
     let live = true;
     const focus = (target: HTMLElement) => preventFocusScroll ? target.focus({ preventScroll: true }) : target.focus();
     const focusInitial = () => {
-      if (!live || !container.isConnected) return;
-      const bySelector = initialFocusSelector
-        ? (container.querySelector(initialFocusSelector) as HTMLElement | null)
+      if (!live || !container.isConnected || activeTraps[activeTraps.length - 1] !== trap) return;
+      const preferred = initialFocusSelector
+        ? container.querySelector<HTMLElement>(initialFocusSelector)
         : null;
-      const first = bySelector ?? (container.querySelector(FOCUSABLE_SELECTOR) as HTMLElement | null);
-      focus(first ?? container);
+      if (!preferred && container.contains(document.activeElement)) return;
+      focus(preferred ?? getFocusables(container)[0] ?? container);
     };
 
     queueMicrotask(focusInitial);
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!containerRef.current) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (!containerRef.current || activeTraps[activeTraps.length - 1] !== trap) return;
 
-      if (e.key === 'Escape') {
+      if (event.key === 'Escape') {
+        event.preventDefault();
         onEscapeRef.current?.();
         return;
       }
 
-      if (e.key !== 'Tab') return;
+      if (event.key !== 'Tab') return;
 
-      const focusables = Array.from(
-        containerRef.current.querySelectorAll(FOCUSABLE_SELECTOR)
-      ).filter((el) => !(el as HTMLElement).hasAttribute('disabled')) as HTMLElement[];
-
+      const focusables = getFocusables(containerRef.current);
       if (focusables.length === 0) {
-        e.preventDefault();
-        focus(containerRef.current as HTMLElement);
+        event.preventDefault();
+        focus(containerRef.current);
         return;
       }
 
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
       const current = document.activeElement as HTMLElement | null;
+      const outside = !current || !containerRef.current.contains(current);
 
-      if (e.shiftKey) {
-        if (!current || current === first || !containerRef.current.contains(current)) {
-          e.preventDefault();
+      if (event.shiftKey) {
+        if (outside || current === first || current === containerRef.current) {
+          event.preventDefault();
           focus(last);
         }
-      } else {
-        if (!current || current === last || !containerRef.current.contains(current)) {
-          e.preventDefault();
-          focus(first);
-        }
+      } else if (outside || current === last) {
+        event.preventDefault();
+        focus(first);
       }
     };
 
@@ -83,8 +94,10 @@ export function useFocusTrap(opts: {
     return () => {
       live = false;
       document.removeEventListener('keydown', onKeyDown);
-      const restoreTarget = restoreTargetSnapshot ?? previouslyFocused;
-      if (restoreTarget?.isConnected) focus(restoreTarget);
+      activeTraps.splice(activeTraps.indexOf(trap), 1);
+      const current = document.activeElement;
+      const movedElsewhere = current && current !== document.body && !container.contains(current);
+      if (restoreTarget?.isConnected && !movedElsewhere) focus(restoreTarget);
     };
   }, [active, containerRef, initialFocusSelector, restoreFocusTo, preventFocusScroll]);
 }

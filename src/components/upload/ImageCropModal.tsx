@@ -91,9 +91,11 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
     setIsProcessing(value);
   };
 
+  const showModal = Boolean(open && file && imageSrc);
+
   useFocusTrap({
     containerRef: dialogRef,
-    active: open,
+    active: showModal,
     onEscape: () => { if (!isProcessing) onClose(); },
   });
 
@@ -155,8 +157,6 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
     };
   }, [file, imageSrc]);
 
-  const showModal = open && file && imageSrc;
-
   const handleCropComplete = (_: Area, areaPixels: Area) => setCroppedAreaPixels(areaPixels);
 
   const handleConfirm = async () => {
@@ -193,7 +193,7 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
   const canSave = !isProcessing && !loadError && !isImageLoading && Boolean(croppedAreaPixels);
   const controlsDisabled = isProcessing || Boolean(loadError) || isImageLoading;
 
-  if (!showModal) return null;
+  if (!showModal || !imageSrc) return null;
 
   return (
     <OverlayPortal>
