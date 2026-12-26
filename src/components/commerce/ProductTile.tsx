@@ -167,10 +167,10 @@ export function BagItButton({
         className,
       ].join(' ')}
     >
-      <span ref={bagMotion.ref} className="wiez-bag-it-chip aru-motion-wrap" aria-hidden="true">
+      <span ref={bagMotion.ref} className={`wiez-bag-it-chip aru-motion-wrap${mutedOrdersOff ? " relative top-2" : ""}`} aria-hidden="true">
         <AruIcon name="bag-it" size={compact ? 13 : 16} active={live || mutedOrdersOff} theme="light" />
       </span>
-      <span className="break-words">{busy ? 'Bagging…' : label}</span>
+      <span className={`break-words${mutedOrdersOff ? " relative top-2" : ""}`}>{busy ? 'Bagging…' : label}</span>
       {live ? (
         <span aria-hidden="true" className="font-bold">
           ›

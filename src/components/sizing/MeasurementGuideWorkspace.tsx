@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { MEASUREMENT_GUIDES, type MeasurementGuideItem } from '@/lib/measurementGuideData';
 import { GUIDE_MEASUREMENT_MARKS, MeasurementGuideFigure } from './MeasurementGuideFigure';
 import './MeasurementGuideWorkspace.css';
@@ -37,6 +37,11 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
   const [category, setCategory] = useState<GuideRegion>('ALL');
   const [query, setQuery] = useState('');
   const [activeKey, setActiveKey] = useState('CHEST_BUST');
+  const [pane, setPane] = useState<'finder' | 'guide'>('finder');
+  const paneId = useId();
+  const finderTab = useRef<HTMLButtonElement>(null);
+  const guideTab = useRef<HTMLButtonElement>(null);
+  const lastInstructionKey = useRef(activeKey);
   const pointList = useRef<HTMLDivElement>(null);
   const instructionScroll = useRef<HTMLDivElement>(null);
   const visible = useMemo(() => getVisibleGuides(category, query), [category, query]);
@@ -50,6 +55,7 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
   };
 
   const selectRegion = (next: GuideRegion) => {
+    setPane('finder');
     setCategory(next);
     setQuery('');
     const points = getVisibleGuides(next, '');
@@ -63,6 +69,23 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
     const points = getVisibleGuides('ALL', value);
     if (points.length && !points.some((p) => p.key === activeKey)) selectPoint(points[0]);
     if (pointList.current) pointList.current.scrollTop = 0;
+  };
+
+  // Both panels remain mounted so filters, selection and scroll positions
+  // survive switching. Reset instructions only for a newly chosen point.
+  useLayoutEffect(() => {
+    if (pane !== 'guide' || lastInstructionKey.current === activeKey) return;
+    if (instructionScroll.current) instructionScroll.current.scrollTop = 0;
+    lastInstructionKey.current = activeKey;
+  }, [pane, activeKey]);
+
+  const onPaneKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 'finder' : event.key === 'End' ? 'guide' :
+      pane === 'finder' ? 'guide' : 'finder';
+    setPane(next);
+    (next === 'finder' ? finderTab : guideTab).current?.focus({preventScroll: true});
   };
 
   const onListKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -100,7 +123,11 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
           <div className="aru-guide-legend"><span><i className="aru-guide-legend-line" />Tape path</span><span><i className="aru-guide-legend-around" />Around body</span><span><i className="aru-guide-legend-point" />Landmark</span></div>
         </section>
         <div className="aru-guide-details">
-          <aside className="aru-guide-rail" aria-label="Find measurement points">
+          <div className="aru-guide-side-tabs" role="tablist" aria-label="Measurement details" onKeyDown={onPaneKey}>
+            <button type="button" role="tab" ref={finderTab} id={paneId+'-finder-tab'} aria-selected={pane==='finder'} aria-controls={paneId+'-finder'} tabIndex={pane==='finder'?0:-1} onClick={()=>setPane('finder')}>Find point</button>
+            <button type="button" role="tab" ref={guideTab} id={paneId+'-guide-tab'} aria-selected={pane==='guide'} aria-controls={paneId+'-guide'} tabIndex={pane==='guide'?0:-1} onClick={()=>setPane('guide')}>Instructions</button>
+          </div>
+          <aside id={paneId+'-finder'} role="tabpanel" aria-labelledby={paneId+'-finder-tab'} hidden={pane!=='finder'} className="aru-guide-rail">
             <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Find point" aria-label="Search measurement points" className="aru-guide-search" />
           <section className="aru-guide-section">
             <div className="aru-guide-section-title"><strong>Measurement points</strong><span>{visible.length} of {MEASUREMENT_GUIDES.length}</span></div>
@@ -120,7 +147,7 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
           </section>
 
           </aside>
-        <article id="aru-guide-instructions" className="aru-guide-panel aru-guide-instructions">
+        <article id={paneId+'-guide'} role="tabpanel" aria-labelledby={paneId+'-guide-tab'} hidden={pane!=='guide'} className="aru-guide-panel aru-guide-instructions">
           <header className="aru-guide-inspector-heading" aria-live="polite">
             <div className="aru-guide-eyebrow">{regionName(region)}</div><h2>{active.label}</h2>
             <div className="aru-guide-range"><span>Reference range <strong>{unit === 'cm' ? `${active.minCm} – ${active.maxCm} cm` : `${active.minInches} – ${active.maxInches} in`}</strong></span>
