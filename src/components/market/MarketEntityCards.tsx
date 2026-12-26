@@ -2,6 +2,7 @@ import { formatMoney } from '@/utils/moneyFormatting';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import type { MarketSectionItem } from '@/api/MarketApi';
 import { ProductTile, PRODUCT_TILE_IMAGE_CLASS } from '@/components/commerce/ProductTile';
+import { INTRINSIC_MEDIA_IMAGE_CLASS, IntrinsicMediaFrame } from '@/components/media/IntrinsicMediaFrame';
 
 
 const formatAmount = (amount: number, currency: string) => formatMoney(amount, currency);
@@ -45,24 +46,24 @@ export function MarketItemTile({ item, onOpen, className = '' }: CardProps) {
       onClick={() => onOpen(item)}
       data-entity-type={item.entityType}
     >
-      <ProductTile.Media>
+      <ProductTile.Media intrinsic={{ sourceKey: JSON.stringify([item.id, image.src, image.fileId]), imageAlt: item.media?.alt || item.title, metadata: item.media ?? undefined }}>
         <ImageWithFallback
           src={image.src}
           fileId={image.fileId}
           alt={item.media?.alt || item.title}
-          fit="cover"
+          fit="contain"
           rounded="none"
           containerClassName="h-full w-full"
-          className={PRODUCT_TILE_IMAGE_CLASS}
-          maxHeightClassName="max-h-full"
+          className={INTRINSIC_MEDIA_IMAGE_CLASS}
+          maxHeightClassName="max-h-none"
           fallbackName={item.title}
         />
       </ProductTile.Media>
       <ProductTile.Body>
         <div className="min-w-0">
-          <ProductTile.Title>{item.title}</ProductTile.Title>
+          <ProductTile.Title wrap>{item.title}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
-            <span className="truncate">{item.brand?.name || item.subtitle || 'ARU brand'}</span>
+            <span className="break-words [overflow-wrap:anywhere]">{item.brand?.name || item.subtitle || 'ARU brand'}</span>
           </ProductTile.Meta>
           {price ? <ProductTile.Price className="mt-1" price={price} /> : null}
         </div>
@@ -88,12 +89,6 @@ export interface MarketCollectionCardProps extends CardProps {
   productImages?: ReadonlyArray<{ src: string | null; fileId?: string | null }>;
 }
 
-const collageCellClass = (count: number, index: number) => {
-  if (count === 1) return 'col-span-3 row-span-2';
-  if (index === 0) return 'col-span-2 row-span-2';
-  return count === 2 ? 'col-span-1 row-span-2' : 'col-span-1 row-span-1';
-};
-
 export function MarketCollectionCard({ item, onOpen, productImages, className = '' }: MarketCollectionCardProps) {
   const covers = (productImages && productImages.length > 0 ? productImages : [itemImage(item)])
     .filter((entry) => Boolean(entry.src || entry.fileId))
@@ -108,30 +103,23 @@ export function MarketCollectionCard({ item, onOpen, productImages, className = 
       data-entity-type="COLLECTION"
       className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-white shadow-md shadow-purple-950/5 transition-shadow hover:shadow-xl hover:shadow-purple-500/15 dark:bg-zinc-900 dark:shadow-purple-950/30 ${className}`}
     >
-      <div className="relative grid aspect-[16/9] w-full grid-cols-3 grid-rows-2 gap-0.5 overflow-hidden rounded-2xl bg-gray-100 dark:bg-zinc-800/50">
+      <div className="relative w-full overflow-hidden rounded-2xl">
         {covers.length === 0 ? (
-          <div className="col-span-3 row-span-2 flex items-center justify-center text-3xl" aria-hidden="true">
-            🧵
-          </div>
+          <div className="flex aspect-[4/5] items-center justify-center bg-gray-100 text-3xl dark:bg-zinc-800/50" aria-hidden="true">🧵</div>
         ) : (
-          covers.map((cover, index) => (
-            <div
-              key={`${cover.fileId ?? cover.src ?? 'cover'}-${index}`}
-              className={`relative overflow-hidden ${collageCellClass(covers.length, index)}`}
-            >
-              <ImageWithFallback
-                src={cover.src}
-                fileId={cover.fileId ?? null}
-                alt={index === 0 ? item.title : ''}
-                fit="cover"
-                rounded="none"
-                      containerClassName="h-full w-full"
-                className={PRODUCT_TILE_IMAGE_CLASS}
-                maxHeightClassName="max-h-full"
-                fallbackName={item.title}
-              />
-            </div>
-          ))
+          <div className="flex w-full items-start gap-0.5">
+            {covers.map((cover, index) => (
+              <IntrinsicMediaFrame key={`${cover.fileId ?? cover.src ?? 'cover'}-${index}`}
+                sourceKey={JSON.stringify([item.id, cover.src, cover.fileId, index])} imageAlt={index === 0 ? item.title : ''}
+                metadata={!productImages?.length && index === 0 ? item.media ?? undefined : undefined}
+                className={`relative min-w-0 overflow-hidden rounded-lg ${index === 0 ? 'flex-[2]' : 'flex-1'}`}>
+                <ImageWithFallback src={cover.src} fileId={cover.fileId ?? null}
+                  alt={index === 0 ? item.title : ''} fit="contain" rounded="none"
+                  containerClassName="h-full w-full" className={INTRINSIC_MEDIA_IMAGE_CLASS}
+                  maxHeightClassName="max-h-none" fallbackName={item.title} />
+              </IntrinsicMediaFrame>
+            ))}
+          </div>
         )}
         {pieces ? (
           <span className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage absolute bottom-2 right-2 rounded-full px-2.5 py-1 text-[11px] font-bold">
@@ -140,9 +128,9 @@ export function MarketCollectionCard({ item, onOpen, productImages, className = 
         ) : null}
       </div>
       <div className="flex flex-col gap-0.5 p-3">
-        <h3 className="line-clamp-1 text-sm font-bold text-gray-900 dark:text-white">{item.title}</h3>
+        <h3 className="break-words [overflow-wrap:anywhere] text-sm font-bold text-gray-900 dark:text-white">{item.title}</h3>
         {facts ? (
-          <p className="truncate text-xs font-semibold text-gray-500 dark:text-zinc-400">{facts}</p>
+          <p className="break-words [overflow-wrap:anywhere] text-xs font-semibold text-gray-500 dark:text-zinc-400">{facts}</p>
         ) : null}
         {price ? (
           <p className="mt-0.5 text-sm font-black tracking-tight aru-price-current">{price}</p>

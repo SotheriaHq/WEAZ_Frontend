@@ -6,6 +6,9 @@ import { AruIcon } from '@/components/icons/AruIcon';
 import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 import type { CollectionDto } from '../../types/profile';
 import { formatPrice } from '@/utils/helpers';
+import { formatCompactCount } from '@/utils/compactCount';
+import { useCardMediaAspect, validatedMediaRatio } from '@/hooks/useCardMediaAspect';
+import { getMediaUrlIdentity } from '@/utils/mediaUrlPolicy';
 import { buildCollectionUrl, buildDesignUrl } from '@/utils/publicUrlBuilder';
 import { brandApi } from '@/api/BrandApi';
 import ImageWithFallback from '@/components/ImageWithFallback';
@@ -14,13 +17,14 @@ import ManageAccessModal from './ManageAccessModal';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { apiClient } from '@/api/httpClient';
 import { toast } from 'sonner';
-import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST, CLIP_OWN_CONTENT_TOAST } from '@/constants/clipping';
+import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST, CLIP_OWN_CONTENT_TOAST, clipActionLabel } from '@/constants/clipping';
 import type { RootState } from '@/store';
 
 import { getCatalogEntityCardCopy, resolveCatalogEntityCardBranch } from './catalogEntityCardModel';
 import { mapCatalogTargetForLegacyApi, toSavedItemRequest } from '@/utils/catalogTarget';
 import { getCompactPublishTaskStatusLabel, isLocalPublishTaskId } from '@/utils/publishTracker';
 import { getContentStatusLabel, getContentStatusTone } from '@/utils/contentIntegrity';
+import './CardActions.css';
 import ContentReviewDecisionModal from '@/components/content-integrity/ContentReviewDecisionModal';
 
 export interface CollectionCardProps {
@@ -185,32 +189,41 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   }, [resolvedCover]);
 
   const previewSources = useMemo(() => {
-    const sources: Array<{ src: string | null; fileId: string | null; productName?: string }> = [];
+    const sources: Array<{ src: string | null; fileId: string | null; productName?: string; width?: number | null; height?: number | null }> = [];
     const seen = new Set<string>();
-    const push = (src: string | null | undefined, fileId: string | null | undefined, productName?: string) => {
+    const push = (src: string | null | undefined, fileId: string | null | undefined, productName?: string, width?: number | null, height?: number | null) => {
       const s = typeof src === 'string' && src.length > 0 ? src : null;
       const f = typeof fileId === 'string' && fileId.length > 0 ? fileId : null;
       if (!s && !f) return;
       const key = `${s ?? ''}|${f ?? ''}`;
       if (seen.has(key)) return;
       seen.add(key);
-      sources.push({ src: s, fileId: f, productName });
+      sources.push({ src: s, fileId: f, productName, width, height });
     };
-    (previewImages ?? []).forEach((img) => push(img.url ?? null, img.fileId ?? null, (img as any)?.productName));
-    if (sources.length === 0) push(coverImage ?? null, coverFileId ?? null);
+    (previewImages ?? []).forEach((img) => push(img.url ?? null, img.fileId ?? null, (img as any)?.productName, img.width, img.height));
+    if (sources.length === 0) push(coverImage ?? null, coverFileId ?? null, undefined, collection.coverWidth, collection.coverHeight);
     return sources;
-  }, [previewImages, coverImage, coverFileId]);
+  }, [previewImages, coverImage, coverFileId, collection.coverWidth, collection.coverHeight]);
 
   const [hoverFrame, setHoverFrame] = useState(0);
   const hoverTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const handleMouseEnter = useCallback(() => {
     if (previewSources.length <= 1) return;
+    // Do not auto-cycle between unlike/unknown photos and reflow neighboring design cards.
+    if (cardBranch === 'design') {
+      const coverRatio = validatedMediaRatio(collection.coverWidth, collection.coverHeight);
+      if (!coverRatio || !previewSources.every(source => {
+        const ratio = validatedMediaRatio(source.width, source.height);
+        return ratio !== null && Math.abs(ratio - coverRatio) < 0.001;
+      })) return;
+    }
+    if (hoverTimerRef.current) clearInterval(hoverTimerRef.current);
     setHoverFrame(0);
     hoverTimerRef.current = setInterval(() => {
       setHoverFrame((prev) => (prev + 1) % previewSources.length);
     }, 1200);
-  }, [previewSources.length]);
+  }, [previewSources, cardBranch, collection.coverWidth, collection.coverHeight]);
 
   const handleMouseLeave = useCallback(() => {
     if (hoverTimerRef.current) {
@@ -246,6 +259,9 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
 
   const displaySrc = resolvedHoverSrc || resolvedCover;
   const resolvedDisplaySrc = displaySrc || clientPreviewUrl;
+  const currentPreview = resolvedHoverSrc ? previewSources[hoverFrame] : undefined;
+  const mediaIdentity = collection.id + ':' + (currentPreview?.fileId ?? coverFileId ?? '') + ':' + (resolvedDisplaySrc ? getMediaUrlIdentity(resolvedDisplaySrc) : 'pending');
+  const intrinsicMedia = useCardMediaAspect(mediaIdentity, currentPreview?.width ?? collection.coverWidth, currentPreview?.height ?? collection.coverHeight);
   const [accessOpen, setAccessOpen] = useState(false);
   const [reviewDecisionOpen, setReviewDecisionOpen] = useState(false);
   const needsReviewDecision =
@@ -320,12 +336,12 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
       toast.info(CLIP_OWN_CONTENT_TOAST);
       return;
     }
-    if (isControlled) {
-      onToggleSave?.(collection.id);
-      return;
-    }
     if (!isAuth) {
       toast.info(copy.signInSaveMessage);
+      return;
+    }
+    if (isControlled) {
+      onToggleSave?.(collection.id);
       return;
     }
     if (saveBusyLocal) return;
@@ -381,6 +397,41 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
     }
   };
 
+  const clipLocked = compactPublishedDesign && ownsCard;
+  const threadAction = <ThreadButton variant="catalog" contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount}
+    initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} size={19} />;
+  const clipAction = <button type="button" className="card-actions__button"
+    onClick={(event) => { clipMotion.trigger(); void handleToggleSave(event); }}
+    disabled={resolvedSaveBusy || clipLocked} aria-pressed={resolvedSaved}
+    aria-label={clipLocked ? 'Clip unavailable on your own design' : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}
+    title={clipLocked ? CLIP_OWN_CONTENT_TOAST : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
+    <span ref={clipMotion.ref} className="aru-motion-wrap card-actions__icon" aria-hidden="true"><AruIcon name="clip" size={17} active={resolvedSaved} /></span>
+    <span className="card-actions__label">{clipActionLabel(resolvedSaved)}</span>
+  </button>;
+  const photoActions = compactPublishedDesign ? <div role="group" aria-label="Thread and Clip"
+    data-card-photo-actions className={`card-photo-actions ${intrinsicMedia.railFits ? 'card-photo-actions--overlay' : 'card-photo-actions--below'}`} onClick={event => event.stopPropagation()}>
+    {threadAction}{clipAction}
+  </div> : null;
+  const cardActions = (
+    <div role="group" aria-label="Design interactions" className="card-actions" onClick={(event) => event.stopPropagation()}>
+      <div className="card-actions__summary">
+        {compactPublishedDesign ? <span className="card-actions__meta">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span> : threadAction}
+      </div>
+      <div className="card-actions__row">
+        {!compactPublishedDesign && clipAction}
+        {(!compactPublishedDesign || onOpenComments) && <button type="button" className="card-actions__button card-actions__button--comments"
+          onClick={compactPublishedDesign ? openCardComments : (event) => { commentsMotion.trigger(); openPublicCard(event); }}
+          disabled={!canOpenCard} aria-label={`Open comments (${commentsCount}) for ${displayTitle}`}>
+          <span ref={commentsMotion.ref} className="aru-motion-wrap card-actions__icon" aria-hidden="true"><AruIcon name="comments-chat" size={17} /></span>
+          <span className="card-actions__label">{formatCompactCount(commentsCount)} {commentsCount === 1 ? 'Comment' : 'Comments'}</span>
+        </button>}
+        {canSharePublicCard && <button type="button" className="card-actions__button" aria-label="Share" onClick={sharePublicCard}>
+          <span className="card-actions__icon" aria-hidden="true">🔗</span>
+          <span className="card-actions__label">Share</span>
+        </button>}
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -402,7 +453,9 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           4:5 → 4:5.5 is exactly +10% height. At two cards per row the width is
           fixed by the grid, so height is the only dimension that can give the
           artwork more room. */}
-      <div data-card-media className={`relative w-full overflow-hidden bg-[color:var(--surface-base)] ${layoutTextBelow ? "aspect-[4/5]" : "aspect-[4/5.5]"}`}>
+      <div data-card-media ref={intrinsicMedia.frameRef} onLoadCapture={intrinsicMedia.onMediaReady} onLoadedMetadataCapture={intrinsicMedia.onMediaReady}
+        style={cardBranch === 'design' ? { aspectRatio: String(intrinsicMedia.ratio) } : undefined}
+        className={`relative w-full overflow-hidden ${cardBranch === 'design' ? '' : layoutTextBelow ? 'aspect-[4/5] bg-[color:var(--surface-base)]' : 'aspect-[4/5.5] bg-[color:var(--surface-base)]'}`}>
         {resolvedDisplaySrc ? (
           <div className="relative h-full w-full">
             {!imgLoaded && (clientPreviewUrl ? (
@@ -563,24 +616,11 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         )}
 
         {compactPublishedDesign && (
-          <>
-            <button type="button" className="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--brand-accent)]"
-              aria-label={`${copy.viewLabel}: ${displayTitle}`} onClick={openPublicCard}>
-              <span aria-hidden="true" className="absolute bottom-1 left-2 hidden text-xs font-semibold text-[color:var(--brand-accent)] md:group-hover:inline md:group-focus-within:inline">{copy.viewLabel} ↗</span>
-            </button>
-            <div className="absolute left-1 top-1 z-20 flex items-center gap-1" aria-label="Design interactions">
-              <ThreadButton variant="catalog" contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount}
-                initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} size={20} />
-              <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center border-0 bg-transparent disabled:opacity-50"
-                onClick={(event) => {clipMotion.trigger(); void handleToggleSave(event);}}
-                disabled={resolvedSaveBusy || ownsCard} aria-pressed={resolvedSaved}
-                aria-label={ownsCard ? 'Clip unavailable on your own design' : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}
-                title={ownsCard ? CLIP_OWN_CONTENT_TOAST : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
-                <span ref={clipMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="clip" size={20} active={resolvedSaved} /></span>
-              </button>
-            </div>
-          </>
+          <button type="button" className="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--brand-accent)]"
+            aria-label={`${copy.viewLabel}: ${displayTitle}`} onClick={openPublicCard} />
         )}
+
+        {intrinsicMedia.railFits && photoActions}
 
         {/* Vertical Action Bar (like in Reels) - Right side */}
         {!layoutTextBelow && !isDraft && !isDeleted && hasPersistedCollectionId && (
@@ -789,6 +829,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           </div>
         </div>}
       </div>
+        {!intrinsicMedia.railFits && photoActions}
         {(isPublishing || publishFailed) && (
           <div data-card-upload-status className="flex flex-col items-start gap-2 px-2.5 py-2 text-theme">
             {isPublishing ? (
@@ -896,28 +937,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             </div>}
             {!compactPublishedDesign && <span className="text-xs text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>}
           </div>
-          {compactPublishedDesign ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1">
-              <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
-              {onOpenComments && <button type="button" className="inline-flex min-h-9 items-center gap-1" onClick={openCardComments} aria-label={`Open comments (${commentsCount}) for ${displayTitle}`}>
-                <span ref={commentsMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="comments-chat" size={20} /></span>
-                <span className="text-xs font-medium">{commentsCount}</span>
-              </button>}
-              <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>
-            </div>
-          ) : hasPersistedCollectionId && (!scopedDesignCard || canSharePublicCard) ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Design interactions">
-              <ThreadButton contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount} initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} />
-              <button type="button" className="inline-flex min-h-9 items-center justify-center" onClick={(event) => { clipMotion.trigger(); handleToggleSave(event); }} disabled={resolvedSaveBusy} aria-label={resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
-                <span ref={clipMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="clip" size={20} active={resolvedSaved} /></span>
-              </button>
-              <button type="button" className="inline-flex min-h-9 items-center gap-1" onClick={(event) => { commentsMotion.trigger(); openPublicCard(event); }} disabled={!canOpenCard} aria-label={`Open comments (${commentsCount})`}>
-                <span ref={commentsMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="comments-chat" size={20} /></span>
-                <span className="text-xs">{commentsCount}</span>
-              </button>
-              {canSharePublicCard && <button type="button" className="inline-flex min-h-9 items-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>}
-            </div>
-          ) : null}
+          {compactPublishedDesign || (hasPersistedCollectionId && (!scopedDesignCard || canSharePublicCard)) ? cardActions : null}
           {canOpenCard && !compactPublishedDesign && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)] text-left" onClick={openPublicCard}>{copy.viewLabel}</button>}
         </div>
       )}

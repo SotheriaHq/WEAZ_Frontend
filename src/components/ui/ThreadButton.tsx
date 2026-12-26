@@ -18,6 +18,8 @@ import { toast } from 'sonner';
 import ThreadActivityIndicator, { type ThreadActivityIndicatorState } from './ThreadActivityIndicator';
 import { useThreadedStatusQuery } from '@/query/queries';
 
+import { formatCompactCount } from '@/utils/compactCount';
+
 import './ThreadButton.css';
 
 type ContentType = 'COLLECTION' | 'COLLECTION_MEDIA';
@@ -451,7 +453,7 @@ const ThreadButton: React.FC<Props> = ({
     [busy, runToggle],
   );
 
-  const rootClassNames = ['thread-button-root', isRunway ? 'thread-button-root--runway' : '', isCatalog ? 'thread-button-root--catalog-photo' : '', className ?? ''].filter(Boolean).join(' ');
+  const rootClassNames = ['thread-button-root', isRunway ? 'thread-button-root--runway' : '', isCatalog ? 'thread-button-root--catalog' : '', className ?? ''].filter(Boolean).join(' ');
 
   const buttonClassNames = [
     'thread-toggle-btn',
@@ -493,7 +495,7 @@ const ThreadButton: React.FC<Props> = ({
           setOpen(true);
         }}
         className={countClassNames}
-        aria-label={`View ${threadCount} ${isRunway ? threadCountWord : 'threads'}`}
+        aria-label={`View ${threadCount} ${scopedThread ? threadCountWord : 'threads'}`}
       >
         {isRunway ? (
           <span className="thread-runway-count" aria-hidden="true">
@@ -501,7 +503,7 @@ const ThreadButton: React.FC<Props> = ({
             {' '}
             <span className="thread-runway-count__word">{threadCountWord}</span>
           </span>
-        ) : threadCount}
+        ) : isCatalog ? `${formatCompactCount(threadCount)} ${threadCountWord}` : threadCount}
       </button>
 
       <ThreadListModal

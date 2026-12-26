@@ -13,9 +13,11 @@ const collections=names.map((title,i)=>({
   visibility:'PUBLIC',owner:{id:brandId,firstName:'Fixture'},coverImage:cover,isAvailableInStore:true,linkedProductCount:2,
   catalogEligibleProductCount:i===0?2:0,updatedAt:'2026-01-01T16:00:00Z',
 }));
-async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded"){
+const liveProductId='33333333-3333-4333-8333-333333333333';
+const liveProduct={id:liveProductId,brandId,name:'Navy handwoven ceremony garment with a deliberately long readable title',title:'Navy handwoven ceremony garment with a deliberately long readable title',description:'Synthetic product',price:82000,currency:'NGN',totalStock:6,isActive:true,publicationStatus:'PUBLISHED',images:[cover],thumbnail:cover,variants:[],sizes:[],colors:[],brand:{id:brandId,name:'Fixture Atelier',ownerId:brandId,isStoreOpen:true}};
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false){
   let mode = initialMode;
-  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify(liveProducts?{sub:brandId,sid:'22222222-2222-4222-8222-222222222222',authVersion:1,role:'User'}:{sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
@@ -44,6 +46,13 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.endsWith('/dashboard/analytics'))return ok({currency:'NGN',salesChart:[{date:'2026-12-01',amount:12300}],topProducts:[],recentOrders:[]});
     if(path.endsWith('/dashboard/overview'))return ok({currency:'NGN',totalRevenue:0,totalOrders:0,actionRequired:[]});
+    if(liveProducts&&path.endsWith('/brands/'+brandId+'/products')){
+      const q=(url.searchParams.get('search')??'').toLowerCase();
+      if(q==='n')await new Promise(resolve=>setTimeout(resolve,500));
+      const items=(!q||liveProduct.name.toLowerCase().includes(q))&&url.searchParams.get('publicationStatus')!=='DRAFT'?[liveProduct]:[];
+      return ok({items,total:items.length,nextCursor:null});
+    }
+    if(liveProducts&&path.endsWith('/products/'+liveProductId))return ok(liveProduct);
     if(path.endsWith('/products')||path.includes('/orders')||path.includes('/custom-orders')||path.includes('/customer'))return ok({items:[],total:0,limit:20,summary:{},settings:{effectiveMinimumOrders:1}});
 
     if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
@@ -172,3 +181,27 @@ test.describe('Embedded Store touch filter stability', () => {
     });
   }
 });
+
+for(const width of [320,360,390,430]){
+ test(`Studio live product search preserves filter and background geometry at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:850});await installOwnerMocks(page,'loaded',true);
+  await page.goto('/studio?tab=store');await dismissConsent(page);
+  const background=page.getByTestId('studio-store-first-row');await expect(background).toBeVisible({timeout:25000});
+  await background.getByRole('button',{name:/Search, filter and sort/}).click();
+  const dialog=page.getByRole('dialog',{name:'Filter products'});const search=dialog.getByRole('combobox',{name:'Search'});await expect(search).toBeVisible();
+  const area=dialog.getByTestId('studio-live-search-results');const group=dialog.getByRole('group',{name:'Status',exact:true});
+  const targets=[background,dialog,area,group];const before=await Promise.all(targets.map(x=>x.boundingBox()));
+  const stable=async()=>{const after=await Promise.all(targets.map(x=>x.boundingBox()));for(let i=0;i<targets.length;i++)for(const axis of ['x','y','width','height'] as const)expect(Math.abs(before[i]![axis]-after[i]![axis])).toBeLessThanOrEqual(2);await noHorizontalOverflow(page);};
+  await search.fill('N');await page.waitForTimeout(300);await search.fill('Navy');
+  const option=dialog.getByRole('option',{name:/Navy handwoven ceremony garment/});await expect(option).toBeVisible();await stable();
+  const text=option.getByText(liveProduct.name,{exact:true});await expect(text).toBeVisible();
+  expect(await text.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+  await search.fill('missing');await expect(dialog.getByText('No matching products.')).toBeVisible();await stable();
+  await search.fill('Navy');await expect(option).toBeVisible();
+  await group.getByRole('button',{name:'Product Drafts'}).click();await expect(dialog.getByText('No matching products.')).toBeVisible();await stable();
+  await group.getByRole('button',{name:'All',exact:true}).click();await expect(option).toBeVisible();await stable();
+  await search.focus();await search.press('ArrowDown');await expect(option).toHaveAttribute('aria-selected','true');await search.press('Enter');
+  await expect(page).toHaveURL(new RegExp('/studio/store/products/'+liveProductId+'$'));
+  await expect(page.getByRole('heading',{name:liveProduct.name,exact:true})).toBeVisible({timeout:15000});
+ });
+}

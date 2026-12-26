@@ -6,6 +6,7 @@ import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import { useScrollLock } from '@/hooks/useScrollLock';
+import StudioProductLiveSearch, { type StoreLiveSearch } from './StudioProductLiveSearch';
 
 export type StoreFilterOption = { value: string; label: string; icon?: string };
 
@@ -28,6 +29,7 @@ type StoreFilterDrawerProps = {
   groups: StoreFilterGroup[];
   search?: string;
   onSearchChange?: (value: string) => void;
+  liveSearch?: StoreLiveSearch;
   onClose: () => void;
 };
 
@@ -35,7 +37,7 @@ export function StoreFilterDrawer({ open, ...rest }: StoreFilterDrawerProps) {
   return open ? <OverlayPortal><StoreFilterDrawerPanel {...rest} /></OverlayPortal> : null;
 }
 
-function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, onClose }: Omit<StoreFilterDrawerProps, 'open'>) {
+function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, liveSearch, onClose }: Omit<StoreFilterDrawerProps, 'open'>) {
   const embedded = useEmbeddedSurface() === 'mobile-app';
   const panelRef = useRef<HTMLDivElement | null>(null);
   const gesture = useRef<number | null>(null);
@@ -134,7 +136,9 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
         </div>
 
         <div className="min-h-0 flex-1 touch-pan-y space-y-6 overflow-y-auto overscroll-y-contain px-5 pb-6">
-          {onSearchChange && (
+          {onSearchChange && (liveSearch ? (
+            <StudioProductLiveSearch key={liveSearch.scopeKey} id={searchId} query={draftSearch} filters={Object.fromEntries(groups.map(group=>[group.key,valueOf(group)]))} live={liveSearch} onChange={setDraftSearch} onApply={apply}/>
+          ) : (
             <form onSubmit={(event) => { event.preventDefault(); apply(); }}>
               <label htmlFor={searchId} className="mb-2 block text-sm font-bold text-[color:var(--wiez-text-primary)]">Search</label>
               <input
@@ -145,7 +149,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
                 className="min-h-11 w-full rounded-xl border border-gray-300 bg-transparent px-3 text-base text-[color:var(--wiez-text-primary)] focus-visible:outline focus-visible:outline-2 dark:border-white/20"
               />
             </form>
-          )}
+          ))}
           {groups.map((group) => (
             <fieldset key={group.key}>
               <legend className="mb-2.5 text-sm font-bold text-[color:var(--wiez-text-primary)]">

@@ -72,6 +72,25 @@ describe('ProductTile', () => {
     expect(container.querySelector(`.${CSS.escape(PRODUCT_TILE_MEDIA_ASPECT)}`)).not.toBeNull();
   });
 
+  it('replaces its reserved aspect ratio with the actual image, and never carries it to another source', () => {
+    const frame = (key: string, width?: number, height?: number) => (
+      <ProductTile.Media intrinsic={{ sourceKey: key, imageAlt: 'Garment', metadata: { width, height } }}>
+        <img alt="Garment" src={key} />
+      </ProductTile.Media>
+    );
+    const view = render(frame('portrait', 400, 500));
+    const getFrame = () => view.container.querySelector<HTMLElement>('[data-intrinsic-media-frame]')!;
+    expect(Number(getFrame().style.aspectRatio)).toBeCloseTo(0.8);
+    const image = screen.getByAltText('Garment');
+    Object.defineProperties(image, { naturalWidth: { value: 800 }, naturalHeight: { value: 600 } });
+    fireEvent.load(image);
+    expect(Number(getFrame().style.aspectRatio)).toBeCloseTo(4 / 3);
+    view.rerender(frame('square', 600, 600));
+    expect(Number(getFrame().style.aspectRatio)).toBeCloseTo(1);
+    view.rerender(frame('unknown'));
+    expect(Number(getFrame().style.aspectRatio)).toBeCloseTo(100 / 148);
+  });
+
   it('reserves two title lines so a row of cards lines up', () => {
     render(<ProductTile.Title>Short</ProductTile.Title>);
     expect(screen.getByRole('heading', { name: 'Short' }).className).toContain('min-h-[2.75em]');

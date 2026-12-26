@@ -16,4 +16,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx vitest run src/pages/catalog/Catalog.compactCards.test.tsx src/lib/catalogRunwayResume.test.ts src/api/ReactionsApi.test.ts src/components/ui/ThreadButton.test.tsx src/components/runway/DesktopRunwayFeed.test.tsx src/lib/runwayDesignFocus.test.ts
+      - run: npx vitest run src/pages/catalog/Catalog.compactCards.test.tsx src/hooks/useCardMediaAspect.test.tsx src/components/profile/catalogEntityCardModel.test.ts src/lib/catalogRunwayResume.test.ts src/api/ReactionsApi.test.ts src/components/ui/ThreadButton.test.tsx src/components/runway/DesktopRunwayFeed.test.tsx src/lib/runwayDesignFocus.test.ts

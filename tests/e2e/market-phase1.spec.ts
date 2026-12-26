@@ -9,6 +9,8 @@ const IMG_FIXTURE =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#1e1b2e"/></svg>');
 
+const ratioFixture = (width: number, height: number) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#514668"/></svg>`);
+
 const ITEMS = [
   {
     id: 'p-1',
@@ -79,16 +81,29 @@ const BASE_FACETS = {
   price: { min: 35000, max: 145000, count: 3, bands: [{ min: 30000, max: 100000, count: 2 }] },
 };
 
-async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean; expandedFixture?: boolean; heterogeneousFixture?: boolean } = {}) {
+async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean; expandedFixture?: boolean; heterogeneousFixture?: boolean; manyFilterChips?: boolean } = {}) {
+  const fixtureFacets = options.manyFilterChips
+    ? { ...BASE_FACETS, tags: Array.from({ length: 15 }, (_, index) => ({
+        value: `tag-${index + 1}`, label: `Fabric detail ${index + 1}`, count: 1, disabled: false, categoryId: null,
+      })) }
+    : BASE_FACETS;
   let errorNextCatalog = Boolean(options.catalogErrorOnce);
   const catalogRequests: string[] = [];
   const facetsRequests: string[] = [];
-  const baseItems = options.heterogeneousFixture ? ITEMS.map((item, index) => index === 1 ? ({
-    ...item, title: 'Exceptionally Long Handwoven Indigo and Copper Ceremony Tailored Coat with Extended Title',
-    brand: { ...item.brand, name: 'Deola Atelier Heritage Design Collective' },
-    price: { ...item.price, amount: 180000, saleAmount: 145000, effectiveAmount: 145000 },
-    availability: { ...item.availability, isOnSale: true },
-  }) : item) : ITEMS;
+  const baseItems = options.heterogeneousFixture ? ITEMS.map((item, index) => {
+    const [width, height] = [[400, 500], [640, 420], [620, 620]][index];
+    const image = ratioFixture(width, height);
+    return {
+      ...item,
+      media: { ...item.media, url: image, thumbnailUrl: image, ...(index === 1 ? { width, height } : {}) },
+      ...(index === 1 ? {
+        title: 'Exceptionally Long Handwoven Indigo and Copper Ceremony Tailored Coat with Extended Title',
+        brand: { ...item.brand, name: 'Deola Atelier Heritage Design Collective' },
+        price: { ...item.price, amount: 180000, saleAmount: 145000, effectiveAmount: 145000 },
+        availability: { ...item.availability, isOnSale: true },
+      } : {}),
+    };
+  }) : ITEMS;
   const catalogItems = options.expandedFixture
     ? [...baseItems, ...Array.from({ length: 3 }, (_, index) => ({
         ...ITEMS[0], id: `fixture-extra-${index}`, sourceId: `fixture-extra-${index}`, title: `Fixture extra piece ${index + 1}`,
@@ -156,7 +171,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
     }
     if (pathname.endsWith('/market/facets')) {
       facetsRequests.push(url.search);
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: BASE_FACETS }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: fixtureFacets }) });
     }
     if (pathname.endsWith('/market/catalog')) {
       catalogRequests.push(url.search);
@@ -221,7 +236,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
             sort: { requested: sort, effective: sort ?? 'popular' },
             meta: { fallbackReason: null, notice: null },
             total: filtered.length,
-            facets: searchParams.get('includeFacets') === '1' ? { ...BASE_FACETS, categories: narrowedCategories } : null,
+            facets: searchParams.get('includeFacets') === '1' ? { ...fixtureFacets, categories: narrowedCategories } : null,
           },
         }),
       });
@@ -316,6 +331,74 @@ async function dismissCookieBanner(page: Page) {
 }
 
 test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
+  for (const width of [320, 360, 390, 430, 1363]) {
+    test(`compact Market top controls: stable chip geometry at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 936 });
+      await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
+      await installMarketMocks(page, { localOnly: true, manyFilterChips: true });
+      await page.goto('/market', { waitUntil: 'domcontentloaded' });
+      await dismissCookieBanner(page);
+      await expect(page.getByRole('heading', { name: 'Fresh Drops' })).toBeVisible({ timeout: 30_000 });
+      const audience = page.getByRole('group', { name: 'Audience' });
+      const filter = page.getByRole('button', { name: /Sort & filter/i });
+      const geometry = (group: typeof audience) => group.getByRole('button').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const rect = button.getBoundingClientRect();
+          const parent = button.parentElement!.getBoundingClientRect();
+          const text = button.querySelector('span:not([aria-hidden])')!;
+          const textBox = text.getBoundingClientRect();
+          return { x: Math.round(rect.x - parent.x), y: Math.round(rect.y - parent.y),
+            w: Math.round(rect.width), h: Math.round(rect.height), textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
+        }));
+      const originalAudience = await geometry(audience);
+      const filterGeometry = () => filter.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      });
+      const filterBox = await filterGeometry();
+      expect(originalAudience.every((rect) => rect.textFits)).toBe(true);
+      for (const option of ['Menswear', 'Womenswear', 'All']) {
+        const chip = audience.getByRole('button', { name: option, exact: true });
+        await chip.click();
+        await expect(chip).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(() => geometry(audience)).toEqual(originalAudience);
+        await expect.poll(filterGeometry).toEqual(filterBox);
+      }
+      await filter.click();
+      const dialog = page.getByRole('dialog', { name: 'Sort & filter' });
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => dialog.evaluate((element) =>
+        element.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'))).toBe(false);
+      const sort = dialog.getByRole('group', { name: 'Sort by' });
+      const sortBoxes = await geometry(sort);
+      expect(sortBoxes.every((rect) => rect.textFits)).toBe(true);
+      for (const option of ['Price: low to high', 'Price: high to low', 'Newest']) {
+        const chip = sort.getByRole('button', { name: option, exact: true });
+        await chip.click();
+        await expect(chip).toHaveAttribute('aria-pressed', 'true');
+        expect(await geometry(sort)).toEqual(sortBoxes);
+      }
+      const category = dialog.getByRole('group', { name: 'Category' });
+      const categoryBoxes = await geometry(category);
+      for (const label of ['Outerwear', 'Accessories', 'Outerwear', 'Accessories']) {
+        await category.getByRole('button', { name: label, exact: true }).click();
+        expect(await geometry(category)).toEqual(categoryBoxes);
+      }
+      const tags = dialog.getByRole('group', { name: 'Tag' });
+      await tags.getByRole('button', { name: 'Show all 15' }).click();
+      await expect(tags.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
+      await expect(tags.getByRole('button', { name: 'Fabric detail 15' })).toBeVisible();
+      await tags.getByRole('button', { name: 'Show fewer' }).click();
+      await expect(tags.getByRole('button', { name: 'Fabric detail 15' })).toHaveCount(0);
+      await expect(tags.getByRole('button', { name: 'Show all 15' })).toHaveAttribute('aria-expanded', 'false');
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await dialog.getByRole('button', { name: 'Close filters' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(filter).toBeFocused();
+      expect(await geometry(audience)).toEqual(originalAudience);
+    });
+  }
+
   for (const width of [390, 1069, 1440]) {
     test(`compact Market top controls at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -370,6 +453,22 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       const second = cards.nth(1);
       const longTitle = second.getByRole('heading', { name: /Exceptionally Long Handwoven/ });
       await expect(longTitle).toBeVisible();
+      for (let i = 0; i < 3; i++) {
+        const card = cards.nth(i);
+        const frame = card.locator('[data-intrinsic-media-frame]');
+        const img = frame.locator('img').first();
+        await img.scrollIntoViewIfNeeded();
+        await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
+        await expect.poll(() => frame.evaluate(el => {
+          const image = el.querySelector('img')!;
+          const a = el.getBoundingClientRect();
+          const b = image.getBoundingClientRect();
+          return Math.abs(a.height / a.width - image.naturalHeight / image.naturalWidth) +
+            Math.abs(a.width - b.width) / a.width + Math.abs(a.height - b.height) / a.height;
+        })).toBeLessThan(0.03);
+        expect(await img.evaluate(e => getComputedStyle(e).objectFit)).toBe('contain');
+        expect(await img.evaluate(e => getComputedStyle(e).transform)).toBe('none');
+      }
       const [a, b] = await Promise.all([first, second].map((card) => card.evaluate((el) => {
         const article = el.querySelector('article')!;
         const title = article.querySelector('h3')!;
@@ -388,8 +487,10 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       expect(Math.abs(a.bottom - b.bottom)).toBeLessThanOrEqual(2);
       expect(Math.abs(a.actionBottom - b.actionBottom)).toBeLessThanOrEqual(2);
       expect(Math.abs(a.actionTop - b.actionTop)).toBeLessThanOrEqual(2);
+      expect(a.ratio).toBeCloseTo(500 / 400, 1);
+      expect(b.ratio).toBeCloseTo(420 / 640, 1);
       for (const item of [a, b]) {
-        expect(item.ratio).toBeCloseTo(1.48, 1);
+        expect(item.ratio).toBeGreaterThan(0);
         expect(item.titleClipped).toBe(false);
         expect(item.titleClamp).toBe('none');
       }
