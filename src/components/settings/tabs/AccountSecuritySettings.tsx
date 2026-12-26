@@ -15,6 +15,7 @@ import { customOrdersBuyerApi, type CustomOrderChartFamily } from '@/api/CustomO
 import { adminEmailChangeApi } from '@/api/AdminApi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useAuth } from '@/context/AuthContext';
+import PasswordInput from '@/components/forms/PasswordInput';
 
 type EmailSettings = {
   scenarios: Record<string, boolean>;
@@ -256,8 +257,7 @@ const AdminEmailSection: React.FC<AdminEmailSectionProps> = ({ currentEmail }) =
           </div>
           <label className="space-y-2">
             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Current Password</span>
-            <input
-              type="password"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
@@ -665,8 +665,7 @@ const AccountSecuritySettings: React.FC = () => {
                   </div>
                   <label className="space-y-2">
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Current Password</span>
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={emailPassword}
                       onChange={(event) => setEmailPassword(event.target.value)}
                       className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 outline-none ring-0 transition focus:border-primary dark:border-white/10 dark:bg-black/20"
@@ -912,8 +911,7 @@ const AccountSecuritySettings: React.FC = () => {
                 </label>
                 <label className="space-y-2">
                   <span className="text-sm font-medium text-red-900 dark:text-red-200">Current Password</span>
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={deletePassword}
                     onChange={(event) => setDeletePassword(event.target.value)}
                     className="w-full rounded-lg border border-red-200 bg-white px-4 py-2.5 outline-none dark:border-red-900/30 dark:bg-black/20"
