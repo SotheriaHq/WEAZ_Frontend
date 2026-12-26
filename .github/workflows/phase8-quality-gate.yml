@@ -111,6 +111,9 @@ jobs:
       - name: International signup name parity
         run: npx vitest run --maxWorkers=3 src/lib/signupPersonName.test.ts
 
+      - name: Read-only settlement preview timestamp and stale result
+        run: npx vitest run src/__tests__/AdminSettlementPoliciesPage.test.tsx src/__tests__/financeSettlementPolicyForm.test.ts
+
       - name: Session-bound realtime recovery
         run: npm run test:session-socket
 

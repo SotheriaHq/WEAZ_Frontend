@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
@@ -102,7 +102,9 @@ const toDateTimeLocalValue = (value?: string | null) => {
   const day = String(date.getDate()).padStart(2, '0');
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
+  const seconds = String(date.getSeconds()).padStart(2, '0');
+  const milliseconds = String(date.getMilliseconds()).padStart(3, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}.${milliseconds}`;
 };
 
 const AdminSettlementPoliciesPage: React.FC = () => {
@@ -138,6 +140,22 @@ const AdminSettlementPoliciesPage: React.FC = () => {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewResult, setPreviewResult] = useState<AdminSettlementPolicyPreview | null>(null);
+  const [previewResultAt, setPreviewResultAt] = useState<string | null>(null);
+  const previewRequestRef = useRef(0);
+  const previewBoundaryIsoRef = useRef<string | null>(null);
+
+  const invalidatePreview = () => {
+    previewRequestRef.current += 1;
+    setPreviewResult(null);
+    setPreviewResultAt(null);
+    setPreviewError(null);
+    setPreviewLoading(false);
+  };
+
+  const updatePreviewValues = (update: React.SetStateAction<PreviewFormState>) => {
+    invalidatePreview();
+    setPreviewValues(update);
+  };
 
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
 
@@ -277,8 +295,8 @@ const AdminSettlementPoliciesPage: React.FC = () => {
   };
 
   const openPreviewModal = (policy?: AdminSettlementPolicy) => {
-    setPreviewError(null);
-    setPreviewResult(null);
+    invalidatePreview();
+    previewBoundaryIsoRef.current = policy?.effectiveFrom ?? null;
     setPreviewValues({
       orderType: policy?.orderType ?? 'STANDARD_ORDER',
       brandId: policy?.scope === 'BRAND' ? policy.brandId ?? '' : '',
@@ -321,8 +339,8 @@ const AdminSettlementPoliciesPage: React.FC = () => {
   };
 
   const runPreview = async () => {
-    setPreviewError(null);
-    setPreviewResult(null);
+    invalidatePreview();
+    const requestId = previewRequestRef.current;
 
     if (!previewValues.brandId) {
       setPreviewError('Select a brand to resolve settlement policy preview.');
@@ -340,6 +358,12 @@ const AdminSettlementPoliciesPage: React.FC = () => {
       return;
     }
 
+    const effectiveDate = previewBoundaryIsoRef.current ?? (previewValues.effectiveAt || null);
+    if (effectiveDate && Number.isNaN(Date.parse(effectiveDate))) {
+      setPreviewError("Enter a valid effective timestamp.");
+      return;
+    }
+    const effectiveAt = effectiveDate ? new Date(effectiveDate).toISOString() : null;
     setPreviewLoading(true);
     try {
       const response = await adminFinanceApi.previewSettlementPolicy({
@@ -347,16 +371,17 @@ const AdminSettlementPoliciesPage: React.FC = () => {
         brandId: previewValues.brandId,
         currency: previewValues.currency.trim().toUpperCase(),
         amount,
-        ...(previewValues.effectiveAt
-          ? { effectiveAt: new Date(previewValues.effectiveAt).toISOString() }
-          : {}),
+        ...(effectiveAt ? { effectiveAt } : {}),
       });
       const data = unwrapApiResponse<AdminSettlementPolicyPreview>(response.data as any);
-      setPreviewResult(data);
+      if (previewRequestRef.current === requestId) {
+        setPreviewResult(data);
+        setPreviewResultAt(effectiveAt);
+      }
     } catch (error: any) {
-      setPreviewError(normalizeErrorMessage(error, 'Unable to preview settlement policy.'));
+      if (previewRequestRef.current === requestId) setPreviewError(normalizeErrorMessage(error, 'Unable to preview settlement policy.'));
     } finally {
-      setPreviewLoading(false);
+      if (previewRequestRef.current === requestId) setPreviewLoading(false);
     }
   };
 
@@ -894,8 +919,8 @@ const AdminSettlementPoliciesPage: React.FC = () => {
         open={previewOpen}
         onClose={() => {
           setPreviewOpen(false);
-          setPreviewResult(null);
-          setPreviewError(null);
+          invalidatePreview();
+          previewBoundaryIsoRef.current = null;
         }}
         title="Settlement Preview"
         size="lg"
@@ -909,7 +934,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
             <UniversalSelect
               value={previewValues.orderType}
               onChange={(value) =>
-                setPreviewValues((current) => ({
+                updatePreviewValues((current) => ({
                   ...current,
                   orderType: value as PreviewFormState['orderType'],
                 }))
@@ -920,7 +945,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
             <UniversalSelect
               value={previewValues.brandId}
               onChange={(value) =>
-                setPreviewValues((current) => ({ ...current, brandId: value }))
+                updatePreviewValues((current) => ({ ...current, brandId: value }))
               }
               options={brandSelectOptions}
               placeholder={brandsLoading ? 'Loading brands...' : 'Select a brand'}
@@ -931,7 +956,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
               <input
                 value={previewValues.currency}
                 onChange={(event) =>
-                  setPreviewValues((current) => ({
+                  updatePreviewValues((current) => ({
                     ...current,
                     currency: event.target.value.toUpperCase(),
                   }))
@@ -946,7 +971,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
                 step="0.01"
                 value={previewValues.amount}
                 onChange={(event) =>
-                  setPreviewValues((current) => ({ ...current, amount: event.target.value }))
+                  updatePreviewValues((current) => ({ ...current, amount: event.target.value }))
                 }
                 className="mt-1 w-full bg-transparent text-sm outline-none dark:text-white"
               />
@@ -954,15 +979,15 @@ const AdminSettlementPoliciesPage: React.FC = () => {
             <FieldShell label="Effective at">
               <input
                 type="datetime-local"
+                step="0.001"
                 value={previewValues.effectiveAt}
-                onChange={(event) =>
-                  setPreviewValues((current) => ({
-                    ...current,
-                    effectiveAt: event.target.value,
-                  }))
-                }
+                onChange={(event) => {
+                  previewBoundaryIsoRef.current = null;
+                  updatePreviewValues((current) => ({ ...current, effectiveAt: event.target.value }));
+                }}
                 className="mt-1 w-full bg-transparent text-sm outline-none dark:text-white"
               />
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Blank uses current server time. Row previews preserve the exact recorded activation instant until you edit it.</p>
             </FieldShell>
           </div>
           <div className="flex justify-end">
@@ -989,8 +1014,9 @@ const AdminSettlementPoliciesPage: React.FC = () => {
                     items={[
                       {
                         label: 'Policy ID',
-                        value: previewResult.resolvedSettlementPolicy.id || 'No policy id',
+                        value: previewResult.resolvedSettlementPolicy.id || 'No matching stored policy; fallback applied',
                       },
+                      { label: 'Requested effective instant (UTC)', value: previewResultAt ?? 'Current server time' },
                       {
                         label: 'Release mode',
                         value: prettifyValue(
