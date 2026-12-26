@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { captureClientException } from '@/observability/sentry';
 import {
   STALE_BUNDLE_SESSION_KEYS,
+  isOffline,
+  isStaleBundleError,
   recoverFromStaleBundle,
   shouldRecoverFromStaleBundle,
 } from '@/utils/staleBundle';
@@ -106,15 +108,27 @@ const ErrorPage: React.FC = () => {
         message = error.statusText || error.data || 'An error occurred.';
     }
   } else if (error instanceof Error) {
+    const offline = isOffline();
+    // A missing chunk while online means a newer release replaced this one,
+    // not that the shopper lost their connection.
+    const staleRelease = !offline && isStaleBundleError(error);
     const isNetworkOrOffline =
-      (typeof navigator !== 'undefined' && !navigator.onLine) ||
-      error.message.includes('fetch') ||
-      error.message.includes('network') ||
-      error.message.includes('Failed to fetch') ||
-      error.message.includes('dynamically imported module') ||
-      error.message.includes('NetworkError');
+      offline ||
+      (!staleRelease &&
+        (error.message.includes('fetch') ||
+          error.message.includes('network') ||
+          error.message.includes('NetworkError')));
 
-    if (isNetworkOrOffline) {
+    if (staleRelease) {
+      status = 0;
+      title = 'ARU has been updated';
+      message = 'A newer version of ARU is available. Reload to open this page.';
+      emoji = '✨';
+      Icon = RefreshCcw;
+      suggestion = 'Nothing you were doing is lost.';
+      accentColor = 'text-purple-400';
+      bgGradient = 'from-purple-600/20 via-indigo-600/15 to-blue-600/10';
+    } else if (isNetworkOrOffline) {
       status = 0;
       title = 'Connection Lost';
       message = "You're currently offline. Please check your internet connection.";

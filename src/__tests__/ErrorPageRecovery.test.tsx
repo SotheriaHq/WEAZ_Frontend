@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import ErrorPage from '@/pages/ErrorPage';
 
-const recovery = vi.hoisted(() => ({ attempt: vi.fn(() => true), error: new Error('Failed to fetch dynamically imported module') }));
+const recovery = vi.hoisted(() => ({ attempt: vi.fn(() => true), offline: false, error: new Error('Failed to fetch dynamically imported module') as Error }));
 vi.mock('react-router-dom', () => ({
   useRouteError: () => recovery.error,
   isRouteErrorResponse: () => false,
@@ -11,12 +11,19 @@ vi.mock('react-router-dom', () => ({
 }));
 vi.mock('@/utils/staleBundle', () => ({
   STALE_BUNDLE_SESSION_KEYS: { router: 'router-budget' },
+  isOffline: () => recovery.offline,
+  isStaleBundleError: (value: unknown) =>
+    value instanceof Error && value.message.includes('dynamically imported module'),
   shouldRecoverFromStaleBundle: () => true,
   recoverFromStaleBundle: () => recovery.attempt(),
 }));
 vi.mock('@/observability/sentry', () => ({ captureClientException: vi.fn() }));
 
-beforeEach(() => recovery.attempt.mockClear());
+beforeEach(() => {
+  recovery.attempt.mockClear();
+  recovery.offline = false;
+  recovery.error = new Error('Failed to fetch dynamically imported module');
+});
 
 it('commits a single automatic router recovery even when StrictMode replays effects', () => {
   recovery.attempt.mockReturnValue(true);
@@ -32,4 +39,26 @@ it('shows visible terminal recovery controls if the navigation budget was exhaus
   expect(recovery.attempt).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('heading',{name:'Updating ARU…'})).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Try Again'})).toBeInTheDocument();
+});
+
+it('describes an exhausted stale release as an update, not as being offline', () => {
+  recovery.attempt.mockReturnValue(false);
+  render(<ErrorPage />);
+  expect(screen.getByRole('heading', { name: 'ARU has been updated' })).toBeInTheDocument();
+  expect(screen.queryByText('Connection Lost')).not.toBeInTheDocument();
+  expect(screen.queryByText(/currently offline/i)).not.toBeInTheDocument();
+});
+
+it('still reports a real lost connection as offline', () => {
+  recovery.attempt.mockReturnValue(false);
+  recovery.offline = true;
+  render(<ErrorPage />);
+  expect(screen.getByRole('heading', { name: 'Connection Lost' })).toBeInTheDocument();
+});
+
+it('keeps an online network failure on the connection message', () => {
+  recovery.attempt.mockReturnValue(false);
+  recovery.error = new Error('NetworkError when attempting to fetch resource.');
+  render(<ErrorPage />);
+  expect(screen.getByRole('heading', { name: 'Connection Lost' })).toBeInTheDocument();
 });
