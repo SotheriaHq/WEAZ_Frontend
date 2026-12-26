@@ -3,17 +3,20 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { confirmPasswordReset } = vi.hoisted(() => ({
+const { confirmPasswordReset, requestPasswordReset } = vi.hoisted(() => ({
   confirmPasswordReset: vi.fn(),
+  requestPasswordReset: vi.fn(),
 }));
 
 vi.mock('@/api/AuthApi', () => ({
   AuthApi: {
     confirmPasswordReset,
+    requestPasswordReset,
   },
 }));
 
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 
 function LocationProbe() {
   const location = useLocation();
@@ -145,5 +148,21 @@ describe('ResetPasswordPage', () => {
 
     expect(await screen.findByText(/password reset successfully/i)).toBeInTheDocument();
 
+  });
+});
+
+describe('ForgotPasswordPage success copy',()=>{
+  it.each(['known@example.test','unknown@example.test'])('keeps the same neutral success view without another email action: %s',async email=>{
+    requestPasswordReset.mockReset().mockResolvedValue({message:'If eligible, a reset email will be sent.'});
+    render(<MemoryRouter initialEntries={['/forgot-password']}><ForgotPasswordPage/></MemoryRouter>);
+    fireEvent.change(screen.getByPlaceholderText('name@example.com'),{target:{value:email}});
+    fireEvent.click(screen.getByRole('button',{name:'Send Reset Link'}));
+    expect(await screen.findByRole('heading',{name:'Check your inbox'})).toBeVisible();
+    expect(screen.getByText('If the account is eligible, we’ll send a password reset link. Check your inbox.')).toBeVisible();
+    expect(screen.getByText("Didn't receive an email? Check your spam folder.")).toBeVisible();
+    expect(screen.queryByText(/try another email|try again with a different email/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Send Reset Link'})).not.toBeInTheDocument();
+    expect(screen.getByRole('link',{name:/Back to Sign In/i})).toHaveAttribute('href','/login');
+    expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith(email);
   });
 });
