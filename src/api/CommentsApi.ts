@@ -1,4 +1,4 @@
-import { apiClient } from './httpClient';
+import { apiClient, type SessionRequestConfig } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 import type { CommentTarget, CommentV2Dto, PageResult } from '@/types/comments';
 
@@ -9,8 +9,8 @@ function pathForTarget(targetType: CommentTarget, targetId: string) {
 }
 
 export const CommentsApi = {
-  async create(targetType: CommentTarget, targetId: string, content: string, parentId?: string) {
-    const { data } = await apiClient.post(pathForTarget(targetType, targetId), { content, parentId });
+  async create(targetType: CommentTarget, targetId: string, content: string, parentId?: string, config?: SessionRequestConfig) {
+    const { data } = await apiClient.post(pathForTarget(targetType, targetId), { content, parentId }, config);
     return unwrapApiResponse<CommentV2Dto>(data);
   },
   async list(targetType: CommentTarget, targetId: string, cursor?: string, limit = 20) {

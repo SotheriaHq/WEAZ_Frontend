@@ -12,6 +12,7 @@ import {
 import { ReactionsApi } from '@/api/ReactionsApi';
 import { useRealtime } from '@/realtime';
 import ThreadListModal from '@/components/engagement/ThreadListModal';
+import { captureQueueActor, isQueueActorCurrent, queueRequest } from '@/lib/offlineActorQueue';
 import { OfflineThreads } from '@/lib/offlineThreads';
 import { toast } from 'sonner';
 import ThreadActivityIndicator, { type ThreadActivityIndicatorState } from './ThreadActivityIndicator';
@@ -317,6 +318,8 @@ const ThreadButton: React.FC<Props> = ({
         return;
       }
 
+      const actor = captureQueueActor();
+      if (!actor || actor.ownerId.split(':')[0] !== me) return;
       const previousThreaded = currentThreadedRef.current;
       if (desiredThreaded === previousThreaded) {
         return;
@@ -348,8 +351,9 @@ const ThreadButton: React.FC<Props> = ({
       try {
         const res =
           contentType === 'COLLECTION'
-            ? await ReactionsApi.toggleCollectionThread(contentId)
-            : await ReactionsApi.toggleCollectionMediaThread(contentId);
+            ? await ReactionsApi.toggleCollectionThread(contentId, queueRequest(actor))
+            : await ReactionsApi.toggleCollectionMediaThread(contentId, queueRequest(actor));
+        if (!isQueueActorCurrent(actor)) return;
 
         currentThreadedRef.current = res.threaded;
         recordRunwayThread(res.threaded, res.threads, 'mutation');
@@ -376,6 +380,7 @@ const ThreadButton: React.FC<Props> = ({
           }
         }
       } catch {
+        if (!isQueueActorCurrent(actor)) return;
         if (!navigator.onLine) {
           if (contentType === 'COLLECTION') {
             OfflineThreads.enqueueCollectionToggle(contentId);
@@ -411,7 +416,7 @@ const ThreadButton: React.FC<Props> = ({
         queuedDesiredRef.current = null;
 
         const latestThreaded = currentThreadedRef.current;
-        if (typeof queuedDesired === 'boolean' && queuedDesired !== latestThreaded) {
+        if (isQueueActorCurrent(actor) && typeof queuedDesired === 'boolean' && queuedDesired !== latestThreaded) {
           void runToggle(queuedDesired);
         }
       }
@@ -423,6 +428,7 @@ const ThreadButton: React.FC<Props> = ({
       dispatch,
       initializing,
       isAuth,
+      me,
       item.threadCount,
       parentCollectionId,
       playThreadAnimation,
