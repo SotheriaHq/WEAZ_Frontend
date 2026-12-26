@@ -27,7 +27,9 @@ export interface CollectionDto {
   categoryTypeId?: string;
   coverImage?: string;
   coverFileId?: string;
-  previewImages?: Array<{ url?: string | null; fileId?: string | null }>;
+  coverWidth?: number | null;
+  coverHeight?: number | null;
+  previewImages?: Array<{ url?: string | null; fileId?: string | null; width?: number | null; height?: number | null }>;
   deletedAt?: string | null;
   deleteExpiresAt?: string | null;
   itemCount?: number;

@@ -27,7 +27,25 @@ const H_BLOCKS: Record<number, { data: number[]; ec: number }> = {
   5: { data: [11, 11, 12, 12], ec: 22 },
   6: { data: [15, 15, 15, 15], ec: 28 },
 };
+const Q_BLOCKS: Record<number, { data: number[]; ec: number }> = {
+  1: { data: [13], ec: 13 },
+  2: { data: [22], ec: 22 },
+  3: { data: [17, 17], ec: 18 },
+  4: { data: [24, 24], ec: 26 },
+  5: { data: [15, 15, 16, 16], ec: 18 },
+  6: { data: [19, 19, 19, 19], ec: 24 },
+};
 const MAX_CENTER_VERSION = 6;
+const LABEL_ROWS = 2;
+const LABEL_MAX_EM = 1.75;
+const LABEL_MAX_PX = 12;
+const LABEL_MIN_PX = 9;
+const LABEL_SIDE_GAP = 0.25;
+const LABEL_MIN_CHARACTERS = 3;
+
+export type MeasureProfileLabel = (text: string, fontSize: number) => number;
+
+export const profileLabelFont = (fontSize: number) => `700 ${fontSize}px system-ui, sans-serif`;
 
 interface CenterLabel {
   text: string;
@@ -38,13 +56,14 @@ interface CenterLabel {
   fontSize: number;
   touchedCodewords: number;
   touchedPerBlock: number[];
+  placed?: true;
 }
 
 export interface ProfileQrArtwork {
   modules: number;
   rendered: number[][];
   center: CenterLabel | null;
-  correction: 'H' | 'M';
+  correction: 'H' | 'Q' | 'M';
 }
 
 // QR payload placement zig-zags two columns at a time, skipping the reserved
@@ -75,6 +94,121 @@ function getDataWordMap(matrix: QrModules) {
     }
   }
   return words;
+}
+
+function getWordBlocks(blockSpec: { data: number[]; ec: number }) {
+  const wordBlocks: number[] = [];
+  for (let offset = 0; offset < Math.max(...blockSpec.data); offset += 1) {
+    blockSpec.data.forEach((count, block) => { if (offset < count) wordBlocks.push(block); });
+  }
+  for (let offset = 0; offset < blockSpec.ec; offset += 1) {
+    blockSpec.data.forEach((_length, block) => wordBlocks.push(block));
+  }
+  return wordBlocks;
+}
+
+function splitGraphemes(text: string) {
+  if (typeof Intl.Segmenter !== 'function') return Array.from(text);
+  return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), part => part.segment);
+}
+
+function encodeProfileQr(value: string, correction: 'H' | 'Q' | 'M') {
+  const qr = qrEncoder(0, correction);
+  const bytes = new TextEncoder().encode(value);
+  qr.addData(Array.from(bytes, byte => String.fromCharCode(byte)).join(''), 'Byte');
+  qr.make();
+  const size = qr.getModuleCount();
+  const matrix: QrModules = {
+    size,
+    get: (row, col) => qr.isDark(row, col) ? 1 : 0,
+    isReserved: (row, col) => isProfileQrReservedCell(size, row, col),
+  };
+  return { matrix, version: (size - 17) / 4 };
+}
+
+function createLabelPlacer(value: string, correction: 'H' | 'Q', previewSize: number, measure: MeasureProfileLabel) {
+  const { matrix, version } = encodeProfileQr(value, correction);
+  if (version > MAX_CENTER_VERSION) return null;
+  const blockSpec = (correction === 'H' ? H_BLOCKS : Q_BLOCKS)[version];
+  const words = getDataWordMap(matrix);
+  const wordBlocks = getWordBlocks(blockSpec);
+  const budget = Math.floor(blockSpec.ec / 4);
+  const modulePx = previewSize / (matrix.size + PROFILE_QR_QUIET_MODULES * 2);
+  const middle = matrix.size / 2;
+
+  const findSpot = (width: number) => {
+    let best: (Pick<CenterLabel, 'left' | 'top' | 'touchedCodewords' | 'touchedPerBlock'> & { score: number }) | null = null;
+    for (let top = 0; top <= matrix.size - LABEL_ROWS; top += 1) {
+      for (let left = 0; left <= matrix.size - width; left += 1) {
+        const touched = new Set<number>();
+        let dark = 0;
+        let safe = true;
+        for (let row = top; row < top + LABEL_ROWS && safe; row += 1) {
+          for (let col = left; col < left + width; col += 1) {
+            const word = words.get(row * matrix.size + col);
+            if (word === undefined || wordBlocks[word] === undefined) { safe = false; break; }
+            touched.add(word);
+            dark += matrix.get(row, col);
+          }
+        }
+        if (!safe) continue;
+        const touchedPerBlock = blockSpec.data.map(() => 0);
+        for (const word of touched) touchedPerBlock[wordBlocks[word]] += 1;
+        if (touchedPerBlock.some(count => count > budget)) continue;
+        const distance = Math.hypot(top + LABEL_ROWS / 2 - middle, left + width / 2 - middle);
+        const score = dark + distance / matrix.size;
+        if (!best || score < best.score) best = { left, top, touchedCodewords: touched.size, touchedPerBlock, score };
+      }
+    }
+    return best;
+  };
+
+  const place = (text: string): CenterLabel | null => {
+    const largest = Math.min(LABEL_MAX_PX, LABEL_MAX_EM * modulePx);
+    const triedWidths = new Set<number>();
+    for (let fontPx = largest; fontPx >= LABEL_MIN_PX; fontPx -= 0.25) {
+      const width = Math.ceil(measure(text, fontPx) / modulePx + LABEL_SIDE_GAP * 2);
+      if (width > matrix.size || triedWidths.has(width)) continue;
+      triedWidths.add(width);
+      const spot = findSpot(width);
+      if (spot) {
+        const { score: _score, ...position } = spot;
+        return { ...position, text, width, height: LABEL_ROWS, fontSize: fontPx / modulePx, placed: true };
+      }
+    }
+    return null;
+  };
+
+  return { matrix, correction, place };
+}
+
+function renderModules(matrix: QrModules, center: CenterLabel | null) {
+  return Array.from({ length: matrix.size }, (_, row) =>
+    Array.from({ length: matrix.size }, (_empty, col) => {
+      const covered = center && row >= center.top && row < center.top + center.height &&
+        col >= center.left && col < center.left + center.width;
+      return matrix.get(row, col) && !covered ? 1 : 0;
+    }));
+}
+
+export function buildProfileQrWithUsername(
+  value: string,
+  handle: string,
+  previewSize: number,
+  measure: MeasureProfileLabel,
+): ProfileQrArtwork {
+  const placers = (['H', 'Q'] as const)
+    .map(correction => createLabelPlacer(value, correction, previewSize, measure))
+    .filter(placer => placer !== null);
+  const characters = splitGraphemes(handle);
+  for (let kept = characters.length; kept > LABEL_MIN_CHARACTERS || kept === characters.length; kept -= 1) {
+    const text = kept === characters.length ? handle : `${characters.slice(0, kept).join('')}…`;
+    for (const { matrix, correction, place } of placers) {
+      const center = place(text);
+      if (center) return { modules: matrix.size, rendered: renderModules(matrix, center), center, correction };
+    }
+  }
+  return buildProfileQrArtwork(value, null, previewSize);
 }
 
 function safeCenterLabel(matrix: QrModules, version: number, handle: string, size: number): CenterLabel | null {
@@ -163,6 +297,27 @@ export function drawProfileQrArtwork(canvas: HTMLCanvasElement, artwork: Profile
   }));
   if (!artwork.center) return;
   const center = artwork.center;
+  if (center.placed) {
+    context.save();
+    // Keep every painted pixel inside the Reed-Solomon-budgeted rectangle.
+    // This is a clip only: there is no visible box, outline, or external label.
+    context.beginPath();
+    context.rect(edge(center.left), edge(center.top),
+      edge(center.left + center.width) - edge(center.left),
+      edge(center.top + center.height) - edge(center.top));
+    context.clip();
+    context.font = profileLabelFont(center.fontSize * scale);
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(
+      center.text,
+      (center.left + center.width / 2 + PROFILE_QR_QUIET_MODULES) * scale,
+      (center.top + center.height / 2 + PROFILE_QR_QUIET_MODULES) * scale,
+      (center.width - LABEL_SIDE_GAP) * scale,
+    );
+    context.restore();
+    return;
+  }
   context.save();
   context.beginPath();
   context.rect(edge(center.left) + scale * .25, edge(center.top) + scale * .25,

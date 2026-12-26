@@ -2,6 +2,7 @@ import React from 'react';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import { AruIcon } from '@/components/icons/AruIcon';
 import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
+import { IntrinsicMediaFrame, type IntrinsicMediaFrameProps } from '@/components/media/IntrinsicMediaFrame';
 
 
 export const PRODUCT_TILE_MEDIA_RATIO = 1.48;
@@ -15,15 +16,17 @@ type DivProps = React.HTMLAttributes<HTMLDivElement>;
 
 export interface ProductTileRootProps extends React.HTMLAttributes<HTMLElement> {
   selected?: boolean;
+  naturalFlow?: boolean;
   children: React.ReactNode;
 }
 
-function ProductTileRoot({ selected = false, className = '', children, ...rest }: ProductTileRootProps) {
+function ProductTileRoot({ selected = false, naturalFlow = false, className = '', children, ...rest }: ProductTileRootProps) {
   return (
     <article
       {...rest}
       className={[
-        'group relative flex h-full flex-col overflow-hidden rounded-2xl border-0 bg-[color:var(--wiez-surface-card)] shadow-sm shadow-slate-900/5 transition-shadow duration-300 ease-out dark:bg-zinc-900 dark:shadow-purple-950/30',
+        'group relative flex flex-col overflow-hidden rounded-2xl border-0 bg-[color:var(--wiez-surface-card)] shadow-sm shadow-slate-900/5 transition-shadow duration-300 ease-out dark:bg-zinc-900 dark:shadow-purple-950/30',
+        naturalFlow ? 'h-auto self-start' : 'h-full',
         selected
           ? 'ring-2 ring-[color:var(--wiez-action-brand)]'
           : 'hover:shadow-md hover:shadow-slate-900/10',
@@ -35,7 +38,15 @@ function ProductTileRoot({ selected = false, className = '', children, ...rest }
   );
 }
 
-function ProductTileMedia({ className = '', children, ...rest }: DivProps) {
+function ProductTileMedia({ className = '', children, intrinsic, ...rest }: DivProps & {
+  intrinsic?: Pick<IntrinsicMediaFrameProps, 'sourceKey' | 'imageAlt' | 'metadata'>;
+}) {
+  if (intrinsic) return (
+    <IntrinsicMediaFrame {...rest} {...intrinsic} fallbackRatio={100 / 148}
+      className={`relative w-full shrink-0 overflow-hidden rounded-2xl bg-[color:var(--wiez-surface-recessed)] dark:bg-zinc-800/50 ${className}`}>
+      {children}
+    </IntrinsicMediaFrame>
+  );
   return (
     <div
       {...rest}
@@ -46,22 +57,22 @@ function ProductTileMedia({ className = '', children, ...rest }: DivProps) {
   );
 }
 
-function ProductTileBody({ className = '', children, ...rest }: DivProps) {
+function ProductTileBody({ className = '', children, naturalFlow = false, ...rest }: DivProps & { naturalFlow?: boolean }) {
   return (
     <div
       {...rest}
-      className={`flex flex-1 flex-col justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5 ${className}`}
+      className={`flex flex-col ${naturalFlow ? 'flex-none justify-start gap-0.5 p-2 sm:p-2.5' : 'flex-1 justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5'} ${className}`}
     >
       {children}
     </div>
   );
 }
 
-function ProductTileTitle({ className = '', children, wrap = false, ...rest }: React.HTMLAttributes<HTMLHeadingElement> & { wrap?: boolean }) {
+function ProductTileTitle({ className = '', children, wrap = false, naturalFlow = false, ...rest }: React.HTMLAttributes<HTMLHeadingElement> & { wrap?: boolean; naturalFlow?: boolean }) {
   return (
     <h3
       {...rest}
-      className={`${wrap ? '' : 'line-clamp-2'} min-h-[2.75em] break-words text-xs font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm ${className}`}
+      className={`${wrap ? '' : 'line-clamp-2'} ${naturalFlow ? '' : 'min-h-[2.75em]'} break-words text-xs font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm ${className}`}
     >
       {children}
     </h3>
@@ -110,6 +121,8 @@ export interface BagItButtonProps {
   title?: string;
   className?: string;
   compact?: boolean;
+  /** Retain the same visual Bag It glyph and purple surface for an explicit Orders Off stamp. */
+  ordersOffAppearance?: boolean;
 }
 
 export function BagItButton({
@@ -120,8 +133,10 @@ export function BagItButton({
   title,
   className = '',
   compact = false,
+  ordersOffAppearance = false,
 }: BagItButtonProps) {
   const live = !disabled && !busy;
+  const mutedOrdersOff = disabled && ordersOffAppearance;
   const bagMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
 
   return (
@@ -144,16 +159,18 @@ export function BagItButton({
           : 'wiez-bag-it-button relative flex min-h-[36px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border-0 px-3 py-1.5 text-xs font-bold tracking-wide shadow-md transition-colors',
         live
           ? 'wiez-bag-heartbeat bg-purple-600 text-white hover:bg-purple-500 active:scale-[0.98]'
-          : busy
+          : mutedOrdersOff
+            ? 'cursor-not-allowed bg-purple-600/60 text-white shadow-none'
+            : busy
             ? 'cursor-wait bg-purple-600/80 text-white'
             : 'cursor-not-allowed bg-gray-200 text-gray-500 shadow-none dark:bg-zinc-800 dark:text-zinc-500',
         className,
       ].join(' ')}
     >
-      <span ref={bagMotion.ref} className="wiez-bag-it-chip aru-motion-wrap" aria-hidden="true">
-        <AruIcon name="bag-it" size={compact ? 13 : 16} active={live} theme="light" />
+      <span ref={bagMotion.ref} className={`wiez-bag-it-chip aru-motion-wrap${mutedOrdersOff ? " relative top-2" : ""}`} aria-hidden="true">
+        <AruIcon name="bag-it" size={compact ? 13 : 16} active={live || mutedOrdersOff} theme="light" />
       </span>
-      <span className="break-words">{busy ? 'Bagging…' : label}</span>
+      <span className={`break-words${mutedOrdersOff ? " relative top-2" : ""}`}>{busy ? 'Bagging…' : label}</span>
       {live ? (
         <span aria-hidden="true" className="font-bold">
           ›

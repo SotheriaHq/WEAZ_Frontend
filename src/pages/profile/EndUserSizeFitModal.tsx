@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   readProfileSizeCategory,
   resolveDisplayCategory,
@@ -6,6 +6,8 @@ import {
 } from '@/lib/profileSizePreference';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useScrollLock } from '@/hooks/useScrollLock';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import type { SizeFitProfile } from '@/types/sizeFit';
 
@@ -36,7 +38,18 @@ export const EndUserSizeFitModal: React.FC<EndUserSizeFitModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const descriptionId = useId();
   useOverlayBackClose(open, onClose);
+  useFocusTrap({
+    active: open,
+    containerRef: dialogRef,
+    onEscape: onClose,
+    initialFocusSelector: '[data-fittings-close]',
+    preventFocusScroll: true,
+  });
+  useScrollLock(open, false);
 
   const [profileSizeCategory, setProfileSizeCategory] = useState(() =>
     readProfileSizeCategory(),
@@ -91,18 +104,6 @@ export const EndUserSizeFitModal: React.FC<EndUserSizeFitModalProps> = ({
     setNotifyOnShare(profile.notifyOnShare);
   }, [baselinePoints, profile]);
 
-  useEffect(() => {
-    if (!open) return;
-    const previousBodyOverflow = document.body.style.overflow;
-    const previousHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousBodyOverflow;
-      document.documentElement.style.overflow = previousHtmlOverflow;
-    };
-  }, [open]);
-
   if (!open) return null;
 
   const handleSave = async () => {
@@ -152,19 +153,19 @@ export const EndUserSizeFitModal: React.FC<EndUserSizeFitModalProps> = ({
   return (
     <OverlayPortal>
       <div className="fixed inset-0 z-layer-modal flex items-center justify-center p-2 sm:p-6">
-        <button
-          type="button"
+        <div
           className="absolute inset-0 z-0 bg-black/55 backdrop-blur-sm"
           onClick={onClose}
-          aria-label="Close custom size fits modal"
+          aria-hidden="true"
         />
 
-        <section className="relative z-10 w-full max-w-5xl max-h-[85dvh] sm:max-h-[min(calc(100vh-4rem),720px)] overflow-hidden rounded-3xl neu-modal-surface shadow-2xl flex flex-col">
+        <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} tabIndex={-1} className="relative z-10 outline-none w-full max-w-5xl max-h-[85dvh] sm:max-h-[min(calc(100vh-4rem),720px)] overflow-hidden rounded-3xl neu-modal-surface shadow-2xl flex flex-col">
           <button
             type="button"
             onClick={onClose}
             className="absolute top-3 right-3 z-20 inline-flex items-center justify-center h-8 w-8 rounded-xl neu-modal-inset focus-visible:ring-2 focus-visible:ring-indigo-400 sm:top-4 sm:right-4 sm:h-9 sm:w-9"
             aria-label="Close"
+            data-fittings-close
           >
             <span className="text-[color:var(--neu-text-muted)]" aria-hidden="true">✕</span>
           </button>
@@ -175,10 +176,10 @@ export const EndUserSizeFitModal: React.FC<EndUserSizeFitModalProps> = ({
                 <span aria-hidden="true" className="text-lg">📏</span>
               </div>
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold text-[color:var(--neu-text)] leading-snug">
+                <h2 id={titleId} className="text-lg font-semibold text-[color:var(--neu-text)] leading-snug">
                   Custom Size/Fits
                 </h2>
-                <p className="text-xs text-[color:var(--neu-text-muted)] leading-relaxed mt-0.5">
+                <p id={descriptionId} className="text-xs text-[color:var(--neu-text-muted)] leading-relaxed mt-0.5">
                   Keep these baseline measurements current for fast custom-order checkout.
                 </p>
               </div>

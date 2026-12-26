@@ -10,6 +10,12 @@ describe('thread response contract', () => {
     mocks.get.mockResolvedValueOnce({data:{statusCode:200,message:'Success',data:{threaded:true}}});
     expect(await ReactionsApi.getCollectionIsThreaded('fixture')).toEqual({threaded:true});
   });
+  it('passes the queue session fence and stable event id to the transport', async () => {
+    mocks.post.mockResolvedValueOnce({data:{threads:1,threaded:true}});
+    const config = {_authScope: 42, _securityIdentity: 'fixture:session:1:User'};
+    await ReactionsApi.toggleCollectionMediaThread('media-1', config, 'fixture-event');
+    expect(mocks.post).toHaveBeenLastCalledWith('/collections/media/media-1/reaction/thread', {}, {...config, headers:{'x-client-event-id':'fixture-event'}});
+  });
   it('rejects malformed mutation success rather than pretending the thread worked', async () => {
     mocks.post.mockResolvedValueOnce({data:{statusCode:200,message:'Success',data:{threads:undefined}}});
     await expect(ReactionsApi.toggleCollectionThread('fixture')).rejects.toThrow('Invalid thread mutation response');

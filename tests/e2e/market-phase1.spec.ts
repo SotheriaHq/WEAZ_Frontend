@@ -9,6 +9,8 @@ const IMG_FIXTURE =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#1e1b2e"/></svg>');
 
+const ratioFixture = (width: number, height: number) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#514668"/></svg>`);
+
 const ITEMS = [
   {
     id: 'p-1',
@@ -79,16 +81,30 @@ const BASE_FACETS = {
   price: { min: 35000, max: 145000, count: 3, bands: [{ min: 30000, max: 100000, count: 2 }] },
 };
 
-async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean; expandedFixture?: boolean; heterogeneousFixture?: boolean } = {}) {
+async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean; expandedFixture?: boolean; heterogeneousFixture?: boolean; manyFilterChips?: boolean } = {}) {
+  const fixtureFacets = options.manyFilterChips
+    ? { ...BASE_FACETS, tags: Array.from({ length: 15 }, (_, index) => ({
+        value: `tag-${index + 1}`, label: `Fabric detail ${index + 1}`, count: 1, disabled: false, categoryId: null,
+      })) }
+    : BASE_FACETS;
   let errorNextCatalog = Boolean(options.catalogErrorOnce);
   const catalogRequests: string[] = [];
   const facetsRequests: string[] = [];
-  const baseItems = options.heterogeneousFixture ? ITEMS.map((item, index) => index === 1 ? ({
-    ...item, title: 'Exceptionally Long Handwoven Indigo and Copper Ceremony Tailored Coat with Extended Title',
-    brand: { ...item.brand, name: 'Deola Atelier Heritage Design Collective' },
-    price: { ...item.price, amount: 180000, saleAmount: 145000, effectiveAmount: 145000 },
-    availability: { ...item.availability, isOnSale: true },
-  }) : item) : ITEMS;
+  const baseItems = options.heterogeneousFixture ? ITEMS.map((item, index) => {
+    const [width, height] = [[400, 500], [640, 420], [620, 620]][index];
+    const image = ratioFixture(width, height);
+    return {
+      ...item,
+      media: { ...item.media, url: image, thumbnailUrl: image, ...(index === 1 ? { width, height } : {}) },
+      ...(index === 2 ? { brand: { ...item.brand, acceptsOrders: false } } : {}),
+      ...(index === 1 ? {
+        title: 'Exceptionally Long Handwoven Indigo and Copper Ceremony Tailored Coat with Extended Title',
+        brand: { ...item.brand, name: 'Deola Atelier Heritage Design Collective' },
+        price: { ...item.price, amount: 180000, saleAmount: 145000, effectiveAmount: 145000 },
+        availability: { ...item.availability, isOnSale: true },
+      } : {}),
+    };
+  }) : ITEMS;
   const catalogItems = options.expandedFixture
     ? [...baseItems, ...Array.from({ length: 3 }, (_, index) => ({
         ...ITEMS[0], id: `fixture-extra-${index}`, sourceId: `fixture-extra-${index}`, title: `Fixture extra piece ${index + 1}`,
@@ -138,7 +154,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
                 subtitle: 'Just added',
                 template: 'RAIL',
                 layout: 'HORIZONTAL_RAIL',
-                items: baseItems.slice(0, 2),
+                items: options.heterogeneousFixture ? baseItems : baseItems.slice(0, 2),
                 viewAll: { enabled: true, label: 'View all', availableSorts: ['newest', 'price_asc', 'price_desc'] },
               },
               ...(options.expandedFixture ? [{
@@ -156,7 +172,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
     }
     if (pathname.endsWith('/market/facets')) {
       facetsRequests.push(url.search);
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: BASE_FACETS }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: fixtureFacets }) });
     }
     if (pathname.endsWith('/market/catalog')) {
       catalogRequests.push(url.search);
@@ -221,7 +237,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
             sort: { requested: sort, effective: sort ?? 'popular' },
             meta: { fallbackReason: null, notice: null },
             total: filtered.length,
-            facets: searchParams.get('includeFacets') === '1' ? { ...BASE_FACETS, categories: narrowedCategories } : null,
+            facets: searchParams.get('includeFacets') === '1' ? { ...fixtureFacets, categories: narrowedCategories } : null,
           },
         }),
       });
@@ -316,6 +332,74 @@ async function dismissCookieBanner(page: Page) {
 }
 
 test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
+  for (const width of [320, 360, 390, 430, 1363]) {
+    test(`compact Market top controls: stable chip geometry at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 936 });
+      await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
+      await installMarketMocks(page, { localOnly: true, manyFilterChips: true });
+      await page.goto('/market', { waitUntil: 'domcontentloaded' });
+      await dismissCookieBanner(page);
+      await expect(page.getByRole('heading', { name: 'Fresh Drops' })).toBeVisible({ timeout: 30_000 });
+      const audience = page.getByRole('group', { name: 'Audience' });
+      const filter = page.getByRole('button', { name: /Sort & filter/i });
+      const geometry = (group: typeof audience) => group.getByRole('button').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const rect = button.getBoundingClientRect();
+          const parent = button.parentElement!.getBoundingClientRect();
+          const text = button.querySelector('span:not([aria-hidden])')!;
+          const textBox = text.getBoundingClientRect();
+          return { x: Math.round(rect.x - parent.x), y: Math.round(rect.y - parent.y),
+            w: Math.round(rect.width), h: Math.round(rect.height), textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
+        }));
+      const originalAudience = await geometry(audience);
+      const filterGeometry = () => filter.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      });
+      const filterBox = await filterGeometry();
+      expect(originalAudience.every((rect) => rect.textFits)).toBe(true);
+      for (const option of ['Menswear', 'Womenswear', 'All']) {
+        const chip = audience.getByRole('button', { name: option, exact: true });
+        await chip.click();
+        await expect(chip).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(() => geometry(audience)).toEqual(originalAudience);
+        await expect.poll(filterGeometry).toEqual(filterBox);
+      }
+      await filter.click();
+      const dialog = page.getByRole('dialog', { name: 'Sort & filter' });
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => dialog.evaluate((element) =>
+        element.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'))).toBe(false);
+      const sort = dialog.getByRole('group', { name: 'Sort by' });
+      const sortBoxes = await geometry(sort);
+      expect(sortBoxes.every((rect) => rect.textFits)).toBe(true);
+      for (const option of ['Price: low to high', 'Price: high to low', 'Newest']) {
+        const chip = sort.getByRole('button', { name: option, exact: true });
+        await chip.click();
+        await expect(chip).toHaveAttribute('aria-pressed', 'true');
+        expect(await geometry(sort)).toEqual(sortBoxes);
+      }
+      const category = dialog.getByRole('group', { name: 'Category' });
+      const categoryBoxes = await geometry(category);
+      for (const label of ['Outerwear', 'Accessories', 'Outerwear', 'Accessories']) {
+        await category.getByRole('button', { name: label, exact: true }).click();
+        expect(await geometry(category)).toEqual(categoryBoxes);
+      }
+      const tags = dialog.getByRole('group', { name: 'Tag' });
+      await tags.getByRole('button', { name: 'Show all 15' }).click();
+      await expect(tags.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
+      await expect(tags.getByRole('button', { name: 'Fabric detail 15' })).toBeVisible();
+      await tags.getByRole('button', { name: 'Show fewer' }).click();
+      await expect(tags.getByRole('button', { name: 'Fabric detail 15' })).toHaveCount(0);
+      await expect(tags.getByRole('button', { name: 'Show all 15' })).toHaveAttribute('aria-expanded', 'false');
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await dialog.getByRole('button', { name: 'Close filters' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(filter).toBeFocused();
+      expect(await geometry(audience)).toEqual(originalAudience);
+    });
+  }
+
   for (const width of [390, 1069, 1440]) {
     test(`compact Market top controls at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -357,8 +441,8 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     });
   }
 
-  for (const width of [320, 360, 390, 430]) {
-    test(`compact Market top controls: card Bag It alignment at ${width}px`, async ({ page }) => {
+  for (const width of [320, 360, 390, 430, 1363]) {
+    test(`compact Market top controls: natural card content flow at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await installMarketMocks(page, { localOnly: true, heterogeneousFixture: true });
@@ -366,11 +450,38 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       await dismissCookieBanner(page);
       const cards = page.locator('#market-all-pieces [data-market-cell]');
       await expect(cards).toHaveCount(3);
-      const first = cards.nth(0);
       const second = cards.nth(1);
       const longTitle = second.getByRole('heading', { name: /Exceptionally Long Handwoven/ });
       await expect(longTitle).toBeVisible();
-      const [a, b] = await Promise.all([first, second].map((card) => card.evaluate((el) => {
+      for (let i = 0; i < 3; i++) {
+        const card = cards.nth(i);
+        const frame = card.locator('[data-intrinsic-media-frame]');
+        const img = frame.locator('img').first();
+        await img.scrollIntoViewIfNeeded();
+        await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
+        await expect.poll(() => frame.evaluate(el => {
+          const image = el.querySelector('img')!;
+          const a = el.getBoundingClientRect();
+          const b = image.getBoundingClientRect();
+          return Math.abs(a.height / a.width - image.naturalHeight / image.naturalWidth) +
+            Math.abs(a.width - b.width) / a.width + Math.abs(a.height - b.height) / a.height;
+        })).toBeLessThan(0.03);
+        expect(await img.evaluate(e => getComputedStyle(e).objectFit)).toBe('contain');
+        expect(await img.evaluate(e => getComputedStyle(e).transform)).toBe('none');
+      }
+      await expect(cards.nth(0).getByRole('button', { name: 'Bag It' })).toBeEnabled();
+      await expect(cards.nth(2).getByRole('button', { name: 'Bag It' })).toBeDisabled();
+      // The disabled status is an overlay, never a separate row in a Market card.
+      const stamp = cards.nth(2).locator('[data-orders-off-stamp]');
+      await expect(stamp).toBeVisible();
+      expect(await stamp.evaluate(el => {
+        const label = el.firstElementChild!.getBoundingClientRect();
+        const button = el.parentElement!.querySelector('button')!.getBoundingClientRect();
+        const intersection = Math.max(0, Math.min(label.right, button.right) - Math.max(label.left, button.left)) *
+          Math.max(0, Math.min(label.bottom, button.bottom) - Math.max(label.top, button.top));
+        return intersection / (label.width * label.height);
+      })).toBeGreaterThan(.9);
+      const [a, b, c] = await Promise.all([cards.nth(0), second, cards.nth(2)].map((card) => card.evaluate((el) => {
         const article = el.querySelector('article')!;
         const title = article.querySelector('h3')!;
         const button = article.querySelector('button[aria-label="Bag It"]')!;
@@ -378,23 +489,87 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         const bounds = article.getBoundingClientRect();
         const action = button.getBoundingClientRect();
         const image = media.getBoundingClientRect();
+        const body = media.nextElementSibling!;
+        const meta = body.firstElementChild!.getBoundingClientRect();
+        const actions = body.lastElementChild!.getBoundingClientRect();
         return {
+          gap: actions.top - meta.bottom, bottomGap: bounds.bottom - action.bottom,
+          minTitleHeight: parseFloat(getComputedStyle(title).minHeight) || 0,
+          bodyTopGap: meta.top - image.bottom,
           top: bounds.top, bottom: bounds.bottom, actionTop: action.top, actionBottom: action.bottom,
           ratio: image.height / image.width, titleClipped: title.scrollHeight > title.clientHeight + 1,
           titleClamp: getComputedStyle(title).webkitLineClamp,
         };
       })));
       expect(Math.abs(a.top - b.top)).toBeLessThanOrEqual(2);
-      expect(Math.abs(a.bottom - b.bottom)).toBeLessThanOrEqual(2);
-      expect(Math.abs(a.actionBottom - b.actionBottom)).toBeLessThanOrEqual(2);
-      expect(Math.abs(a.actionTop - b.actionTop)).toBeLessThanOrEqual(2);
-      for (const item of [a, b]) {
-        expect(item.ratio).toBeCloseTo(1.48, 1);
+      // Mixed ratios must keep their own content heights rather than stretching to a neighbor's action.
+      expect(a.ratio).toBeCloseTo(500 / 400, 1);
+      expect(b.ratio).toBeCloseTo(420 / 640, 1);
+      expect(c.ratio).toBeCloseTo(1, 1);
+      for (const item of [a, b, c]) {
+        expect(item.gap).toBeLessThanOrEqual(6);
+        expect(item.gap).toBeGreaterThanOrEqual(0);
+        expect(item.bodyTopGap).toBeLessThanOrEqual(11);
+        expect(item.bottomGap).toBeLessThanOrEqual(11);
+        expect(item.minTitleHeight).toBe(0);
+        expect(item.ratio).toBeGreaterThan(0);
         expect(item.titleClipped).toBe(false);
         expect(item.titleClamp).toBe('none');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await captureEvidence(page, `market-card-alignment-${width}.png`);
+      await captureEvidence(page, `market-card-natural-flow-${width}.png`);
+    });
+  }
+
+  for (const [width,height] of [[936,414],[936,936],[1363,936]] as const) {
+    test(`Fresh Drops price-to-action spacing stays compact with mixed media at ${width}x${height}`,async({page})=>{
+      await page.setViewportSize({width,height});
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await installMarketMocks(page,{localOnly:true,heterogeneousFixture:true});
+      await page.goto('/market',{waitUntil:'domcontentloaded'});
+      await dismissCookieBanner(page);
+      const rail=page.locator('section[aria-labelledby="market-section-fresh-drops"]');
+      const cards=rail.locator('[data-market-cell]');
+      await expect(cards).toHaveCount(3);
+      const metrics=[];
+      for(let i=0;i<3;i++){
+        const card=cards.nth(i);
+        const frame=card.locator('[data-intrinsic-media-frame]');
+        const image=frame.locator('img').first();
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(()=>image.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+        await expect.poll(()=>frame.evaluate(el=>{
+          const image=el.querySelector('img')!;
+          const box=el.getBoundingClientRect();
+          return Math.abs(box.height/box.width-image.naturalHeight/image.naturalWidth);
+        })).toBeLessThan(.03);
+        const metric=await card.evaluate(el=>{
+          const article=el.querySelector('article')!;
+          const image=article.querySelector('[data-intrinsic-media-frame]')!;
+          const body=image.nextElementSibling!;
+          const meta=body.firstElementChild!.getBoundingClientRect();
+          const price=body.querySelector('.aru-price-current')!.getBoundingClientRect();
+          const action=body.querySelector('button[aria-label="Bag It"]')!.getBoundingClientRect();
+          const box=article.getBoundingClientRect();
+          return {raw:action.top-price.bottom,metadataTail:Math.max(0,meta.bottom-price.bottom),
+            bottom:box.bottom-action.bottom,grow:getComputedStyle(body).flexGrow,
+            justify:getComputedStyle(body).justifyContent,disabled:body.querySelector<HTMLButtonElement>('button[aria-label="Bag It"]')!.disabled};
+        });
+        metrics.push(metric);
+        // Allow legitimate visible compare-at/custom/estimated-price metadata,
+        // not artificial room reserved to align a neighboring card's bottom.
+        expect(metric.raw-metric.metadataTail).toBeLessThanOrEqual(6);
+        expect(metric.raw).toBeGreaterThanOrEqual(0);
+        expect(metric.raw).toBeLessThanOrEqual(36);
+        expect(metric.bottom).toBeLessThanOrEqual(11);
+        expect(metric.grow).toBe('0');
+        expect(metric.justify).toBe('flex-start');
+      }
+      expect(metrics[0].raw).toBeLessThanOrEqual(6);
+      expect(metrics[2].raw).toBeLessThanOrEqual(6);
+      expect(metrics[0].disabled).toBe(false);
+      expect(metrics[2].disabled).toBe(true);
+      await captureEvidence(page,`market-fresh-drops-price-gap-${width}x${height}.png`);
     });
   }
 

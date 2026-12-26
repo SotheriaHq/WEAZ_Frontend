@@ -21,6 +21,11 @@ describe('catalogEntityCardModel', () => {
     expect(getCatalogEntityCardCopy('collection').primaryActionKind).toBe('view-collection');
   });
 
+  it('uses the correct signed-out Clip message for a design without changing collection copy', () => {
+    expect(getCatalogEntityCardCopy('design').signInSaveMessage).toBe('Please sign in to clip this design.');
+    expect(getCatalogEntityCardCopy('collection').signInSaveMessage).toBe('Please sign in to save collections.');
+  });
+
   it('does not give design or collection branches product-only copy', () => {
     expect(getCatalogEntityCardCopy('design').viewLabel.toLowerCase()).not.toContain('cart');
     expect(getCatalogEntityCardCopy('design').viewLabel.toLowerCase()).not.toContain('bag');

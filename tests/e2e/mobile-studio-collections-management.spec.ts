@@ -14,7 +14,7 @@ const collections=names.map((title,i)=>({
   visibility:'PUBLIC',owner:{id:brandId,firstName:'Fixture'},coverImage:cover,isAvailableInStore:true,linkedProductCount:2,
   catalogEligibleProductCount:i===0?2:0,previewImages:[{url:cover},{url:landscape}],updatedAt:'2026-01-01T16:00:00Z',
 }));
-async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded"){
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded", editorDetails = false){
   let mode = initialMode;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue})=>{
@@ -36,6 +36,12 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/brands/'+brandId+'/verification'))return ok({verificationStatus:'APPROVED'});
+    if(editorDetails && /\/store-collections\/collection-[01]$/.test(path)){
+      const index=path.endsWith('0')?0:1;
+      const product={id:'portrait-product',name:'Portrait garment',title:'Portrait garment',price:10000,totalStock:3,publicationStatus:'PUBLISHED',isActive:true,thumbnail:cover,images:[cover],brandId};
+      return ok({...collections[index],categoryId:'category-1',categoryTypeId:'type-1',tags:['adire'],type:'EVERYBODY',products:index===0?[{product,productId:product.id,orderIndex:0}]:[]});
+    }
+    if(editorDetails && path.endsWith('/categories'))return ok([{id:'category-1',name:'Outerwear',types:[{id:'type-1',name:'Jacket'}]}]);
     if(path.endsWith('/store-collections/user/'+brandId)){
       if(mode==='failed')return route.fulfill({status:500,headers,contentType:'application/json',body:'{"message":"Fixture failure"}'});
       return ok({items:mode==='empty'?[]:collections,hasNextPage:false});
@@ -172,3 +178,63 @@ for(const width of [360,1280]){
     await noHorizontalOverflow(page);
   });
 }
+
+test('published edit, Back and New do not restore or mutate the previous collection', async ({page}) => {
+  await page.setViewportSize({width:1280,height:900});
+  await installOwnerMocks(page,'loaded',true);
+  const mutations: string[]=[];
+  page.on('request',request=>{
+    const url=new URL(request.url());
+    if(url.pathname.includes('/store-collections') && ['POST','PATCH','PUT','DELETE'].includes(request.method())) mutations.push(url.pathname);
+  });
+  await page.goto('/studio/store/collections/new?collectionId=collection-0&mode=edit');
+  await dismissConsent(page);
+  await expect(page.getByRole('heading',{name:'Edit Collection',exact:true})).toBeVisible({timeout:20000});
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue(names[0]);
+  await expect(page.getByRole('button',{name:'Save changes',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Collections Management',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:/New collection/}).click();
+  await expect(page.getByRole('heading',{name:'Create Collection',exact:true})).toBeVisible();
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('');
+  await expect(page.getByRole('button',{name:'Save changes',exact:true})).toHaveCount(0);
+  await expect(page).toHaveURL(/\/studio\/store\/collections\/new(?:\?fresh=1)?$/);
+  await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Collections Management',exact:true})).toBeVisible();
+  const draft=page.getByRole('article').filter({hasText:names[1]});
+  await draft.getByRole('button',{name:`Edit ${names[1]}`,exact:true}).click();
+  await expect(page).toHaveURL(/\/studio\/store\/collections\/new\?collectionId=collection-1&mode=edit$/);
+  await expect(page.getByRole('heading',{name:'Edit Collection Draft',exact:true})).toBeVisible();
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue(names[1]);
+  expect(mutations).toEqual([]);
+});
+
+test('late published collection detail cannot hydrate a new editor after Back', async ({page}) => {
+  await page.setViewportSize({width:1280,height:900});
+  await installOwnerMocks(page,'loaded',true);
+  let release = () => {};
+  const delayed = new Promise<void>(resolve => {release=resolve;});
+  let started=false;
+  await page.route(/\/store-collections\/collection-0(?:\?.*)?$/,async route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    started=true;
+    await delayed;
+    await route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({data:{...collections[0],type:'EVERYBODY',products:[]}})}).catch(()=>undefined);
+  });
+  const mutations:string[]=[];
+  page.on('request',request=>{
+    if(new URL(request.url()).pathname.includes('/store-collections') && ['POST','PATCH','PUT','DELETE'].includes(request.method())) mutations.push(request.url());
+  });
+  await page.goto('/studio/store/collections/new?collectionId=collection-0&mode=edit');
+  await dismissConsent(page);
+  await expect.poll(()=>started).toBe(true);
+  await expect(page.getByText('Loading collection…',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('storeCollectionDraftSnapshot:')))).toEqual([]);
+  await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+  await page.getByRole('button',{name:/New collection/}).click();
+  await expect(page.getByRole('heading',{name:'Create Collection',exact:true})).toBeVisible();
+  release();
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('');
+  await expect(page.getByRole('button',{name:'Save changes',exact:true})).toHaveCount(0);
+  expect(mutations).toEqual([]);
+});

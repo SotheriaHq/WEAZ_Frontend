@@ -1,3 +1,4 @@
+import { useBoundSecurityAuthority } from '@/auth/useBoundSecurityAuthority';
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -247,29 +248,33 @@ function MfaEnrollmentContent({ prompt }: { prompt: SecurityPrompt }) {
 }
 
 export function MfaSettingsPanel({ actorId }: { actorId: string }) {
-  const [status, setStatus] = useState<MfaStatus | null>(null), [error, setError] = useState('');
+  const [rawStatus, setStatus] = useState<MfaStatus | null>(null), [error, setError] = useState('');
+  const authority = useBoundSecurityAuthority(actorId);
   const [version, setVersion] = useState(0), [mode, setMode] = useState<MfaJourneyMode | null>(null);
   const initialIdentity = useRef(identity());
+  const status = authority.identity && authority.identity === initialIdentity.current ? rawStatus : null;
   const chosenMode = useRef(mode); chosenMode.current = mode;
   const passkeySupport = usePasskeySupport(status?.passkeys);
   const current = () => Boolean(initialIdentity.current) && identity() === initialIdentity.current;
   useEffect(() => securityChallenges.onCancel(() => { setMode(null); setStatus(null); setVersion(value => value + 1); }), []);
   useEffect(() => {
-    const controller = new AbortController(); setError('');
-    initialIdentity.current = identity();
-    if (!initialIdentity.current?.startsWith(`${actorId}:`)) {
-      setError('Sign in again to manage verification for this account.'); return () => controller.abort();
+    const controller = new AbortController(); setError(''); setStatus(null);
+    if (initialIdentity.current !== authority.identity) setMode(null);
+    initialIdentity.current = authority.identity;
+    if (!authority.identity) {
+      if (!authority.pending) setError('Your sign-in could not be confirmed. Retry verification methods or sign in again.');
+      return () => controller.abort();
     }
-    SecurityMfaApi.status(controller.signal).then(result => { if (!controller.signal.aborted && current()) setStatus(result); })
+    SecurityMfaApi.status(controller.signal, authority.identity).then(result => { if (!controller.signal.aborted && current()) setStatus(result); })
       .catch(failure => { if (!controller.signal.aborted) setError(mfaErrorMessage(failure)); });
     return () => controller.abort();
-  }, [actorId, version]);
+  }, [actorId, version, authority.identity, authority.pending]);
   const close = () => { chosenMode.current = null; setMode(null); setVersion(value => value + 1); };
   return <section className="space-y-4 py-6" data-settings-section>
     <SettingsSectionHeading>Multi-factor authentication (MFA)</SettingsSectionHeading>
     <p>Add an extra proof of identity to protect financial and security actions.</p>
     {!status && !error ? <p role="status">Loading verification methods…</p> : null}
-    {error ? <><p role="alert">{error}</p><Button onClick={() => setVersion(value => value + 1)}>Retry methods</Button></> : null}
+    {error ? <><p role="alert">{error}</p><Button onClick={() => { authority.retry(); setVersion(value => value + 1); }}>Retry methods</Button></> : null}
     {status ? <>
       {!status.factors.length ? <p>No verification methods are set up yet.</p> : <>
         <p>{status.recoveryCodesRemaining} unused recovery codes. Keep at least one verified method.</p>
@@ -290,6 +295,6 @@ export function MfaSettingsPanel({ actorId }: { actorId: string }) {
       <Button variant="secondary" onClick={() => setVersion(value => value + 1)}>Refresh verification methods</Button>
     </> : null}
     <Link to="/settings/mfa-recovery" className="inline-block py-3 underline">Lost your verification methods? Review sign-in security recovery</Link>
-    {mode ? <MfaSetupModal mode={mode} isCurrent={() => chosenMode.current === mode && current()} onClose={close} /> : null}
+    {mode && authority.identity && authority.identity === initialIdentity.current ? <MfaSetupModal mode={mode} isCurrent={() => chosenMode.current === mode && current()} onClose={close} /> : null}
   </section>;
 }

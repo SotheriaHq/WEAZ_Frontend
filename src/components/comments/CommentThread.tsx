@@ -1,3 +1,5 @@
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import React, { useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CommentTarget, CommentV2Dto } from '@/types/comments';
@@ -17,7 +19,7 @@ type Props = {
   className?: string;
 };
 
-const CommentThread: React.FC<Props> = ({ targetType, targetId, className }) => {
+const CommentThreadForViewer: React.FC<Props> = ({ targetType, targetId, className }) => {
   const queryClient = useQueryClient();
   const [items, setItems] = React.useState<CommentV2Dto[]>([]);
   const [hasNext, setHasNext] = React.useState(false);
@@ -165,6 +167,10 @@ const CommentThread: React.FC<Props> = ({ targetType, targetId, className }) => 
   );
 };
 
+const CommentThread: React.FC<Props> = (props) => {
+  const viewer = useSelector((state: RootState) => state.user.profile?.id ?? 'guest');
+  return <CommentThreadForViewer key={viewer} {...props} />;
+};
 export default CommentThread;
 
 

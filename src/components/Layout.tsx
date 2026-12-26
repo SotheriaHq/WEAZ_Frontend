@@ -4,10 +4,11 @@ import { Navbar } from './Navbar';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState, AppDispatch } from '@/store';
-import { setSidebarMode, closeSidebar, selectIsMobile } from '@/features/uiSlice';
+import { setSidebarMode, closeSidebar, selectIsMobile, selectViewportWidth } from '@/features/uiSlice';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import {
   ISLAND_BOTTOM_NAV_CLEARANCE_CLASS,
+  ISLAND_BOTTOM_NAV_BREAKPOINT_PX,
   useShellViewportLocked,
 } from '@/components/navigation/IslandBottomNav';
 import { isRunwayStagePath } from '@/components/navigation/navbarChrome';
@@ -35,12 +36,15 @@ export const Layout: React.FC<LayoutProps> = ({ children, secondaryPageTitle }) 
   
   const { sidebarMode, isSidebarOpen } = useSelector((state: RootState) => state.ui);
   const isMobile = useSelector(selectIsMobile);
+  const viewportWidth = useSelector(selectViewportWidth);
+  const isMessages = location.pathname === '/messages';
+  const compactMessages = isMessages && viewportWidth < ISLAND_BOTTOM_NAV_BREAKPOINT_PX;
   const viewportLocked = useShellViewportLocked();
 
 
   const computedSidebarMode = useMemo(
-    () => computeSidebarMode(location.pathname, isMobile),
-    [location.pathname, isMobile]
+    () => computeSidebarMode(location.pathname, isMobile || compactMessages),
+    [location.pathname, isMobile, compactMessages]
   );
   const isRouteSidebarHidden = location.pathname.startsWith('/studio') || isEmbeddedMobile;
 
@@ -60,7 +64,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, secondaryPageTitle }) 
     dispatch(closeSidebar());
   }, [dispatch, location.pathname]);
 
-  const mainMarginLeft = !isEmbeddedMobile && computedSidebarMode === 'RAIL' ? '72px' : '0px';
+  const mainMarginLeft = !isEmbeddedMobile && computedSidebarMode === 'RAIL' ? (isMessages ? '76px' : '72px') : '0px';
 
   return (
     <div className="min-h-screen wiez-shell-bg text-gray-900 dark:text-white">
@@ -71,11 +75,11 @@ export const Layout: React.FC<LayoutProps> = ({ children, secondaryPageTitle }) 
       ) : null}
 
       {/* Sidebar */}
-      {!isRouteSidebarHidden && (computedSidebarMode !== 'HIDDEN' || isSidebarOpen || isMobile) && <Sidebar />}
+      {!isRouteSidebarHidden && (computedSidebarMode !== 'HIDDEN' || isSidebarOpen || isMobile || compactMessages) && <Sidebar />}
        
       {/* Main Content Area */}
       <main
-        className={`transition-[margin] duration-300 ease-out ${
+        className={`${isMessages ? 'transition-none' : 'transition-[margin] duration-300 ease-out'} ${
           isEmbeddedMobile
             ? 'min-h-screen pb-4 pt-0'
             : viewportLocked

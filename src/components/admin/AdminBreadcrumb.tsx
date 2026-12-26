@@ -8,14 +8,15 @@ export interface BreadcrumbSegment {
 
 interface AdminBreadcrumbProps {
   segments: BreadcrumbSegment[];
+  compact?: boolean;
 }
 
-const AdminBreadcrumb: React.FC<AdminBreadcrumbProps> = ({ segments }) => {
+const AdminBreadcrumb: React.FC<AdminBreadcrumbProps> = ({ segments, compact = false }) => {
   const navigate = useNavigate();
   const all: BreadcrumbSegment[] = [{ label: 'Dashboard', path: '/admin' }, ...segments];
 
   return (
-    <nav className="mb-4 flex items-center gap-1.5 text-[12px] text-theme-secondary">
+    <nav className={`${compact ? 'mb-0' : 'mb-4'} flex items-center gap-1.5 text-[12px] text-theme-secondary`}>
       {all.map((seg, i) => {
         const isLast = i === all.length - 1;
         return (

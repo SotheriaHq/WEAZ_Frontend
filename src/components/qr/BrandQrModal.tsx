@@ -37,6 +37,7 @@ const BrandQrModal: React.FC<BrandQrModalProps> = ({
       logoUrl={logoUrl}
       logoFileId={logoFileId}
       username={username}
+      usernameInside
     />
   );
 };

@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SecurityDevicesPanel } from './SecurityDevicesPanel';
 import { SecuritySessionsApi, type DeviceSession } from '@/api/SecuritySessionsApi';
-const state = vi.hoisted(() => ({ identity: 'actor:session:1:User' }));
-vi.mock('@/api/httpClient', () => ({ apiClient: {}, getApiSecurityIdentity: () => state.identity }));
+const state = vi.hoisted(() => ({ identity: 'actor:session:1:User' as string | null, listeners:new Set<()=>void>(),refresh:vi.fn() }));
+vi.mock('@/api/httpClient', () => ({ apiClient: {}, getApiSecurityIdentity: () => state.identity, subscribeAccessToken: (cb:()=>void) => {state.listeners.add(cb);return()=>state.listeners.delete(cb);}, refreshAccessToken: state.refresh }));
 vi.mock('@/api/SecuritySessionsApi', async original => ({ ...await original<typeof import('@/api/SecuritySessionsApi')>(),
   SecuritySessionsApi: { devices: vi.fn(), sessions: vi.fn(), revokeDevice: vi.fn(), revokeSession: vi.fn(), revokeOthers: vi.fn() } }));
 const when = '2026-11-11T00:00:00.000Z';
@@ -15,7 +15,7 @@ const active: DeviceSession = { id: '11111111-1111-4111-8111-111111111111', user
   isActive: true, ipAddressMasked: '192.0.*.*', endedAt: null, endedReason: null, context: 'Sign-in' };
 const ended = { ...active, id: '22222222-2222-4222-8222-222222222222', isActive: false, endedAt: when, endedReason: 'SIGN_OUT', context: 'Studio' as const };
 beforeEach(() => {
-  vi.resetAllMocks(); state.identity = 'actor:session:1:User';
+  vi.resetAllMocks(); state.identity = 'actor:session:1:User'; state.refresh.mockResolvedValue(null);
   vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
   vi.mocked(SecuritySessionsApi.devices).mockResolvedValue({ items: [device], nextCursor: null });
   vi.mocked(SecuritySessionsApi.sessions).mockResolvedValue({ items: [active, ended], nextCursor: null });
@@ -27,6 +27,13 @@ function show(actorId = 'actor') {
 }
 async function open() { fireEvent.click(await screen.findByRole('button', { name: 'View sessions' })); return screen.findByRole('dialog', { name: 'Device sessions' }); }
 describe('device session modal', () => {
+  it('loads the signed-in actor’s devices after restoring a missing bearer', async () => {
+    state.identity=null;
+    state.refresh.mockImplementationOnce(async()=>{state.identity='actor:session:1:User';state.listeners.forEach(cb=>cb());return 'fixture-token';});
+    show();
+    expect(await screen.findByRole('button',{name:'View sessions'})).toBeEnabled();
+    expect(SecuritySessionsApi.devices).toHaveBeenCalledWith({actorId:'actor',identity:'actor:session:1:User'},null,expect.any(AbortSignal));
+  });
   it('focuses the mounted portal, traps Tab and closes with Escape then restores the trigger', async () => {
     show(); const trigger = await screen.findByRole('button', { name: 'View sessions' });
     trigger.focus(); const modal = await open();

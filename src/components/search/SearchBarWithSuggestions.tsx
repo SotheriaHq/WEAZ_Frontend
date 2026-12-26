@@ -230,6 +230,14 @@ const SearchBarForAudience: React.FC<SearchBarWithSuggestionsProps & { audience:
             return;
           }
 
+          if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !open) {
+            event.preventDefault();
+            setLocalRecent(getRecentSearches(audience));
+            setOpen(true);
+            setActiveIndex(-1);
+            return;
+          }
+
           if (!open || entries.length === 0) {
             return;
           }

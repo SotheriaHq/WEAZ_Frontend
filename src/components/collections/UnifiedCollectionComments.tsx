@@ -1,3 +1,5 @@
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CommentsApi } from '@/api/CommentsApi';
@@ -19,7 +21,7 @@ interface Props {
   highlightCommentId?: string;
 }
 
-const UnifiedCollectionComments: React.FC<Props> = ({ collectionId, onCommentAdded, highlightCommentId }) => {
+const UnifiedCollectionCommentsForViewer: React.FC<Props> = ({ collectionId, onCommentAdded, highlightCommentId }) => {
   const queryClient = useQueryClient();
   const [items, setItems] = React.useState<CommentV2Dto[]>([]);
   const [cursor, setCursor] = React.useState<string | null>(null);
@@ -36,14 +38,7 @@ const UnifiedCollectionComments: React.FC<Props> = ({ collectionId, onCommentAdd
   React.useEffect(() => { busyRef.current = busy; }, [busy]);
   React.useEffect(() => { cursorRef.current = cursor; }, [cursor]);
   
-  const me = React.useMemo(() => {
-    try {
-      const state = (window as any).__REDUX_STATE__ || {};
-      return state.user?.profile || null;
-    } catch {
-      return null;
-    }
-  }, []);
+  const me = useSelector((state: RootState) => state.user.profile);
 
   const load = React.useCallback(async (reset = false) => {
     if (busyRef.current) return;
@@ -367,4 +362,8 @@ const UnifiedCollectionComments: React.FC<Props> = ({ collectionId, onCommentAdd
   );
 };
 
+const UnifiedCollectionComments: React.FC<Props> = (props) => {
+  const viewer = useSelector((state: RootState) => state.user.profile?.id ?? 'guest');
+  return <UnifiedCollectionCommentsForViewer key={viewer} {...props} />;
+};
 export default UnifiedCollectionComments;

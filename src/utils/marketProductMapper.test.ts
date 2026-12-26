@@ -46,4 +46,13 @@ describe('normalizeMarketProduct', () => {
     expect(product?.name).toBe('Titled Product');
     expect(product?.entityType).toBe('PRODUCT');
   });
+
+  it('marks low stock from per-size stock, not from a small total', () => {
+    const map = (stock: Record<string, unknown>) => normalizeMarketProduct({ id: 'p', price: 1, ...stock })?.isLowStock;
+    expect(map({ totalStock: 5 })).toBe(false);
+    expect(map({ totalStock: 3 })).toBe(true);
+    expect(map({ totalStock: 0 })).toBe(false);
+    expect(map({ totalStock: 12, sizes: ['S', 'M'], variants: [{ id: 'a', size: 'S', stock: 10 }, { id: 'b', size: 'M', stock: 2 }] })).toBe(true);
+    expect(map({ totalStock: 8, sizes: ['S', 'M'], sizeStock: { S: 4, M: 4 } })).toBe(false);
+  });
 });

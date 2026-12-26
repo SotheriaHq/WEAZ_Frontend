@@ -4,14 +4,17 @@ const origin='http://127.0.0.1:4181';
 const brandId='11111111-1111-4111-8111-111111111111';
 const story='Fixture Atelier creates bespoke Nigerian garments using careful weaving and hand finishing. This is a synthetic brand story used for layout verification.';
 const cover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="520"><rect width="400" height="520" fill="#dbc9b5"/><path d="M80 140 L160 80 L200 130 L240 80 L320 140 L280 400 L120 400 Z" fill="#65465e"/></svg>');
+const landscapeCover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="640" height="420" fill="#514668"/></svg>');
+const squareCover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="620" height="620"><rect width="620" height="620" fill="#796578"/></svg>');
 const banner='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280"><rect width="1000" height="280" fill="#fdfdfd"/></svg>');
 const user={id:brandId,type:'BRAND',role:'USER',email:'private-fixture@example.com',firstName:'Fixture',lastName:'Owner',username:'fixtureatelier',brandFullName:'Fixture Atelier',bannerImage:`${origin}/fixture-owner-banner.svg`,profileImage:`${origin}/fixture-owner-logo.svg`,brandDescription:story,brandCountry:'Nigeria',brandState:'Lagos',brandCity:'Lagos',brandTags:['adire','a-long-specialty-without-spaces'],storeId:brandId,activeBrandId:brandId,isEmailVerified:true,isVerifiedBrand:true,verificationBadgeVisible:true,gender:'MAN',brandMemberships:[{brandId,brandName:'Fixture Atelier',role:'OWNER',status:'ACTIVE',isOwner:true}]};
 const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Atelier',username:'fixtureatelier',description:story,tags:user.brandTags,country:'Nigeria',state:'Lagos',city:'Lagos',storeStatus:'OPEN',isStoreOpen:true,verified:true,verificationBadgeVisible:true,bannerImage:`${origin}/fixture-owner-banner.svg`,logoImage:`${origin}/fixture-owner-logo.svg`,socialLinks:{website:'https://example.com'},contactInfo:{phone:'+2348000000000',businessType:'Designer'}};
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light"){
-  const secondProduct={...product,id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false){
+  const secondProduct={...product,...(naturalFixture ? { thumbnail:landscapeCover, images:[{url:landscapeCover}] } : {}),id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
+  const thirdProduct={...product,id:'product-03',name:'Square fixture garment',thumbnail:squareCover,images:[{url:squareCover}]};
   const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
   const pendingDesign={...design,id:'pending-design-01',title:'Owner Pending Design',status:'IN_REVIEW',publicationStatus:'IN_REVIEW'};
   const failedDesign={...design,id:'failed-design-01',title:'Owner Failed Design',status:'FAILED',publicationStatus:'FAILED'};
@@ -40,15 +43,24 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:viewer,...viewer});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
+    if(path.endsWith('/public/storefronts/fixtureatelier'))return ok({ownerId:brandId,slug:'fixtureatelier',displayName:'Fixture Atelier'});
     if(path.endsWith('/brands/'+brandId+'/products')||path.endsWith('/store/brands/'+brandId+'/products')){
+      const canonicalBrandId=distinctCatalogScope?'44444444-4444-4444-8444-444444444444':brandId;
+      const catalogScope={brandId:canonicalBrandId,ownerId:brandId};
+      const scopedProduct=(item:typeof product)=>({...item,brandId:canonicalBrandId,brand:{...item.brand,id:canonicalBrandId}});
       const category=url.searchParams.get('category');
       const query=url.searchParams.get('q')?.toLowerCase();
-      let items=storeCounts?[product,secondProduct]:[product];
+      const extraProducts=searchFixture?Array.from({length:9},(_,i)=>({...product,id:`search-fixture-${i}`,name:`Owner garment ${i+1} with full long label`,price:95000+i})):[];
+      let items=naturalFixture?[product,secondProduct,thirdProduct,...extraProducts]:storeCounts?[product,secondProduct,...extraProducts]:[product,...extraProducts];
+      if(searchFixture&&query==='ow'){await new Promise(resolve=>setTimeout(resolve,500));return ok({catalogScope,items:[scopedProduct({...product,id:'stale-search-fixture',name:'Owner stale response'})],total:1,hasNextPage:false,nextCursor:null});}
       if(category) items=items.filter(item=>item.categorySlug===category);
       if(query) items=items.filter(item=>item.name.toLowerCase().includes(query));
       if(url.searchParams.get('sortBy')==='price_asc') items.sort((a,b)=>a.price-b.price);
-      return ok({items,total:items.length,hasNextPage:false,nextCursor:null});
+      const scopedItems=items.map(scopedProduct);
+      if(distinctCatalogScope&&query==='owner')scopedItems.push({...product,id:'foreign-product',name:'Owner foreign product'});
+      return ok({catalogScope,items:scopedItems,total:scopedItems.length,hasNextPage:false,nextCursor:null});
     }
+    if(searchFixture&&path.endsWith('/products/'+product.id))return ok(product);
     if(path.endsWith('/bag/sources/COLLECTION/'+collection.id+'/status'))return ok({
       sourceType:'COLLECTION',sourceId:collection.id,
       collection:{id:collection.id,title:collection.title,priceRange:{min:82000,max:82000,currency:'NGN'}},
@@ -84,6 +96,29 @@ async function dismissConsent(page:Page){
 async function noHorizontalOverflow(page:Page){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
 }
+for(const width of [320,390]){
+  test(`owner Store availability badge remains readable at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page);
+    await page.goto('/profile?tab=Store');
+    const store=page.getByRole('tab',{name:'Store (Open)'});
+    await expect(store).toBeVisible({timeout:20000});
+    await dismissConsent(page);
+    const badge=store.locator('[data-store-status="OPEN"]');
+    await expect(page.locator('[data-store-status]')).toHaveCount(1);
+    await expect(badge).toBeVisible();
+    await expect(badge.getByText('Open',{exact:true})).toHaveCount(0);
+    const glyph=store.locator('svg[data-aru-icon="store-open"]');
+    await expect(glyph).toBeVisible();
+    const glyphBounds=await glyph.boundingBox();
+    const tabBounds=await store.boundingBox();
+    expect(glyphBounds!.x).toBeGreaterThanOrEqual(tabBounds!.x);
+    expect(glyphBounds!.x+glyphBounds!.width).toBeLessThanOrEqual(Math.min(width,tabBounds!.x+tabBounds!.width)+1);
+    expect(glyphBounds!.width).toBeGreaterThanOrEqual(22);
+    expect(await badge.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    await noHorizontalOverflow(page);
+  });
+}
 for(const width of [360,430]){
   test(`compact owner Store, Content and About at ${width}px`,async({page},info)=>{
     await page.setViewportSize({width,height:850});
@@ -95,7 +130,11 @@ for(const width of [360,430]){
     const brandBanner=page.getByRole('img',{name:/Fixture Atelier.*banner/i});
     await expect(brandBanner).toBeVisible();
     expect((await brandBanner.boundingBox())!.height).toBeLessThanOrEqual(170);
-    await expect(page.locator('[data-store-status]')).toHaveCount(0);
+    // Availability belongs on the Store tab, not duplicated in the profile header.
+    await expect(page.locator('[data-store-status]')).toHaveCount(1);
+    await expect(store.locator('[data-store-status="OPEN"]')).toBeVisible();
+    await expect(store.locator('[data-store-status="OPEN"]').getByText('Open',{exact:true})).toHaveCount(0);
+    await expect(store.locator('svg[data-aru-icon="store-open"]')).toBeVisible();
     await expect(page.getByRole('button',{name:/^Notifications/})).toHaveCount(0);
     const menu=page.getByRole('button',{name:/Profile menu/});
     await expect(menu).toBeVisible();
@@ -115,7 +154,7 @@ for(const width of [360,430]){
     await page.screenshot({path:info.outputPath(`store-${width}.png`),fullPage:true,animations:'disabled'});
     const filter=page.getByText(/Filter and sort ·/);
     await filter.click();
-    await expect(page.getByRole('searchbox',{name:'Search this store'})).toBeVisible();
+    await expect(page.getByRole('combobox',{name:'Search this store'})).toBeVisible();
     await expect(page.getByRole('combobox',{name:'Category'})).toBeVisible();
     await expect(page.getByRole('combobox',{name:'Sort by'})).toBeVisible();
     await filter.click();
@@ -173,9 +212,11 @@ for(const width of [320,390,1440]){
     await page.screenshot({path:info.outputPath(`public-card-${width}.png`),fullPage:true,animations:'disabled'});
     const viewDesign=media.getByRole('button',{name:/View design/i});
     await expect(viewDesign).toBeVisible();
-    const compactHeight=await metadata.evaluate(el=>({height:el.getBoundingClientRect().height,title:el.querySelector('h3')!.getBoundingClientRect().height}));
+    const compactHeight=await metadata.evaluate(el=>({height:el.clientHeight,title:el.querySelector('h3')!.clientHeight,actions:(el.querySelector('.card-actions') as HTMLElement).clientHeight}));
     // At the 320px edge, the deliberately long six-figure range and full action labels may wrap; never truncate or shrink to fit.
-    expect(compactHeight.height-compactHeight.title).toBeLessThanOrEqual(width === 320 ? 126 : 102);
+    expect(compactHeight.actions).toBeLessThanOrEqual(88);
+    // The moved actions add a new minimum target row; retain the previous cap for other metadata.
+    expect(compactHeight.height-compactHeight.title-compactHeight.actions+36).toBeLessThanOrEqual(width === 320 ? 126 : 102);
     await viewDesign.click();
     await expect(page).toHaveURL(/\/runway\?.*design/i);
   });
@@ -201,10 +242,12 @@ for (const width of [320,390,1440]) {
     expect(ownerGap).toBeGreaterThanOrEqual(-1);
     expect(await media.locator('img').first().evaluate(e=>getComputedStyle(e).objectFit)).toBe('contain');
     await expect(media.getByRole('button',{name:/View design/i})).toBeVisible();
-    await expect(media.getByRole('button',{name:/Clip unavailable on your own design/i})).toBeDisabled();
-    const compactHeight=await body.evaluate(el=>({height:el.getBoundingClientRect().height,title:el.querySelector('h3')!.getBoundingClientRect().height}));
+    await expect(card.getByRole('group',{name:'Thread and Clip'}).getByRole('button',{name:/Clip unavailable on your own design/i})).toBeDisabled();
+    await expect(body.getByRole('button',{name:/clip|thread/i})).toHaveCount(0);
+    const compactHeight=await body.evaluate(el=>({height:el.clientHeight,title:el.querySelector('h3')!.clientHeight,actions:(el.querySelector('.card-actions') as HTMLElement).clientHeight}));
     // Preserve the normal narrow card's full action/price labels with a four-pixel layout tolerance.
-    expect(compactHeight.height-compactHeight.title).toBeLessThanOrEqual(width === 320 ? 106 : 102);
+    expect(compactHeight.actions).toBeLessThanOrEqual(88);
+    expect(compactHeight.height-compactHeight.title-compactHeight.actions+36).toBeLessThanOrEqual(width === 320 ? 106 : 102);
     await expect(body.getByRole('button',{name:/Open comments/i})).toBeVisible();
     await card.getByRole('button',{name:'Manage Owner Design'}).click();
     await expect(page.getByRole('menuitem',{name:/Edit/i})).toBeVisible();
@@ -265,12 +308,13 @@ for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as
     await page.goto('/profile/'+brandId+'?tab=Store');
     await dismissConsent(page);
     const main=page.locator('main');
-    const dress=main.getByText('Fixture Dress',{exact:true});
-    const jacket=main.getByText('Owner Product',{exact:true});
+    const dress=main.getByRole('heading',{name:'Fixture Dress',exact:true});
+    const jacket=main.getByRole('heading',{name:'Owner Product',exact:true});
     const counts=main.getByText(/^\d+ (items?|products?|variants?)$/i);
     await expect(dress).toBeVisible({timeout:20000});
     await expect(jacket).toBeVisible();
-    await expect(main.getByTitle('Low Stock')).toBeVisible();
+    await expect(main.getByText('Low stock',{exact:true})).toHaveCount(1);
+    await expect(main.getByText('Low stock',{exact:true})).toBeVisible();
     await expect(counts).toHaveCount(0);
     if(width<768){
       await main.getByText(/Filter and sort ·/).click();
@@ -294,6 +338,7 @@ for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as
       await main.getByPlaceholder('Search store...').fill('Fixture Dress');
       await expect(jacket).toHaveCount(0);
       await expect(dress).toBeVisible();
+      await expect(main.getByRole('option',{name:'Fixture Dress',exact:true})).toBeVisible();
       await main.getByRole('button',{name:'Clear search',exact:true}).click();
       await expect(jacket).toBeVisible();
       await main.getByPlaceholder('Search store...').fill('Fixture Dress');
@@ -355,7 +400,10 @@ for(const theme of ['light','dark'] as const){
     await page.goto('/collections/collection-01');
     await dismissConsent(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
-    await page.getByRole('button',{name:'Bag All',exact:true}).click();
+    const opener=page.getByRole('button',{name:'Bag All',exact:true});
+    const writes:string[]=[];
+    page.on('request',req=>{if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(bag|cart|orders|checkout|payments)(\/|$)/.test(new URL(req.url()).pathname))writes.push(req.method());});
+    await opener.click();
     const dialog=page.getByRole('dialog',{name:'Bag All'});
     const add=dialog.getByRole('button',{name:'Bag It',exact:true});
     const size=dialog.getByRole('button',{name:'Size',exact:true});
@@ -390,6 +438,475 @@ for(const theme of ['light','dark'] as const){
     await expect(dialog).toBeVisible();
     await expect(page.getByRole('listbox',{name:'Size'})).toHaveCount(0);
     await expect(size).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(opener).toBeFocused();
+    expect(writes).toEqual([]);
     await noHorizontalOverflow(page);
   });
 }
+
+test('public Featured Collection brings inline details into view and restores the originating card on Back', async ({page})=>{
+  await page.setViewportSize({width:1440,height:936});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await installOwnerMocks(page,true,false,true,true);
+  await page.goto('/profile/'+brandId+'?tab=Store');
+  await dismissConsent(page);
+  const main=page.locator('main');
+  const featured=main.getByRole('heading',{name:'Featured Collections',exact:true}).locator('..').locator('..').locator('..');
+  const title=featured.getByText('Fixture Collection',{exact:true});
+  await expect(title).toBeVisible({timeout:20000});
+  await title.scrollIntoViewIfNeeded();
+  const originRect=await title.boundingBox();
+  expect(originRect).not.toBeNull();
+  await title.click();
+  const heading=main.getByRole('heading',{name:'Fixture Collection',exact:true});
+  await expect(heading).toBeVisible();
+  await expect.poll(async()=> (await heading.boundingBox())?.y ?? 10000).toBeLessThan(400);
+  expect((await heading.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  await main.getByRole('button',{name:'Store',exact:true}).click();
+  await expect(title).toBeVisible();
+  await expect.poll(async()=>Math.abs(((await title.boundingBox())?.y ?? 10000)-(originRect?.y ?? 0))).toBeLessThan(35);
+});
+
+for (const [width,height] of [[390,700],[960,500],[1440,936]] as const) {
+  test(`own Store Featured Collection brings inline details into view and restores card at ${width}x${height}`,async({page})=>{
+    await page.setViewportSize({width,height});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await installOwnerMocks(page,false,false,true);
+    await page.goto('/profile?tab=Store');
+    await dismissConsent(page);
+    const main=page.locator('main');
+    const featured=main.getByRole('heading',{name:'Featured Collections',exact:true}).locator('..').locator('..').locator('..');
+    const title=featured.getByText('Fixture Collection',{exact:true});
+    await expect(title).toBeVisible({timeout:20000});
+    // Check real frame-to-frame geometry before interaction; never force a click
+    // on a moving card. The owner header identity must remain fully readable.
+    await expect.poll(()=>title.evaluate(el=>new Promise<number>(resolve=>{
+      const points:number[]=[];
+      const sample=()=>{points.push(el.getBoundingClientRect().y);if(points.length<24)requestAnimationFrame(sample);else resolve(Math.max(...points)-Math.min(...points));};
+      requestAnimationFrame(sample);
+    })),{timeout:15000}).toBeLessThanOrEqual(1);
+    for(const text of ['Fixture Atelier','Lagos, Lagos, Nigeria']){
+      const identity=main.getByText(text,{exact:true}).first();
+      await expect(identity).toBeVisible();
+      const geometry=await identity.evaluate(el=>{
+        const wrapper=el.parentElement!;const bounds=wrapper.getBoundingClientRect();
+        const range=document.createRange();range.selectNodeContents(el);
+        const rects=Array.from(range.getClientRects());
+        return {horizontal:rects.length>0&&rects.every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1),
+          vertical:rects.length>0&&rects.every(r=>r.top>=bounds.top-2&&r.bottom<=bounds.bottom+2),
+          contentWidth:wrapper.scrollWidth,wrapperWidth:wrapper.clientWidth};
+      });
+      expect(geometry.horizontal,`${text} horizontal ${JSON.stringify(geometry)}`).toBe(true);
+      expect(geometry.vertical,`${text} vertical ${JSON.stringify(geometry)}`).toBe(true);
+      expect(geometry.contentWidth).toBeLessThanOrEqual(geometry.wrapperWidth+1);
+    }
+    await title.scrollIntoViewIfNeeded();
+    const origin=await title.boundingBox();
+    const trigger=title.locator('xpath=ancestor::*[@role="button"][1]');
+    await title.click();
+    const target=main.locator('[aria-label="Collection details"]');
+    const heading=target.getByRole('heading',{name:'Fixture Collection',exact:true});
+    await expect(heading).toBeVisible();
+    await expect(target).toBeFocused();
+    await expect.poll(async()=> (await heading.boundingBox())?.y ?? 10000).toBeLessThan(Math.min(400,height*.75));
+    expect((await heading.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+    await target.getByRole('button',{name:'Store',exact:true}).click();
+    await expect(title).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await expect.poll(async()=>Math.abs(((await title.boundingBox())?.y ?? 10000)-(origin?.y ?? 0))).toBeLessThan(35);
+  });
+}
+
+async function expectNaturalImage(page: Page, title: string) {
+  const frame = page.locator('[data-intrinsic-media-frame]').filter({has:page.getByRole('img',{name:title,exact:true})}).first();
+  const image = frame.getByRole('img',{name:title,exact:true});
+  await expect(image).toBeVisible({timeout:20000});
+  await image.scrollIntoViewIfNeeded();
+  await expect.poll(()=>image.evaluate((el: HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(()=>frame.evaluate(el=>{
+    const image=el.querySelector('img')!;
+    const a=el.getBoundingClientRect();
+    const b=image.getBoundingClientRect();
+    return Math.abs(a.height/a.width-image.naturalHeight/image.naturalWidth)+Math.abs(a.width-b.width)/a.width+Math.abs(a.height-b.height)/a.height;
+  })).toBeLessThan(0.035);
+  expect(await image.evaluate(el=>getComputedStyle(el).objectFit)).toBe('contain');
+}
+
+for (const width of [390,1440]) {
+  test(`public Store products and featured collection use their natural image geometry ${width}`, async ({page})=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,true,false,true,true,'light',true);
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    await expectNaturalImage(page,'Owner Product');
+    await expectNaturalImage(page,'Fixture Dress');
+    await expectNaturalImage(page,'Square fixture garment');
+    await expectNaturalImage(page,'Fixture Collection');
+    await noHorizontalOverflow(page);
+  });
+
+  test(`owner Studio Store product tiles respect portrait, landscape and square images ${width}`, async ({page})=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,false,false,true,false,'dark',true);
+    await page.goto('/studio/store');
+    await dismissConsent(page);
+    for(const title of ['Owner Product','Fixture Dress','Square fixture garment']) {
+      await expectNaturalImage(page,title);
+    }
+    await noHorizontalOverflow(page);
+  });
+}
+
+for(const theme of ['light','dark'] as const){
+  for(const width of [320,360,760,1440]){
+    for(const viewer of ['guest','shopper','owner'] as const){
+      test(`design cards keep natural aspect and lower-right stacked labelled actions at ${width}px in ${theme} (${viewer})`,async({page},info)=>{
+        await page.setViewportSize({width,height:900});
+        await installOwnerMocks(page,viewer!=='owner',false,false,viewer==='guest',theme);
+        await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{sessionStorage.setItem('fixture-share',JSON.stringify(data));}}));
+        const sizes=[[400,500],[627,627],[800,400],[300,600]];
+        const designs=[[0,0,1],[1234,1250,4],[1,1,2],[987654,987654,12]].map(([threadsCount,commentsCount,itemCount],index)=>{
+          const [w,h]=sizes[index];
+          const color=['#fffefb','#171528','#af7595','#f5e3b8'][index];
+          const img='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${color}"/></svg>`);
+          return {...design,id:`action-design-${index}`,title:`Ceremony Garment ${index+1}`,coverImage:img,
+            medias:[{id:`media-${index}`,file:{url:img,...(index%2===0 ? {width:w,height:h} : {})}}],
+            coverMediaId:`media-${index}`,threadsCount,commentsCount,itemCount,postsCount:itemCount,isThreaded:viewer==='shopper'&&index===1};
+        });
+        await page.route(/\/designs\/user\//,route=>route.request().method()==='GET'
+          ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{items:new URL(route.request().url()).searchParams.has('onlyDeleted')?[]:designs,hasNextPage:false}})})
+          :route.fallback());
+        await page.route(/\/collections\/action-design-\d+\/reactions(?:\?|$)/,route=>route.request().method()==='GET'
+          ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{users:[],totalThreads:0,totalDislikes:0}})})
+          :route.fallback());
+        await page.goto(viewer==='owner'?'/profile?tab=Content':`/profile/${brandId}?tab=Content`);
+        const cards=page.locator('[data-compact-brand-design="true"]');
+        await expect(cards).toHaveCount(4,{timeout:20000});
+        await dismissConsent(page);
+        await expect.poll(async()=>cards.evaluateAll(nodes=>nodes.every(card=>{
+          const image=card.querySelector('[data-card-media] img') as HTMLImageElement;
+          const media=card.querySelector('[data-card-media]') as HTMLElement;
+          return !!image?.complete && image.naturalWidth>0 && Math.abs(media.clientWidth/media.clientHeight-image.naturalWidth/image.naturalHeight)<.025;
+        })),{timeout:15000}).toBe(true);
+        const issues=await cards.evaluateAll(nodes=>nodes.flatMap(card=>{
+          const found:string[]=[];
+          const media=card.querySelector('[data-card-media]')!.getBoundingClientRect();
+          const box=card.getBoundingClientRect();
+          const group=card.querySelector('[aria-label="Design interactions"]')!;
+          const rail=card.querySelector('[data-card-photo-actions]')!;
+          const railBox=rail.getBoundingClientRect();
+          const stack=[...rail.querySelectorAll('button')];
+          const buttons=[...stack,...group.querySelectorAll('button')];
+          if(stack.length!==3)found.push('rail control count');
+          const stackBoxes=stack.map(button=>button.getBoundingClientRect());
+          if(stackBoxes.some((r,i)=>i>0&&r.top<stackBoxes[i-1].bottom-.75))found.push('not vertically stacked');
+          if(rail.classList.contains('card-photo-actions--overlay')){
+            if(railBox.right>media.right+.5||railBox.right<media.right-10||railBox.bottom>media.bottom+.5||railBox.bottom<media.bottom-10||railBox.top<media.top-.5)found.push('rail not lower-right');
+            if(railBox.width>media.width*.7)found.push('rail too wide');
+          }else if(railBox.top<media.bottom-1||railBox.right<media.right-12)found.push('short rail not lower-right below media');
+          const manage=card.querySelector('[aria-label^="Manage "]');
+          if(manage&&rail.contains(manage))found.push('management in rail');
+          const scale=box.width/(card as HTMLElement).offsetWidth;
+          if(getComputedStyle(rail).backgroundColor!=='rgba(0, 0, 0, 0)')found.push('photo rail background');
+          const glyph=rail.querySelector('.thread-activity-indicator');
+          const count=rail.querySelector('.thread-count-btn');
+          if(!glyph||!count)found.push('missing distinct Thread controls');
+          else {
+            const text=document.createRange();text.selectNodeContents(count);
+            const visibleGap=(text.getBoundingClientRect().top-glyph.getBoundingClientRect().bottom)/scale;
+            if(visibleGap<-.75||visibleGap>6)found.push(`Thread glyph/count gap ${visibleGap}`);
+            if(rail.classList.contains('card-photo-actions--overlay')&&getComputedStyle(count).textShadow==='none')found.push('missing photo text contrast');
+          }
+          if(buttons.length!==5)found.push(`buttons ${buttons.length}`);
+          const footerButtons=[...group.querySelectorAll('button')];
+          footerButtons.forEach(button=>{
+            const style=getComputedStyle(button);
+            if(style.borderTopWidth!=='1px'||style.backgroundColor!=='rgba(0, 0, 0, 0)')found.push('footer action lacks compact outline');
+            if(!button.querySelector('svg'))found.push('footer action missing glyph');
+          });
+          if(footerButtons.length===2){
+            const first=footerButtons[0].getBoundingClientRect(),second=footerButtons[1].getBoundingClientRect();
+            const gap=(second.left-first.right)/scale;
+            if(gap<0||gap>6)found.push(`footer action spacing ${gap}`);
+          }
+          buttons.forEach(button=>{
+            const r=button.getBoundingClientRect();
+            if(r.width/scale<35.9||r.height/scale<35.9)found.push(`target ${button.ariaLabel} ${r.width}x${r.height}`);
+            if(group.contains(button)&&r.top<media.bottom-1)found.push(`metadata action over photo ${button.ariaLabel}`);
+            if(r.left<box.left-0.5||r.right>box.right+0.5)found.push(`outside ${button.ariaLabel}`);
+          });
+          const labels=[...card.querySelectorAll('.card-actions__label,.card-actions__meta,.thread-count-btn')].map(node=>{
+            const range=document.createRange();range.selectNodeContents(node);
+            return {text:node.textContent,size:parseFloat(getComputedStyle(node).fontSize),lines:new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size,rect:range.getBoundingClientRect()};
+          });
+          labels.forEach((label,i)=>{
+            if(label.size<9)found.push(`small ${label.text} ${label.size}`);
+            if(label.lines>(/Comments?$|threads?$/i.test(label.text??'') ? 2 : 1))found.push(`wrapped ${label.text}`);
+            if(label.rect.left<box.left||label.rect.right>box.right)found.push(`clipped ${label.text}`);
+            labels.slice(i+1).forEach(other=>{
+              if(label.rect.left<other.rect.right&&other.rect.left<label.rect.right&&label.rect.top<other.rect.bottom&&other.rect.top<label.rect.bottom)found.push(`overlap ${label.text}/${other.text}`);
+            });
+          });
+          return found;
+        }));
+        expect(issues).toEqual([]);
+        await noHorizontalOverflow(page);
+        await cards.first().scrollIntoViewIfNeeded();
+        await page.screenshot({path:info.outputPath(`card-actions-${viewer}-${width}-${theme}.png`),fullPage:true,animations:'disabled'});
+        const url=page.url();
+        const exactCard=cards.filter({has:page.getByRole('heading',{name:'Ceremony Garment 1',exact:true})});
+        await exactCard.getByRole('button',{name:'Share',exact:true}).click();
+        const shared=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fixture-share')||'null'));
+        expect(shared.title).toBe('Ceremony Garment 1');
+        expect(new URL(shared.url).pathname).toBe('/designs/action-design-0');
+        expect(page.url()).toBe(url);
+        const clip=exactCard.getByRole('button',{name:viewer==='owner'?'Clip unavailable on your own design':'Clip design'});
+        if(viewer==='owner') await expect(clip).toBeDisabled();
+        else if(viewer==='guest'){
+          let savedWrites=0;
+          page.on('request',req=>{if(/\/saved(?:\?|$)/.test(req.url()) && ['POST','DELETE'].includes(req.method()))savedWrites++});
+          await clip.click({timeout:10000});
+          await expect(page.getByText('Please sign in to clip this design.',{exact:true})).toBeVisible();
+          expect(savedWrites).toBe(0);
+        }else await clip.click({timeout:10000});
+        const count=exactCard.getByRole('button',{name:'View 0 threads',exact:true});
+        await count.click({timeout:10000});
+        const threads=page.getByRole('dialog',{name:'Threads',exact:true});
+        await expect(threads).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(threads).toHaveCount(0);
+        await expect(count).toBeFocused();
+        expect(page.url()).toBe(url);
+      });
+    }
+  }
+}
+
+
+for(const width of [360, 768, 1024, 1440]){
+  test(`Clips media geometry follows brand Content cards at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,true);
+    const sizes=[[400,520],[627,627],[800,400],[300,600]];
+    const saved=Array.from({length:4},(_,index)=>{
+      const [w,h]=sizes[index];
+      const img='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#af7595"/></svg>`);
+      return {id:`saved-${index}`,targetId:`design-${index}`,targetType:'DESIGN',title:`Fixture Clip ${index}`,
+      thumbnail:img,...(index%2===0?{thumbnailWidth:w,thumbnailHeight:h}:{}),price:75000,brand:{id:brandId,isBrand:true,brandFullName:'Fixture Atelier',username:'fixtureatelier'},
+      createdAt:'2026-11-01T00:00:00Z'};
+    });
+    await page.route(/\/saved\/me(?:\?|$)/,route=>route.request().method()==='GET'
+      ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:saved})})
+      :route.fallback());
+    await page.goto(`/profile/${brandId}?tab=Content`);
+    await dismissConsent(page);
+    const brandMedia=page.locator('[data-public-content-card] [data-card-media]').first();
+    await expect(brandMedia).toBeVisible({timeout:20000});
+    await expect.poll(()=>brandMedia.evaluate(el=>{const img=el.querySelector('img');return !!img?.complete && img.naturalWidth>0 && Math.abs(el.clientWidth/el.clientHeight-img.naturalWidth/img.naturalHeight)<.025;})).toBe(true);
+    const brandGeometry=await brandMedia.evaluate(el=>({width:el.clientWidth,ratio:el.clientWidth/el.clientHeight}));
+    await page.goto('/profile?tab=clips');
+    const grid=page.locator('[data-clips-grid]');
+    await expect(grid.getByText('Fixture Clip 0',{exact:true})).toBeVisible({timeout:20000});
+    await expect(grid.getByRole('button',{name:/Unclip Fixture Clip/})).toHaveCount(4);
+    await expect.poll(()=>grid.locator('[data-content-tile-media]').evaluateAll(nodes=>nodes.every(el=>{
+      const img=el.querySelector('img');
+      return !!img?.complete && img.naturalWidth>0 && Math.abs(el.clientWidth/el.clientHeight-img.naturalWidth/img.naturalHeight)<.025;
+    })),{timeout:15000}).toBe(true);
+    const geometry=await grid.evaluate(el=>{
+      const cards=[...el.children];
+      const media=cards[0].querySelector('button > div') as HTMLElement;
+      return {cols:new Set(cards.map(card=>Math.round(card.getBoundingClientRect().left))).size,width:media.clientWidth,ratio:media.clientWidth/media.clientHeight};
+    });
+    expect(geometry.cols).toBe(width>=1280?3:width===768?1:2);
+    expect(Math.abs(geometry.ratio-brandGeometry.ratio)).toBeLessThan(.025);
+    expect(geometry.width/brandGeometry.width).toBeGreaterThanOrEqual(.75);
+    expect(geometry.width/brandGeometry.width).toBeLessThanOrEqual(1.25);
+    await noHorizontalOverflow(page);
+  });
+}
+for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[1440,true]] as const){
+ test(`Store inline search has stable accessible suggestions at ${width}px (${visitor?'visitor':'owner'})`,async({page})=>{
+  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,width===430?'dark':'light',false,true,visitor);
+  await page.goto(visitor?'/brand/fixtureatelier?tab=Store':'/profile?tab=Store');await dismissConsent(page);
+  const main=page.locator('main');await expect(main.getByText('Owner Product',{exact:true})).toBeVisible({timeout:20000});
+  if(width<768)await main.getByText(/Filter and sort ·/).click();else await main.getByRole('button',{name:'Open search'}).click();
+  const input=main.getByRole('combobox',{name:width<768?'Search this store':'Search',exact:true});
+  await expect(input).toBeVisible();const anchor=width<768?main.getByRole('combobox',{name:'Category'}):main.getByRole('button',{name:'All Items',exact:true});
+  const before=await anchor.boundingBox();
+  await input.fill('Ow');await page.waitForTimeout(300);await input.fill('Owner');
+  const option=main.getByRole('option',{name:'Owner Product',exact:true});await expect(option).toBeVisible();
+  await expect(main.getByRole('option',{name:'Owner foreign product',exact:true})).toHaveCount(0);
+  await page.waitForTimeout(550);await expect(main.getByRole('option',{name:'Owner stale response',exact:true})).toHaveCount(0);await expect(option).toBeVisible();
+  const after=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(before![k]-after![k])).toBeLessThanOrEqual(2);
+  expect(await option.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+  const dropdown=main.getByTestId('catalog-store-suggestions');
+  const overlay=await dropdown.evaluate((el,anchorRect)=>{
+    const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+    const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;ctx.fillRect(0,0,1,1);
+    const popup=el.getBoundingClientRect();
+    const left=Math.max(popup.left,anchorRect?.x??popup.left,0);
+    const right=Math.min(popup.right,(anchorRect?.x??popup.left)+(anchorRect?.width??popup.width),innerWidth);
+    const top=Math.max(popup.top,anchorRect?.y??popup.top,0);
+    const bottom=Math.min(popup.bottom,(anchorRect?.y??popup.top)+(anchorRect?.height??popup.height),innerHeight);
+    const x=right>left?(left+right)/2:Math.max(1,Math.min(innerWidth-1,popup.left+popup.width/2));
+    const y=bottom>top?(top+bottom)/2:Math.max(1,Math.min(innerHeight-1,popup.top+Math.min(12,popup.height/2)));
+    const docks=Array.from(document.querySelectorAll<HTMLElement>('nav[aria-label="Primary navigation"]')).map(nav=>nav.getBoundingClientRect()).filter(rect=>rect.height>0&&rect.top>innerHeight*.5&&rect.bottom>innerHeight-40&&rect.right>popup.left&&rect.left<popup.right);
+    const safeBottom=Math.min(innerHeight,...docks.map(rect=>rect.top));
+    return {alpha:ctx.getImageData(0,0,1,1).data[3],topmost:el.contains(document.elementFromPoint(x,y)),clearOfDock:popup.bottom<=safeBottom+1};
+  },after);
+  expect(overlay).toEqual({alpha:255,topmost:true,clearOfDock:true});
+  const scrollBefore=await page.evaluate(()=>window.scrollY);
+  for(let i=0;i<8;i++)await input.press('ArrowDown');
+  await expect(main.getByRole('option',{name:/Owner garment 7/})).toHaveAttribute('aria-selected','true');
+  expect(await dropdown.evaluate(node=>node.scrollTop)).toBeGreaterThan(0);
+  expect(Math.abs(await page.evaluate(()=>window.scrollY)-scrollBefore)).toBeLessThanOrEqual(2);
+  const afterScroll=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(after![k]-afterScroll![k])).toBeLessThanOrEqual(2);
+  await input.fill('missing');await expect(main.getByText('No matching products in loaded results.')).toBeVisible();
+  await input.fill('Owner');await expect(option).toBeVisible();await input.press('ArrowDown');await expect(option).toHaveAttribute('aria-selected','true');await input.press('Enter');
+  await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:1})).toBeVisible();
+  await main.getByRole('button',{name:/Back to/}).click();await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:3})).toBeVisible();
+  await noHorizontalOverflow(page);
+ });
+}
+
+for(const [state,width,theme] of [['OPEN',390,'light'],['CLOSED',1440,'dark']] as const) {
+  test(`public Store tab shows only canonical ${state} glyph without text or pill at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,true,false,false,true,theme);
+    await page.route(new RegExp('/brands/'+brandId+'(?:\\?|$)'),route=>route.request().method()==='GET'
+      ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{...brand,storeStatus:state,isStoreOpen:state==='OPEN'}})})
+      :route.fallback());
+    await page.goto('/profile/'+brandId+'?tab=Store');await dismissConsent(page);
+    const label=state==='OPEN'?'Open':'Closed';
+    const tab=page.getByRole('tab',{name:`Store (${label})`,exact:true});
+    const badge=tab.locator(`[data-store-status="${state}"]`);
+    const glyph=badge.locator(`svg[data-aru-icon="store-${label.toLowerCase()}"]`);
+    await expect(glyph).toBeVisible({timeout:20000});
+    await expect(badge.getByText(label,{exact:true})).toHaveCount(0);
+    expect((await glyph.boundingBox())!.width).toBeGreaterThanOrEqual(22);
+    expect(await badge.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    await noHorizontalOverflow(page);
+  });
+}
+
+for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
+  test(`unavailable public product has the transparent red stamp across the muted purple Bag It button at ${width}px ${theme}`, async ({page},info)=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,true,false,true,false,theme);
+    const closed={...product,id:'closed-product',name:'Unavailable fixture garment',brand:{...product.brand,acceptsOrders:false}};
+    await page.route(new RegExp('/brands/'+brandId+'/products(?:\\?|$)'),route=>route.request().method()==='GET'
+      ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{catalogScope:{brandId,ownerId:brandId},items:[closed,product],total:2,hasNextPage:false,nextCursor:null}})})
+      :route.fallback());
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const card=page.locator('[data-card-branch="product"]').filter({has:page.getByRole('heading',{name:closed.name,exact:true})});
+    const stamp=card.getByText('Orders off',{exact:true});
+    const bag=card.getByRole('button',{name:'Bag It'});
+    await expect(stamp).toBeVisible({timeout:20000});
+    await expect(bag).toBeDisabled();
+    await expect(bag).not.toHaveClass(/wiez-bag-heartbeat/);
+    const geometry=await card.evaluate(el=>{
+      const wrapper=el.querySelector('[data-orders-off-stamp]')!;
+      const stamp=wrapper.firstElementChild!;
+      const button=el.querySelector('button[aria-label="Bag It"]')!;
+      const a=stamp.getBoundingClientRect(),b=button.getBoundingClientRect();
+      const overlap=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+      return {overlap:overlap/(a.width*a.height),centerFraction:((a.top+a.bottom)/2-b.top)/b.height,pointer:getComputedStyle(wrapper).pointerEvents,rotation:getComputedStyle(stamp).transform};
+    });
+    expect(geometry.overlap).toBeGreaterThan(.9);
+    expect(geometry.centerFraction).toBeGreaterThan(0);
+    expect(geometry.centerFraction).toBeLessThan(.45);
+    expect(geometry.pointer).toBe('none');
+    expect(geometry.rotation).not.toBe('none');
+    const open=page.locator('[data-card-branch="product"]').filter({has:page.getByRole('heading',{name:product.name,exact:true})});
+    await expect(open.getByText('Orders off',{exact:true})).toHaveCount(0);
+    const enabled= open.getByRole('button',{name:'Bag It'});
+    await expect(enabled).toBeEnabled();
+    // Real CSS paint: disabled status retains the exact eligible purple hue, only muted.
+    const paint=async(button:typeof bag)=>button.evaluate(el=>{
+      const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+      const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;
+      ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);
+    });
+    const livePaint=await paint(enabled),mutedPaint=await paint(bag);
+    expect(livePaint[2]).toBeGreaterThan(livePaint[0]);
+    expect(livePaint[0]).toBeGreaterThan(livePaint[1]);
+    expect(livePaint[3]).toBe(255);
+    expect(mutedPaint[3]).toBeGreaterThan(120);
+    expect(mutedPaint[3]).toBeLessThan(230);
+    for(let channel=0;channel<3;channel++)expect(Math.abs(mutedPaint[channel]-livePaint[channel])).toBeLessThanOrEqual(3);
+    const glyph=bag.locator('svg[data-aru-icon="bag"]');
+    const label=bag.getByText('Bag It',{exact:true});
+    await expect(glyph).toBeVisible();
+    await expect(glyph).toHaveAttribute('data-aru-active','true');
+    await expect(label).toBeVisible();
+    // The stamp is a transparent outline and lettering, never an opaque layer masking the original action.
+    expect(await stamp.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    const buttonBounds=await bag.boundingBox();
+    const stampBounds=await stamp.boundingBox();
+    for(const item of [glyph,label]){
+      const bounds=await item.boundingBox();
+      expect(bounds!.width).toBeGreaterThan(12);
+      expect(bounds!.height).toBeGreaterThan(8);
+      expect(bounds!.x).toBeGreaterThanOrEqual(buttonBounds!.x);
+      expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(buttonBounds!.x+buttonBounds!.width+1);
+      expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(buttonBounds!.y+buttonBounds!.height+1);
+      // The stamp is still layered on the button, but neither underlying glyph
+      // nor label is painted through the red lettering.
+      expect(stampBounds!.y+stampBounds!.height).toBeLessThanOrEqual(bounds!.y+1);
+      expect(await item.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.9);
+    }
+    await card.screenshot({path:info.outputPath(`orders-off-muted-purple-${width}-${theme}.png`),animations:'disabled'});
+    await noHorizontalOverflow(page);
+  });
+}
+
+test('direct public collection uses exact resolved browser title, and missing private collection stays generic noindex',async({page})=>{
+  await page.setViewportSize({width:390,height:850});await installOwnerMocks(page,true,false,true,true);
+  const requests:string[]=[];
+  await page.route(/\/public\/seo\/resolve(?:\?|$)/,async route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    const exact=new URL(route.request().url()).searchParams.get('path')??'';
+    requests.push(exact);
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true'};
+    if(exact==='/collections/collection-01'){
+      const title='Fixture Collection | ARU';
+      return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({data:{title,description:'Public fixture',robots:'noindex,nofollow',canonicalUrl:'https://weaz.me'+exact,httpStatus:200,og:{title,description:'Public fixture',type:'website',url:'https://weaz.me'+exact},twitter:{title,description:'Public fixture',card:'summary'}}})});
+    }
+    return route.fulfill({status:404,headers,contentType:'application/json',body:JSON.stringify({message:'Not found'})});
+  });
+  await page.goto('/collections/collection-01');await dismissConsent(page);
+  await expect(page).toHaveTitle('Fixture Collection | ARU',{timeout:20000});
+  expect(requests).toContain('/collections/collection-01');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  await page.goto('/collections/private-collection');
+  await expect(page).toHaveTitle('Not Found | ARU',{timeout:20000});
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  expect(requests).toContain('/collections/private-collection');
+});
+
+test('private route titles use fixed generic labels and never resolve private metadata',async({page})=>{
+  await page.setViewportSize({width:390,height:850});await installOwnerMocks(page,true,false,false,false);
+  const leaked:string[]=[];
+  page.on('request',req=>{
+    const url=new URL(req.url());
+    if(url.pathname.endsWith('/public/seo/resolve')){
+      const path=url.searchParams.get('path')??'';
+      if(/^\/(profile(?:\?|$)|settings(?:\?|$)|messages(?:\?|$)|notifications(?:\?|$)|bag(?:\?|$))/.test(path))leaked.push(path);
+    }
+  });
+  for(const [path,title] of [
+    ['/profile','Profile | ARU'],
+    ['/profile?tab=orders&kind=standard&name=private','Orders | ARU'],
+    ['/profile?tab=orders&kind=custom&reference=secret','Orders | ARU'],
+    ['/settings?tab=account-security&email=private','Account Security | ARU'],
+    ['/messages','Messages | ARU'],['/notifications','Notifications | ARU'],['/bag','Bag | ARU'],
+  ]){
+    await page.goto(path);await dismissConsent(page);
+    await expect(page).toHaveTitle(title,{timeout:20000});
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  }
+  expect(leaked).toEqual([]);
+});

@@ -25,6 +25,8 @@ interface SavedItem {
   isAvailableInStore?: boolean;
   title: string;
   thumbnail?: string;
+  thumbnailWidth?: number;
+  thumbnailHeight?: number;
   price?: number;
   brand: {
     id: string;
@@ -76,6 +78,8 @@ const toSavedItems = (raw: unknown): SavedItem[] => {
         isAvailableInStore: item.isAvailableInStore === true,
         title: String(item.title ?? 'Untitled'),
         thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
+        thumbnailWidth: typeof item.thumbnailWidth === 'number' ? item.thumbnailWidth : undefined,
+        thumbnailHeight: typeof item.thumbnailHeight === 'number' ? item.thumbnailHeight : undefined,
         price: typeof item.price === 'number' ? item.price : undefined,
         brand: {
           id: String(brand.id ?? ''),
@@ -189,7 +193,7 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   }
 
   return (
-    <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+    <section data-clips-grid className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]">
       {savedItems.map((item, index) => (
         <ContentTile
           key={item.id}
@@ -198,6 +202,9 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
           priceLabel={typeof item.price === 'number' ? formatPrice(item.price) : null}
           mediaUrl={item.thumbnail ?? null}
           mediaAlt={item.title}
+          intrinsicMedia
+          mediaWidth={item.thumbnailWidth}
+          mediaHeight={item.thumbnailHeight}
           priority={index < 2}
           onOpen={() => openItem(item)}
           actions={

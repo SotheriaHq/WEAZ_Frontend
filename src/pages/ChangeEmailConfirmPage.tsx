@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useResetLinkToken } from '@/hooks/useResetLinkToken';
 import { AlertTriangle, MailCheck } from 'lucide-react';
 import { AuthApi } from '@/api/AuthApi';
 import BrandWordmark from '@/components/brand/BrandWordmark';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import '../styles/auth.css';
 
-type ConfirmationStatus = 'checking' | 'success' | 'error';
+type ConfirmationStatus = 'ready' | 'checking' | 'success' | 'error';
 
 const extractEmailChangeErrorMessage = (error: unknown): string => {
   const responseData = (error as any)?.response?.data;
@@ -27,53 +28,35 @@ const extractEmailChangeErrorMessage = (error: unknown): string => {
 };
 
 const ChangeEmailConfirmPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const token = useMemo(() => searchParams.get('token')?.trim() ?? '', [searchParams]);
-  const startedRef = useRef(false);
+  const token = useResetLinkToken();
+  const currentToken = useRef(token);
+  currentToken.current = token;
+  const inFlight = useRef<string | null>(null);
+  const [result, setResult] = useState<{ token: string; status: ConfirmationStatus; message: string } | null>(null);
+  const status: ConfirmationStatus = !token ? 'error' : result?.token === token ? result.status : 'ready';
+  const message = !token ? 'Email change link is missing a token. Request a new email change link from account security.' :
+    result?.token === token ? result.message : 'Confirm this requested change to your account email. Only continue if you requested it.';
 
-  const [status, setStatus] = useState<ConfirmationStatus>('checking');
-  const [message, setMessage] = useState('Confirming your new email address...');
-
-  const removeTokenFromUrl = useCallback(() => {
-    window.history.replaceState({}, document.title, '/change-email/confirm');
-  }, []);
-
-  useEffect(() => {
-    if (!token) {
-      startedRef.current = false;
-      setStatus('error');
-      setMessage('Email change link is missing a token. Request a new email change link from account security.');
-      return;
+  const confirm = async () => {
+    if (!token || inFlight.current === token || status !== 'ready') return;
+    inFlight.current = token;
+    setResult({ token, status: 'checking', message: 'Confirming your new email address...' });
+    try {
+      const response = await AuthApi.confirmEmailChange(token);
+      if (currentToken.current === token) setResult({ token, status: 'success', message: response.message || 'Your email address has been updated.' });
+    } catch (error) {
+      if (currentToken.current === token) setResult({ token, status: 'error', message: extractEmailChangeErrorMessage(error) });
+    } finally {
+      if (inFlight.current === token) inFlight.current = null;
     }
-
-    if (startedRef.current) return;
-    startedRef.current = true;
-
-    const confirmEmailChange = async () => {
-      setStatus('checking');
-      setMessage('Confirming your new email address...');
-
-      try {
-        const response = await AuthApi.confirmEmailChange(token);
-        setStatus('success');
-        setMessage(response.message || 'Your email address has been updated.');
-      } catch (error) {
-        setStatus('error');
-        setMessage(extractEmailChangeErrorMessage(error));
-      } finally {
-        removeTokenFromUrl();
-      }
-    };
-
-    void confirmEmailChange();
-  }, [removeTokenFromUrl, token]);
+  };
 
   const heading =
     status === 'success'
       ? 'Email updated'
       : status === 'error'
         ? 'Email change unavailable'
-        : 'Confirming email change';
+        : status === 'ready' ? 'Confirm email change' : 'Confirming email change';
 
   const statusTone =
     status === 'success'
@@ -119,6 +102,8 @@ const ChangeEmailConfirmPage: React.FC = () => {
                 <MailCheck className="h-7 w-7 text-emerald-300" aria-hidden="true" />
               ) : status === 'error' ? (
                 <AlertTriangle className="h-7 w-7 text-red-300" aria-hidden="true" />
+              ) : status === 'ready' ? (
+                <MailCheck className="h-7 w-7 text-[#D4AF37]" aria-hidden="true" />
               ) : (
                 <MuseLoader size={28} tone="current" className="text-[#D4AF37]" label={heading} />
               )}
@@ -135,6 +120,7 @@ const ChangeEmailConfirmPage: React.FC = () => {
             )}
 
             <div className="mt-8 flex w-full flex-col sm:flex-row gap-3">
+              {status === 'ready' ? <button type="button" onClick={() => void confirm()} className="auth-btn-primary flex-1 px-6 py-3 rounded-xl text-sm font-medium tracking-wide">Confirm email change</button> : null}
               {status === 'success' ? (
                 <Link
                   to="/login"

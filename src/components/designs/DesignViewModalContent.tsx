@@ -112,7 +112,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   React.useLayoutEffect(() => {
     if (!embeddedTarget || !descriptionMeasure.current) return;
     const measure = descriptionMeasure.current;
-    const check = () => setDescriptionNeedsLayer(measure.scrollHeight > Math.max(56, embeddedTarget.clientHeight * .26));
+    const check = () => setDescriptionNeedsLayer(measure.scrollHeight > Math.max(36, Math.min(52, embeddedTarget.clientHeight * .12)));
     check();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(check);
@@ -1175,8 +1175,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold leading-tight transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{brandLabel}</p>
-                        {item.username ? <p className="truncate text-[10px] leading-tight text-slate-500 dark:text-white/45">@{item.username}</p> : null}
+                        <p className="runway-brand-name truncate text-[13px] font-semibold leading-tight transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{brandLabel}</p>
+                        {item.username ? <p className="runway-brand-handle truncate text-[10px] leading-tight text-slate-500 dark:text-white/45">@{item.username}</p> : null}
                       </div>
                     </button>
                     {canPatchBrand ? (
@@ -1209,10 +1209,10 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   <h1 className="text-[17px] font-bold leading-tight tracking-tight">{item.collectionTitle}</h1>
                   {item.collectionDescription ? embeddedPanel ? (
                     <>
-                      <p ref={descriptionMeasure} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 mt-0.5 text-[11px] font-medium italic leading-snug">{item.collectionDescription}</p>
+                      <p ref={descriptionMeasure} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 runway-description mt-0.5 text-[11px] font-medium italic leading-snug">{item.collectionDescription}</p>
                       {descriptionNeedsLayer ? <button type="button" className="mt-1 text-xs font-semibold text-primary underline"
                           onClick={() => descriptionDialog.current?.showModal()}>Read full description</button> :
-                        <p className="mt-0.5 text-[11px] font-medium italic leading-snug text-indigo-600/90 dark:text-indigo-300/90">{item.collectionDescription}</p>}
+                        <p className="runway-description mt-0.5 text-[11px] font-medium italic leading-snug text-indigo-600/90 dark:text-indigo-300/90">{item.collectionDescription}</p>}
                       <dialog ref={descriptionDialog} aria-labelledby="runway-description-title"
                         className="m-auto max-h-[78dvh] w-[min(38rem,90vw)] rounded-2xl border border-theme bg-[color:var(--surface-base)] p-4 text-theme backdrop:bg-black/40">
                         <div className="flex items-start justify-between gap-3">

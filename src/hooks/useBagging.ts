@@ -11,6 +11,8 @@ import {
 } from '@/features/cartSlice';
 import { useBagFlow } from '@/features/bagging/BagFlowProvider';
 import { BagApi } from '@/api/BagApi';
+import { getApiSessionScope } from '@/api/httpClient';
+import { isBagStockRejection } from '@/features/bagging/bagSelectorInventory';
 import {
   type BagDefaultAction,
   type BagPulseStatus,
@@ -30,6 +32,7 @@ type BagProductInput = {
 };
 
 type BagInteractionCallbacks = {
+  restoreFocusTo?: HTMLElement | null;
   onOpenSelector?: (status: BagStatus, product: BagProductInput) => void;
   onOpenCustomFlow?: (status: BagStatus, product: BagProductInput) => void;
   onOpenFittings?: (status: BagStatus, product: BagProductInput) => void;
@@ -48,6 +51,7 @@ type StandardBagOptions = {
   sizeFitData?: Record<string, unknown>;
   measurementOverrideAccepted?: boolean;
   suppressAuthPrompt?: boolean;
+  classifyStockRejection?: boolean;
 };
 
 type BagProductResult = {
@@ -72,6 +76,7 @@ const requiresStaleConfirmation = (status: BagStatus) =>
 const duplicateClasses = (status: BagStatus) => status.duplicateState?.classifications ?? [];
 
 const readableError = (error: unknown, fallback: string) => {
+  if (isBagStockRejection(error)) return error.message;
   if (typeof error === 'string' && error.trim()) return error;
   if (error && typeof error === 'object') {
     const response = (error as { response?: { data?: { message?: unknown } } }).response;
@@ -167,6 +172,7 @@ export function useBagging() {
             requiredMeasurementKeys: options.requiredMeasurementKeys,
             sizeFitData: options.sizeFitData,
             measurementOverrideAccepted: options.measurementOverrideAccepted,
+            classifyStockRejection: options.classifyStockRejection,
           }),
         ).unwrap();
         await refreshBagCounts();
@@ -188,9 +194,11 @@ export function useBagging() {
 
   const beginSelectorFlow = useCallback(
     async (product: BagProductInput, options: BagInteractionCallbacks = {}) => {
+      const opener = options.restoreFocusTo === undefined ? (document.activeElement instanceof HTMLElement ? document.activeElement : null) : options.restoreFocusTo;
+      const scope = getApiSessionScope();
       const status = statusByProductId[product.id] ?? (await prepareBag(product.id));
       if (bagFlow) {
-        bagFlow.openSelector(product, status);
+        bagFlow.openSelector(product, status, scope === getApiSessionScope() ? opener : null);
       } else {
         options.onOpenSelector?.(status, product);
       }
@@ -305,7 +313,7 @@ export function useBagging() {
       if (!isAuthenticated) {
         if (options.suppressAuthPrompt) return null;
         const resume = () => {
-          void bagProduct(product, { ...options, suppressAuthPrompt: true });
+          void bagProduct(product, { ...options, restoreFocusTo: null, suppressAuthPrompt: true });
         };
         if (bagFlow) {
           bagFlow.openAuthPrompt(product, 'DISABLED', resume);
@@ -316,6 +324,8 @@ export function useBagging() {
         return null;
       }
 
+      const opener = options.restoreFocusTo === undefined ? (document.activeElement instanceof HTMLElement ? document.activeElement : null) : options.restoreFocusTo;
+      const scope = getApiSessionScope();
       const status = await prepareBag(product.id);
       const classes = duplicateClasses(status);
       if (classes.includes('PAID_ACTIVE')) {
@@ -370,7 +380,7 @@ export function useBagging() {
       if (status.ui.defaultAction === 'OPEN_SELECTOR') {
         const selection = { ...product, selectedSize: options.size ?? product.selectedSize, selectedColor: options.color ?? product.selectedColor };
         if (bagFlow) {
-          bagFlow.openSelector(selection, status);
+          bagFlow.openSelector(selection, status, scope === getApiSessionScope() ? opener : null);
         } else {
           options.onOpenSelector?.(status, selection);
         }

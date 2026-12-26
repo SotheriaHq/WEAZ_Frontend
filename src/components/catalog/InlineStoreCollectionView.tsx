@@ -1,6 +1,6 @@
 import { BAG_ALL_LABEL } from '@/constants/bagging';
 import { formatMoney } from '@/utils/moneyFormatting';
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { ArrowLeft, ShoppingCart, Grid3X3, Images, Package, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDispatch, useSelector } from 'react-redux';
@@ -9,6 +9,7 @@ import { openCartDrawer } from '@/features/cartSlice';
 import { type CollectionCartPreviewResponse } from '@/api/collectionUploads';
 import { BagApi, type CollectionBagProductStatus, type CollectionBagStatus } from '@/api/BagApi';
 import { CollectionCartPreviewModal } from '@/components/collections/CollectionCartPreviewModal';
+import { hasLowStock } from '@/lib/lowStock';
 import StoreProductCard, { type StoreProduct } from '@/components/designs/StoreProductCard';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import ImageLightbox from './ImageLightbox';
@@ -36,6 +37,7 @@ interface CollectionProduct {
   colors: string[];
   hasVariants: boolean;
   totalStock: number;
+  isLowStock: boolean;
   orderIndex: number;
 }
 
@@ -133,6 +135,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   const [viewMode, setViewMode] = useState<'products' | 'gallery'>('products');
 
   const [addingAll, setAddingAll] = useState(false);
+  const cartPreviewOpener = useRef<HTMLElement | null>(null);
   const [showCartPreview, setShowCartPreview] = useState(false);
   const [cartPreviewData, setCartPreviewData] = useState<CollectionCartPreviewResponse | null>(null);
 
@@ -203,6 +206,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
             ? p.variants.length > 0
             : Boolean((p as any)?._count?.variants),
           totalStock: typeof p.totalStock === 'number' ? p.totalStock : 0,
+          isLowStock: hasLowStock(p),
           orderIndex: link?.orderIndex ?? 0,
         };
       })
@@ -241,7 +245,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
         sizeAvailability: p.sizes.map((s) => ({ size: s, inStock: true, quantity: 1 })),
         colors: p.colors,
         totalStock: p.totalStock,
-        isLowStock: p.totalStock > 0 && p.totalStock <= 5,
+        isLowStock: p.isLowStock,
         isOutOfStock: p.totalStock === 0,
         isFeatured: false,
         threadsCount: 0,
@@ -273,13 +277,14 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     return images;
   }, [products]);
 
-  const handleAddAllToCart = useCallback(async () => {
+  const handleAddAllToCart = useCallback(async (opener: HTMLElement) => {
     if (bagDisabledReason) return;
     if (!isAuth) {
       const returnTo = `${window.location.pathname}${window.location.search}`;
       navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
+    cartPreviewOpener.current = opener;
     setAddingAll(true);
     try {
       const status = await BagApi.getCollectionBagStatus(collectionId);
@@ -455,7 +460,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
             {products.length > 0 && (
               <button
                 type="button"
-                onClick={handleAddAllToCart}
+                onClick={event => void handleAddAllToCart(event.currentTarget)}
                 disabled={addingAll || Boolean(bagDisabledReason)}
                 title={bagDisabledReason}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold transition-colors shadow-sm disabled:opacity-60"
@@ -580,6 +585,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
             id: collectionId,
             title: String(detail?.title || detail?.name || cartPreviewData.collectionTitle || 'Collection'),
           }}
+          restoreFocusTo={cartPreviewOpener}
           previewData={cartPreviewData}
           onAddToCart={handleCartPreviewConfirm}
           onClose={() => setShowCartPreview(false)}

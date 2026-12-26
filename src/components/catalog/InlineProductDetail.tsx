@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
+import { Share2 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
@@ -14,10 +15,14 @@ import { toToastMessage } from '@/utils/errorMessage';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import ImageLightbox from './ImageLightbox';
+import { getInlineProductImages } from './inlineProductMedia';
 import type { AppDispatch, RootState } from '@/store';
 import { addToWishlist, removeFromWishlist } from '@/features/wishlistSlice';
 import { SizeFitApi } from '@/api/SizeFitApi';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useScrollLock } from '@/hooks/useScrollLock';
+import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import { buildProductUrl, shareOrCopyLink } from '@/utils/publicLinks';
 import { CONTENT_DISPLAY_FRAME_CLASS, CONTENT_DISPLAY_MEDIA_CLASS } from '@/components/media/contentDisplayPresets';
@@ -35,6 +40,8 @@ import {
   isCustomOrderOnlyProduct,
   isStrictlyOutOfStockProduct,
 } from '@/lib/productAvailability';
+import { getLowSizeCount, getStockSizes, getUnsizedLowCount } from '@/lib/lowStock';
+import { SizeStockCount } from '@/components/commerce/SizeStockCount';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import PublicTargetReviewDisclosure from '@/components/reviews/PublicTargetReviewDisclosure';
 
@@ -97,6 +104,7 @@ export default function InlineProductDetail({
 }: InlineProductDetailProps) {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
+  const sizeCountId = useId();
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const currentUser = useSelector((s: RootState) => s.user.profile);
   const { addStandard, bagProduct, beginCustomFlow, getPulseStatus, loadingByProductId } = useBagging();
@@ -111,6 +119,15 @@ export default function InlineProductDetail({
   const [savingMeasurements, setSavingMeasurements] = useState(false);
   const [startingCustomOrder, setStartingCustomOrder] = useState(false);
   const [customOrderComposerOpen, setCustomOrderComposerOpen] = useState(false);
+  const measurementDialogRef = useRef<HTMLDivElement | null>(null);
+  const composerDialogRef = useRef<HTMLDivElement | null>(null);
+  const closeMeasurements = () => setShowMeasurementModal(false);
+  const closeComposer = () => setCustomOrderComposerOpen(false);
+  useFocusTrap({active: showMeasurementModal, containerRef: measurementDialogRef, onEscape: closeMeasurements, initialFocusSelector: '[data-measurement-dialog-close]', preventFocusScroll: true});
+  useFocusTrap({active: customOrderComposerOpen, containerRef: composerDialogRef, onEscape: closeComposer, initialFocusSelector: '[aria-label="Close custom order composer"]', preventFocusScroll: true});
+  useScrollLock(showMeasurementModal || customOrderComposerOpen, false);
+  useOverlayBackClose(showMeasurementModal, closeMeasurements);
+  useOverlayBackClose(customOrderComposerOpen, closeComposer);
 
   const sizingMode = useMemo(
     () => normalizeSizingMode(product.sizingMode),
@@ -226,47 +243,7 @@ export default function InlineProductDetail({
     } as StoreProduct;
   }, [product, productDetailQuery.data]);
 
-  const getProductImages = () => {
-    const images: Array<{ id: string; url: string; type?: string; fileId?: string }> = [];
-
-    if (Array.isArray((galleryProduct as any)?.media)) {
-      const media = (galleryProduct as any).media as Array<{ id?: string; url?: string; type?: string }>;
-      media.forEach((m, idx) => {
-        if (m.url) {
-          const candidateId = typeof m.id === 'string' ? m.id.trim() : '';
-          const looksLikeFileId =
-            candidateId.length > 0 &&
-            !candidateId.startsWith('img-') &&
-            !candidateId.startsWith('thumb-') &&
-            !candidateId.startsWith('media-') &&
-            !candidateId.includes('/');
-          images.push({
-            id: m.id || `media-${idx}`,
-            url: m.url,
-            type: m.type,
-            fileId: looksLikeFileId ? candidateId : undefined,
-          });
-        }
-      });
-    }
-    
-    if (images.length === 0) {
-      if (galleryProduct.thumbnail) {
-        images.push({ id: 'thumb-0', url: galleryProduct.thumbnail });
-      }
-      if (Array.isArray(galleryProduct.images)) {
-        galleryProduct.images.forEach((img, idx) => {
-          if (img && !images.some(i => i.url === img)) {
-            images.push({ id: `img-${idx}`, url: img });
-          }
-        });
-      }
-    }
-    
-    return images;
-  };
-
-  const productImages = getProductImages();
+  const productImages = useMemo(() => getInlineProductImages(galleryProduct), [galleryProduct]);
   const currentImage = productImages[selectedImageIndex];
 
   const moveImage = (direction: -1 | 1) => {
@@ -325,6 +302,14 @@ export default function InlineProductDetail({
   const selectableVariants = isCustomOrderOnly ? variants : inStockVariants;
   const compareAtPrice = (product as any).compareAtPrice as number | undefined;
   const isOutOfStock = !product.totalStock || product.totalStock <= 0;
+  const stockDetail = productDetailQuery.data;
+  const stockSource = stockDetail?.id === product.id ? stockDetail : product;
+  const lowCountOf = (size: string) =>
+    isCustomOrderOnly || isStrictlyOutOfStock ? null : getLowSizeCount(stockSource, size, selectedColor);
+  const unlistedLowSizes = sizes.length > 0
+    ? []
+    : getStockSizes(stockSource).filter((size) => lowCountOf(size) !== null);
+  const unsizedLowCount = sizes.length > 0 || !stockDetail ? null : getUnsizedLowCount(stockSource);
   const ownerCandidates = [
     product.brandId,
     product.brand?.id,
@@ -429,7 +414,7 @@ export default function InlineProductDetail({
     return !(Number.isFinite(parsed) && parsed > 0);
   });
 
-  const handleAddToBag = async () => {
+  const handleAddToBag = async (opener: HTMLElement) => {
     if (brandBlocked || ordersOff) { toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : BRAND_ORDERS_OFF_MESSAGE); return; }
     if (isOwnProduct) {
       toast.info('You cannot bag your own product.');
@@ -444,6 +429,7 @@ export default function InlineProductDetail({
     const result = await bagProduct(
       { id: product.id, name: product.name },
       {
+        restoreFocusTo: opener,
         quantity: 1,
         size: selectedSize || undefined,
         color: selectedColor || undefined,
@@ -580,13 +566,6 @@ export default function InlineProductDetail({
           {/* Main Image */}
           <div
             className="relative w-full h-[520px] sm:h-[580px] lg:h-[650px] max-h-[70vh] rounded-2xl overflow-hidden cursor-zoom-in group"
-            onClick={() => {
-              if (suppressImageClickRef.current) {
-                suppressImageClickRef.current = false;
-                return;
-              }
-              if (productImages.length > 0) setLightboxOpen(true);
-            }}
             onTouchStart={handleImageTouchStart}
             onTouchEnd={handleImageTouchEnd}
             style={{ touchAction: 'pan-y' }}
@@ -608,6 +587,16 @@ export default function InlineProductDetail({
               </div>
             )}
 
+            {productImages.length > 0 && (
+              <button type="button" aria-label="Zoom product image"
+                onClick={(event) => {
+                  if (suppressImageClickRef.current) { suppressImageClickRef.current = false; return; }
+                  event.currentTarget.focus({ preventScroll: true });
+                  setLightboxOpen(true);
+                }}
+                className="absolute inset-0 z-[1] rounded-2xl cursor-zoom-in focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-[color:var(--wiez-border-focus)]"
+              />
+            )}
             {productImages.length > 1 ? (
               <>
                 <button
@@ -636,7 +625,7 @@ export default function InlineProductDetail({
             ) : null}
             
             {/* Zoom hint */}
-            <div className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage absolute bottom-4 right-4 px-3 py-1.5 rounded-full text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage pointer-events-none absolute bottom-4 right-4 px-3 py-1.5 rounded-full text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
               Click to zoom
             </div>
           </div>
@@ -759,26 +748,47 @@ export default function InlineProductDetail({
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
-                {sizes.map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    disabled={hasVariants && !availableSizes.includes(size)}
-                    onClick={() => setSelectedSize(size === selectedSize ? null : size)}
-                    className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
-                      selectedSize === size
-                        ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300'
-                        : hasVariants && !availableSizes.includes(size)
-                          ? 'border-gray-200/60 dark:border-white/5 text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-60'
-                          : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-purple-300'
-                    }`}
-                  >
-                    {size}
-                  </button>
-                ))}
+                {sizes.map((size, index) => {
+                  const lowCount = hasVariants && !availableSizes.includes(size) ? null : lowCountOf(size);
+                  const countId = `${sizeCountId}-${index}`;
+                  return (
+                    <div key={size} className="flex flex-col items-center gap-1.5">
+                      <button
+                        aria-describedby={lowCount === null ? undefined : countId}
+                        type="button"
+                        disabled={hasVariants && !availableSizes.includes(size)}
+                        onClick={() => setSelectedSize(size === selectedSize ? null : size)}
+                        className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
+                          selectedSize === size
+                            ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300'
+                            : hasVariants && !availableSizes.includes(size)
+                              ? 'border-gray-200/60 dark:border-white/5 text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-60'
+                              : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-purple-300'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                      <SizeStockCount id={countId} count={lowCount} />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
+
+          {unlistedLowSizes.length > 0 ? (
+            <div>
+              <h3 id={`${sizeCountId}-low`} className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Low stock sizes</h3>
+              <ul aria-labelledby={`${sizeCountId}-low`} className="flex flex-wrap gap-2">
+                {unlistedLowSizes.map((size) => (
+                  <li key={size} className="flex flex-col items-center gap-1.5">
+                    <span className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 dark:bg-white/10 dark:text-gray-200">{size}</span>
+                    <SizeStockCount count={lowCountOf(size)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {/* Color Selection */}
           {colors.length > 0 && (
@@ -846,7 +856,7 @@ export default function InlineProductDetail({
                 {isCustomOrderOnly
                   ? 'Custom order only'
                   : !isOutOfStock
-                    ? (isOwnProduct ? `${product.totalStock} in stock` : 'In stock')
+                    ? (isOwnProduct ? `${product.totalStock} in stock` : unsizedLowCount !== null ? `Only ${unsizedLowCount} left` : 'In stock')
                     : 'Out of stock'}
               </span>
             </div>
@@ -878,7 +888,7 @@ export default function InlineProductDetail({
                   variant="brand"
                   size="lg"
                   fullWidth
-                  onClick={handleAddToBag}
+                  onClick={event => void handleAddToBag(event.currentTarget)}
                   disabled={brandBlocked || ordersOff || isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
                   className={`min-w-0 min-h-12 h-auto py-2 px-2 rounded-xl text-sm font-semibold shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 ${isAuth && !brandBlocked && !ordersOff && !isStrictlyOutOfStock && !startingCustomOrder && !bagButtonLoading ? "aru-bag-action-pulse" : ""}`}
                 >
@@ -917,23 +927,24 @@ export default function InlineProductDetail({
                 </Button>
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={handleShare}
-                  className="flex-1 h-11 rounded-xl text-sm font-medium flex items-center justify-center gap-2"
+                  className="flex-none min-h-11 min-w-11 max-w-full rounded-xl text-xs font-semibold"
                   aria-label="Share product"
+                  leftIcon={<Share2 size={16} aria-hidden="true" />}
                 >
-                  <span aria-hidden="true">🔗</span>
-                  <span>Share</span>
+                  Share
                 </Button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={handleShare}
-                className="w-full h-11 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:text-purple-500 hover:border-purple-300 transition-all flex items-center justify-center gap-2 font-medium text-sm"
+                className="inline-flex min-h-11 min-w-11 max-w-full rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 py-2 text-gray-700 dark:text-gray-300 hover:text-purple-500 hover:border-purple-300 transition-all items-center justify-center gap-1.5 font-semibold text-xs"
                 aria-label="Share product"
               >
-                <span aria-hidden="true">🔗</span>
-                <span>Share Product</span>
+                <Share2 size={16} aria-hidden="true" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">Share Product</span>
               </button>
             )}
           </div>
@@ -973,6 +984,11 @@ export default function InlineProductDetail({
                 initial={{ opacity: 0, y: 16, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.98 }}
+                ref={measurementDialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Measurements required"
+                tabIndex={-1}
                 className="w-full max-w-md bg-white dark:bg-gray-950 rounded-2xl shadow-2xl border border-black/10 dark:border-white/10 overflow-hidden"
               >
                 <div className="flex items-center justify-between px-5 py-4 border-b border-black/10 dark:border-white/10 bg-gradient-to-r from-purple-500/10 to-fuchsia-500/10 dark:from-purple-500/5 dark:to-fuchsia-500/5">
@@ -985,6 +1001,7 @@ export default function InlineProductDetail({
                   <button
                     type="button"
                     onClick={() => setShowMeasurementModal(false)}
+                    data-measurement-dialog-close=""
                     className="px-2 py-1 text-xs rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors text-slate-500"
                   >
                     Close
@@ -1068,7 +1085,7 @@ export default function InlineProductDetail({
               }
             }}
           >
-            <div className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
+            <div ref={composerDialogRef} role="dialog" aria-modal="true" aria-label="Custom order composer" tabIndex={-1} className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
               <button
                 type="button"
                 aria-label="Close custom order composer"

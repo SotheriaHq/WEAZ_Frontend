@@ -245,6 +245,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 text={profileName}
                 maxPx={24}
                 minPx={12}
+                fillAvailable
                 className="font-bold italic tracking-[0.08em] leading-tight"
               />
               {/* Positive verification badge only; NEVER an unverified badge.
@@ -275,6 +276,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                   text={(profile.location || profile.address || '').trim()}
                   maxPx={14}
                   minPx={9}
+                  fillAvailable
                   className="font-semibold"
                 />
               </p>

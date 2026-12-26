@@ -78,9 +78,10 @@ export function MarketListToolbar({
                 <AruIconGlyph def={sortFilterIconDef} size={18} active={activeCount > 0} />
               </span>
               <span className={leadingControls ? "max-sm:sr-only" : undefined}>Sort &amp; filter</span>
-              {activeCount > 0 ? (
-                <span className="rounded-full bg-purple-600 px-1.5 text-[11px] font-bold text-white">{activeCount}</span>
-              ) : null}
+              <span
+                aria-hidden={activeCount === 0 ? true : undefined}
+                className={`inline-flex h-4 w-6 shrink-0 items-center justify-center rounded-full bg-purple-600 text-[11px] font-bold tabular-nums text-white motion-safe:transition-opacity ${activeCount > 0 ? 'opacity-100' : 'opacity-0'}`}
+              >{activeCount}</span>
             </button>
           ) : null}
           {!sheetAtAllWidths && sortOptions.length > 1 ? (

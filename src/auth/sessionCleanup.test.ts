@@ -133,6 +133,25 @@ describe('clearWebPrivateSessionState', () => {
     for (const root of roots) expect(client.getQueryData([root, 'previous-account'])).toBeUndefined();
   });
 
+  it('clears offline queues on sign-out but not when following another tab', async () => {
+    const { clearWebPrivateSessionState } = await loadCleanupModule();
+    const keys = ['offline_comment_queue_v1', 'offline_thread_queue_v1'];
+    for (const key of keys) localStorage.setItem(key, '[{"ownerId":"previous-user"}]');
+    await clearWebPrivateSessionState({ preserveSharedAuthStorage: true });
+    for (const key of keys) expect(localStorage.getItem(key)).not.toBeNull();
+    await clearWebPrivateSessionState();
+    for (const key of keys) expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('clears viewer-specific comments, likes, collection access and intake counts', async () => {
+    const { clearWebPrivateSessionState } = await loadCleanupModule();
+    const client = new QueryClient();
+    const roots = ['comments', 'threaded', 'collection', 'custom-order-intake', 'products'];
+    for (const root of roots) client.setQueryData([root, 'item'], { mine: true });
+    await clearWebPrivateSessionState({ client });
+    for (const root of roots) expect(client.getQueryData([root, 'item'])).toBeUndefined();
+  });
+
   it('purges the Studio roots that used to outlive a sign-out', async () => {
     const { clearWebPrivateSessionState } = await loadCleanupModule();
     const client = new QueryClient();

@@ -3,11 +3,14 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store';
 import { useAuth } from '@/context/AuthContext';
+import { AuthGateFallback } from '@/components/AuthGateFallback';
 
 const RequireAdmin: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const { profile: user } = useSelector((state: RootState) => state.user);
-  const { loading } = useAuth();
+  const { loading, sessionUnconfirmed, retrySession, logout } = useAuth();
   const location = useLocation();
+
+  if (sessionUnconfirmed) return <AuthGateFallback onRetry={retrySession} onSignOut={logout} />;
 
   if (loading) {
     return (

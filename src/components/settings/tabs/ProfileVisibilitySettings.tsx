@@ -1,12 +1,16 @@
 import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSecurityIdentity, getApiSessionScope, type SessionRequestConfig } from '@/api/httpClient';
 import { toast } from 'sonner';
 
 type ProfileVisibility = 'UNLOCKED' | 'LOCKED';
+
+const isCurrent = (config: SessionRequestConfig) =>
+  getApiSessionScope() === config._authScope &&
+  (config._securityIdentity === undefined || getApiSecurityIdentity() === config._securityIdentity);
 
 type PrivacyToggles = {
   showUsername: boolean;
@@ -20,6 +24,7 @@ function PrivacyToggleRow({
   value,
   disabled,
   onToggle,
+  busy = false,
 }: {
   emoji: string;
   title: string;
@@ -27,23 +32,23 @@ function PrivacyToggleRow({
   value: boolean;
   disabled: boolean;
   onToggle: (next: boolean) => void;
+  busy?: boolean;
 }) {
   const id = useId();
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
+    <div className="flex min-w-0 items-start justify-between gap-3">
+      <div className="min-w-0 flex-1 break-words">
         <h3 id={id} className="text-lg font-medium text-gray-900 dark:text-white">
           {emoji} {title}
         </h3>
         <p id={id + '-hint'} className="text-sm text-gray-500">{hint}</p>
       </div>
-      <Switch checked={value} disabled={disabled} onChange={onToggle} labelledBy={id} describedBy={id + '-hint'} showState />
+      <Switch checked={value} disabled={disabled} busy={busy} onChange={onToggle} labelledBy={id} describedBy={id + '-hint'} showState />
     </div>
   );
 }
 
-const ProfileVisibilitySettings: React.FC = () => {
-  const user = useSelector((state: RootState) => state.user.profile);
+const ProfileVisibilityFields: React.FC<{ userId: string; isRegular: boolean }> = ({userId, isRegular}) => {
   const [visibility, setVisibility] = useState<ProfileVisibility | null>(null);
   const [privacy, setPrivacy] = useState<PrivacyToggles>({
     showUsername: true,
@@ -51,15 +56,32 @@ const ProfileVisibilitySettings: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
+  const [patchesSaving, setPatchesSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const saveLock = useRef(false);
+  const mountedRef = useRef(false);
+  const sessionRef = useRef<SessionRequestConfig | null>(null);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   useEffect(() => {
     let mounted = true;
     const load = async () => {
+      setLoading(true);
+      setLoadError(false);
       try {
-        const res = await apiClient.get('/users/me/profile');
+        const identity = getApiSecurityIdentity();
+        if (identity && identity.split(':')[0] !== userId) throw new Error('Session changed');
+        const config: SessionRequestConfig = { _authScope: getApiSessionScope(), ...(identity ? {_securityIdentity: identity} : {}) };
+        const res = await apiClient.get('/users/me/profile', config);
+        if (!isCurrent(config)) throw new Error('Session changed');
         const profile = res.data?.data ?? res.data;
         if (mounted) {
-          setVisibility((profile?.profileVisibility as ProfileVisibility) ?? 'UNLOCKED');
+          sessionRef.current = config;
+          const nextVisibility = profile?.profileVisibility;
+          setVisibility(nextVisibility === 'LOCKED' || nextVisibility === 'UNLOCKED' ? nextVisibility : null);
           setPrivacy({
             showUsername: profile?.showUsername !== false,
             showLocation: profile?.showLocation !== false,
@@ -67,7 +89,9 @@ const ProfileVisibilitySettings: React.FC = () => {
         }
       } catch {
         if (mounted) {
-          setVisibility('UNLOCKED');
+          sessionRef.current = null;
+          setVisibility(null);
+          setLoadError(true);
         }
       } finally {
         if (mounted) {
@@ -77,29 +101,47 @@ const ProfileVisibilitySettings: React.FC = () => {
     };
     void load();
     return () => { mounted = false; };
-  }, []);
+  }, [loadAttempt, userId]);
 
   const updateVisibility = async (next: ProfileVisibility) => {
-    if (visibility === next) return;
+    const config = sessionRef.current;
+    if (visibility === null || visibility === next || saveLock.current || !config || !isCurrent(config)) return;
+    saveLock.current = true;
+    setSaving(true);
+    setPatchesSaving(true);
     try {
-      setSaving(true);
-      await apiClient.patch('/users/me/profile-visibility', { profileVisibility: next });
-      setVisibility(next);
-      toast.success('Profile visibility updated.');
+      const res = await apiClient.patch('/users/me/profile-visibility', { profileVisibility: next }, config);
+      if (mountedRef.current && isCurrent(config)) {
+        const updated = res.data?.data ?? res.data;
+        if (updated?.profileVisibility !== next) {
+          setVisibility(null);
+          toast.error('Could not confirm profile visibility. Reload your settings.');
+        } else {
+          setVisibility(next);
+          toast.success('Profile visibility updated.');
+        }
+      }
     } catch {
-      toast.error('Failed to update visibility.');
+      if (mountedRef.current && isCurrent(config)) toast.error('Failed to update visibility.');
     } finally {
-      setSaving(false);
+      saveLock.current = false;
+      if (mountedRef.current) {
+        setSaving(false);
+        setPatchesSaving(false);
+      }
     }
   };
 
   const updatePrivacyToggle = async (key: keyof PrivacyToggles, next: boolean) => {
     const previous = privacy[key];
-    if (previous === next) return;
+    const config = sessionRef.current;
+    if (previous === next || saveLock.current || !config || !isCurrent(config)) return;
+    saveLock.current = true;
     setSaving(true);
     setPrivacy((current) => ({ ...current, [key]: next }));
     try {
-      const res = await apiClient.patch('/users/me/profile-privacy', { [key]: next });
+      const res = await apiClient.patch('/users/me/profile-privacy', { [key]: next }, config);
+      if (!mountedRef.current || !isCurrent(config)) return;
       const updated = res.data?.data ?? res.data;
       setPrivacy({
         showUsername: updated?.showUsername !== false,
@@ -115,18 +157,26 @@ const ProfileVisibilitySettings: React.FC = () => {
             : 'Your location is now hidden from your public profile.',
       );
     } catch {
-      setPrivacy((current) => ({ ...current, [key]: previous }));
-      toast.error('Could not save that just now — try again.');
+      if (mountedRef.current && isCurrent(config)) {
+        setPrivacy((current) => ({ ...current, [key]: previous }));
+        toast.error('Could not save that just now — try again.');
+      }
     } finally {
-      setSaving(false);
+      saveLock.current = false;
+      if (mountedRef.current) setSaving(false);
     }
   };
-
-  if (!user) return null;
 
   if (loading) {
     return <div className="p-8 text-center text-gray-500">Loading privacy settings...</div>;
   }
+
+  if (loadError) return (
+    <div role="alert" className="space-y-2 p-4">
+      <p>Could not load your privacy settings.</p>
+      <button className="min-h-11 font-semibold text-primary" type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -155,50 +205,34 @@ const ProfileVisibilitySettings: React.FC = () => {
         />
       </div>
 
-      {user.type === 'REGULAR' && visibility !== null && (
-        <div className="bg-white dark:bg-gray-950 rounded-xl border border-gray-200 dark:border-white/10 p-6 space-y-4" data-settings-section>
+      {isRegular && (
+        <div className="bg-white dark:bg-gray-950 rounded-xl border border-gray-200 dark:border-white/10 p-4 sm:p-6 space-y-4" data-settings-section>
           <SettingsSectionHeading className="text-sm font-semibold uppercase tracking-wide text-gray-500">Patches list</SettingsSectionHeading>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white">Public profile</h3>
-              <p className="text-sm text-gray-500">Anyone can view your profile and patches.</p>
+          {visibility === null ? (
+            <div role="status" className="space-y-2">
+              <p>Profile visibility could not be confirmed.</p>
+              <button className="min-h-11 font-semibold text-primary" type="button" disabled={saving} onClick={() => setLoadAttempt(attempt => attempt + 1)}>Reload visibility</button>
             </div>
-            <button
-              type="button"
+          ) : (
+            <PrivacyToggleRow
+              emoji="🌐"
+              title="Public profile"
+              hint={visibility === 'UNLOCKED' ? 'Public — anyone can view your profile and patches.' : 'Private — only you can view your patches list.'}
+              value={visibility === 'UNLOCKED'}
               disabled={saving}
-              onClick={() => updateVisibility('UNLOCKED')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-                visibility === 'UNLOCKED'
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
-              } ${saving ? 'opacity-70 cursor-not-allowed' : ''}`}
-            >
-              {visibility === 'UNLOCKED' ? 'Enabled' : 'Enable'}
-            </button>
-          </div>
-
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white">Private profile</h3>
-              <p className="text-sm text-gray-500">Only you can view your patches list.</p>
-            </div>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => updateVisibility('LOCKED')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-                visibility === 'LOCKED'
-                  ? 'bg-amber-600 text-white'
-                  : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
-              } ${saving ? 'opacity-70 cursor-not-allowed' : ''}`}
-            >
-              {visibility === 'LOCKED' ? 'Enabled' : 'Enable'}
-            </button>
-          </div>
+              busy={patchesSaving}
+              onToggle={(next) => void updateVisibility(next ? 'UNLOCKED' : 'LOCKED')}
+            />
+          )}
         </div>
       )}
     </div>
   );
+};
+
+const ProfileVisibilitySettings: React.FC = () => {
+  const user = useSelector((state: RootState) => state.user.profile);
+  return user ? <ProfileVisibilityFields key={user.id} userId={user.id} isRegular={user.type === 'REGULAR'} /> : null;
 };
 
 export default ProfileVisibilitySettings;

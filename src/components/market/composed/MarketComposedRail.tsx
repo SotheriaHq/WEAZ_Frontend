@@ -13,7 +13,7 @@ export interface MarketComposedRailProps {
   section: MarketV2Section;
   epoch: string | null;
   onOpen: (section: MarketV2Section) => MarketCardOpen;
-  onViewAll: (section: MarketV2Section) => void;
+  onViewAll: (section: MarketV2Section, element: HTMLAnchorElement) => void;
   onTrackSignal: (event: MarketSignalEvent) => void;
   startIndex?: number;
   filters: MarketFilters;
@@ -34,6 +34,7 @@ function MarketComposedRailImpl({
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [activeIndex, setActiveIndex] = useState(startIndex);
+  const tailOnly = section.key === 'new-designers-to-watch';
   const items = useMemo(() => section.items.slice(startIndex), [section.items, startIndex]);
   const format = useMemo(
     () => resolveMarketSectionFormat(section.layout, items.map((item) => item.entityType)),
@@ -80,10 +81,26 @@ function MarketComposedRailImpl({
     const targets = Array.from(
       scrollerRef.current?.querySelectorAll<HTMLElement>('[data-market-cell]') ?? [],
     ).map((cell) => cell.querySelector<HTMLElement>('a[data-market-card]') ?? cell.querySelector<HTMLElement>('button'));
+    if (tailOnly) {
+      const tail = scrollerRef.current?.querySelector<HTMLElement>('[data-market-designers-tail]');
+      if (tail) targets.push(tail);
+    }
     const current = targets.findIndex((target) => target === document.activeElement);
     if (current < 0) return;
     event.preventDefault();
     const next = move(current, targets.length - 1);
+    if (tailOnly) {
+      // Keep keyboard movement inside this horizontal rail, not the document.
+      const target = targets[next];
+      const rail = scrollerRef.current;
+      if (!target || !rail) return;
+      target.focus({ preventScroll: true });
+      const bounds = target.getBoundingClientRect();
+      const viewport = rail.getBoundingClientRect();
+      const delta = bounds.left < viewport.left ? bounds.left - viewport.left : bounds.right > viewport.right ? bounds.right - viewport.right : 0;
+      if (delta) rail.scrollBy({ left: delta, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      return;
+    }
     targets[next]?.focus();
     targets[next]?.closest('[data-market-cell]')?.scrollIntoView({
       block: 'nearest',
@@ -100,7 +117,10 @@ function MarketComposedRailImpl({
       surface: 'MARKET_HOME',
       sectionKey: section.key,
     });
-    onViewAll(section);
+  };
+  const captureViewAll = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
+    onViewAll(section, event.currentTarget);
   };
 
   if (items.length === 0) return null;
@@ -139,9 +159,11 @@ function MarketComposedRailImpl({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          {section.viewAll.enabled ? (
+          {section.viewAll.enabled && !tailOnly ? (
             <Link
+              id={`market-return-${encodeURIComponent(section.key)}-header`}
               to={viewAllHref}
+              onClickCapture={captureViewAll}
               onClick={trackViewAll}
               aria-label={`${section.viewAll.label}: ${section.title}`}
               className="rounded-full px-1 text-xs font-bold text-purple-700 underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 dark:text-purple-300 sm:text-sm"
@@ -176,6 +198,8 @@ function MarketComposedRailImpl({
 
       <div
         ref={scrollerRef}
+        id={`market-return-rail-${encodeURIComponent(section.key)}`}
+        data-market-return-rail
         role="list"
         aria-labelledby={headingId}
         onScroll={checkScroll}
@@ -202,10 +226,14 @@ function MarketComposedRailImpl({
         {section.viewAll.enabled ? (
           <div role="listitem" className={`${format === 'product-grid' || format === 'category-grid' ? 'row-span-2' : ''} flex shrink-0 snap-start`}>
             <Link
+              id={`market-return-${encodeURIComponent(section.key)}-tail`}
               to={viewAllHref}
+              onClickCapture={captureViewAll}
               onClick={trackViewAll}
-              tabIndex={-1}
-              className="group flex w-[132px] flex-col items-center justify-center gap-2 rounded-2xl bg-gray-50 p-4 text-center outline-none transition-colors hover:bg-purple-50 dark:bg-white/[0.04] dark:hover:bg-purple-950/30 sm:w-[168px]"
+              tabIndex={tailOnly ? 0 : -1}
+              data-market-designers-tail={tailOnly ? '' : undefined}
+              aria-label={tailOnly ? `${section.viewAll.label}: ${section.title}` : undefined}
+              className="group flex w-[132px] flex-col items-center justify-center gap-2 rounded-2xl bg-gray-50 p-4 text-center outline-none transition-colors hover:bg-purple-50 focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-inset dark:bg-white/[0.04] dark:hover:bg-purple-950/30 sm:w-[168px]"
             >
               <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gray-900 text-lg font-bold text-white transition-transform group-hover:scale-105 motion-reduce:transition-none dark:bg-white dark:text-gray-900">
                 →

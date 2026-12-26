@@ -1,0 +1,20 @@
+name: Studio live product search
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - '.github/workflows/studio-live-product-search.yml'
+      - 'src/**'
+      - 'tests/e2e/studio-page-chrome.spec.ts'
+jobs:
+  mounted-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/components/studio/store/__tests__/StudioProductLiveSearch.test.tsx src/components/studio/store/__tests__/StoreFilterDrawer.test.tsx

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useResetLinkToken } from '@/hooks/useResetLinkToken';
 import { AuthApi } from '@/api/AuthApi';
@@ -18,6 +18,14 @@ import '../styles/auth.css';
 
 const ResetPasswordPage: React.FC = () => {
   const token = useResetLinkToken();
+  const generation = useRef({ token, key: 0 });
+  if (generation.current.token !== token) generation.current = { token, key: generation.current.key + 1 };
+  // A different credential is a different form, even on the same URL route.
+  // Do not retain typed passwords or a prior request's completion in the new form.
+  return <ResetPasswordForm key={generation.current.key} token={token} />;
+};
+
+const ResetPasswordForm: React.FC<{ token: string }> = ({ token }) => {
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -183,11 +191,12 @@ const ResetPasswordPage: React.FC = () => {
                 <form onSubmit={handleSubmit} className="space-y-5">
                   {/* New Password */}
                   <div className="space-y-2">
-                    <label className="text-xs font-medium auth-label uppercase tracking-wider ml-1">
+                    <label htmlFor="reset-new-password" className="text-xs font-medium auth-label uppercase tracking-wider ml-1">
                       New Password
                     </label>
                     <div className="relative">
                       <input
+                        id="reset-new-password"
                         type={showPassword ? 'text' : 'password'}
                         value={newPassword}
                         onChange={(e) => {
@@ -216,21 +225,22 @@ const ResetPasswordPage: React.FC = () => {
 
                   {/* Confirm Password */}
                   <div className="space-y-2">
-                    <label className="text-xs font-medium auth-label uppercase tracking-wider ml-1">
-                      Confirm Password
-                    </label>
-                    <div className="relative">
+                    <div className="relative auth-reset-confirm-floating">
                       <input
+                        id="reset-confirm-password"
                         type={showConfirmPassword ? 'text' : 'password'}
                         value={confirmPassword}
                         onChange={(e) => {
                           setConfirmPassword(e.target.value);
                           setError(null);
                         }}
-                        placeholder="Confirm new password"
+                        placeholder=" "
+                        autoComplete="new-password"
+                        aria-describedby="reset-confirm-feedback"
+                        aria-invalid={confirmPassword.length > 0 && !passwordsMatch}
                         required
                         minLength={PASSWORD_POLICY_MIN_LENGTH}
-                        className={`auth-input w-full rounded-xl py-3.5 px-4 pr-16 text-sm ${
+                        className={`auth-input w-full rounded-xl px-4 pr-16 text-sm ${
                           confirmPassword.length > 0
                             ? passwordsMatch
                               ? 'success'
@@ -238,6 +248,7 @@ const ResetPasswordPage: React.FC = () => {
                             : ''
                         }`}
                       />
+                      <label htmlFor="reset-confirm-password" className="auth-reset-confirm-label">Confirm Password</label>
                       <button
                         type="button"
                         className="auth-field-toggle absolute inset-y-0 right-0 my-1 mr-1 px-3 flex items-center text-xs font-semibold"
@@ -248,11 +259,9 @@ const ResetPasswordPage: React.FC = () => {
                         {showConfirmPassword ? 'Hide' : 'Show'}
                       </button>
                     </div>
-                    <PasswordMatchFeedback
-                      password={newPassword}
-                      confirmPassword={confirmPassword}
-                     
-                    />
+                    <div id="reset-confirm-feedback" aria-live="polite">
+                      <PasswordMatchFeedback password={newPassword} confirmPassword={confirmPassword} />
+                    </div>
                   </div>
 
                   {/* Error */}
@@ -296,7 +305,7 @@ const ResetPasswordPage: React.FC = () => {
                   Password reset successfully!
                 </h2>
                 <p className="text-sm auth-muted leading-relaxed mb-8">
-                  Your password has been updated. You can now sign in to {PRODUCT_NAME} with your new password.
+                  Your password has been updated. If another account is open, sign out of that account first, then sign in to {PRODUCT_NAME} with your new password.
                 </p>
                 <Link
                   to="/login"

@@ -1,4 +1,4 @@
-import { apiClient } from './httpClient';
+import { apiClient, type SessionRequestConfig } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 
 const readThreadResult = (response: unknown): {threads: number; threaded: boolean; dislikes: number} => {
@@ -16,11 +16,12 @@ const readThreadStatus = (response: unknown): { threaded: boolean } => {
 };
 
 export const ReactionsApi = {
-  async toggleCollectionThread(collectionId: string) {
-    const clientEventId = (globalThis.crypto && 'randomUUID' in globalThis.crypto)
-      ? (globalThis.crypto as any).randomUUID()
-      : undefined;
+  async toggleCollectionThread(collectionId: string, config?: SessionRequestConfig, eventId?: string) {
+    const clientEventId = eventId ?? ((globalThis.crypto && 'randomUUID' in globalThis.crypto)
+      ? globalThis.crypto.randomUUID()
+      : undefined);
     const { data } = await apiClient.post(`/collections/${collectionId}/reactions/thread`, {}, {
+      ...config,
       headers: clientEventId ? { 'x-client-event-id': clientEventId } : undefined,
     });
     return readThreadResult(data);
@@ -29,16 +30,17 @@ export const ReactionsApi = {
     const { data } = await apiClient.get(`/collections/${collectionId}/reactions`, { params: { limit } });
     return unwrapApiResponse<{ users: Array<{ id: string; username?: string; firstName?: string; lastName?: string; profileImage?: string }>; totalThreads: number; totalDislikes: number }>(data);
   },
-  async getCollectionIsThreaded(collectionId: string) {
-    const { data } = await apiClient.get(`/collections/${collectionId}/is-threaded`);
+  async getCollectionIsThreaded(collectionId: string, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity' | 'signal'>) {
+    const { data } = await apiClient.get(`/collections/${collectionId}/is-threaded`, config);
     return readThreadStatus(data);
   },
 
-  async toggleCollectionMediaThread(mediaId: string) {
-    const clientEventId = (globalThis.crypto && 'randomUUID' in globalThis.crypto)
-      ? (globalThis.crypto as any).randomUUID()
-      : undefined;
+  async toggleCollectionMediaThread(mediaId: string, config?: SessionRequestConfig, eventId?: string) {
+    const clientEventId = eventId ?? ((globalThis.crypto && 'randomUUID' in globalThis.crypto)
+      ? globalThis.crypto.randomUUID()
+      : undefined);
     const { data } = await apiClient.post(`/collections/media/${mediaId}/reaction/thread`, {}, {
+      ...config,
       headers: clientEventId ? { 'x-client-event-id': clientEventId } : undefined,
     });
     return readThreadResult(data);
@@ -47,8 +49,8 @@ export const ReactionsApi = {
     const { data } = await apiClient.get(`/collections/media/${mediaId}/reactions`, { params: { limit } });
     return unwrapApiResponse<{ users: Array<{ id: string; username?: string; firstName?: string; lastName?: string; profileImage?: string }>; totalThreads: number }>(data);
   },
-  async getCollectionMediaIsThreaded(mediaId: string) {
-    const { data } = await apiClient.get(`/collections/media/${mediaId}/is-threaded`);
+  async getCollectionMediaIsThreaded(mediaId: string, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity' | 'signal'>) {
+    const { data } = await apiClient.get(`/collections/media/${mediaId}/is-threaded`, config);
     return readThreadStatus(data);
   },
 

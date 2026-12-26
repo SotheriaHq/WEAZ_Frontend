@@ -1,4 +1,4 @@
-import { resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
+import StoreStatusBadge, { resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
 import { catalogTaskAliases, collectionListChanged, filterCatalogTaskPlaceholders, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -785,9 +785,17 @@ const ProfilePage: React.FC = () => {
     if (isVisitorView) return Boolean(visitorProfile?.isStoreOpen);
     return Boolean(storeStatus?.isStoreOpen);
   }, [isVisitorView, visitorProfile?.isStoreOpen, storeStatus?.isStoreOpen]);
-  const storeTabAvailability = isOwner
-    ? resolveStoreAvailabilityState({ storeStatus: brandProfile?.storeStatus, isStoreOpen: storeStatus?.isStoreOpen })
-    : resolveStoreAvailabilityState({ storeStatus: visitorProfile?.storeStatus, isStoreOpen: visitorProfile?.isStoreOpen });
+  const storeTabStatus = isOwner ? brandProfile?.storeStatus : visitorProfile?.storeStatus;
+  const storeTabOpen = isOwner ? storeStatus?.isStoreOpen : visitorProfile?.isStoreOpen;
+  const resolvedStoreTabAvailability = resolveStoreAvailabilityState({ storeStatus: storeTabStatus, isStoreOpen: storeTabOpen });
+  // Do not advertise a store as open against the authoritative setup/closure state.
+  const storeTabAvailability = isOwner && storeStatus?.isSetupComplete === false
+    ? 'CLOSED'
+    : typeof storeTabStatus === 'string' && storeTabStatus.trim().toUpperCase() === 'UNKNOWN'
+      ? 'UNKNOWN'
+      : resolvedStoreTabAvailability === 'OPEN' && storeTabOpen === false
+        ? 'CLOSED'
+        : resolvedStoreTabAvailability;
 
   const shopBrandId = routeBrandId ?? ownerBrandId ?? '';
   
@@ -1575,7 +1583,7 @@ const ProfilePage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleOpenEditModal(true)}
-            className="inline-flex items-center rounded-lg bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--brand-primary-strong)]"
+            className="btn-frost-primary btn-tight-md max-w-full whitespace-normal"
           >
             Complete brand profile
           </button>
@@ -1586,7 +1594,7 @@ const ProfilePage: React.FC = () => {
               type="button"
               onClick={handleOpenStoreSetup}
               disabled={isStoreSetupNavigating}
-              className="inline-flex items-center rounded-lg bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--brand-primary-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-frost-primary btn-tight-md max-w-full whitespace-normal disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isStoreSetupNavigating ? 'Opening setup...' : 'Continue store setup'}
             </button>
@@ -1595,7 +1603,7 @@ const ProfilePage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(buildDesignRoute({ mode: 'create' }))}
-              className="inline-flex items-center rounded-lg bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--brand-primary-strong)]"
+              className="btn-frost-primary btn-tight-md max-w-full whitespace-normal"
             >
               Create first design
             </button>
@@ -2189,7 +2197,7 @@ const ProfilePage: React.FC = () => {
         </p>
         <button
           type="button"
-          className="mt-6 rounded-full bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
+          className="btn-frost-primary btn-tight-md mt-6"
           onClick={() => {
             void visitorProfileQuery.refetch();
             void visitorCollectionsQuery.refetch();
@@ -2281,7 +2289,7 @@ const ProfilePage: React.FC = () => {
                 type="button"
                 onClick={handleOpenStoreSetup}
                 disabled={isStoreSetupNavigating}
-                className="rounded-full bg-[color:var(--brand-primary)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[color:var(--brand-primary-strong)] disabled:cursor-not-allowed disabled:opacity-70"
+                className="btn-frost-primary btn-tight-xs disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {isStoreSetupNavigating ? 'Opening...' : 'Set up'}
               </button>
@@ -2346,8 +2354,11 @@ const ProfilePage: React.FC = () => {
               Content: isOwner ? 'My Content' : 'Content',
               Store: storeTabAvailability !== 'UNKNOWN' ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className={`size-2 rounded-full ${storeTabAvailability === 'OPEN' ? 'bg-emerald-500' : storeTabAvailability === 'CLOSED' ? 'bg-rose-500' : 'bg-amber-500'}`} />
-                  Store<span className="sr-only"> ({STORE_STATUS_DESCRIPTORS[storeTabAvailability].label})</span>
+                  Store
+                  <span aria-hidden="true" className="inline-flex shrink-0">
+                    <StoreStatusBadge storeStatus={storeTabAvailability} size={23} className="shrink-0" />
+                  </span>
+                  <span className="sr-only"> ({STORE_STATUS_DESCRIPTORS[storeTabAvailability].label})</span>
                 </span>
               ) : 'Store',
             }}

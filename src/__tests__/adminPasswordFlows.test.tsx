@@ -76,6 +76,16 @@ describe('admin password flows', () => {
     expect(container.querySelectorAll('input[type="password"]').length).toBe(2);
   });
 
+  it('opens a fragment-based admin reset without exposing its token in the form',async()=>{
+    const {container}=render(<MemoryRouter initialEntries={['/admin/reset-password#token=admin-synthetic-link']}><AdminResetPasswordPage/></MemoryRouter>);
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({pathname:'/admin/reset-password',search:'',hash:''}),expect.objectContaining({replace:true}));
+    expect(container.querySelector('input[type="text"]')).toBeNull();
+    expect(confirmAdminPasswordReset).not.toHaveBeenCalled();
+    for(const input of container.querySelectorAll('input[type="password"]')) fireEvent.change(input,{target:{value:'very-long-password-12345'}});
+    fireEvent.click(screen.getByRole('button',{name:/confirm reset/i}));
+    await waitFor(()=>expect(confirmAdminPasswordReset).toHaveBeenCalledExactlyOnceWith({token:'admin-synthetic-link',newPassword:'very-long-password-12345'}));
+  });
+
   it('logs the user out and redirects to sign in after a forced admin password change', async () => {
     const { container } = render(<AdminForceResetPasswordPage />);
 

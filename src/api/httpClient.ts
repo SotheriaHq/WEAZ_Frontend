@@ -397,7 +397,7 @@ apiClient.interceptors.response.use(
         assertCurrentScope(originalRequest as SessionRequest);
 
         if (!newToken) {
-          return Promise.reject(error);
+          return Promise.reject(Object.assign(error, {sessionRefreshUnavailable:true}));
         }
         if (sentIdentity && sentIdentity !== securityIdentity(newToken))
           throw new SecurityVerificationCancelled();

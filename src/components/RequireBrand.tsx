@@ -3,6 +3,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../store';
 import { useAuth } from '@/context/AuthContext';
+import { AuthGateFallback } from '@/components/AuthGateFallback';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { hasActiveBrandMembership, isBrandAccount } from '@/lib/brandAccess';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
@@ -15,9 +16,11 @@ interface RequireBrandProps {
 
 const RequireBrand: React.FC<RequireBrandProps> = ({ children, access = 'store' }) => {
   const { profile: user } = useSelector((state: RootState) => state.user);
-  const { loading } = useAuth();
+  const { loading, sessionUnconfirmed, retrySession, logout } = useAuth();
   const embeddedSurface = useEmbeddedSurface();
   const isEmbeddedMobile = embeddedSurface === 'mobile-app';
+
+  if (sessionUnconfirmed) return <AuthGateFallback onRetry={retrySession} onSignOut={isEmbeddedMobile ? undefined : logout} />;
 
   if (!user) {
     if (loading) {

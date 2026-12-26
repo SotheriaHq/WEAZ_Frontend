@@ -1,0 +1,23 @@
+name: Notification settings loading
+on:
+  pull_request:
+    paths:
+      - 'src/notifications/useNotificationSettings.ts'
+      - 'src/notifications/useNotificationSettings.test.tsx'
+      - 'src/notifications/notificationSettingsStore.ts'
+      - '.github/workflows/notification-settings-loading.yml'
+permissions:
+  contents: read
+jobs:
+  notification-settings-loading:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npx vitest run src/notifications/useNotificationSettings.test.tsx src/notifications/notificationSettingsStore.test.ts src/components/settings/tabs/NotificationSettings.test.tsx

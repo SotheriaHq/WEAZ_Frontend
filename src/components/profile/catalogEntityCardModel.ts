@@ -28,7 +28,7 @@ export const CATALOG_ENTITY_CARD_COPY: Record<
     titleFallback: 'Untitled design',
     saveLabel: 'Clip design',
     unsaveLabel: 'Unclip design',
-    signInSaveMessage: 'Please sign in to save designs.',
+    signInSaveMessage: 'Please sign in to clip this design.',
     commentPlaceholder: 'Comment on this design...',
     viewLabel: 'View design',
     continueLabel: 'Continue Design',

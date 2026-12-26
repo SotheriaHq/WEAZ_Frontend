@@ -1,5 +1,7 @@
 import React from 'react';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { useCardMediaAspect } from '@/hooks/useCardMediaAspect';
+import { getMediaUrlIdentity } from '@/utils/mediaUrlPolicy';
 
 
 export interface ContentTileProps {
@@ -18,6 +20,9 @@ export interface ContentTileProps {
   priority?: boolean;
   className?: string;
   aspectClassName?: string;
+  intrinsicMedia?: boolean;
+  mediaWidth?: number | null;
+  mediaHeight?: number | null;
 }
 
 export const SYSTEM_TILE_ASPECT = 'aspect-[1/1.58] sm:aspect-[4/5]';
@@ -40,7 +45,9 @@ const ContentTile: React.FC<ContentTileProps> = ({
   priority = false,
   className,
   aspectClassName = SYSTEM_TILE_ASPECT,
+  intrinsicMedia = false, mediaWidth, mediaHeight,
 }) => {
+  const aspect = useCardMediaAspect((mediaFileId ?? '') + ':' + (mediaUrl ? getMediaUrlIdentity(mediaUrl) : 'none'), mediaWidth, mediaHeight);
   const hasMedia = Boolean(mediaUrl || mediaFileId);
   const canOpen = Boolean(onOpen) && !disabled;
 
@@ -79,7 +86,9 @@ const ContentTile: React.FC<ContentTileProps> = ({
         {footer}
       </div>
   );
-  const content = <><div className={`relative w-full overflow-hidden ${aspectClassName}`}>{media}</div>{copy}</>;
+  const content = <><div data-content-tile-media ref={aspect.frameRef} onLoadCapture={intrinsicMedia ? aspect.onMediaReady : undefined}
+    style={intrinsicMedia ? { aspectRatio: String(aspect.ratio) } : undefined}
+    className={`relative w-full overflow-hidden ${intrinsicMedia ? '' : aspectClassName}`}>{media}</div>{copy}</>;
 
   return (
     <div

@@ -1,8 +1,8 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { Provider } from 'react-redux';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { env } from '@/config/env';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -22,6 +22,8 @@ const {
   refreshAccessToken,
   toastError,
   toastInfo,
+  toastDismiss,
+  purgeWebPrivateQueryCache,
 } = vi.hoisted(() => ({
   apiGet: vi.fn(),
   apiPost: vi.fn(),
@@ -33,6 +35,8 @@ const {
   refreshAccessToken: vi.fn(),
   toastError: vi.fn(),
   toastInfo: vi.fn(),
+  toastDismiss: vi.fn(),
+  purgeWebPrivateQueryCache: vi.fn(),
 }));
 
 vi.mock('@/api/httpClient', () => ({
@@ -49,12 +53,14 @@ vi.mock('@/api/httpClient', () => ({
 
 vi.mock('@/auth/sessionCleanup', () => ({
   clearWebPrivateSessionState,
+  purgeWebPrivateQueryCache,
 }));
 
 vi.mock('sonner', () => ({
   toast: {
     error: toastError,
     info: toastInfo,
+    dismiss: toastDismiss,
   },
 }));
 
@@ -100,8 +106,14 @@ const baseUser: AuthUserDto = {
 };
 
 function AuthStatusProbe() {
-  const { loading } = useAuth();
-  return <div>{loading ? 'auth loading' : 'auth ready'}</div>;
+  const { loading, logout, sessionUnconfirmed, retrySession } = useAuth();
+  return (
+    <>
+      <div>{loading ? 'auth loading' : 'auth ready'}</div>
+      {sessionUnconfirmed ? <button type="button" onClick={retrySession}>retry session</button> : null}
+      <button type="button" onClick={logout}>sign out</button>
+    </>
+  );
 }
 
 const renderAuthProvider = ({ strict = false }: { strict?: boolean } = {}) => {
@@ -132,6 +144,7 @@ describe('AuthProvider profile bootstrap', () => {
     queryClient.clear();
     vi.clearAllMocks();
     getStoredAccessToken.mockReturnValue('restored-test-token');
+    logoutCurrentSession.mockResolvedValue(undefined);
     refreshAccessToken.mockResolvedValue('restored-test-token');
     apiGet.mockResolvedValue({
       data: {
@@ -350,6 +363,115 @@ describe('AuthProvider profile bootstrap', () => {
         expect(clearWebPrivateSessionState).not.toHaveBeenCalled();
         expect(toastInfo).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('when sign-in cannot be confirmed', () => {
+    const serverError = (status: number, extra: object = {}) => Object.assign(
+      new AxiosError('Failed', 'ERR_BAD_RESPONSE', undefined, undefined, { status, data: {} } as never), extra);
+    const success = { data: { data: { user: baseUser } } };
+    const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      persistBaseUser();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['a server error', () => serverError(503)],
+      ['a lost connection', () => new AxiosError('Offline', 'ERR_NETWORK')],
+      ['a 401 whose refresh could not run', () => serverError(401, { sessionRefreshUnavailable: true })],
+    ])('keeps the shared sign-in after %s, hides the profile and recovers by itself', async (_name, failure) => {
+      apiGet.mockRejectedValueOnce(failure());
+      const { store } = renderAuthProvider();
+      await settle();
+      expect(screen.getByText('auth ready')).toBeInTheDocument();
+      expect(clearWebPrivateSessionState).not.toHaveBeenCalled();
+      expect(localStorage.getItem(env.userStorageKey)).not.toBeNull();
+      expect(store.getState().user.profile).toBeNull();
+      expect(screen.getByText('retry session')).toBeInTheDocument();
+      apiGet.mockResolvedValue(success);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+      expect(store.getState().user.profile?.id).toBe(baseUser.id);
+      expect(screen.queryByText('retry session')).not.toBeInTheDocument();
+    });
+
+    it('stops retrying by itself after a fixed number of attempts, then retries on request', async () => {
+      apiGet.mockRejectedValue(serverError(500));
+      const { store } = renderAuthProvider();
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(apiGet).toHaveBeenCalledTimes(4);
+      apiGet.mockResolvedValue(success);
+      fireEvent.click(screen.getByText('retry session'));
+      await settle();
+      expect(store.getState().user.profile?.id).toBe(baseUser.id);
+      expect(clearWebPrivateSessionState).not.toHaveBeenCalled();
+    });
+
+    it('clears a session the server confirms is no longer valid', async () => {
+      apiGet.mockRejectedValue(serverError(401));
+      const { store } = renderAuthProvider();
+      await settle();
+      expect(clearWebPrivateSessionState).toHaveBeenCalled();
+      expect(localStorage.getItem(env.userStorageKey)).toBeNull();
+      expect(store.getState().user.profile).toBeNull();
+      expect(screen.queryByText('retry session')).not.toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(apiGet).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry after the refresh itself reports an expired session', async () => {
+      getStoredAccessToken.mockReturnValue(null);
+      refreshAccessToken.mockImplementation(async () => {
+        window.dispatchEvent(new CustomEvent('auth:expired', { detail: { preserveSharedAuthStorage: true } }));
+        return null;
+      });
+      const { store } = renderAuthProvider();
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+      expect(store.getState().user.profile).toBeNull();
+      expect(screen.queryByText('retry session')).not.toBeInTheDocument();
+    });
+
+    it('does not restore a session after the person signs out', async () => {
+      apiGet.mockRejectedValueOnce(serverError(503));
+      const { store } = renderAuthProvider();
+      await settle();
+      fireEvent.click(screen.getByText('sign out'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(apiGet).toHaveBeenCalledTimes(1);
+      expect(store.getState().user.profile).toBeNull();
+      expect(screen.queryByText('retry session')).not.toBeInTheDocument();
+    });
+
+    it('leaves a sign-in completed elsewhere alone', async () => {
+      apiGet.mockRejectedValue(serverError(503));
+      const { store } = renderAuthProvider();
+      await settle();
+      act(() => { store.dispatch({ type: 'user/setUser', payload: { ...baseUser, id: 'new-person' } }); });
+      expect(screen.queryByText('retry session')).not.toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(store.getState().user.profile?.id).toBe('new-person');
+      expect(apiGet).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides the saved profile while a slow check is still running', async () => {
+      let finish!: (value: unknown) => void;
+      apiGet.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+      const { store } = renderAuthProvider();
+      act(() => { store.dispatch({ type: 'user/setUserFromStorage', payload: baseUser }); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(8_000); });
+      expect(screen.getByText('auth ready')).toBeInTheDocument();
+      expect(screen.getByText('retry session')).toBeInTheDocument();
+      expect(store.getState().user.profile).toBeNull();
+      await act(async () => { finish(success); await vi.advanceTimersByTimeAsync(0); });
+      expect(store.getState().user.profile?.id).toBe(baseUser.id);
     });
   });
 });

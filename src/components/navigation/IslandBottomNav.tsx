@@ -17,6 +17,7 @@ export type IslandBottomNavItem = {
   disabled?: boolean;
   badge?: number;
   badgeKind?: 'items' | 'unread';
+  badgePresentation?: 'count';
 };
 
 export function getIslandItemAccessibleLabel(item: Pick<IslandBottomNavItem, 'label' | 'disabled' | 'badge' | 'badgeKind'>): string {
@@ -30,6 +31,7 @@ type IslandBottomNavProps = {
   onSelect: (item: IslandBottomNavItem) => void;
   ariaLabel?: string;
   maxWidthClassName?: string;
+  selectionFollowsRoute?: boolean;
 };
 
 export const ISLAND_BOTTOM_NAV_MOBILE_CLEARANCE_CLASS =
@@ -260,6 +262,7 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
   onSelect,
   ariaLabel = 'Primary navigation',
   maxWidthClassName = 'max-w-[420px]',
+  selectionFollowsRoute = false,
 }) => {
   const location = useLocation();
   const islandSuppressed = useIslandBottomNavSuppressed();
@@ -307,9 +310,9 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
         x: event.clientX,
         y: event.clientY,
       };
-      setOptimisticActiveKey(item.key);
+      if (!selectionFollowsRoute) setOptimisticActiveKey(item.key);
     },
-    [],
+    [selectionFollowsRoute],
   );
 
   const trackPress = useCallback(
@@ -392,7 +395,7 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
     pendingPressRef.current = null;
     setMoreOpen(false);
     if (itemMatchesLocation(item)) return;
-    setOptimisticActiveKey(item.key);
+    if (!selectionFollowsRoute) setOptimisticActiveKey(item.key);
     onSelect(item);
   };
 
@@ -455,7 +458,11 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
                     </span>
                   ) : null}
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {showBadge ? (
+                  {item.badgePresentation === 'count' ? (
+                    <span className="flex w-8 shrink-0 items-center justify-center leading-none" aria-hidden="true">
+                      {showBadge && <CountBadge count={item.badge ?? 0} placement="inline" />}
+                    </span>
+                  ) : showBadge ? (
                     <span className="shrink-0 rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-[18px] text-white">
                       {(item.badge ?? 0) > 99 ? '99+' : item.badge}
                     </span>

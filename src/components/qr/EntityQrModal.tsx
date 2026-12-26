@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import BrandedQRCode from './BrandedQRCode';
 import { shareOrCopyLink } from '@/utils/publicLinks';
 import { downloadQrPng } from '@/utils/qrExport';
@@ -16,6 +17,7 @@ export interface EntityQrModalProps {
   logoUrl?: string | null;
   logoFileId?: string | null;
   username?: string | null;
+  usernameInside?: boolean;
 }
 
 export const EntityQrModal: React.FC<EntityQrModalProps> = ({
@@ -28,12 +30,17 @@ export const EntityQrModal: React.FC<EntityQrModalProps> = ({
   logoUrl,
   logoFileId,
   username,
+  usernameInside = false,
 }) => {
+  const titleId = useId();
+  const panelRef = useRef<HTMLElement | null>(null);
   const qrRootRef = useRef<HTMLDivElement | null>(null);
   const normalizedFileName = useMemo(
     () => sanitizeQrFilename(downloadFileName),
     [downloadFileName],
   );
+
+  useFocusTrap({ active: open, containerRef: panelRef, onEscape: onClose });
 
   useEffect(() => {
     if (!open) return;
@@ -84,9 +91,16 @@ export const EntityQrModal: React.FC<EntityQrModalProps> = ({
           aria-label="Close QR code modal"
         />
 
-        <section className="relative z-10 w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-[2rem] border border-gray-200/70 bg-white/95 p-4 shadow-2xl dark:border-white/10 dark:bg-zinc-950/95 sm:p-5">
+        <section
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+          className="relative z-10 w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-[2rem] border border-gray-200/70 bg-white/95 p-4 shadow-2xl dark:border-white/10 dark:bg-zinc-950/95 sm:p-5"
+        >
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-base font-semibold text-gray-900 dark:text-white sm:text-lg">
+            <h3 id={titleId} className="text-base font-semibold text-gray-900 dark:text-white sm:text-lg">
               {title}
             </h3>
             <button
@@ -108,6 +122,7 @@ export const EntityQrModal: React.FC<EntityQrModalProps> = ({
               previewSize={270}
               exportSize={960}
               compactProfile
+              usernameInside={usernameInside}
             />
           </div>
 

@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import ProfileActionsBar from '@/components/profile/ProfileActionsBar';
 import EndUserSizeFitQuickShareModal from './EndUserSizeFitQuickShareModal';
 import { SizeFitApi } from '@/api/SizeFitApi';
 import type { SizeFitSharesPayload } from '@/types/sizeFit';
@@ -79,4 +81,46 @@ it('retains a failed confirmation and reconciles a retry whose response was lost
   expect(transport.patch).toHaveBeenLastCalledWith('/users/me/size-fit/share-requests/grant-brand-1', { decision: 'REVOKE', note: undefined });
   expect(transport.invalidate).toHaveBeenLastCalledWith('/users/me/size-fit/shares');
   expect(transport.get).toHaveBeenLastCalledWith('/users/me/size-fit/shares', { signal: expect.any(AbortSignal) });
+});
+
+describe('Quick Share dialog keyboard access', () => {
+  it.each(['Escape', 'Close'])('traps focus, closes by %s and restores the exact opener without changes', async (dismiss) => {
+    const user = userEvent.setup();
+    const share = vi.fn().mockResolvedValue(undefined);
+    const respond = vi.fn().mockResolvedValue(undefined);
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return <>
+        <ProfileActionsBar actions={[
+          { key: 'fits', icon: '', label: 'My Fits', onClick: () => {} },
+          { key: 'share', icon: '', label: 'Quick Share', onClick: () => setOpen(true) },
+          { key: 'qr', icon: '', label: 'QR Code', onClick: () => {} },
+        ]} />
+        <EndUserSizeFitQuickShareModal open={open} saving={false} sharePolicy="REQUIRE_PERMISSION"
+          shares={{ incoming: [pending], outgoing: [], sharesGiven: [given], sharesReceived: [] }}
+          onClose={() => setOpen(false)} onShare={share} onRespond={respond} />
+      </>;
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Quick Share' });
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog', { name: 'Quick Share' });
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toHaveAccessibleDescription('Share your size/fits profile fast. Requests are handled here.');
+    await waitFor(() => expect(close).toHaveFocus());
+    await user.tab({ shift: true });
+    expect(within(dialog).getByRole('checkbox')).toHaveFocus();
+    await user.tab();
+    expect(close).toHaveFocus();
+    const target = within(dialog).getByPlaceholderText('Username or email');
+    await user.click(target);
+    expect(target).toHaveFocus();
+    if (dismiss === 'Escape') await user.keyboard('{Escape}');
+    else await user.click(close);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(share).not.toHaveBeenCalled();
+    expect(respond).not.toHaveBeenCalled();
+  });
 });

@@ -544,3 +544,33 @@ html[data-theme='dark'] {
   background: var(--auth-raised-bg-hover);
   color: var(--auth-text-strong);
 }
+
+/* Reset confirmation: one associated label, inside the empty field and above
+   its value on focus/entry. This scope leaves all other auth fields unchanged. */
+.auth-reset-confirm-floating > input {
+  padding-top: 1.25rem;
+  padding-bottom: 0.5rem;
+  min-height: 3rem;
+}
+.auth-reset-confirm-label {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.875rem;
+  line-height: 1rem;
+  font-weight: 500;
+  color: var(--auth-text-muted);
+  pointer-events: none;
+  transition: top 150ms ease, transform 150ms ease, font-size 150ms ease, color 150ms ease;
+}
+.auth-reset-confirm-floating > input:focus + .auth-reset-confirm-label,
+.auth-reset-confirm-floating > input:not(:placeholder-shown) + .auth-reset-confirm-label {
+  top: 0.25rem;
+  transform: none;
+  font-size: 0.625rem;
+  color: var(--auth-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-reset-confirm-label { transition: none; }
+}

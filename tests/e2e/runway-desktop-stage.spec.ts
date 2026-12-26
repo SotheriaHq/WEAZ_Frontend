@@ -19,7 +19,7 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false) {
   let oldRequested = false;
   let releaseOld = () => {};
   const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
@@ -70,7 +70,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
       const tag=url.searchParams.get('tag');
       const items=pinned&&anchor ? raw.filter(item=>item.collectionId===anchor) : tag==='adire' ? raw.slice(0,1) : raw;
       const visible=longDescription ? items.map(item => item.designId === 'col-1' ? {...item,collection:{...item.collection,description:'A detailed construction note. '.repeat(70)+'The final full sentence.'}} : item) : items;
-      return ok({items:visible,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
+      return ok({items:mobileRail ? visible.map(item=>({...item,customAvailable:true,acceptsOrders:true,threadsCount:3,commentsCount:5})) : visible,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
     }
     const detail=path.match(/\/(?:designs|collections)\/(col-\d+)$/);
     if(detail){
@@ -413,10 +413,37 @@ test('homepage desktop Gallery and skippable guide are available without removin
   const stage=page.getByRole('region',{name:'Scroll through designs'});
   const guide=page.getByRole('region',{name:'Runway guide'});
   await expect(guide).toBeVisible();
+  const stageWithGuide=await stage.boundingBox();
+  expect(stageWithGuide).not.toBeNull();
+  await expect(guide).toHaveCSS('position','fixed');
+  await guide.getByRole('button',{name:'Next'}).click();
+  expect(await stage.boundingBox()).toEqual(stageWithGuide);
+  await guide.getByRole('button',{name:'Back'}).click();
+  expect(await stage.boundingBox()).toEqual(stageWithGuide);
   await stage.focus(); await stage.press('ArrowDown');
   await expect(page.getByRole('complementary',{name:'Design information'}).getByRole('heading',{name:'Buba Set'})).toBeVisible();
   await guide.getByRole('button',{name:'Skip'}).click();
   await expect(guide).toHaveCount(0);
+  expect(await stage.boundingBox()).toEqual(stageWithGuide);
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await expect(meta.locator('.runway-brand-name')).toHaveCSS('font-weight','750');
+  const composer=meta.locator('.desktop-runway-comment-composer');
+  await expect(composer).toHaveCSS('border-bottom-width','0px');
+  const input=meta.getByRole('textbox',{name:'Add a comment'});
+  const unfocused=await input.evaluate(element=>getComputedStyle(element).backgroundColor);
+  await input.focus();
+  await expect(input).toHaveCSS('border-bottom-width','0px');
+  await expect(input).toHaveCSS('box-shadow','none');
+  await expect(composer).toHaveCSS('outline-width','3px');
+  await expect(composer).toHaveCSS('outline-style','solid');
+  expect(await input.evaluate(element=>getComputedStyle(element).backgroundColor)).not.toEqual(unfocused);
+  // Text inputs can be :focus-visible on pointer focus too. Keep the same
+  // parent ring without an inset underline, and never submit a comment here.
+  await stage.focus();
+  await input.click();
+  await expect(input).toHaveCSS('box-shadow','none');
+  await expect(input).toHaveCSS('border-bottom-width','0px');
+  await expect(composer).toHaveCSS('outline-width','3px');
   await page.reload();
   await expect(page.getByRole('region',{name:'Scroll through designs'})).toBeVisible();
   await expect(guide).toHaveCount(0);
@@ -463,4 +490,105 @@ test('a missing brand conversation opens the existing composer but sends nothing
   await expect(meta.getByRole('button',{name:'Send',exact:true})).toBeDisabled();
   expect(fixture.conversationReads).toEqual([brandId]);
   expect(fixture.attemptedSends).toEqual([]);
+});
+
+
+test.describe('Mobile Runway tap keeps the photo stationary', () => {
+  test.use({isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  for (const {width,height,reducedMotion} of [
+    {width:320,height:640,reducedMotion:'no-preference'},
+    {width:390,height:844,reducedMotion:'no-preference'},
+    {width:430,height:932,reducedMotion:'no-preference'},
+    {width:390,height:844,reducedMotion:'reduce'},
+  ] as const) {
+    test(`unchanged photo and transparent rail at ${width} × ${height} (${reducedMotion})`, async ({page}, info) => {
+      await page.setViewportSize({width,height});
+      await page.emulateMedia({reducedMotion});
+      await installMocks(page,false,false,undefined,true);
+      await page.goto('/runway');
+      await dismissFixtureConsent(page);
+      const stage=page.locator('.runway-reel-stage').first();
+      const slide=stage.getByRole('button',{name:'Adire Coat — view 1 of 2'});
+      await expect(slide).toBeVisible();
+      const img=slide.locator('img');
+      await expect(img).toBeVisible();
+      await expect.poll(()=>img.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+      const price=stage.getByTestId('runway-always-price');
+      await expect(price).toBeVisible();
+      await expect(slide).toHaveAttribute('aria-expanded','false');
+      const sample=()=>stage.evaluate((el)=>{
+        const photo=el.querySelector<HTMLImageElement>('button[data-runway-content="true"] img')!;
+        const media=el.querySelector<HTMLElement>('button[data-runway-content="true"]')!;
+        const carousel=el.querySelector<HTMLElement>('.runway-reels-hcarousel')!;
+        const feed=el.closest<HTMLElement>('.runway-reels-scroller')!;
+        const price=el.querySelector<HTMLElement>('[data-testid="runway-always-price"]')!;
+        const rect=(node:HTMLElement)=>{
+          const r=node.getBoundingClientRect();return [r.x,r.y,r.width,r.height];
+        };
+        return {stage:rect(el),photo:rect(photo),media:rect(media),carousel:rect(carousel),price:rect(price),
+          scroll:[window.scrollX,window.scrollY,feed.scrollTop,carousel.scrollLeft],
+          viewport:[innerWidth,innerHeight,visualViewport?.width??0,visualViewport?.height??0,visualViewport?.offsetLeft??0,visualViewport?.offsetTop??0],
+          transform:getComputedStyle(media).transform,src:photo.currentSrc};
+      });
+      const baseline=await sample();
+      const stationary=async()=>{
+        const measured=await sample();
+        for (const key of ['stage','photo','media','carousel','price','scroll','viewport'] as const) {
+          measured[key].forEach((n,index)=>expect(Math.abs(n-baseline[key][index]),`${key} geometry ${index}`).toBeLessThanOrEqual(.5));
+        }
+        expect(measured.src).toBe(baseline.src);
+        expect(measured.transform).toBe('none');
+      };
+      const bounds=await slide.boundingBox();
+      if(!bounds) throw new Error('No mobile photo bounds');
+      const x=Math.round(bounds.x+bounds.width*.48),y=Math.round(bounds.y+bounds.height*.43);
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      try {
+        await page.waitForTimeout(120);
+        await stationary();
+      } finally { await page.mouse.up(); }
+      await expect(slide).toHaveAttribute('aria-expanded','true');
+      await stationary();
+      await page.waitForTimeout(150);
+      await stationary();
+      await page.waitForTimeout(200);
+      await stationary();
+      await expect(stage.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+      const touch=await page.context().newCDPSession(page);
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      try {
+        await page.waitForTimeout(120);
+        await stationary();
+      } finally { await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); }
+      await touch.detach();
+      await expect(slide).toHaveAttribute('aria-expanded','false');
+      await stationary();
+      await page.waitForTimeout(150);
+      await stationary();
+      await page.waitForTimeout(200);
+      await stationary();
+      await page.touchscreen.tap(x,y);
+      await expect(slide).toHaveAttribute('aria-expanded','true');
+      await stationary();
+      await expect(slide).toHaveAttribute('aria-expanded','false',{timeout:6000});
+      await stationary();
+      await page.waitForTimeout(350);
+      await stationary();
+      await expect(price).toBeVisible();
+      const labels=stage.locator('.runway-reel-rail-label,.thread-runway-count');
+      await expect(labels).toHaveCount(3);
+      await expect(stage.getByText('Bag It',{exact:true})).toBeVisible();
+      await expect(stage.getByText('5 Comments',{exact:true})).toBeVisible();
+      for(const label of await labels.all()) {
+        const style=await label.evaluate(el=>{
+          const css=getComputedStyle(el);return {background:css.backgroundColor,shadow:css.boxShadow,contrast:css.textShadow};
+        });
+        expect(style.background).toBe('rgba(0, 0, 0, 0)');
+        expect(style.shadow).toBe('none');
+        expect(style.contrast).not.toBe('none');
+      }
+      await page.screenshot({path:info.outputPath('stationary-mobile-rail.png')});
+    });
+  }
 });

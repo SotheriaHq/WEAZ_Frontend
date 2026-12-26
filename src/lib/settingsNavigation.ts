@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { currentHistoryIndex, readNavigationTrail } from '@/lib/navigationTrail';
+import { currentHistoryIndex, readNavigationTrail, safeNavigationTrailHref } from '@/lib/navigationTrail';
 
 const SETTINGS_ROOT = '/settings';
-const INVALID_PATH = /^\/(?:auth|login|signup|sign-up|forgot-password|reset-password|verify-email)(?:\/|$)|^\/email\/verify(?:\/|$)/i;
+const INVALID_PATH = /^\/(?:auth|login|signup|sign-up|forgot-password|reset-password|verify-email)(?:\/|$)|^\/(?:email\/(?:verify|reset)|change-email\/confirm|admin\/reset-password)(?:\/|$)/i;
 
 export function safeSettingsPath(value: unknown): string | null {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
@@ -13,7 +13,7 @@ export function safeSettingsPath(value: unknown): string | null {
   try {
     const url = new URL(value, 'https://settings.invalid');
     if (url.origin !== 'https://settings.invalid' || INVALID_PATH.test(url.pathname) || /%2f|%5c/i.test(url.pathname)) return null;
-    return `${url.pathname}${url.search}${url.hash}`;
+    return safeNavigationTrailHref(`${url.pathname}${url.search}${url.hash}`) || null;
   } catch {
     return null;
   }
@@ -57,7 +57,7 @@ export function useSettingsNavigation(showMenu: () => void) {
   const navigateTo = useCallback((to: string) => {
     const href = safeSettingsPath(to);
     if (!href || href === current) return;
-    navigate(href, { state: { settingsOrigin: safeSettingsPath(state?.settingsOrigin), settingsPrevious: current } });
+    navigate(href, { state: { settingsOrigin: safeSettingsPath(state?.settingsOrigin), settingsPrevious: safeSettingsPath(current) } });
   }, [current, navigate, state?.settingsOrigin]);
 
   const back = useCallback(() => {

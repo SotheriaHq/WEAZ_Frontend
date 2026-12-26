@@ -1,10 +1,11 @@
-import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef } from 'react';
+import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef, useSyncExternalStore } from 'react';
 import { PanelLeftClose } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSessionScope, getApiSecurityIdentity, subscribeAccessToken } from '@/api/httpClient';
 import { toast } from 'sonner';
 import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST } from '@/constants/clipping';
+import { hasLowStock } from '@/lib/lowStock';
 import StoreProductCard, { type StoreProduct } from '@/components/designs/StoreProductCard';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import StoreEmptyState from '@/components/designs/StoreEmptyState';
@@ -13,7 +14,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { unwrapApiResponse } from '@/types/auth';
 import { brandApi } from '@/api/BrandApi';
 import type { CollectionDto } from '@/types/profile';
-import SearchField from '@/components/SearchField';
+import CatalogStoreSearchInput from './CatalogStoreSearchInput';
 import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { searchIconDef } from '@/components/icons/definitions/search';
 import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
@@ -22,6 +23,7 @@ import InlineStoreCollectionView from './InlineStoreCollectionView';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import type { RootState } from '@/store';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { INTRINSIC_MEDIA_IMAGE_CLASS, IntrinsicMediaFrame } from '@/components/media/IntrinsicMediaFrame';
 import useDebounce from '@/hooks/useDebounce';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSavedBatchStatusQuery } from '@/query/queries';
@@ -30,6 +32,7 @@ import useCachedResource from '@/hooks/useCachedResource';
 import { isPublishedCatalogProduct, isPublishedCatalogCollection } from '@/utils/isPublishedCatalogProduct';
 
 interface ProductsResponse {
+  catalogScope?: unknown;
   items: StoreProduct[];
   total: number;
   page: number;
@@ -40,6 +43,7 @@ interface ProductsResponse {
 }
 
 type CatalogProductsPage = {
+  canonicalBrandId: string;
   items: StoreProduct[];
   total: number;
   hasNextPage: boolean;
@@ -87,7 +91,7 @@ interface CollectionCardMiniProps {
   saveBusy: boolean;
   compact?: boolean;
   isOwner: boolean;
-  onOpen: (collectionId: string) => void;
+  onOpen: (collectionId: string, trigger?: HTMLElement) => void;
   onToggleSave: (event: React.MouseEvent, collectionId: string, isSaved: boolean) => void;
 }
 
@@ -105,10 +109,13 @@ const CollectionCardMini = memo(function CollectionCardMini({
   const itemCount = collection.itemCount ?? collection.postsCount ?? 0;
 
   if (compact) return (
-    <div role="button" tabIndex={0} onClick={() => onOpen(collection.id)} onKeyDown={(event) => {
-      if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id);}
+    <div role="button" tabIndex={0} onClick={(event) => onOpen(collection.id, event.currentTarget)} onKeyDown={(event) => {
+      if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id, event.currentTarget);}
     }} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-theme bg-[color:var(--surface-base)] p-2 text-left">
-      <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="contain" rounded="lg" containerClassName="size-14 shrink-0" className="size-14 object-contain" fallbackName={title}/>
+      <IntrinsicMediaFrame sourceKey={JSON.stringify([collection.id, cover, collection.coverFileId])} imageAlt={title}
+        className="w-14 shrink-0 overflow-hidden rounded-lg" fallbackRatio={1}>
+        <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="contain" rounded="none" containerClassName="h-full w-full" className={INTRINSIC_MEDIA_IMAGE_CLASS} maxHeightClassName="max-h-none" fallbackName={title}/>
+      </IntrinsicMediaFrame>
       <div className="min-w-0 flex-1">
         <div className="[overflow-wrap:anywhere] text-sm font-semibold text-theme">{title}</div>
         {isOwner && <div className="text-xs text-theme-secondary">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>}
@@ -124,16 +131,17 @@ const CollectionCardMini = memo(function CollectionCardMini({
     <div
       role="button"
       tabIndex={0}
-      onClick={() => onOpen(collection.id)}
+      onClick={(event) => onOpen(collection.id, event.currentTarget)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onOpen(collection.id);
+          onOpen(collection.id, e.currentTarget);
         }
       }}
       className="group cursor-pointer text-left"
     >
-      <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-100 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/5">
+      <IntrinsicMediaFrame sourceKey={JSON.stringify([collection.id, cover, collection.coverFileId])} imageAlt={title}
+        className="relative w-full overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-100 shadow-sm transition-shadow duration-300 hover:shadow-lg dark:border-white/10 dark:bg-white/5">
         <ImageWithFallback
           src={cover ?? null}
           fileId={collection.coverFileId ?? null}
@@ -141,7 +149,8 @@ const CollectionCardMini = memo(function CollectionCardMini({
           fit="contain"
           rounded="none"
           containerClassName="h-full w-full"
-          className="h-full w-full "
+          className={INTRINSIC_MEDIA_IMAGE_CLASS}
+          maxHeightClassName="max-h-none"
           fallbackName={title}
         />
         <button
@@ -153,22 +162,29 @@ const CollectionCardMini = memo(function CollectionCardMini({
         >
           <AruIcon name="clip" size={18} active={isSaved} theme="dark" />
         </button>
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent p-4">
-          <div className="[overflow-wrap:anywhere] text-sm font-semibold text-white">{title}</div>
-          {isOwner && <div className="text-xs text-white/80">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>}
-        </div>
+      </IntrinsicMediaFrame>
+      <div className="min-w-0 px-2 py-2">
+        <div className="break-words [overflow-wrap:anywhere] text-sm font-semibold text-theme">{title}</div>
+        {isOwner && <div className="text-xs text-theme-secondary">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>}
       </div>
     </div>
   );
 });
 
-export default function CatalogShopTab({
+export default function CatalogShopTab(props:CatalogShopTabProps){
+  const sessionScope=useSyncExternalStore(subscribeAccessToken,getApiSessionScope,()=>-1);
+  const identity=useSyncExternalStore(subscribeAccessToken,getApiSecurityIdentity,()=>null);
+  const scope=JSON.stringify(['canonical-catalog-v1',props.brandId,props.isOwner===true,sessionScope,identity]);
+  return <CatalogShopTabSession key={scope} {...props} scope={scope} sessionScope={sessionScope} identity={identity}/>;
+}
+
+function CatalogShopTabSession({
   brandId,
   isStoreOpen,
   isOwner = false,
   ownerHasStoreProfile,
-  compactMobile = false,
-}: CatalogShopTabProps) {
+  compactMobile = false,scope,sessionScope,identity,
+}: CatalogShopTabProps&{scope:string;sessionScope:number;identity:string|null}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -178,14 +194,14 @@ export default function CatalogShopTab({
       queryKey: ['catalog-shop', 'products', brandId],
     });
     return cachedPages.find(([queryKey, data]) => {
-      if (!data) return false;
+      if (!data || !data.canonicalBrandId) return false;
       const params = (queryKey as readonly unknown[])[3] as Record<string, unknown> | undefined;
       return (
         params?.page === 1 &&
         params?.limit === 20 &&
         params?.sortBy === 'newest' &&
         params?.publicationStatus === 'PUBLISHED' &&
-        params?.audience === catalogAudience &&
+        params?.audience === catalogAudience && params?.scope===scope &&
         !params?.cursor &&
         !params?.q &&
         !params?.minPrice &&
@@ -194,10 +210,12 @@ export default function CatalogShopTab({
         !params?.category
       );
     })?.[1];
-  }, [brandId, catalogAudience, queryClient]);
+  }, [brandId, catalogAudience, queryClient,scope]);
   const [products, setProducts] = useState<StoreProduct[]>(
-    () => (initialProductsPage?.items ?? []).filter((product) => isPublishedCatalogProduct(product)),
+    () => (initialProductsPage?.items ?? []).filter((product) => isPublishedCatalogProduct(product))
+      .filter((product) => product.brandId === initialProductsPage?.canonicalBrandId),
   );
+  const [canonicalBrandId, setCanonicalBrandId] = useState<string | null>(() => initialProductsPage?.canonicalBrandId ?? null);
   const [total, setTotal] = useState(() => initialProductsPage?.total ?? 0);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(
@@ -213,6 +231,9 @@ export default function CatalogShopTab({
   );
 
   const [search, setSearch] = useState('');
+  const [suggestionResponse,setSuggestionResponse]=useState<{key:string;error?:boolean}|null>(null);
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const debouncedSearch = useDebounce(search.trim(), 250);
   const [sortBy, setSortBy] = useState('newest');
   const [onSale, setOnSale] = useState(false);
@@ -276,6 +297,8 @@ export default function CatalogShopTab({
   
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
+  const featuredTargetRef = useRef<HTMLDivElement>(null);
+  const featuredReturnRef = useRef<{ id: string; opened: boolean; trigger?: HTMLElement; x: number; y: number; ancestors: { element: HTMLElement; x: number; y: number }[] } | null>(null);
   const [viewContext, setViewContext] = useState<'store' | 'collection'>('store');
   const requestedProductId = searchParams.get('productId')?.trim() || null;
   const requestedCollectionId = searchParams.get('collectionId')?.trim() || null;
@@ -353,14 +376,18 @@ export default function CatalogShopTab({
     return Number.isFinite(maxPrice) ? maxPrice : undefined;
   }, [maxPrice]);
 
+  const requestKey=JSON.stringify([scope,debouncedSearch,sortBy,onSale,normalizedMinPrice,normalizedMaxPrice,selectedCategory]);
+  const latestKey=useRef(requestKey);latestKey.current=requestKey;
+  const latestRawSearch=useRef(search.trim());latestRawSearch.current=search.trim();
   const applyProductsPage = useCallback(
     (payload: CatalogProductsPage, opts: { resetPage: boolean; currentPage: number }) => {
       setProducts((prev) =>
         (opts.resetPage || opts.currentPage === 1 ? payload.items : [...prev, ...payload.items])
-          .filter((product) => isPublishedCatalogProduct(product)),
+          .filter((product) => isPublishedCatalogProduct(product) && product.brandId === payload.canonicalBrandId),
       );
       setTotal(payload.total);
       setHasMore(payload.hasNextPage);
+      setCanonicalBrandId(payload.canonicalBrandId);
       setNextCursor(payload.nextCursor);
       setError(null);
       if (opts.resetPage) {
@@ -374,6 +401,8 @@ export default function CatalogShopTab({
     async (opts?: { resetPage?: boolean; page?: number }) => {
       if (!brandId) return;
       if (isStoreOpen === false) return;
+      const isCurrent=()=>mounted.current&&latestKey.current===requestKey&&latestRawSearch.current===debouncedSearch&&getApiSessionScope()===sessionScope&&getApiSecurityIdentity()===identity;
+      if(!isCurrent())return;
       const resetPage = Boolean(opts?.resetPage);
       const currentPage = resetPage ? 1 : opts?.page ?? page;
       const cursor = resetPage ? undefined : nextCursor ?? undefined;
@@ -382,7 +411,7 @@ export default function CatalogShopTab({
         limit: 20,
         sortBy,
         publicationStatus: 'PUBLISHED',
-        audience: catalogAudience,
+        audience: catalogAudience,scope,
         cursor: cursor ?? null,
         q: debouncedSearch || null,
         minPrice: normalizedMinPrice ?? null,
@@ -401,6 +430,7 @@ export default function CatalogShopTab({
 
       if (cachedPage) {
         applyProductsPage(cachedPage, { resetPage, currentPage });
+        setSuggestionResponse({key:requestKey});
         setLoading(false);
         setLoadingMore(false);
       } else if (append) {
@@ -431,10 +461,27 @@ export default function CatalogShopTab({
               { params, signal },
             );
             const payload = unwrapApiResponse<Partial<ProductsResponse>>(response.data);
-            const items = Array.isArray(payload?.items) ? payload.items.filter((product) => isPublishedCatalogProduct(product)) : [];
+            if (!Array.isArray(payload?.items)) throw Error('Product response unavailable');
+            const catalogScope = payload.catalogScope;
+            if (!catalogScope || typeof catalogScope !== 'object' || Array.isArray(catalogScope)) {
+              throw Error('Product response scope unavailable');
+            }
+            const { brandId: resolvedBrandId, ownerId: resolvedOwnerId } = catalogScope as Record<string, unknown>;
+            if (
+              typeof resolvedBrandId !== 'string' || !resolvedBrandId.trim() ||
+              typeof resolvedOwnerId !== 'string' || !resolvedOwnerId.trim() ||
+              (brandId !== resolvedBrandId && brandId !== resolvedOwnerId)
+            ) {
+              throw Error('Product response scope does not match storefront');
+            }
+            const items = payload.items.filter((product) => isPublishedCatalogProduct(product))
+              .filter((product) => product.brandId === resolvedBrandId);
             const responseNextCursor = payload?.nextCursor;
             return {
-              items,
+              canonicalBrandId: resolvedBrandId,
+              items: catalogAudience === 'owner'
+                ? items
+                : items.map((product) => ({ ...product, isLowStock: hasLowStock(product) })),
               total: typeof payload?.total === 'number' ? payload.total : items.length,
               hasNextPage: Boolean(payload?.hasNextPage),
               nextCursor:
@@ -446,24 +493,28 @@ export default function CatalogShopTab({
           staleTime: 3 * 60 * 1000,
           gcTime: 30 * 60 * 1000,
         });
+        if(!isCurrent())return;
         applyProductsPage(pageData, { resetPage, currentPage });
+        setSuggestionResponse({key:requestKey});
       } catch (e) {
+        if(!isCurrent())return;
         if (!cachedPage) {
           const message = (e as any)?.response?.data?.message ?? 'Failed to load products';
           setProducts([]);
+          setCanonicalBrandId(null);
           setTotal(0);
           setHasMore(false);
           setError(typeof message === 'string' ? message : 'Failed to load products');
+          setSuggestionResponse({key:requestKey,error:true});
           toast.error(typeof message === 'string' ? message : 'Failed to load products');
           setNextCursor(null);
         }
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if(isCurrent()){setLoading(false);setLoadingMore(false);}
       }
     },
     [
-      applyProductsPage,
+      requestKey,scope,sessionScope,identity,applyProductsPage,
       brandId,
       catalogAudience,
       debouncedSearch,
@@ -484,6 +535,7 @@ export default function CatalogShopTab({
     if (isStoreOpen === false) {
       setLoading(false);
       setProducts([]);
+      setCanonicalBrandId(null);
       setTotal(0);
       setHasMore(false);
       setError(null);
@@ -551,6 +603,10 @@ export default function CatalogShopTab({
     return result;
   }, [products, selectedColors, selectedSizes, inStockOnly]);
 
+  const suggestionStatus=search.trim()!==debouncedSearch||suggestionResponse?.key!==requestKey?'loading':suggestionResponse.error?'error':'ready';
+  const matchingSuggestions=useMemo(()=>suggestionStatus==='ready'&&canonicalBrandId?filteredProducts.filter(p=>p.brandId===canonicalBrandId&&isPublishedCatalogProduct(p)&&typeof p.name==='string'&&p.name.toLowerCase().includes(search.trim().toLowerCase())):[],[suggestionStatus,filteredProducts,canonicalBrandId,search]);
+  const selectSuggestion=(product:StoreProduct)=>{if(!matchingSuggestions.includes(product)||getApiSessionScope()!==sessionScope||getApiSecurityIdentity()!==identity)return;setViewContext('store');setSelectedProduct(product);};
+
   const isSystemStoreCollection = useCallback((collection: CollectionDto) => {
     if (collection.isSystemGenerated) return true;
     const title = String(collection.title || collection.name || '').trim().toLowerCase();
@@ -617,12 +673,53 @@ export default function CatalogShopTab({
 
   const handleOpenCollection = useCallback(
     (collectionId: string) => {
+      if (featuredReturnRef.current?.id !== collectionId) featuredReturnRef.current = null;
       setSelectedProduct(null);
       setSelectedCollectionId(collectionId);
       setViewContext('store');
     },
     [],
   );
+
+  useEffect(() => { featuredReturnRef.current = null; }, [brandId]);
+
+  const handleOpenFeaturedCollection = useCallback((id: string, trigger?: HTMLElement) => {
+    const ancestors: { element: HTMLElement; x: number; y: number }[] = [];
+    for (let node = trigger?.parentElement; node && node !== document.body; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) {
+        ancestors.push({ element: node, x: node.scrollLeft, y: node.scrollTop });
+      }
+    }
+    featuredReturnRef.current = { id, opened:false, trigger, x: window.scrollX, y: window.scrollY, ancestors };
+    handleOpenCollection(id);
+  }, [handleOpenCollection]);
+
+  useEffect(() => {
+    const entry = featuredReturnRef.current;
+    if (!entry || entry.opened || selectedCollectionId !== entry.id || selectedProduct) return;
+    const frame = requestAnimationFrame(() => {
+      const target = featuredTargetRef.current;
+      if (!target || featuredReturnRef.current !== entry) return;
+      entry.opened = true;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedCollectionId, selectedProduct]);
+
+  const handleBackFromCollection = () => {
+    const entry = featuredReturnRef.current;
+    featuredReturnRef.current = null;
+    setSelectedCollectionId(null);
+    setViewContext('store');
+    if (entry) requestAnimationFrame(() => {
+      for (const position of entry.ancestors) {
+        if (position.element.isConnected) position.element.scrollTo({ left: position.x, top: position.y, behavior: 'instant' });
+      }
+      window.scrollTo({ left: entry.x, top: entry.y, behavior: 'instant' });
+      if (entry.trigger?.isConnected) entry.trigger.focus({ preventScroll: true });
+    });
+  };
 
   const handleToggleSave = useCallback(
     async (event: React.MouseEvent, collectionId: string, currentlySaved: boolean) => {
@@ -772,7 +869,7 @@ export default function CatalogShopTab({
                 compact={compactMobile && isOwner}
                 isSaved={Boolean(savedMap[collection.id])}
                 saveBusy={savingIds.has(collection.id)}
-                onOpen={handleOpenCollection}
+                onOpen={handleOpenFeaturedCollection}
                 onToggleSave={handleToggleSave}
               />
             ))}
@@ -791,7 +888,7 @@ export default function CatalogShopTab({
               <h3 className="text-sm font-semibold text-theme">Featured Collections</h3>
               <span className="text-xs text-theme-secondary">Coming Soon</span>
             </div>
-            <button type="button" onClick={() => navigate('/studio/store/collections/new')} className="shrink-0 rounded-xl bg-[color:var(--wiez-action-brand)] px-3 py-2 text-xs font-semibold text-white">Create Collection</button>
+            <button type="button" onClick={() => navigate('/studio/store/collections/new')} className="btn-frost-primary btn-tight-sm shrink-0 max-w-full whitespace-normal">Create Collection</button>
           </section>
         ) : (
         <section className="mb-8">
@@ -822,7 +919,7 @@ export default function CatalogShopTab({
                 <button
                   type="button"
                   onClick={() => navigate('/studio/store/collections/new')}
-                  className="flex-shrink-0 px-5 py-2.5 rounded-xl bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] text-white text-sm font-semibold shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+                  className="btn-frost-primary btn-tight-md shrink-0 max-w-full whitespace-normal"
                 >
                   Create Collection
                 </button>
@@ -836,7 +933,7 @@ export default function CatalogShopTab({
       {compactMobile ? (
         <details className="mb-4 rounded-xl border border-gray-200/80 p-3 dark:border-white/10">
           <summary className="cursor-pointer text-sm font-semibold">Filter and sort · {displayCategories.find((cat) => cat.slug === selectedCategory)?.label ?? 'All Items'}</summary>
-          {isOwner && <label className="mt-3 grid gap-1 text-xs">Search this store<input type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} className="min-w-0 rounded-md border bg-transparent p-2 text-sm" placeholder="Search products"/></label>}
+          <div className="mt-3"><CatalogStoreSearchInput compact value={search} onChange={setSearch} items={matchingSuggestions.slice(0,8)} status={suggestionStatus} more={hasMore||matchingSuggestions.length>8} onSelect={selectSuggestion} onRetry={()=>{setSuggestionResponse(null);void fetchProducts({resetPage:true,page:1});}}/></div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="grid min-w-0 gap-1 text-xs">Category
               <select className="min-w-0 rounded-md border bg-transparent p-2 text-sm" value={selectedCategory} onChange={(event) => { const category = event.currentTarget.value; startTransition(() => setSelectedCategory(category)); }}>
@@ -880,14 +977,7 @@ export default function CatalogShopTab({
               </button>
             ) : (
               <div className="relative flex items-center w-full">
-                <SearchField
-                  value={search}
-                  onChange={setSearch}
-                  placeholder="Search store..."
-                  showFilter={false}
-                  collapsible={false}
-                  className="!max-w-none w-full shadow-md border-0 animate-in fade-in slide-in-from-left-2 duration-200 text-xs sm:text-sm"
-                />
+                <CatalogStoreSearchInput value={search} onChange={setSearch} items={matchingSuggestions.slice(0,8)} status={suggestionStatus} more={hasMore||matchingSuggestions.length>8} onSelect={selectSuggestion} onRetry={()=>{setSuggestionResponse(null);void fetchProducts({resetPage:true,page:1});}}/>
                 <button
                   type="button"
                   onClick={() => {
@@ -1151,13 +1241,10 @@ export default function CatalogShopTab({
               />
             </div>
           ) : selectedCollectionId ? (
-            <div className="w-full">
+            <div ref={featuredTargetRef} tabIndex={-1} aria-label="Collection details" className="w-full scroll-mt-24 outline-none">
               <InlineStoreCollectionView
                 collectionId={selectedCollectionId}
-                onBack={() => {
-                  setSelectedCollectionId(null);
-                  setViewContext('store');
-                }}
+                onBack={handleBackFromCollection}
                 onViewProduct={(product) => {
                   setViewContext('collection');
                   setSelectedProduct(product);

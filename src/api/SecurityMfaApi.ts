@@ -1,4 +1,4 @@
-import { apiClient } from './httpClient';
+import { apiClient, getApiSessionScope, type SessionRequestConfig } from './httpClient';
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON, RegistrationResponseJSON } from '@simplewebauthn/browser';
 import { SecurityVerificationError } from '../auth/securityChallenge';
 
@@ -75,8 +75,9 @@ export const SecurityMfaApi = {
   async requestAccountVerification(signal?: AbortSignal): Promise<void> {
     await apiClient.post('/auth/verify-email/resend', undefined, { signal });
   },
-  async status(signal?: AbortSignal): Promise<MfaStatus> {
-    return parseMfaStatus((await apiClient.get(root, { signal })).data);
+  async status(signal?: AbortSignal, identity?: string): Promise<MfaStatus> {
+    const config = identity ? {signal,_securityIdentity:identity,_authScope:getApiSessionScope()} satisfies SessionRequestConfig : {signal};
+    return parseMfaStatus((await apiClient.get(root, config)).data);
   },
   async requestEmail(password: string, signal?: AbortSignal): Promise<{ challengeId: string; expiresInSeconds: number }> {
     return unwrap((await apiClient.post(`${root}/enrollment/request`, { password }, { signal })).data);
