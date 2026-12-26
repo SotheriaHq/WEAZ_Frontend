@@ -403,7 +403,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                       : 'px-2.5 md:px-3.5'
                   } ${
                     isActive
-                      ? 'bg-calm-tint font-bold text-calm-text'
+                      ? 'aru-selected'
                       : danger
                         ? 'text-red-500 hover:bg-red-500/10 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300'
                         : 'text-theme-secondary hover:bg-white/[0.08] dark:hover:bg-white/5 hover:text-theme'

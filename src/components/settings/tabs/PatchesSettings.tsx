@@ -104,7 +104,7 @@ const PatchesSettings: React.FC = () => {
             onClick={() => setActiveTab('pending')}
             className={`flex items-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${
               filter === 'pending'
-                ? 'text-calm-text border-b-2 border-calm bg-calm-tint'
+                ? 'border-b-2 border-transparent aru-selected'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
             }`}
           >
@@ -120,7 +120,7 @@ const PatchesSettings: React.FC = () => {
             onClick={() => setActiveTab('active')}
             className={`flex items-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${
               filter === 'active'
-                ? 'text-calm-text border-b-2 border-calm bg-calm-tint'
+                ? 'border-b-2 border-transparent aru-selected'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
             }`}
           >
@@ -131,7 +131,7 @@ const PatchesSettings: React.FC = () => {
             onClick={() => setActiveTab('history')}
             className={`flex items-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${
               filter === 'history'
-                ? 'text-calm-text border-b-2 border-calm bg-calm-tint'
+                ? 'border-b-2 border-transparent aru-selected'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
             }`}
           >
