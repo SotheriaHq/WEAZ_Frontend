@@ -80,6 +80,11 @@ const BASE_FACETS = {
 };
 
 async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean; expandedFixture?: boolean; heterogeneousFixture?: boolean; manyFilterChips?: boolean } = {}) {
+  const fixtureFacets = options.manyFilterChips
+    ? { ...BASE_FACETS, tags: Array.from({ length: 15 }, (_, index) => ({
+        value: `tag-${index + 1}`, label: `Fabric detail ${index + 1}`, count: 1, disabled: false, categoryId: null,
+      })) }
+    : BASE_FACETS;
   let errorNextCatalog = Boolean(options.catalogErrorOnce);
   const catalogRequests: string[] = [];
   const facetsRequests: string[] = [];
@@ -156,7 +161,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
     }
     if (pathname.endsWith('/market/facets')) {
       facetsRequests.push(url.search);
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: options.manyFilterChips ? { ...BASE_FACETS, tags: Array.from({ length: 15 }, (_, index) => ({ value: `tag-${index + 1}`, label: `Fabric detail ${index + 1}`, count: 1, disabled: false, categoryId: null })) } : BASE_FACETS }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: fixtureFacets }) });
     }
     if (pathname.endsWith('/market/catalog')) {
       catalogRequests.push(url.search);
@@ -221,7 +226,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
             sort: { requested: sort, effective: sort ?? 'popular' },
             meta: { fallbackReason: null, notice: null },
             total: filtered.length,
-            facets: searchParams.get('includeFacets') === '1' ? { ...BASE_FACETS, categories: narrowedCategories } : null,
+            facets: searchParams.get('includeFacets') === '1' ? { ...fixtureFacets, categories: narrowedCategories } : null,
           },
         }),
       });
@@ -332,20 +337,28 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
           const parent = button.parentElement!.getBoundingClientRect();
           const text = button.querySelector('span:not([aria-hidden])')!;
           const textBox = text.getBoundingClientRect();
-          return { x: Math.round((rect.x - parent.x) * 10), y: Math.round((rect.y - parent.y) * 10),
-            w: Math.round(rect.width * 10), h: Math.round(rect.height * 10), textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
+          return { x: Math.round(rect.x - parent.x), y: Math.round(rect.y - parent.y),
+            w: Math.round(rect.width), h: Math.round(rect.height), textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
         }));
       const originalAudience = await geometry(audience);
+      const filterGeometry = () => filter.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      });
+      const filterBox = await filterGeometry();
       expect(originalAudience.every((rect) => rect.textFits)).toBe(true);
       for (const option of ['Menswear', 'Womenswear', 'All']) {
         const chip = audience.getByRole('button', { name: option, exact: true });
         await chip.click();
         await expect(chip).toHaveAttribute('aria-pressed', 'true');
         await expect.poll(() => geometry(audience)).toEqual(originalAudience);
+        await expect.poll(filterGeometry).toEqual(filterBox);
       }
       await filter.click();
       const dialog = page.getByRole('dialog', { name: 'Sort & filter' });
       await expect(dialog).toBeVisible();
+      await expect.poll(() => dialog.evaluate((element) =>
+        element.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'))).toBe(false);
       const sort = dialog.getByRole('group', { name: 'Sort by' });
       const sortBoxes = await geometry(sort);
       expect(sortBoxes.every((rect) => rect.textFits)).toBe(true);
