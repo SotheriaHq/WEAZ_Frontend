@@ -585,6 +585,30 @@ describe('buyer custom order detail', () => {
     }
   });
 
+  it('says the delivery promise countdown is for production until the order is ready to ship', async () => {
+    const id = 'custom-production-countdown';
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder.mockResolvedValue({
+      id, status: 'DISPUTED', paymentStatus: 'PAID', currentProgressStage: 'ORDER_RECEIVED',
+      source: { title: 'Synthetic disputed garment', brandName: 'Fixture brand', mediaUrls: [] },
+      buyerPriceSummary: { grandTotal: 105000, currency: 'NGN' },
+      promisedProductionAt: '2099-01-02T00:00:00Z', promisedDeliveryAt: '2099-01-06T00:00:00Z',
+      schedule: { state: 'DUE_SOON', daysRemaining: 1, daysOverdue: 0, expectedProductionAt: '2099-01-02T00:00:00Z', expectedDeliveryAt: '2099-01-06T00:00:00Z' },
+      delayDispute: { eligible: false, reason: 'ALREADY_DISPUTED' },
+      progressEvents: [], timelineEvents: [], extensionRequests: [],
+      disputes: [{ id: 'dispute-1', status: 'ADMIN_REVIEW', reasonType: 'UNREASONABLE_DELAY', openedAt: '2098-12-30T00:00:00Z' }],
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom&orderId=' + id]}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    const details = await screen.findByRole('region', { name: 'Order progress and details' });
+    const promise = within(details).getByText('Delivery promise').parentElement;
+    expect(promise).toHaveTextContent('Production: 1 day left');
+    expect(screen.getByText('Production deadline').parentElement).toHaveTextContent('In dispute with ARU admin. This date still applies.');
+  });
+
   it('lets the loaded active order supersede a stale waiting preview from the list', async () => {
     const id = 'custom-active-after-preview';
     getBuyerCustomOrder.mockReset();

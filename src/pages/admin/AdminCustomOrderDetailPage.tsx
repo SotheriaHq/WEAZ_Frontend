@@ -29,6 +29,7 @@ import {
 } from '@/components/custom-orders/customOrderFormatting';
 import { ExtensionHistoryList } from '@/components/custom-orders/ExtensionDecisionPanel';
 import { formatMeasurementLabel } from '@/utils/measurementLabels';
+import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
 import {
   customOrdersAdminApi,
   type CustomOrderDetail,
@@ -485,7 +486,7 @@ const AdminCustomOrderDetailPage: React.FC = () => {
                     : getRelativeDeadlineText(lifecycle?.expectedConclusionAt)
                 }
               />
-              <CustomOrderMetricCard label="Production deadline" value={formatDateTime(selected.promisedProductionAt)} helper={getRelativeDeadlineText(selected.promisedProductionAt)} />
+              <CustomOrderMetricCard label="Production deadline" value={formatDateTime(selected.promisedProductionAt)} helper={isCustomOrderInDispute(selected) ? DISPUTE_DEADLINE_NOTE : getRelativeDeadlineText(selected.promisedProductionAt)} />
               <CustomOrderMetricCard label="Delivery deadline" value={formatDateTime(selected.promisedDeliveryAt)} helper={getRelativeDeadlineText(selected.promisedDeliveryAt)} />
             </div>
           </section>

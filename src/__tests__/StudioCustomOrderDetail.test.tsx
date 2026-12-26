@@ -19,7 +19,7 @@ vi.mock('@/api/CustomOrderApi', () => ({
       progressEvents: [],
       timelineEvents: [],
       extensionRequests: [],
-      disputes: [{ id: 'dispute-1', status: 'OPEN', reasonType: 'DELIVERY_DELAY', openedAt: '2026-01-01' }],
+      disputes: [{ id: 'dispute-1', status: 'OPEN', reasonType: 'DELIVERY_DELAY', openedAt: '2026-01-01', brandRespondByAt: '2026-01-02T10:00:00.000Z' }],
       issues: [],
     }),
   },
@@ -41,6 +41,8 @@ describe('Studio custom order detail', () => {
     </QueryClientProvider>);
     expect(await screen.findByRole('heading', { name: 'Bespoke ceremony collection' })).toBeVisible();
     expect(screen.getByText('Buyer paid total', { exact: true })).toBeVisible();
+    expect(screen.getByText('In dispute with ARU admin. This date still applies.')).toBeVisible();
+    expect(screen.getByRole('button', { name: /1 open dispute needs your attention/ })).toBeVisible();
     expect(within(screen.getByRole('region', { name: 'Production progress' })).getByRole('listitem', { current: 'step' })).toBeVisible();
     const workspace = within(screen.getByRole('navigation', { name: 'Order workspace' }));
     expect(screen.queryByText('Production management')).not.toBeInTheDocument();
@@ -55,6 +57,7 @@ describe('Studio custom order detail', () => {
     expect(screen.getByText('No production updates yet.')).toBeVisible();
     fireEvent.click(workspace.getByRole('button', { name: /Notices/ }));
     expect(screen.getByText('Disputes')).toBeVisible();
+    expect(screen.getByText(/^Reply requested by /)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Open conversation' }));
     expect(screen.getByText('Order conversation')).toBeVisible();
   });
