@@ -30,6 +30,7 @@ type IslandBottomNavProps = {
   onSelect: (item: IslandBottomNavItem) => void;
   ariaLabel?: string;
   maxWidthClassName?: string;
+  selectionFollowsRoute?: boolean;
 };
 
 export const ISLAND_BOTTOM_NAV_MOBILE_CLEARANCE_CLASS =
@@ -260,6 +261,7 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
   onSelect,
   ariaLabel = 'Primary navigation',
   maxWidthClassName = 'max-w-[420px]',
+  selectionFollowsRoute = false,
 }) => {
   const location = useLocation();
   const islandSuppressed = useIslandBottomNavSuppressed();
@@ -307,9 +309,9 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
         x: event.clientX,
         y: event.clientY,
       };
-      setOptimisticActiveKey(item.key);
+      if (!selectionFollowsRoute) setOptimisticActiveKey(item.key);
     },
-    [],
+    [selectionFollowsRoute],
   );
 
   const trackPress = useCallback(
@@ -392,7 +394,7 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
     pendingPressRef.current = null;
     setMoreOpen(false);
     if (itemMatchesLocation(item)) return;
-    setOptimisticActiveKey(item.key);
+    if (!selectionFollowsRoute) setOptimisticActiveKey(item.key);
     onSelect(item);
   };
 

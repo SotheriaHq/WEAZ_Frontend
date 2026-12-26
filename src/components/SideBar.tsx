@@ -247,6 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
   if (isMobile && !isSidebarOpen) {
     return (
       <IslandBottomNav
+        selectionFollowsRoute
         items={mobileDockLinks.map((link) => ({
           key: link.path,
           label: link.label,
@@ -258,7 +259,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
           badgeKind: link.path === '/bag' ? 'items' : 'unread',
         }))}
         onSelect={(item) =>
-          navigate(item.path, { replace: `${location.pathname}${location.search}` === item.path })
+          navigate(item.path, { replace: `${location.pathname}${location.search}` === item.path, flushSync: true })
         }
       />
     );

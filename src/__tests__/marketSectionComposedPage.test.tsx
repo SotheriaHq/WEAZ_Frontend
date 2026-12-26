@@ -36,7 +36,7 @@ vi.mock('@/components/market/composed/MarketPagedListSection', () => ({
   },
 }));
 
-vi.mock('@/components/market/composed/MarketCardCell', () => ({ MarketCardCell: () => <div>Piece</div> }));
+vi.mock('@/components/market/composed/MarketCardCell', () => ({ MarketCardCell: ({item}:{item:{id:string}}) => <div data-market-cell><button type="button">{item.id}</button></div> }));
 vi.mock('@/features/market-v2/marketTelemetry', () => ({ useMarketImpressions: () => vi.fn() }));
 const { MarketComposedRail } = await import('@/components/market/composed/MarketComposedRail');
 import { EMPTY_MARKET_FILTERS } from '@/features/market-v2/marketFilterState';
@@ -121,6 +121,26 @@ describe('Market See All (composed)', () => {
     expect(getSectionPage.mock.calls[0]).toEqual(['explore-market', expect.objectContaining({ filters, sort: 'price_asc' }), expect.anything()]);
     expect(track).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'explore-market', signalType: 'VIEW_ALL_CLICK' }));
     expect(screen.getByRole('link', { name: /Market/ })).toHaveAttribute('href', `/market?category=${category}&fulfilment=MADE_TO_ORDER&sort=price_asc`);
+  });
+
+  it('has exactly one focusable tail View all in New Designers to Watch, not a header duplicate', async () => {
+    const key='new-designers-to-watch';
+    const section={key,title:'New Designers to Watch',layout:'BRAND_RAIL',items:[{entityType:'BRAND',id:'brand-one'},{entityType:'BRAND',id:'brand-two'}],viewAll:{enabled:true,label:'View All',availableSorts:['newest']}} as unknown as MarketV2Section;
+    getSectionPage.mockResolvedValue(v2Page());getSectionFacets.mockResolvedValue(FACETS);
+    const track=vi.fn(),selected=vi.fn();
+    render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/market']}><Routes>
+      <Route path="/market" element={<MarketComposedRail section={section} epoch={null} filters={EMPTY_MARKET_FILTERS} sort="newest" onOpen={()=>vi.fn()} onTrackSignal={track} onViewAll={selected}/>}/>
+      <Route path="/market/sections/:sectionKey" element={<MarketSectionComposedPage/>}/>
+    </Routes></MemoryRouter></QueryClientProvider>);
+    const links=screen.getAllByRole('link',{name:/View All/i});expect(links).toHaveLength(1);
+    const tail=links[0];expect(tail).toHaveAttribute('tabindex','0');expect(tail).toHaveAttribute('href',`/market/sections/${key}?sort=newest`);
+    const list=screen.getByRole('list',{name:'New Designers to Watch'});expect(list.lastElementChild).toContainElement(tail);
+    const first=screen.getByRole('button',{name:'brand-one'}),last=screen.getByRole('button',{name:'brand-two'});
+    first.focus();fireEvent.keyDown(first,{key:'End'});expect(tail).toHaveFocus();
+    fireEvent.keyDown(tail,{key:'ArrowLeft'});expect(last).toHaveFocus();
+    fireEvent.keyDown(last,{key:'ArrowRight'});expect(tail).toHaveFocus();
+    fireEvent.click(tail);await waitFor(()=>expect(getSectionPage).toHaveBeenCalled());
+    expect(track).toHaveBeenCalledTimes(1);expect(track).toHaveBeenCalledWith(expect.objectContaining({targetId:key,signalType:'VIEW_ALL_CLICK'}));expect(selected).toHaveBeenCalledExactlyOnceWith(section,tail);expect(tail).toHaveAttribute('id',`market-return-${key}-tail`);
   });
 
   it('shows the section title and its own list, with section-scoped facets', async () => {

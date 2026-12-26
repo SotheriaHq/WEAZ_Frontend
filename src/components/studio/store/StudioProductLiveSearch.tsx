@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export type StoreSearchResult = { id:string; title:string; status:string; action:string; destination:string };
 export type StoreSearchPage = { items:StoreSearchResult[]; more:boolean };
@@ -12,7 +12,7 @@ export default function StudioProductLiveSearch({id,query,filters,live,onChange,
   id:string;query:string;filters:Record<string,string>;live:StoreLiveSearch;
   onChange:(value:string)=>void;onApply:()=>void;
 }){
-  const listId=useId();
+  const listId=useId();const resultArea=useRef<HTMLDivElement>(null);
   const term=query.trim();
   const filterKey=JSON.stringify(filters);
   const requestKey=JSON.stringify([live.scopeKey,term,filterKey]);
@@ -46,7 +46,7 @@ export default function StudioProductLiveSearch({id,query,filters,live,onChange,
         if(event.key==='ArrowDown'||event.key==='ArrowUp'){
           if(!term)return;event.preventDefault();setDismissed(null);
           if(items.length){const next=event.key==='ArrowDown'?(highlight+1)%items.length:highlight<=0?items.length-1:highlight-1;
-            setHighlight(next);document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({block:'nearest'});}
+            setHighlight(next);const item=document.getElementById(`${listId}-${next}`);const area=resultArea.current;if(item&&area){const row=item.getBoundingClientRect(),frame=area.getBoundingClientRect();if(row.top<frame.top)area.scrollTop+=row.top-frame.top;else if(row.bottom>frame.bottom)area.scrollTop+=row.bottom-frame.bottom;}}
         }
         if(event.key==='Enter'){
           event.preventDefault();
@@ -55,7 +55,7 @@ export default function StudioProductLiveSearch({id,query,filters,live,onChange,
       }}
       className="min-h-11 w-full rounded-xl border border-gray-300 bg-transparent px-3 text-base text-[color:var(--wiez-text-primary)] focus-visible:outline focus-visible:outline-2 dark:border-white/20"/>
     {/* The stationary, independently scrolling area keeps the filter controls in place while results change. */}
-    <div className="mt-2 h-36 min-w-0 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 dark:border-white/15" data-testid="studio-live-search-results">
+    <div ref={resultArea} className="mt-2 h-36 min-w-0 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 dark:border-white/15" data-testid="studio-live-search-results">
       <ul id={listId} role="listbox" aria-label="Matching store products" aria-busy={expanded&&!current} hidden={!expanded||!items.length} className="divide-y divide-gray-200 dark:divide-white/10">
         {items.map((item,index)=><li key={item.id} id={`${listId}-${index}`} role="option" aria-selected={highlight===index}
           onMouseDown={event=>event.preventDefault()} onClick={()=>select(item)} onPointerMove={()=>setHighlight(index)}
@@ -67,7 +67,7 @@ export default function StudioProductLiveSearch({id,query,filters,live,onChange,
         !current?<p role="status" className="p-3 text-sm text-theme-secondary">Searching products…</p>:
         current.error?<div className="p-3 text-sm text-theme-secondary"><p role="status">Search unavailable. Filters are unchanged.</p><button type="button" className="min-h-11 font-semibold text-primary" onClick={()=>{setState(null);setRetry(v=>v+1);}}>Retry search</button></div>:
         !items.length?<p role="status" className="p-3 text-sm text-theme-secondary">{current.page?.more?'No matching products in this preview. Use Show results to continue.':'No matching products.'}</p>:
-        <p role="status" className="px-3 py-1 text-xs text-theme-secondary">{items.length} matching {items.length===1?'product':'products'}{current.page?.more?' · More may be available through Show results.':''}</p>}
+        <p role="status" className="px-3 py-1 text-xs text-theme-secondary">{current.page?.more?'More products may be available through Show results.':'Matching products'}</p>}
     </div>
   </div>;
 }
