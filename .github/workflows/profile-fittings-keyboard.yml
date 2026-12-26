@@ -1,0 +1,24 @@
+name: Profile fittings keyboard and focus
+on:
+  pull_request:
+    paths:
+      - 'src/pages/profile/EndUserSizeFitModal.tsx'
+      - 'src/__tests__/EndUserSizeFitModal.test.tsx'
+      - 'src/hooks/useFocusTrap.ts'
+      - 'src/components/forms/UniversalSelect.tsx'
+      - '.github/workflows/profile-fittings-keyboard.yml'
+permissions:
+  contents: read
+jobs:
+  profile-fittings-keyboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npx vitest run src/__tests__/EndUserSizeFitModal.test.tsx src/components/forms/UniversalSelect.test.tsx src/hooks/__tests__/useScrollLock.test.tsx src/hooks/useOverlayBackClose.test.tsx

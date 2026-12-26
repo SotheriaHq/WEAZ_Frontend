@@ -1,4 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React, { useState } from 'react';
+import userEvent from '@testing-library/user-event';
+import ProfileActionsBar from '@/components/profile/ProfileActionsBar';
 import { describe, expect, it, vi } from 'vitest';
 import { EndUserSizeFitModal } from '../pages/profile/EndUserSizeFitModal';
 import type { SizeFitProfile } from '../types/sizeFit';
@@ -26,7 +29,78 @@ const mockProfile: SizeFitProfile = {
   isUpdateDue: false,
 };
 
+function ProfileFittingsHarness({ onSave, loading = false, saving = false, updateDue = true }: { onSave: () => Promise<void>; loading?: boolean; saving?: boolean; updateDue?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <ProfileActionsBar actions={[
+      { key: 'fits', icon: '📏', label: updateDue ? 'Update Fittings' : 'My Fits', onClick: () => setOpen(true) },
+      { key: 'share', icon: '↗', label: 'Quick Share', onClick: () => {} },
+    ]} />
+    <EndUserSizeFitModal open={open} loading={loading} saving={saving} profile={mockProfile} onClose={() => setOpen(false)} onSave={onSave} />
+  </>;
+}
+
 describe('EndUserSizeFitModal', () => {
+  it.each(['Update Fittings', 'My Fits'])('moves focus into %s and restores the profile action on Escape without saving', async (label) => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileFittingsHarness onSave={onSave} updateDue={label === 'Update Fittings'} />);
+    const opener = screen.getByRole('button', { name: label });
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog', { name: 'Custom Size/Fits' });
+    const headerClose = within(dialog).getAllByRole('button', { name: 'Close', exact: true })[0];
+    await waitFor(() => expect(headerClose).toHaveFocus());
+    await user.tab({ shift: true });
+    expect(within(dialog).getByRole('button', {name:'Save changes'})).toHaveFocus();
+    await user.tab();
+    expect(headerClose).toHaveFocus();
+    const measurement = within(dialog).getByRole('textbox', { name: /Inseam/ });
+    await user.click(measurement);
+    expect(measurement).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('closes the active length-unit menu first, then closes the fittings dialog on a second Escape', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileFittingsHarness onSave={onSave} />);
+    const opener = screen.getByRole('button', { name: 'Update Fittings' });
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog', { name: 'Custom Size/Fits' });
+    const trigger = within(dialog).getByRole('button', {name:'Length Unit'});
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('listbox')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(dialog).toBeVisible();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('restores the opener from loading modal and skips the disabled save button when trapping focus', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileFittingsHarness onSave={onSave} loading />);
+    const opener = screen.getByRole('button', { name: 'Update Fittings' });
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog', {name:'Custom Size/Fits'});
+    const [header, footer] = within(dialog).getAllByRole('button', {name:'Close',exact:true});
+    expect(within(dialog).getByRole('button', {name:'Save changes'})).toBeDisabled();
+    await waitFor(()=>expect(header).toHaveFocus());
+    await user.tab({shift:true});
+    expect(footer).toHaveFocus();
+    await user.click(footer);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(onSave).not.toHaveBeenCalled();
+  });
   it('does not render when open is false', () => {
     const { container } = render(
       <EndUserSizeFitModal
