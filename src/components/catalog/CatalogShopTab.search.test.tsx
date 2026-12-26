@@ -62,12 +62,13 @@ describe('Catalog Store interactive search',()=>{
   fireEvent.click(option);
   expect(await screen.findByRole('heading',{name:'Navy Public Product'})).toBeVisible();
  });
- it.each([null,{}, {brandId:'other',ownerId:'other-owner'}, {brandId:brand}, {brandId:brand,ownerId:''}])('fails closed on missing, malformed or foreign catalog scope %j',async(scope)=>{
-  mock.get.mockImplementation(async(path,opts)=>path.endsWith('/categories')?{data:[]}:(opts?.params?.q?page([product('navy','Navy must not leak')],scope):page([])));
+ it.each([undefined,null,{}, {brandId:'other',ownerId:'other-owner'}, {brandId:brand}, {brandId:brand,ownerId:''}])('fails closed on missing, malformed or foreign catalog scope %j',async(scope)=>{
+  mock.get.mockImplementation(async(path,opts)=>path.endsWith('/categories')?{data:[]}:(opts?.params?.q?{data:{items:[product('navy','Navy must not leak')],total:1,hasNextPage:false,nextCursor:null,...(scope===undefined?{}:{catalogScope:scope})}}:page([])));
   mount(false,false,ownerId);
   fireEvent.click(screen.getByRole('button',{name:'Open search'}));
   fireEvent.change(screen.getByRole('combobox',{name:'Search'}),{target:{value:'Navy'}});
-  expect(await screen.findByText('Search unavailable.')).toBeVisible();
+  await waitFor(()=>expect(mock.get).toHaveBeenCalledWith('/brands/'+ownerId+'/products',expect.objectContaining({params:expect.objectContaining({q:'Navy'})})),{timeout:5000});
+  expect(await screen.findByText('Search unavailable.',undefined,{timeout:5000})).toBeVisible();
   expect(screen.queryByRole('option',{name:'Navy must not leak'})).not.toBeInTheDocument();
   expect(screen.queryByText('No matching products in loaded results.')).not.toBeInTheDocument();
  });
