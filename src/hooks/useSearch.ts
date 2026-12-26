@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
+import { useSearchAudienceScope } from '@/hooks/useSearchAudienceScope';
 import SearchApi from '@/api/SearchApi';
 import type { SearchEntityType, SearchResponse } from '@/types/search';
 
@@ -13,6 +16,14 @@ interface UseSearchParams {
   includeFacets?: boolean;
 }
 
+type SearchState = {
+  key: string;
+  results: SearchResponse | null;
+  error: string | null;
+  loading: boolean;
+  loadingMore: boolean;
+};
+
 export default function useSearch({
   query,
   type,
@@ -23,37 +34,28 @@ export default function useSearch({
   filters = '',
   includeFacets = false,
 }: UseSearchParams) {
-  const [results, setResults] = useState<SearchResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const lastQueryKey = useRef('');
+  const audience = useSearchAudienceScope();
+  const { sessionUnconfirmed, retrySession } = useAuth();
+  const scope = useSyncExternalStore(subscribeAccessToken, getApiSessionScope, getApiSessionScope);
+  const scopeKey = audience && !sessionUnconfirmed ? JSON.stringify([audience, scope]) : null;
+  const requested = enabled && Boolean(query.trim());
+  const key = requested && scopeKey ? JSON.stringify([scopeKey, query, type ?? 'all', brandId ?? '', limit, sort, filters, includeFacets]) : null;
+  const [state, setState] = useState<SearchState | null>(null);
+  const [pagination, setPagination] = useState<{ key: string; page: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const page = key && pagination?.key === key ? pagination.page : 1;
 
   useEffect(() => {
-    const nextKey = `${query}::${type || 'all'}::${brandId || ''}::${limit}::${sort ?? ''}::${filters}::${includeFacets}`;
-    if (lastQueryKey.current !== nextKey) {
-      lastQueryKey.current = nextKey;
-      setPage(1);
-      setResults(null);
-    }
-  }, [brandId, filters, includeFacets, limit, query, sort, type]);
-
-  useEffect(() => {
-    if (!enabled || !query.trim()) {
-      setIsLoading(false);
-      setIsLoadingMore(false);
-      return;
-    }
+    if (!key) return;
 
     const controller = new AbortController();
+    let active = true;
     const loadingMore = page > 1;
-    setError(null);
-    if (loadingMore) {
-      setIsLoadingMore(true);
-    } else {
-      setIsLoading(true);
-    }
+    setState(current => ({
+      key,
+      results: loadingMore && current?.key === key ? current.results : null,
+      error: null, loading: !loadingMore, loadingMore,
+    }));
 
     SearchApi.search(
       {
@@ -69,44 +71,50 @@ export default function useSearch({
       controller.signal,
     )
       .then((response) => {
-        setResults((current) => {
-          if (!loadingMore || !current) {
-            return response;
-          }
-
-          return {
+        if (!active || controller.signal.aborted) return;
+        setState(current => {
+          const previous = loadingMore && current?.key === key ? current.results : null;
+          const results = previous ? {
             ...response,
-            items: [...current.items, ...response.items],
-            parsed: current.parsed ?? response.parsed,
-            availableSorts: current.availableSorts ?? response.availableSorts,
-            facets: current.facets ?? response.facets,
-          };
+            items: [...previous.items, ...response.items],
+            parsed: previous.parsed ?? response.parsed,
+            availableSorts: previous.availableSorts ?? response.availableSorts,
+            facets: previous.facets ?? response.facets,
+          } : response;
+          return { key, results, error: null, loading: false, loadingMore: false };
         });
       })
       .catch((err: any) => {
-        if (err?.name === 'CanceledError' || err?.name === 'AbortError') {
-          return;
-        }
-        setError(err?.message || 'Search failed');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-          setIsLoadingMore(false);
-        }
+        if (!active || controller.signal.aborted) return;
+        const interrupted = err?.name === 'CanceledError' || err?.name === 'AbortError';
+        setState(current => ({
+          key,
+          results: loadingMore && current?.key === key ? current.results : null,
+          error: interrupted ? 'Search was interrupted. Try again.' : err?.message || 'Search failed',
+          loading: false, loadingMore: false,
+        }));
       });
 
-    return () => controller.abort();
-  }, [brandId, enabled, filters, includeFacets, limit, page, query, sort, type]);
+    return () => { active = false; controller.abort(); };
+  }, [brandId, key, filters, includeFacets, limit, page, query, sort, type, attempt]);
+
+  const current = key && state?.key === key ? state : null;
+  const error = requested && sessionUnconfirmed
+    ? 'Unable to confirm your session. Try again.'
+    : current?.error ?? null;
 
   return {
-    results,
-    isLoading,
-    isLoadingMore,
+    scopeKey,
+    results: current?.results ?? null,
+    isLoading: requested && !sessionUnconfirmed && (!key || !current || current.loading),
+    isLoadingMore: current?.loadingMore ?? false,
     error,
+    retry: () => { if (sessionUnconfirmed) void retrySession(); else setAttempt(value => value + 1); },
     loadMore: () => {
-      if (results?.meta.hasNextPage) {
-        setPage((current) => current + 1);
+      if (key && current?.results?.meta.hasNextPage && !current.loadingMore) {
+        const nextPage = current.results.meta.page + 1;
+        setPagination(previous => previous?.key === key && previous.page >= nextPage
+          ? previous : { key, page: nextPage });
       }
     },
   };

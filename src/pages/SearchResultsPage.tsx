@@ -121,7 +121,7 @@ const SearchResultsPage: React.FC = () => {
   const activeType = (searchParams.get('type') as SearchEntityType | 'all' | null) || 'all';
   const refineProducts = activeType === 'product';
   const productState = React.useMemo(() => readSearchProductState(searchParams), [searchParams]);
-  const { results, isLoading, isLoadingMore, error, loadMore } = useSearch({
+  const { scopeKey, results, isLoading, isLoadingMore, error, loadMore, retry } = useSearch({
     query,
     type: activeType,
     enabled: Boolean(query.trim()),
@@ -130,11 +130,11 @@ const SearchResultsPage: React.FC = () => {
     includeFacets: refineProducts,
   });
 
-  const [refineSource, setRefineSource] = React.useState<SearchResponse | null>(null);
+  const [refineSource, setRefineSource] = React.useState<{ scopeKey: string; response: SearchResponse } | null>(null);
   React.useEffect(() => {
-    if (results?.availableSorts) setRefineSource(results);
-  }, [results]);
-  const refineResults = refineProducts && refineSource?.query === query ? refineSource : null;
+    if (scopeKey && results?.availableSorts) setRefineSource({ scopeKey, response: results });
+  }, [scopeKey, results]);
+  const refineResults = refineProducts && scopeKey && refineSource?.scopeKey === scopeKey && refineSource.response.query === query ? refineSource.response : null;
 
   const updateRefinements = React.useCallback(
     (next: { filters: MarketFilters; sort: MarketSort | null }) => {
@@ -212,7 +212,8 @@ const SearchResultsPage: React.FC = () => {
 
         {!isLoading && error ? (
           <div className="rounded-[2rem] border border-red-200 bg-red-50 p-5 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-200">
-            {error}
+            <p role="status">{error}</p>
+            <button type="button" onClick={retry} className="mt-2 rounded-lg border border-current px-3 py-2 font-semibold">Try again</button>
           </div>
         ) : null}
 

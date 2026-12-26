@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import SearchResultsPage, { SearchResultCard } from './SearchResultsPage';
 
 const { useSearch } = vi.hoisted(() => ({ useSearch: vi.fn(() => ({
-  results: null, isLoading: false, isLoadingMore: false, error: null, loadMore: vi.fn(),
+  scopeKey:'guest', results: null, isLoading: false, isLoadingMore: false, error: null, loadMore: vi.fn(), retry:vi.fn(),
 })) }));
 vi.mock('@/hooks/useSearch', () => ({ default: useSearch }));
 vi.mock('@/hooks/useSearchAudienceScope', () => ({ useSearchAudienceScope: () => 'guest' }));

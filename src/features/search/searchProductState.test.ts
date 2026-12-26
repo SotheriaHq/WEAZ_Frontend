@@ -10,6 +10,11 @@ import {
 } from './searchProductState';
 
 const search = vi.fn<(params: SearchRequestParams, signal?: AbortSignal) => Promise<SearchResponse>>();
+const session=vi.hoisted(()=>({audience:'actor:fixture' as string|null,scope:1,sessionUnconfirmed:false,retrySession:vi.fn(),listeners:new Set<()=>void>()}));
+vi.mock('@/hooks/useSearchAudienceScope',()=>({useSearchAudienceScope:()=>session.audience}));
+vi.mock('@/context/AuthContext',()=>({useAuth:()=>session}));
+vi.mock('@/api/httpClient',()=>({getApiSessionScope:()=>session.scope,subscribeAccessToken:(listener:()=>void)=>{session.listeners.add(listener);return()=>session.listeners.delete(listener);}}));
+
 vi.mock('@/api/SearchApi', () => ({ default: { search: (...args: Parameters<typeof search>) => search(...args) } }));
 
 const { default: useSearch } = await import('@/hooks/useSearch');
@@ -83,7 +88,65 @@ describe('useSearch with refinements', () => {
     ...extra,
   });
 
-  beforeEach(() => search.mockReset());
+  beforeEach(() => {
+    search.mockReset(); session.audience='actor:fixture'; session.scope=1;
+    session.sessionUnconfirmed=false; session.retrySession.mockReset();
+  });
+
+  it('waits until a cold audience and request scope are confirmed before searching', async () => {
+    session.audience=null;
+    search.mockResolvedValue(page(1, {}));
+    const { result, rerender }=renderHook(()=>useSearch({query:'adire',type:'design'}));
+    expect(result.current.isLoading).toBe(true);
+    expect(search).not.toHaveBeenCalled();
+    session.audience='actor:fixture'; session.scope++;
+    rerender();
+    await waitFor(()=>expect(result.current.results?.items).toHaveLength(1));
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search.mock.calls[0][0]).toMatchObject({q:'adire',type:'design',page:1});
+  });
+
+  it('clears previous actor results immediately and discards late previous-page responses', async () => {
+    let resolveOld!: (value:SearchResponse)=>void;
+    search.mockResolvedValueOnce(page(1, {}))
+      .mockReturnValueOnce(new Promise(resolve=>{resolveOld=resolve;}))
+      .mockResolvedValueOnce(page(1, {items:[{id:'new-actor',type:'product',title:'Current actor',href:'/p/current',score:1}]}));
+    const { result, rerender }=renderHook(()=>useSearch({query:'adire',type:'product',limit:1}));
+    await waitFor(()=>expect(result.current.results?.items[0]?.id).toBe('p1'));
+    act(()=>result.current.loadMore());
+    await waitFor(()=>expect(search).toHaveBeenCalledTimes(2));
+    session.audience='actor:next'; session.scope++;
+    rerender();
+    expect(result.current.results).toBeNull();
+    await waitFor(()=>expect(result.current.results?.items[0]?.id).toBe('new-actor'));
+    expect(search.mock.calls[2][0].page).toBe(1);
+    await act(async()=>resolveOld(page(2, {})));
+    expect(result.current.results?.items.map(item=>item.id)).toEqual(['new-actor']);
+  });
+
+  it('offers a session retry without sending an unconfirmed search', async () => {
+    session.sessionUnconfirmed=true;
+    const {result,rerender}=renderHook(()=>useSearch({query:'adire',type:'design'}));
+    expect(search).not.toHaveBeenCalled();
+    expect(result.current.error).toContain('Unable to confirm your session');
+    expect(result.current.isLoading).toBe(false);
+    act(()=>result.current.retry());
+    expect(session.retrySession).toHaveBeenCalledTimes(1);
+    session.sessionUnconfirmed=false;session.scope++;
+    search.mockResolvedValueOnce(page(1, {}));
+    rerender();
+    await waitFor(()=>expect(result.current.results?.items).toHaveLength(1));
+  });
+
+  it('settles an interrupted current search and retries it without an endless loader', async () => {
+    search.mockRejectedValueOnce({name:'CanceledError'}).mockResolvedValueOnce(page(1, {}));
+    const {result}=renderHook(()=>useSearch({query:'adire',type:'design'}));
+    await waitFor(()=>expect(result.current.error).toContain('Search was interrupted'));
+    expect(result.current.isLoading).toBe(false);
+    act(()=>result.current.retry());
+    await waitFor(()=>expect(result.current.results?.items).toHaveLength(1));
+    expect(result.current.error).toBeNull();
+  });
 
   it('asks for facets on the first page only and keeps them while loading more', async () => {
     const facets: SearchProductFacets = { color: [{ value: 'red', count: 2 }], size: [], brand: [], price: null };
