@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import { Share2 } from 'lucide-react';
@@ -283,13 +284,11 @@ export default function InlineProductDetail({
     moveImage(dx < 0 ? 1 : -1);
   };
 
+  // Same shared money format as the product cards: whole naira without
+  // trailing .00, kobo shown only when a price actually has them.
   const formatCurrency = (price?: number | null) => {
     if (price === null || price === undefined) return '—';
-    try {
-      return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(price);
-    } catch {
-      return `₦${price.toLocaleString()}`;
-    }
+    return formatMoney(price);
   };
 
   const sizes = useMemo(() => product.sizes || [], [product.sizes]);
