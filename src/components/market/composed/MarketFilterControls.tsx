@@ -1,5 +1,5 @@
 import { MoneyInput } from '@/components/ui/MoneyInput';
-import React, { useId, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { MarketFacetOption, MarketFacets } from '@/api/MarketV2Api';
 import {
   canAddMarketFilterValue,
@@ -11,6 +11,7 @@ import {
   type MarketListFilterKey,
 } from '@/features/market-v2/marketFilterState';
 import { formatPriceRange, marketFulfilmentLabel } from '@/features/market-v2/appliedFilters';
+import { prefersReducedMotion } from './marketMotion';
 
 const VISIBLE_CHIPS = 12;
 const FULFILMENTS: MarketFulfilment[] = ['READY_TO_WEAR', 'MADE_TO_ORDER'];
@@ -31,16 +32,16 @@ export function MarketFilterChip({ label, pressed, disabled = false, disabledRea
       disabled={disabled}
       title={disabled ? disabledReason : undefined}
       onClick={onToggle}
-      className={`inline-flex min-h-[32px] max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] disabled:cursor-not-allowed ${
+      className={`inline-flex min-h-[32px] max-w-full items-center gap-1 rounded-full px-3 py-1.5 text-left text-xs font-bold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] disabled:cursor-not-allowed ${
         pressed
-          ? 'bg-[color:var(--wiez-action-brand)] text-white font-bold'
+          ? 'bg-[color:var(--wiez-action-brand)] text-white'
           : disabled
             ? 'bg-black/[0.05] text-theme opacity-60 dark:bg-white/10'
             : 'bg-neutral-200 text-[color:var(--wiez-text-primary)] hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700'
       }`}
     >
-      {pressed ? <span aria-hidden="true">✓</span> : null}
-      <span className="break-words">{label}</span>
+      <span aria-hidden="true" className={`inline-flex w-3 shrink-0 justify-center motion-safe:transition-opacity ${pressed ? 'opacity-100' : 'opacity-0'}`}>✓</span>
+      <span className="min-w-0 break-words">{label}</span>
       {disabled && !pressed ? <span className="sr-only">, no items</span> : null}
     </button>
   );
@@ -61,6 +62,26 @@ export function MarketFacetChipGroup({
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
+  const previousHeight = useRef<number | null>(null);
+  const runningAnimation = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const from = previousHeight.current;
+    previousHeight.current = null;
+    if (!list || from === null || prefersReducedMotion() || !list.animate) return;
+    const to = list.getBoundingClientRect().height;
+    if (Math.abs(from - to) < 1) return;
+    const animation = list.animate(
+      [{ height: `${from}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }],
+      { duration: 180, easing: 'ease-out' },
+    );
+    runningAnimation.current = animation;
+    return () => {
+      animation.cancel();
+      if (runningAnimation.current === animation) runningAnimation.current = null;
+    };
+  }, [expanded]);
   if (options.length === 0) return null;
   const visible = expanded
     ? options
@@ -68,7 +89,7 @@ export function MarketFacetChipGroup({
   return (
     <fieldset className="space-y-2">
       <legend className="text-xs font-bold uppercase tracking-[0.14em] text-[color:var(--wiez-text-secondary)]">{legend}</legend>
-      <div id={listId} className="flex flex-wrap gap-2">
+      <div ref={listRef} id={listId} className="flex flex-wrap content-start gap-2">
         {visible.map((option) => {
           const pressed = selected.includes(option.value);
           return (
@@ -88,7 +109,11 @@ export function MarketFacetChipGroup({
           type="button"
           aria-expanded={expanded}
           aria-controls={listId}
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => {
+            previousHeight.current = listRef.current?.getBoundingClientRect().height ?? null;
+            runningAnimation.current?.cancel();
+            setExpanded((value) => !value);
+          }}
           className="text-xs font-bold text-purple-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
         >
           {expanded ? 'Show fewer' : `Show all ${options.length}`}
