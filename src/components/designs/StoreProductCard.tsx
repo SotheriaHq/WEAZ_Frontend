@@ -822,8 +822,8 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         {!isOwnerView ? (
           <div className="relative flex items-center pt-1.5">
             {ordersOff ? (
-              <span data-orders-off-stamp="" className="pointer-events-none absolute inset-x-1 bottom-0 top-1.5 z-10 flex select-none items-center justify-center">
-                <span className="-rotate-12 rounded border-2 border-rose-700 bg-transparent px-2 py-0.5 text-[10px] font-black uppercase leading-none tracking-wide text-rose-900 dark:border-rose-400 dark:text-rose-200">
+              <span data-orders-off-stamp="" className="pointer-events-none absolute inset-x-1 top-1.5 z-10 flex h-4 select-none items-center justify-center">
+                <span className="-rotate-3 rounded-sm border border-rose-700 bg-transparent px-1.5 text-[9px] font-black uppercase leading-none tracking-wide text-rose-900 dark:border-rose-400 dark:text-rose-200">
                   Orders off
                 </span>
               </span>
