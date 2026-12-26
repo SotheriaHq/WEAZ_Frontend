@@ -23,7 +23,10 @@ describe('responsive measurement workspace', () => {
     fireEvent.click(within(list).getByRole('option', { name: /Total Crotch/ }));
     expect(screen.getByRole('img', { name: /Total Crotch.*front view.*side measurement instructions/ })).toBeTruthy();
     expect(screen.getByText(/Measured from the side/)).toBeTruthy();
-    expect(screen.getByText(/front waistband, through the legs, to the back waistband/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab',{name:'Instructions'}));
+    expect(screen.getByRole('tabpanel',{name:'Instructions'})).toBeVisible();
+    expect(screen.getByText(/front waistband, through the legs, to the back waistband/)).toBeVisible();
+    expect(screen.queryByRole('listbox',{name:'Measurement points'})).toBeNull();
     expect(screen.queryByRole('button', { name: 'Side' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
@@ -36,7 +39,35 @@ describe('responsive measurement workspace', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'elbow' } });
     expect(screen.getByRole('option',{name:/Elbow Circumference/}).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('img',{name:/Elbow Circumference.*front view.*side measurement instructions/})).toBeTruthy();
-    expect(screen.getByLabelText('Complete measurement instructions')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab',{name:'Instructions'}));
+    expect(screen.getByLabelText('Complete measurement instructions')).toBeVisible();
+  });
+
+  it('restores accessible two-pane tabs with keyboard switching and preserved selected measurement',()=>{
+    render(<MeasurementGuideWorkspace unit="cm" onUnitChange={vi.fn()} />);
+    const finder=screen.getByRole('tab',{name:'Find point'});
+    const instructions=screen.getByRole('tab',{name:'Instructions'});
+    expect(finder).toHaveAttribute('aria-selected','true');
+    expect(instructions).toHaveAttribute('aria-selected','false');
+    expect(finder).toHaveAttribute('tabindex','0');
+    expect(instructions).toHaveAttribute('tabindex','-1');
+    expect(screen.getByRole('tabpanel',{name:'Find point'})).toBeVisible();
+    const search=screen.getByRole('searchbox');
+    fireEvent.change(search,{target:{value:'inseam'}});
+    expect(screen.getByRole('option',{name:/Inseam/})).toHaveAttribute('aria-selected','true');
+    finder.focus();
+    fireEvent.keyDown(finder,{key:'ArrowRight'});
+    expect(document.activeElement).toBe(instructions);
+    expect(instructions).toHaveAttribute('aria-selected','true');
+    expect(screen.getByRole('tabpanel',{name:'Instructions'})).toBeVisible();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    for(const text of ['What to measure','How to measure','Tailor’s tip','Common mistake']) expect(screen.getByText(text,{exact:true})).toBeVisible();
+    expect(screen.getByRole('img',{name:/Inseam.*front view/})).toBeVisible();
+    fireEvent.keyDown(instructions,{key:'Home'});
+    expect(document.activeElement).toBe(finder);
+    expect(screen.getByRole('searchbox')).toHaveValue('inseam');
+    expect(screen.getByRole('option',{name:/Inseam/})).toHaveAttribute('aria-selected','true');
+    expect(screen.queryByRole('tabpanel',{name:'Instructions'})).toBeNull();
   });
 
   it('filters by search and retains the shared unit control without scrolling the page', () => {
@@ -46,6 +77,7 @@ describe('responsive measurement workspace', () => {
     const list = screen.getByRole('listbox', { name: 'Measurement points' });
     expect(within(list).getAllByRole('option')).toHaveLength(1);
     expect(within(list).getByRole('option', { name: /Inseam/ }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab',{name:'Instructions'}));
     fireEvent.click(screen.getByRole('button', { name: 'in' }));
     expect(change).toHaveBeenCalledWith('in');
     expect(screen.getByRole('img', { name: /Inseam.*front view/ })).toBeTruthy();

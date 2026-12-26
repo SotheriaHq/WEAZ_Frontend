@@ -178,7 +178,7 @@ for(const width of [390,557,986,1440]){
   });
 }
 
-for(const width of [320,360,390,430,1440]){
+for(const width of [320,360,390,430,768,820,1363,1440]){
   test('public chart fixed front and independent point scroll at '+width+'px',async({page})=>{
     await page.setViewportSize({width,height:820});
     await page.route('**/*',async route=>{
@@ -196,12 +196,22 @@ for(const width of [320,360,390,430,1440]){
     await expect(guide.getByRole('img',{name:/front view/})).toBeVisible();
     const geometry=await guide.evaluate(node=>{
       const diagram=node.querySelector('.aru-guide-diagram')!.getBoundingClientRect(),details=node.querySelector('.aru-guide-details')!.getBoundingClientRect();
-      const points=node.querySelector('.aru-guide-point-list')! as HTMLElement, instructions=node.querySelector('.aru-guide-instructions-body')! as HTMLElement;
-      return {diagram:diagram.left,diagramRight:diagram.right,details:details.left,pointsHeight:points.clientHeight,pointsScroll:points.scrollHeight,instructionsHeight:instructions.clientHeight}
+      const points=node.querySelector('.aru-guide-point-list')! as HTMLElement;
+      return {diagram:diagram.left,diagramRight:diagram.right,diagramWidth:diagram.width,diagramHeight:diagram.height,details:details.left,detailsWidth:details.width,detailsHeight:details.height,diagramRelativeTop:diagram.top-node.querySelector('.aru-guide-grid')!.getBoundingClientRect().top,pointsHeight:points.clientHeight,pointsScroll:points.scrollHeight}
     });
     expect(geometry.diagramRight).toBeLessThanOrEqual(geometry.details+1);
     expect(geometry.pointsHeight).toBeGreaterThan(65);expect(geometry.pointsScroll).toBeGreaterThan(geometry.pointsHeight);
-    expect(geometry.instructionsHeight).toBeGreaterThan(70);
+    const finder=guide.getByRole('tab',{name:'Find point'});
+    const instructions=guide.getByRole('tab',{name:'Instructions'});
+    await expect(finder).toHaveAttribute('aria-selected','true');
+    await expect(instructions).toHaveAttribute('aria-selected','false');
+    await expect(guide.getByRole('tabpanel',{name:'Instructions'})).toHaveCount(0);
+    for(const tab of [finder,instructions]){
+      const tabGeometry=await tab.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,textOverflow:getComputedStyle(el).textOverflow,height:el.getBoundingClientRect().height}));
+      expect(tabGeometry.overflow).toBeLessThanOrEqual(1);
+      expect(tabGeometry.textOverflow).not.toBe('ellipsis');
+      expect(tabGeometry.height).toBeGreaterThanOrEqual(40);
+    }
     await list.focus();await settleDocumentScroll(page);
     const before=await page.evaluate(()=>window.scrollY);
     await page.keyboard.press('End');
@@ -217,6 +227,28 @@ for(const width of [320,360,390,430,1440]){
     await expect(guide.getByRole('img',{name:/Total Crotch.*front view.*side measurement instructions/})).toBeVisible();
     await expect(guide.getByText(/Measured from the side/)).toBeVisible();
     await expect(guide.getByRole('button',{name:'Side',exact:true})).toHaveCount(0);
+    await finder.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(instructions).toBeFocused();
+    await expect(instructions).toHaveAttribute('aria-selected','true');
+    await expect(list).toHaveCount(0);
+    await expect(guide.getByRole('tabpanel',{name:'Instructions'})).toBeVisible();
+    for(const text of ['What to measure','How to measure','Tailor’s tip','Common mistake'])
+      await expect(guide.getByText(text,{exact:true})).toBeVisible();
+    const after=await guide.evaluate(node=>{
+      const diagram=node.querySelector('.aru-guide-diagram')!.getBoundingClientRect(),details=node.querySelector('.aru-guide-details')!.getBoundingClientRect();
+      const panel=node.querySelector('.aru-guide-instructions-body')! as HTMLElement;
+      return {diagram:diagram.left,diagramRight:diagram.right,diagramWidth:diagram.width,diagramHeight:diagram.height,details:details.left,detailsWidth:details.width,detailsHeight:details.height,diagramRelativeTop:diagram.top-node.querySelector('.aru-guide-grid')!.getBoundingClientRect().top,instructionsHeight:panel.clientHeight};
+    });
+    expect(after.instructionsHeight).toBeGreaterThan(70);
+    for(const key of ['diagram','diagramRight','diagramWidth','diagramHeight','details','detailsWidth','detailsHeight','diagramRelativeTop'] as const)
+      expect(Math.abs(after[key]-geometry[key])).toBeLessThanOrEqual(1);
+    await guide.getByRole('button',{name:'in',exact:true}).click();
+    await expect(guide.getByRole('button',{name:'in',exact:true})).toHaveAttribute('aria-pressed','true');
+    await finder.click();
+    await expect(guide.getByRole('searchbox')).toHaveValue('crotch');
+    await expect(list.getByRole('option',{name:/Total Crotch \/ Rise/i})).toHaveAttribute('aria-selected','true');
+    await expect(guide.getByRole('tabpanel',{name:'Instructions'})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
   });
 }

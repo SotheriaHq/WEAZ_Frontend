@@ -15,7 +15,15 @@
 .aru-guide-diagram{display:flex;flex-direction:column;min-width:0;min-height:0;align-items:center;background:transparent;overflow:hidden}
 .aru-guide-board{display:grid;place-items:center;min-height:0;flex:1;width:100%}
 .aru-guide-svg{display:block;width:100%;height:100%;max-width:500px;}
-.aru-guide-details{display:grid;grid-template-rows:minmax(145px,.85fr) minmax(225px,1.15fr);gap:9px;min-width:0;min-height:0}
+/* The diagram remains on the left. Both detail tabs occupy the same right
+   panel slot instead of stacking two independently scrollable sections. */
+.aru-guide-details{display:grid;grid-template-rows:auto minmax(0,1fr);gap:7px;min-width:0;min-height:0}
+.aru-guide-side-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-width:0;align-items:stretch;border-bottom:1px solid var(--guide-line)}
+.aru-guide-side-tabs button{position:relative;border:0;background:transparent;color:var(--guide-muted);min-height:40px;min-width:0;padding:5px 3px;font-size:12px;font-weight:650;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.aru-guide-side-tabs button[aria-selected=true]{color:var(--guide-accent);font-weight:750}
+.aru-guide-side-tabs button[aria-selected=true]::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:4px;background:var(--guide-accent)}
+.aru-guide-details>.aru-guide-rail,.aru-guide-details>.aru-guide-instructions{grid-row:2;grid-column:1;min-height:0;min-width:0}
+.aru-guide-details>.aru-guide-rail[hidden],.aru-guide-details>.aru-guide-instructions[hidden]{display:none}
 .aru-guide-rail{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;gap:4px}
 .aru-guide-search{height:36px;min-width:0;width:100%;background:transparent;border:0;border-bottom:1px solid var(--guide-line);padding:5px;color:var(--guide-ink);font-size:16px}
 .aru-guide-section{display:flex;flex-direction:column;min-width:0;min-height:0}
