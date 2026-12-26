@@ -102,7 +102,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
   return (
     <div className="w-full">
       {showBanner ? (
-        <div className="relative rounded-3xl">
+        <div data-profile-banner="" className="relative rounded-3xl">
           {hasBannerImage ? (
             <ImageWithFallback
               src={profile.bannerImage}
@@ -131,8 +131,10 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
             </div>
           )}
 
-          {hasBannerImage && profile.isOwner ? (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 rounded-b-3xl bg-gradient-to-t from-black/80 via-black/50 to-transparent" />
+          {/* Every brand's name sits on the bottom of its banner, so every viewer gets
+              the same soft bottom shade that keeps the white name readable. */}
+          {hasBannerImage ? (
+            <div aria-hidden="true" data-profile-banner-shade="" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 rounded-b-3xl bg-gradient-to-t from-black/80 via-black/50 to-transparent" />
           ) : null}
           {showBannerLoader && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm">
@@ -238,7 +240,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 glued beside the name; FitText scales the name down to fit the
                 remaining width instead of wrapping or truncating. */}
             <h1
-              className={`flex flex-nowrap items-center gap-1.5 font-bold italic tracking-[0.08em] leading-tight ${
+              className={`flex flex-nowrap gap-1.5 font-bold italic tracking-[0.08em] leading-tight ${showBanner ? 'h-[30px] items-end' : 'items-center'} ${
                 showBanner ? 'text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]' : 'text-gray-900 dark:text-white'
               }`}
             >
