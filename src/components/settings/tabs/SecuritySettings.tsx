@@ -15,6 +15,7 @@ import {
   getPasswordLength,
   getPasswordPolicyErrorMessage,
 } from '@/lib/passwordPolicy';
+import PasswordInput from '@/components/forms/PasswordInput';
 
 const describeTrustedDevice = (deviceLabel: string | null, userAgent: string | null) => {
   const label = String(deviceLabel ?? '').trim();
@@ -228,8 +229,7 @@ const SecuritySettings: React.FC = () => {
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 Current Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
@@ -243,8 +243,7 @@ const SecuritySettings: React.FC = () => {
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 New Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 minLength={PASSWORD_POLICY_MIN_LENGTH}
@@ -259,8 +258,7 @@ const SecuritySettings: React.FC = () => {
               <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 Confirm New Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 minLength={PASSWORD_POLICY_MIN_LENGTH}

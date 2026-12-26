@@ -33,6 +33,7 @@ import {
 } from '@/api/LegalApi';
 import { primeStoreSetupStatusCache } from '@/hooks/useStoreSetupStatus';
 import { sanitizeResponseTimeSla } from '@/utils/storePolicyConstraints';
+import PasswordInput from '@/components/forms/PasswordInput';
 
 const MAX_SPECIALIZATIONS = BRAND_SPECIALIZATION_LIMIT;
 const RESPONSE_TIME_OPTIONS = ['2h', 'same-day', '24h'] as const;
@@ -276,8 +277,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
                 className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
               />
               <div className="flex flex-col gap-2">
-                <input
-                  type="password"
+                <PasswordInput
                   value={storeNamePassword}
                   onChange={(e) => setStoreNamePassword(e.target.value)}
                   placeholder="Confirm password to save"

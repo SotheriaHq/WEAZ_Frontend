@@ -12,6 +12,7 @@ import {
   PasswordMatchFeedback,
   PasswordPolicyFeedback,
 } from '@/components/auth/PasswordPolicyFeedback';
+import PasswordInput from '@/components/forms/PasswordInput';
 
 const AdminForceResetPasswordPage: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -61,8 +62,7 @@ const AdminForceResetPasswordPage: React.FC = () => {
 
         <div>
           <label className="block text-xs text-gray-500 mb-1">Current Password (optional if forced)</label>
-          <input
-            type="password"
+          <PasswordInput
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm"
@@ -71,8 +71,7 @@ const AdminForceResetPasswordPage: React.FC = () => {
 
         <div>
           <label className="block text-xs text-gray-500 mb-1">New Password</label>
-          <input
-            type="password"
+          <PasswordInput
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             required
@@ -83,8 +82,7 @@ const AdminForceResetPasswordPage: React.FC = () => {
 
         <div>
           <label className="block text-xs text-gray-500 mb-1">Confirm New Password</label>
-          <input
-            type="password"
+          <PasswordInput
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
