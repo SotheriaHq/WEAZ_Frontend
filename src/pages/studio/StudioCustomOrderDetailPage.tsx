@@ -33,6 +33,7 @@ import {
   humanizeCustomOrderToken,
 } from '@/components/custom-orders/customOrderFormatting';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
+import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
 
 type StudioDetailTab =
   | 'overview'
@@ -958,6 +959,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
               <CustomOrderKeyValueList items={[
                 { label: 'Production deadline', value: formatDateTime(order.promisedProductionAt) },
                 { label: 'Delivery deadline', value: formatDateTime(order.promisedDeliveryAt) },
+                ...(isCustomOrderInDispute(order) ? [{ label: 'Dispute', value: DISPUTE_DEADLINE_NOTE }] : []),
               ]} />
               <CustomOrderKeyValueList items={topSummaryRows} />
             </div>

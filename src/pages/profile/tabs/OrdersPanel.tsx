@@ -69,6 +69,7 @@ import { CustomOrderTag, OrderConversationButton } from '@/components/messaging/
 import { useCachedResource } from '@/hooks/useCachedResource';
 import { queryClient } from '@/query/queryClient';
 import { useRealtime } from '@/realtime/RealtimeProvider';
+import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
 
 const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'COMPLETED'] as const;
 const CUSTOM_STATUS_OPTIONS = ['ALL', 'PENDING', 'UP_NEXT', 'ACTIVE', 'IN_DELIVERY', 'HELD', 'CANCELLED', 'COMPLETED', 'ISSUES'] as const;
@@ -1257,7 +1258,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
               <OrderHeroFact
                 label="Production deadline"
                 value={waitingForActive ? 'Not scheduled' : formatDateTime(order.promisedProductionAt)}
-                helper={waitingForActive ? 'Set when production starts' : getRelativeDeadlineText(order.promisedProductionAt)}
+                helper={waitingForActive ? 'Set when production starts' : isCustomOrderInDispute(order) ? DISPUTE_DEADLINE_NOTE : getRelativeDeadlineText(order.promisedProductionAt)}
               />
               <OrderHeroFact
                 label="Delivery deadline"
