@@ -66,8 +66,8 @@ it('restores a one-shot exact route anchor after late geometry, then stops on de
     });
     expect(hook.result.current.getScrollPosition('home')?.anchor?.elementId).toBe(target.id);
     expect(hook.result.current.getScrollPosition('home')?.y).toBe(700);
-    hook.rerender({ key: 'other' });
-    hook.rerender({ key: 'home' });
+    // Fast Back before the destination mounted keeps the source hook alive.
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')));
     expect(y).toBe(700);
     act(() => { documentTop += 220; vi.advanceTimersByTime(1300); });
     expect(y).toBe(920);

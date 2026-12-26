@@ -28,7 +28,7 @@ const list = { items, pagination: { hasNextPage: false, nextCursor: null },
   availableSorts: ['newest'], sort: { requested: null, effective: 'newest' },
   meta: { fallbackReason: null, notice: null }, total: items.length, facets };
 
-async function setup(page: Page) {
+async function setup(page: Page, rapidSection = false) {
   await page.addInitScript(() => {
     localStorage.setItem('aru.consent.v1', JSON.stringify({
       version: '2026-04-20', essential: true, analytics: false, personalization: false, updatedAt: '2026-11-25T00:00:00.000Z',
@@ -52,9 +52,12 @@ async function setup(page: Page) {
   });
   let releaseImage: () => void = () => {};
   const delayedImage = new Promise<void>(resolve => { releaseImage = resolve; });
+  let releaseSection: () => void = () => {};
+  const delayedSection = new Promise<void>(resolve => { releaseSection = resolve; });
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
+    if (rapidSection && /\/assets\/MarketSectionComposedPage-[^/]+\.js$/.test(path)) await delayedSection;
     const reply = (data: unknown) => route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ statusCode: 200, message: 'OK', data }) });
     if (path.endsWith('/auth/profile') || path.endsWith('/auth/refresh')) return route.fulfill({ status: 401,
@@ -79,16 +82,16 @@ async function setup(page: Page) {
   await page.goto('/market', { waitUntil: 'domcontentloaded' });
   const consent = page.getByRole('button', { name: 'Accept all' });
   if (await consent.isVisible().catch(() => false)) await consent.click();
-  return releaseImage;
+  return { releaseImage, releaseSection };
 }
 
 for (const width of [390, 1363]) {
-  for (const destination of ['section', 'full-catalog'] as const) {
+  for (const destination of ['section', 'section-rapid', 'full-catalog'] as const) {
   test(`compact Market top controls: View All ${destination} returns to exact click anchor after delayed layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 936 });
     await page.emulateMedia({ reducedMotion: width === 390 ? 'reduce' : 'no-preference' });
-    const releaseImage = await setup(page);
-    const link = destination === 'section'
+    const { releaseImage, releaseSection } = await setup(page, destination === 'section-rapid');
+    const link = destination !== 'full-catalog'
       ? page.getByRole('link', { name: 'View all: Fixture return', exact: true })
       : page.locator('#market-all-pieces').getByRole('link', { name: 'View all', exact: true });
     await expect(link).toBeVisible({ timeout: 30_000 });
@@ -101,15 +104,24 @@ for (const width of [390, 1363]) {
       })), { once: true });
     });
     await link.click();
-    if (destination === 'section') {
+    if (destination !== 'full-catalog') {
       await expect(page).toHaveURL(/\/market\/sections\/fixture-return/);
-      await expect(page.getByRole('heading', { name: 'Fixture return', exact: true })).toBeVisible();
+      if (destination === 'section') {
+        // The home rail has the same title at level 2. Require the actual
+        // destination heading and Back control, not the retained home.
+        await expect(page.getByRole('heading', { level: 1, name: 'Fixture return', exact: true })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Back to Market', exact: true })).toBeVisible();
+      } else {
+        expect(await page.getByRole('heading', { level: 1, name: 'Fixture return', exact: true }).count()).toBe(0);
+      }
     } else {
       await expect(page).toHaveURL(/view=all/);
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(2);
     }
-    await page.goBack();
+    const back = page.goBack();
     await expect(page).not.toHaveURL(/view=all|\/market\/sections\//);
+    releaseSection();
+    await back;
     await expect(link).toBeVisible();
     const before = await page.evaluate(() => JSON.parse(sessionStorage.getItem('fixture-return-sample')!) as { top: number; y: number });
     const early = await link.evaluate(el => ({ top: el.getBoundingClientRect().top, y: window.scrollY, max: document.documentElement.scrollHeight - innerHeight }));

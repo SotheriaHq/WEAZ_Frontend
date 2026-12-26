@@ -72,12 +72,28 @@ export const useScrollRestore = (key: string, containerSelector?: string, preser
   const context = React.useContext(ScrollRestoreContext);
   const containerRef = useRef<HTMLElement | null>(null);
   const restoringInitialPosition = useRef(false);
+  const [returnRevision, setReturnRevision] = React.useState(0);
 
   if (!context) {
     throw new Error('useScrollRestore must be used within ScrollRestoreProvider');
   }
 
   const { saveScrollPosition, getScrollPosition } = context;
+
+  // A very fast Back can return before the lazy destination mounts. The
+  // source hook is then retained, so its key/mount effect would not rerun.
+  // Re-arm only an exact matching pending View All anchor on history return.
+  useEffect(() => {
+    if (!preserveInitialPosition) return;
+    const onPopState = () => {
+      const anchor = getScrollPosition(key)?.anchor;
+      if (anchor && anchor.route === window.location.pathname + window.location.search + window.location.hash) {
+        setReturnRevision(revision => revision + 1);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [key, getScrollPosition, preserveInitialPosition]);
 
   // Opt-in for view changes sharing the same mounted route. Capture the
   // destination's intended position before a layout-induced scroll event can
@@ -205,7 +221,7 @@ export const useScrollRestore = (key: string, containerSelector?: string, preser
       window.removeEventListener('pointerdown', finish);
       window.removeEventListener('keydown', keyScroll);
     };
-  }, [key, containerSelector, getScrollPosition, preserveInitialPosition, saveScrollPosition]);
+  }, [key, containerSelector, getScrollPosition, preserveInitialPosition, saveScrollPosition, returnRevision]);
 
   useEffect(() => {
     if (preserveInitialPosition) return;
