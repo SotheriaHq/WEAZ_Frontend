@@ -1,4 +1,4 @@
-import StoreStatusBadge, { resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
+import StoreStatusBadge, { capStoreAvailabilityForOrders, resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
 import VisitorDesignsEmpty from '@/components/catalog/VisitorDesignsEmpty';
 import { catalogTaskAliases, collectionListChanged, filterCatalogTaskPlaceholders, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -790,13 +790,15 @@ const ProfilePage: React.FC = () => {
   const storeTabOpen = isOwner ? storeStatus?.isStoreOpen : visitorProfile?.isStoreOpen;
   const resolvedStoreTabAvailability = resolveStoreAvailabilityState({ storeStatus: storeTabStatus, isStoreOpen: storeTabOpen });
   // Do not advertise a store as open against the authoritative setup/closure state.
+  const storeTabVerificationStatus = isOwner ? brandProfile?.verificationStatus : visitorProfile?.verificationStatus;
   const storeTabAvailability = isOwner && storeStatus?.isSetupComplete === false
     ? 'CLOSED'
     : typeof storeTabStatus === 'string' && storeTabStatus.trim().toUpperCase() === 'UNKNOWN'
       ? 'UNKNOWN'
       : resolvedStoreTabAvailability === 'OPEN' && storeTabOpen === false
         ? 'CLOSED'
-        : resolvedStoreTabAvailability;
+        // An open store whose brand is not approved shows Orders off on every product.
+        : capStoreAvailabilityForOrders(resolvedStoreTabAvailability, storeTabVerificationStatus);
 
   const shopBrandId = routeBrandId ?? ownerBrandId ?? '';
   
