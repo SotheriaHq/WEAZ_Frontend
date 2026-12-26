@@ -25,7 +25,7 @@ const cases = [
   ],
   [
     "src/components/store/BrandWalletPanel.tsx",
-    "void handleRequestPayout()"
+    "onClick={() => setFlowOpen(true)}"
   ],
   [
     "src/pages/orders/MyOrders.tsx",
