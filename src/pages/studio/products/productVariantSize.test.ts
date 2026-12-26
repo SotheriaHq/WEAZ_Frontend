@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendProductVariantSizes, getProductVariantReadiness, hasDuplicateProductVariants, normalizeProductVariantSize } from './productVariantSize';
+import { appendProductVariantSizes, assignMissingProductVariantSkus, getProductColorwayError, getProductVariantReadiness, hasDuplicateProductVariants, normalizeProductVariantSize } from './productVariantSize';
 
 describe('product variant size parity', () => {
   it.each([['x sm', 'XS'], ['2-xl', 'XXL'], ['3xl', 'XXXL'], ['4XL', 'XXXXL']])(
@@ -57,4 +57,28 @@ describe('stocked variant readiness and bulk add', () => {
       expect(getProductVariantReadiness(result).hasInvalidVariants).toBe(true);
     }
   );
+});
+
+
+describe('complete textile colorways and SKU identity',()=>{
+ it('keeps Indigo/White Adire one colorway across five sizes with one stock row each',()=>{
+  const label='Indigo/White Adire';const seed={size:'',color:label,stock:0,sku:'',colorGroupId:'adire'};
+  expect(assignMissingProductVariantSkus('BASE',[seed])[0]).toBe(seed);
+  const rows=appendProductVariantSizes([seed],v=>v.colorGroupId==='adire',['XS','S','M','L','XL','M'],label,'adire');
+  const assigned=assignMissingProductVariantSkus('BASE',rows);
+  expect(assigned).toHaveLength(5);expect(assigned.every(v=>v.color===label&&v.stock===0)).toBe(true);
+  expect(new Set(assigned.map(v=>v.sku)).size).toBe(5);
+  expect(getProductVariantReadiness(assigned)).toEqual({completedCount:5,hasInvalidVariants:false,hasDuplicateVariants:false});
+ });
+ it('makes colliding generated color tokens distinct without touching existing or explicit SKUs or stock',()=>{
+  const old={id:'existing',size:'M',color:'Indigo/White Adire',sku:'BASE-INDIGO-M',stock:3};
+  const rows=[old,{size:'M',color:'Indigo/Gold Adire',sku:'',stock:5},{size:'M',color:'Indigo/Black Adire',sku:'',stock:7}];
+  const assigned=assignMissingProductVariantSkus('BASE',rows);
+  expect(assigned[0]).toBe(old);expect(assigned.map(v=>v.sku)).toEqual(['BASE-INDIGO-M','BASE-INDIGO-M-2','BASE-INDIGO-M-3']);
+  expect(assigned.map(v=>v.stock)).toEqual([3,5,7]);expect(assignMissingProductVariantSkus('BASE',assigned)).toBe(assigned);
+ });
+ it('reports the exact 40-character limit without silently shortening the complete label',()=>{
+  const label='A'.repeat(41);expect(getProductColorwayError('A'.repeat(40))).toBeUndefined();expect(getProductColorwayError(label)).toMatch(/40 characters/);
+  const row={size:'M',color:label,stock:1,sku:''};expect(getProductVariantReadiness([row]).hasInvalidVariants).toBe(true);expect(assignMissingProductVariantSkus('BASE',[row])[0]).toBe(row);
+ });
 });

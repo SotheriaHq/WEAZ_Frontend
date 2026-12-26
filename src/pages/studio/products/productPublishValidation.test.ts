@@ -55,6 +55,10 @@ describe('validateProductForPublish', () => {
       .toMatch(/Two variants share/);
   });
 
+  it('prioritizes a friendly colorway length error over a misleading missing-size count',()=>{
+    expect(validateProductForPublish(publishable({variantCount:4,hasInvalidVariants:true,hasInvalidColorways:true})).variants).toMatch(/colorway to 40 characters/);
+  });
+
   it('passes a complete product', () => {
     expect(validateProductForPublish(publishable())).toEqual({});
     expect(firstIncompleteStep(validateProductForPublish(publishable()))).toBeNull();

@@ -1,0 +1,20 @@
+name: Product colorway contract
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - '.github/workflows/product-colorway-contract.yml'
+      - 'src/**'
+      - 'tests/e2e/mobile-studio-create-product.spec.ts'
+jobs:
+  mounted-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/pages/studio/products/productVariantSize.test.ts src/pages/studio/products/productPublishValidation.test.ts src/components/categories/FilterSelector.test.tsx

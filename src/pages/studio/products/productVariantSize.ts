@@ -35,6 +35,28 @@ export const normalizeProductVariantSize = (
     : null;
 };
 
+export const MAX_PRODUCT_COLORWAY_LENGTH = 40;
+export const PRODUCT_COLORWAY_LENGTH_ERROR = 'Keep each colorway to 40 characters or fewer.';
+export const getProductColorwayError = (value?: string | null): string | undefined =>
+  Array.from((value ?? '').trim()).length > MAX_PRODUCT_COLORWAY_LENGTH ? PRODUCT_COLORWAY_LENGTH_ERROR : undefined;
+
+function stockSkuToken(value:string){return value.trim().toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
+
+/** Only new, complete variant rows receive a generated SKU. Preserve existing values, and avoid truncated color token collisions. */
+export function assignMissingProductVariantSkus(baseSku:string,variants:ProductVariant[]):ProductVariant[]{
+  const used=new Set(variants.map(row=>row.sku?.trim().toUpperCase()).filter(Boolean));
+  let changed=false;
+  const next=variants.map((row,index)=>{
+    if(row.sku?.trim()||!normalizeProductVariantSize(row.size)||getProductColorwayError(row.color))return row;
+    const tokens=[row.color?stockSkuToken(row.color).slice(0,6):'',row.size?stockSkuToken(row.size).slice(0,6):''].filter(Boolean);
+    const base=`${stockSkuToken(baseSku)}-${tokens.length?tokens.join('-'):`V${index+1}`}`;
+    let candidate=base.slice(0,100),suffix=2;
+    while(used.has(candidate.toUpperCase())){const tail=`-${suffix++}`;candidate=base.slice(0,100-tail.length)+tail;}
+    used.add(candidate.toUpperCase());changed=true;return {...row,sku:candidate};
+  });
+  return changed?next:variants;
+}
+
 const variantKey = (size: string, color: string | null | undefined) =>
   JSON.stringify([size, (color ?? '').trim().replace(/\s+/g, ' ').toLowerCase()]);
 
@@ -59,7 +81,7 @@ export function getProductVariantReadiness(variants: ReadonlyArray<ProductVarian
   let hasInvalidVariants = false;
   for (const variant of variants) {
     const size = normalizeProductVariantSize(variant.size);
-    if (!size || !Number.isInteger(variant.stock) || variant.stock < 0) {
+    if (!size || getProductColorwayError(variant.color) || !Number.isInteger(variant.stock) || variant.stock < 0) {
       hasInvalidVariants = true;
       continue;
     }
