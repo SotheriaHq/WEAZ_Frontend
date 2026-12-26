@@ -57,7 +57,7 @@ jobs:
       - name: Profile QR safe center geometry and modal
         run: |
           node scripts/test-profile-qr-artwork.cjs
-          npx vitest run src/components/qr/BrandedQRCode.profile.test.tsx
+          npx vitest run src/components/qr/BrandedQRCode.profile.test.tsx src/utils/publicUrlBuilder.test.ts
 
       - name: Fitting share access management
         run: npx vitest run src/pages/profile/EndUserSizeFitQuickShareModal.access.test.tsx

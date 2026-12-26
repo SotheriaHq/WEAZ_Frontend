@@ -1,15 +1,33 @@
 import { env } from '@/config/env';
 
-const normalizeBaseUrl = (value?: string): string => {
-  if (value && value.trim().length > 0) {
-    return value.replace(/\/+$/, '');
+const LOCAL_PUBLIC_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
+
+const normalizePublicOrigin = (value?: string): string | null => {
+  if (!value?.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.username || url.password || url.search || url.hash) return null;
+    const isLoopbackHttp = url.protocol === 'http:' && LOCAL_PUBLIC_HOSTS.has(url.hostname);
+    if (url.protocol !== 'https:' && !isLoopbackHttp) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+};
+
+export const resolvePublicAppOrigin = (configuredUrl?: string, browserOrigin?: string): string => {
+  const configured = normalizePublicOrigin(configuredUrl);
+  const current = normalizePublicOrigin(browserOrigin);
+
+  // The old Pages project hostname can remain in an older SIT bundle even
+  // after the canonical custom domain is serving the same application.
+  // Reconcile only this exact known pair, never an arbitrary runtime origin;
+  // a distinct, validated HTTPS deployment configuration remains authoritative.
+  if (configured === 'https://wiez.pages.dev' && current === 'https://weaz.me') {
+    return current;
   }
 
-  if (typeof window !== 'undefined' && window.location.origin) {
-    return window.location.origin.replace(/\/+$/, '');
-  }
-
-  return 'http://localhost:5173';
+  return configured ?? current ?? 'http://localhost:5173';
 };
 
 export type PublicUrlTarget =
@@ -43,7 +61,10 @@ export type PublicUrlTarget =
       orderId: string;
     };
 
-export const getAppBaseUrl = (): string => normalizeBaseUrl(env.appUrl);
+export const getAppBaseUrl = (): string => resolvePublicAppOrigin(
+  env.appUrl,
+  typeof window === 'undefined' ? undefined : window.location.origin,
+);
 
 const toAbsoluteUrl = (path: string): string => {
   return new URL(path, `${getAppBaseUrl()}/`).toString();
