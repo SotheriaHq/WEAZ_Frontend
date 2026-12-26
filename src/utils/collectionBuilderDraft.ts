@@ -8,7 +8,7 @@ export function canRestoreCollectionDraft(
 ): boolean {
   return snapshot.workspaceKey === workspaceKey
     && snapshot.sessionId === activeSessionId
-    && (!routeSessionId || routeSessionId === activeSessionId);
+    && routeSessionId === activeSessionId;
 }
 
 export function appendCollectionProductIds(current: string[], incoming: string[], cap: number): string[] {
@@ -70,4 +70,21 @@ export async function applyInferredCollectionTags(
   } catch {
     if (canApply()) apply([]);
   }
+}
+
+export type CollectionEditorIdentity = {
+  identity: string;
+  workspaceKey: string | null;
+  routeSessionId: string | null;
+  freshStart: boolean;
+  key: number;
+  expectedId: string | null;
+};
+
+export function nextCollectionEditorIdentity(previous: CollectionEditorIdentity, workspaceKey: string | null, routeSessionId: string | null, freshStart: boolean): CollectionEditorIdentity {
+  const identity = JSON.stringify([workspaceKey, routeSessionId, freshStart]);
+  if (previous.identity === identity) return previous;
+  const internalSync = previous.workspaceKey === workspaceKey && previous.freshStart === freshStart &&
+    previous.routeSessionId === null && routeSessionId !== null && previous.expectedId === routeSessionId;
+  return { identity, workspaceKey, routeSessionId, freshStart, key: previous.key + (internalSync ? 0 : 1), expectedId: null };
 }
