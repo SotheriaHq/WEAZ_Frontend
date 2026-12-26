@@ -845,3 +845,51 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
     await noHorizontalOverflow(page);
   });
 }
+
+test('direct public collection uses exact resolved browser title, and missing private collection stays generic noindex',async({page})=>{
+  await page.setViewportSize({width:390,height:850});await installOwnerMocks(page,true,false,true,true);
+  const requests:string[]=[];
+  await page.route(/\/public\/seo\/resolve(?:\?|$)/,async route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    const exact=new URL(route.request().url()).searchParams.get('path')??'';
+    requests.push(exact);
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true'};
+    if(exact==='/collections/collection-01'){
+      const title='Fixture Collection | ARU';
+      return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({data:{title,description:'Public fixture',robots:'noindex,nofollow',canonicalUrl:'https://weaz.me'+exact,httpStatus:200,og:{title,description:'Public fixture',type:'website',url:'https://weaz.me'+exact},twitter:{title,description:'Public fixture',card:'summary'}}})});
+    }
+    return route.fulfill({status:404,headers,contentType:'application/json',body:JSON.stringify({message:'Not found'})});
+  });
+  await page.goto('/collections/collection-01');await dismissConsent(page);
+  await expect(page).toHaveTitle('Fixture Collection | ARU',{timeout:20000});
+  expect(requests).toContain('/collections/collection-01');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  await page.goto('/collections/private-collection');
+  await expect(page).toHaveTitle('Not Found | ARU',{timeout:20000});
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  expect(requests).toContain('/collections/private-collection');
+});
+
+test('private route titles use fixed generic labels and never resolve private metadata',async({page})=>{
+  await page.setViewportSize({width:390,height:850});await installOwnerMocks(page,true,false,false,false);
+  const leaked:string[]=[];
+  page.on('request',req=>{
+    const url=new URL(req.url());
+    if(url.pathname.endsWith('/public/seo/resolve')){
+      const path=url.searchParams.get('path')??'';
+      if(/^\/(profile(?:\?|$)|settings(?:\?|$)|messages(?:\?|$)|notifications(?:\?|$)|bag(?:\?|$))/.test(path))leaked.push(path);
+    }
+  });
+  for(const [path,title] of [
+    ['/profile','Profile | ARU'],
+    ['/profile?tab=orders&kind=standard&name=private','Orders | ARU'],
+    ['/profile?tab=orders&kind=custom&reference=secret','Orders | ARU'],
+    ['/settings?tab=account-security&email=private','Account Security | ARU'],
+    ['/messages','Messages | ARU'],['/notifications','Notifications | ARU'],['/bag','Bag | ARU'],
+  ]){
+    await page.goto(path);await dismissConsent(page);
+    await expect(page).toHaveTitle(title,{timeout:20000});
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  }
+  expect(leaked).toEqual([]);
+});
