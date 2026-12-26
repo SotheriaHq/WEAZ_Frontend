@@ -109,6 +109,6 @@ export const clearWebPrivateSessionState = async ({
   clearWebRealtimeSession();
   if (!preserveSharedAuthStorage) {
     WebSessionStorageAdapter.clearSession();
-    removeLocalStorageKeys([env.tokenStorageKey, env.userStorageKey]);
+    removeLocalStorageKeys([env.tokenStorageKey, env.userStorageKey, 'offline_comment_queue_v1', 'offline_thread_queue_v1']);
   }
 };
