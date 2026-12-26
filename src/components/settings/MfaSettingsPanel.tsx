@@ -19,11 +19,17 @@ import { requestPhoneSessionVerification } from '@/auth/parentSessionBridge';
 
 const identity = () => securityIdentityFromToken(getStoredAccessToken(), value => atob(value));
 
+/** Show an authenticator key in groups of four characters; copying uses the raw key. */
+export function groupSetupKey(secret: string): string {
+  return secret.replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ');
+}
+
 function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
   mode: MfaJourneyMode; flow: ReturnType<typeof useMfaJourney>; onDone: () => void;
   onMethodChange?: (kind: 'add' | 'passkey') => void;
 }) {
   const [copyError, setCopyError] = useState('');
+  const [keyCopy, setKeyCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [downloadError, setDownloadError] = useState('');
   const [sendingVerification, setSendingVerification] = useState(false);
   const verificationRequest = useRef(false);
@@ -96,9 +102,19 @@ function MfaSetupContent({ mode, flow, onDone, onMethodChange }: {
       <Button type="button" variant="secondary" disabled={flow.busy || flow.expired} onClick={() => void flow.resend()}>Request another email code</Button>
     </> : null}
     {flow.step === 'authenticator' && flow.setup ? <>
-      <p>Scan this QR code in an authenticator app, or enter the setup key manually. Keep this key private.</p>
+      <p>Scan this QR code in an authenticator app, or enter the setup key manually. On this phone, open the app directly or copy the key. Keep this key private.</p>
       <div className="w-fit bg-white p-3"><QRCodeSVG value={flow.setup.uri} size={180} title="Authenticator setup QR code" /></div>
-      <p className="select-text break-all font-mono" aria-label="Authenticator setup key">{flow.setup.secret}</p>
+      {/* Grouped in fours so it can be read and typed; one tap selects the whole key. */}
+      <p data-setup-key="" className="select-all break-all font-mono text-base tracking-wider" aria-label="Authenticator setup key">{groupSetupKey(flow.setup.secret)}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" className="min-h-11" onClick={async () => {
+          try { await navigator.clipboard.writeText(flow.setup?.secret ?? ''); setKeyCopy('copied'); }
+          catch { setKeyCopy('failed'); }
+        }}>Copy setup key</Button>
+        <a href={flow.setup.uri} className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium wiez-lg-surface wiez-lg-regular wiez-lg-borderless wiez-lg-interactive">Open in authenticator app</a>
+      </div>
+      {keyCopy === 'copied' ? <p role="status">Setup key copied. Paste it into your authenticator app as a setup key.</p> : null}
+      {keyCopy === 'failed' ? <p role="alert">Copy is unavailable. Tap the key to select it, then copy it.</p> : null}
       <TextField id="mfa-totp-code" label="Authenticator code" aria-label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" value={flow.code} maxLength={6} onChange={event => flow.setCode(event.target.value.replace(/\D/g, ''))} />
     </> : null}
     {flow.step === 'passkey' ? <>
