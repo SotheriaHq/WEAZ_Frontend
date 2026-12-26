@@ -724,7 +724,7 @@ const Runway: React.FC<RunwayProps> = () => {
             aria-pressed={active}
             className={`relative shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 ${
               active
-                ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-interactive wiez-lg-tone-brand-soft font-bold'
+                ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-interactive wiez-lg-tone-brand-soft aru-selected font-bold'
                 : 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-interactive wiez-lg-tone-ghost text-theme-secondary'
             }`}
           >

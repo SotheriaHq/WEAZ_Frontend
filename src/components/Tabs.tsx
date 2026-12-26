@@ -152,7 +152,7 @@ const Tabs: React.FC<TabsProps> = ({
                 isSmall ? 'text-xs' : 'text-sm'
               } ${
                 isActive
-                  ? 'font-semibold text-[color:var(--wiez-action-brand)]'
+                  ? 'font-semibold text-[color:var(--wiez-text-primary)]'
                   : 'font-medium text-[color:var(--wiez-text-secondary)] hover:text-[color:var(--wiez-text-primary)]'
               }`}
             >
@@ -194,10 +194,11 @@ const Tabs: React.FC<TabsProps> = ({
           );
         })}
 
-        {/* Sliding Active Underline Indicator */}
+        {/* Tracks the active tab's position but draws nothing: selection shows as
+            bold text and a slight scale, with no underline. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 h-[2.5px] rounded-full bg-[color:var(--wiez-action-brand)] shadow-xs will-change-[transform,width] motion-safe:transition-[transform,width,opacity] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.25,1,0.5,1)]"
+          className="pointer-events-none absolute bottom-0 h-[2.5px] rounded-full bg-transparent will-change-[transform,width] motion-safe:transition-[transform,width,opacity] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.25,1,0.5,1)]"
           style={{
             left: 0,
             width: `${indicator.width}px`,
