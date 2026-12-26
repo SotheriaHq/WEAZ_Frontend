@@ -470,7 +470,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
   }));
 
   for (const width of [320, 360, 390, 430, 760, 1363]) {
-    test(`compact Market top controls: uniform card height with filled media at ${width}px`, async ({ page }) => {
+    test(`compact Market top controls: uniform card height with uncropped media at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await installMarketMocks(page, { localOnly: true, heterogeneousFixture: true });
@@ -480,7 +480,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       await expect(cards).toHaveCount(3);
       await expect(cards.nth(1).getByRole('heading', { name: /Exceptionally Long Handwoven/ })).toBeVisible();
       for (let i = 0; i < 3; i++) {
-        const img = cards.nth(i).locator('[data-market-card-media] img').first();
+        const img = cards.nth(i).locator('[data-market-card-media] img:not([alt=""])').first();
         await img.scrollIntoViewIfNeeded();
         await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
         expect(await img.evaluate(e => getComputedStyle(e).transform)).toBe('none');
@@ -530,7 +530,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       const cards = rail.locator('[data-market-cell]');
       await expect(cards).toHaveCount(3);
       for (let i = 0; i < 3; i++) {
-        const image = cards.nth(i).locator('[data-market-card-media] img').first();
+        const image = cards.nth(i).locator('[data-market-card-media] img:not([alt=""])').first();
         await image.scrollIntoViewIfNeeded();
         await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
       }
