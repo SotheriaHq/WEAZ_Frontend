@@ -35,8 +35,8 @@ import {
   BagItButton,
   ProductTile,
 } from '@/components/commerce/ProductTile';
-/** Market cards fill their uniform frame edge to edge, centred on the garment. */
-const MARKET_CARD_IMAGE_CLASS = 'block h-full w-full object-cover object-center';
+/** A faint, blurred copy of the same photograph fills the frame behind it. */
+const MARKET_CARD_BACKDROP_CLASS = 'block h-full w-full scale-110 object-cover blur-2xl saturate-50';
 
 const ContentReviewDecisionModal = React.lazy(() => import('@/components/content-integrity/ContentReviewDecisionModal'));
 
@@ -589,8 +589,11 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
           colour. Nothing is laid across it except small corner controls; all
           reading copy sits in the body below. */}
       {/* Market rails and grids use one uniform media frame so every card in a
-          row has the same height; the photograph fills that frame edge to edge.
-          Other surfaces keep the photograph's own proportions. */}
+          row has the same height. The whole photograph shows uncropped, over a
+          faint blurred copy of itself that is washed white in the light theme
+          and darkened almost to black in the dark theme, so the real photograph
+          stays the brightest, sharpest thing on the card. Other surfaces keep
+          the photograph's own proportions. */}
       <ProductTile.Media
         data-market-card-media={alignMarketCard ? '' : undefined}
         intrinsic={alignMarketCard ? undefined : { sourceKey: displayImage?.key ?? requestedSources[0]?.key ?? product.id, imageAlt: product.name, metadata: displayImage ? displayImage.metadata : requestedSources[0]?.metadata }}
@@ -599,14 +602,31 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
           <div aria-hidden="true" className="absolute inset-0 bg-gray-100 dark:bg-zinc-900/60" />
         ) : null}
 
+        {alignMarketCard && !imgError && displayImage?.url ? (
+          <div aria-hidden="true" data-market-card-backdrop="" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <MediaRenderer
+              kind="image"
+              src={displayImage.url}
+              alt=""
+              fit="cover"
+              className="absolute inset-0 block h-full w-full"
+              mediaClassName={MARKET_CARD_BACKDROP_CLASS}
+              maxHeightClassName="max-h-none"
+              loading={priority ? 'eager' : 'lazy'}
+              fetchPriority="low"
+            />
+            <div data-market-card-backdrop-tint="" className="absolute inset-0 bg-white/75 dark:bg-black/80" />
+          </div>
+        ) : null}
+
         {!imgError && displayImage?.url ? (
           <MediaRenderer
             kind="image"
             src={displayImage.url}
             alt={product.name}
-            fit={alignMarketCard ? 'cover' : 'contain'}
+            fit="contain"
             className="absolute inset-0 block h-full w-full max-w-full"
-            mediaClassName={alignMarketCard ? MARKET_CARD_IMAGE_CLASS : INTRINSIC_MEDIA_IMAGE_CLASS}
+            mediaClassName={INTRINSIC_MEDIA_IMAGE_CLASS}
             maxHeightClassName="max-h-none"
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : 'low'}
@@ -790,7 +810,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         ) : null}
       </ProductTile.Media>
 
-      <ProductTile.Body>
+      <ProductTile.Body compact={alignMarketCard}>
         <div className="min-w-0">
           <ProductTile.Title wrap={!alignMarketCard} title={alignMarketCard ? product.name : undefined}>{product.name}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
@@ -828,7 +848,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         </div>
 
         {!isOwnerView ? (
-          <div className={`relative flex items-center ${alignMarketCard ? "pt-0.5" : "pt-1.5"}`}>
+          <div className={`relative flex items-center ${alignMarketCard ? "mt-auto pt-0.5" : "pt-1.5"}`}>
             {ordersOff ? (
               <span data-orders-off-stamp="" className={`pointer-events-none absolute inset-x-1 z-10 flex h-4 select-none items-center justify-center ${alignMarketCard ? "top-0.5" : "top-1.5"}`}>
                 <span className="-rotate-3 rounded-sm border border-rose-700 bg-transparent px-1.5 text-[9px] font-black uppercase leading-none tracking-wide text-rose-900 dark:border-rose-400 dark:text-rose-200">

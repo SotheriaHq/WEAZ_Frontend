@@ -57,11 +57,11 @@ function ProductTileMedia({ className = '', children, intrinsic, ...rest }: DivP
   );
 }
 
-function ProductTileBody({ className = '', children, naturalFlow = false, ...rest }: DivProps & { naturalFlow?: boolean }) {
+function ProductTileBody({ className = '', children, naturalFlow = false, compact = false, ...rest }: DivProps & { naturalFlow?: boolean; compact?: boolean }) {
   return (
     <div
       {...rest}
-      className={`flex flex-col ${naturalFlow ? 'flex-none justify-start gap-0.5 p-2 sm:p-2.5' : 'flex-1 justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5'} ${className}`}
+      className={`flex flex-col ${naturalFlow ? 'flex-none justify-start gap-0.5 p-2 sm:p-2.5' : compact ? 'flex-1 justify-start gap-1 px-2 pb-2 pt-1.5 sm:px-2.5 sm:pb-2.5 sm:pt-2' : 'flex-1 justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5'} ${className}`}
     >
       {children}
     </div>

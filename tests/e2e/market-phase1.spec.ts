@@ -442,12 +442,15 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
   }
 
   // Owner decision 26 December: every Market card in a row renders at one height.
-  // The photograph fills one uniform frame edge to edge (no pad), and the
-  // metadata area below is a fixed, managed size so the Bag It actions line up.
+  // The whole photograph shows uncropped in one uniform frame, over a faint
+  // blurred copy of itself (washed white in light theme, near black in dark),
+  // and the metadata area below is a fixed size so the Bag It actions line up.
   const measureMarketCards = (cards: Locator) => cards.evaluateAll((cells) => cells.map((cell) => {
     const article = cell.querySelector('article')!;
     const frame = article.querySelector('[data-market-card-media]')!;
-    const image = frame.querySelector('img')!;
+    const image = frame.querySelector<HTMLImageElement>('img:not([alt=""])')!;
+    const backdrop = frame.querySelector('[data-market-card-backdrop]');
+    const tint = backdrop?.querySelector('[data-market-card-backdrop-tint]');
     const title = article.querySelector('h3')!;
     const button = article.querySelector<HTMLButtonElement>('button[aria-label="Bag It"]')!;
     const card = article.getBoundingClientRect();
@@ -458,6 +461,10 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       height: card.height, top: card.top, mediaHeight: media.height, mediaRatio: media.height / media.width,
       fill: Math.abs(picture.width - media.width) + Math.abs(picture.height - media.height),
       fit: getComputedStyle(image).objectFit, actionTop: action.top, bottomGap: card.bottom - action.bottom,
+      backdropFilter: backdrop ? getComputedStyle(backdrop.querySelector('img')!).filter : 'none',
+      tintAlpha: tint ? Number((getComputedStyle(tint).backgroundColor.match(/[\d.]+(?=\))/) ?? ['1'])[0]) : 0,
+      tintChannel: tint ? Number((getComputedStyle(tint).backgroundColor.match(/\d+/) ?? ['0'])[0]) : -1,
+      photoAbove: backdrop ? (backdrop.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 : false,
       titleClamp: getComputedStyle(title).webkitLineClamp, disabled: button.disabled,
     };
   }));
@@ -495,8 +502,10 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       for (const item of m) {
         expect(Math.abs(item.mediaHeight - m[0].mediaHeight)).toBeLessThanOrEqual(1);
         expect(item.mediaRatio).toBeCloseTo(1.48, 1);
-        expect(item.fit).toBe('cover');
+        expect(item.fit).toBe('contain');
         expect(item.fill).toBeLessThanOrEqual(1);
+        expect(item.backdropFilter).toContain('blur');
+        expect(item.photoAbove).toBe(true);
         expect(item.bottomGap).toBeLessThanOrEqual(16);
         expect(item.titleClamp).toBe('2');
       }
@@ -505,10 +514,15 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     });
   }
 
-  for (const [width, height] of [[390, 844], [760, 936], [936, 414], [1363, 936], [1440, 900]] as const) {
-    test(`Fresh Drops cards share one height and aligned Bag It with mixed media at ${width}x${height}`, async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) for (const [width, height] of [[390, 844], [760, 936], [936, 414], [1363, 936], [1440, 900]] as const) {
+    test(`Fresh Drops cards share one height and aligned Bag It with mixed media at ${width}x${height} in ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
+      await page.addInitScript((fixtureTheme) => {
+        localStorage.setItem('theme', fixtureTheme);
+        localStorage.setItem('wiez.theme', fixtureTheme);
+        localStorage.setItem('vite-ui-theme', fixtureTheme);
+      }, theme);
       await installMarketMocks(page, { localOnly: true, heterogeneousFixture: true });
       await page.goto('/market', { waitUntil: 'domcontentloaded' });
       await dismissCookieBanner(page);
@@ -525,14 +539,23 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         expect(Math.abs(item.height - m[0].height)).toBeLessThanOrEqual(1);
         expect(Math.abs(item.mediaHeight - m[0].mediaHeight)).toBeLessThanOrEqual(1);
         expect(Math.abs(item.actionTop - m[0].actionTop)).toBeLessThanOrEqual(1);
-        expect(item.fit).toBe('cover');
+        expect(item.fit).toBe('contain');
         expect(item.fill).toBeLessThanOrEqual(1);
+        expect(item.backdropFilter).toContain('blur');
+        expect(item.photoAbove).toBe(true);
+        // A strong tint keeps the backdrop faint: white in light theme, near black in dark.
+        expect(item.tintAlpha).toBeGreaterThanOrEqual(0.7);
+        expect(item.tintChannel).toBe(theme === 'dark' ? 0 : 255);
+        // Compact metadata: no empty band under the action, no stretched gap above it.
+        expect(item.bottomGap).toBeLessThanOrEqual(12);
+        expect(item.bottomGap).toBeGreaterThanOrEqual(6);
         // The photograph takes most of the card; metadata stays compact.
         expect(item.mediaHeight / item.height).toBeGreaterThan(0.6);
       }
       expect(m[0].disabled).toBe(false);
       expect(m[2].disabled).toBe(true);
-      await captureEvidence(page, `market-fresh-drops-uniform-${width}x${height}.png`);
+      await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
+      await captureEvidence(page, `market-fresh-drops-uniform-${width}x${height}-${theme}.png`);
     });
   }
 
