@@ -48,8 +48,9 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(path.endsWith('/dashboard/overview'))return ok({currency:'NGN',totalRevenue:0,totalOrders:0,actionRequired:[]});
     if(liveProducts&&path.endsWith('/brands/'+brandId+'/products')){
       const q=(url.searchParams.get('search')??'').toLowerCase();
-      if(q==='n')await new Promise(resolve=>setTimeout(resolve,500));
-      const items=(!q||liveProduct.name.toLowerCase().includes(q))&&url.searchParams.get('publicationStatus')!=='DRAFT'?[liveProduct]:[];
+      if(q==='n'){await new Promise(resolve=>setTimeout(resolve,500));return ok({items:[{...liveProduct,id:'44444444-4444-4444-8444-444444444444',name:'Navy stale response'}],total:1,nextCursor:null});}
+      const others=Array.from({length:9},(_,i)=>({...liveProduct,id:`55555555-5555-4555-8555-${String(i+1).padStart(12,'0')}`,name:`Navy garment ${i+1} with a fully readable title`}));
+      const items=(!q||liveProduct.name.toLowerCase().includes(q))&&url.searchParams.get('publicationStatus')!=='DRAFT'?[liveProduct,...others]:[];
       return ok({items,total:items.length,nextCursor:null});
     }
     if(liveProducts&&path.endsWith('/products/'+liveProductId))return ok(liveProduct);
@@ -194,6 +195,10 @@ for(const width of [320,360,390,430]){
   const stable=async()=>{const after=await Promise.all(targets.map(x=>x.boundingBox()));for(let i=0;i<targets.length;i++)for(const axis of ['x','y','width','height'] as const)expect(Math.abs(before[i]![axis]-after[i]![axis])).toBeLessThanOrEqual(2);await noHorizontalOverflow(page);};
   await search.fill('N');await page.waitForTimeout(300);await search.fill('Navy');
   const option=dialog.getByRole('option',{name:/Navy handwoven ceremony garment/});await expect(option).toBeVisible();await stable();
+  await page.waitForTimeout(550);await expect(dialog.getByRole('option',{name:'Navy stale response'})).toHaveCount(0);
+  const scrollBefore=await page.evaluate(()=>window.scrollY);for(let i=0;i<8;i++)await search.press('ArrowDown');
+  await expect(dialog.getByRole('option',{name:/Navy garment 7/})).toHaveAttribute('aria-selected','true');
+  expect(await area.evaluate(node=>node.scrollTop)).toBeGreaterThan(0);expect(Math.abs(await page.evaluate(()=>window.scrollY)-scrollBefore)).toBeLessThanOrEqual(2);await stable();
   const text=option.getByText(liveProduct.name,{exact:true});await expect(text).toBeVisible();
   expect(await text.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
   await search.fill('missing');await expect(dialog.getByText('No matching products.')).toBeVisible();await stable();

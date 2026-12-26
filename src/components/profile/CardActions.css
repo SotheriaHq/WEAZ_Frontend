@@ -96,13 +96,13 @@
   }
 }
 
-/* The two distinct Thread targets and Clip are one compact visual rail,
-   not one combined click target. Only the rail has a contrast backing. */
+/* Keep distinct touch targets while bringing the Thread glyph and count
+   visually together. Contrast belongs to the glyphs, not a photo-covering panel. */
 .card-photo-actions {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
+  gap: 0;
   width: max-content;
   max-width: calc(100% - 8px);
   border-radius: 10px;
@@ -114,7 +114,7 @@
   bottom: 4px;
   padding: 2px;
   color: white;
-  background: rgb(0 0 0 / .54);
+  background: transparent;
 }
 .card-photo-actions--below {
   margin: 2px 4px 0 auto;
@@ -125,7 +125,12 @@
   align-items: stretch;
   gap: 0;
 }
+.card-photo-actions .thread-button-root--catalog .thread-toggle-btn {
+  align-items: flex-end;
+  padding-bottom: 1px;
+}
 .card-photo-actions .thread-button-root--catalog .thread-count-btn {
+  align-items: flex-start;
   justify-content: center;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -137,7 +142,20 @@
   min-height: 36px;
   padding-inline: 5px;
   color: inherit;
+  gap: 1px;
   flex: none;
+}
+.card-photo-actions--overlay .thread-count-btn,
+.card-photo-actions--overlay .card-actions__label {
+  text-shadow: 0 1px 2px #000, 0 0 3px rgb(0 0 0 / .9);
+}
+.card-photo-actions--overlay .thread-button-root--catalog .thread-activity-indicator__glyph,
+.card-photo-actions--overlay .thread-button-root--catalog .thread-activity-indicator--active .thread-activity-indicator__glyph,
+.card-photo-actions--overlay .card-actions__icon {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / .95)) drop-shadow(0 0 2px rgb(0 0 0 / .85));
+}
+.card-photo-actions--overlay .thread-button-root--catalog .thread-count-btn:hover {
+  color: #fff;
 }
 .card-photo-actions .card-actions__label {
   white-space: normal;

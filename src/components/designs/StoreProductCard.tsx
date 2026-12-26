@@ -819,10 +819,12 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         </div>
 
         {!isOwnerView ? (
-          <div className={ordersOff ? "flex flex-col gap-1 pt-1.5" : "flex items-center pt-1.5"}>
+          <div className="relative flex items-center pt-1.5">
             {ordersOff ? (
-              <span className="self-start rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-800 dark:border-rose-500/50 dark:bg-rose-950 dark:text-rose-200">
-                Orders off
+              <span data-orders-off-stamp="" className="pointer-events-none absolute inset-x-1 bottom-0 top-1.5 z-10 flex select-none items-center justify-center">
+                <span className="-rotate-6 rounded border-2 border-rose-700 bg-rose-50/90 px-2 py-0.5 text-[10px] font-black uppercase leading-none tracking-wide text-rose-800 shadow-sm dark:border-rose-500 dark:bg-rose-950/95 dark:text-rose-200">
+                  Orders off
+                </span>
               </span>
             ) : null}
             <BagItButton

@@ -135,11 +135,11 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const prevIsOpenRef = useRef(false);
   
   const [countries, setCountries] = useState<CountryOption[]>([]);
-  const [states, setStates] = useState<StateOption[]>([]);
-  const [cities, setCities] = useState<string[]>([]);
+  const [stateResult, setStateResult] = useState<{ country: string; options: StateOption[]; loading: boolean } | null>(null);
+  const [cityResult, setCityResult] = useState<{ country: string; state: string; options: string[]; loading: boolean } | null>(null);
+  const stateRequest = useRef(0);
+  const cityRequest = useRef(0);
   const [loadingCountries, setLoadingCountries] = useState(false);
-  const [loadingStates, setLoadingStates] = useState(false);
-  const [loadingCities, setLoadingCities] = useState(false);
 
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagError, setTagError] = useState<string | null>(null);
@@ -153,9 +153,9 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
         `${user.firstName} ${user.lastName}`.trim() ||
         user.username,
       brandDescription: brandProfile?.description || user.brandDescription || '',
-      brandCountry: brandProfile?.country || user.brandCountry || '',
-      brandState: brandProfile?.state || user.brandState || '',
-      brandCity: brandProfile?.city || user.brandCity || '',
+      brandCountry: brandProfile ? (brandProfile.country ?? '') : (user.brandCountry ?? ''),
+      brandState: brandProfile ? (brandProfile.state ?? '') : (user.brandState ?? ''),
+      brandCity: brandProfile ? (brandProfile.city ?? '') : (user.brandCity ?? ''),
       brandStreetAddress: brandProfile?.streetAddress || '',
       brandTags:
         brandProfile?.tags ||
@@ -177,7 +177,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     reset,
     setFocus,
     clearErrors,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: initialValues,
@@ -188,6 +188,12 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const descriptionValue = watch('brandDescription');
   const selectedCountry = watch('brandCountry');
   const selectedState = watch('brandState');
+  // A response belongs to the parent selection that started it, even before
+  // the next effect begins. Never render options from another parent.
+  const currentStateResult = stateResult?.country === selectedCountry ? stateResult : null;
+  const currentCityResult = cityResult?.country === selectedCountry && cityResult?.state === selectedState ? cityResult : null;
+  const loadingStates = Boolean(selectedCountry && (!currentStateResult || currentStateResult.loading));
+  const loadingCities = Boolean(selectedCountry && selectedState && (!currentCityResult || currentCityResult.loading));
   const submitStatusMessage =
     submitStatus === 'saving'
       ? 'Saving your profile...'
@@ -249,40 +255,49 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
   }, [isOpen, initialValues, reset, isDirty]);
 
   const loadStates = useCallback(async () => {
-    if (!selectedCountry) {
-      setStates([]);
+    const request = ++stateRequest.current;
+    if (!isOpen || !selectedCountry) {
+      setStateResult(null);
       return;
     }
-    setLoadingStates(true);
+    const country = selectedCountry;
+    setStateResult({ country, options: [], loading: true });
+    let options: StateOption[] = [];
     try {
-      const iso2 = countries.find((c) => c.name === selectedCountry)?.iso2;
-      const data = await locationService.getStates(selectedCountry, iso2);
-      setStates(data);
-    } finally {
-      setLoadingStates(false);
+      const iso2 = countries.find((c) => c.name === country)?.iso2;
+      options = await locationService.getStates(country, iso2);
+    } catch {
+      // An unavailable list still permits the existing free-text fallback.
     }
-  }, [selectedCountry, countries]);
+    if (request === stateRequest.current) setStateResult({ country, options, loading: false });
+  }, [isOpen, selectedCountry, countries]);
 
   useEffect(() => {
     void loadStates();
+    return () => { stateRequest.current += 1; };
   }, [loadStates]);
 
   const loadCities = useCallback(async () => {
-    if (!selectedCountry || !selectedState) {
-      setCities([]);
+    const request = ++cityRequest.current;
+    if (!isOpen || !selectedCountry || !selectedState) {
+      setCityResult(null);
       return;
     }
-    setLoadingCities(true);
+    const country = selectedCountry;
+    const state = selectedState;
+    setCityResult({ country, state, options: [], loading: true });
+    let options: string[] = [];
     try {
-      const data = await locationService.getCities(selectedCountry, selectedState);
-      setCities(data);
-    } finally {
-      setLoadingCities(false);
+      options = await locationService.getCities(country, state);
+    } catch {
+      // Preserve the existing free-text fallback when the list is unavailable.
     }
-  }, [selectedCountry, selectedState]);
+    if (request === cityRequest.current) setCityResult({ country, state, options, loading: false });
+  }, [isOpen, selectedCountry, selectedState]);
 
   useEffect(() => {
     void loadCities();
+    return () => { cityRequest.current += 1; };
   }, [loadCities]);
 
   useEffect(() => {
@@ -314,17 +329,19 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
         setSubmitStatus('saving');
 
-        const brandCountry = values.brandCountry?.trim() || undefined;
-        const brandState = values.brandState?.trim() || undefined;
-        const brandCity = values.brandCity?.trim() || undefined;
+        // Only send touched location fields. A parent change explicitly
+        // carries its current descendants (including null clears); an unrelated
+        // profile edit must not rewrite a historical tuple.
+        const locationPatch: Pick<UpdateBrandProfilePayload, 'brandCountry' | 'brandState' | 'brandCity'> = {};
+        if (dirtyFields.brandCountry) locationPatch.brandCountry = values.brandCountry?.trim() || null;
+        if (dirtyFields.brandCountry || dirtyFields.brandState) locationPatch.brandState = values.brandState?.trim() || null;
+        if (dirtyFields.brandCountry || dirtyFields.brandState || dirtyFields.brandCity) locationPatch.brandCity = values.brandCity?.trim() || null;
         const businessType = values.businessType?.trim() || undefined;
 
         const payload: UpdateBrandProfilePayload = {
           brandFullName: values.brandFullName.trim(),
           brandDescription: values.brandDescription.trim(),
-          brandCountry,
-          brandState,
-          brandCity,
+          ...locationPatch,
           brandStreetAddress: values.brandStreetAddress?.trim() ?? '',
           brandTags: selectedTags,
           socialInstagram: normalizeSocialLink('instagram', values.socialInstagram),
@@ -347,7 +364,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
         else toast.error('Unable to update profile.');
       }
     },
-    [onSaved, user.id, selectedTags],
+    [onSaved, user.id, selectedTags, dirtyFields],
   );
 
   const onInvalid = useCallback(
@@ -372,15 +389,15 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     ),
   })), [countries]);
 
-  const stateOptions = useMemo(() => states.map(s => ({
+  const stateOptions = useMemo(() => (currentStateResult?.options ?? []).map(s => ({
     value: s.name,
     label: s.name
-  })), [states]);
+  })), [currentStateResult]);
 
-  const cityOptions = useMemo(() => cities.map(c => ({
+  const cityOptions = useMemo(() => (currentCityResult?.options ?? []).map(c => ({
     value: c,
     label: c
-  })), [cities]);
+  })), [currentCityResult]);
 
   const tagOptions = useMemo(() => {
     const base = BRAND_TAG_OPTIONS;

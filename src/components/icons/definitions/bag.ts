@@ -9,8 +9,7 @@ export const bagIconDef: AruIconDefinition = {
   "viewBox": "0 0 120 120",
   "gradientsUsed": [
     "s",
-    "g",
-    "m"
+    "g"
   ],
   "primitives": [
     {
@@ -29,12 +28,15 @@ export const bagIconDef: AruIconDefinition = {
     },
     {
       "kind": "path",
-      "fill": [
-        "grad:g",
-        "grad:m",
-        "grad:g",
-        "grad:m"
+      "fill": "grad:g",
+      "stroke": [
+        "none",
+        "champagne",
+        "none",
+        "champagne"
       ],
+      "strokeWidth": 4,
+      "strokeLinejoin": "round",
       "d": "M20 36H90L86 115L12 105Z"
     },
     {
