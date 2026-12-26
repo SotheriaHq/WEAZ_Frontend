@@ -13,6 +13,18 @@ export function NotificationCountSlot({ count }: { count: number }) {
   );
 }
 
+/**
+ * Unread count raised at the avatar's top corner, out of the header row's
+ * flow, so the count never moves the avatar or any item beside it.
+ */
+export function NotificationAvatarBadge({ count }: { count: number }) {
+  return (
+    <span aria-hidden="true" data-avatar-unread-badge="" className="pointer-events-none absolute -right-1.5 -top-2 z-10 leading-none">
+      <CountBadge count={count} placement="inline" className="!text-[12px] !text-[color:var(--wiez-brand-accent,#9333ea)]" />
+    </span>
+  );
+}
+
 export default function NotificationUnreadGlyph({ count, children = '🔔' }: { count: number; children?: ReactNode }) {
   return (
     <span aria-hidden="true" className="relative inline-flex shrink-0 items-center justify-center leading-none">
