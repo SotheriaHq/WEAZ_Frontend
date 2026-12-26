@@ -117,7 +117,7 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
       <div className="aru-guide-grid">
         <section className="aru-guide-diagram" aria-label="Front body illustration">
           <div className="aru-guide-board"><MeasurementGuideFigure label={active.label} pointKey={active.key} view="front" dimensional /></div>
-          <div className="aru-guide-caption" aria-live="polite"><strong>{active.label}</strong>
+          <div className="aru-guide-caption" aria-live="polite" tabIndex={0} role="region" aria-label="Measurement illustration note"><strong>{active.label}</strong>
             {mark && <small>{mark.v==='front' ? mark.note : `Measured from the ${mark.v}. The front figure does not show that tape path; follow the instructions.`}</small>}
           </div>
           <div className="aru-guide-legend"><span><i className="aru-guide-legend-line" />Tape path</span><span><i className="aru-guide-legend-around" />Around body</span><span><i className="aru-guide-legend-point" />Landmark</span></div>

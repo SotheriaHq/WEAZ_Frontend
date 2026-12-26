@@ -53,7 +53,7 @@ import { sortSizesForDisplay } from '@/utils/sizeOrder';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { resolveMetadataSwipe } from './productMetadataSwipe';
-import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable } from './productGuideReturn';
+import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable, restoreProductGuidePosition } from './productGuideReturn';
 
 const findMappedColorValue = (
   map: Record<string, string> | undefined,
@@ -279,6 +279,12 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     setReturnNeedsReview(false);
     setSelectedMediaIndex(0);
   }, [product, guideIdentity.viewer, guideIdentity.scope, activeGuideSnapshot, mediaList]);
+
+  useLayoutEffect(() => {
+    if (activeGuideSnapshot && product?.id === activeGuideSnapshot.productId) {
+      return restoreProductGuidePosition(activeGuideSnapshot);
+    }
+  }, [activeGuideSnapshot, product?.id]);
 
   const colorImageUrl = useMemo(
     () => findMappedColorValue(product?.colorImages, selectedColor),
@@ -1078,6 +1084,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                               rememberProductGuideReturn(guideIdentity, {
                                 size: selectedSize, color: selectedColor, variantId: currentVariant?.id,
                                 mediaId: stableProductMediaId(mediaList[selectedMediaIndex]), detailsExpanded,
+                                scrollY: window.scrollY,
+                                metadataScrollTop: document.getElementById('product-metadata-panel')?.scrollTop ?? 0,
                               });
                               navigate('/size-charts');
                             }}

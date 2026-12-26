@@ -1,7 +1,7 @@
 import type { ProductDto, ProductVariant } from '@/api/ProductApi';
 
 type ReturnIdentity = { locationKey: string; productId: string; viewer: string | null; scope: number };
-type Selection = { size: string; color: string; variantId?: string; mediaId?: string; detailsExpanded?: boolean };
+type Selection = { size: string; color: string; variantId?: string; mediaId?: string; detailsExpanded?: boolean; scrollY?: number; metadataScrollTop?: number };
 export type ProductGuideReturn = ReturnIdentity & Selection & { nonce: number; savedAt: number };
 let previous: ProductGuideReturn | null = null;
 let nonce = 0;
@@ -46,4 +46,62 @@ export function isGuideSelectionAvailable(variants: ProductVariant[], size: stri
 export function stableProductMediaId(media?: { id?: string; fileUploadId?: string | null }): string | undefined {
   if (media?.fileUploadId) return media.fileUploadId;
   return media?.id && !/^img-\d+$/.test(media.id) ? media.id : undefined;
+}
+
+export function restoreProductGuidePosition(selection: Pick<Selection,'scrollY'|'metadataScrollTop'>) {
+  if (selection.scrollY === undefined && selection.metadataScrollTop === undefined) return;
+  const y = Number.isFinite(selection.scrollY) ? Math.max(0, selection.scrollY!) : 0;
+  const panelY = Number.isFinite(selection.metadataScrollTop) ? Math.max(0, selection.metadataScrollTop!) : 0;
+  let active = true;
+  let frame = 0;
+  let end = 0;
+  const timers: number[] = [];
+  const restore = () => {
+    frame = 0;
+    if (!active) return;
+    const max = Math.max(0, (document.scrollingElement?.scrollHeight ?? document.documentElement.scrollHeight) - window.innerHeight);
+    const destination = Math.min(y, max);
+    if (Math.abs(window.scrollY - destination) > 1) window.scrollTo({ top: destination, behavior: 'instant' });
+    const panel = document.getElementById('product-metadata-panel');
+    if (panel) {
+      const panelDestination = Math.min(panelY, Math.max(0, panel.scrollHeight - panel.clientHeight));
+      if (Math.abs(panel.scrollTop - panelDestination) > 1) panel.scrollTop = panelDestination;
+    }
+  };
+  const schedule = () => {
+    if (active && !frame) frame = window.requestAnimationFrame(restore);
+  };
+  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+  resize?.observe(document.documentElement);
+  if (document.body) resize?.observe(document.body);
+  const panel = document.getElementById('product-metadata-panel');
+  if (panel) resize?.observe(panel);
+
+  const finish = () => {
+    if (!active) return;
+    active = false;
+    if (frame) window.cancelAnimationFrame(frame);
+    timers.forEach(timer => window.clearTimeout(timer));
+    window.clearTimeout(end);
+    resize?.disconnect();
+    document.removeEventListener('load', schedule, true);
+    document.removeEventListener('error', schedule, true);
+    window.removeEventListener('wheel', finish);
+    window.removeEventListener('pointerdown', finish);
+    window.removeEventListener('touchstart', finish);
+    window.removeEventListener('keydown', keyScroll);
+  };
+  const keyScroll = (event: KeyboardEvent) => {
+    if (['Tab','ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)) finish();
+  };
+  document.addEventListener('load', schedule, true);
+  document.addEventListener('error', schedule, true);
+  window.addEventListener('wheel', finish, { passive: true });
+  window.addEventListener('pointerdown', finish, { passive: true });
+  window.addEventListener('touchstart', finish, { passive: true });
+  window.addEventListener('keydown', keyScroll);
+  schedule();
+  for (const delay of [50,150,350,750,1250,2000,2800]) timers.push(window.setTimeout(schedule, delay));
+  end = window.setTimeout(finish, 3000);
+  return finish;
 }

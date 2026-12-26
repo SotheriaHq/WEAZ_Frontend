@@ -79,6 +79,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [requestingAccess, setRequestingAccess] = useState(false);
   const [addingAll, setAddingAll] = useState(false);
+  const cartPreviewOpener = useRef<HTMLElement | null>(null);
   const [showCartPreview, setShowCartPreview] = useState(false);
   const [cartPreviewData, setCartPreviewData] = useState<CollectionCartPreviewResponse | null>(null);
   const [customComposerOpen, setCustomComposerOpen] = useState(false);
@@ -327,12 +328,13 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
     }
   };
 
-  const handleAddAllToCart = async () => {
+  const handleAddAllToCart = async (opener?: HTMLElement) => {
     if (!isAuth) {
       const returnTo = `${window.location.pathname}${window.location.search}`;
       navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
+    cartPreviewOpener.current = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setAddingAll(true);
     try {
       const preview = await getCollectionCartPreview(collectionId);
@@ -668,7 +670,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
               </div>
               {!isOwner && productItems.length > 0 ? (
                 <FrostedButton
-                  onClick={handleAddAllToCart}
+                  onClick={event => void handleAddAllToCart(event.currentTarget)}
                   disabled={addingAll}
                   className="text-xs px-3 py-1.5"
                 >
@@ -784,7 +786,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
               onThread={handleThread}
               onShare={handleShare}
               onOpenQr={undefined}
-              onAddToCart={!isOwner && productItems.length > 0 ? handleAddAllToCart : undefined}
+              onAddToCart={!isOwner && productItems.length > 0 ? () => void handleAddAllToCart() : undefined}
               onAddToWishlist={handleWishlist}
               isWishlisted={isWishlisted}
               onDelete={handleDeleteCollection}
@@ -901,6 +903,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
             id: collectionId,
             title: String(detail?.title || detail?.name || cartPreviewData.collectionTitle || 'Collection'),
           }}
+          restoreFocusTo={cartPreviewOpener}
           previewData={cartPreviewData}
           onAddToCart={handleCartPreviewConfirm}
           onClose={() => setShowCartPreview(false)}

@@ -122,7 +122,7 @@ const DashboardHome: React.FC = () => {
             title="Paid Order Value"
             value={metrics.revenue}
             marker={<AruIconGlyph def={financeIconDef} size={18} active />}
-            markerClassName="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+            markerClassName="text-emerald-700 dark:text-emerald-300"
             subtitle={metrics.revenue === "—" ? "Unavailable" : "Recorded paid orders"}
             shadeClass="wiez-shade-1"
           />
@@ -130,7 +130,7 @@ const DashboardHome: React.FC = () => {
             title="Orders"
             value={metrics.orders}
             marker={<AruIconGlyph def={ordersIconDef} size={18} active />}
-            markerClassName="bg-blue-500/20 text-blue-700 dark:text-blue-300"
+            markerClassName="text-blue-700 dark:text-blue-300"
             subtitle={metrics.orders === "—" ? "Unavailable" : "All order statuses"}
             shadeClass="wiez-shade-2"
           />
@@ -138,7 +138,7 @@ const DashboardHome: React.FC = () => {
             title="Conversion Rate"
             value={metrics.conversion}
             marker={<AruIconGlyph def={analyticsIconDef} size={18} active />}
-            markerClassName="bg-violet-500/20 text-violet-700 dark:text-violet-300"
+            markerClassName="text-violet-700 dark:text-violet-300"
             subtitle={metrics.conversion === "—" ? "Unavailable" : undefined}
             shadeClass="wiez-shade-3"
           />
@@ -146,7 +146,7 @@ const DashboardHome: React.FC = () => {
             title="Avg Order Value"
             value={metrics.average}
             marker="🧾"
-            markerClassName="bg-orange-500/20 text-orange-700 dark:text-orange-300"
+            markerClassName="text-orange-700 dark:text-orange-300"
             subtitle={metrics.averageSubtitle}
             shadeClass="wiez-shade-4"
           />
@@ -154,7 +154,7 @@ const DashboardHome: React.FC = () => {
             title="Store Views"
             value={metrics.views}
             marker="👀"
-            markerClassName="bg-pink-500/20 text-pink-700 dark:text-pink-300"
+            markerClassName="text-pink-700 dark:text-pink-300"
             subtitle={metrics.views === "—" ? "Unavailable" : undefined}
             shadeClass="wiez-shade-5"
           />
@@ -162,7 +162,7 @@ const DashboardHome: React.FC = () => {
             title="Patches"
             value={metrics.patches}
             marker="🤝"
-            markerClassName="bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+            markerClassName="text-indigo-700 dark:text-indigo-300"
             subtitle={metrics.patches === "—" ? "Unavailable" : "Current accepted patches"}
             shadeClass="wiez-shade-6"
           />
@@ -170,7 +170,7 @@ const DashboardHome: React.FC = () => {
             title="Active Products"
             value={metrics.products}
             marker="🪡"
-            markerClassName="bg-cyan-500/20 text-cyan-700 dark:text-cyan-300"
+            markerClassName="text-cyan-700 dark:text-cyan-300"
             subtitle={metrics.products === "—" ? "Unavailable" : "Current active records"}
             shadeClass="wiez-shade-7"
           />
@@ -178,7 +178,7 @@ const DashboardHome: React.FC = () => {
             title="Reviews"
             value={metrics.reviews}
             marker="⭐"
-            markerClassName="bg-amber-500/20 text-amber-700 dark:text-amber-300"
+            markerClassName="text-amber-700 dark:text-amber-300"
             subtitle={metrics.reviewsSubtitle}
             shadeClass="wiez-shade-8"
           />
@@ -331,7 +331,7 @@ const MetricCard: React.FC<{
   <div className={`rounded-2xl p-3.5 sm:p-4 lg:p-5 wiez-card-base ${shadeClass}`}>
     <div className="mb-1.5 flex items-start justify-between gap-2 lg:mb-2">
       <p className={`min-w-0 text-xs font-bold leading-4 sm:text-sm ${accentColor || 'text-purple-700 dark:text-purple-300'}`}>{title}</p>
-      <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-xl text-sm shadow-[] sm:h-8 sm:w-8 sm:text-base ${markerClassName}`}>
+      <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center text-sm sm:h-8 sm:w-8 sm:text-base ${markerClassName}`}>
         <span aria-hidden="true">{marker}</span>
       </div>
     </div>
