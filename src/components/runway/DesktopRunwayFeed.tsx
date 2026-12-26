@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -122,6 +122,25 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
   };
   const stepRef = useRef(step);
   stepRef.current = step;
+  const handleStageKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    const stage = viewport.current;
+    const element = event.target as HTMLElement;
+    const fromNavigation = event.currentTarget !== stage;
+    if (!stage || !event.currentTarget.contains(element) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!fromNavigation && element.closest('button,input,textarea,select,video,[contenteditable="true"]')) return;
+    if (['ArrowLeft','ArrowRight'].includes(event.key)) {
+      const gallery = stage.querySelector<HTMLElement>('[data-runway-gallery="true"]');
+      if (gallery && element === event.currentTarget && !event.repeat) {
+        event.preventDefault();
+        if (!fromNavigation) gallery.focus({preventScroll:true});
+        gallery.dispatchEvent(new KeyboardEvent('keydown',{key:event.key,bubbles:true,cancelable:true}));
+      }
+      return;
+    }
+    const direction = ['ArrowDown','PageDown'].includes(event.key) ? 1 : ['ArrowUp','PageUp'].includes(event.key) ? -1 : 0;
+    if (direction) {event.preventDefault(); if (!event.repeat) step(direction);}
+    else if (event.key === 'Home' || event.key === 'End') {event.preventDefault(); move(event.key === 'Home' ? 0 : source.length-1);}
+  };
   const swipeStart = useRef<{x:number;y:number}|null>(null);
   useEffect(() => {
     const root = viewport.current;
@@ -155,29 +174,14 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
     <div className="desktop-runway-stage">
       <section className="desktop-runway-center" aria-label="Runway stage">
         <RunwayGuide key={accountId ?? "guest"} actorId={accountId} auto={!focusComments}>
-          <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous design">↑</button>
+          <button type="button" onClick={() => move(index - 1)} onKeyDown={handleStageKey} aria-disabled={index === 0} aria-label="Previous design">↑</button>
           <span className="desktop-runway-progress" aria-live="polite">{index + 1} / {source.length}</span>
           {!hasExplored && source.length > 1 ? <span className="desktop-runway-scroll-cue">Scroll to explore <span aria-hidden="true" className="desktop-runway-scroll-chevron">⌄</span></span> : null}
-          <button type="button" onClick={() => move(index + 1)} disabled={index === source.length - 1} aria-label="Next design">↓</button>
+          <button type="button" onClick={() => move(index + 1)} onKeyDown={handleStageKey} aria-disabled={index === source.length - 1} aria-label="Next design">↓</button>
         </RunwayGuide>
         <div ref={viewport} className="desktop-runway-viewport" role="region" aria-label="Scroll through designs" tabIndex={0}
           aria-description="Use the mouse wheel or up and down arrows to change designs. Left and right arrows change images."
-          onKeyDown={event => {
-            const element = event.target as HTMLElement;
-            if (!event.currentTarget.contains(element) || element.closest('button,input,textarea,select,video,[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
-            if (['ArrowLeft','ArrowRight'].includes(event.key)) {
-              const gallery = event.currentTarget.querySelector<HTMLElement>('[data-runway-gallery="true"]');
-              if (gallery && element === event.currentTarget && !event.repeat) {
-                event.preventDefault();
-                gallery.focus({preventScroll:true});
-                gallery.dispatchEvent(new KeyboardEvent('keydown',{key:event.key,bubbles:true,cancelable:true}));
-              }
-              return;
-            }
-            const direction = ['ArrowDown','PageDown'].includes(event.key) ? 1 : ['ArrowUp','PageUp'].includes(event.key) ? -1 : 0;
-            if (direction) {event.preventDefault(); if (!event.repeat) step(direction);}
-            else if (event.key === 'Home' || event.key === 'End') {event.preventDefault(); move(event.key === 'Home' ? 0 : source.length-1);}
-          }}
+          onKeyDown={handleStageKey}
           onTouchStart={event => {
             if (!event.currentTarget.contains(event.target as Node) || event.touches.length !== 1 || (event.target as HTMLElement).closest('button,input,textarea,select,video')) {swipeStart.current = null;return;}
             swipeStart.current = {x:event.touches[0].clientX,y:event.touches[0].clientY};

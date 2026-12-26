@@ -1,3 +1,4 @@
+import { isOwnProfilePath } from '@/lib/navigation';
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -146,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
       ? window.innerWidth
       : viewportWidth;
   const isMobile = liveViewportWidth < MOBILE_BREAKPOINT;
-  const isProfileRoute = location.pathname === '/profile' || location.pathname.startsWith('/profile/');
+  const isProfileRoute = isOwnProfilePath(location.pathname, user?.id);
   const isAdminConsoleUser = user?.role === 'SuperAdmin' || user?.role === 'Admin';
   const storeSetupComplete = useStoreSetupStatus();
   const { unreadCount: unreadMessages } = useMessagingUnreadCount();

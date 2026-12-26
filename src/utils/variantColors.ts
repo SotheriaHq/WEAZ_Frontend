@@ -17,26 +17,56 @@ const STANDARD_VARIANT_COLOR_HEX_MAP: Record<string, string> = {
   Burgundy: '#800020',
   Teal: '#14B8A6',
   Gold: '#D4AF37',
+  Ivory: '#FFFFF0',
+  Cream: '#FFFDD0',
+  Beige: '#F5F5DC',
+  Grey: '#6B7280',
+  Silver: '#C0C0C0',
+  Charcoal: '#36454F',
+  Maroon: '#800000',
+  Olive: '#808000',
+  Khaki: '#C3B091',
+  Tan: '#D2B48C',
+  Coral: '#FF7F50',
+  Peach: '#FFE5B4',
+  Lavender: '#E6E6FA',
+  Turquoise: '#40E0D0',
+  Magenta: '#FF00FF',
   'Black/Gold': 'linear-gradient(135deg, #000000 50%, #D4AF37 50%)',
   Multi: 'linear-gradient(135deg, #EC4899, #8B5CF6, #3B82F6, #10B981)',
 };
 
 const normalizeLookupKey = (value: string) => value.trim().toLowerCase();
 
-const hashString = (value: string) => {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
-  }
-  return hash;
-};
+const STANDARD_VARIANT_COLORS = new Map(
+  Object.entries(STANDARD_VARIANT_COLOR_HEX_MAP).map(([name, value]) => [
+    normalizeLookupKey(name),
+    value,
+  ]),
+);
 
-const buildFallbackTone = (value: string) => {
-  const hash = hashString(value);
-  const hue = hash % 360;
-  const saturation = 58 + (hash % 12);
-  const lightness = 46 + (hash % 10);
-  return `hsl(${hue} ${saturation}% ${lightness}%)`;
+const COMPOUND_COLOR_SEPARATOR = /\s*[&/+,]\s*|\s+and\s+/i;
+
+const NEUTRAL_SWATCH_BACKGROUND =
+  'repeating-linear-gradient(45deg, #6B7280 0 4px, #9CA3AF 4px 8px)';
+
+const resolveCompoundColor = (label: string): string | null => {
+  const names = label
+    .split(COMPOUND_COLOR_SEPARATOR)
+    .map((name) => normalizeLookupKey(name).replace(/^and\s+/, ''))
+    .filter(Boolean);
+  if (names.length < 2) return null;
+
+  const hexes: string[] = [];
+  for (const name of names) {
+    const value = STANDARD_VARIANT_COLORS.get(name);
+    if (!value?.startsWith('#')) return null;
+    hexes.push(value);
+  }
+
+  const position = (index: number) => Number(((index / hexes.length) * 100).toFixed(2));
+  const stops = hexes.map((hex, index) => `${hex} ${position(index)}% ${position(index + 1)}%`);
+  return `linear-gradient(135deg, ${stops.join(', ')})`;
 };
 
 export type VariantColorPresentation = {
@@ -81,7 +111,7 @@ export const resolveVariantColorPresentation = (
       )
     : null;
   const paletteValue =
-    hexEntry?.[1] ?? STANDARD_VARIANT_COLOR_HEX_MAP[label] ?? null;
+    hexEntry?.[1] || STANDARD_VARIANT_COLORS.get(normalized) || resolveCompoundColor(label);
 
   if (paletteValue) {
     return {
@@ -89,18 +119,14 @@ export const resolveVariantColorPresentation = (
       swatchStyle: paletteValue.includes('gradient')
         ? { background: paletteValue }
         : { backgroundColor: paletteValue },
-      toneLabel: hexEntry?.[1]
-        ? 'Variant color'
-        : STANDARD_VARIANT_COLOR_HEX_MAP[label]
-          ? 'Variant color'
-          : 'Variant color',
+      toneLabel: 'Variant color',
       hasImage: false,
     };
   }
 
   return {
     label,
-    swatchStyle: { backgroundColor: buildFallbackTone(label) },
+    swatchStyle: { background: NEUTRAL_SWATCH_BACKGROUND },
     toneLabel: 'Descriptive color',
     hasImage: false,
   };

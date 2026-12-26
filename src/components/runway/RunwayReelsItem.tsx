@@ -359,7 +359,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
         {isCustomAvailable ? (
           <button
             type="button"
-            className="flex w-16 flex-col items-center text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="group flex w-16 flex-col items-center text-white disabled:cursor-not-allowed"
             onClick={handleBagDesign}
             disabled={bagBusy || ordersOff}
             aria-label={BAG_IT_LABEL}
@@ -376,11 +376,11 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
             <BagPulseIcon
               status={bagBusy ? 'bagging' : bagDisabled ? 'disabled' : 'not_bagged'}
               context="rail"
-              className="runway-reel-bag"
+              className="runway-reel-bag group-disabled:opacity-60"
               size={40}
               disabled={bagDisabled}
             />
-            <span className="mt-0.5 text-[10px] font-bold drop-shadow">{BAG_IT_LABEL}</span>
+            <span className="runway-reel-rail-label mt-0.5 text-[10px] font-bold group-disabled:text-white/70">{BAG_IT_LABEL}</span>
           </button>
         ) : null}
 
