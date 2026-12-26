@@ -158,11 +158,11 @@ describe('OrderDetail', () => {
         <Routes><Route path="/profile" element={<OrdersPanel mode={mode} />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Custom', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Custom$/ }));
     expect(await screen.findByText('Synthetic waiting garment')).toBeVisible();
     expect(screen.getByText('Synthetic delivery garment')).toBeVisible();
-    const upNext = screen.getByRole('button', { name: 'Up Next', exact: true });
-    const inDelivery = screen.getByRole('button', { name: 'In Delivery', exact: true });
+    const upNext = screen.getByRole('button', { name: /^Up Next$/ });
+    const inDelivery = screen.getByRole('button', { name: /^In Delivery$/ });
     expect(screen.queryByRole('button', { name: /up_next|in_delivery/i })).not.toBeInTheDocument();
     fireEvent.click(upNext);
     expect(screen.getByText('Synthetic waiting garment')).toBeVisible();
@@ -170,7 +170,7 @@ describe('OrderDetail', () => {
     fireEvent.click(inDelivery);
     expect(screen.getByText('Synthetic delivery garment')).toBeVisible();
     expect(screen.queryByText('Synthetic waiting garment')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'All', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^All$/ }));
     expect(screen.getByText('Synthetic waiting garment')).toBeVisible();
     expect(screen.getByText('Synthetic delivery garment')).toBeVisible();
   });
