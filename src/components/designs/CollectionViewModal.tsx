@@ -184,7 +184,7 @@ const CollectionViewModal: React.FC<Props> = ({ open, collection, media, onClose
                       <button
                         key={item.fileId}
                         onClick={() => onViewMedia?.(item.fileId)}
-                        className="group relative rounded-2xl overflow-hidden hover:ring-2 ring-calm transition-all"
+                        className="group relative rounded-2xl overflow-hidden transition-[scale] hover:scale-[1.02]"
                       >
                         <MediaRenderer
                           kind="image"

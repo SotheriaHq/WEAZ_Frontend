@@ -179,7 +179,7 @@ const PayoutConfirmDialog: React.FC<PayoutConfirmDialogProps> = ({
             aria-invalid={Boolean(error)}
             aria-describedby="payout-confirm-status"
             disabled={submitting}
-            className={`mt-2 w-full rounded-2xl border bg-white/90 px-4 py-3 text-center font-mono text-2xl tracking-[0.5em] text-slate-900 outline-none transition-colors focus:border-fuchsia-400 focus:ring-2 focus:ring-fuchsia-200 disabled:opacity-60 dark:bg-white/[0.04] dark:text-white dark:focus:ring-fuchsia-500/30 ${
+            className={`mt-2 w-full rounded-2xl border bg-white/90 px-4 py-3 text-center font-mono text-2xl tracking-[0.5em] text-slate-900 outline-none transition-colors focus:ring-2 focus:ring-fuchsia-200 disabled:opacity-60 dark:bg-white/[0.04] dark:text-white dark:focus:ring-fuchsia-500/30 ${
               error
                 ? 'border-rose-400 dark:border-rose-500/50'
                 : 'border-slate-200 dark:border-white/10'
@@ -233,7 +233,7 @@ const PayoutConfirmDialog: React.FC<PayoutConfirmDialogProps> = ({
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 disabled:opacity-60 dark:border-white/15 dark:text-slate-200 dark:hover:border-white/25 dark:hover:text-white"
+              className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:text-slate-900 disabled:opacity-60 dark:border-white/15 dark:text-slate-200 dark:hover:text-white"
             >
               Cancel
             </button>

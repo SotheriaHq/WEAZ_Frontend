@@ -192,21 +192,21 @@ const DashboardHome: React.FC = () => {
             marker="➕"
             label="Add Product"
             accentClassName="bg-purple-500/20 text-purple-500"
-            hoverClassName="hover:bg-purple-500/10 hover:border-purple-500/30"
+            hoverClassName="hover:bg-purple-500/10"
             onClick={() => navigate('/studio/store/products/new')}
           />
           <QuickActionButton
             marker="🗂️"
             label="Create Collection"
             accentClassName="bg-blue-500/20 text-blue-500"
-            hoverClassName="hover:bg-blue-500/10 hover:border-blue-500/30"
+            hoverClassName="hover:bg-blue-500/10"
             onClick={() => navigate('/studio/store/collections/new')}
           />
           <QuickActionButton
             marker="🎟️"
             label="Create Promo"
             accentClassName="bg-green-500/20 text-green-500"
-            hoverClassName="hover:bg-green-500/10 hover:border-green-500/30"
+            hoverClassName="hover:bg-green-500/10"
           />
         </div>
       </section>

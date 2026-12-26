@@ -34,7 +34,7 @@ export function MarketFilterChip({ label, pressed, disabled = false, disabledRea
       onClick={onToggle}
       className={`inline-flex min-h-[32px] max-w-full items-center gap-1 rounded-full px-3 py-1.5 text-left text-xs font-bold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] disabled:cursor-not-allowed ${
         pressed
-          ? 'bg-calm text-calm-on'
+          ? 'aru-selected'
           : disabled
             ? 'bg-black/[0.05] text-theme opacity-60 dark:bg-white/10'
             : 'bg-neutral-200 text-[color:var(--wiez-text-primary)] hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700'

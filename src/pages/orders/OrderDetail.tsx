@@ -462,7 +462,7 @@ const OrderDetail: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveReviewItem(item)}
-                    className="rounded-full border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 transition-colors hover:border-emerald-300 hover:text-emerald-700 dark:border-gray-700 dark:text-gray-200 dark:hover:border-emerald-400/40 dark:hover:text-emerald-200"
+                    className="rounded-full border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 transition-colors hover:text-emerald-700 dark:border-gray-700 dark:text-gray-200 dark:hover:text-emerald-200"
                   >
                     ✅ Edit review
                   </button>

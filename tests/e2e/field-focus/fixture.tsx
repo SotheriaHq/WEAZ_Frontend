@@ -15,6 +15,7 @@ import type { StoreWizardData } from '../../../src/types/storeWizard';
 import { CommentInput } from '../../../src/components/ui/CommentInput';
 import '../../../src/styles/auth.css';
 import '../../../src/index.css';
+import '../../../src/styles/interaction.css';
 
 if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.classList.add('dark');
 const profile = { id:'fixture', role:'SuperAdmin', username:'synthetic-admin' };

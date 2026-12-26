@@ -344,12 +344,14 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       const filter = page.getByRole('button', { name: /Sort & filter/i });
       const geometry = (group: typeof audience) => group.getByRole('button').evaluateAll((buttons) =>
         buttons.map((button) => {
+          // Layout box, not the painted box: a selected chip scales up slightly
+          // by design, which must not move or resize any chip in the layout.
+          const el = button as HTMLElement;
           const rect = button.getBoundingClientRect();
-          const parent = button.parentElement!.getBoundingClientRect();
           const text = button.querySelector('span:not([aria-hidden])')!;
           const textBox = text.getBoundingClientRect();
-          return { x: Math.round(rect.x - parent.x), y: Math.round(rect.y - parent.y),
-            w: Math.round(rect.width), h: Math.round(rect.height), textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
+          return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight,
+            textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
         }));
       const originalAudience = await geometry(audience);
       const filterGeometry = () => filter.evaluate((button) => {
