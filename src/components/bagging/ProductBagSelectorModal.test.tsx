@@ -52,7 +52,7 @@ describe('Bag Options storefront selections', () => {
     const black = screen.getByRole('button', { name: 'Black' });
     expect(teal).toHaveAttribute('aria-pressed', 'true');
     expect(teal.className).toBe(size.className);
-    expect(teal.className).toContain('bg-[var(--wiez-action-brand,#9333ea)]');
+    expect(teal).toHaveClass('aru-selected');
     expect(teal).not.toHaveClass('bg-rose-500');
     expect(black.className).not.toBe(size.className);
     fireEvent.click(black);

@@ -9,8 +9,10 @@ import { productApi, type ProductDto } from '@/api/ProductApi';
 import { getApiSessionScope } from '@/api/httpClient';
 import { getBagSelectorQuantityLimit, getExistingSelectionQuantity, boundAdditionalQuantity, isBagStockRejection } from '@/features/bagging/bagSelectorInventory';
 
-const SELECTED_OPTION = 'border-[var(--wiez-action-brand,#9333ea)] bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm';
-const AVAILABLE_OPTION = 'border-[var(--wiez-border-subtle,#e5e7eb)] bg-white text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
+// Selected options show bold text and a slight scale with no fill, like
+// selected chips elsewhere. Other options sit on the quiet field fill.
+const SELECTED_OPTION = 'aru-selected border-transparent text-theme';
+const AVAILABLE_OPTION = 'border-transparent bg-[color:var(--aru-field-bg)] text-theme-secondary';
 
 type BagProductInput = {
   id: string;

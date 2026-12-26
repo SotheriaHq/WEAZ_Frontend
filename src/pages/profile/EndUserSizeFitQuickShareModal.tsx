@@ -8,7 +8,6 @@ import type { SizeFitShareDto, SizeFitSharePolicy, SizeFitSharesPayload } from '
 import SearchApi from '@/api/SearchApi';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import type { SearchItem } from '@/types/search';
-import { motion } from 'framer-motion';
 
 interface EndUserSizeFitQuickShareModalProps {
   open: boolean;
@@ -169,25 +168,18 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
               onClick={() => setActiveTab('share')}
               className={`relative px-4 pb-2 text-xs font-bold transition-colors focus:outline-none ${
                 activeTab === 'share'
-                  ? 'text-calm-text'
+                  ? 'aru-selected text-theme'
                   : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
               }`}
             >
               <span className="relative z-10">Share Settings & Send</span>
-              {activeTab === 'share' ? (
-                <motion.div
-                  layoutId="activeShareTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 hidden"
-                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                />
-              ) : null}
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('incoming')}
               className={`relative px-4 pb-2 text-xs font-bold transition-colors focus:outline-none flex items-center gap-1.5 ${
                 activeTab === 'incoming'
-                  ? 'text-calm-text'
+                  ? 'aru-selected text-theme'
                   : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
               }`}
             >
@@ -196,13 +188,6 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                 <span className="relative z-10 inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-calm text-[10px] font-black text-calm-on">
                   {incomingPending.length}
                 </span>
-              ) : null}
-              {activeTab === 'incoming' ? (
-                <motion.div
-                  layoutId="activeShareTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 hidden"
-                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                />
               ) : null}
             </button>
             <button type="button" aria-pressed={activeTab === 'granted'}
