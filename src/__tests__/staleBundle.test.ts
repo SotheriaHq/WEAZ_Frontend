@@ -171,6 +171,25 @@ describe('recovering', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
+  it('lets a boundary recover again after a later release in the same tab', async () => {
+    const { recoverFromStaleBundle, STALE_BOUNDARY_RECOVERY_COOLDOWN } = await load();
+    const dateNow = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      expect(recoverFromStaleBundle('test-key')).toBe(true);
+      dateNow.mockReturnValue(1_000_000 + STALE_BOUNDARY_RECOVERY_COOLDOWN - 1);
+      expect(recoverFromStaleBundle('test-key')).toBe(false);
+      dateNow.mockReturnValue(1_000_000 + STALE_BOUNDARY_RECOVERY_COOLDOWN + 1);
+      expect(recoverFromStaleBundle('test-key')).toBe(true);
+      expect(replace).toHaveBeenCalledTimes(2);
+    } finally { dateNow.mockRestore(); }
+  });
+
+  it('treats a marker left by an older build as an old attempt', async () => {
+    const { recoverFromStaleBundle } = await load();
+    sessionStorage.setItem('test-key', '1');
+    expect(recoverFromStaleBundle('test-key')).toBe(true);
+  });
+
   it('shares the immediate reload budget across global preload and both boundaries', async () => {
     const { requestStaleChunkReload, recoverFromStaleBundle, STALE_BUNDLE_SESSION_KEYS } = await load();
     const dateNow = vi.spyOn(Date,'now').mockReturnValue(100_000);
