@@ -1,4 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { isAxiosError } from 'axios';
+import { useAuth } from '@/context/AuthContext';
+import { getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
 import { useLocation } from 'react-router-dom';
 import { SeoApi } from '@/api/SeoApi';
 import {
@@ -65,23 +68,24 @@ const resolveOrigin = () =>
 const applyFallbackMeta = (
   pathname: string,
   robots: 'index,follow' | 'noindex,nofollow' = 'index,follow',
+  title = DEFAULT_TITLE,
 ) => {
   const origin = resolveOrigin();
   const canonical = `${origin}${pathname === '/' ? '' : pathname}`;
 
-  document.title = DEFAULT_TITLE;
+  document.title = title;
   upsertMeta('name', 'description', DEFAULT_DESCRIPTION);
   upsertMeta('name', 'robots', robots);
   upsertLink('canonical', canonical);
   upsertMeta('property', 'og:site_name', DEFAULT_TITLE);
   upsertMeta('property', 'og:locale', 'en_US');
-  upsertMeta('property', 'og:title', DEFAULT_TITLE);
+  upsertMeta('property', 'og:title', title);
   upsertMeta('property', 'og:description', DEFAULT_DESCRIPTION);
   upsertMeta('property', 'og:type', 'website');
   upsertMeta('property', 'og:url', canonical);
   upsertMeta('property', 'og:image', `${origin}${DEFAULT_IMAGE}`);
   upsertMeta('name', 'twitter:card', 'summary_large_image');
-  upsertMeta('name', 'twitter:title', DEFAULT_TITLE);
+  upsertMeta('name', 'twitter:title', title);
   upsertMeta('name', 'twitter:description', DEFAULT_DESCRIPTION);
   upsertMeta('name', 'twitter:image', `${origin}${DEFAULT_IMAGE}`);
   upsertJsonLd(undefined);
@@ -113,6 +117,11 @@ const applyResolvedMeta = (meta: Awaited<ReturnType<typeof SeoApi.resolvePageMet
 
 const SeoHead: React.FC = () => {
   const location = useLocation();
+  const { loading, restoring, sessionUnconfirmed } = useAuth();
+  const scope = useSyncExternalStore(subscribeAccessToken, getApiSessionScope, getApiSessionScope);
+  const collectionPath = /^\/collections\/[^/]+\/?$/.test(location.pathname) && !isSeoNoindexClientPath(location.pathname);
+  const collectionReady = !collectionPath || (!loading && !restoring && !sessionUnconfirmed);
+  const collectionScope = collectionPath ? scope : null;
 
   useEffect(() => {
     const path = `${location.pathname}${location.search}`;
@@ -126,17 +135,32 @@ const SeoHead: React.FC = () => {
       };
     }
 
+    // Clear prior entity title and metadata immediately. Collection metadata is
+    // never indexable while its current public visibility is being resolved.
+    if (collectionPath) {
+      applyFallbackMeta(location.pathname, 'noindex,nofollow');
+      if (!collectionReady) return;
+    }
     void (async () => {
       try {
         const meta = await SeoApi.resolvePageMeta(path);
         if (!active) return;
-        applyResolvedMeta(meta);
-      } catch {
+        if (collectionPath && meta.httpStatus === 404) {
+          applyFallbackMeta(location.pathname, 'noindex,nofollow', `Not Found | ${PRODUCT_NAME}`);
+        } else {
+          applyResolvedMeta(collectionPath ? { ...meta, robots: 'noindex,nofollow' } : meta);
+        }
+      } catch (error) {
         if (!active) return;
-        const robots = isSeoNoindexClientPath(location.pathname)
-          ? 'noindex,nofollow'
-          : 'index,follow';
-        applyFallbackMeta(location.pathname, robots);
+        if (collectionPath) {
+          const notFound = isAxiosError(error) && error.response?.status === 404;
+          applyFallbackMeta(location.pathname, 'noindex,nofollow', notFound ? `Not Found | ${PRODUCT_NAME}` : DEFAULT_TITLE);
+        } else {
+          const robots = isSeoNoindexClientPath(location.pathname)
+            ? 'noindex,nofollow'
+            : 'index,follow';
+          applyFallbackMeta(location.pathname, robots);
+        }
       } finally {
         if (active) {
           trackPageView(path);
@@ -147,7 +171,7 @@ const SeoHead: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, collectionPath, collectionReady, collectionScope]);
 
   return null;
 };

@@ -66,3 +66,24 @@ it('hides settled prior actor suggestions immediately while the new actor is sti
   act(()=>next.resolve(suggestions('Actor B server')));
   expect(await screen.findByRole('option',{name:/actor B server/i})).toBeVisible();
 });
+
+it.each(['ArrowDown','ArrowUp'])('reopens dismissed suggestions with %s without editing the query or choosing a stale entry',async(key)=>{
+  const data:SearchSuggestionResponse={...suggestions(''),query:'adire',normalizedQuery:'adire',recent:[],
+    designs:{items:[{id:'design-fixture',type:'design',title:'Adire fixture design',href:'/collections/design-fixture',score:10}],total:1}};
+  fixture.suggest.mockResolvedValue(data);
+  render(mount());const input=screen.getByRole('combobox');
+  fireEvent.focus(input);fireEvent.change(input,{target:{value:'Adire'}});
+  await waitFor(()=>expect(fixture.suggest.mock.calls.some(([args])=>args.q==='Adire')).toBe(true));
+  expect(await screen.findByRole('option',{name:/Adire fixture design/i})).toBeVisible();
+  fireEvent.keyDown(input,{key:'Escape'});
+  expect(input).toHaveAttribute('aria-expanded','false');
+  expect(screen.queryByRole('option',{name:/Adire fixture design/i})).not.toBeInTheDocument();
+  const previous=fixture.suggest.mock.calls.length;
+  fireEvent.keyDown(input,{key});
+  expect(input).toHaveAttribute('aria-expanded','true');
+  expect(input).toHaveValue('Adire');expect(input).not.toHaveAttribute('aria-activedescendant');
+  await waitFor(()=>expect(fixture.suggest.mock.calls.length).toBeGreaterThan(previous));
+  expect(await screen.findByRole('option',{name:/Adire fixture design/i})).toBeVisible();
+  fireEvent.keyDown(input,{key:'ArrowDown'});
+  expect(input).toHaveAttribute('aria-activedescendant');
+});
