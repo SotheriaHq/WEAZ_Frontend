@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
+import { isCancelledError } from '@tanstack/react-query';
 import { apiClient } from '../api/httpClient';
 import { BagApi } from '@/api/BagApi';
 import type { SizingMode } from '@/types/sizing';
@@ -53,6 +54,7 @@ export interface CartState {
   isDrawerOpen: boolean;
   error: string | null;
   lastFetchedAt: number;
+  activeFetchId?: string;
   customBagCountFetchedAt: number;
   removedItemNotices: Array<{ itemId: string; name: string; reason: 'out_of_stock' | 'unavailable' }>;
   priceChangeNotices: Array<{ itemId: string; name: string; oldPrice: number; newPrice: number; currency?: string }>;
@@ -128,7 +130,7 @@ const unwrapResponse = (responseData: any) => responseData?.data ?? responseData
 export const fetchCart = createAsyncThunk<
   CartState,
   FetchCartArgs,
-  { state: LifecycleRootState; rejectValue: string }
+  { state: LifecycleRootState; rejectValue: string | null }
 >('cart/fetchCart', async (args, { getState, rejectWithValue }) => {
   try {
     const cart = getState().cart;
@@ -149,6 +151,7 @@ export const fetchCart = createAsyncThunk<
       staleTime: CART_READ_TTL_MS,
     });
   } catch (error: any) {
+    if (isCancelledError(error)) return rejectWithValue(null);
     return rejectWithValue(error.response?.data?.message || 'Failed to fetch cart');
   }
 });
@@ -316,9 +319,12 @@ export const cartSlice = createSlice({
         const force = action.meta.arg?.force === true;
         const isFresh = state.lastFetchedAt > 0 && Date.now() - state.lastFetchedAt < CART_READ_TTL_MS;
         state.isLoading = force || !isFresh;
+        state.activeFetchId = action.meta.requestId;
         state.error = null;
       })
-      .addCase(fetchCart.fulfilled, (state, action: PayloadAction<CartState>) => {
+      .addCase(fetchCart.fulfilled, (state, action) => {
+        if (state.activeFetchId !== action.meta.requestId) return;
+        state.activeFetchId = undefined;
         const normalized = normalizeCartPayload(action.payload);
         state.isLoading = false;
         const incomingItems = normalized.items || [];
@@ -357,8 +363,10 @@ export const cartSlice = createSlice({
         state.lastFetchedAt = Date.now();
       })
       .addCase(fetchCart.rejected, (state, action) => {
+        if (state.activeFetchId !== action.meta.requestId) return;
+        state.activeFetchId = undefined;
         state.isLoading = false;
-        state.error = action.payload as string;
+        state.error = action.payload ?? null;
       });
 
     builder
@@ -462,3 +470,4 @@ export const selectCartPriceChangeNotices = (state: { cart: CartState }) => stat
 export const selectCartIsDrawerOpen = (state: { cart: CartState }) => state.cart.isDrawerOpen;
 
 export default cartSlice.reducer;
+
