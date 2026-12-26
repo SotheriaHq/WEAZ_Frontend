@@ -400,7 +400,10 @@ for(const theme of ['light','dark'] as const){
     await page.goto('/collections/collection-01');
     await dismissConsent(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
-    await page.getByRole('button',{name:'Bag All',exact:true}).click();
+    const opener=page.getByRole('button',{name:'Bag All',exact:true});
+    const writes:string[]=[];
+    page.on('request',req=>{if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(bag|cart|orders|checkout|payments)(\/|$)/.test(new URL(req.url()).pathname))writes.push(req.method());});
+    await opener.click();
     const dialog=page.getByRole('dialog',{name:'Bag All'});
     const add=dialog.getByRole('button',{name:'Bag It',exact:true});
     const size=dialog.getByRole('button',{name:'Size',exact:true});
@@ -435,6 +438,10 @@ for(const theme of ['light','dark'] as const){
     await expect(dialog).toBeVisible();
     await expect(page.getByRole('listbox',{name:'Size'})).toHaveCount(0);
     await expect(size).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(opener).toBeFocused();
+    expect(writes).toEqual([]);
     await noHorizontalOverflow(page);
   });
 }
