@@ -112,7 +112,9 @@ describe('mobile owner brand catalog', () => {
     expect(navbar).toContain('notificationsInProfile && <NotificationCountSlot');
     expect(readSource('src/components/catalog/ProfileLayout.tsx')).toContain('collapseNotificationsIntoProfile={ownerCatalogHeader}');
     const header = readSource('src/components/catalog/ProfileHeader.tsx');
-    expect(header).toContain('hasBannerImage && profile.isOwner');
+    // Every viewer gets the bottom shade under the white name, not only the owner.
+    expect(header).toContain('data-profile-banner-shade');
+    expect(header).not.toContain('hasBannerImage && profile.isOwner');
     expect(header).toContain('flex-wrap gap-1');
   });
 });
