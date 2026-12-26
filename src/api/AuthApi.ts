@@ -1,3 +1,4 @@
+import { requestPublicPasswordReset } from './publicPasswordReset';
 import { apiClient, getStoredAccessToken, acceptPasswordSessionRotation } from './httpClient';
 import type { ApiSuccessPayload } from '@/types/auth';
 import { unwrapApiResponse } from '@/types/auth';
@@ -141,15 +142,13 @@ export class AuthApi {
   }
 
   static async requestPasswordReset(email: string): Promise<MessageResponse> {
-    const response = await apiClient.post('/auth/password-reset/request', { email });
-    return unwrapMessageResponse(response.data);
+    return unwrapMessageResponse(await requestPublicPasswordReset('request', { email }));
   }
 
   static async confirmPasswordReset(
     payload: PasswordResetConfirmPayload,
   ): Promise<MessageResponse> {
-    const response = await apiClient.post('/auth/password-reset/confirm', payload);
-    return unwrapMessageResponse(response.data);
+    return unwrapMessageResponse(await requestPublicPasswordReset('confirm', payload));
   }
 
   static async changePassword(payload: PasswordChangePayload): Promise<MessageResponse> {
