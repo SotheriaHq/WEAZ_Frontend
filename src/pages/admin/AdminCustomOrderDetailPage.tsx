@@ -62,6 +62,38 @@ const formatCurrency = (amount: number | null | undefined, currency = 'NGN') => 
   }
 };
 
+// Countdowns only mean something while the order is still running. A
+// finished or cancelled order shows why the clock stopped instead.
+const ENDED_CUSTOM_ORDER_STATUSES = new Set<string>([
+  'COMPLETED',
+  'CLOSED',
+  'REJECTED_BY_BRAND',
+  'CANCELLED_BY_BUYER_PRE_ACCEPTANCE',
+  'REFUND_IN_PROGRESS',
+]);
+const PRODUCTION_FINISHED_STATUSES = new Set<string>([
+  'READY_FOR_DISPATCH',
+  'IN_TRANSIT',
+  'DELIVERED_PENDING_BUYER_CONFIRMATION',
+]);
+
+const customOrderClockNote = (
+  status: string | null | undefined,
+  clock: 'production' | 'delivery' | 'conclusion',
+): string | null => {
+  const value = String(status || '').toUpperCase();
+  if (value === 'COMPLETED' || value === 'CLOSED') {
+    return 'Order concluded';
+  }
+  if (ENDED_CUSTOM_ORDER_STATUSES.has(value)) {
+    return 'Order cancelled';
+  }
+  if (clock === 'production' && PRODUCTION_FINISHED_STATUSES.has(value)) {
+    return 'Production finished';
+  }
+  return null;
+};
+
 const attentionReasonLabel = (reason?: string | null) => {
   switch (String(reason || '').toUpperCase()) {
     case 'STALE_OPERATIONAL_STATUS':
@@ -483,11 +515,12 @@ const AdminCustomOrderDetailPage: React.FC = () => {
                 helper={
                   lifecycle?.completedAt
                     ? 'Order completed'
-                    : getRelativeDeadlineText(lifecycle?.expectedConclusionAt)
+                    : customOrderClockNote(selected.status, 'conclusion') ??
+                      getRelativeDeadlineText(lifecycle?.expectedConclusionAt)
                 }
               />
-              <CustomOrderMetricCard label="Production deadline" value={formatDateTime(selected.promisedProductionAt)} helper={isCustomOrderInDispute(selected) ? DISPUTE_DEADLINE_NOTE : getRelativeDeadlineText(selected.promisedProductionAt)} />
-              <CustomOrderMetricCard label="Delivery deadline" value={formatDateTime(selected.promisedDeliveryAt)} helper={getRelativeDeadlineText(selected.promisedDeliveryAt)} />
+              <CustomOrderMetricCard label="Production deadline" value={formatDateTime(selected.promisedProductionAt)} helper={customOrderClockNote(selected.status, 'production') ?? (isCustomOrderInDispute(selected) ? DISPUTE_DEADLINE_NOTE : getRelativeDeadlineText(selected.promisedProductionAt))} />
+              <CustomOrderMetricCard label="Delivery deadline" value={formatDateTime(selected.promisedDeliveryAt)} helper={customOrderClockNote(selected.status, 'delivery') ?? getRelativeDeadlineText(selected.promisedDeliveryAt)} />
             </div>
           </section>
 
@@ -607,7 +640,12 @@ const AdminCustomOrderDetailPage: React.FC = () => {
                       : NOT_RECORDED,
                   },
                   { label: 'Payment processing fee', value: 'See original payment' },
-                  { label: 'Total charged', value: 'Not verified in this order' },
+                  {
+                    label: 'Total charged (whole payment)',
+                    value: payment?.confirmedAt && payment.amount != null
+                      ? formatCurrency(payment.amount, payment.currency ?? currency)
+                      : 'Not verified in this order',
+                  },
                   {
                     label: 'Status',
                     value: <CustomOrderBadge value={payment?.status ?? selected.paymentStatus} type="payment" />,
@@ -686,7 +724,8 @@ const AdminCustomOrderDetailPage: React.FC = () => {
             summary={
               lifecycle?.completedAt
                 ? 'Concluded'
-                : getRelativeDeadlineText(lifecycle?.expectedConclusionAt)
+                : customOrderClockNote(selected.status, 'conclusion') ??
+                  getRelativeDeadlineText(lifecycle?.expectedConclusionAt)
             }
           >
             <div className="grid gap-3 md:grid-cols-2">
@@ -971,7 +1010,7 @@ const AdminCustomOrderDetailPage: React.FC = () => {
                 Requests ({selected.extensionRequests.length})
               </div>
               <div className="mt-2">
-                <ExtensionHistoryList requests={selected.extensionRequests} />
+                <ExtensionHistoryList requests={selected.extensionRequests} viewer="admin" />
               </div>
             </div>
           </CustomOrderSection>
@@ -1136,7 +1175,12 @@ const AdminCustomOrderDetailPage: React.FC = () => {
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white">{allocation.allocationType.replace(/_/g, ' ')}</div>
                           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            {allocation.currency} {String(allocation.amount)} • {allocation.status}
+                            {allocation.currency} {String(allocation.amount)} gross
+                            {allocation.netBrandAmount != null
+                              ? ` • ${allocation.currency} ${String(allocation.commissionAmount ?? 0)} commission • ${allocation.currency} ${String(allocation.netBrandAmount)} to brand`
+                              : ''}
+                            {' • '}
+                            {allocation.status}
                           </div>
                         </div>
                         <div className="text-right text-xs text-slate-500 dark:text-slate-400">

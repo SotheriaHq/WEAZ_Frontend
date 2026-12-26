@@ -24,6 +24,7 @@ import { formatPrice } from '@/utils/helpers';
 import { getAvatarFallback, resolveProfileImageSource } from '@/utils/profileImage';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
+import OrdersOffStamp from '@/components/commerce/OrdersOffStamp';
 import { useBagFlow } from '@/features/bagging/BagFlowProvider';
 import {
   ownsDesignBrand,
@@ -562,7 +563,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       isOwnBrandContent ||
                       brandBagBlocked
                     }
-                    className={`${ACTION_TILE_CLASS} ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""} ${embeddedPanel ? "text-primary hover:bg-[color:var(--surface-muted)]" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
+                    className={`relative ${ACTION_TILE_CLASS} ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""} ${embeddedPanel ? "text-primary hover:bg-[color:var(--surface-muted)]" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
                     onClick={() => {
                       void handleOpenDesignCustomOrder();
                     }}
@@ -578,7 +579,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                               : 'Bag this design as a custom order'
                     }
                     aria-label={BAG_IT_LABEL}
+                    data-orders-off={ordersOff ? '' : undefined}
                   >
+                    {ordersOff ? <OrdersOffStamp className="-top-2" /> : null}
                     <BagPulseIcon
                       status={
                         openingCustomComposer || resolvingCustomConfiguration
@@ -858,8 +861,10 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                           }}
                           title={bagTitle}
                           aria-label={BAG_IT_LABEL}
-                          className={`inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-300 ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""}`}
+                          data-orders-off={ordersOff ? '' : undefined}
+                          className={`relative inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-300 ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""}`}
                         >
+                          {ordersOff ? <OrdersOffStamp className="-top-2" /> : null}
                           <BagPulseIcon status={bagStatus} context="detail" size={26} disabled={bagDisabled} />
                           {openingCustomComposer ? 'Loading...' : BAG_IT_LABEL}
                         </button>

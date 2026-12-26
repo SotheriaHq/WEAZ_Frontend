@@ -141,6 +141,8 @@
 .desktop-runway-primary-actions > button[aria-label="Bag It"] {background:var(--color-primary,var(--brand-primary));color:white;}
 .desktop-runway-primary-actions > button[aria-label="Message Brand"] {background:var(--surface-muted);color:var(--text-primary);border:1px solid var(--border-default);}
 .desktop-runway-primary-actions > button:disabled {opacity:.55;cursor:not-allowed;animation:none;}
+/* Orders off: a grey, plainly unavailable button under the red stamp, as on Market cards. */
+.desktop-runway-primary-actions > button[aria-label="Bag It"][data-orders-off] {background:var(--wiez-surface-recessed,#e5e7eb);color:var(--wiez-text-secondary,#4b5563);opacity:1;overflow:visible;}
 .desktop-runway-viewport {border-radius:14px;box-sizing:border-box;}
 .desktop-runway-slide {border-radius:14px;}
 .desktop-runway-thumbnail {border-radius:12px;box-sizing:border-box;}

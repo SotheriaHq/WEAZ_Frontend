@@ -16,7 +16,7 @@ const DesignSkeleton: React.FC<DesignSkeletonProps> = ({ count = 8 }) => {
         >
           {/* Image area skeleton using aspect-ratio to match real card behavior */}
           <div 
-            className="relative w-full animate-pulse bg-gradient-to-br from-purple-200/40 via-purple-100/30 to-white/30 dark:from-purple-900/30 dark:via-purple-900/10 dark:to-gray-900/30"
+            className="relative w-full animate-pulse bg-gradient-to-br from-neutral-200/40 via-neutral-100/30 to-white/30 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-gray-900/30"
             style={{ aspectRatio: SKELETON_ASPECT_RATIOS[index % SKELETON_ASPECT_RATIOS.length] }}
           />
           

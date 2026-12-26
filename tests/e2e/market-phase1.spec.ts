@@ -443,7 +443,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
 
   // Owner decision 26 December: every Market card in a row renders at one height.
   // The whole photograph shows uncropped in one uniform frame, over a faint
-  // blurred copy of itself (washed white in light theme, near black in dark),
+  // blurred copy of itself (lightly tinted white in light theme, black in dark),
   // and the metadata area below is a fixed size so the Bag It actions line up.
   const measureMarketCards = (cards: Locator) => cards.evaluateAll((cells) => cells.map((cell) => {
     const article = cell.querySelector('article')!;
@@ -543,8 +543,10 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         expect(item.fill).toBeLessThanOrEqual(1);
         expect(item.backdropFilter).toContain('blur');
         expect(item.photoAbove).toBe(true);
-        // A strong tint keeps the backdrop faint: white in light theme, near black in dark.
-        expect(item.tintAlpha).toBeGreaterThanOrEqual(0.7);
+        // A light tint lets the blurred fill read as the photo's own colours
+        // (no empty grey band), while the sharp photo still stands out.
+        expect(item.tintAlpha).toBeGreaterThanOrEqual(0.15);
+        expect(item.tintAlpha).toBeLessThanOrEqual(0.6);
         expect(item.tintChannel).toBe(theme === 'dark' ? 0 : 255);
         // Compact metadata: no empty band under the action, no stretched gap above it.
         expect(item.bottomGap).toBeLessThanOrEqual(12);

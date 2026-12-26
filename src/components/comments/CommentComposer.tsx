@@ -58,7 +58,7 @@ const CommentComposer: React.FC<Props> = ({ targetType, targetId, parentId, onCr
           onChange={(e) => setText(e.target.value)}
           placeholder="Add a comment..."
           maxLength={500}
-          className="w-full rounded-lg bg-white/80 dark:bg-black/40 backdrop-blur-md border border-white/60 dark:border-white/20 text-gray-900 dark:text-white placeholder-gray-600 dark:placeholder-white/70 pl-3 pr-12 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300/60 dark:focus:ring-purple-500/30 shadow-lg"
+          className="w-full rounded-lg bg-white/80 dark:bg-black/40 backdrop-blur-md border border-white/60 dark:border-white/20 text-gray-900 dark:text-white placeholder-gray-600 dark:placeholder-white/70 pl-3 pr-12 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-focus/40 shadow-lg"
         />
         <button
           type="button"

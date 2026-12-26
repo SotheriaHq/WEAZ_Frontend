@@ -89,9 +89,9 @@ const StateDisplay: React.FC<StateDisplayProps> = ({ type, category, onRetry, on
       title: 'The runway is empty',
       subtitle: 'Be the first to showcase your designs!',
       description: 'Our designers are crafting amazing designs. Check back soon for fresh fashion inspiration.',
-      gradient: 'from-purple-500/20 via-indigo-500/15 to-blue-500/10',
-      iconBg: 'from-purple-100 to-indigo-100 dark:from-purple-900/30 dark:to-indigo-900/30',
-      iconColor: 'text-purple-500',
+      gradient: 'from-calm/20 via-calm/10 to-transparent',
+      iconBg: 'from-calm-tint to-calm-tint',
+      iconColor: 'text-calm',
       showViewAll: false,
       tips: [
         { icon: '👗', text: 'Follow your favorite brands' },

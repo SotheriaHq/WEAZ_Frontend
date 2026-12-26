@@ -457,7 +457,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
                 aria-hidden="true"
                 className={`aru-motion-wrap inline-flex h-7 w-7 items-center justify-center rounded-full text-base leading-none drop-shadow transition-colors sm:h-9 sm:w-9 sm:text-xl ${
                   resolvedSaved
-                    ? 'wiez-lg-surface wiez-lg-active wiez-lg-stage ring-2 ring-purple-400/70'
+                    ? 'wiez-lg-surface wiez-lg-active wiez-lg-stage ring-2 ring-calm/70'
                     : 'wiez-lg-surface wiez-lg-subtle wiez-lg-stage'
                 }`}
               >
