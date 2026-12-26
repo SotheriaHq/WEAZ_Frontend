@@ -22,7 +22,7 @@
   --aru-scale-selected: 1.04;
   --aru-scale-duration: 160ms;
   --aru-focus-lift: drop-shadow(0 2px 6px rgb(0 0 0 / 0.18));
-  --aru-selected-weight: 700;
+  --aru-selected-stroke: 0.03em;
 }
 
 .dark {
@@ -183,12 +183,13 @@
 }
 
 /* Selected tabs, chips and the current navigation item: bold text and a
-   slight scale, with no fill, border or colour. */
+   slight scale, with no fill, border or colour. The bold is drawn with a
+   text stroke so the item keeps its width and nothing around it moves. */
 .aru-selected,
 [role='tab'][aria-selected='true'],
 .wiez-lg-surface.wiez-lg-active,
 .menu-item-selected {
-  font-weight: var(--aru-selected-weight) !important;
+  -webkit-text-stroke: var(--aru-selected-stroke) currentColor;
   scale: var(--aru-scale-selected);
   transition: scale var(--aru-scale-duration) ease-out;
 }
@@ -206,7 +207,7 @@
    drops any coloured border, and lifts with bold text and a slight scale. */
 .aru-selected-card {
   border-color: transparent !important;
-  font-weight: var(--aru-selected-weight);
+  -webkit-text-stroke: var(--aru-selected-stroke) currentColor;
   scale: var(--aru-scale-field);
   transition: scale var(--aru-scale-duration) ease-out;
 }
