@@ -42,6 +42,7 @@ export function MarketItemTile({ item, onOpen, className = '' }: CardProps) {
 
   return (
     <ProductTile.Root
+      naturalFlow
       className={`cursor-pointer ${className}`}
       onClick={() => onOpen(item)}
       data-entity-type={item.entityType}
@@ -59,9 +60,9 @@ export function MarketItemTile({ item, onOpen, className = '' }: CardProps) {
           fallbackName={item.title}
         />
       </ProductTile.Media>
-      <ProductTile.Body>
+      <ProductTile.Body naturalFlow>
         <div className="min-w-0">
-          <ProductTile.Title wrap>{item.title}</ProductTile.Title>
+          <ProductTile.Title wrap naturalFlow>{item.title}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
             <span className="break-words [overflow-wrap:anywhere]">{item.brand?.name || item.subtitle || 'ARU brand'}</span>
           </ProductTile.Meta>

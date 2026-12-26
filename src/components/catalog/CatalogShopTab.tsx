@@ -869,7 +869,7 @@ function CatalogShopTabSession({
               <h3 className="text-sm font-semibold text-theme">Featured Collections</h3>
               <span className="text-xs text-theme-secondary">Coming Soon</span>
             </div>
-            <button type="button" onClick={() => navigate('/studio/store/collections/new')} className="shrink-0 rounded-xl bg-[color:var(--wiez-action-brand)] px-3 py-2 text-xs font-semibold text-white">Create Collection</button>
+            <button type="button" onClick={() => navigate('/studio/store/collections/new')} className="btn-frost-primary btn-tight-sm shrink-0 max-w-full whitespace-normal">Create Collection</button>
           </section>
         ) : (
         <section className="mb-8">
@@ -900,7 +900,7 @@ function CatalogShopTabSession({
                 <button
                   type="button"
                   onClick={() => navigate('/studio/store/collections/new')}
-                  className="flex-shrink-0 px-5 py-2.5 rounded-xl bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] text-white text-sm font-semibold shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+                  className="btn-frost-primary btn-tight-md shrink-0 max-w-full whitespace-normal"
                 >
                   Create Collection
                 </button>

@@ -11,7 +11,7 @@ const getMyOrder = vi.fn();
 const getBuyerCustomOrder = vi.fn();
 const confirmMyOrderDelivery = vi.fn();
 const getBuyerPaymentStatus = vi.fn();
-const auth = vi.hoisted(() => ({ buyerId: 'buyer', captureEnabled: false }));
+const auth = vi.hoisted(() => ({ buyerId: 'buyer', captureEnabled: false, writeEnabled: true }));
 const listReviewPrompts = vi.fn();
 vi.mock('@/api/ReviewApi', async (original) => { const actual = await original<typeof import('@/api/ReviewApi')>(); return {...actual, default:{...actual.default, listReviewPrompts: (...args: unknown[]) => listReviewPrompts(...args)}}; });
 vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:auth.buyerId}}}),useDispatch:()=>vi.fn()}));
@@ -44,7 +44,7 @@ vi.mock('@/api/MessagingApi', async (importOriginal) => ({
 vi.mock('@/hooks/useReviewRuntimeFlags', () => ({
   useReviewRuntimeFlags: () => ({
     flags: {
-      writeEnabled: true,
+      writeEnabled: auth.writeEnabled,
       captureEnabled: auth.captureEnabled,
     },
     isLoading: false,
@@ -105,6 +105,7 @@ describe('OrderDetail', () => {
     vi.clearAllMocks();
     auth.buyerId = 'buyer';
     auth.captureEnabled = false;
+    auth.writeEnabled = true;
     resolveOrderAccess.mockResolvedValue({ destination: '/orders/order-1' });
     getMyOrder.mockResolvedValue({
       id: 'order-1',
@@ -193,6 +194,40 @@ describe('OrderDetail', () => {
     expect(screen.queryByText('Order conversation')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Type a message for this order')).not.toBeInTheDocument();
   });
+  it.each([
+    [false, true, false],
+    [true, false, false],
+    [false, false, true],
+  ])('with item reviews %s and purchase reviews %s, shows the unavailable notice: %s', async (writeEnabled, captureEnabled, unavailable) => {
+    auth.writeEnabled = writeEnabled;
+    auth.captureEnabled = captureEnabled;
+    listReviewPrompts.mockResolvedValue([]);
+    showOrder();
+    expect(await screen.findByText('Review status')).toBeVisible();
+    expect(screen.queryAllByText('Reviews are temporarily unavailable.')).toHaveLength(unavailable ? 1 : 0);
+  });
+
+  it('does not print the brand account email on the buyer order', async () => {
+    getMyOrder.mockResolvedValue({
+      ...shippedOrder,
+      brand: { id: 'brand-1', name: 'Fixture brand', contactEmail: 'owner@example.invalid', owner: { phoneNumber: '+2348000000000' } },
+    });
+    showOrder();
+    expect(await screen.findByText('+2348000000000')).toBeVisible();
+    expect(screen.queryByText(/owner@example\.invalid/)).not.toBeInTheDocument();
+  });
+
+  it('shows summary prices in naira and lets the panel shrink to its column', async () => {
+    getMyOrders.mockResolvedValueOnce({ items: [{ ...shippedOrder, totalAmount: 97500, items: [{ name: 'Priced garment' }] }] });
+    const { container } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter><OrdersPanel /></MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByText('₦97,500')).toBeVisible();
+    expect(container.textContent).not.toMatch(/NGN/);
+    expect(container.firstElementChild).toHaveClass('min-w-0');
+    expect(container.firstElementChild).not.toHaveClass('lg:self-start');
+  });
+
   it('shows the whole checkout confirmed fee without replacing the individual standard order total',async()=>{
     getMyOrder.mockResolvedValue({id:'order-1',status:'PAID',paymentStatus:'PAID',totalAmount:25000,currency:'NGN',paymentReference:'TH-UC-test',items:[],orderItems:[],createdAt:'2026-10-28T10:00:00Z'});
     getBuyerPaymentStatus.mockResolvedValue({reference:'TH-UC-test',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:9750000,processingFeeMinor:158630,totalDebitedMinor:9908630,differenceMinor:0,evidence:'VERIFIED'},currency:'NGN',orderCount:2});
