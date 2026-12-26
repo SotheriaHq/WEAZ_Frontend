@@ -870,6 +870,7 @@ const router = createBrowserRouter([
       },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/email/reset', element: <ResetPasswordPage /> },
       {
         element: <GuestRoute />,
         children: [

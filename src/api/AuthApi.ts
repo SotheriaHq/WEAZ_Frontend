@@ -1,4 +1,4 @@
-import { requestPublicPasswordReset } from './publicPasswordReset';
+import { requestPublicPasswordReset, requestPublicEmailChange, requestPublicAdminPasswordReset } from './publicPasswordReset';
 import { apiClient, getStoredAccessToken, acceptPasswordSessionRotation } from './httpClient';
 import type { ApiSuccessPayload } from '@/types/auth';
 import { unwrapApiResponse } from '@/types/auth';
@@ -165,8 +165,7 @@ export class AuthApi {
   }
 
   static async confirmEmailChange(token: string): Promise<MessageResponse> {
-    const response = await apiClient.post('/auth/change-email/confirm', { token });
-    return unwrapMessageResponse(response.data);
+    return unwrapMessageResponse(await requestPublicEmailChange(token));
   }
 
   static async resendVerificationEmail(): Promise<MessageResponse> {
@@ -204,14 +203,12 @@ export class AuthApi {
   }
 
   static async requestAdminPasswordReset(email: string): Promise<MessageResponse> {
-    const response = await apiClient.post('/auth/admin/reset-password/request', { email });
-    return unwrapMessageResponse(response.data);
+    return unwrapMessageResponse(await requestPublicAdminPasswordReset('request', { email }));
   }
 
   static async confirmAdminPasswordReset(
     payload: PasswordResetConfirmPayload,
   ): Promise<MessageResponse> {
-    const response = await apiClient.post('/auth/admin/reset-password/confirm', payload);
-    return unwrapMessageResponse(response.data);
+    return unwrapMessageResponse(await requestPublicAdminPasswordReset('confirm', payload));
   }
 }

@@ -18,10 +18,11 @@ describe('Settings navigation retains its own history', () => {
   });
 
   it('rejects external, encoded and authentication destinations', () => {
-    for (const route of ['//outside.example', 'https://outside.example', '/%5coutside.example', '/auth/callback', '/login?next=%2Fprofile', '/email/verify']) {
+    for (const route of ['//outside.example', 'https://outside.example', '/%5coutside.example', '/auth/callback', '/login?next=%2Fprofile', '/email/verify', '/email/reset#token=fixture', '/change-email/confirm#token=fixture', '/admin/reset-password?token=fixture']) {
       expect(safeSettingsPath(route)).toBeNull();
       expect(settingsBackPlan([], 0, '/settings', { settingsOrigin: route })).toEqual({ menu: true });
     }
+    expect(safeSettingsPath('/settings?tab=account-security&emailChangeToken=fixture')).toBe('/settings?tab=account-security');
     expect(settingsBackPlan(['/market?q=linen', '/login', '/settings'], 2, '/settings', {})).toEqual({ delta: -2 });
   });
 });
