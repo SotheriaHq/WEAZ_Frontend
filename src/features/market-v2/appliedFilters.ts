@@ -29,10 +29,16 @@ const KEY_NOUNS: Record<MarketListFilterKey, string> = {
 
 export const formatNaira = (amount: number) => formatMoney(amount);
 
+// Price bands arrive as exclusive lower bounds such as 85,000.01 so they don't
+// overlap. Shoppers read prices in whole naira, so labels show the band edges
+// rounded to the naira; the filter values themselves are unchanged.
+const bandFloor = (amount: number) => formatNaira(Math.floor(amount));
+const bandCeiling = (amount: number) => formatNaira(Math.ceil(amount));
+
 export function formatPriceRange(min: number | null, max: number | null): string {
-  if (min !== null && max !== null) return `${formatNaira(min)} – ${formatNaira(max)}`;
-  if (min !== null) return `From ${formatNaira(min)}`;
-  if (max !== null) return `Under ${formatNaira(max)}`;
+  if (min !== null && max !== null) return `${bandFloor(min)} – ${bandCeiling(max)}`;
+  if (min !== null) return `From ${bandFloor(min)}`;
+  if (max !== null) return `Under ${bandCeiling(max)}`;
   return 'Any price';
 }
 
