@@ -129,7 +129,7 @@ export function MarketCollectionCard({ item, onOpen, productImages, className = 
         ) : null}
       </div>
       <div className="flex flex-col gap-0.5 p-3">
-        <h3 className="break-words [overflow-wrap:anywhere] text-sm font-bold text-gray-900 dark:text-white">{item.title}</h3>
+        <h3 className="aru-content-title break-words [overflow-wrap:anywhere] text-sm font-bold">{item.title}</h3>
         {facts ? (
           <p className="break-words [overflow-wrap:anywhere] text-xs font-semibold text-gray-500 dark:text-zinc-400">{facts}</p>
         ) : null}
