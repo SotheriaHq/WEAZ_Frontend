@@ -84,6 +84,7 @@ interface CollectionCartPreviewModalProps {
   isOpen: boolean;
   collection: { id: string; title: string };
   previewData: CollectionCartPreviewData | null;
+  restoreFocusTo?: React.RefObject<HTMLElement | null>;
   isLoading?: boolean;
   onAddToCart: (products: SelectedProduct[]) => void | Promise<void>;
   onClose: () => void;
@@ -463,6 +464,7 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
   isOpen,
   collection,
   previewData,
+  restoreFocusTo,
   isLoading,
   onAddToCart,
   onClose,
@@ -481,6 +483,8 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
     active: isOpen,
     containerRef: dialogRef,
     onEscape: onClose,
+    restoreFocusTo,
+    preventFocusScroll: true,
   });
 
   const previewProducts = useMemo(
