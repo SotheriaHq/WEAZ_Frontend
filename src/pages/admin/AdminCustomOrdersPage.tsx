@@ -345,7 +345,7 @@ const AdminCustomOrdersPage: React.FC = () => {
 
       <div className="grid gap-4 md:grid-cols-5">
         <CustomOrderMetricCard label="Placed" value={risk?.overview.ordersPlaced ?? '—'} />
-        <CustomOrderMetricCard label="Disputes" value={risk?.overview.disputesOpened ?? '—'} />
+        <CustomOrderMetricCard label="Open disputes" value={risk?.overview.currentOpenDisputes ?? risk?.overview.disputesOpened ?? '—'} />
         <CustomOrderMetricCard label="Refunds" value={risk?.overview.refundsInitiated ?? '—'} />
         <CustomOrderMetricCard label="Stale" value={risk?.overview.currentStaleOrders ?? '—'} />
         <CustomOrderMetricCard label="SLA risk" value={risk?.overview.currentAcceptanceSlaRisk ?? '—'} />
