@@ -4,6 +4,7 @@ const origin='http://127.0.0.1:4181';
 const brandId='11111111-1111-4111-8111-111111111111';
 const story='Fixture Atelier creates bespoke Nigerian garments using careful weaving and hand finishing. This is a synthetic brand story used for layout verification.';
 const cover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="520"><rect width="400" height="520" fill="#dbc9b5"/><path d="M80 140 L160 80 L200 130 L240 80 L320 140 L280 400 L120 400 Z" fill="#65465e"/></svg>');
+const landscape='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#e3d8c8"/><path d="M160 60 L480 60 L430 300 L210 300 Z" fill="#374151"/></svg>');
 const banner='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280"><rect width="1000" height="280" fill="#fdfdfd"/></svg>');
 const user={id:brandId,type:'BRAND',role:'USER',email:'private-fixture@example.com',firstName:'Fixture',lastName:'Owner',username:'fixtureatelier',brandFullName:'Fixture Atelier',bannerImage:`${origin}/fixture-owner-banner.svg`,profileImage:`${origin}/fixture-owner-logo.svg`,brandDescription:story,brandCountry:'Nigeria',brandState:'Lagos',brandCity:'Lagos',brandTags:['adire','a-long-specialty-without-spaces'],storeId:brandId,activeBrandId:brandId,isEmailVerified:true,isVerifiedBrand:true,verificationBadgeVisible:true,gender:'MAN',brandMemberships:[{brandId,brandName:'Fixture Atelier',role:'OWNER',status:'ACTIVE',isOwner:true}]};
 const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Atelier',username:'fixtureatelier',description:story,tags:user.brandTags,country:'Nigeria',state:'Lagos',city:'Lagos',storeStatus:'OPEN',isStoreOpen:true,verified:true,verificationBadgeVisible:true,bannerImage:`${origin}/fixture-owner-banner.svg`,logoImage:`${origin}/fixture-owner-logo.svg`,socialLinks:{website:'https://example.com'},contactInfo:{phone:'+2348000000000',businessType:'Designer'}};
@@ -11,7 +12,7 @@ const names=['Handwoven ceremony collection with a deliberately long complete la
 const collections=names.map((title,i)=>({
   id:`collection-${i}`,title,name:title,status:i===0?'PUBLISHED':'DRAFT',storedStatus:i===0?'PUBLISHED':'DRAFT',
   visibility:'PUBLIC',owner:{id:brandId,firstName:'Fixture'},coverImage:cover,isAvailableInStore:true,linkedProductCount:2,
-  catalogEligibleProductCount:i===0?2:0,updatedAt:'2026-01-01T16:00:00Z',
+  catalogEligibleProductCount:i===0?2:0,previewImages:[{url:cover},{url:landscape}],updatedAt:'2026-01-01T16:00:00Z',
 }));
 async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded"){
   let mode = initialMode;
@@ -39,6 +40,10 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
       if(mode==='failed')return route.fulfill({status:500,headers,contentType:'application/json',body:'{"message":"Fixture failure"}'});
       return ok({items:mode==='empty'?[]:collections,hasNextPage:false});
     }
+    if(path.endsWith('/brands/'+brandId+'/products'))return ok({items:[
+      {id:'portrait-product',name:'Portrait garment',price:10000,totalStock:3,publicationStatus:'PUBLISHED',isActive:true,thumbnail:cover,images:[cover]},
+      {id:'landscape-product',name:'Landscape garment',price:20000,totalStock:2,publicationStatus:'PUBLISHED',isActive:true,thumbnail:landscape,images:[landscape]},
+    ],total:2,totalPages:1,hasNextPage:false});
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.includes('/draft'))return ok({items:[],data:[],hasNextPage:false});
     if(path.includes('/saved'))return ok({});
@@ -115,5 +120,55 @@ for(const width of [320,360,390]){
     await expect(page.getByText('No collections match your current filters.')).toHaveCount(0);
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath(`empty-${width}.png`),animations:'disabled'});
+  });
+}
+
+async function expectCenteredContain(image: import('@playwright/test').Locator) {
+  await expect(image).toBeVisible();
+  await expect.poll(()=>image.evaluate((element: HTMLImageElement)=>element.naturalWidth)).toBeGreaterThan(0);
+  const metrics=await image.evaluate((element: HTMLImageElement)=>{
+    const style=getComputedStyle(element);
+    const box=element.getBoundingClientRect();
+    const frame=element.parentElement!.getBoundingClientRect();
+    return {
+      fit:style.objectFit,position:style.objectPosition,
+      widthDifference:Math.abs(box.width-frame.width),heightDifference:Math.abs(box.height-frame.height),
+      centerXDifference:Math.abs((box.left+box.right-frame.left-frame.right)/2),
+      centerYDifference:Math.abs((box.top+box.bottom-frame.top-frame.bottom)/2),
+    };
+  });
+  expect(metrics.fit).toBe('contain');
+  expect(metrics.position).toBe('50% 50%');
+  expect(metrics.widthDifference).toBeLessThanOrEqual(2);
+  expect(metrics.heightDifference).toBeLessThanOrEqual(2);
+  expect(metrics.centerXDifference).toBeLessThanOrEqual(2);
+  expect(metrics.centerYDifference).toBeLessThanOrEqual(2);
+}
+
+for(const width of [360,1280]){
+  test(`collection detail media fits and centers portrait/landscape at ${width}px`,async({page},info)=>{
+    await page.setViewportSize({width,height:800});
+    await installOwnerMocks(page);
+    await page.goto('/studio/store?view=collections');
+    await dismissConsent(page);
+    await page.getByRole('button',{name:`View collection ${names[0]}`,exact:true}).click();
+    const preview=page.getByRole('group',{name:`${names[0]} collection preview`});
+    await expect(preview).toBeVisible();
+    await expectCenteredContain(preview.locator('img').first());
+    await expectCenteredContain(preview.locator('img').nth(1));
+    await page.getByRole('button',{name:'Open gallery',exact:true}).click();
+    const main=page.getByRole('group',{name:'Collection gallery image'});
+    const portrait=main.getByRole('img',{name:'Portrait garment image 1',exact:true});
+    await expectCenteredContain(portrait);
+    await page.screenshot({path:info.outputPath(`portrait-gallery-${width}.png`),animations:'disabled'});
+    await main.getByRole('button',{name:'Next image'}).click();
+    const landscapeImage=main.getByRole('img',{name:'Landscape garment image 1',exact:true});
+    await expectCenteredContain(landscapeImage);
+    await main.getByRole('button',{name:'Previous image'}).click();
+    await expectCenteredContain(portrait);
+    await main.getByRole('button',{name:'Close gallery'}).click();
+    await expect(main).toHaveCount(0);
+    await expect(preview).toBeVisible();
+    await noHorizontalOverflow(page);
   });
 }
