@@ -29,6 +29,27 @@ describe('compact Store Policies settings scope',()=>{
     expect(screen.getByText(/Complete required fields/)).toBeVisible();
     expect(screen.getByRole('button',{name:'Back'})).toBeVisible();
   });
+  it('scopes wizard responsive layout without changing country selection or publishing',()=>{
+    const continueStep=vi.fn();
+    const {container}=render(<Fixture mode="wizard" onContinue={continueStep}/>);
+    expect(container.querySelector('.store-policy-wizard-flow')).not.toBeNull();
+    expect(container.querySelector('.store-policy-settings-flow')).toBeNull();
+    for(const country of ['Nigeria','Ghana','Kenya','South Africa','Rwanda','Egypt','United Kingdom','United States']){
+      const control=screen.getByRole('button',{name:new RegExp(country)});
+      expect(control).toHaveAttribute('aria-pressed','false');
+      expect(control.querySelector('.store-policy-country-copy')).toBeTruthy();
+      expect(control.querySelector('.store-policy-country-indicator')).toHaveAttribute('aria-hidden','true');
+    }
+    const nigeria=screen.getByRole('button',{name:/Nigeria/});
+    const uk=screen.getByRole('button',{name:/United Kingdom/});
+    fireEvent.click(nigeria);fireEvent.click(uk);
+    expect(nigeria).toHaveAttribute('aria-pressed','true');
+    expect(uk).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(uk);
+    expect(uk).toHaveAttribute('aria-pressed','false');
+    expect(nigeria).toHaveAttribute('aria-pressed','true');
+    expect(continueStep).not.toHaveBeenCalled();
+  });
   it('renders one settings title, preserves recommended values and validation, and invokes the existing save action',()=>{
     const save=vi.fn();
     const {container}=render(<Fixture mode="settings" onContinue={save}/>);

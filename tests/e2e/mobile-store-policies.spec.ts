@@ -13,14 +13,22 @@ const policies = {
   shippingRules:{shippingMethod:'standard',shippingRates:[],orderSettings:{orderProcessingMode:'auto-confirm',orderCancellationWindow:'24h',allowOrderNotes:true},customOrderSettings:{customOrdersEnabled:true,leadTime:'4-7',rushSupported:false}},
 };
 const impactedTitle='An exceptionally long synthetic atelier design title for checking complete production warning text';
-async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any}>){
+async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any}>, wizard=false){
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue})=>{
+  await page.addInitScript(({profile,tokenValue,setupWizard})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
     localStorage.setItem('theme','light');
     localStorage.setItem('wiez.theme','light');
-  },{profile:user,tokenValue:token});
+    if(setupWizard) localStorage.setItem('store-progress:'+profile.id,JSON.stringify({
+      ownerUserId:profile.id,setupWizardVersion:2,step:2,savedAt:Date.now(),
+      name:profile.brandFullName,slug:profile.username,description:profile.brandDescription,
+      categories:profile.brandTags,tags:profile.brandTags,contactEmail:profile.email,
+      shippingRegions:['nigeria','ghana'],processingTime:'3-5',shippingMethods:['standard'],
+      returnsAccepted:true,returnWindow:'14',returnConditions:['unworn'],refundMethod:'original',
+      responseTimeSla:'24h',customOrdersEnabled:true,customOrderLeadTime:'4-7',
+    }));
+  },{profile:user,tokenValue:token,setupWizard:wizard});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -32,10 +40,16 @@ async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(wizard&&!['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh')) {
+      // The visual wizard fixture does not save or publish. It intercepts and
+      // blocks the wizard's background autosave (no state-changing request can leave this synthetic page).
+      return route.abort();
+    }
     if(req.method()==='PATCH'&&(path.endsWith('/store/policies')||path.endsWith('/store/profile'))){writes.push({path,data:req.postDataJSON()});return ok(path.endsWith('/store/policies')?policies:{brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[]});}
     if(!['GET','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh'))return route.abort();
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
-    if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
+    if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:!wizard,isSetupComplete:!wizard,isPublished:!wizard,isEmailVerified:true,isProfileComplete:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags,description:story,contactEmail:'fixture@atelier.example'}});
+    if(path.endsWith('/store/wizard/prefill'))return ok({flags:{essentialsComplete:true},brand:{storeName:'Fixture Atelier',slug:'fixtureatelier',description:story,contactEmail:'fixture@atelier.example',tags:user.brandTags}});
     if(path.endsWith('/store/policies/custom-order-lead-time-impact'))return ok({affectedCount:1,designCount:1,productCount:0,maxDays:4,affected:[{id:'fixture-garment',title:impactedTitle,sourceType:'DESIGN',productionLeadDays:7}]});
     if(path.endsWith('/store/policies'))return ok(policies);
     if(path.endsWith('/store/settings/general'))return ok({brandId,contactEmail:'fixture@atelier.example'});
@@ -106,3 +120,97 @@ for (const width of [320,360,390,1280]) {
     expect(writes.find(w=>w.path.endsWith('/store/profile'))?.data).toEqual({contactEmail:'fixture@atelier.example'});
   });
 }
+
+const countryNames=['Nigeria','Ghana','Kenya','South Africa','Rwanda','Egypt','United Kingdom','United States'];
+for(const {width,embedded} of [
+  ...[320,390,768,820,960,1024,1363].map(width=>({width,embedded:false})),
+  ...[320,390,820].map(width=>({width,embedded:true})),
+]) test(`Setup Policies country labels and sibling controls fit at ${width}px ${embedded?'embedded':'web'}`,async({page})=>{
+  const writes:Array<{path:string,data:any}>=[];
+  await page.setViewportSize({width,height:900});
+  await installOwnerMocks(page,writes,true);
+  await page.goto('/studio/store/setup'+(embedded?'?surface=mobile-app':''));
+  const consent=page.getByRole('button',{name:'Reject optional'});
+  await consent.waitFor({state:'visible',timeout:5000}).catch(()=>{});
+  if(await consent.isVisible()) await consent.click();
+  await expect(page.getByRole('heading',{name:'Set Your Policies',exact:true})).toBeVisible({timeout:30_000});
+  const root=page.locator('.store-policy-wizard-flow');
+  await expect(root).toBeVisible();
+  await expect(page).toHaveURL(/\/studio\/store\/setup(?:[?#]|$)/);
+  const shipping=page.locator('.store-policy-section').filter({has:page.getByRole('heading',{name:'Shipping Policy',exact:true})});
+  const widthPlan=await shipping.evaluate(section=>{
+    const outer=section.parentElement!;
+    const country=section.querySelector('.store-policy-country-grid')!;
+    const font=parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const describe=(el:Element,minRem:number)=>{
+      const style=getComputedStyle(el);
+      const width=el.clientWidth;
+      const gap=parseFloat(style.columnGap)||0;
+      return {width,gap,tracks:style.gridTemplateColumns.trim().split(/\s+/).length,splitThreshold:2*minRem*font+gap};
+    };
+    return {outer:describe(outer,23),countries:describe(country,9.5)};
+  });
+  for(const plan of [widthPlan.outer,widthPlan.countries]){
+    expect(plan.tracks).toBeGreaterThanOrEqual(1);
+    expect(plan.tracks).toBeLessThanOrEqual(2);
+    if(plan.width<plan.splitThreshold-1) expect(plan.tracks).toBe(1);
+    if(plan.width>plan.splitThreshold+1) expect(plan.tracks).toBe(2);
+  }
+  console.log('Store Policies actual content width',width,embedded?'embedded':'web',widthPlan);
+  const regions=shipping.locator('.store-policy-country');
+  await expect(regions).toHaveCount(countryNames.length);
+  const measure=()=>regions.evaluateAll(buttons=>buttons.map(button=>{
+    const b=button.getBoundingClientRect();
+    const grid=button.parentElement!.getBoundingClientRect();
+    const group=button.firstElementChild!;
+    const flag=group.firstElementChild!.getBoundingClientRect();
+    const copy=group.lastElementChild!;
+    const check=button.lastElementChild!.getBoundingClientRect();
+    const rects=Array.from(copy.children).flatMap(child=>{
+      const range=document.createRange();range.selectNodeContents(child);
+      return Array.from(range.getClientRects()).map(rect=>({left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom,text:child.textContent,style:getComputedStyle(child).textOverflow}));
+    });
+    return {label:copy.firstElementChild!.textContent,x:b.x-grid.x,y:b.y-grid.y,w:b.width,h:b.height,flagRight:flag.right,checkLeft:check.left,cardRight:b.right,cardTop:b.top,cardBottom:b.bottom,rects};
+  }));
+  await expect.poll(async()=> (await measure()).length).toBe(countryNames.length);
+  const before=await measure();
+  expect(before.map(region=>region.label)).toEqual(countryNames);
+  for(const region of before){
+    expect(region.rects.length).toBeGreaterThanOrEqual(2);
+    for(const text of region.rects){
+      expect(text.style).not.toBe('ellipsis');
+      expect(text.left).toBeGreaterThanOrEqual(region.flagRight-1);
+      expect(text.right).toBeLessThanOrEqual(region.checkLeft+1);
+      expect(text.right).toBeLessThanOrEqual(region.cardRight+1);
+      expect(text.top).toBeGreaterThanOrEqual(region.cardTop-1);
+      expect(text.bottom).toBeLessThanOrEqual(region.cardBottom+1);
+    }
+  }
+  await expect(page.getByRole('button',{name:/Nigeria/})).toHaveAttribute('aria-pressed','true');
+  const uk=page.getByRole('button',{name:/United Kingdom/});
+  await expect(uk).toHaveAttribute('aria-pressed','false');
+  await uk.click();
+  await expect(uk).toHaveAttribute('aria-pressed','true');
+  const after=await measure();
+  after.forEach((region,index)=>{
+    expect(Math.abs(region.x-before[index].x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(region.y-before[index].y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(region.w-before[index].w)).toBeLessThanOrEqual(1);
+    expect(Math.abs(region.h-before[index].h)).toBeLessThanOrEqual(1);
+  });
+  await uk.click();
+  await expect(uk).toHaveAttribute('aria-pressed','false');
+  for(const label of ['Shipping Policy','Returns & Exchanges','Orders']){
+    const section=page.locator('.store-policy-section').filter({has:page.getByRole('heading',{name:label,exact:true})});
+    await expect(section).toBeVisible();
+    const r=await section.evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,overflow:el.scrollWidth-el.clientWidth}));
+    expect(r.left).toBeGreaterThanOrEqual(-1);expect(r.right).toBeLessThanOrEqual(width+1);expect(r.overflow).toBeLessThanOrEqual(2);
+  }
+  await expect(page.getByRole('button',{name:'Processing Time'})).toBeVisible();
+  await expect(page.getByRole('switch',{name:'Returns & Exchanges'})).toBeChecked();
+  await expect(page.getByRole('checkbox',{name:'Standard Shipping'})).toBeChecked();
+  await expect(page.getByRole('switch',{name:'Accept custom orders'})).toBeChecked();
+  await expect(page.getByLabel('Contact Email')).toHaveAttribute('readonly','');
+  await noHorizontalOverflow(page);
+  expect(writes).toHaveLength(0);
+});
