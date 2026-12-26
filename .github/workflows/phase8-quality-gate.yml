@@ -93,7 +93,7 @@ jobs:
       - name: Verify MFA screens and request safety
         run: npm run test:mfa-security
       - name: Password reset URL privacy and form recovery
-        run: npx vitest run src/__tests__/ResetPasswordPage.test.tsx src/api/publicPasswordReset.test.ts
+        run: npx vitest run src/__tests__/ResetPasswordPage.test.tsx src/api/publicPasswordReset.test.ts src/__tests__/ChangeEmailConfirmPage.test.tsx src/__tests__/adminPasswordFlows.test.tsx src/lib/__tests__/navigationTrail.test.ts src/lib/settingsNavigation.test.ts
 
       - name: Form surfaces and accessible labels
         run: npx vitest run src/components/ui/__tests__/formSurface.test.tsx src/components/settings/tabs/measurementReminder.test.ts src/components/settings/tabs/SizeFitSettings.test.tsx

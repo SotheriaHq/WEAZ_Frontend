@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useResetLinkToken } from '@/hooks/useResetLinkToken';
 import { AuthApi } from '@/api/AuthApi';
@@ -18,6 +18,14 @@ import '../styles/auth.css';
 
 const ResetPasswordPage: React.FC = () => {
   const token = useResetLinkToken();
+  const generation = useRef({ token, key: 0 });
+  if (generation.current.token !== token) generation.current = { token, key: generation.current.key + 1 };
+  // A different credential is a different form, even on the same URL route.
+  // Do not retain typed passwords or a prior request's completion in the new form.
+  return <ResetPasswordForm key={generation.current.key} token={token} />;
+};
+
+const ResetPasswordForm: React.FC<{ token: string }> = ({ token }) => {
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
