@@ -48,19 +48,23 @@ export default function RunwayGuide({actorId, auto, children}: {actorId?: string
     panel.current?.focus({preventScroll:true});
     const onKeyDown = (event:KeyboardEvent) => { if(event.key==='Escape') {event.preventDefault();setStep(null);} };
     window.addEventListener('keydown',onKeyDown);
-    return () => {window.removeEventListener('keydown',onKeyDown); if(panel.current?.contains(document.activeElement) || document.activeElement===document.body) (previous?.isConnected ? previous : help.current)?.focus({preventScroll:true});};
+    return () => {window.removeEventListener('keydown',onKeyDown); if(panel.current?.contains(document.activeElement) || document.activeElement===document.body) (previous?.isConnected && previous!==document.body ? previous : help.current)?.focus({preventScroll:true});};
   },[open]);
-  const width = Math.min(340,window.innerWidth-24);
-  const left = rect ? Math.max(12,Math.min(rect.left + rect.width/2-width/2,window.innerWidth-width-12)) : 12;
-  const below = rect && window.innerHeight-(rect.top+rect.height)>230;
-  const top = rect && below ? Math.max(12,rect.top+rect.height+12) : undefined;
-  const bottom = rect && !below ? Math.max(12,window.innerHeight-rect.top+12) : rect ? undefined : 12;
+  const vw = typeof window === 'undefined' ? 360 : window.innerWidth;
+  const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
+  const width = Math.max(1,Math.min(340,vw-24));
+  const left = rect ? Math.max(12,Math.min(rect.left + rect.width/2-width/2,vw-width-12)) : 12;
+  const roomBelow = rect ? vh-(rect.top+rect.height) : 0;
+  const roomAbove = rect?.top ?? 0;
+  const below = roomBelow>=220 || roomBelow>roomAbove;
+  const top = rect && below ? Math.max(12,Math.min(vh-112,rect.top+rect.height+12)) : undefined;
+  const bottom = rect && !below ? Math.max(12,Math.min(vh-112,vh-rect.top+12)) : rect ? undefined : 12;
   return <>
     <div className="desktop-runway-stage-controls">{children}<button ref={help} type="button" aria-label="Runway help" title="Runway help" aria-expanded={open} aria-controls={open?panelId:undefined} onClick={()=>open ? close() : setStep(0)}>?</button></div>
     {step !== null ? <OverlayPortal>
       <div className="desktop-runway-guide-overlay">
         {rect ? <div aria-hidden="true" className="desktop-runway-guide-spotlight" style={{top:rect.top-4,left:rect.left-4,width:rect.width+8,height:rect.height+8}}/> : null}
-        <section ref={panel} tabIndex={-1} id={panelId} className="desktop-runway-guide" aria-label="Runway guide" style={{left,width,top,bottom,maxHeight:top!==undefined?Math.max(100,window.innerHeight-top-12):bottom!==undefined?Math.max(100,window.innerHeight-bottom-12):undefined}}>
+        <section ref={panel} tabIndex={-1} id={panelId} className="desktop-runway-guide" aria-label="Runway guide" style={{left,width,top,bottom,maxHeight:top!==undefined?Math.max(100,vh-top-12):bottom!==undefined?Math.max(100,vh-bottom-12):undefined}}>
           <div aria-live="polite"><strong>{step+1}/3 · {steps[step].title}</strong><p>{steps[step].body}</p></div>
           <div className="desktop-runway-guide-actions">
             {step > 0 ? <button type="button" onClick={()=>setStep(step-1)}>Back</button> : null}

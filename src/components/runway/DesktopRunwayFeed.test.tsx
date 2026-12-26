@@ -278,10 +278,13 @@ describe('single-design stage input', () => {
     view.unmount();
     render(<DesktopRunwayFeed items={[a,b]}/>);
     expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Runway help'}));
+    const help=screen.getByRole('button',{name:'Runway help'});
+    help.focus();
+    fireEvent.click(help);
     expect(screen.getByRole('region',{name:'Runway guide'})).toHaveTextContent('1/3 · Explore looks');
     fireEvent.keyDown(window,{key:'Escape'});
     expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
+    expect(help).toHaveFocus();
     fireEvent.click(screen.getByRole('button',{name:'Runway help'}));
     fireEvent.click(screen.getByRole('button',{name:'Skip'}));
     expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
