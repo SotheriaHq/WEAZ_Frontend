@@ -78,8 +78,9 @@
 .desktop-runway-stage-controls {min-height:26px;gap:5px;}
 .desktop-runway-stage-controls button {min-width:32px;min-height:32px;flex-shrink:0;padding:2px 7px;touch-action:manipulation;}
 .desktop-runway-discovery-heading {display:flex;align-items:center;justify-content:space-between;}
-.desktop-runway-filter input:focus-visible,.desktop-runway-filter select:focus-visible {outline:none;box-shadow:none;border-color:transparent;border-bottom:2px solid var(--color-primary,#6c34b7);border-bottom-left-radius:0;border-bottom-right-radius:0;}
-.desktop-runway-filter input,.desktop-runway-filter select {border:0;border-radius:0;border-bottom:1px solid var(--border-default);}
+.desktop-runway-filter input,.desktop-runway-filter select {border:1px solid var(--border-default);border-radius:6px;}
+.desktop-runway-filter select:focus-visible {outline:3px solid var(--color-primary,#6c34b7);outline-offset:2px;box-shadow:none;}
+@media (forced-colors:active) {.desktop-runway-filter select:focus-visible {outline-color:Highlight;}}
 .desktop-runway-meta-body [data-runway-content] {background:transparent;}
 
 .desktop-runway-actions .desktop-runway-action-grid > button[aria-label="Bag It"]:disabled {opacity:.65;cursor:not-allowed;}
@@ -164,8 +165,8 @@
 
 /* Scope the non-border focus treatment to comment typing, never search filters. */
 .desktop-runway-comment-composer > input[type="text"][aria-label="Add a comment"]:is(:focus,:focus-visible) {
-  outline:none;border:0;border-radius:8px;background:var(--surface-muted);
-  /* The application-wide editable-field focus style uses an important inset shadow. */
+  /* The composer itself provides the visible focus outline, not its inner field. */
+  outline:none !important;border:0;border-radius:8px;background:var(--surface-muted);
   box-shadow:none !important;
 }
 .desktop-runway-comment-composer:has(> input[type="text"][aria-label="Add a comment"]:focus-visible) {
