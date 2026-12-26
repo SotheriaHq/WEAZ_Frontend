@@ -179,7 +179,7 @@ for(const width of [390,557,986,1440]){
 }
 
 for(const width of [320,360,390,430,768,820,1363,1440]){
-  test('public chart fixed front and independent point scroll at '+width+'px',async({page})=>{
+  test('public chart fixed reference and independent point scroll at '+width+'px',async({page})=>{
     await page.setViewportSize({width,height:820});
     await page.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url());
@@ -191,6 +191,7 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
     await page.goto('/size-charts');
     await dismissConsent(page);
     const guide=page.getByRole('region',{name:'Interactive measurement guide'});
+    await guide.getByRole('button',{name:'2D reference'}).click();
     const list=guide.getByRole('listbox',{name:'Measurement points'});
     await expect(list.getByRole('option')).toHaveCount(38);
     await expect(guide.getByRole('img',{name:/front view/})).toBeVisible();
@@ -217,14 +218,24 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
         const box=node.querySelector(selector)!.getBoundingClientRect();
         return [box.x+scrollX,box.y+scrollY,box.width,box.height];
       };
-      return {board:rect('.aru-guide-board'),figure:rect('.aru-guide-svg'),anatomy:rect('.aru-guide-svg .anatomy'),
+      const view=node.querySelector('.aru-guide-svg')!.getAttribute('aria-label')?.match(/, (front|side|back) view/)?.[1]??'unknown';
+      return {board:rect('.aru-guide-board'),figure:rect('.aru-guide-svg'),anatomy:rect('.aru-guide-svg .anatomy'),view,
         caption:rect('.aru-guide-caption'),legend:rect('.aru-guide-legend'),details:rect('.aru-guide-details')};
     });
     const baseline=await measureBody();
+    const anatomyByView=new Map([[baseline.view,baseline.anatomy]]);
     const stationary=async()=>{
       const current=await measureBody();
-      for(const key of ['board','figure','anatomy','caption','legend','details'] as const)
+      for(const key of ['board','figure','caption','legend','details'] as const)
         current[key].forEach((value,index)=>expect(Math.abs(value-baseline[key][index]),`${key} dimension ${index}`).toBeLessThanOrEqual(1));
+      // Different canonical silhouettes have distinct shape. On repeated
+      // measurements in the same view, preserve the exact body reference;
+      // the bent-elbow pose may change side width, not its vertical anchors.
+      const previous=anatomyByView.get(current.view);
+      if(previous){
+        for(const index of current.view==='side'?[1,3]:[0,1,2,3])
+          expect(Math.abs(current.anatomy[index]-previous[index]),`anatomy ${current.view} dimension ${index}`).toBeLessThanOrEqual(1);
+      }else anatomyByView.set(current.view,current.anatomy);
     };
     // The two reported points differ in label length and front/side note.
     // Follow with every registered point on desktop, including all notes.
@@ -235,7 +246,12 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
     await stationary();
     await waistToKnee.click();
     await expect(waistToKnee).toHaveAttribute('aria-selected','true');
+    await expect(guide.getByRole('img',{name:/Waist to Knee Length.*side view/})).toBeVisible();
+    await stationary();
+    await guide.getByRole('button',{name:'Front',exact:true}).click();
     await expect(guide.getByText(/Measured from the side/)).toBeVisible();
+    await stationary();
+    await guide.getByRole('button',{name:'Measuring view'}).click();
     await stationary();
     if(width===1363) {
       for(const option of await list.getByRole('option').all()) {
@@ -282,9 +298,13 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
     await expect(crotch).toBeVisible();
     await crotch.click();
     await expect(crotch).toHaveAttribute('aria-selected','true');
+    await expect(guide.getByRole('img',{name:/Total Crotch.*side view/})).toBeVisible();
+    await expect(guide.getByRole('button',{name:'Side',exact:true})).toHaveAttribute('aria-pressed','true');
+    await guide.getByRole('button',{name:'Front',exact:true}).click();
     await expect(guide.getByRole('img',{name:/Total Crotch.*front view.*side measurement instructions/})).toBeVisible();
     await expect(guide.getByText(/Measured from the side/)).toBeVisible();
-    await expect(guide.getByRole('button',{name:'Side',exact:true})).toHaveCount(0);
+    await guide.getByRole('button',{name:'Measuring view'}).click();
+    await expect(guide.getByRole('img',{name:/Total Crotch.*side view/})).toBeVisible();
     await finder.focus();
     await page.keyboard.press('ArrowRight');
     await expect(instructions).toBeFocused();
@@ -311,3 +331,146 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
   });
 }
+
+
+async function openInteractiveChart(page:Page,width:number) {
+  await page.setViewportSize({width,height:820});
+  await page.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.protocol==='data:'||(url.origin===origin&&['document','script','stylesheet','font','image','media'].includes(req.resourceType())))return route.continue();
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
+    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    return route.fulfill({status:url.pathname.includes('/auth/')?401:200,headers,contentType:'application/json',body:JSON.stringify({data:{displayChartFamily:'UK'}})});
+  });
+  await page.goto('/size-charts');
+  await dismissConsent(page);
+  return page.getByRole('region',{name:'Interactive measurement guide'});
+}
+for(const width of [320,390,820,1363]){
+  test(`actual 3D rotation and canonical measuring landmarks at ${width}px`,async({page},info)=>{
+    const guide=await openInteractiveChart(page,width);
+    const canvas=guide.locator('canvas.aru-guide-mannequin');
+    const tape=guide.locator('.aru-guide-tape-overlay');
+    await expect(canvas).toBeVisible();
+    await expect(guide.getByRole('button',{name:'3D model'})).toHaveAttribute('aria-pressed','true');
+    const pixels=()=>canvas.evaluate((el:HTMLCanvasElement)=>{
+      const data=el.getContext('2d')!.getImageData(0,0,el.width,el.height).data;
+      let hash=2166136261,painted=0;
+      for(let i=0;i<data.length;i+=44){hash=Math.imul(hash^data[i],16777619);if(data[i+3])painted++;}
+      return {hash,painted};
+    });
+    await expect.poll(async()=>(await pixels()).painted).toBeGreaterThan(100);
+    const modelBounds=()=>guide.evaluate(el=>{
+      const rect=(sel:string)=>{const r=el.querySelector(sel)!.getBoundingClientRect();return [r.x+scrollX,r.y+scrollY,r.width,r.height];};
+      return {board:rect('.aru-guide-board'),canvas:rect('.aru-guide-model-frame'),caption:rect('.aru-guide-caption'),details:rect('.aru-guide-details')};
+    });
+    const original=await modelBounds();
+    const stable=async()=>{
+      const current=await modelBounds();
+      for(const key of ['board','canvas','caption','details'] as const)current[key].forEach((v,i)=>expect(Math.abs(v-original[key][i])).toBeLessThanOrEqual(1));
+    };
+    const frontPixels=await pixels();
+    await expect(tape.locator('.aru-guide-tape').first()).toBeVisible();
+    const slider=guide.getByRole('slider',{name:'Rotate body'});
+    await slider.focus();
+    await slider.press('PageUp');
+    await expect(slider).toHaveAttribute('aria-valuetext',/degrees/);
+    await expect.poll(async()=>(await pixels()).hash).not.toBe(frontPixels.hash);
+    await expect(tape).toHaveCount(0);
+    await expect(guide.getByText(/Choose Measuring view/)).toBeVisible();
+    await stable();
+    await guide.getByRole('button',{name:'Measuring view'}).click();
+    await expect(slider).toHaveAttribute('aria-valuetext','front view');
+    await expect(tape).toBeVisible();
+    await expect.poll(async()=>(await pixels()).hash).toBe(frontPixels.hash);
+    await guide.getByRole('button',{name:'Side',exact:true}).click();
+    await expect(slider).toHaveAttribute('aria-valuetext','side view');
+    const sidePixels=await pixels();
+    expect(sidePixels.hash).not.toBe(frontPixels.hash);
+    await stable();
+    await guide.getByRole('button',{name:'Back',exact:true}).click();
+    await expect(slider).toHaveAttribute('aria-valuetext','back view');
+    const backPixels=await pixels();
+    expect(backPixels.hash).not.toBe(sidePixels.hash);
+    await stable();
+    const list=guide.getByRole('listbox',{name:'Measurement points'});
+    await list.getByRole('option',{name:'Ankle Circumference',exact:true}).click();
+    await expect(slider).toHaveAttribute('aria-valuetext','front view');
+    await expect(tape.locator('.aru-guide-tape').first()).toBeVisible();
+    await stable();
+    await list.getByRole('option',{name:'Waist to Knee Length',exact:true}).click();
+    await expect(slider).toHaveAttribute('aria-valuetext','side view');
+    await expect(tape.locator('.aru-guide-tape').first()).toBeVisible();
+    await stable();
+    if(width===1363){
+      for(const option of await list.getByRole('option').all()){
+        await option.click();
+        await expect(option).toHaveAttribute('aria-selected','true');
+        await expect(tape.locator('.aru-guide-tape').first()).toBeVisible();
+        await stable();
+      }
+    }
+    await guide.getByRole('tab',{name:'Instructions'}).click();
+    await expect(guide.getByText('How to measure',{exact:true})).toBeVisible();
+    await stable();
+    await guide.getByRole('button',{name:'2D reference'}).click();
+    await expect(canvas).toHaveCount(0);
+    await expect(guide.locator('svg.aru-guide-svg .anatomy')).toBeVisible();
+    await expect(guide.locator('svg.aru-guide-svg .aru-guide-tape').first()).toBeVisible();
+    await expect(slider).toBeDisabled();
+    await page.screenshot({path:info.outputPath('static-reference.png')});
+    await guide.getByRole('button',{name:'3D model'}).click();
+    await expect(canvas).toBeVisible();
+    await stable();
+    await page.screenshot({path:info.outputPath('interactive-mannequin.png')});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
+  });
+}
+test('falls back to complete static measurement guidance if 3D canvas is unavailable',async({page})=>{
+  await page.addInitScript(()=>{
+    const original=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(...args:Parameters<typeof original>){
+      if(this.classList.contains('aru-guide-mannequin'))return null;
+      return Reflect.apply(original,this,args);
+    } as typeof original;
+  });
+  const guide=await openInteractiveChart(page,390);
+  await expect(guide.getByRole('button',{name:'3D model'})).toBeDisabled();
+  await expect(guide.getByRole('button',{name:'2D reference'})).toHaveAttribute('aria-pressed','true');
+  await expect(guide.getByRole('img',{name:/Chest.*front view/})).toBeVisible();
+  await expect(guide.getByRole('listbox').getByRole('option')).toHaveCount(38);
+  await guide.getByRole('listbox').getByRole('option',{name:'Waist to Knee Length',exact:true}).click();
+  await expect(guide.getByRole('img',{name:/Waist to Knee Length.*side view/})).toBeVisible();
+  await guide.getByRole('tab',{name:'Instructions'}).click();
+  await expect(guide.getByText('How to measure',{exact:true})).toBeVisible();
+});
+
+test.describe('3D touch rotation',()=>{
+  test.use({isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  test('horizontal touch rotates without resizing the model camera at 390px',async({page})=>{
+    const guide=await openInteractiveChart(page,390);
+    const canvas=guide.locator('canvas.aru-guide-mannequin');
+    await expect(canvas).toBeVisible();
+    await canvas.scrollIntoViewIfNeeded();
+    const before=await canvas.boundingBox();
+    if(!before)throw new Error('3D canvas has no bounds');
+    const x=before.x+before.width*.35,y=before.y+before.height*.45;
+    expect(await canvas.evaluate(el=>getComputedStyle(el).touchAction)).toBe('pan-y');
+    const touch=await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    try {
+      for(const dx of [15,30,45,60]){
+        await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y}]});
+        await page.waitForTimeout(35);
+      }
+    }finally{await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+    await touch.detach();
+    const slider=guide.getByRole('slider',{name:'Rotate body'});
+    await expect(slider).toHaveAttribute('aria-valuetext',/degrees/);
+    await expect(guide.locator('.aru-guide-tape-overlay')).toHaveCount(0);
+    expect(await canvas.boundingBox()).toEqual(before);
+    await guide.getByRole('button',{name:'Measuring view'}).click();
+    await expect(slider).toHaveAttribute('aria-valuetext','front view');
+    await expect(guide.locator('.aru-guide-tape-overlay')).toBeVisible();
+  });
+});

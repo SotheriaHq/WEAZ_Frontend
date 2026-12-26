@@ -2,7 +2,7 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MEASUREMENT_GUIDES } from '@/lib/measurementGuideData';
 import MeasurementGuideWorkspace, { getVisibleGuides, guideRegion } from './MeasurementGuideWorkspace';
-import { GUIDE_MEASUREMENT_MARKS } from './MeasurementGuideFigure';
+import { GUIDE_MEASUREMENT_MARKS, MeasurementGuideFigure } from './MeasurementGuideFigure';
 
 describe('responsive measurement workspace', () => {
   it('has one guide illustration per registered measurement', () => {
@@ -15,20 +15,40 @@ describe('responsive measurement workspace', () => {
     expect(getVisibleGuides('ALL', 'inseam').map(p => p.key)).toEqual(['INSEAM']);
   });
 
-  it('switches region with a fixed front figure and truthful side-only instructions', () => {
+  it('reuses every exact canonical tape path and projection on the 3D model without inventing coordinates',()=>{
+    for(const {key,label} of MEASUREMENT_GUIDES){
+      const view=GUIDE_MEASUREMENT_MARKS[key].v;
+      const {container,unmount}=render(<div><MeasurementGuideFigure label={label} pointKey={key} view={view}/><MeasurementGuideFigure label={label} pointKey={key} view={view} tapeOnly/></div>);
+      const [reference,overlay]=container.querySelectorAll('svg');
+      const marks=(svg:SVGSVGElement)=>[...svg.querySelectorAll('.aru-guide-tape,.aru-guide-endpoint,.aru-guide-projection')].map(el=>el.outerHTML);
+      expect(marks(reference).length).toBeGreaterThan(0);
+      expect(marks(overlay)).toEqual(marks(reference));
+      expect(overlay).toHaveAttribute('aria-hidden','true');
+      expect(overlay.querySelector('.anatomy')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('uses an accessible static fallback and truthful canonical side instructions', () => {
     render(<MeasurementGuideWorkspace unit="cm" onUnitChange={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /Lower body/ }));
     const list = screen.getByRole('listbox', { name: 'Measurement points' });
     expect(within(list).getAllByRole('option')).toHaveLength(10);
     fireEvent.click(within(list).getByRole('option', { name: /Total Crotch/ }));
+    expect(screen.getByRole('img', { name: /Total Crotch.*side view/ })).toBeTruthy();
+    expect(screen.getByRole('button',{name:'2D reference'})).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByRole('button',{name:'3D model'})).toBeDisabled();
+    fireEvent.click(screen.getByRole('button',{name:'Front'}));
     expect(screen.getByRole('img', { name: /Total Crotch.*front view.*side measurement instructions/ })).toBeTruthy();
     expect(screen.getByText(/Measured from the side/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'Measuring view'}));
+    expect(screen.getByRole('img', { name: /Total Crotch.*side view/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab',{name:'Instructions'}));
     expect(screen.getByRole('tabpanel',{name:'Instructions'})).toBeVisible();
     expect(screen.getByText(/front waistband, through the legs, to the back waistband/)).toBeVisible();
     expect(screen.queryByRole('listbox',{name:'Measurement points'})).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Side' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Side' })).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveAttribute('aria-pressed','false');
   });
 
   it('keeps every registered point reachable and instructions visible beside the figure', () => {
@@ -38,7 +58,7 @@ describe('responsive measurement workspace', () => {
     expect(screen.getByRole('img',{name:/Chest.*front view/i})).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'elbow' } });
     expect(screen.getByRole('option',{name:/Elbow Circumference/}).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('img',{name:/Elbow Circumference.*front view.*side measurement instructions/})).toBeTruthy();
+    expect(screen.getByRole('img',{name:/Elbow Circumference.*side view/})).toBeTruthy();
     fireEvent.click(screen.getByRole('tab',{name:'Instructions'}));
     expect(screen.getByLabelText('Complete measurement instructions')).toBeVisible();
   });
