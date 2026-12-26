@@ -32,6 +32,7 @@ import useCachedResource from '@/hooks/useCachedResource';
 import { isPublishedCatalogProduct, isPublishedCatalogCollection } from '@/utils/isPublishedCatalogProduct';
 
 interface ProductsResponse {
+  catalogScope?: unknown;
   items: StoreProduct[];
   total: number;
   page: number;
@@ -42,6 +43,7 @@ interface ProductsResponse {
 }
 
 type CatalogProductsPage = {
+  canonicalBrandId: string;
   items: StoreProduct[];
   total: number;
   hasNextPage: boolean;
@@ -172,7 +174,7 @@ const CollectionCardMini = memo(function CollectionCardMini({
 export default function CatalogShopTab(props:CatalogShopTabProps){
   const sessionScope=useSyncExternalStore(subscribeAccessToken,getApiSessionScope,()=>-1);
   const identity=useSyncExternalStore(subscribeAccessToken,getApiSecurityIdentity,()=>null);
-  const scope=JSON.stringify([props.brandId,props.isOwner===true,sessionScope,identity]);
+  const scope=JSON.stringify(['canonical-catalog-v1',props.brandId,props.isOwner===true,sessionScope,identity]);
   return <CatalogShopTabSession key={scope} {...props} scope={scope} sessionScope={sessionScope} identity={identity}/>;
 }
 
@@ -192,7 +194,7 @@ function CatalogShopTabSession({
       queryKey: ['catalog-shop', 'products', brandId],
     });
     return cachedPages.find(([queryKey, data]) => {
-      if (!data) return false;
+      if (!data || !data.canonicalBrandId) return false;
       const params = (queryKey as readonly unknown[])[3] as Record<string, unknown> | undefined;
       return (
         params?.page === 1 &&
@@ -210,8 +212,10 @@ function CatalogShopTabSession({
     })?.[1];
   }, [brandId, catalogAudience, queryClient,scope]);
   const [products, setProducts] = useState<StoreProduct[]>(
-    () => (initialProductsPage?.items ?? []).filter((product) => isPublishedCatalogProduct(product)),
+    () => (initialProductsPage?.items ?? []).filter((product) => isPublishedCatalogProduct(product))
+      .filter((product) => product.brandId === initialProductsPage?.canonicalBrandId),
   );
+  const [canonicalBrandId, setCanonicalBrandId] = useState<string | null>(() => initialProductsPage?.canonicalBrandId ?? null);
   const [total, setTotal] = useState(() => initialProductsPage?.total ?? 0);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(
@@ -379,10 +383,11 @@ function CatalogShopTabSession({
     (payload: CatalogProductsPage, opts: { resetPage: boolean; currentPage: number }) => {
       setProducts((prev) =>
         (opts.resetPage || opts.currentPage === 1 ? payload.items : [...prev, ...payload.items])
-          .filter((product) => isPublishedCatalogProduct(product)),
+          .filter((product) => isPublishedCatalogProduct(product) && product.brandId === payload.canonicalBrandId),
       );
       setTotal(payload.total);
       setHasMore(payload.hasNextPage);
+      setCanonicalBrandId(payload.canonicalBrandId);
       setNextCursor(payload.nextCursor);
       setError(null);
       if (opts.resetPage) {
@@ -456,10 +461,24 @@ function CatalogShopTabSession({
               { params, signal },
             );
             const payload = unwrapApiResponse<Partial<ProductsResponse>>(response.data);
-            if(!Array.isArray(payload?.items))throw Error('Product response unavailable');
-            const items = payload.items.filter((product) => isPublishedCatalogProduct(product)).filter(product=>product.brandId===brandId);
+            if (!Array.isArray(payload?.items)) throw Error('Product response unavailable');
+            const catalogScope = payload.catalogScope;
+            if (!catalogScope || typeof catalogScope !== 'object' || Array.isArray(catalogScope)) {
+              throw Error('Product response scope unavailable');
+            }
+            const { brandId: resolvedBrandId, ownerId: resolvedOwnerId } = catalogScope as Record<string, unknown>;
+            if (
+              typeof resolvedBrandId !== 'string' || !resolvedBrandId.trim() ||
+              typeof resolvedOwnerId !== 'string' || !resolvedOwnerId.trim() ||
+              (brandId !== resolvedBrandId && brandId !== resolvedOwnerId)
+            ) {
+              throw Error('Product response scope does not match storefront');
+            }
+            const items = payload.items.filter((product) => isPublishedCatalogProduct(product))
+              .filter((product) => product.brandId === resolvedBrandId);
             const responseNextCursor = payload?.nextCursor;
             return {
+              canonicalBrandId: resolvedBrandId,
               items: catalogAudience === 'owner'
                 ? items
                 : items.map((product) => ({ ...product, isLowStock: hasLowStock(product) })),
@@ -482,6 +501,7 @@ function CatalogShopTabSession({
         if (!cachedPage) {
           const message = (e as any)?.response?.data?.message ?? 'Failed to load products';
           setProducts([]);
+          setCanonicalBrandId(null);
           setTotal(0);
           setHasMore(false);
           setError(typeof message === 'string' ? message : 'Failed to load products');
@@ -515,6 +535,7 @@ function CatalogShopTabSession({
     if (isStoreOpen === false) {
       setLoading(false);
       setProducts([]);
+      setCanonicalBrandId(null);
       setTotal(0);
       setHasMore(false);
       setError(null);
@@ -583,7 +604,7 @@ function CatalogShopTabSession({
   }, [products, selectedColors, selectedSizes, inStockOnly]);
 
   const suggestionStatus=search.trim()!==debouncedSearch||suggestionResponse?.key!==requestKey?'loading':suggestionResponse.error?'error':'ready';
-  const matchingSuggestions=useMemo(()=>suggestionStatus==='ready'?filteredProducts.filter(p=>p.brandId===brandId&&isPublishedCatalogProduct(p)&&typeof p.name==='string'&&p.name.toLowerCase().includes(search.trim().toLowerCase())):[],[suggestionStatus,filteredProducts,brandId,search]);
+  const matchingSuggestions=useMemo(()=>suggestionStatus==='ready'&&canonicalBrandId?filteredProducts.filter(p=>p.brandId===canonicalBrandId&&isPublishedCatalogProduct(p)&&typeof p.name==='string'&&p.name.toLowerCase().includes(search.trim().toLowerCase())):[],[suggestionStatus,filteredProducts,canonicalBrandId,search]);
   const selectSuggestion=(product:StoreProduct)=>{if(!matchingSuggestions.includes(product)||getApiSessionScope()!==sessionScope||getApiSecurityIdentity()!==identity)return;setViewContext('store');setSelectedProduct(product);};
 
   const isSystemStoreCollection = useCallback((collection: CollectionDto) => {
