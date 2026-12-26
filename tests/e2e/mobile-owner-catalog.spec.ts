@@ -653,3 +653,38 @@ for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[144
   await noHorizontalOverflow(page);
  });
 }
+
+for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
+  test(`unavailable public product has the red stamp across the inert faded Bag It button at ${width}px ${theme}`, async ({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,true,false,true,false,theme);
+    const closed={...product,id:'closed-product',name:'Unavailable fixture garment',brand:{...product.brand,acceptsOrders:false}};
+    await page.route(new RegExp('/brands/'+brandId+'/products(?:\\?|$)'),route=>route.request().method()==='GET'
+      ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{items:[closed,product],total:2,hasNextPage:false,nextCursor:null}})})
+      :route.fallback());
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const card=page.locator('[data-card-branch="product"]').filter({has:page.getByRole('heading',{name:closed.name,exact:true})});
+    const stamp=card.getByText('Orders off',{exact:true});
+    const bag=card.getByRole('button',{name:'Bag It'});
+    await expect(stamp).toBeVisible({timeout:20000});
+    await expect(bag).toBeDisabled();
+    await expect(bag).not.toHaveClass(/wiez-bag-heartbeat/);
+    const geometry=await card.evaluate(el=>{
+      const wrapper=el.querySelector('[data-orders-off-stamp]')!;
+      const stamp=wrapper.firstElementChild!;
+      const button=el.querySelector('button[aria-label="Bag It"]')!;
+      const a=stamp.getBoundingClientRect(),b=button.getBoundingClientRect();
+      const overlap=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+      return {overlap:overlap/(a.width*a.height),centerGap:Math.abs((a.top+a.bottom-b.top-b.bottom)/2),pointer:getComputedStyle(wrapper).pointerEvents,rotation:getComputedStyle(stamp).transform};
+    });
+    expect(geometry.overlap).toBeGreaterThan(.9);
+    expect(geometry.centerGap).toBeLessThanOrEqual(3);
+    expect(geometry.pointer).toBe('none');
+    expect(geometry.rotation).not.toBe('none');
+    const open=page.locator('[data-card-branch="product"]').filter({has:page.getByRole('heading',{name:product.name,exact:true})});
+    await expect(open.getByText('Orders off',{exact:true})).toHaveCount(0);
+    await expect(open.getByRole('button',{name:'Bag It'})).toBeEnabled();
+    await noHorizontalOverflow(page);
+  });
+}

@@ -41,8 +41,11 @@ describe('Store product card media entry', () => {
     const open = product('open', first);
     const closed = { ...product('closed', first), brand: { ...open.brand, acceptsOrders: false } };
     const view = render(<StoreProductCard product={closed} />);
-    expect(screen.getByText('Orders off', { exact: true })).toBeVisible();
+    const stamp = screen.getByText('Orders off', { exact: true });
+    expect(stamp).toBeVisible();
     const bag = screen.getByRole('button', { name: 'Bag It' });
+    expect(stamp.closest('[data-orders-off-stamp]')).toHaveClass('pointer-events-none', 'absolute');
+    expect(stamp.closest('[data-orders-off-stamp]')?.parentElement).toBe(bag.parentElement);
     expect(bag).toBeDisabled();
     expect(bag).not.toHaveClass('wiez-bag-heartbeat');
     fireEvent.click(bag);
