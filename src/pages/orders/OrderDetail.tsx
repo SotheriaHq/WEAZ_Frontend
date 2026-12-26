@@ -404,9 +404,9 @@ const OrderDetail: React.FC = () => {
                   {order.brand.owner.address}
                 </p>
               ) : null}
-              {order.brand?.contactEmail || order.brand?.owner?.phoneNumber ? (
+              {order.brand?.owner?.phoneNumber ? (
                 <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                  {[order.brand.contactEmail, order.brand.owner?.phoneNumber].filter(Boolean).join(' · ')}
+                  {order.brand.owner.phoneNumber}
                 </p>
               ) : null}
             </div>
@@ -424,7 +424,7 @@ const OrderDetail: React.FC = () => {
         {order.orderItems?.length ? (
           <div className="mt-6 space-y-2 border-t border-gray-200 pt-4 dark:border-gray-800">
             <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">Review status</div>
-            {!reviewFlagsLoading && !flags.writeEnabled ? (
+            {!reviewFlagsLoading && !flags.writeEnabled && flags.captureEnabled !== true ? (
               <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 Reviews are temporarily unavailable.
               </div>
