@@ -70,7 +70,7 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
           disabled
             ? 'cursor-not-allowed opacity-50'
             : isSelected
-            ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft'
+            ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft aru-selected'
             : 'hover:bg-white/[0.28] dark:hover:bg-white/[0.06]'
         }`}
         aria-label={notificationsLabel}
@@ -117,7 +117,7 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
         disabled
           ? 'cursor-not-allowed opacity-50'
           : isSelected
-          ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft font-semibold'
+          ? 'wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft aru-selected font-semibold'
           : 'text-gray-700 dark:text-gray-300 hover:bg-white/[0.28] dark:hover:bg-white/5'
       }`}
       aria-label={notificationsLabel}

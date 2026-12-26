@@ -258,3 +258,17 @@
   background-image: var(--wiez-lg-material, none) !important;
   box-shadow: none !important;
 }
+
+/* The brand-soft glass tone no longer tints teal. Tags that keep a fill,
+   like applied filters, sit on a quiet neutral fill. Selected items that
+   use this tone also carry .aru-selected, which removes the fill. */
+.wiez-lg-surface.wiez-lg-tone-brand-soft {
+  --wiez-lg-local-bg: rgb(17 24 39 / 0.06);
+  --wiez-lg-local-hover-bg: rgb(17 24 39 / 0.1);
+  color: var(--text-primary);
+  box-shadow: none !important;
+}
+.dark .wiez-lg-surface.wiez-lg-tone-brand-soft {
+  --wiez-lg-local-bg: rgb(255 255 255 / 0.08);
+  --wiez-lg-local-hover-bg: rgb(255 255 255 / 0.12);
+}
