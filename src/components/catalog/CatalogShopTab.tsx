@@ -87,7 +87,7 @@ interface CollectionCardMiniProps {
   saveBusy: boolean;
   compact?: boolean;
   isOwner: boolean;
-  onOpen: (collectionId: string) => void;
+  onOpen: (collectionId: string, trigger?: HTMLElement) => void;
   onToggleSave: (event: React.MouseEvent, collectionId: string, isSaved: boolean) => void;
 }
 
@@ -105,8 +105,8 @@ const CollectionCardMini = memo(function CollectionCardMini({
   const itemCount = collection.itemCount ?? collection.postsCount ?? 0;
 
   if (compact) return (
-    <div role="button" tabIndex={0} onClick={() => onOpen(collection.id)} onKeyDown={(event) => {
-      if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id);}
+    <div role="button" tabIndex={0} onClick={(event) => onOpen(collection.id, event.currentTarget)} onKeyDown={(event) => {
+      if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id, event.currentTarget);}
     }} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-theme bg-[color:var(--surface-base)] p-2 text-left">
       <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="contain" rounded="lg" containerClassName="size-14 shrink-0" className="size-14 object-contain" fallbackName={title}/>
       <div className="min-w-0 flex-1">
@@ -124,11 +124,11 @@ const CollectionCardMini = memo(function CollectionCardMini({
     <div
       role="button"
       tabIndex={0}
-      onClick={() => onOpen(collection.id)}
+      onClick={(event) => onOpen(collection.id, event.currentTarget)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onOpen(collection.id);
+          onOpen(collection.id, e.currentTarget);
         }
       }}
       className="group cursor-pointer text-left"
@@ -276,6 +276,8 @@ export default function CatalogShopTab({
   
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
+  const featuredTargetRef = useRef<HTMLDivElement>(null);
+  const featuredReturnRef = useRef<{ id: string; opened: boolean; trigger?: HTMLElement; x: number; y: number; ancestors: { element: HTMLElement; x: number; y: number }[] } | null>(null);
   const [viewContext, setViewContext] = useState<'store' | 'collection'>('store');
   const requestedProductId = searchParams.get('productId')?.trim() || null;
   const requestedCollectionId = searchParams.get('collectionId')?.trim() || null;
@@ -617,12 +619,55 @@ export default function CatalogShopTab({
 
   const handleOpenCollection = useCallback(
     (collectionId: string) => {
+      if (featuredReturnRef.current?.id !== collectionId) featuredReturnRef.current = null;
       setSelectedProduct(null);
       setSelectedCollectionId(collectionId);
       setViewContext('store');
     },
     [],
   );
+
+  useEffect(() => { featuredReturnRef.current = null; }, [brandId]);
+
+  const handleOpenFeaturedCollection = useCallback((id: string, trigger?: HTMLElement) => {
+    if (!isOwner) {
+      const ancestors: { element: HTMLElement; x: number; y: number }[] = [];
+      for (let node = trigger?.parentElement; node && node !== document.body; node = node.parentElement) {
+        if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) {
+          ancestors.push({ element: node, x: node.scrollLeft, y: node.scrollTop });
+        }
+      }
+      featuredReturnRef.current = { id, opened:false, trigger, x: window.scrollX, y: window.scrollY, ancestors };
+    }
+    handleOpenCollection(id);
+  }, [handleOpenCollection, isOwner]);
+
+  useEffect(() => {
+    const entry = featuredReturnRef.current;
+    if (!entry || entry.opened || selectedCollectionId !== entry.id || selectedProduct) return;
+    const frame = requestAnimationFrame(() => {
+      const target = featuredTargetRef.current;
+      if (!target || featuredReturnRef.current !== entry) return;
+      entry.opened = true;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedCollectionId, selectedProduct]);
+
+  const handleBackFromCollection = () => {
+    const entry = featuredReturnRef.current;
+    featuredReturnRef.current = null;
+    setSelectedCollectionId(null);
+    setViewContext('store');
+    if (entry) requestAnimationFrame(() => {
+      for (const position of entry.ancestors) {
+        if (position.element.isConnected) position.element.scrollTo({ left: position.x, top: position.y, behavior: 'instant' });
+      }
+      window.scrollTo({ left: entry.x, top: entry.y, behavior: 'instant' });
+      if (entry.trigger?.isConnected) entry.trigger.focus({ preventScroll: true });
+    });
+  };
 
   const handleToggleSave = useCallback(
     async (event: React.MouseEvent, collectionId: string, currentlySaved: boolean) => {
@@ -772,7 +817,7 @@ export default function CatalogShopTab({
                 compact={compactMobile && isOwner}
                 isSaved={Boolean(savedMap[collection.id])}
                 saveBusy={savingIds.has(collection.id)}
-                onOpen={handleOpenCollection}
+                onOpen={handleOpenFeaturedCollection}
                 onToggleSave={handleToggleSave}
               />
             ))}
@@ -1151,13 +1196,10 @@ export default function CatalogShopTab({
               />
             </div>
           ) : selectedCollectionId ? (
-            <div className="w-full">
+            <div ref={featuredTargetRef} tabIndex={-1} aria-label="Collection details" className="w-full scroll-mt-24 outline-none">
               <InlineStoreCollectionView
                 collectionId={selectedCollectionId}
-                onBack={() => {
-                  setSelectedCollectionId(null);
-                  setViewContext('store');
-                }}
+                onBack={handleBackFromCollection}
                 onViewProduct={(product) => {
                   setViewContext('collection');
                   setSelectedProduct(product);
