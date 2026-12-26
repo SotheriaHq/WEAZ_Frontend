@@ -1,4 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { isAxiosError } from 'axios';
+import { useSelector } from 'react-redux';
+import { useAuth } from '@/context/AuthContext';
+import { getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
+import type { RootState } from '@/store';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { publicLinkApi } from '@/api/PublicLinkApi';
 
@@ -21,12 +26,13 @@ const AliasRedirectShell: React.FC<{ label: string }> = ({ label }) => {
   );
 };
 
-const AliasRedirectError: React.FC<{ message: string }> = ({ message }) => {
+const AliasRedirectError: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => {
   return (
     <div className="mx-auto flex min-h-[50vh] w-full max-w-xl items-center justify-center px-4 text-center">
       <div>
         <div className="text-4xl">⚠️</div>
         <p className="mt-3 text-sm font-medium text-gray-700 dark:text-gray-200">{message}</p>
+        {onRetry ? <button type="button" className="mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:underline" onClick={onRetry}>Try again</button> : null}
       </div>
     </div>
   );
@@ -35,35 +41,46 @@ const AliasRedirectError: React.FC<{ message: string }> = ({ message }) => {
 export const ProfileAliasRedirect: React.FC = () => {
   const { username } = useParams<{ username: string }>();
   const { search, hash } = useLocation();
-  const [target, setTarget] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { loading, restoring, sessionUnconfirmed, retrySession } = useAuth();
+  const viewer = useSelector((state: RootState) => state.user.profile?.id ?? null);
+  const sessionScope = useSyncExternalStore(subscribeAccessToken, getApiSessionScope, getApiSessionScope);
+  const [retry, setRetry] = useState(0);
+  const key = JSON.stringify([username, viewer, sessionScope, retry]);
+  const [result, setResult] = useState<{ key: string; target?: string; notFound?: boolean } | null>(null);
+  const ready = !loading && !restoring && !sessionUnconfirmed;
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
-    const run = async () => {
-      if (!username) {
-        setError('Profile not found.');
-        return;
-      }
+    if (!username) {
+      setResult({ key, notFound: true });
+      return;
+    }
 
-      try {
-        const profile = await publicLinkApi.resolveProfileByUsername(username);
+    // A cold signed-in navigation must wait for its confirmed bearer. The
+    // public lookup intentionally treats an unauthenticated viewer differently.
+    void publicLinkApi.resolveProfileByUsername(username).then(
+      (profile) => {
         if (!active) return;
-        setTarget(`/profile/${encodeURIComponent(profile.id)}`);
-      } catch {
-        if (active) setError('Profile not found.');
-      }
-    };
-
-    void run();
+        setResult(typeof profile?.id === 'string' && profile.id.trim()
+          ? { key, target: `/profile/${encodeURIComponent(profile.id)}` }
+          : { key, notFound: false });
+      },
+      (error: unknown) => {
+        if (active) setResult({ key, notFound: isAxiosError(error) && error.response?.status === 404 });
+      },
+    );
     return () => {
       active = false;
     };
-  }, [username]);
+  }, [username, key, ready]);
 
-  if (target) return <Navigate to={withIncomingQuery(target, search, hash)} replace />;
-  if (error) return <AliasRedirectError message={error} />;
-  return <AliasRedirectShell label="Opening profile..." />;
+  if (sessionUnconfirmed) return <AliasRedirectError message="Unable to confirm your session. Try again to open the profile." onRetry={retrySession} />;
+  if (!ready || result?.key !== key) return <AliasRedirectShell label="Opening profile..." />;
+  if (result.target) return <Navigate to={withIncomingQuery(result.target, search, hash)} replace />;
+  return result.notFound
+    ? <AliasRedirectError message="Profile not found." />
+    : <AliasRedirectError message="Unable to open this profile right now." onRetry={() => setRetry((value) => value + 1)} />;
 };
 
 export const StorefrontAliasRedirect: React.FC = () => {
