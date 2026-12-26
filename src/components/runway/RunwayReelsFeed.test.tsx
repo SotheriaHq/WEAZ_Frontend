@@ -62,7 +62,10 @@ describe('public Runway mobile-web reels', () => {
     expect(price).toHaveTextContent('12,000');
     expect(price.closest('[aria-hidden="true"]')).toBeNull();
     const slide = screen.getByRole('button', { name: 'Adire wrap dress — view 1 of 1' });
+    expect(slide).toHaveAttribute('aria-expanded', 'false');
+    expect(slide).toHaveClass('runway-reel-slide');
     fireEvent.click(slide);
+    expect(slide).toHaveAttribute('aria-expanded', 'true');
     const title = screen.getByRole('heading', { level: 3 });
     expect(title).toHaveClass('text-[13px]');
     expect(title).toHaveTextContent('Adire wrap dress');
@@ -99,9 +102,13 @@ describe('public Runway mobile-web reels', () => {
     expect(screen.getByText('Bag It')).toHaveClass('runway-reel-rail-label', 'group-disabled:text-white/70');
   });
 
-  it('backs the bag, thread and comment rail labels with a dark scrim', () => {
+  it('uses a transparent social rail with text contrast and a stationary media press', () => {
     const css = readFileSync('src/index.css', 'utf8');
-    expect(css).toMatch(/\.runway-reel-rail-label,\s*\.runway-reel-stage \.thread-runway-count \{[^}]*background-color: rgb\(10 10 10 \/ 75%\);/);
+    const rail = css.match(/\.runway-reel-rail-label,\s*\.runway-reel-stage \.thread-runway-count \{([^}]*)\}/)?.[1];
+    expect(rail).toContain('background: transparent;');
+    expect(rail).toContain('box-shadow: none;');
+    expect(rail).toContain('text-shadow:');
+    expect(css).toMatch(/\.runway-reel-slide,\s*\.runway-reel-slide:active \{[^}]*transform: none;[^}]*transition: none;/);
   });
 
   it('mounts an independent comments sheet and locks scrolling on both mobile feed branches', () => {
