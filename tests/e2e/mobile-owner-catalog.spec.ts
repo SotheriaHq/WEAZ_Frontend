@@ -558,6 +558,7 @@ for(const theme of ['light','dark'] as const){
       test(`design cards keep natural aspect and lower-right stacked labelled actions at ${width}px in ${theme} (${viewer})`,async({page},info)=>{
         await page.setViewportSize({width,height:900});
         await installOwnerMocks(page,viewer!=='owner',false,false,viewer==='guest',theme);
+        await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{sessionStorage.setItem('fixture-share',JSON.stringify(data));}}));
         const sizes=[[400,500],[627,627],[800,400],[300,600]];
         const designs=[[0,0,1],[1234,1250,4],[1,1,2],[987654,987654,12]].map(([threadsCount,commentsCount,itemCount],index)=>{
           const [w,h]=sizes[index];
@@ -612,6 +613,17 @@ for(const theme of ['light','dark'] as const){
             if(rail.classList.contains('card-photo-actions--overlay')&&getComputedStyle(count).textShadow==='none')found.push('missing photo text contrast');
           }
           if(buttons.length!==5)found.push(`buttons ${buttons.length}`);
+          const footerButtons=[...group.querySelectorAll('button')];
+          footerButtons.forEach(button=>{
+            const style=getComputedStyle(button);
+            if(style.borderTopWidth!=='1px'||style.backgroundColor!=='rgba(0, 0, 0, 0)')found.push('footer action lacks compact outline');
+            if(!button.querySelector('svg'))found.push('footer action missing glyph');
+          });
+          if(footerButtons.length===2){
+            const first=footerButtons[0].getBoundingClientRect(),second=footerButtons[1].getBoundingClientRect();
+            const gap=(second.left-first.right)/scale;
+            if(gap<0||gap>6)found.push(`footer action spacing ${gap}`);
+          }
           buttons.forEach(button=>{
             const r=button.getBoundingClientRect();
             if(r.width/scale<35.9||r.height/scale<35.9)found.push(`target ${button.ariaLabel} ${r.width}x${r.height}`);
@@ -638,6 +650,11 @@ for(const theme of ['light','dark'] as const){
         await page.screenshot({path:info.outputPath(`card-actions-${viewer}-${width}-${theme}.png`),fullPage:true,animations:'disabled'});
         const url=page.url();
         const exactCard=cards.filter({has:page.getByRole('heading',{name:'Ceremony Garment 1',exact:true})});
+        await exactCard.getByRole('button',{name:'Share',exact:true}).click();
+        const shared=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fixture-share')||'null'));
+        expect(shared.title).toBe('Ceremony Garment 1');
+        expect(new URL(shared.url).pathname).toBe('/designs/action-design-0');
+        expect(page.url()).toBe(url);
         const clip=exactCard.getByRole('button',{name:viewer==='owner'?'Clip unavailable on your own design':'Clip design'});
         if(viewer==='owner') await expect(clip).toBeDisabled();
         else if(viewer==='guest'){
@@ -704,7 +721,7 @@ for(const width of [360, 768, 1024, 1440]){
 }
 for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[1440,true]] as const){
  test(`Store inline search has stable accessible suggestions at ${width}px (${visitor?'visitor':'owner'})`,async({page})=>{
-  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,'light',false,true,visitor);
+  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,width===430?'dark':'light',false,true,visitor);
   await page.goto(visitor?'/brand/fixtureatelier?tab=Store':'/profile?tab=Store');await dismissConsent(page);
   const main=page.locator('main');await expect(main.getByText('Owner Product',{exact:true})).toBeVisible({timeout:20000});
   if(width<768)await main.getByText(/Filter and sort ·/).click();else await main.getByRole('button',{name:'Open search'}).click();
@@ -718,6 +735,19 @@ for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[144
   const after=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(before![k]-after![k])).toBeLessThanOrEqual(2);
   expect(await option.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
   const dropdown=main.getByTestId('catalog-store-suggestions');
+  const overlay=await dropdown.evaluate((el,anchorRect)=>{
+    const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+    const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;ctx.fillRect(0,0,1,1);
+    const popup=el.getBoundingClientRect();
+    const left=Math.max(popup.left,anchorRect?.x??popup.left,0);
+    const right=Math.min(popup.right,(anchorRect?.x??popup.left)+(anchorRect?.width??popup.width),innerWidth);
+    const top=Math.max(popup.top,anchorRect?.y??popup.top,0);
+    const bottom=Math.min(popup.bottom,(anchorRect?.y??popup.top)+(anchorRect?.height??popup.height),innerHeight);
+    const x=right>left?(left+right)/2:Math.max(1,Math.min(innerWidth-1,popup.left+popup.width/2));
+    const y=bottom>top?(top+bottom)/2:Math.max(1,Math.min(innerHeight-1,popup.top+Math.min(12,popup.height/2)));
+    return {alpha:ctx.getImageData(0,0,1,1).data[3],topmost:el.contains(document.elementFromPoint(x,y))};
+  },after);
+  expect(overlay).toEqual({alpha:255,topmost:true});
   const scrollBefore=await page.evaluate(()=>window.scrollY);
   for(let i=0;i<8;i++)await input.press('ArrowDown');
   await expect(main.getByRole('option',{name:/Owner garment 7/})).toHaveAttribute('aria-selected','true');
