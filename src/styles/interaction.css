@@ -138,6 +138,13 @@
   scale: var(--aru-scale-field);
 }
 
+/* A scaled field starts its own layer, which would paint over icons placed
+   on top of it (search glass, mail icon). Keep those icons above the field. */
+*:has(> :is(input, textarea, select):focus) > .absolute,
+*:has(> :is(input, textarea, select):focus) > [class*=' absolute'] {
+  z-index: 1;
+}
+
 /* Buttons, links, tabs and other controls: slight scale and a neutral lift
    when reached by keyboard. */
 :is(
