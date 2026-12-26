@@ -12,6 +12,8 @@ on:
       - 'src/__tests__/RootErrorBoundary.test.tsx'
       - 'src/__tests__/ErrorPageRecovery.test.tsx'
       - 'src/components/profile/EditProfileModal.test.tsx'
+      - 'src/pages/redirects/PublicAliasRedirects.tsx'
+      - 'src/pages/redirects/PublicAliasRedirects.test.tsx'
       - '.github/workflows/profile-route-recovery.yml'
 permissions:
   contents: read
@@ -29,3 +31,5 @@ jobs:
       - run: npm ci
       - name: Mounted stale chunk and post-recovery profile setup
         run: npx vitest run src/__tests__/staleBundle.test.ts src/__tests__/RootErrorBoundary.test.tsx src/__tests__/ErrorPageRecovery.test.tsx src/__tests__/appRouterStartup.test.tsx src/components/profile/EditProfileModal.test.tsx
+      - name: Public profile alias session readiness
+        run: npx vitest run src/pages/redirects/PublicAliasRedirects.test.tsx
