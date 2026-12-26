@@ -261,7 +261,7 @@ const StoreEssentials: React.FC = () => {
         <div className="w-full max-w-2xl">
           {/* Header */}
           <div className="text-center mb-6">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-purple-600 to-pink-600 rounded-full mb-4 shadow-lg shadow-purple-500/25">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-purple-600 to-pink-600 rounded-full mb-4 shadow-lg shadow-black/25">
               <Store className="w-7 h-7 text-white" />
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-[color:var(--text-primary)] mb-2">
@@ -284,7 +284,7 @@ const StoreEssentials: React.FC = () => {
           <div className="rounded-3xl p-6 sm:p-10 backdrop-blur-2xl bg-white/85 dark:bg-[#13101f]/85 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.06),0_0_0_1px_rgba(0,0,0,0.04)] dark:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)] transition-all duration-300">
             {/* Step Badge */}
             <div className="flex items-center justify-between mb-8">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-300 text-xs font-bold tracking-wide">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-calm-tint text-calm-text text-xs font-bold tracking-wide">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>STORE ESSENTIALS</span>
               </div>
@@ -297,9 +297,9 @@ const StoreEssentials: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-xs font-bold uppercase tracking-wider text-[color:var(--text-secondary)]">
-                    What best describes your brand? <span className="text-purple-500 ml-1">*</span>
+                    What best describes your brand? <span className="text-calm-text ml-1">*</span>
                   </label>
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-300">
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-calm-tint text-calm-text">
                     {selected.length}/{MAX_SPECIALIZATIONS} selected
                   </span>
                 </div>
@@ -382,7 +382,7 @@ const StoreEssentials: React.FC = () => {
             <div className="mt-8 p-6 rounded-3xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.03] dark:border-white/[0.05]">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]">Live Store Preview</span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-300">Shopper View</span>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-calm-tint text-calm-text">Shopper View</span>
               </div>
               <div className="bg-white dark:bg-[#181524] rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.45)] border border-black/[0.03] dark:border-white/[0.06] overflow-hidden">
                 <div className="h-24 bg-gradient-to-r from-purple-600 via-pink-500 to-amber-400 relative">
@@ -399,13 +399,13 @@ const StoreEssentials: React.FC = () => {
                     role="region"
                     aria-label="Selected tag preview"
                     tabIndex={selectedLabels.length > 0 ? 0 : undefined}
-                    className="mt-3 flex h-8 min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden whitespace-nowrap scrollbar-hide focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500"
+                    className="mt-3 flex h-8 min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden whitespace-nowrap scrollbar-hide focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     {selectedLabels.length > 0 ? (
                       selectedLabels.map((label) => (
                         <span
                           key={label}
-                          className="shrink-0 rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-600 dark:text-purple-300"
+                          className="shrink-0 rounded-full border border-calm-border bg-calm-tint px-3 py-1 text-xs font-semibold text-calm-text"
                         >
                           {label}
                         </span>
