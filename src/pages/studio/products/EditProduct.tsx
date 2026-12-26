@@ -127,6 +127,7 @@ import MediaSlotGrid, {
   type MediaSlotGridItem,
 } from "@/components/media/MediaSlotGrid";
 import {
+  MIN_PRODUCT_VARIANTS,
   PRODUCT_PUBLISH_FIELD_ANCHOR,
   PRODUCT_PUBLISH_FIELD_LABEL,
   PRODUCT_PUBLISH_FIELD_STEP,
@@ -135,7 +136,7 @@ import {
   validateProductForPublish,
   type ProductPublishField,
 } from "./productPublishValidation";
-import { appendProductVariantSizes, getProductVariantReadiness, normalizeProductVariantSize, PRODUCT_VARIANT_SIZE_LABELS } from "./productVariantSize";
+import { appendProductVariantSizes, assignMissingProductVariantSkus, getProductColorwayError, getProductVariantReadiness, normalizeProductVariantSize, PRODUCT_COLORWAY_LENGTH_ERROR, PRODUCT_VARIANT_SIZE_LABELS } from "./productVariantSize";
 
 const RENDERABLE_MEDIA_SLOTS: MediaViewSlot[] = MEDIA_VIEW_SLOT_OPTIONS.slice(
   0,
@@ -208,20 +209,6 @@ const variantMatchesGroup = (
     (v.color ?? "").trim().toLowerCase() === group.color.trim().toLowerCase()
   );
 };
-
-function buildVariantSku(
-  baseSku: string,
-  variant: { size?: string; color?: string },
-  index: number,
-): string {
-  const color = variant.color ? toSkuToken(variant.color).slice(0, 6) : "";
-  const size = variant.size ? toSkuToken(variant.size).slice(0, 6) : "";
-  const tokens = [color, size].filter(Boolean);
-  const tail = tokens.length ? tokens.join("-") : `V${index + 1}`;
-  return `${toSkuToken(baseSku)}-${tail}`;
-}
-
-const MIN_PUBLISH_VARIANT_COUNT = 5;
 
 const MAX_PRODUCT_TAGS = 20;
 
@@ -813,7 +800,8 @@ const EditProduct: React.FC = () => {
     [form.variants],
   );
   const { completedCount: completedVariantCount, hasDuplicateVariants, hasInvalidVariants } = variantReadiness;
-  const variantCountReady = completedVariantCount >= MIN_PUBLISH_VARIANT_COUNT &&
+  const hasInvalidColorways=useMemo(()=>form.variants.some(row=>Boolean(getProductColorwayError(row.color))),[form.variants]);
+  const variantCountReady = completedVariantCount >= MIN_PRODUCT_VARIANTS &&
     !hasDuplicateVariants && !hasInvalidVariants;
 
   const selectedFilterValueIds = useMemo(
@@ -849,6 +837,7 @@ const EditProduct: React.FC = () => {
         variantCount: completedVariantCount,
         hasDuplicateVariants,
         hasInvalidVariants,
+        hasInvalidColorways,
         mediaCount: mediaUrls.length,
         hasCover: hasPrimaryMedia,
         missingMediaSlots:
@@ -868,6 +857,7 @@ const EditProduct: React.FC = () => {
       form.price,
       completedVariantCount,
       hasInvalidVariants,
+      hasInvalidColorways,
       form.trackInventory,
       effectiveInventoryStock,
       form.customOrderEnabled,
@@ -1703,7 +1693,9 @@ const EditProduct: React.FC = () => {
         (variant) => String(variant.size ?? "").trim().length === 0,
       );
       let validationError: string | null = null;
-      if (!shouldValidatePublish) {
+      if (form.variants.some(row=>Boolean(getProductColorwayError(row.color)))) {
+        validationError=PRODUCT_COLORWAY_LENGTH_ERROR;
+      } else if (!shouldValidatePublish) {
         if (!hasDraftContent) {
           validationError = 'Add at least one detail to save a draft';
         } else if (mediaUrls.length > maxMediaCount) {
@@ -1714,17 +1706,20 @@ const EditProduct: React.FC = () => {
           !form.variants.length
             ? 'Add at least one size variant before this product goes live.'
             : null,
-          completedVariantCount < MIN_PUBLISH_VARIANT_COUNT
-            ? `Add at least ${MIN_PUBLISH_VARIANT_COUNT} size variants before this product goes live.`
-            : null,
           hasMissingVariantSize
             ? `Each variant needs a supported size: ${PRODUCT_VARIANT_SIZE_LABELS}`
             : null,
-          variantTotalStock <= 0
-            ? 'Add stock to at least one size variant before this product goes live.'
-            : null,
           invalidVariantSizes.length > 0
             ? `Supported sizes: ${PRODUCT_VARIANT_SIZE_LABELS}`
+            : null,
+          form.variants.some((variant) => !Number.isInteger(variant.stock) || variant.stock < 0)
+            ? 'Variant stock must be a whole number of 0 or greater'
+            : null,
+          completedVariantCount < MIN_PRODUCT_VARIANTS
+            ? 'Add at least one valid size variant before this product goes live.'
+            : null,
+          variantTotalStock <= 0
+            ? 'Add stock to at least one size variant before this product goes live.'
             : null,
           !form.title.trim() ? 'Please enter a product title' : null,
           !form.taxonomyCategoryId ? 'Choose what this item is.' : null,
@@ -1741,11 +1736,6 @@ const EditProduct: React.FC = () => {
           hasDuplicateVariants
             ? 'Please remove duplicate variant options (same size/color)'
             : null,
-          form.variants.some(
-            (variant) => !Number.isInteger(variant.stock) || variant.stock < 0,
-          )
-            ? 'Variant stock must be a whole number of 0 or greater'
-            : null,
         ];
 
         validationError =
@@ -1758,7 +1748,7 @@ const EditProduct: React.FC = () => {
           description: validationError,
           primaryAction: {
             label: 'Fix Missing Details',
-            onClick: () => goToStep(1),
+            onClick: () => validationError === PRODUCT_COLORWAY_LENGTH_ERROR ? focusPublishField('variants') : goToStep(1),
           },
         });
         toast.dismiss();
@@ -1896,14 +1886,11 @@ const EditProduct: React.FC = () => {
           });
         const normalizedVariants =
           form.variants.length > 0
-            ? form.variants.map((v, idx) => ({
+            ? assignMissingProductVariantSkus(ensuredSku,form.variants).map((v) => ({
                 ...v,
                 size: normalizeProductVariantSize(v.size) || undefined,
                 color: v.color?.trim() || undefined,
-                sku:
-                  (
-                    v.sku?.trim() || buildVariantSku(ensuredSku, v, idx)
-                  ).trim() || undefined,
+                sku: v.sku?.trim() || undefined,
                 price:
                   typeof v.price === "number" && v.price > 0
                     ? v.price
@@ -2208,6 +2195,7 @@ const EditProduct: React.FC = () => {
   );
 
   const handlePriceChangeConfirm = useCallback(async () => {
+    if(form.variants.some(row=>Boolean(getProductColorwayError(row.color)))){setShowPricePreview(false);toast.error(PRODUCT_COLORWAY_LENGTH_ERROR);goToStep(2);focusPublishField('variants');return;}
     if (preparingMediaRef.current) {
       toast.info("Wait for your images to finish preparing before saving.");
       return;
@@ -2255,14 +2243,11 @@ const EditProduct: React.FC = () => {
       const payloadCategoryId = form.taxonomyCategoryId || undefined;
       const normalizedVariants =
         form.variants.length > 0
-          ? form.variants.map((v, idx) => ({
+          ? assignMissingProductVariantSkus(ensuredSku,form.variants).map((v) => ({
               ...v,
               size: normalizeProductVariantSize(v.size) || undefined,
               color: v.color?.trim() || undefined,
-              sku:
-                (
-                  v.sku?.trim() || buildVariantSku(ensuredSku, v, idx)
-                ).trim() || undefined,
+              sku: v.sku?.trim() || undefined,
               price:
                 typeof v.price === "number" && v.price > 0
                   ? v.price
@@ -2405,6 +2390,8 @@ const EditProduct: React.FC = () => {
     }
   }, [
     form,
+      goToStep,
+      focusPublishField,
       handleStockConflict,
     revealCustomOrderProblems,
     selectedFilterValueIds,
@@ -2466,17 +2453,8 @@ const EditProduct: React.FC = () => {
     const baseSku = form.sku?.trim();
     if (!baseSku) return;
 
-    const nextVariants = form.variants.map((v, idx) => {
-      if (v.sku && String(v.sku).trim()) return v;
-      return { ...v, sku: buildVariantSku(baseSku, v, idx) };
-    });
-
-    const changed = nextVariants.some(
-      (v, idx) => (v.sku ?? "") !== (form.variants[idx]?.sku ?? ""),
-    );
-    if (changed) {
-      setForm((prev) => ({ ...prev, variants: nextVariants }));
-    }
+    const nextVariants = assignMissingProductVariantSkus(baseSku,form.variants);
+    if(nextVariants!==form.variants)setForm(prev=>({...prev,variants:nextVariants}));
   }, [form.sku, form.variants]);
 
   const normalizePending = useCallback(
@@ -3699,6 +3677,7 @@ const EditProduct: React.FC = () => {
                       </div>
 
                       <div id="product-style-details-field">
+                        <p className="mb-2 text-xs text-theme-secondary break-words">For patterned textiles, select Multicolor and relevant Color families (e.g. Blue and White), then Fabric (e.g. Adire). These describe discovery, not additional stock variants.</p>
                         <FilterSelector
                           value={filterSelection}
                           onChange={(next) => {
@@ -4017,7 +3996,7 @@ const EditProduct: React.FC = () => {
                           onClick={addColorGroup}
                           className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs font-semibold transition active:scale-95"
                         >
-                          + Add Color
+                          + Add Colorway
                         </button>
                       )}
                     </div>
@@ -4039,12 +4018,12 @@ const EditProduct: React.FC = () => {
                         {variantCountReady ? '✅' : 'ℹ️'}
                       </span>
                       {collapsedSections.variants
-                        ? `${completedVariantCount}/${MIN_PUBLISH_VARIANT_COUNT} sizes`
+                        ? `${completedVariantCount} ${completedVariantCount === 1 ? 'size variant' : 'size variants'}`
                         : variantCountReady
-                          ? `Go-live ready: ${completedVariantCount}/${MIN_PUBLISH_VARIANT_COUNT} size variants.`
-                          : completedVariantCount < MIN_PUBLISH_VARIANT_COUNT
-                            ? `Progress: ${completedVariantCount}/${MIN_PUBLISH_VARIANT_COUNT} completed size variants. Add ${MIN_PUBLISH_VARIANT_COUNT - completedVariantCount} more to go live.`
-                            : `Progress: ${completedVariantCount}/${MIN_PUBLISH_VARIANT_COUNT} completed size variants. Fix unfinished or duplicate rows to go live.`}
+                          ? `Ready: ${completedVariantCount} ${completedVariantCount === 1 ? 'size variant' : 'size variants'}.`
+                          : hasInvalidVariants || hasDuplicateVariants
+                            ? `${completedVariantCount} completed ${completedVariantCount === 1 ? 'size variant' : 'size variants'}. Complete or remove unfinished or duplicate rows.`
+                            : 'Add at least one size variant.'}
                     </p>
                   </div>
 
@@ -4059,12 +4038,11 @@ const EditProduct: React.FC = () => {
                     (form.variants.length === 0 ? (
                       <div className="p-6 text-center">
                         <p className="text-theme-secondary text-sm mb-2">
-                          No colors yet
+                          No colorways yet
                         </p>
                         <p className="text-theme-secondary text-xs">
-                          Tap <span className="font-semibold">+ Add Color</span>{" "}
-                          to name a color (e.g. Green), then add the sizes it
-                          comes in. Add another color for each colorway.
+                          Tap <span className="font-semibold">+ Add Colorway</span>{" "}
+                          to name the complete fabric colorway (e.g. Indigo/White Adire), then add only the sizes it comes in. One size is enough; additional sizes and colorways are optional. One stock option per size and colorway.
                         </p>
                       </div>
                     ) : (
@@ -4077,25 +4055,20 @@ const EditProduct: React.FC = () => {
                             >
                               {/* Color group header & Add sizes — compact side-by-side row */}
                               <div className="py-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-transparent border-b border-gray-100 dark:border-white/5">
-                                <div className="flex items-center gap-2 min-w-0 flex-1">
-                                  <span className="text-[10px] font-semibold uppercase text-theme-secondary shrink-0">
-                                    Color
-                                  </span>
+                                <div className="min-w-0 flex-1 w-full">
                                   <Input
+                                    label="Colorway"
                                     type="text"
                                     value={group.color}
-                                    onChange={(e) =>
-                                      setGroupColor(group, e.target.value)
-                                    }
-                                    placeholder="e.g. Green"
+                                    onChange={(e) => setGroupColor(group, e.target.value)}
+                                    placeholder="e.g. Indigo/White Adire"
+                                    helperText="One complete colorway; up to 40 characters."
+                                    error={getProductColorwayError(group.color)}
                                     inputSize="sm"
-                                    fullWidth={false}
-                                    className="w-24 sm:w-28 shrink-0"
+                                    className="min-w-0"
                                   />
-                                  <span className="text-[10px] text-gray-400 shrink-0">
-                                    {group.variants.length} size
-                                    {group.variants.length !== 1 ? "s" : ""}
-                                  </span>
+                                  {group.color.trim().length>22&&<p className="text-xs text-theme-secondary [overflow-wrap:anywhere] sm:hidden">{group.color}</p>}
+                                  <span className="text-[10px] text-theme-secondary">{group.variants.length} size{group.variants.length !== 1 ? "s" : ""}</span>
                                 </div>
 
                                 <div className="flex items-center gap-1.5 flex-1 min-w-0">
@@ -4228,7 +4201,7 @@ const EditProduct: React.FC = () => {
                                         inputSize="sm"
                                         className="w-full min-w-0"
                                       />
-                                      <span className="hidden min-w-0 break-all text-[9px] text-gray-400 sm:block">
+                                      <span data-product-variant-sku className="hidden min-w-0 break-all text-[9px] text-gray-400 sm:block">
                                         {variant.sku || "auto-SKU"}
                                       </span>
                                       <button
