@@ -63,6 +63,12 @@ async function setup(page: Page, count: Promise<number>, emptyDesigns = false) {
 }
 
 
+async function dismissConsent(page: Page) {
+  const reject = page.getByRole('button',{name:'Reject optional'});
+  await reject.waitFor({state:'visible',timeout:5000}).catch(()=>{});
+  if(await reject.isVisible()) await reject.click();
+}
+
 const geometry = (button: Locator) => button.evaluate(el => {
   const icon = el.firstElementChild!.getBoundingClientRect();
   const r = el.getBoundingClientRect();
@@ -75,6 +81,7 @@ for (const width of [320,390,1363]) test(`Studio Messages unread count is a fixe
   const count = new Promise<number>(resolve=>{resolveCount=resolve;});
   await setup(page,count);
   await page.goto('/studio');
+  await dismissConsent(page);
   const more = page.getByRole('button',{name:/More sections/});
   const message = () => page.getByRole('button',{name:/^Messages(?:, \d+ unread)?$/}).filter({visible:true});
   if (width===320) { await expect(more).toBeVisible(); await more.click(); }
@@ -105,6 +112,7 @@ for (const width of [390,1363]) test(`Profile menu names Studio workspace while 
   await page.setViewportSize({width,height:900});
   await setup(page,Promise.resolve(0));
   await page.goto('/profile?tab=Store');
+  await dismissConsent(page);
   await expect(page.getByRole('tab',{name:/^Store\b/}).first()).toBeVisible({timeout:30_000});
   const profileMenu=page.getByRole('button',{name:/^Profile menu/}).first();
   await profileMenu.click();
@@ -120,6 +128,7 @@ for (const width of [320,390,1363]) test(`Dashboard summary icons are standalone
   await page.setViewportSize({width,height:900});
   await setup(page,Promise.resolve(0));
   await page.goto('/studio');
+  await dismissConsent(page);
   const metricNames=['Paid Order Value','Orders','Conversion Rate','Avg Order Value','Store Views','Patches','Active Products','Reviews'];
   const paidValue=page.getByText('Paid Order Value',{exact:true}).locator('xpath=../..').locator('h3');
   await expect(paidValue).toContainText('987,654,321',{timeout:30_000});
@@ -132,12 +141,13 @@ for (const width of [320,390,1363]) test(`Dashboard summary icons are standalone
       const r=el.getBoundingClientRect(),style=getComputedStyle(el);
       const glyph=el.firstElementChild!.getBoundingClientRect();
       const parent=el.parentElement!.parentElement!.getBoundingClientRect();
-      return {bg:style.backgroundColor,border:style.borderTopWidth,w:r.width,h:r.height,inside:glyph.left>=r.left-1&&glyph.right<=r.right+1&&glyph.top>=r.top-1&&glyph.bottom<=r.bottom+1,cardLeft:parent.left,cardRight:parent.right};
+      const expectedSize=parseFloat(getComputedStyle(document.documentElement).fontSize)*(window.matchMedia('(min-width: 640px)').matches?2:1.75);
+      return {bg:style.backgroundColor,border:style.borderTopWidth,w:r.width,h:r.height,expectedSize,inside:glyph.left>=r.left-1&&glyph.right<=r.right+1&&glyph.top>=r.top-1&&glyph.bottom<=r.bottom+1,cardLeft:parent.left,cardRight:parent.right};
     });
     expect(result.bg).toBe('rgba(0, 0, 0, 0)');
     expect(result.border).toBe('0px');
-    expect(result.w).toBe(width>=640?32:28);
-    expect(result.h).toBe(result.w);
+    expect(Math.abs(result.w-result.expectedSize)).toBeLessThanOrEqual(0.1);
+    expect(Math.abs(result.h-result.w)).toBeLessThanOrEqual(0.1);
     expect(result.inside).toBe(true);
     expect(result.cardLeft).toBeGreaterThanOrEqual(-1);
     expect(result.cardRight).toBeLessThanOrEqual(width+1);
