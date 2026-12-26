@@ -420,7 +420,7 @@ export const ProfileLayout: React.FC = () => {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                className="rounded-full bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
+                className="btn-frost-primary btn-tight-md"
                 onClick={() => {
                   void visitorProfileQuery.refetch();
                   void visitorBrandProfileQuery.refetch();

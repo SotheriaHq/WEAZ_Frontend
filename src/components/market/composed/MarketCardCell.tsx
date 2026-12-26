@@ -54,7 +54,7 @@ function MarketCardCellImpl({
   else card = <MarketItemTile item={item} onOpen={open} />;
 
   return (
-    <div ref={ref} data-market-cell="" className={`relative ${product ? 'flex h-full min-w-0 flex-col' : ''} ${className}`}>
+    <div ref={ref} data-market-cell="" className={`relative ${product ? 'flex min-w-0 flex-col' : ''} ${className}`}>
       {href ? (
         <a
           href={href}

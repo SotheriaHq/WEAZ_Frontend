@@ -101,14 +101,15 @@ for(const width of [320,390]){
     const badge=store.locator('[data-store-status="OPEN"]');
     await expect(page.locator('[data-store-status]')).toHaveCount(1);
     await expect(badge).toBeVisible();
-    const label=badge.getByText('Open',{exact:true});
-    await expect(label).toBeVisible();
-    await expect(store.locator('svg[data-aru-icon="store-open"]')).toBeVisible();
-    const labelBounds=await label.boundingBox();
+    await expect(badge.getByText('Open',{exact:true})).toHaveCount(0);
+    const glyph=store.locator('svg[data-aru-icon="store-open"]');
+    await expect(glyph).toBeVisible();
+    const glyphBounds=await glyph.boundingBox();
     const tabBounds=await store.boundingBox();
-    expect(labelBounds!.x).toBeGreaterThanOrEqual(tabBounds!.x);
-    expect(labelBounds!.x+labelBounds!.width).toBeLessThanOrEqual(Math.min(width,tabBounds!.x+tabBounds!.width)+1);
-    expect(labelBounds!.width).toBeGreaterThan(20);
+    expect(glyphBounds!.x).toBeGreaterThanOrEqual(tabBounds!.x);
+    expect(glyphBounds!.x+glyphBounds!.width).toBeLessThanOrEqual(Math.min(width,tabBounds!.x+tabBounds!.width)+1);
+    expect(glyphBounds!.width).toBeGreaterThanOrEqual(22);
+    expect(await badge.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     await noHorizontalOverflow(page);
   });
 }
@@ -126,7 +127,7 @@ for(const width of [360,430]){
     // Availability belongs on the Store tab, not duplicated in the profile header.
     await expect(page.locator('[data-store-status]')).toHaveCount(1);
     await expect(store.locator('[data-store-status="OPEN"]')).toBeVisible();
-    await expect(store.locator('[data-store-status="OPEN"]').getByText('Open',{exact:true})).toBeVisible();
+    await expect(store.locator('[data-store-status="OPEN"]').getByText('Open',{exact:true})).toHaveCount(0);
     await expect(store.locator('svg[data-aru-icon="store-open"]')).toBeVisible();
     await expect(page.getByRole('button',{name:/^Notifications/})).toHaveCount(0);
     const menu=page.getByRole('button',{name:/Profile menu/});
@@ -672,6 +673,26 @@ for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[144
   await main.getByRole('button',{name:/Back to/}).click();await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:3})).toBeVisible();
   await noHorizontalOverflow(page);
  });
+}
+
+for(const [state,width,theme] of [['OPEN',390,'light'],['CLOSED',1440,'dark']] as const) {
+  test(`public Store tab shows only canonical ${state} glyph without text or pill at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,true,false,false,true,theme);
+    await page.route(new RegExp('/brands/'+brandId+'(?:\\?|$)'),route=>route.request().method()==='GET'
+      ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{...brand,storeStatus:state,isStoreOpen:state==='OPEN'}})})
+      :route.fallback());
+    await page.goto('/profile/'+brandId+'?tab=Store');await dismissConsent(page);
+    const label=state==='OPEN'?'Open':'Closed';
+    const tab=page.getByRole('tab',{name:`Store (${label})`,exact:true});
+    const badge=tab.locator(`[data-store-status="${state}"]`);
+    const glyph=badge.locator(`svg[data-aru-icon="store-${label.toLowerCase()}"]`);
+    await expect(glyph).toBeVisible({timeout:20000});
+    await expect(badge.getByText(label,{exact:true})).toHaveCount(0);
+    expect((await glyph.boundingBox())!.width).toBeGreaterThanOrEqual(22);
+    expect(await badge.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    await noHorizontalOverflow(page);
+  });
 }
 
 for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
