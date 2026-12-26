@@ -1,3 +1,7 @@
+import { isProtectedSecurityEmail, useSecurityEmailStepUp } from '@/components/settings/useSecurityEmailStepUp';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import type { SessionRequestConfig } from '@/api/httpClient';
 import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -308,6 +312,8 @@ function getGroupRank(group: string) {
 
 
 const EmailPreferencesSettings: React.FC = () => {
+  const actorId = useSelector((state:RootState)=>state.user.profile?.id);
+  const securityStepUp=useSecurityEmailStepUp(actorId);
   const [settings, setSettings] = useState<EmailSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
@@ -362,11 +368,11 @@ const EmailPreferencesSettings: React.FC = () => {
   }, [settings]);
 
   const isCritical = (scenarioKey: string) =>
-    settings?.securityCriticalScenarios.includes(scenarioKey) ?? false;
+    isProtectedSecurityEmail(scenarioKey, settings?.securityCriticalScenarios);
 
-  const updateSettings = async (patch: Record<string, unknown>, successMessage: string) => {
+  const updateSettings = async (patch: Record<string, unknown>, successMessage: string, config?: SessionRequestConfig) => {
     try {
-      const updated = await NotificationsApi.updateEmailSettings(patch);
+      const updated = await NotificationsApi.updateEmailSettings(patch,config);
       setSettings(updated as EmailSettings);
       toast.success(successMessage);
     } catch (error: any) {
@@ -393,27 +399,15 @@ const EmailPreferencesSettings: React.FC = () => {
   const onToggleSecurityCritical = async (nextValue: boolean) => {
     if (!settings) return;
 
-    let patch: Record<string, unknown> = { securityCriticalEnabled: nextValue };
-    if (!nextValue) {
-      const complianceAcknowledged = window.confirm(
-        'Turning off security emails reduces account protection. Continue?',
-      );
-      if (!complianceAcknowledged) return;
-
-      const stepUpPassword = window.prompt('Confirm with your password to continue:');
-      if (!stepUpPassword) {
-        toast.error('Password confirmation is required');
-        return;
-      }
-
-      patch = { ...patch, complianceAcknowledged: true, stepUpPassword };
-    }
+    const proof = !nextValue ? await securityStepUp.request() : undefined;
+    if (!nextValue && !proof) return;
+    const patch = { securityCriticalEnabled: nextValue, ...proof?.payload };
 
     const previous = settings.securityCriticalEnabled;
     setSettings({ ...settings, securityCriticalEnabled: nextValue });
 
     try {
-      await updateSettings(patch, 'Security email preference updated');
+      await updateSettings(patch, 'Security email preference updated', proof?.config);
     } catch {
       setSettings({ ...settings, securityCriticalEnabled: previous });
     }
@@ -423,26 +417,9 @@ const EmailPreferencesSettings: React.FC = () => {
     if (!settings) return;
     setPendingKey(scenarioKey);
 
-    let patch: Record<string, unknown> = { scenarios: { [scenarioKey]: nextValue } };
-
-    if (isCritical(scenarioKey) && !nextValue) {
-      const complianceAcknowledged = window.confirm(
-        'Turning off this security email can hide important account alerts. Continue?',
-      );
-      if (!complianceAcknowledged) {
-        setPendingKey(null);
-        return;
-      }
-
-      const stepUpPassword = window.prompt('Confirm with your password to continue:');
-      if (!stepUpPassword) {
-        toast.error('Password confirmation is required');
-        setPendingKey(null);
-        return;
-      }
-
-      patch = { ...patch, complianceAcknowledged: true, stepUpPassword };
-    }
+    const proof = isCritical(scenarioKey) && !nextValue ? await securityStepUp.request() : undefined;
+    if (isCritical(scenarioKey) && !nextValue && !proof) { setPendingKey(null); return; }
+    const patch = { scenarios: { [scenarioKey]: nextValue }, ...proof?.payload };
 
     const previous = settings.scenarios[scenarioKey];
     setSettings({
@@ -454,7 +431,7 @@ const EmailPreferencesSettings: React.FC = () => {
     });
 
     try {
-      await updateSettings(patch, `${getScenarioMeta(scenarioKey).title} email updated`);
+      await updateSettings(patch, `${getScenarioMeta(scenarioKey).title} email updated`, proof?.config);
     } catch {
       setSettings({
         ...settings,
@@ -575,6 +552,7 @@ const EmailPreferencesSettings: React.FC = () => {
           </div>
         ))}
       </div>
+      {securityStepUp.dialog}
     </div>
   );
 };
