@@ -311,7 +311,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                             className={`store-policy-country flex items-center justify-between rounded-xl border bg-gradient-to-r px-2 py-2 text-left transition-all duration-200 sm:px-4 sm:py-3 ${region.accent} ${
                               isSelected
                                 ? 'border-purple-500/50 shadow-lg shadow-purple-500/10'
-                                : 'border-[color:var(--border-default)] dark:border-white/10 hover:border-purple-400/60'
+                                : 'border-[color:var(--border-default)] dark:border-white/10'
                             }`}
                           >
                             <div className="store-policy-country-main flex min-w-0 items-center gap-1.5 sm:gap-3">
@@ -595,7 +595,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                 sizeChartUrl: null,
                               })
                             }
-                            className={`w-full text-left rounded-xl border px-4 py-3 transition-all duration-200 bg-[color:var(--surface-secondary)] dark:bg-black/20 hover:border-purple-400/60 hover:shadow-md ${
+                            className={`w-full text-left rounded-xl border px-4 py-3 transition-all duration-200 bg-[color:var(--surface-secondary)] dark:bg-black/20 hover:shadow-md ${
                               isActive
                                 ? 'border-purple-500/60 shadow-purple-500/15 shadow-lg'
                                 : 'border-[color:var(--border-default)] dark:border-white/10'
@@ -793,7 +793,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                               className={`store-policy-preset p-5 rounded-2xl border text-left transition-all duration-300 group relative overflow-hidden flex flex-col h-full ${
                                 isActive
                                   ? 'bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:from-emerald-500/10 dark:to-emerald-500/5 border-emerald-400/50 shadow-[0_8px_24px_-8px_rgba(16,185,129,0.25)] ring-1 ring-emerald-500/20 md:-translate-y-1'
-                                  : 'bg-[color:var(--surface-secondary)] dark:bg-black/20 border-[color:var(--border-default)] dark:border-white/10 hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:bg-emerald-50/30 hover:shadow-md'
+                                  : 'bg-[color:var(--surface-secondary)] dark:bg-black/20 border-[color:var(--border-default)] dark:border-white/10 hover:bg-emerald-50/30 hover:shadow-md'
                               }`}
                             >
                               {isAfrica && (
@@ -809,7 +809,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                   className={`w-6 h-6 rounded-full flex items-center justify-center border-2 transition-all ${
                                     isActive
                                       ? 'bg-emerald-500 border-emerald-500 text-white scale-110 shadow-md shadow-emerald-500/20'
-                                      : 'bg-[color:var(--surface-secondary)] dark:bg-black border-[color:var(--border-default)] dark:border-gray-700 text-transparent group-hover:border-emerald-400'
+                                      : 'bg-[color:var(--surface-secondary)] dark:bg-black border-[color:var(--border-default)] dark:border-gray-700 text-transparent'
                                   }`}
                                 >
                                   <Check className="w-3.5 h-3.5" />
@@ -832,7 +832,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="store-policy-upload w-full flex items-center justify-center gap-3 p-4 border-2 border-dashed border-[color:var(--border-default)] dark:border-white/10 rounded-xl bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.01] hover:border-purple-400 hover:bg-purple-50/50 dark:hover:bg-purple-900/20 transition-all duration-300 group"
+                          className="store-policy-upload w-full flex items-center justify-center gap-3 p-4 border-2 border-dashed border-[color:var(--border-default)] dark:border-white/10 rounded-xl bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.01] hover:bg-purple-50/50 dark:hover:bg-purple-900/20 transition-all duration-300 group"
                         >
                           <div className="w-10 h-10 rounded-full bg-[color:var(--surface-secondary)] dark:bg-black shadow-sm border border-[color:var(--border-default)] dark:border-white/5 flex items-center justify-center group-hover:scale-110 transition-transform">
                             <Upload className="w-4 h-4 text-[color:var(--text-secondary)] group-hover:text-purple-600" />
@@ -904,7 +904,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                   {selectedPreset.rows.map((row) => (
                                     <tr key={row.size} className="hover:bg-gray-50 dark:hover:bg-white/[0.02] transition-colors group">
                                       <td className="px-3 py-2.5 sm:px-6 sm:py-4">
-                                        <span className="inline-flex items-center justify-center px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-[color:var(--surface-muted)] dark:bg-white/10 text-[color:var(--text-primary)] dark:text-white font-bold text-xs sm:text-sm border border-[color:var(--border-default)]/50 dark:border-white/5 shadow-sm group-hover:border-emerald-500/30 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 transition-colors">
+                                        <span className="inline-flex items-center justify-center px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-[color:var(--surface-muted)] dark:bg-white/10 text-[color:var(--text-primary)] dark:text-white font-bold text-xs sm:text-sm border border-[color:var(--border-default)]/50 dark:border-white/5 shadow-sm group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 transition-colors">
                                           {row.size}
                                         </span>
                                       </td>
@@ -974,7 +974,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                 sizeChartUrl: null,
                               })
                             }
-                            className={`w-full text-left rounded-xl border px-4 py-3 transition-all duration-200 bg-[color:var(--surface-secondary)] dark:bg-black/20 hover:border-purple-400/60 hover:shadow-md ${
+                            className={`w-full text-left rounded-xl border px-4 py-3 transition-all duration-200 bg-[color:var(--surface-secondary)] dark:bg-black/20 hover:shadow-md ${
                               isActive
                                 ? 'border-purple-500/60 shadow-purple-500/15 shadow-lg'
                                 : 'border-[color:var(--border-default)] dark:border-white/10'
@@ -1167,7 +1167,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                       placeholder={isSettingsMode ? 'support@yourbrand.com' : 'Pulled from your verified profile email'}
                       className={`w-full rounded-lg border px-4 py-2.5 text-sm focus:outline-none ${
                         isSettingsMode
-                          ? 'border-[color:var(--field-border)] bg-[color:var(--surface-secondary)] text-[color:var(--text-primary)] focus:border-purple-500 dark:border-white/10 dark:bg-black/30 dark:text-white'
+                          ? 'border-[color:var(--field-border)] bg-[color:var(--surface-secondary)] text-[color:var(--text-primary)] dark:border-white/10 dark:bg-black/30 dark:text-white'
                           : 'cursor-not-allowed border-[color:var(--border-default)] bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)] dark:border-white/10 dark:bg-black/20 dark:text-gray-400'
                       }`}
                     />

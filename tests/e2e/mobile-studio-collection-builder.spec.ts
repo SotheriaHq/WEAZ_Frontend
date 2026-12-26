@@ -94,7 +94,7 @@ for(const width of [320,360,390]){
     await hashtag.fill('fixtureweave');
     await expect(hashtag).toHaveCSS('box-shadow','none');
     await expect(hashtag).toHaveCSS('border-bottom-width','0px');
-    await expect(hashtag).toHaveCSS('outline-style','solid');
+    await expect(hashtag).toHaveCSS('outline-style','none');
     await expect(hashtag).toHaveCSS('transform','none');
     const actions=page.locator('footer[aria-label="Collection editor actions"]');
     const surface=await actions.evaluate(element=>{const css=getComputedStyle(element);return {background:css.backgroundColor,image:css.backgroundImage,border:css.borderTopWidth,shadow:css.boxShadow};});

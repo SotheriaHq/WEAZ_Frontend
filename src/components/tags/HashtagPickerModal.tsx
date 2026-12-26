@@ -170,7 +170,7 @@ export default function HashtagPickerModal({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search hashtags..."
               enterKeyHint="search"
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-theme placeholder:text-gray-400 focus:border-purple-400 focus:outline-none focus:ring-1 focus:ring-purple-400 dark:border-white/15 dark:bg-white/5"
+              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-theme placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-purple-400 dark:border-white/15 dark:bg-white/5"
             />
           </div>
 

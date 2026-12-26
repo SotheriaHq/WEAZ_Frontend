@@ -82,7 +82,7 @@ for (const width of [390,1440]) {
     const tag=page.getByPlaceholder('Search or create a hashtag...');
     await tag.fill('fixtureweave');
     await expect(tag).toHaveCSS('box-shadow','none');
-    await expect(tag).toHaveCSS('outline-style','solid');
+    await expect(tag).toHaveCSS('outline-style','none');
     await expect(tag).toHaveCSS('transform','none');
     await tag.press('Enter');
     await expect(page.getByRole('button',{name:'Remove fixtureweave'})).toBeVisible();

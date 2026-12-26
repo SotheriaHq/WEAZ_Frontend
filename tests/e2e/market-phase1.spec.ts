@@ -344,12 +344,14 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       const filter = page.getByRole('button', { name: /Sort & filter/i });
       const geometry = (group: typeof audience) => group.getByRole('button').evaluateAll((buttons) =>
         buttons.map((button) => {
+          // Layout box, not the painted box: a selected chip scales up slightly
+          // by design, which must not move or resize any chip in the layout.
+          const el = button as HTMLElement;
           const rect = button.getBoundingClientRect();
-          const parent = button.parentElement!.getBoundingClientRect();
           const text = button.querySelector('span:not([aria-hidden])')!;
           const textBox = text.getBoundingClientRect();
-          return { x: Math.round(rect.x - parent.x), y: Math.round(rect.y - parent.y),
-            w: Math.round(rect.width), h: Math.round(rect.height), textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
+          return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight,
+            textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
         }));
       const originalAudience = await geometry(audience);
       const filterGeometry = () => filter.evaluate((button) => {
@@ -443,7 +445,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
 
   // Owner decision 26 December: every Market card in a row renders at one height.
   // The whole photograph shows uncropped in one uniform frame, over a faint
-  // blurred copy of itself (washed white in light theme, near black in dark),
+  // blurred copy of itself (lightly tinted white in light theme, black in dark),
   // and the metadata area below is a fixed size so the Bag It actions line up.
   const measureMarketCards = (cards: Locator) => cards.evaluateAll((cells) => cells.map((cell) => {
     const article = cell.querySelector('article')!;
@@ -543,8 +545,10 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         expect(item.fill).toBeLessThanOrEqual(1);
         expect(item.backdropFilter).toContain('blur');
         expect(item.photoAbove).toBe(true);
-        // A strong tint keeps the backdrop faint: white in light theme, near black in dark.
-        expect(item.tintAlpha).toBeGreaterThanOrEqual(0.7);
+        // A light tint lets the blurred fill read as the photo's own colours
+        // (no empty grey band), while the sharp photo still stands out.
+        expect(item.tintAlpha).toBeGreaterThanOrEqual(0.15);
+        expect(item.tintAlpha).toBeLessThanOrEqual(0.6);
         expect(item.tintChannel).toBe(theme === 'dark' ? 0 : 255);
         // Compact metadata: no empty band under the action, no stretched gap above it.
         expect(item.bottomGap).toBeLessThanOrEqual(12);

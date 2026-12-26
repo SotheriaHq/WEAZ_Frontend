@@ -106,7 +106,7 @@ export const GenderPrompt: React.FC = () => {
                 type="button"
                 disabled={Boolean(saving)}
                 onClick={() => void handleSelect(option.value)}
-                className="min-h-12 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-3 py-3 text-sm font-bold text-indigo-900 transition hover:border-indigo-400 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] disabled:opacity-60 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-100 dark:hover:bg-indigo-900/50"
+                className="min-h-12 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-3 py-3 text-sm font-bold text-indigo-900 transition hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] disabled:opacity-60 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-100 dark:hover:bg-indigo-900/50"
               >
                 {busy ? 'Saving…' : option.label}
               </button>

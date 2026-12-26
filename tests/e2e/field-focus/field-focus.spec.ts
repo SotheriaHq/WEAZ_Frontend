@@ -1,9 +1,9 @@
 import { expect, test, type Locator } from '@playwright/test';
 async function style(el: Locator) {
-  return el.evaluate(node => {const s=getComputedStyle(node); return {shadow:s.boxShadow, border:s.borderTopColor, borderWidths:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth], outline:s.outlineStyle, outlineColor:s.outlineColor, outlineWidth:s.outlineWidth, transform:s.transform, focusVisible:node.matches(':focus-visible')};});
+  return el.evaluate(node => {const s=getComputedStyle(node); return {shadow:s.boxShadow, border:s.borderTopColor, borderWidths:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth], outline:s.outlineStyle, outlineColor:s.outlineColor, outlineWidth:s.outlineWidth, transform:s.transform, scale:s.scale, focusVisible:node.matches(':focus-visible')};});
 }
 for (const theme of ['light','dark']) {
-  test('actual Admin search and shared text fields retain accessible focus without bottom indicators: '+theme, async ({page}) => {
+  test('actual Admin search and shared text fields scale on focus without rings, outlines or bottom indicators: '+theme, async ({page}) => {
     await page.goto('/tests/e2e/field-focus/fixture.html?theme='+theme);
     const adminSearch=page.getByPlaceholder('Order, brand or shopper');
     await expect(adminSearch).toBeVisible();
@@ -13,29 +13,31 @@ for (const theme of ['light','dark']) {
     await expect.poll(async()=> (await style(adminSearch)).shadow).toBe('none');
     const after=await style(adminSearch);
     expect(after.border).toBe(before.border); expect(after.borderWidths).toEqual(before.borderWidths);
-    expect(after.outline).toBe('solid'); expect(after.outlineWidth).toBe('3px');
+    expect(after.outline).toBe('none');
+    await expect.poll(async()=> (await style(adminSearch)).scale).toBe('1.015');
     expect(after.transform).toBe('none');
     for (const field of [page.getByRole('combobox',{name:'Shopper search'}), page.getByLabel('Street address'), page.getByLabel('Auth email'), page.getByPlaceholder('Add a comment...')]) {
       await field.click();
       await expect.poll(async()=> (await style(field)).shadow).toBe('none');
-      expect((await style(field)).outline).toBe('solid');
+      expect((await style(field)).outline).toBe('none');
+      await expect.poll(async()=> (await style(field)).scale).toBe('1.015');
       expect((await style(field)).transform).toBe('none');
     }
     await page.getByLabel('Description').click();
     await expect(page.getByLabel('Description')).toHaveAttribute('aria-invalid','true');
     await expect.poll(async()=> (await style(page.getByLabel('Description'))).shadow).toBe('none');
-    await expect.poll(async()=> (await style(page.getByLabel('Description'))).outlineColor).toBe('rgb(239, 68, 68)');
+    await expect(page.getByText('Description is required')).toBeVisible();
     await page.getByRole('button',{name:'City'}).click();
     await page.getByPlaceholder('Search cities').fill('lag');
     await expect.poll(async()=> (await style(page.getByPlaceholder('Search cities'))).shadow).toBe('none');
-    expect((await style(page.getByPlaceholder('Search cities'))).outline).toBe('solid');
+    expect((await style(page.getByPlaceholder('Search cities'))).outline).toBe('none');
     await expect(page.getByRole('option',{name:'Lagos'})).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByLabel('Street address').focus();
     await page.keyboard.press('Tab');
     await expect(page.getByLabel('Description')).toBeFocused();
     expect((await style(page.getByLabel('Description'))).focusVisible).toBe(true);
-    expect((await style(page.getByLabel('Description'))).outlineWidth).toBe('3px');
+    await expect.poll(async()=> (await style(page.getByLabel('Description'))).scale).toBe('1.015');
     await expect(page.getByLabel('Disabled field')).toBeDisabled();
     await page.emulateMedia({forcedColors:'active'});
     await expect.poll(async()=> (await style(page.getByLabel('Description'))).outline).toBe('solid');
@@ -55,7 +57,7 @@ for (const theme of ['light','dark']) {
     const idle=await position();expect(idle.font).toBeGreaterThan(12);
     await input.focus();await expect.poll(async()=> (await position()).font).toBeLessThan(12);
     await expect(input).toHaveCSS('box-shadow','none');
-    await expect(input).toHaveCSS('outline-style','solid');
+    await expect(input).toHaveCSS('outline-style','none');
     expect((await position()).top).toBeLessThan(idle.top);
     await input.fill('different-password');await page.getByLabel('New Password',{exact:true}).fill('long-valid-password');
     await expect.poll(async()=> (await position()).font).toBeLessThan(12);
@@ -79,7 +81,7 @@ for (const theme of ['light','dark']) {
     await field.fill('@synthetic');
     await expect(field).toHaveValue('@synthetic');
     await expect(field).toHaveCSS('box-shadow','none');
-    await expect(field).toHaveCSS('outline-style','solid');
+    await expect(field).toHaveCSS('outline-style','none');
     expect((await style(field)).borderWidths).toEqual(before.borderWidths);
     await field.fill('');
     const website=page.getByLabel('Website',{exact:true});
@@ -87,7 +89,7 @@ for (const theme of ['light','dark']) {
     await website.fill('invalid-url');
     await expect(website).toHaveAttribute('aria-invalid','true');
     await expect(website).toHaveCSS('box-shadow','none');
-    await expect(website).toHaveCSS('outline-style','solid');
+    await expect(website).toHaveCSS('outline-style','none');
     expect((await style(website)).borderWidths).toEqual(beforeWebsite.borderWidths);
   });
 }

@@ -618,12 +618,23 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const explicitlyEligible = account?.isReady === true && !syntheticAccount &&
     String(account?.payoutEligibility?.status ?? '').toUpperCase() === 'ELIGIBLE' &&
     String(ownership?.status ?? '').toUpperCase() === 'VERIFIED';
+  // Saved and active is not enough: payouts also need an active transfer
+  // recipient, which the server checks before it takes a request.
+  const transfersNotReady =
+    account?.status === 'ACTIVE' &&
+    (!account?.transferRecipientCode || !account?.transferRecipientActive);
   const chipMeta = payoutsBlocked
     ? {
         emoji: '⏸️',
         label: 'Payouts paused',
         tone: STATUS_COPY.SYNC_ERROR.tone,
       }
+    : transfersNotReady
+      ? {
+          emoji: '⚠️',
+          label: 'Not set up for transfers yet',
+          tone: STATUS_COPY.PENDING_SYNC.tone,
+        }
     : account?.status === 'ACTIVE' && syntheticAccount
       ? { ...statusMeta, label: 'Test account synced' }
       : explicitlyEligible
@@ -965,6 +976,18 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
           {chipMeta.label}
         </div>
       </div>
+
+      {transfersNotReady && hasCurrentLinkedAccount ? (
+        <div
+          role="status"
+          className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100"
+        >
+          <div className="font-semibold">This bank account can't receive payouts yet</div>
+          <div className="mt-1 break-words">
+            It is saved, but it is not set up to receive transfers. Press Resync account below to finish, then request your payout.
+          </div>
+        </div>
+      ) : null}
 
       {ownershipLabel && hasCurrentLinkedAccount ? (
         <div

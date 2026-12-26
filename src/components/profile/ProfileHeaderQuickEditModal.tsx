@@ -217,7 +217,7 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                     <input 
                                         type="text"
                                         placeholder="Country"
-                                        className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:border-purple-500 focus:ring-0 transition-all duration-300 placeholder-gray-400"
+                                        className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
                                         {...register('brandCountry')}
                                     />
                                 </div>
@@ -229,7 +229,7 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                 <input 
                                     type="text" 
                                     placeholder="State"
-                                    className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:border-purple-500 focus:ring-0 transition-all duration-300 placeholder-gray-400"
+                                    className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
                                     {...register('brandState')}
                                 />
                             </div>
@@ -240,7 +240,7 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                 <input 
                                     type="text" 
                                     placeholder="City"
-                                    className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:border-purple-500 focus:ring-0 transition-all duration-300 placeholder-gray-400"
+                                    className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
                                     {...register('brandCity')}
                                 />
                             </div>
@@ -272,7 +272,7 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                         className={`group relative px-5 py-2.5 rounded-full text-sm font-medium transition-all duration-300 transform hover:-translate-y-0.5 ${
                                             isSelected 
                                                 ? 'bg-purple-600 border border-purple-500 text-white shadow-neon' 
-                                                : 'bg-white/60 dark:bg-white/5 border border-theme text-gray-600 dark:text-white/70 hover:bg-white dark:hover:bg-white/10 hover:border-gray-300 dark:hover:border-white/30'
+                                                : 'bg-white/60 dark:bg-white/5 border border-theme text-gray-600 dark:text-white/70 hover:bg-white dark:hover:bg-white/10'
                                         }`}
                                     >
                                         <span className="relative z-10 flex items-center gap-2">

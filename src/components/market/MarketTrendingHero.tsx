@@ -362,7 +362,7 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
                         onOpenProduct(product, { source: 'market_hero_up_next' });
                       }
                     }}
-                    className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-theme surface-card p-3 transition hover:border-calm-border hover:shadow-md"
+                    className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-theme surface-card p-3 transition hover:shadow-md"
                   >
                     {/* Thumbnail with Rank Badge (#2, #3, #4) */}
                     <div className="relative h-18 w-18 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl bg-neutral-100/50 dark:bg-white/5">

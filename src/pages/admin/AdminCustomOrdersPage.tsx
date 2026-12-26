@@ -345,7 +345,7 @@ const AdminCustomOrdersPage: React.FC = () => {
 
       <div className="grid gap-4 md:grid-cols-5">
         <CustomOrderMetricCard label="Placed" value={risk?.overview.ordersPlaced ?? '—'} />
-        <CustomOrderMetricCard label="Disputes" value={risk?.overview.disputesOpened ?? '—'} />
+        <CustomOrderMetricCard label="Open disputes" value={risk?.overview.currentOpenDisputes ?? risk?.overview.disputesOpened ?? '—'} />
         <CustomOrderMetricCard label="Refunds" value={risk?.overview.refundsInitiated ?? '—'} />
         <CustomOrderMetricCard label="Stale" value={risk?.overview.currentStaleOrders ?? '—'} />
         <CustomOrderMetricCard label="SLA risk" value={risk?.overview.currentAcceptanceSlaRisk ?? '—'} />
@@ -374,7 +374,7 @@ const AdminCustomOrdersPage: React.FC = () => {
           <div className="mt-5 space-y-3">
             {loading ? <div className="text-sm text-slate-500 dark:text-slate-400">Loading order queue...</div> : null}
             {orders.map((entry) => (
-              <button key={entry.id} type="button" onClick={() => navigate(`/admin/custom-orders/${entry.id}`)} className={`w-full neu-recessed-card px-4 py-4 text-left transition ${selected?.id === entry.id ? 'ring-2 ring-emerald-500' : 'hover:border-emerald-300'}`}>
+              <button key={entry.id} type="button" onClick={() => navigate(`/admin/custom-orders/${entry.id}`)} className={`w-full neu-recessed-card px-4 py-4 text-left transition ${selected?.id === entry.id ? 'ring-2 ring-emerald-500' : ''}`}>
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <div className="font-semibold text-slate-900 dark:text-white">{entry.sourceTitle}</div>

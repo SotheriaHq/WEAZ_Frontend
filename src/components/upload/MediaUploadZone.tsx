@@ -42,7 +42,7 @@ const MediaUploadZone: React.FC<MediaUploadZoneProps> = ({
           'relative rounded-2xl border-2 border-dashed transition-all duration-300 overflow-hidden group',
           isDragActive
             ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/10 scale-[1.01] shadow-xl shadow-purple-500/15'
-            : 'border-gray-300 dark:border-white/15 bg-white dark:bg-white/[0.03] hover:border-purple-400/70 hover:bg-purple-50/60 dark:hover:bg-purple-500/5 hover:shadow-lg hover:shadow-purple-500/10',
+            : 'border-gray-300 dark:border-white/15 bg-white dark:bg-white/[0.03] hover:bg-purple-50/60 dark:hover:bg-purple-500/5 hover:shadow-lg hover:shadow-purple-500/10',
           disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer',
         ].join(' ')}
         onDrop={disabled ? undefined : handlers.onDrop}
@@ -64,7 +64,7 @@ const MediaUploadZone: React.FC<MediaUploadZoneProps> = ({
               'mb-6 w-20 h-20 rounded-2xl flex items-center justify-center border transition-colors duration-300',
               isDragActive
                 ? 'bg-purple-100 dark:bg-purple-500/20 border-purple-300 dark:border-purple-500/40'
-                : 'bg-gray-100 dark:bg-white/[0.08] border-gray-200 dark:border-white/10 group-hover:bg-purple-50 dark:group-hover:bg-purple-500/10 group-hover:border-purple-200 dark:group-hover:border-purple-500/30',
+                : 'bg-gray-100 dark:bg-white/[0.08] border-gray-200 dark:border-white/10 group-hover:bg-purple-50 dark:group-hover:bg-purple-500/10',
             ].join(' ')}
           >
             <span className="text-3xl" aria-hidden="true">
@@ -117,7 +117,7 @@ const MediaUploadZone: React.FC<MediaUploadZoneProps> = ({
           <div className="flex items-center justify-center gap-2 mt-6 sm:hidden">
             <button
               type="button"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 text-sm font-medium hover:border-purple-400 hover:text-purple-700 dark:hover:text-purple-300 transition-colors"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 text-sm font-medium hover:text-purple-700 dark:hover:text-purple-300 transition-colors"
               onClick={(e) => { e.stopPropagation(); picker.open(); }}
               disabled={disabled}
             >
@@ -125,7 +125,7 @@ const MediaUploadZone: React.FC<MediaUploadZoneProps> = ({
             </button>
             <button
               type="button"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 text-sm font-medium hover:border-purple-400 hover:text-purple-700 dark:hover:text-purple-300 transition-colors"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 text-sm font-medium hover:text-purple-700 dark:hover:text-purple-300 transition-colors"
               onClick={(e) => { e.stopPropagation(); }}
               disabled={disabled}
             >
