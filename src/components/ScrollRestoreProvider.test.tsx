@@ -40,8 +40,8 @@ it('restores a one-shot exact route anchor after late geometry, then stops on de
   vi.useFakeTimers();
   let y = 0, documentTop = 900;
   Object.defineProperty(window, 'scrollY', { configurable: true, get: () => y });
-  vi.spyOn(window, 'scrollTo').mockImplementation((first, second) => {
-    y = typeof first === 'number' ? second as number : first.top ?? 0;
+  vi.spyOn(window, 'scrollTo').mockImplementation((first: number | ScrollToOptions, second?: number) => {
+    y = typeof first === 'number' ? second ?? 0 : first.top ?? 0;
     window.dispatchEvent(new Event('scroll'));
   });
   const target = document.createElement('a');
