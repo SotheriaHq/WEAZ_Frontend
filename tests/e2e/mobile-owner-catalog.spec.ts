@@ -270,7 +270,8 @@ for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as
     const counts=main.getByText(/^\d+ (items?|products?|variants?)$/i);
     await expect(dress).toBeVisible({timeout:20000});
     await expect(jacket).toBeVisible();
-    await expect(main.getByTitle('Low Stock')).toBeVisible();
+    await expect(main.getByText('Low stock',{exact:true})).toHaveCount(1);
+    await expect(main.getByText('Low stock',{exact:true})).toBeVisible();
     await expect(counts).toHaveCount(0);
     if(width<768){
       await main.getByText(/Filter and sort ·/).click();

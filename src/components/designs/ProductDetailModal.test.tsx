@@ -160,7 +160,7 @@ describe('Wave 4A Product Detail Vertical Slice (ProductDetailModal)', () => {
 
     const wishlistBtns = screen.getAllByRole('button', { name: /Add to Wishlist/i });
     const secondaryWishlistBtn = wishlistBtns[1];
-    expect(secondaryWishlistBtn).toHaveClass('aru-secondary-control', 'border-transparent');
+    expect(secondaryWishlistBtn).toHaveClass('wiez-lg-surface', 'wiez-lg-regular');
 
     const shareBtn = screen.getByRole('button', { name: /Share product/i });
     expect(shareBtn).toHaveClass('aru-secondary-control', 'border-transparent');
