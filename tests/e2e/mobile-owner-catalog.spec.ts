@@ -4,14 +4,17 @@ const origin='http://127.0.0.1:4181';
 const brandId='11111111-1111-4111-8111-111111111111';
 const story='Fixture Atelier creates bespoke Nigerian garments using careful weaving and hand finishing. This is a synthetic brand story used for layout verification.';
 const cover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="520"><rect width="400" height="520" fill="#dbc9b5"/><path d="M80 140 L160 80 L200 130 L240 80 L320 140 L280 400 L120 400 Z" fill="#65465e"/></svg>');
+const landscapeCover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="640" height="420" fill="#514668"/></svg>');
+const squareCover='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="620" height="620"><rect width="620" height="620" fill="#796578"/></svg>');
 const banner='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280"><rect width="1000" height="280" fill="#fdfdfd"/></svg>');
 const user={id:brandId,type:'BRAND',role:'USER',email:'private-fixture@example.com',firstName:'Fixture',lastName:'Owner',username:'fixtureatelier',brandFullName:'Fixture Atelier',bannerImage:`${origin}/fixture-owner-banner.svg`,profileImage:`${origin}/fixture-owner-logo.svg`,brandDescription:story,brandCountry:'Nigeria',brandState:'Lagos',brandCity:'Lagos',brandTags:['adire','a-long-specialty-without-spaces'],storeId:brandId,activeBrandId:brandId,isEmailVerified:true,isVerifiedBrand:true,verificationBadgeVisible:true,gender:'MAN',brandMemberships:[{brandId,brandName:'Fixture Atelier',role:'OWNER',status:'ACTIVE',isOwner:true}]};
 const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Atelier',username:'fixtureatelier',description:story,tags:user.brandTags,country:'Nigeria',state:'Lagos',city:'Lagos',storeStatus:'OPEN',isStoreOpen:true,verified:true,verificationBadgeVisible:true,bannerImage:`${origin}/fixture-owner-banner.svg`,logoImage:`${origin}/fixture-owner-logo.svg`,socialLinks:{website:'https://example.com'},contactInfo:{phone:'+2348000000000',businessType:'Designer'}};
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light"){
-  const secondProduct={...product,id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false){
+  const secondProduct={...product,...(naturalFixture ? { thumbnail:landscapeCover, images:[{url:landscapeCover}] } : {}),id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
+  const thirdProduct={...product,id:'product-03',name:'Square fixture garment',thumbnail:squareCover,images:[{url:squareCover}]};
   const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
   const pendingDesign={...design,id:'pending-design-01',title:'Owner Pending Design',status:'IN_REVIEW',publicationStatus:'IN_REVIEW'};
   const failedDesign={...design,id:'failed-design-01',title:'Owner Failed Design',status:'FAILED',publicationStatus:'FAILED'};
@@ -43,7 +46,7 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
     if(path.endsWith('/brands/'+brandId+'/products')||path.endsWith('/store/brands/'+brandId+'/products')){
       const category=url.searchParams.get('category');
       const query=url.searchParams.get('q')?.toLowerCase();
-      let items=storeCounts?[product,secondProduct]:[product];
+      let items=naturalFixture?[product,secondProduct,thirdProduct]:storeCounts?[product,secondProduct]:[product];
       if(category) items=items.filter(item=>item.categorySlug===category);
       if(query) items=items.filter(item=>item.name.toLowerCase().includes(query));
       if(url.searchParams.get('sortBy')==='price_asc') items.sort((a,b)=>a.price-b.price);
@@ -390,6 +393,46 @@ for(const theme of ['light','dark'] as const){
     await expect(dialog).toBeVisible();
     await expect(page.getByRole('listbox',{name:'Size'})).toHaveCount(0);
     await expect(size).toBeFocused();
+    await noHorizontalOverflow(page);
+  });
+}
+
+async function expectNaturalImage(page: Page, title: string) {
+  const frame = page.locator('[data-intrinsic-media-frame]').filter({has:page.getByRole('img',{name:title,exact:true})}).first();
+  const image = frame.getByRole('img',{name:title,exact:true});
+  await expect(image).toBeVisible({timeout:20000});
+  await image.scrollIntoViewIfNeeded();
+  await expect.poll(()=>image.evaluate((el: HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(()=>frame.evaluate(el=>{
+    const image=el.querySelector('img')!;
+    const a=el.getBoundingClientRect();
+    const b=image.getBoundingClientRect();
+    return Math.abs(a.height/a.width-image.naturalHeight/image.naturalWidth)+Math.abs(a.width-b.width)/a.width+Math.abs(a.height-b.height)/a.height;
+  })).toBeLessThan(0.035);
+  expect(await image.evaluate(el=>getComputedStyle(el).objectFit)).toBe('contain');
+}
+
+for (const width of [390,1440]) {
+  test(`public Store products and featured collection use their natural image geometry ${width}`, async ({page})=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,true,false,true,true,'light',true);
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    await expectNaturalImage(page,'Owner Product');
+    await expectNaturalImage(page,'Fixture Dress');
+    await expectNaturalImage(page,'Square fixture garment');
+    await expectNaturalImage(page,'Fixture Collection');
+    await noHorizontalOverflow(page);
+  });
+
+  test(`owner Studio Store product tiles respect portrait, landscape and square images ${width}`, async ({page})=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,false,false,true,false,'dark',true);
+    await page.goto('/studio/store');
+    await dismissConsent(page);
+    for(const title of ['Owner Product','Fixture Dress','Square fixture garment']) {
+      await expectNaturalImage(page,title);
+    }
     await noHorizontalOverflow(page);
   });
 }

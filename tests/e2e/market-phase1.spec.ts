@@ -9,6 +9,8 @@ const IMG_FIXTURE =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#1e1b2e"/></svg>');
 
+const ratioFixture = (width: number, height: number) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#514668"/></svg>`);
+
 const ITEMS = [
   {
     id: 'p-1',
@@ -83,12 +85,20 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
   let errorNextCatalog = Boolean(options.catalogErrorOnce);
   const catalogRequests: string[] = [];
   const facetsRequests: string[] = [];
-  const baseItems = options.heterogeneousFixture ? ITEMS.map((item, index) => index === 1 ? ({
-    ...item, title: 'Exceptionally Long Handwoven Indigo and Copper Ceremony Tailored Coat with Extended Title',
-    brand: { ...item.brand, name: 'Deola Atelier Heritage Design Collective' },
-    price: { ...item.price, amount: 180000, saleAmount: 145000, effectiveAmount: 145000 },
-    availability: { ...item.availability, isOnSale: true },
-  }) : item) : ITEMS;
+  const baseItems = options.heterogeneousFixture ? ITEMS.map((item, index) => {
+    const [width, height] = [[400, 500], [640, 420], [620, 620]][index];
+    const image = ratioFixture(width, height);
+    return {
+      ...item,
+      media: { ...item.media, url: image, thumbnailUrl: image, ...(index === 1 ? { width, height } : {}) },
+      ...(index === 1 ? {
+        title: 'Exceptionally Long Handwoven Indigo and Copper Ceremony Tailored Coat with Extended Title',
+        brand: { ...item.brand, name: 'Deola Atelier Heritage Design Collective' },
+        price: { ...item.price, amount: 180000, saleAmount: 145000, effectiveAmount: 145000 },
+        availability: { ...item.availability, isOnSale: true },
+      } : {}),
+    };
+  }) : ITEMS;
   const catalogItems = options.expandedFixture
     ? [...baseItems, ...Array.from({ length: 3 }, (_, index) => ({
         ...ITEMS[0], id: `fixture-extra-${index}`, sourceId: `fixture-extra-${index}`, title: `Fixture extra piece ${index + 1}`,
@@ -370,6 +380,22 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       const second = cards.nth(1);
       const longTitle = second.getByRole('heading', { name: /Exceptionally Long Handwoven/ });
       await expect(longTitle).toBeVisible();
+      for (let i = 0; i < 3; i++) {
+        const card = cards.nth(i);
+        const frame = card.locator('[data-intrinsic-media-frame]');
+        const img = frame.locator('img').first();
+        await img.scrollIntoViewIfNeeded();
+        await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
+        await expect.poll(() => frame.evaluate(el => {
+          const image = el.querySelector('img')!;
+          const a = el.getBoundingClientRect();
+          const b = image.getBoundingClientRect();
+          return Math.abs(a.height / a.width - image.naturalHeight / image.naturalWidth) +
+            Math.abs(a.width - b.width) / a.width + Math.abs(a.height - b.height) / a.height;
+        })).toBeLessThan(0.03);
+        expect(await img.evaluate(e => getComputedStyle(e).objectFit)).toBe('contain');
+        expect(await img.evaluate(e => getComputedStyle(e).transform)).toBe('none');
+      }
       const [a, b] = await Promise.all([first, second].map((card) => card.evaluate((el) => {
         const article = el.querySelector('article')!;
         const title = article.querySelector('h3')!;
@@ -388,8 +414,10 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       expect(Math.abs(a.bottom - b.bottom)).toBeLessThanOrEqual(2);
       expect(Math.abs(a.actionBottom - b.actionBottom)).toBeLessThanOrEqual(2);
       expect(Math.abs(a.actionTop - b.actionTop)).toBeLessThanOrEqual(2);
+      expect(a.ratio).toBeCloseTo(500 / 400, 1);
+      expect(b.ratio).toBeCloseTo(420 / 640, 1);
       for (const item of [a, b]) {
-        expect(item.ratio).toBeCloseTo(1.48, 1);
+        expect(item.ratio).toBeGreaterThan(0);
         expect(item.titleClipped).toBe(false);
         expect(item.titleClamp).toBe('none');
       }

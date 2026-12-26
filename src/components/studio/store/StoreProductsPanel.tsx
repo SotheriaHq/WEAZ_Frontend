@@ -38,6 +38,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { collectionPublicationBlockerText } from '@/utils/storeCollectionPublication';
 import { StudioCollectionMedia } from '@/components/studio/store/StudioCollectionMedia';
+import { INTRINSIC_MEDIA_IMAGE_CLASS, IntrinsicMediaFrame } from '@/components/media/IntrinsicMediaFrame';
 import { buildCollectionGalleryImages, type CollectionGalleryImage } from '@/components/studio/store/collectionGalleryImages';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { Select } from '@/components/ui/Select';
@@ -63,7 +64,6 @@ import { ProductPublishFillerCard } from '@/components/studio/store/ProductPubli
 import { useStoreProductStatusFilter, type ProductStatusFilter } from './useStoreProductStatusFilter';
 import {
   BagItButton,
-  PRODUCT_TILE_IMAGE_CLASS,
   ProductTile,
 } from '@/components/commerce/ProductTile';
 import {
@@ -190,7 +190,7 @@ interface BackendProduct {
   canBagWhenOutOfStock?: boolean;
   thumbnail?: string | null;
   images?: string[];
-  media?: Array<{ id: string; url: string; type: string; isPrimary?: boolean; fileUploadId?: string | null; sourceUrl?: string | null }>;
+  media?: Array<{ id: string; url: string; type: string; isPrimary?: boolean; fileUploadId?: string | null; sourceUrl?: string | null; width?: number | null; height?: number | null; aspectRatio?: number | null }>;
   mediaIds?: string[];
   collectionId?: string;
   collection?: { id: string; title: string };
@@ -1978,7 +1978,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               ref={quickCollectionsRef}
               className="overflow-x-hidden rounded-xl border border-gray-200/80 bg-gray-50/60 dark:border-white/10 dark:bg-white/5"
             >
-              <div className="flex min-w-max gap-2 p-2 sm:gap-3 sm:p-3">
+              <div className="flex min-w-max items-start gap-2 p-2 sm:gap-3 sm:p-3">
                 {quickAccessCarouselItems.map((collection, idx) => (
                     (() => {
                       const previewSources = previewSourcesByCollectionId.get(collection.id) ?? getCollectionPreviewSources(collection);
@@ -2003,77 +2003,44 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         setHoveredCollectionId((prev) => (prev === collection.id ? null : prev));
                         setHoverPreviewFrame((prev) => ({ ...prev, [collection.id]: 0 }));
                       }}
-                      className="group relative h-24 w-36 shrink-0 snap-start overflow-hidden rounded-xl border border-gray-200 bg-gray-100 text-left shadow-sm transition-all hover:shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-zinc-900/80 sm:h-36 sm:w-52 lg:h-44 lg:w-64"
+                      className="group relative w-36 shrink-0 snap-start overflow-hidden rounded-xl border border-gray-200 bg-gray-100 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-zinc-900/80 sm:w-52 lg:w-64"
                     >
-                      {/* Opacity-based crossfade stack — fills entire card */}
-                      {previewSources.length > 0 ? (
-                        <>
-                          {previewSources.map((preview, pIdx) => (
-                            <div
-                              key={`${preview.src ?? preview.fileId ?? pIdx}`}
-                              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                                pIdx === previewFrame ? 'opacity-100 z-10' : 'opacity-0 z-0'
-                              }`}
-                            >
-                              <ImageWithFallback
-                                src={preview.src}
-                                fileId={preview.fileId}
-                                alt={preview.alt}
-                                fit="cover"
-                                rounded="none"
-                                containerClassName="h-full w-full"
-                                className="h-full w-full"
-                                fallbackName={collection.name}
-                              />
-                            </div>
-                          ))}
-                          {/* Product name badge - Top Left to avoid bottom text overlap */}
-                          {previewSources.length > 1 && activePreview.productName && (
-                            <div className="absolute left-2 top-2 z-30 max-w-[calc(100%-3rem)] sm:left-2.5 sm:top-2.5">
-                              <span className="inline-block max-w-full break-words rounded-full border border-white/20 bg-white/20 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm backdrop-blur-md transition-opacity duration-300 dark:border-white/10 dark:bg-black/30 sm:px-2.5">
-                                {activePreview.productName}
-                              </span>
-                            </div>
-                          )}
-                          {/* Dot indicators - Top Right */}
-                          {previewSources.length > 1 && (
-                            <div className="absolute top-3.5 right-2.5 z-30 flex items-center gap-1">
-                              {previewSources.map((_, dotIdx) => (
-                                <div
-                                  key={dotIdx}
-                                  className={`w-1 h-1 rounded-full transition-all duration-200 shadow-sm ${
-                                    dotIdx === previewFrame ? 'bg-white scale-125' : 'bg-white/40'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <ImageWithFallback
-                            src={activePreview.src}
-                            fileId={activePreview.fileId}
-                            alt={activePreview.alt}
-                            fit="cover"
-                            rounded="none"
-                            containerClassName="h-full w-full relative z-10"
-                            className="h-full w-full"
-                            fallbackName={collection.name}
-                          />
-                          {!activePreview.src && !activePreview.fileId && (
-                            <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex -translate-y-1/2 items-center justify-center gap-1 px-2">
-                              <span className="text-sm" aria-hidden="true">📷</span>
-                              <span className="text-[10px] font-semibold text-white/90 drop-shadow-sm">
-                                No cover yet
-                              </span>
-                            </div>
-                          )}
-                        </>
-                      )}
+                      <IntrinsicMediaFrame sourceKey={JSON.stringify([collection.id, activePreview.src, activePreview.fileId])} imageAlt={activePreview.alt}
+                        className="relative w-full overflow-hidden">
+                        <ImageWithFallback
+                          src={activePreview.src}
+                          fileId={activePreview.fileId}
+                          alt={activePreview.alt}
+                          fit="contain"
+                          rounded="none"
+                          containerClassName="h-full w-full"
+                          className={INTRINSIC_MEDIA_IMAGE_CLASS}
+                          maxHeightClassName="max-h-none"
+                          fallbackName={collection.name}
+                        />
+                        {!activePreview.src && !activePreview.fileId && (
+                          <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex -translate-y-1/2 items-center justify-center gap-1 px-2">
+                            <span className="text-sm" aria-hidden="true">📷</span>
+                            <span className="text-[10px] font-semibold text-white/90 drop-shadow-sm">No cover yet</span>
+                          </div>
+                        )}
+                        {previewSources.length > 1 && activePreview.productName && (
+                          <div className="absolute left-2 top-2 z-30 max-w-[calc(100%-3rem)] sm:left-2.5 sm:top-2.5">
+                            <span className="inline-block max-w-full break-words rounded-full border border-white/20 bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm backdrop-blur-md sm:px-2.5">
+                              {activePreview.productName}
+                            </span>
+                          </div>
+                        )}
+                        {previewSources.length > 1 && (
+                          <div className="absolute top-3.5 right-2.5 z-30 flex items-center gap-1">
+                            {previewSources.map((_, dotIdx) => (
+                              <div key={dotIdx} className={`h-1 w-1 rounded-full transition-all duration-200 shadow-sm ${dotIdx === previewFrame ? 'bg-white scale-125' : 'bg-white/40'}`} />
+                            ))}
+                          </div>
+                        )}
+                      </IntrinsicMediaFrame>
 
-                      {/* Frosted Glass Text Component - Bottom Overlay */}
-                      <div className="absolute bottom-0 left-0 right-0 z-30 border-t border-white/20 bg-white/60 p-1.5 backdrop-blur-md transition-transform duration-300 dark:border-white/10 dark:bg-black/60 sm:p-3">
+                      <div className="min-w-0 border-t border-gray-200/70 bg-white/60 p-1.5 dark:border-white/10 dark:bg-black/20 sm:p-3">
                         <p className="break-words text-xs font-bold text-gray-900 drop-shadow-sm dark:text-white sm:text-sm">
                           {collection.name}
                         </p>
@@ -2426,18 +2393,20 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     className="overflow-hidden neu-recessed-card text-left transition lg:rounded-xl"
                   >
                     {/* Same cover proportion as the catalog card above. */}
-                    <div className="aspect-[100/158] bg-gray-100 dark:bg-white/5 lg:aspect-[4/5]">
+                    <IntrinsicMediaFrame sourceKey={JSON.stringify([product.id, product.thumbnail, product.images?.[0], product.media?.[0]?.id])} imageAlt={product.name}
+                      className="relative w-full overflow-hidden bg-gray-100 dark:bg-white/5" fallbackRatio={100 / 148}>
                       <ImageWithFallback
                         src={product.thumbnail || product.images?.[0] || product.media?.[0]?.url || null}
                         fileId={product.media?.find((media) => media.isPrimary)?.id || null}
                         alt={product.name}
-                        fit="cover"
+                        fit="contain"
                         rounded="none"
                         containerClassName="h-full w-full"
-                        className="h-full w-full"
+                        maxHeightClassName="max-h-none"
+                        className={INTRINSIC_MEDIA_IMAGE_CLASS}
                         fallbackName={product.name}
                       />
-                    </div>
+                    </IntrinsicMediaFrame>
                     <div className="space-y-1 p-3">
                       <p className="break-words text-sm font-semibold text-gray-900 dark:text-white">
                         {product.name}
@@ -2587,17 +2556,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             }}
             aria-busy={loading}
           >
-            {/*
-              Two columns at the native catalog's proportions.
-
-              The native catalog card (`CollectionCard`) is laid out as two
-              columns with a 12pt gutter and a cover of `width * 1.58`. Studio
-              was two columns with an 8px gutter and a 5:6 cover — a visibly
-              shorter, wider card — so the same product looked like a different
-              object depending on which screen a brand was on. `gap-3` is 12px
-              and `aspect-[100/158]` is the same 1.58, so the two now scale
-              together at any phone width.
-            */}
+            {/* Keep the responsive grid widths; each garment photo sets its natural frame height. */}
             <div className="grid grid-cols-2 gap-3.5 sm:gap-4 transition-all duration-300 min-[640px]:grid-cols-3 lg:grid-cols-4">
             {loading && products.length === 0 ? <ProductCardSkeleton count={6} proportion="studio" /> : null}
             {visibleProductFillers.map((task) => (
@@ -2616,6 +2575,8 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 product.publicationStatus ||
                 (productStatus === 'ACTIVE' ? 'PUBLISHED' : productStatus);
 
+              const primaryMedia = product.media?.find((m) => m.isPrimary) ?? product.media?.[0];
+              const photoSourceKey = JSON.stringify([product.id, primaryMedia?.id, primaryMedia?.url, product.thumbnail, product.images?.[0]]);
               return (
                 <ProductTile.Root
                   key={product.id}
@@ -2631,7 +2592,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 >
                   {/* Same product tile as the Shop tab and Market: photo on top,
                       owner controls in the corners, copy beneath. */}
-                  <ProductTile.Media className="rounded-b-none">
+                  <ProductTile.Media className="rounded-b-none" intrinsic={{ sourceKey: photoSourceKey, imageAlt: product.name, metadata: primaryMedia?.url ? primaryMedia : undefined }}>
                     {/* Full-bleed image */}
                     {(() => {
                       const primaryMedia = product.media?.find((m) => m.isPrimary) ?? product.media?.[0];
@@ -2656,9 +2617,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           src={resolvedSrc}
                           fileId={resolvedFileId ?? undefined}
                           alt={product.name}
-                          fit="cover"
-                          className={PRODUCT_TILE_IMAGE_CLASS}
+                          fit="contain"
+                          className={INTRINSIC_MEDIA_IMAGE_CLASS}
                           containerClassName="h-full w-full"
+                          maxHeightClassName="max-h-none"
                           rounded="none"
                         />
                       ) : null;

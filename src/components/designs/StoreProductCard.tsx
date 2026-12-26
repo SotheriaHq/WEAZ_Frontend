@@ -24,6 +24,7 @@ import {
   isStrictlyOutOfStockProduct,
 } from '@/lib/productAvailability';
 import MediaRenderer from '@/components/media/MediaRenderer';
+import { INTRINSIC_MEDIA_IMAGE_CLASS, type IntrinsicMediaMetadata } from '@/components/media/IntrinsicMediaFrame';
 import {
   getContentStatusLabel,
   getContentStatusTone,
@@ -32,7 +33,6 @@ import {
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 import {
   BagItButton,
-  PRODUCT_TILE_IMAGE_CLASS,
   ProductTile,
 } from '@/components/commerce/ProductTile';
 const ContentReviewDecisionModal = React.lazy(() => import('@/components/content-integrity/ContentReviewDecisionModal'));
@@ -119,11 +119,13 @@ type GallerySource = {
   key: string;
   fileId?: string;
   url?: string | null;
+  metadata?: IntrinsicMediaMetadata;
 };
 
 type ResolvedGalleryImage = {
   key: string;
   url: string;
+  metadata?: IntrinsicMediaMetadata;
 };
 
 const MAX_GALLERY_ITEMS = 6;
@@ -155,7 +157,7 @@ const galleryCacheKey = (source: GallerySource) =>
 
 const immediateGallerySource = (source: GallerySource): ResolvedGalleryImage | null => {
   const url = isUsableMediaUrl(source.url) ? source.url! : getCachedMediaUrl(galleryCacheKey(source));
-  return url ? { key: source.key, url } : null;
+  return url ? { key: source.key, url, metadata: source.metadata } : null;
 };
 
 const resolveGallerySource = async (source: GallerySource, epoch: number): Promise<string | null> => {
@@ -377,7 +379,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
       return undefined;
     };
 
-    const appendSource = (source: { fileId?: string; url?: unknown }) => {
+    const appendSource = (source: { fileId?: string; url?: unknown; metadata?: IntrinsicMediaMetadata }) => {
       const fileId = typeof source.fileId === 'string' && source.fileId.trim().length > 0
         ? source.fileId.trim()
         : undefined;
@@ -393,6 +395,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         key,
         fileId,
         url: rawUrl ?? normalizedUrl,
+        metadata: source.metadata,
       });
     };
 
@@ -405,15 +408,17 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
     appendSource({
       fileId: resolveMediaFileId(primaryMedia),
       url: primaryMedia?.url || product.thumbnail || images[0] || null,
+      metadata: primaryMedia?.url ? primaryMedia : undefined,
     });
 
     appendSource({
       fileId: resolveMediaFileId(secondaryMedia),
       url: secondaryMedia?.url || (images.length > 1 ? images[1] : null),
+      metadata: secondaryMedia?.url ? secondaryMedia : undefined,
     });
 
     product.media?.forEach((item) => {
-      appendSource({ fileId: resolveMediaFileId(item), url: item.url });
+      appendSource({ fileId: resolveMediaFileId(item), url: item.url, metadata: item });
     });
 
 
@@ -452,7 +457,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
           if (!source || acc.some((entry) => entry.key === source.key)) {
             return acc;
           }
-          acc.push({ key: source.key, url: candidate });
+          acc.push({ key: source.key, url: candidate, metadata: source.metadata });
           return acc;
         }, []),
       );
@@ -580,7 +585,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
       {/* The photograph owns the top of the card, edge to edge and at full
           colour. Nothing is laid across it except small corner controls; all
           reading copy sits in the body below. */}
-      <ProductTile.Media>
+      <ProductTile.Media intrinsic={{ sourceKey: displayImage?.key ?? requestedSources[0]?.key ?? product.id, imageAlt: product.name, metadata: displayImage ? displayImage.metadata : requestedSources[0]?.metadata }}>
         {pendingImage && !displayImage?.url && !imgError ? (
           <div aria-hidden="true" className="absolute inset-0 bg-gray-100 dark:bg-zinc-900/60" />
         ) : null}
@@ -590,9 +595,9 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
             kind="image"
             src={displayImage.url}
             alt={product.name}
-            fit="cover"
+            fit="contain"
             className="absolute inset-0 block h-full w-full max-w-full"
-            mediaClassName={PRODUCT_TILE_IMAGE_CLASS}
+            mediaClassName={INTRINSIC_MEDIA_IMAGE_CLASS}
             maxHeightClassName="max-h-none"
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : 'low'}
@@ -781,7 +786,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
 
       <ProductTile.Body>
         <div className="min-w-0">
-          <ProductTile.Title wrap={alignMarketCard}>{product.name}</ProductTile.Title>
+          <ProductTile.Title wrap>{product.name}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
             {isOwnerView ? (
               <span className="inline-flex items-center gap-1">
@@ -789,7 +794,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
                 {product.viewsCount} views
               </span>
             ) : (
-              <span className={alignMarketCard ? 'min-w-0 break-words [overflow-wrap:anywhere]' : 'truncate'}>{product.brand.name}</span>
+              <span className="min-w-0 break-words [overflow-wrap:anywhere]">{product.brand.name}</span>
             )}
           </ProductTile.Meta>
 
