@@ -13,7 +13,7 @@ export interface MarketComposedRailProps {
   section: MarketV2Section;
   epoch: string | null;
   onOpen: (section: MarketV2Section) => MarketCardOpen;
-  onViewAll: (section: MarketV2Section) => void;
+  onViewAll: (section: MarketV2Section, element: HTMLAnchorElement) => void;
   onTrackSignal: (event: MarketSignalEvent) => void;
   startIndex?: number;
   filters: MarketFilters;
@@ -100,7 +100,10 @@ function MarketComposedRailImpl({
       surface: 'MARKET_HOME',
       sectionKey: section.key,
     });
-    onViewAll(section);
+  };
+  const captureViewAll = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
+    onViewAll(section, event.currentTarget);
   };
 
   if (items.length === 0) return null;
@@ -141,7 +144,9 @@ function MarketComposedRailImpl({
         <div className="flex shrink-0 items-center gap-3">
           {section.viewAll.enabled ? (
             <Link
+              id={`market-return-${encodeURIComponent(section.key)}-header`}
               to={viewAllHref}
+              onClickCapture={captureViewAll}
               onClick={trackViewAll}
               aria-label={`${section.viewAll.label}: ${section.title}`}
               className="rounded-full px-1 text-xs font-bold text-purple-700 underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 dark:text-purple-300 sm:text-sm"
@@ -176,6 +181,8 @@ function MarketComposedRailImpl({
 
       <div
         ref={scrollerRef}
+        id={`market-return-rail-${encodeURIComponent(section.key)}`}
+        data-market-return-rail
         role="list"
         aria-labelledby={headingId}
         onScroll={checkScroll}
@@ -202,7 +209,9 @@ function MarketComposedRailImpl({
         {section.viewAll.enabled ? (
           <div role="listitem" className={`${format === 'product-grid' || format === 'category-grid' ? 'row-span-2' : ''} flex shrink-0 snap-start`}>
             <Link
+              id={`market-return-${encodeURIComponent(section.key)}-tail`}
               to={viewAllHref}
+              onClickCapture={captureViewAll}
               onClick={trackViewAll}
               tabIndex={-1}
               className="group flex w-[132px] flex-col items-center justify-center gap-2 rounded-2xl bg-gray-50 p-4 text-center outline-none transition-colors hover:bg-purple-50 dark:bg-white/[0.04] dark:hover:bg-purple-950/30 sm:w-[168px]"
