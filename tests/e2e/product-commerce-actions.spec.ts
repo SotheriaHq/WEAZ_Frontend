@@ -10,7 +10,7 @@ async function install(page:Page,actor:'guest'|'REGULAR'|'BRAND'){
   const profile=actor==='guest'?null:{id:viewerId,type:actor,role:'USER',username:'testviewer',email:'testviewer@example.test',firstName:'Synthetic',lastName:'Viewer',isEmailVerified:true,gender:'MAN'};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId,sid:'55555555-5555-4555-8555-555555555555',authVersion:1,role:'USER'})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,token})=>{if(profile){localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));}const consent=JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});localStorage.setItem('aru.consent.v1',consent);localStorage.setItem('wiez.consent',consent);},{profile,token});
-  const reads:string[]=[];const writes:string[]=[];
+  const reads:string[]=[];const writes:string[]=[];const commerceWrites:string[]=[];
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     if(url.protocol==='data:'||(url.origin===origin&&['document','script','stylesheet','font','image','media'].includes(req.resourceType())))return route.continue();
@@ -25,13 +25,14 @@ async function install(page:Page,actor:'guest'|'REGULAR'|'BRAND'){
     if(path.endsWith('/market/facets'))return ok({audience:[],categories:[],categoryTypes:[],brands:[],tags:[],colors:[],sizes:[],fulfilment:[],onSale:[],inStockOnly:[],dimensions:{},price:{min:95000,max:95000,count:1,bands:[]}});
     if(path.endsWith('/messaging/conversations/resolve')){reads.push(url.searchParams.get('brandId')??'');return ok({brandId,threadId,contextType:'INQUIRY',targetUrl:`/messages?threadId=${threadId}`});}
     if(path.endsWith(`/messaging/threads/${threadId}/resolve`))return ok({brandId,threadId,contextType:'INQUIRY',targetUrl:`/messages?threadId=${threadId}`});
+    if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(bag|cart|orders|checkout|payments)(\/|$)/.test(path))commerceWrites.push(path);
     if(path.includes('/messaging/')&&req.method()==='POST'&&/\/messages$|\/conversations\/start$/.test(path))writes.push(path);
     if(path.endsWith('/messaging/inbox'))return ok({items:[],hasNextPage:false});
     if(path.endsWith('/store/status'))return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
     if(path.includes('/reviews'))return ok({items:[],summary:{reviewCount:0,averageRating:0,ratingBreakdown:{1:0,2:0,3:0,4:0,5:0}},hasNextPage:false});
     if(['image','media','font'].includes(req.resourceType()))return route.abort();
     return ok({});
-  });return {reads,writes};
+  });return {reads,writes,commerceWrites};
 }
 async function dismissFixtureConsent(page:Page){
   const reject=page.getByRole('button',{name:'Reject optional'});
@@ -72,4 +73,28 @@ for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px reta
   if(actor==='BRAND'){await expect(page).toHaveURL(/\/messages\?threadId=/);expect(reads).toEqual([brandId]);}
   else{await expect(page.getByText('Please sign in to message this brand.')).toBeVisible();expect(reads).toEqual([]);}
   expect(writes).toEqual([]);
+});
+
+for(const width of [390,1440])test(`Market quick view traps keyboard, closes nested gallery first, and restores exact card at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:850});
+  const {reads,writes,commerceWrites}=await install(page,'guest');await page.goto('/market');await dismissFixtureConsent(page);
+  const card=page.locator('[data-market-cell]').filter({hasText:title}).first();await expect(card).toBeVisible();
+  const opener=card.locator('a[data-market-card]');await expect(opener).toBeVisible();
+  // Pointer activation on the real visible card, not the invisible keyboard anchor.
+  await card.getByText(title,{exact:true}).first().click();
+  const dialog=page.getByRole('dialog',{name:`Product details: ${title}`});
+  await expect(dialog).toBeVisible();await expect(dialog).toHaveAttribute('aria-modal','true');
+  const close=dialog.getByRole('button',{name:/Close/}).first();await expect(close).toBeFocused();
+  await close.press('Shift+Tab');expect(await dialog.evaluate(node=>node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Tab');await expect(close).toBeFocused();
+  const zoom=dialog.getByRole('button',{name:'Zoom product image'});await expect(zoom).toBeVisible();await zoom.click();
+  const gallery=page.getByRole('dialog',{name:'Image lightbox'});await expect(gallery).toBeVisible();
+  await expect(gallery.getByRole('button',{name:'Close lightbox'})).toBeFocused();
+  await page.keyboard.press('Escape');await expect(gallery).not.toBeVisible();await expect(dialog).toBeVisible();
+  await expect(zoom).toBeFocused();
+  await zoom.press('Escape');await expect(dialog).not.toBeVisible();await expect(opener).toBeFocused();
+  await expect(page).toHaveURL(/\/market$/);expect(reads).toEqual([]);expect(writes).toEqual([]);
+  await opener.press('Enter');await expect(dialog).toBeVisible();await expect(close).toBeFocused();
+  await close.click();await expect(dialog).not.toBeVisible();await expect(opener).toBeFocused();
+  await expect(page).toHaveURL(/\/market$/);expect(writes).toEqual([]);expect(commerceWrites).toEqual([]);
 });

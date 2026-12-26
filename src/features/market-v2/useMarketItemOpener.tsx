@@ -70,13 +70,13 @@ export function useMarketItemOpener({
 
   const openFor = useCallback(
     (context: MarketSignalContext) =>
-      (item: MarketV2Item, index: number, product: MarketplaceProduct | null) => {
+      (item: MarketV2Item, index: number, product: MarketplaceProduct | null, opener?: HTMLElement | null) => {
         const event = marketCardSignal(item, index, context, 'OPEN');
         if (event) track(event);
         flush();
         beforeNavigate();
         if (product) {
-          returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          returnFocusRef.current = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
           setSelected(product);
           return;
         }

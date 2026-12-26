@@ -19,6 +19,9 @@ import type { AppDispatch, RootState } from '@/store';
 import { addToWishlist, removeFromWishlist } from '@/features/wishlistSlice';
 import { SizeFitApi } from '@/api/SizeFitApi';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useScrollLock } from '@/hooks/useScrollLock';
+import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import { buildProductUrl, shareOrCopyLink } from '@/utils/publicLinks';
 import { CONTENT_DISPLAY_FRAME_CLASS, CONTENT_DISPLAY_MEDIA_CLASS } from '@/components/media/contentDisplayPresets';
@@ -115,6 +118,15 @@ export default function InlineProductDetail({
   const [savingMeasurements, setSavingMeasurements] = useState(false);
   const [startingCustomOrder, setStartingCustomOrder] = useState(false);
   const [customOrderComposerOpen, setCustomOrderComposerOpen] = useState(false);
+  const measurementDialogRef = useRef<HTMLDivElement | null>(null);
+  const composerDialogRef = useRef<HTMLDivElement | null>(null);
+  const closeMeasurements = () => setShowMeasurementModal(false);
+  const closeComposer = () => setCustomOrderComposerOpen(false);
+  useFocusTrap({active: showMeasurementModal, containerRef: measurementDialogRef, onEscape: closeMeasurements, initialFocusSelector: '[data-measurement-dialog-close]', preventFocusScroll: true});
+  useFocusTrap({active: customOrderComposerOpen, containerRef: composerDialogRef, onEscape: closeComposer, initialFocusSelector: '[aria-label="Close custom order composer"]', preventFocusScroll: true});
+  useScrollLock(showMeasurementModal || customOrderComposerOpen, false);
+  useOverlayBackClose(showMeasurementModal, closeMeasurements);
+  useOverlayBackClose(customOrderComposerOpen, closeComposer);
 
   const sizingMode = useMemo(
     () => normalizeSizingMode(product.sizingMode),
@@ -552,13 +564,6 @@ export default function InlineProductDetail({
           {/* Main Image */}
           <div
             className="relative w-full h-[520px] sm:h-[580px] lg:h-[650px] max-h-[70vh] rounded-2xl overflow-hidden cursor-zoom-in group"
-            onClick={() => {
-              if (suppressImageClickRef.current) {
-                suppressImageClickRef.current = false;
-                return;
-              }
-              if (productImages.length > 0) setLightboxOpen(true);
-            }}
             onTouchStart={handleImageTouchStart}
             onTouchEnd={handleImageTouchEnd}
             style={{ touchAction: 'pan-y' }}
@@ -580,6 +585,16 @@ export default function InlineProductDetail({
               </div>
             )}
 
+            {productImages.length > 0 && (
+              <button type="button" aria-label="Zoom product image"
+                onClick={(event) => {
+                  if (suppressImageClickRef.current) { suppressImageClickRef.current = false; return; }
+                  event.currentTarget.focus({ preventScroll: true });
+                  setLightboxOpen(true);
+                }}
+                className="absolute inset-0 z-[1] rounded-2xl cursor-zoom-in focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-[color:var(--wiez-border-focus)]"
+              />
+            )}
             {productImages.length > 1 ? (
               <>
                 <button
@@ -608,7 +623,7 @@ export default function InlineProductDetail({
             ) : null}
             
             {/* Zoom hint */}
-            <div className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage absolute bottom-4 right-4 px-3 py-1.5 rounded-full text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage pointer-events-none absolute bottom-4 right-4 px-3 py-1.5 rounded-full text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
               Click to zoom
             </div>
           </div>
@@ -966,6 +981,11 @@ export default function InlineProductDetail({
                 initial={{ opacity: 0, y: 16, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.98 }}
+                ref={measurementDialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Measurements required"
+                tabIndex={-1}
                 className="w-full max-w-md bg-white dark:bg-gray-950 rounded-2xl shadow-2xl border border-black/10 dark:border-white/10 overflow-hidden"
               >
                 <div className="flex items-center justify-between px-5 py-4 border-b border-black/10 dark:border-white/10 bg-gradient-to-r from-purple-500/10 to-fuchsia-500/10 dark:from-purple-500/5 dark:to-fuchsia-500/5">
@@ -978,6 +998,7 @@ export default function InlineProductDetail({
                   <button
                     type="button"
                     onClick={() => setShowMeasurementModal(false)}
+                    data-measurement-dialog-close=""
                     className="px-2 py-1 text-xs rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors text-slate-500"
                   >
                     Close
@@ -1061,7 +1082,7 @@ export default function InlineProductDetail({
               }
             }}
           >
-            <div className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
+            <div ref={composerDialogRef} role="dialog" aria-modal="true" aria-label="Custom order composer" tabIndex={-1} className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
               <button
                 type="button"
                 aria-label="Close custom order composer"
