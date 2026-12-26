@@ -2,7 +2,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { canUpdateOrders } from '@/lib/brandAccess';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { toast } from 'sonner';
@@ -27,10 +27,13 @@ import {
   formatDateTime,
 } from '@/components/custom-orders/CustomOrderUi';
 import {
+  customOrderOverdueNote,
+  customOrderPlainLabel,
   formatCustomOrderCode,
   formatMeasurementLabel,
   formatMeasurementSnapshotValue,
   humanizeCustomOrderToken,
+  plainCustomOrderValue,
 } from '@/components/custom-orders/customOrderFormatting';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
@@ -316,6 +319,11 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   const [disputeResponses, setDisputeResponses] = useState<Record<string, string>>({});
   const highlightMessageId = searchParams.get('messageId');
 
+  // Opening an order from the list keeps the list's scroll position otherwise.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [orderId]);
+
   const storeStatusError = storeStatusResource.error;
   useEffect(() => {
     if (!storeStatusError) return;
@@ -466,6 +474,10 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
   const currentStage = order?.currentProgressStage ?? 'ORDER_RECEIVED';
   const currentStageLabel = humanizeCustomOrderToken(currentStage);
+  const productionOverdueNote = customOrderOverdueNote(order?.status, order?.promisedProductionAt);
+  const productionDeadlineValue = productionOverdueNote
+    ? `${formatDateTime(order?.promisedProductionAt)} · ${productionOverdueNote}`
+    : formatDateTime(order?.promisedProductionAt);
   const canUpdateProgressStage = Boolean(
     order &&
       brandId &&
@@ -766,17 +778,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     return result;
   };
 
-  const timelineEventTone = (eventType: string): string => {
-    const type = eventType.toUpperCase();
-    if (type.includes('PAYMENT') || type.includes('PAID')) return 'border-emerald-300/70 bg-emerald-50/80 dark:border-emerald-500/20 dark:bg-emerald-500/10';
-    if (type.includes('CANCEL') || type.includes('REJECT') || type.includes('REFUND') || type.includes('DISPUTE')) return 'border-rose-300/70 bg-rose-50/80 dark:border-rose-500/20 dark:bg-rose-500/10';
-    if (type.includes('ACCEPT')) return 'border-sky-300/70 bg-sky-50/80 dark:border-sky-500/20 dark:bg-sky-500/10';
-    if (type.includes('EXTENSION')) return 'border-amber-300/70 bg-amber-50/80 dark:border-amber-500/20 dark:bg-amber-500/10';
-    if (type.includes('EXCEPTION')) return 'border-calm-border bg-calm-tint';
-    if (type.includes('STAGE') || type.includes('PRODUCTION')) return 'border-indigo-300/70 bg-indigo-50/80 dark:border-indigo-500/20 dark:bg-indigo-500/10';
-    return 'border-black/10 bg-white/80 dark:border-white/10 dark:bg-white/[0.04]';
-  };
-
   const renderNotices = () => {
     if (!order) return null;
     if (!hasAdminNoticeContent) {
@@ -966,7 +967,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
             </div>
             <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2">
               <CustomOrderKeyValueList items={[
-                { label: 'Production deadline', value: formatDateTime(order.promisedProductionAt) },
+                { label: 'Production deadline', value: productionDeadlineValue },
                 { label: 'Delivery deadline', value: formatDateTime(order.promisedDeliveryAt) },
                 ...(isCustomOrderInDispute(order) ? [{ label: 'Dispute', value: DISPUTE_DEADLINE_NOTE }] : []),
               ]} />
@@ -1251,7 +1252,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                   order.progressEvents.map((event) => (
                     <div
                       key={event.id}
-                      className="rounded-[1.5rem] border border-indigo-200/70 bg-indigo-50/60 px-3 py-2 dark:border-indigo-500/20 dark:bg-indigo-500/10"
+                      className="rounded-[1.5rem] bg-black/[0.03] px-3 py-2 dark:bg-white/[0.04]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <CustomOrderBadge value={event.stage} type="stage" />
@@ -1274,15 +1275,17 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                   <div className="text-sm text-slate-500 dark:text-slate-400">No timeline activity yet.</div>
                 ) : (
                   order.timelineEvents.map((event) => {
-                    const filteredPayload = isRecord(event.payloadJson) ? filterTimelinePayload(event.payloadJson) : null;
+                    const filteredPayload = isRecord(event.payloadJson)
+                      ? (plainCustomOrderValue(filterTimelinePayload(event.payloadJson)) as Record<string, unknown>)
+                      : null;
                     return (
                       <div
                         key={event.id}
-                        className={`rounded-[1.5rem] border px-3 py-2 ${timelineEventTone(event.eventType)}`}
+                        className="rounded-[1.5rem] bg-black/[0.03] px-3 py-2 dark:bg-white/[0.04]"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                            {humanizeCustomOrderToken(event.eventType)}
+                            {customOrderPlainLabel(event.eventType)}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">
                             {formatDateTime(event.createdAt)}
@@ -1317,13 +1320,13 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere] sm:space-y-4">
+    <div className="min-w-0 space-y-3 break-words sm:space-y-4">
       <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 border-b border-black/10 pb-2 dark:border-white/10 sm:gap-3">
         <button type="button" onClick={smartBack} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10">
           <span aria-hidden="true">⬅️</span>
         </button>
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h1 className="text-base font-bold leading-tight text-slate-900 dark:text-white sm:text-xl">{order.source.title}</h1>
+        <div className="min-w-0 break-words">
+          <h1 className="aru-content-title text-base font-bold leading-tight sm:text-xl">{order.source.title}</h1>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{formatCustomOrderCode(order.id)}</p>
           <div className="mt-1"><CustomOrderBadge value={order.status} /></div>
         </div>
