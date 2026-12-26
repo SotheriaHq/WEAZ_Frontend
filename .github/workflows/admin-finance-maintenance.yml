@@ -1,0 +1,21 @@
+name: Admin finance console truth and maintenance
+on:
+  pull_request:
+    paths:
+      - 'src/pages/admin/AdminFinancePage.tsx'
+      - 'src/pages/admin/AdminFinancePage.maintenance.test.tsx'
+      - '.github/workflows/admin-finance-maintenance.yml'
+permissions:
+  contents: read
+jobs:
+  finance-console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --maxWorkers=2 src/pages/admin/AdminFinancePage.maintenance.test.tsx
