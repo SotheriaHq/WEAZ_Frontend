@@ -1,30 +1,74 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { hasSeenTour, markTourSeen } from '@/utils/tourPreferences';
 
 const KEY = 'wiez_tour_runway_web';
 const steps = [
-  { title: 'Explore looks', body: 'Scroll or swipe up and down to move between looks. Use the left and right arrows to browse photos within a look.' },
-  { title: 'Join the conversation', body: 'Read comments in the details panel and write a comment without leaving the look. Comments scroll independently.' },
-  { title: 'Connect with a brand', body: 'Message Brand opens your existing conversation or lets you write a new one. Use Bag It when the look is available to order.' },
+  { target: '.desktop-runway-stage-controls', title: 'Explore looks', body: 'Scroll or swipe up and down to move between looks. Use the left and right arrows to browse photos within a look.' },
+  { target: '.desktop-runway-comment-composer', title: 'Join the conversation', body: 'Read comments in the details panel and write a comment without leaving the look. Comments scroll independently.' },
+  { target: '.desktop-runway-primary-actions button[aria-label="Message Brand"]', title: 'Connect with a brand', body: 'Message Brand opens your existing conversation or lets you write a new one. Use Bag It when the look is available to order.' },
 ] as const;
 
+type Rect = { top:number;left:number;width:number;height:number };
+
 export default function RunwayGuide({actorId, auto, children}: {actorId?: string | null; auto:boolean; children:ReactNode}) {
-  // Existing preference storage holds only a scoped seen flag, no content, analytics or network calls.
   const actor = actorId || 'guest';
   const panelId = useId();
+  const help = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const [step, setStep] = useState<number|null>(() => auto && !hasSeenTour(KEY, actor) ? 0 : null);
+  const [rect, setRect] = useState<Rect|null>(null);
   const open = step !== null;
   useEffect(() => { if (open) markTourSeen(KEY,actor); },[actor,open]);
   const close = () => { markTourSeen(KEY,actor); setStep(null); };
+  useLayoutEffect(() => {
+    if (step === null) return;
+    const root = help.current?.closest('.desktop-runway-stage');
+    if (!root) return;
+    const measure = () => {
+      const target = root.querySelector(steps[step].target);
+      const r = target?.getBoundingClientRect();
+      setRect(previous => {
+        const next = r && r.width > 0 && r.height > 0 ? {top:r.top,left:r.left,width:r.width,height:r.height} : null;
+        return previous && next && previous.top===next.top && previous.left===next.left && previous.width===next.width && previous.height===next.height ? previous : next;
+      });
+    };
+    measure();
+    const observer = new MutationObserver(measure);
+    observer.observe(root,{childList:true,subtree:true});
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    resize?.observe(root);
+    window.addEventListener('resize',measure);
+    window.addEventListener('scroll',measure,true);
+    return () => { observer.disconnect(); resize?.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true); };
+  },[step]);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panel.current?.focus({preventScroll:true});
+    const onKeyDown = (event:KeyboardEvent) => { if(event.key==='Escape') {event.preventDefault();setStep(null);} };
+    window.addEventListener('keydown',onKeyDown);
+    return () => {window.removeEventListener('keydown',onKeyDown); if(panel.current?.contains(document.activeElement) || document.activeElement===document.body) (previous?.isConnected ? previous : help.current)?.focus({preventScroll:true});};
+  },[open]);
+  const width = Math.min(340,window.innerWidth-24);
+  const left = rect ? Math.max(12,Math.min(rect.left + rect.width/2-width/2,window.innerWidth-width-12)) : 12;
+  const below = rect && window.innerHeight-(rect.top+rect.height)>230;
+  const top = rect && below ? Math.max(12,rect.top+rect.height+12) : undefined;
+  const bottom = rect && !below ? Math.max(12,window.innerHeight-rect.top+12) : rect ? undefined : 12;
   return <>
-    <div className="desktop-runway-stage-controls">{children}<button type="button" aria-label="Runway help" title="Runway help" aria-expanded={open} aria-controls={panelId} onClick={()=>setStep(open ? null : 0)}>?</button></div>
-    {step !== null ? <section id={panelId} className="desktop-runway-guide" aria-label="Runway guide">
-      <div aria-live="polite"><strong>{step+1}/3 · {steps[step].title}</strong><p>{steps[step].body}</p></div>
-      <div className="desktop-runway-guide-actions">
-        {step > 0 ? <button type="button" onClick={()=>setStep(step-1)}>Back</button> : null}
-        <button type="button" onClick={close}>{step===steps.length-1?'Done':'Skip'}</button>
-        {step < steps.length-1 ? <button type="button" onClick={()=>setStep(step+1)}>Next</button> : null}
+    <div className="desktop-runway-stage-controls">{children}<button ref={help} type="button" aria-label="Runway help" title="Runway help" aria-expanded={open} aria-controls={open?panelId:undefined} onClick={()=>open ? close() : setStep(0)}>?</button></div>
+    {step !== null ? <OverlayPortal>
+      <div className="desktop-runway-guide-overlay">
+        {rect ? <div aria-hidden="true" className="desktop-runway-guide-spotlight" style={{top:rect.top-4,left:rect.left-4,width:rect.width+8,height:rect.height+8}}/> : null}
+        <section ref={panel} tabIndex={-1} id={panelId} className="desktop-runway-guide" aria-label="Runway guide" style={{left,width,top,bottom,maxHeight:top!==undefined?Math.max(100,window.innerHeight-top-12):bottom!==undefined?Math.max(100,window.innerHeight-bottom-12):undefined}}>
+          <div aria-live="polite"><strong>{step+1}/3 · {steps[step].title}</strong><p>{steps[step].body}</p></div>
+          <div className="desktop-runway-guide-actions">
+            {step > 0 ? <button type="button" onClick={()=>setStep(step-1)}>Back</button> : null}
+            <button type="button" onClick={close}>{step===steps.length-1?'Done':'Skip'}</button>
+            {step < steps.length-1 ? <button type="button" onClick={()=>setStep(step+1)}>Next</button> : null}
+          </div>
+        </section>
       </div>
-    </section> : null}
+    </OverlayPortal> : null}
   </>;
 }
