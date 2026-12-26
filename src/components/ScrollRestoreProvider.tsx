@@ -17,7 +17,7 @@ interface ScrollEntry {
 }
 
 interface ScrollRestoreContextType {
-  saveScrollPosition: (key: string, y: number, filterState?: Record<string, any>, selectedIndex?: number, anchor?: ScrollReturnAnchor) => void;
+  saveScrollPosition: (key: string, y: number, filterState?: Record<string, any>, selectedIndex?: number, anchor?: ScrollReturnAnchor | null) => void;
   getScrollPosition: (key: string) => ScrollEntry | undefined;
   clearScrollPosition: (key: string) => void;
 }
@@ -37,8 +37,18 @@ export const ScrollRestoreProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const saveScrollPosition = useCallback(
-    (key: string, y: number, filterState?: Record<string, any>, selectedIndex?: number, anchor?: ScrollReturnAnchor) => {
-      scrollPositions.current.set(key, { y, filterState, selectedIndex, savedAt: Date.now(), anchor });
+    (key: string, y: number, filterState?: Record<string, any>, selectedIndex?: number, anchor?: ScrollReturnAnchor | null) => {
+      const previous = scrollPositions.current.get(key);
+      // Numeric position updates cannot replace an explicit pending View All
+      // snapshot. Passing null deliberately clears it (user movement, other
+      // navigation, or completion of the one-shot restoration).
+      const keepPending = anchor === undefined && previous?.anchor;
+      scrollPositions.current.set(key, {
+        y: keepPending ? previous.y : y,
+        filterState, selectedIndex,
+        savedAt: keepPending ? previous.savedAt : Date.now(),
+        anchor: anchor === null ? undefined : anchor ?? previous?.anchor,
+      });
     },
     [],
   );
@@ -149,8 +159,8 @@ export const useScrollRestore = (key: string, containerSelector?: string, preser
         cleanup();
         // A later navigation may have already captured a different entry.
         // Never replace that entry with this older restoration.
-        if (getScrollPosition(key) === entry) {
-          saveScrollPosition(key, window.scrollY, entry.filterState, entry.selectedIndex);
+        if (getScrollPosition(key)?.anchor === anchor) {
+          saveScrollPosition(key, window.scrollY, entry.filterState, entry.selectedIndex, null);
         }
       };
       const keyScroll = (event: KeyboardEvent) => {
@@ -165,6 +175,7 @@ export const useScrollRestore = (key: string, containerSelector?: string, preser
       window.addEventListener('keydown', keyScroll);
       return cleanup;
     }
+    if (anchor) saveScrollPosition(key, entry.y, entry.filterState, entry.selectedIndex, null);
     const restore = () => {
       if (!restoringInitialPosition.current) return;
       if (container) container.scrollTop = target;
@@ -234,9 +245,9 @@ export const useScrollRestore = (key: string, containerSelector?: string, preser
     }
 
     if (containerRef.current) {
-      saveScrollPosition(key, y);
+      saveScrollPosition(key, y, undefined, undefined, null);
     } else if (!containerSelector) {
-      saveScrollPosition(key, y);
+      saveScrollPosition(key, y, undefined, undefined, null);
     }
   }, [key, containerSelector, getScrollPosition, saveScrollPosition]);
 

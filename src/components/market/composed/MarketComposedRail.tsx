@@ -92,7 +92,7 @@ function MarketComposedRailImpl({
     });
   };
 
-  const trackViewAll = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const trackViewAll = () => {
     onTrackSignal({
       targetType: 'SECTION',
       targetId: section.key,
@@ -100,6 +100,8 @@ function MarketComposedRailImpl({
       surface: 'MARKET_HOME',
       sectionKey: section.key,
     });
+  };
+  const captureViewAll = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
     onViewAll(section, event.currentTarget);
   };
@@ -144,6 +146,7 @@ function MarketComposedRailImpl({
             <Link
               id={`market-return-${encodeURIComponent(section.key)}-header`}
               to={viewAllHref}
+              onClickCapture={captureViewAll}
               onClick={trackViewAll}
               aria-label={`${section.viewAll.label}: ${section.title}`}
               className="rounded-full px-1 text-xs font-bold text-purple-700 underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 dark:text-purple-300 sm:text-sm"
@@ -208,6 +211,7 @@ function MarketComposedRailImpl({
             <Link
               id={`market-return-${encodeURIComponent(section.key)}-tail`}
               to={viewAllHref}
+              onClickCapture={captureViewAll}
               onClick={trackViewAll}
               tabIndex={-1}
               className="group flex w-[132px] flex-col items-center justify-center gap-2 rounded-2xl bg-gray-50 p-4 text-center outline-none transition-colors hover:bg-purple-50 dark:bg-white/[0.04] dark:hover:bg-purple-950/30 sm:w-[168px]"

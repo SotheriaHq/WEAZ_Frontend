@@ -87,7 +87,7 @@ function MarketComposedHome({
     if (isAuth) void dispatch(fetchWishlist({ page: 1, limit: 100 }));
   }, [dispatch, isAuth]);
 
-  const beforeNavigate = useCallback(() => saveScrollPosition(scrollKey, window.scrollY), [saveScrollPosition, scrollKey]);
+  const beforeNavigate = useCallback(() => saveScrollPosition(scrollKey, window.scrollY, undefined, undefined, null), [saveScrollPosition, scrollKey]);
   const saveViewAllAnchor = useCallback((element: HTMLAnchorElement) => {
     const rail = element.closest<HTMLElement>('[data-market-return-rail]');
     const anchor: ScrollReturnAnchor = {
@@ -105,7 +105,7 @@ function MarketComposedHome({
   const beforeOpenFullCatalog = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
     saveViewAllAnchor(event.currentTarget);
-    saveScrollPosition(FULL_MARKET_SCROLL_KEY, 0);
+    saveScrollPosition(FULL_MARKET_SCROLL_KEY, 0, undefined, undefined, null);
   }, [saveScrollPosition, saveViewAllAnchor]);
   const flush = useCallback(() => void flushMarketSignals(), [flushMarketSignals]);
   const { openFor, overlay } = useMarketItemOpener({ track: trackMarketSignal, flush, beforeNavigate });
@@ -157,7 +157,7 @@ function MarketComposedHome({
         backHref={fullCatalog ? homeHref : undefined}
         showCatalog={fullCatalog || (!emptyMarket && sectionsSettled)}
         previewLimit={fullCatalog ? undefined : 3}
-        viewAll={!fullCatalog && catalog.items.length > 0 ? <Link id="market-return-full-catalog" to={`/market?${fullQuery.toString()}`} onClick={beforeOpenFullCatalog} className="font-bold text-[color:var(--wiez-text-primary)]">View all</Link> : undefined}
+        viewAll={!fullCatalog && catalog.items.length > 0 ? <Link id="market-return-full-catalog" to={`/market?${fullQuery.toString()}`} onClickCapture={beforeOpenFullCatalog} className="font-bold text-[color:var(--wiez-text-primary)]">View all</Link> : undefined}
         leadingControls={<div role="group" aria-label="Audience" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
             <MarketFilterChip label="All" pressed={filters.audience.length === 0} onToggle={() => setAudience(null)} />
             {AUDIENCES.map((value) => (

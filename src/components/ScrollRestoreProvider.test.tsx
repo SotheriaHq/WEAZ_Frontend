@@ -59,7 +59,11 @@ it('restores a one-shot exact route anchor after late geometry, then stops on de
     }));
     // A layout-induced, nonzero scroll can fire before Link navigation
     // unmounts the source and its scroll listener.
-    act(() => window.scrollTo(0, 620));
+    act(() => {
+      window.scrollTo(0, 620);
+      // A separate numeric writer cannot evict the exact clicked anchor.
+      hook.result.current.saveScrollPosition('home', 610);
+    });
     expect(hook.result.current.getScrollPosition('home')?.anchor?.elementId).toBe(target.id);
     expect(hook.result.current.getScrollPosition('home')?.y).toBe(700);
     hook.rerender({ key: 'other' });

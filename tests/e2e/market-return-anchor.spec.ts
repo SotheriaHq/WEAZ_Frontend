@@ -36,11 +36,18 @@ async function setup(page: Page) {
     const calls: unknown[] = [];
     const original = window.scrollTo.bind(window);
     window.scrollTo = ((first: number | ScrollToOptions, second?: number) => {
-      calls.push({ route: location.pathname + location.search, before: scrollY, target: typeof first === 'number' ? second : first.top });
+      calls.push({ type: 'scrollTo', ms: Math.round(performance.now()), route: location.pathname + location.search, before: scrollY, target: typeof first === 'number' ? second : first.top });
       if (calls.length > 30) calls.shift();
       if (typeof first === 'number') original(first, second ?? 0);
       else original(first);
     }) as typeof window.scrollTo;
+    for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown', 'popstate', 'pageshow']) {
+      window.addEventListener(type, event => {
+        calls.push({ type: event.type, ms: Math.round(performance.now()), route: location.pathname + location.search,
+          y: scrollY, ...(event instanceof PageTransitionEvent ? { persisted: event.persisted } : {}) });
+        if (calls.length > 30) calls.shift();
+      }, { capture: true, passive: true });
+    }
     Object.defineProperty(window, '__fixtureReturnScrollCalls', { value: calls });
   });
   let releaseImage: () => void = () => {};
