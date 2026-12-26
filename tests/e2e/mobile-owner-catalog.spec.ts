@@ -303,7 +303,7 @@ for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as
     await main.getByText('Fixture Collection',{exact:true}).click();
     await expect(main.getByRole('heading',{name:'Fixture Collection'})).toBeVisible();
     await expect(counts).toHaveCount(0);
-    await expect(main.getByRole('button',{name:'Add All to Bag'})).toBeVisible();
+    await expect(main.getByRole('button',{name:'Bag All'})).toBeVisible();
     await main.getByRole('button',{name:'Store',exact:true}).click();
     await expect(jacket).toBeVisible();
     await expect(counts).toHaveCount(0);
@@ -336,6 +336,6 @@ for(const viewer of ['guest','shopper','owner'] as const){
     await expect(main.getByRole('heading',{name:'Fixture Collection'})).toBeVisible({timeout:20000});
     await expect(main.getByText('Fixture Dress',{exact:true})).toBeVisible();
     await expect(main.getByText('2 products',{exact:true})).toHaveCount(viewer==='owner'?1:0);
-    await expect(main.getByRole('button',{name:'Add All to Bag'})).toBeVisible();
+    await expect(main.getByRole('button',{name:'Bag All'})).toBeVisible();
   });
 }

@@ -13,7 +13,7 @@ test.describe('collection bagging', () => {
     await signInWithSeedUser(page);
     await openSeedPath(page, baggingSeed.collectionAllEligiblePath);
 
-    await page.getByRole('button', { name: /add all to bag/i }).click();
+    await page.getByRole('button', { name: /bag all/i }).click();
     await expect(page.getByRole('dialog', { name: /add collection to bag/i })).toBeVisible({ timeout: 15000 });
     await page.getByRole('button', { name: /add \d+ items to bag/i }).click();
     await expect(page.getByText(/added \d+ items? to your bag/i)).toBeVisible({ timeout: 15000 });
@@ -28,7 +28,7 @@ test.describe('collection bagging', () => {
     await signInWithSeedUser(page);
     await openSeedPath(page, baggingSeed.collectionMixedPath);
 
-    await page.getByRole('button', { name: /add all to bag/i }).click();
+    await page.getByRole('button', { name: /bag all/i }).click();
     await expect(page.getByRole('dialog', { name: /add collection to bag/i })).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('heading', { name: /unavailable/i })).toBeVisible();
     await expect(page.getByText(/out of stock|measurements required|already in your bag/i).first()).toBeVisible();
