@@ -5,10 +5,10 @@ import {
   BRAND_ASSETS,
   PRODUCT_CATEGORY,
   PRODUCT_NAME,
-  PUBLIC_WEB_URL,
 } from '@/brand/identity';
 import { trackPageView } from '@/observability/analytics';
 import { isSeoNoindexClientPath } from '@/utils/seoPaths';
+import { getAppBaseUrl } from '@/utils/publicUrlBuilder';
 
 const DEFAULT_TITLE = PRODUCT_NAME;
 const DEFAULT_DESCRIPTION = PRODUCT_CATEGORY;
@@ -57,31 +57,32 @@ const upsertJsonLd = (payload?: Record<string, unknown>) => {
   document.head.appendChild(script);
 };
 
-const resolveOrigin = () =>
-  PUBLIC_WEB_URL.startsWith('http')
-    ? PUBLIC_WEB_URL.replace(/\/+$/, '')
-    : window.location.origin;
+const STATIC_PAGE_TITLES: Record<string, string> = {
+  '/market': `Market | ${PRODUCT_NAME}`,
+  '/size-charts': `Size Charts | ${PRODUCT_NAME}`,
+};
 
 const applyFallbackMeta = (
   pathname: string,
   robots: 'index,follow' | 'noindex,nofollow' = 'index,follow',
 ) => {
-  const origin = resolveOrigin();
+  const origin = getAppBaseUrl();
   const canonical = `${origin}${pathname === '/' ? '' : pathname}`;
 
-  document.title = DEFAULT_TITLE;
+  const title = STATIC_PAGE_TITLES[pathname] ?? DEFAULT_TITLE;
+  document.title = title;
   upsertMeta('name', 'description', DEFAULT_DESCRIPTION);
   upsertMeta('name', 'robots', robots);
   upsertLink('canonical', canonical);
   upsertMeta('property', 'og:site_name', DEFAULT_TITLE);
   upsertMeta('property', 'og:locale', 'en_US');
-  upsertMeta('property', 'og:title', DEFAULT_TITLE);
+  upsertMeta('property', 'og:title', title);
   upsertMeta('property', 'og:description', DEFAULT_DESCRIPTION);
   upsertMeta('property', 'og:type', 'website');
   upsertMeta('property', 'og:url', canonical);
   upsertMeta('property', 'og:image', `${origin}${DEFAULT_IMAGE}`);
   upsertMeta('name', 'twitter:card', 'summary_large_image');
-  upsertMeta('name', 'twitter:title', DEFAULT_TITLE);
+  upsertMeta('name', 'twitter:title', title);
   upsertMeta('name', 'twitter:description', DEFAULT_DESCRIPTION);
   upsertMeta('name', 'twitter:image', `${origin}${DEFAULT_IMAGE}`);
   upsertJsonLd(undefined);
@@ -126,6 +127,11 @@ const SeoHead: React.FC = () => {
       };
     }
 
+    // Set known public titles before slow metadata loads, without indexing pending pages.
+    if (STATIC_PAGE_TITLES[location.pathname]) {
+      applyFallbackMeta(location.pathname, 'noindex,nofollow');
+    }
+
     void (async () => {
       try {
         const meta = await SeoApi.resolvePageMeta(path);
@@ -133,7 +139,7 @@ const SeoHead: React.FC = () => {
         applyResolvedMeta(meta);
       } catch {
         if (!active) return;
-        const robots = isSeoNoindexClientPath(location.pathname)
+        const robots = isSeoNoindexClientPath(location.pathname) || location.pathname === '/size-charts'
           ? 'noindex,nofollow'
           : 'index,follow';
         applyFallbackMeta(location.pathname, robots);
