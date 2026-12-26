@@ -484,10 +484,10 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
   ];
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5 sm:space-y-2">
       {!embedded && <AdminBreadcrumb compact segments={[{ label: 'Content Review' }]} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 sm:gap-y-2">
         <div className="min-w-0 flex-1 basis-60">
           {embedded ? (
             <h2 className="text-base font-bold leading-tight text-gray-900 dark:text-white">Content Review</h2>
@@ -511,12 +511,12 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
         </button>
       </div>
 
-      <section className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-1.5 sm:gap-2 lg:grid-cols-4">
         {summaryItems.map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.label} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-              <div className="flex min-w-0 flex-1 basis-20 items-center gap-1.5">
+            <div key={item.label} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 sm:py-2 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="flex min-w-0 flex-1 basis-0 sm:basis-20 items-center gap-1.5">
                 <Icon className={`shrink-0 ${item.tone}`} size={16} aria-hidden="true" />
                 <p className="min-w-0 break-words text-xs font-semibold leading-tight text-gray-500 dark:text-gray-400">{item.label}</p>
               </div>
@@ -526,8 +526,8 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
         })}
       </section>
 
-      <section className="rounded-xl border border-gray-200/70 bg-white/80 p-2 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <section className="rounded-xl border border-gray-200/70 bg-white/80 p-1.5 sm:p-2 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="grid grid-cols-1 gap-1.5 sm:gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4">
           <UniversalSelect value={filters.status} onChange={(value) => setFilters((current) => ({ ...current, status: value }))} options={STATUS_OPTIONS} placeholder="Submission status" size="sm" reserveErrorSpace={false} />
           <UniversalSelect value={filters.entityType} onChange={(value) => setFilters((current) => ({ ...current, entityType: value }))} options={TYPE_OPTIONS} placeholder="Content type" size="sm" reserveErrorSpace={false} />
           <UniversalSelect value={filters.trustTier} onChange={(value) => setFilters((current) => ({ ...current, trustTier: value }))} options={TRUST_OPTIONS} placeholder="Trust tier" size="sm" reserveErrorSpace={false} />

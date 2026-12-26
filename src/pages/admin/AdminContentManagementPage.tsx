@@ -314,10 +314,10 @@ const AdminContentManagementPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5 sm:space-y-2">
       <AdminBreadcrumb compact segments={[{ label: 'Content Management' }]} />
-      <section className="rounded-xl border border-slate-100/80 bg-white p-2.5 shadow-xs dark:border-white/5 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <section className="rounded-xl border border-slate-100/80 bg-white p-1.5 sm:p-2.5 shadow-xs dark:border-white/5 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 sm:gap-y-2">
           <div className="min-w-0 flex-1 basis-60">
             <h1 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white">Content Management</h1>
             <p className="mt-0.5 text-xs leading-normal text-slate-500 dark:text-slate-400">
@@ -353,7 +353,7 @@ const AdminContentManagementPage: React.FC = () => {
       <div className="rounded-2xl border border-slate-100 bg-white shadow-2xs overflow-hidden flex flex-col dark:border-white/5 dark:bg-slate-900">
         {/* Unified Compact Toolbar */}
         <div className="border-b border-slate-100 bg-white p-2 sm:px-3 flex flex-wrap gap-2 justify-between items-center dark:border-white/5 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2 flex-1 basis-60 min-w-0">
+          <div className={`flex flex-wrap items-center gap-2 flex-1 min-w-0 ${tab === 'designs' ? 'basis-60' : 'basis-32 sm:basis-60'}`}>
             {/* Search input with icon */}
             <div className="relative w-full sm:w-60 lg:w-64 shrink-0">
               <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
