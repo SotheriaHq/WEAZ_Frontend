@@ -40,7 +40,7 @@ jobs:
         run: node --test scripts/test-cloudflare-deploy-wait.cjs
 
       - name: Robots upstream fallback contract
-        run: npx vitest run tests/edge/robots.test.ts tests/edge/html-indexing.test.ts
+        run: npx vitest run tests/edge/robots.test.ts tests/edge/html-indexing.test.ts src/components/seo/SeoHead.test.tsx
 
       - name: Build
         run: npm run build
