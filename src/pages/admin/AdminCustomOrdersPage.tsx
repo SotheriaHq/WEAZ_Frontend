@@ -421,7 +421,7 @@ const AdminCustomOrdersPage: React.FC = () => {
                   {risk?.brandRisk.map((entry) => (
                     <div key={entry.brandId} className="rounded-2xl border border-black/10 px-4 py-3 text-sm dark:border-white/10">
                       <div className="flex items-center justify-between gap-4"><span className="font-medium text-slate-900 dark:text-white">{entry.brandName ?? entry.brandId}</span><span className="text-xs font-semibold text-rose-600 dark:text-rose-300">Risk {entry.riskScore}</span></div>
-                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Disputes {entry.disputesOpened} • Refunds {entry.refundsInitiated} • Stale {entry.staleOrders}</div>
+                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Open disputes {entry.currentOpenDisputes ?? entry.disputesOpened} • Refunds {entry.refundsInitiated} • Stale {entry.staleOrders}</div>
                     </div>
                   ))}
                 </div>
