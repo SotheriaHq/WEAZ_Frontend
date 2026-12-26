@@ -226,3 +226,35 @@
     outline-offset: 2px;
   }
 }
+
+/* Bottom navigation: no sliding indicator behind the current item. The
+   marker element stays for layout and tests, but it draws nothing. The
+   current item shows bold text and a slight scale, like a selected tab. */
+.island-glide {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.island-dock-pill button[aria-current='page'] {
+  color: var(--text-primary) !important;
+  -webkit-text-stroke: var(--aru-selected-stroke) currentColor;
+}
+
+/* The scale sits on the icon and label so the button's own box, which
+   other parts of the dock measure, does not change size. */
+.island-dock-pill button > span {
+  transition: scale var(--aru-scale-duration) ease-out;
+}
+.island-dock-pill button[aria-current='page'] > span,
+.island-dock-pill button[aria-expanded='true'] > span {
+  scale: 1.08;
+}
+
+/* Active glass controls on photos keep their glass, with no tint or glow. */
+.wiez-lg-surface.wiez-lg-stage.wiez-lg-active[data-lg-lens='on'] {
+  background-color: rgb(0 0 0 / 0.28) !important;
+  background-image: var(--wiez-lg-material, none) !important;
+  box-shadow: none !important;
+}
