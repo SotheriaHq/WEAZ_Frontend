@@ -1560,7 +1560,7 @@ const MessagingManagementPage: React.FC = () => {
       {/*  LEFT PANEL — Conversation List                               */}
       {/* ============================================================ */}
       {/*
-        Full width on a phone, a 320px rail from `lg`.
+        Full width below 1024px, a 17rem rail from the project’s `xl` breakpoint.
 
         `w-80 shrink-0` is a desktop rail measurement, and it was applied at
         every width. On a 390px phone showing the conversation list, that is a
@@ -1584,11 +1584,11 @@ const MessagingManagementPage: React.FC = () => {
         section had independent scrolling. The same omission applies to the two
         panes beside it.
 
-        Width: the rail is narrower at `lg` (iPad) than at `xl`, because at
-        1024–1279px a 320px rail plus the detail panel leaves the conversation
+        Width: the rail is narrower at `xl` (1024px) than at `2xl` (1440px), because
+        a 320px rail plus the detail panel leaves the conversation
         itself squeezed into whatever is left.
       */}
-      <div className={`w-full min-w-0 min-h-0 flex-col bg-gray-50/80 dark:bg-white/[0.03] lg:w-[17rem] lg:shrink-0 xl:w-80 ${activeId ? 'hidden lg:flex' : 'flex'}`}>
+      <div className={`w-full min-w-0 min-h-0 flex-col bg-gray-50/80 dark:bg-white/[0.03] xl:w-[17rem] xl:shrink-0 2xl:w-80 ${activeId ? 'hidden xl:flex' : 'flex'}`}>
         {/* Header */}
         <div className="shrink-0 px-4 pt-4 pb-3">
           <h1 className={location.pathname.startsWith('/studio') ? "sr-only" : "text-base font-semibold text-theme"}>Messages</h1>
@@ -1751,7 +1751,7 @@ const MessagingManagementPage: React.FC = () => {
       {/* ============================================================ */}
       {/*  CENTER PANEL — Active Chat                                   */}
       {/* ============================================================ */}
-      <div className={`flex flex-1 flex-col min-w-0 min-h-0 ${!activeId ? 'hidden lg:flex' : 'flex'}`}>
+      <div className={`flex flex-1 flex-col min-w-0 min-h-0 ${!activeId ? 'hidden xl:flex' : 'flex'}`}>
         {!activeConversation ? (
           <div className="flex h-full items-center justify-center">
             <div className="text-center">
@@ -1790,7 +1790,7 @@ const MessagingManagementPage: React.FC = () => {
                   }}
                   aria-label="Back to messages"
                   title="Back to messages"
-                  className="lg:hidden -ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl transition-colors hover:bg-gray-100 active:bg-gray-200 dark:hover:bg-white/10 dark:active:bg-white/[0.15]"
+                  className="xl:hidden -ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl transition-colors hover:bg-gray-100 active:bg-gray-200 dark:hover:bg-white/10 dark:active:bg-white/[0.15]"
                 >
                   <span aria-hidden="true">👈</span>
                 </button>
@@ -2016,7 +2016,7 @@ const MessagingManagementPage: React.FC = () => {
       {/*
         Detail panel appears only where there is room for three columns.
 
-        At `xl` (1280px) a 320px rail and a 288px detail panel leave the
+        Below `2xl` (1440px) a 320px rail and a 288px detail panel leave the
         conversation — the actual point of the screen — with the remainder,
         which on a landscape tablet reads as a thin strip between two wide
         panels. It now waits for `2xl`, and scrolls independently like the

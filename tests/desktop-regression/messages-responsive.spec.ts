@@ -73,7 +73,7 @@ const geometry = (element: Locator) => element.evaluate(target => {
     viewportWidth: innerWidth, viewportHeight: innerHeight, horizontalOverflow: document.documentElement.scrollWidth - innerWidth };
 });
 
-for (const width of [390, 760, 768, 820, 1363]) {
+for (const width of [390, 760, 768, 820, 1023, 1024, 1363]) {
   test(`Messages rail and conversation never overlap at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 936 });
     await setup(page);
@@ -81,12 +81,19 @@ for (const width of [390, 760, 768, 820, 1363]) {
     await expect(row).toBeVisible({ timeout: 30_000 });
     const listGeometry = await geometry(row);
     expect(listGeometry.overlap, JSON.stringify(listGeometry)).toBeLessThanOrEqual(1);
+    const listName = row.getByText(participantName, { exact: true });
+    const listNameGeometry = await listName.evaluate(el => ({ overflow: el.scrollWidth - el.clientWidth, truncation: getComputedStyle(el).textOverflow }));
+    expect(listNameGeometry.overflow).toBeLessThanOrEqual(1);
+    expect(listNameGeometry.truncation).toBe('clip');
     if (width < 1024) {
       await expect(page.getByPlaceholder('Type a message...')).toHaveCount(0);
     }
     await row.click();
     const heading = page.getByRole('heading', { name: participantName, exact: true });
     await expect(heading).toBeVisible();
+    const headingGeometry = await heading.evaluate(el => ({ overflow: el.scrollWidth - el.clientWidth, truncation: getComputedStyle(el).textOverflow }));
+    expect(headingGeometry.overflow).toBeLessThanOrEqual(1);
+    expect(headingGeometry.truncation).toBe('clip');
     const composer = page.getByPlaceholder('Type a message...');
     await expect(composer).toBeVisible();
     await expect(page.getByText(message.bodyText, { exact: true })).toBeVisible();
