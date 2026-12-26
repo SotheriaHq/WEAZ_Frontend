@@ -232,7 +232,7 @@ button.runway-reel-slide:not(:disabled):active {
     --wiez-brand-subtle: #f3e8ff;
     --wiez-brand-border: #e9d5ff;
 
-    --wiez-action-secondary-fill: rgb(var(--aru-calm-tint));
+    --wiez-action-secondary-fill: rgb(var(--palette-lagoon-200));
     --wiez-action-primary: #0a0a0a;
     --wiez-action-primary-hover: #171717;
     --wiez-action-primary-text: #ffffff;
@@ -391,8 +391,8 @@ button.runway-reel-slide:not(:disabled):active {
     --wiez-lg-shadow-elevated: 0 20px 48px -8px rgba(15, 23, 42, 0.14), 0 4px 14px rgba(15, 23, 42, 0.06);
     --wiez-lg-active-bg: linear-gradient(
       150deg,
-      rgb(var(--aru-calm) / 0.20) 0%,
-      rgb(var(--aru-calm) / 0.08) 100%
+      rgb(var(--aru-calm) / 0.30) 0%,
+      rgb(var(--aru-calm) / 0.16) 100%
     );
     --wiez-lg-active-border: transparent;
     --wiez-lg-active-text: rgb(var(--aru-selected-text));
@@ -457,7 +457,7 @@ button.runway-reel-slide:not(:disabled):active {
     --wiez-brand-subtle: rgba(175, 135, 244, 0.12);
     --wiez-brand-border: rgba(175, 135, 244, 0.24);
 
-    --wiez-action-secondary-fill: rgb(var(--aru-calm-tint));
+    --wiez-action-secondary-fill: rgb(var(--palette-lagoon-800));
     --wiez-action-primary: #fafafa;
     --wiez-action-primary-hover: #ffffff;
     --wiez-action-primary-text: #0a0a0a;
@@ -1249,8 +1249,8 @@ button.runway-reel-slide:not(:disabled):active {
   }
   /* Selected chips, tabs and nav items: the calm selection role, not the brand. */
   .wiez-lg-surface.wiez-lg-tone-brand-soft {
-    --wiez-lg-local-bg: rgb(var(--aru-calm) / 0.18);
-    --wiez-lg-local-hover-bg: rgb(var(--aru-calm) / 0.26);
+    --wiez-lg-local-bg: rgb(var(--aru-calm) / 0.24);
+    --wiez-lg-local-hover-bg: rgb(var(--aru-calm) / 0.32);
     color: var(--wiez-lg-active-text);
   }
   .aru-secondary-control:not(:disabled):not([aria-disabled='true']) {
