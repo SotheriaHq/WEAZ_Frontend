@@ -242,7 +242,7 @@ const BagFittingsModal: React.FC<BagFittingsModalProps> = ({
                               onChange={(event) => {
                                 setValues((current) => ({ ...current, [measurement]: event.target.value }));
                               }}
-                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-white/5 dark:text-white sm:rounded-2xl sm:px-4 sm:py-3"
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition dark:border-white/10 dark:bg-white/5 dark:text-white sm:rounded-2xl sm:px-4 sm:py-3"
                               placeholder="0"
                             />
                           </label>
@@ -265,7 +265,7 @@ const BagFittingsModal: React.FC<BagFittingsModalProps> = ({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5 sm:min-h-11 sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm"
+                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5 sm:min-h-11 sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm"
                     >
                       Close
                     </button>

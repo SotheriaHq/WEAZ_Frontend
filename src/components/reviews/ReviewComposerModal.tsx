@@ -349,7 +349,7 @@ const ReviewComposerModal: React.FC<ReviewComposerModalProps> = ({
                       className={`rounded-2xl border px-4 py-2 text-sm font-semibold transition-colors ${
                         rating === value
                           ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200'
-                          : 'border-gray-200 text-gray-600 hover:border-amber-300 hover:text-amber-700 dark:border-white/10 dark:text-gray-300 dark:hover:border-amber-400/40 dark:hover:text-amber-200'
+                          : 'border-gray-200 text-gray-600 hover:text-amber-700 dark:border-white/10 dark:text-gray-300 dark:hover:text-amber-200'
                       }`}
                     >
                       {`${'⭐'.repeat(value)}`}
@@ -367,7 +367,7 @@ const ReviewComposerModal: React.FC<ReviewComposerModalProps> = ({
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   maxLength={200}
-                  className="h-12 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm text-gray-900 outline-none ring-0 transition-colors focus:border-emerald-400 dark:border-white/10 dark:bg-[#111118] dark:text-white"
+                  className="h-12 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm text-gray-900 outline-none ring-0 transition-colors dark:border-white/10 dark:bg-[#111118] dark:text-white"
                   placeholder="What stood out?"
                 />
               </label>
@@ -381,7 +381,7 @@ const ReviewComposerModal: React.FC<ReviewComposerModalProps> = ({
                   onChange={(event) => setContent(event.target.value)}
                   maxLength={5000}
                   rows={6}
-                  className="w-full rounded-3xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none ring-0 transition-colors focus:border-emerald-400 dark:border-white/10 dark:bg-[#111118] dark:text-white"
+                  className="w-full rounded-3xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none ring-0 transition-colors dark:border-white/10 dark:bg-[#111118] dark:text-white"
                   placeholder="Share fit, quality, and what another buyer should know."
                 />
               </label>
@@ -400,7 +400,7 @@ const ReviewComposerModal: React.FC<ReviewComposerModalProps> = ({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={media.length >= MAX_ATTACHMENTS}
-                    className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:border-emerald-300 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-gray-200 dark:hover:border-emerald-400/40 dark:hover:text-emerald-200"
+                    className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-gray-200 dark:hover:text-emerald-200"
                   >
                     Add media
                   </button>

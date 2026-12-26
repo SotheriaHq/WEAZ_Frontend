@@ -293,6 +293,7 @@ export interface DisputeQueueRow {
   resolution: CustomOrderDisputeResolution | string | null;
 
   claimedByAdminId: string | null;
+  claimedByAdminName?: string | null;
   claimedAt: string | null;
   claimDueAt: string | null;
   claimOverdue: boolean;
@@ -434,6 +435,8 @@ export interface CustomOrderLedgerAllocation {
   id: string;
   allocationType: string;
   amount: number | string;
+  commissionAmount?: number | string | null;
+  netBrandAmount?: number | string | null;
   currency: string;
   status: string;
   eligibleAt?: string | null;
@@ -882,6 +885,7 @@ export interface CustomOrderRiskDashboard {
     refundsInitiated: number;
     adminEscalations: number;
     currentStaleOrders: number;
+    currentOpenDisputes?: number;
     currentAcceptanceSlaRisk: number;
     currentAcceptanceTimeouts: number;
     rushOrdersWithExceptions: number;

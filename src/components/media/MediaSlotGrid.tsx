@@ -189,7 +189,7 @@ export const MediaSlotGrid: React.FC<MediaSlotGridProps> = ({
                     ? 'border-purple-600 ring-2 ring-purple-600/30'
                     : isMissing
                       ? 'border-dashed border-purple-500/40 bg-purple-500/5'
-                      : 'border-gray-200 dark:border-white/10 surface-subtle hover:border-purple-500/40'
+                      : 'border-gray-200 dark:border-white/10 surface-subtle'
             } ${
               disabled
                 ? 'opacity-60 cursor-not-allowed'

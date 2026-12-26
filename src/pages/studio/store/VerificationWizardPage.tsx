@@ -912,7 +912,7 @@ function VerificationWizardContent() {
                           <div className="absolute -inset-2 rounded-full bg-primary/10 animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite]"></div>
                         </div>
                       ) : (
-                        <div className="w-6 h-6 rounded-full bg-surface-container-high border border-outline-variant/40 text-on-surface-variant flex items-center justify-center shrink-0 z-10 text-[11px] font-medium group-hover:border-primary/50 group-hover:text-primary transition-colors">
+                        <div className="w-6 h-6 rounded-full bg-surface-container-high border border-outline-variant/40 text-on-surface-variant flex items-center justify-center shrink-0 z-10 text-[11px] font-medium group-hover:text-primary transition-colors">
                           {index + 1}
                         </div>
                       )}
@@ -1197,7 +1197,7 @@ function VerificationWizardContent() {
                               ? 'border-primary bg-primary/10 scale-[0.99]'
                               : value
                                 ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-500/40 dark:bg-emerald-500/10'
-                                : 'border-outline-variant/40 bg-surface-container-low hover:border-primary/50'
+                                : 'border-outline-variant/40 bg-surface-container-low'
                           }`}
                           onDragOver={(e) => {
                             e.preventDefault();

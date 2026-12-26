@@ -395,7 +395,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: index * 0.04 }}
-                        className="group relative flex gap-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/80 border border-gray-200/80 dark:border-gray-700/60 shadow-sm hover:shadow-md hover:border-calm-border transition-all duration-200"
+                        className="group relative flex gap-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/80 border border-gray-200/80 dark:border-gray-700/60 shadow-sm hover:shadow-md transition-all duration-200"
                       >
                         {/* Delete button - top right */}
                         {cartLineQuantityLimit(item) !== 0 && (
@@ -403,7 +403,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                           onClick={() => handleRemoveItem(item.id)}
                           disabled={isLoading}
                           aria-label={`Remove ${item.product.name}`}
-                          className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10"
+                          className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10"
                         >
                           <Trash2 size={12} />
                         </button>
@@ -550,7 +550,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                                 aria-label={`Remove ${customLine.sourceTitle}`}
                                 onClick={() => void handleRemoveCustomLine(customLine.sessionId)}
                                 disabled={updatingCustomLineId === customLine.sessionId}
-                                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
+                                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
                               >
                                 <Trash2 size={12} />
                               </button>

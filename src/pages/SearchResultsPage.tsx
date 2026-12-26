@@ -68,7 +68,7 @@ export const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full min-h-14 min-w-0 items-center gap-2.5 rounded-xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 px-2.5 py-2 text-left transition-colors hover:border-current focus-visible:outline focus-visible:outline-2 sm:px-3 dark:border-white/10 dark:bg-white/5"
+      className="flex w-full min-h-14 min-w-0 items-center gap-2.5 rounded-xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 px-2.5 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 sm:px-3 dark:border-white/10 dark:bg-white/5"
     >
       <div className="flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 text-base dark:bg-white/10">
         {item.imageUrl ? (

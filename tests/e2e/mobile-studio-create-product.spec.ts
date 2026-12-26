@@ -127,7 +127,7 @@ for(const width of [320,360,390]){
     await hashtag.fill('fixtureweave');
     await expect(hashtag).toHaveCSS('box-shadow','none');
     await expect(hashtag).toHaveCSS('border-bottom-width','0px');
-    await expect(hashtag).toHaveCSS('outline-style','solid');
+    await expect(hashtag).toHaveCSS('outline-style','none');
     await expect(hashtag).toHaveCSS('transform','none');
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath(`selected-${width}.png`),animations:'disabled'});
