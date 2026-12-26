@@ -223,6 +223,12 @@ export const useScrollRestore = (key: string, containerSelector?: string, preser
     const y = container ? container.scrollTop : window.scrollY;
     const existing = getScrollPosition(key);
 
+    // A View All click has already captured the exact source. Layout/route
+    // teardown can emit nonzero scroll events before React removes this
+    // listener. Keep that one-shot snapshot intact until the return effect
+    // consumes it; a blocked navigation cannot suppress saves indefinitely.
+    if (existing?.anchor && Date.now() - existing.savedAt < 5000) return;
+
     if (y === 0 && existing && existing.y > 0 && Date.now() - existing.savedAt < 1200) {
       return;
     }

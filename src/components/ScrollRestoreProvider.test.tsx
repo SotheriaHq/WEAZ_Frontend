@@ -51,12 +51,18 @@ it('restores a one-shot exact route anchor after late geometry, then stops on de
     x: 0, y: documentTop - y, toJSON: () => ({}) }) as DOMRect;
   vi.spyOn(target, 'getBoundingClientRect').mockImplementation(rect);
   const wrapper = ({ children }: { children: React.ReactNode }) => <ScrollRestoreProvider>{children}</ScrollRestoreProvider>;
-  const hook = renderHook(({ key }) => useScrollRestore(key, undefined, true), { wrapper, initialProps: { key: 'other' } });
+  const hook = renderHook(({ key }) => useScrollRestore(key, undefined, true), { wrapper, initialProps: { key: 'home' } });
   const route = window.location.pathname + window.location.search + window.location.hash;
   try {
     act(() => hook.result.current.saveScrollPosition('home', 700, undefined, undefined, {
       elementId: target.id, viewportTop: 200, route, restoreFocus: false,
     }));
+    // A layout-induced, nonzero scroll can fire before Link navigation
+    // unmounts the source and its scroll listener.
+    act(() => window.scrollTo(0, 620));
+    expect(hook.result.current.getScrollPosition('home')?.anchor?.elementId).toBe(target.id);
+    expect(hook.result.current.getScrollPosition('home')?.y).toBe(700);
+    hook.rerender({ key: 'other' });
     hook.rerender({ key: 'home' });
     expect(y).toBe(700);
     act(() => { documentTop += 220; vi.advanceTimersByTime(1300); });

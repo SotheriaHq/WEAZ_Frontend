@@ -29,9 +29,20 @@ const list = { items, pagination: { hasNextPage: false, nextCursor: null },
   meta: { fallbackReason: null, notice: null }, total: items.length, facets };
 
 async function setup(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('aru.consent.v1', JSON.stringify({
-    version: '2026-04-20', essential: true, analytics: false, personalization: false, updatedAt: '2026-11-25T00:00:00.000Z',
-  })));
+  await page.addInitScript(() => {
+    localStorage.setItem('aru.consent.v1', JSON.stringify({
+      version: '2026-04-20', essential: true, analytics: false, personalization: false, updatedAt: '2026-11-25T00:00:00.000Z',
+    }));
+    const calls: unknown[] = [];
+    const original = window.scrollTo.bind(window);
+    window.scrollTo = ((first: number | ScrollToOptions, second?: number) => {
+      calls.push({ route: location.pathname + location.search, before: scrollY, target: typeof first === 'number' ? second : first.top });
+      if (calls.length > 30) calls.shift();
+      if (typeof first === 'number') original(first, second ?? 0);
+      else original(first);
+    }) as typeof window.scrollTo;
+    Object.defineProperty(window, '__fixtureReturnScrollCalls', { value: calls });
+  });
   let releaseImage: () => void = () => {};
   const delayedImage = new Promise<void>(resolve => { releaseImage = resolve; });
   await page.route('**/*', async route => {
@@ -94,6 +105,7 @@ for (const width of [390, 1363]) {
     await expect(page).not.toHaveURL(/view=all|\/market\/sections\//);
     await expect(link).toBeVisible();
     const before = await page.evaluate(() => JSON.parse(sessionStorage.getItem('fixture-return-sample')!) as { top: number; y: number });
+    const early = await link.evaluate(el => ({ top: el.getBoundingClientRect().top, y: window.scrollY, max: document.documentElement.scrollHeight - innerHeight }));
     // An image without dimensions in a preceding rail simulates the layout
     // change from late-decoded intrinsic media, without touching app data.
     await page.evaluate(() => {
@@ -111,8 +123,16 @@ for (const width of [390, 1363]) {
     releaseImage();
     await page.waitForFunction(() => Array.from(document.images).some(img =>
       img.alt === 'Synthetic delayed media expansion' && img.complete && img.naturalHeight > 0));
-    await expect.poll(() => link.evaluate((el, top) => Math.abs(el.getBoundingClientRect().top - top), before.top),
-      { timeout: 2500 }).toBeLessThanOrEqual(2);
+    try {
+      await expect.poll(() => link.evaluate((el, top) => Math.abs(el.getBoundingClientRect().top - top), before.top),
+        { timeout: 2500 }).toBeLessThanOrEqual(2);
+    } catch (error) {
+      const late = await link.evaluate(el => ({ top: el.getBoundingClientRect().top, y: window.scrollY,
+        max: document.documentElement.scrollHeight - innerHeight,
+        calls: (window as Window & { __fixtureReturnScrollCalls?: unknown[] }).__fixtureReturnScrollCalls }));
+      console.info('Return anchor fixture geometry', JSON.stringify({ before, early, late }));
+      throw error;
+    }
   });
   }
 }
