@@ -73,3 +73,39 @@ for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px reta
   else{await expect(page.getByText('Please sign in to message this brand.')).toBeVisible();expect(reads).toEqual([]);}
   expect(writes).toEqual([]);
 });
+
+for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Size Guide Back restores exact media and size with current inventory at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});await install(page,'REGULAR');
+  const secondImage='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="560" height="800"><rect width="560" height="800" fill="#284a83"/></svg>');
+  let returning=false;let freshReads=0;const bagWrites:string[]=[];
+  page.on('request',req=>{if(/\/bag(?:\/|\?|$)/.test(new URL(req.url()).pathname)&&['POST','PUT','PATCH','DELETE'].includes(req.method()))bagWrites.push(req.method());});
+  await page.route(new RegExp('/products/'+productId+'(?:\\?|$)'),route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const url=new URL(route.request().url());
+    if(returning && url.searchParams.get('freshInventory')==='true')freshReads++;
+    const current={...product,images:[image,secondImage],media:[{id:'image1',url:image,type:'IMAGE'},{id:'image2',url:secondImage,type:'IMAGE'}],variants:[{id:'sku-xs',size:'XS',stock:4,price:95000},{id:'sku-m',size:'M',stock:returning?stockAfter:3,price:95000}],totalStock:4+(returning?stockAfter:3)};
+    return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:current})});
+  });
+  await page.goto('/p/fixture-product');await dismissFixtureConsent(page);
+  await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible({timeout:20000});
+  const image2=page.getByRole('button',{name:'View image 2 of 2',exact:true});
+  await image2.click();await expect(image2).toHaveAttribute('aria-pressed','true');
+  if(width<1024)await page.getByRole('button',{name:/View details/}).click();
+  const size=page.getByRole('button',{name:'M',exact:true});
+  await size.click();await expect(size).toHaveAttribute('aria-pressed','true');
+  const original=page.url();
+  await page.getByRole('button',{name:'Size Guide',exact:true}).click();
+  await expect(page).toHaveURL(/\/size-charts$/);
+  returning=true;await page.goBack();await expect(page).toHaveURL(original);
+  await expect(image2).toHaveAttribute('aria-pressed','true',{timeout:20000});
+  await expect(size).toHaveAttribute('aria-pressed','true');
+  await expect.poll(()=>freshReads).toBeGreaterThan(0);
+  if(stockAfter>0)await expect(page.getByRole('button',{name:'Bag It',exact:true})).toBeEnabled();
+  else {
+    await expect(page.getByRole('status').filter({hasText:'Your previous selection is no longer available.'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Sold Out',exact:true})).toBeDisabled();
+    await page.getByRole('button',{name:'XS',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Bag It',exact:true})).toBeEnabled();
+  }
+  expect(bagWrites).toEqual([]);
+});

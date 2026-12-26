@@ -1,5 +1,5 @@
-import { useId, useState, useEffect, useMemo, useRef } from 'react';
-import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
+import { useId, useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
+import { useParams, useNavigate, Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useOptionalReturnTo } from '@/hooks/useReturnTo';
 import { 
   Heart, 
@@ -53,6 +53,7 @@ import { sortSizesForDisplay } from '@/utils/sizeOrder';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { resolveMetadataSwipe } from './productMetadataSwipe';
+import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable } from './productGuideReturn';
 
 const findMappedColorValue = (
   map: Record<string, string> | undefined,
@@ -190,6 +191,13 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const wishlistedIds = useSelector((s: RootState) => s.wishlist.wishlistedIds);
   const { addStandard, bagProduct, beginCustomFlow, getPulseStatus, loadingByProductId } = useBagging();
   const initializedProductIdRef = useRef<string | null>(null);
+  const navigationType = useNavigationType();
+  const guideIdentity = { locationKey: location.key, productId: id ?? '', viewer: getApiSecurityIdentity(), scope: getApiSessionScope() };
+  const [guideSnapshot] = useState(() => navigationType === 'POP' ? peekProductGuideReturn(guideIdentity) : null);
+  const activeGuideSnapshot = guideSnapshot && guideSnapshot.locationKey === guideIdentity.locationKey &&
+    guideSnapshot.productId === guideIdentity.productId && guideSnapshot.viewer === guideIdentity.viewer &&
+    guideSnapshot.scope === guideIdentity.scope ? guideSnapshot : null;
+  const [returnNeedsReview, setReturnNeedsReview] = useState(false);
 
   const {
     data: product = null,
@@ -197,11 +205,11 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     error: fetchError,
     refetch,
   } = useCachedResource<ProductDto | null>({
-    queryKey: ['products', 'detail', id, getApiSecurityIdentity(), getApiSessionScope()],
+    queryKey: ['products', 'detail', id, guideIdentity.viewer, guideIdentity.scope, ...(activeGuideSnapshot ? ['size-guide-return', activeGuideSnapshot.nonce] : [])],
     retainPreviousData: false,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get(`/products/${id}`, {
-        params: { includeDeleted: false },
+        params: { includeDeleted: false, ...(activeGuideSnapshot ? { freshInventory: true } : {}) },
         signal,
       });
       const raw = response.data?.data ?? response.data;
@@ -231,17 +239,6 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const [startingCustomOrder, setStartingCustomOrder] = useState(false);
   const [customOrderComposerOpen, setCustomOrderComposerOpen] = useState(false);
   
-  useEffect(() => {
-    if (!product?.id || initializedProductIdRef.current === product.id) return;
-    initializedProductIdRef.current = product.id;
-    const variants = product.variants || [];
-    const inStock = variants.find((v) => v.stock > 0) || variants[0];
-    if (inStock) {
-      if (inStock.size) setSelectedSize(inStock.size);
-      if (inStock.color) setSelectedColor(inStock.color);
-    }
-  }, [product]);
-
   const mediaList = useMemo(() => {
     if (!product) return [];
     if (Array.isArray((product as any).media) && (product as any).media.length > 0) {
@@ -249,13 +246,39 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     }
     if (Array.isArray((product as any).images) && (product as any).images.length > 0) {
       return (product as any).images.map((url: string, idx: number) => ({
-        id: `img-${idx}`,
+        id: product.mediaIds?.[idx] || `img-${idx}`,
         url,
         type: 'IMAGE'
       }));
     }
     return [];
   }, [product]);
+
+  useLayoutEffect(() => {
+    if (!product?.id) return;
+    const initializedKey = JSON.stringify([product.id, guideIdentity.viewer, guideIdentity.scope]);
+    if (initializedProductIdRef.current === initializedKey) return;
+    initializedProductIdRef.current = initializedKey;
+    if (activeGuideSnapshot && activeGuideSnapshot.productId === product.id) {
+      // The one-use return has its own fresh-inventory query; never apply to old cached stock.
+      const restored = validateProductGuideReturn(product, activeGuideSnapshot);
+      setSelectedSize(restored.size);
+      setSelectedColor(restored.color);
+      setReturnNeedsReview(restored.needsReview);
+      setDetailsExpanded(Boolean(activeGuideSnapshot.detailsExpanded));
+      const index = activeGuideSnapshot.mediaId ? mediaList.findIndex((media: { id?: string; fileUploadId?: string }) =>
+        stableProductMediaId(media) === activeGuideSnapshot.mediaId) : -1;
+      setSelectedMediaIndex(index >= 0 ? index : 0);
+      consumeProductGuideReturn(activeGuideSnapshot);
+      return;
+    }
+    const variants = product.variants || [];
+    const inStock = variants.find((v) => v.stock > 0) || variants[0];
+    setSelectedSize(inStock?.size ?? '');
+    setSelectedColor(inStock?.color ?? '');
+    setReturnNeedsReview(false);
+    setSelectedMediaIndex(0);
+  }, [product, guideIdentity.viewer, guideIdentity.scope, activeGuideSnapshot, mediaList]);
 
   const colorImageUrl = useMemo(
     () => findMappedColorValue(product?.colorImages, selectedColor),
@@ -426,6 +449,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
 
   const handleAddToCart = async () => {
     if (!product) return;
+    if (guideSelectionBlocked) {
+      toast.info('Your previous selection is no longer available. Choose another available option.');
+      return;
+    }
     if (brandBlocked || isOwnProduct || isStudioStoreView || ordersOff) {
       toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : ordersOff ? BRAND_ORDERS_OFF_MESSAGE : 'You cannot add your own product to bag.');
       return;
@@ -509,6 +536,9 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     (!selectedColor || v.color === selectedColor) && 
     (!selectedSize || v.size === selectedSize)
   );
+
+  const guideSelectionBlocked = returnNeedsReview &&
+    (!variants.some(v => Boolean(v.size || v.color)) || !isGuideSelectionAvailable(variants, selectedSize, selectedColor));
 
   const handleStartCustomOrder = async () => {
     if (!product?.id) return;
@@ -1044,7 +1074,13 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                           <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Size</div>
                           <button
                             type="button"
-                            onClick={() => navigate('/size-charts')}
+                            onClick={() => {
+                              rememberProductGuideReturn(guideIdentity, {
+                                size: selectedSize, color: selectedColor, variantId: currentVariant?.id,
+                                mediaId: stableProductMediaId(mediaList[selectedMediaIndex]), detailsExpanded,
+                              });
+                              navigate('/size-charts');
+                            }}
                             className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 transition-colors"
                           >
                             <span aria-hidden="true" className="inline-flex items-center">
@@ -1137,12 +1173,15 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                           </button>
                         </span>
                       ) : null}
+                      {guideSelectionBlocked && !isCustomOrderOnly ? (
+                        <p role="status" className="col-span-full text-xs text-theme-secondary">Your previous selection is no longer available. Choose another available option.</p>
+                      ) : null}
                       {!isCustomOrderOnly ? (
                         <button
                           onClick={handleAddToCart}
-                          disabled={brandBlocked || isOutOfStock || ordersOff || bagButtonLoading}
+                          disabled={brandBlocked || isOutOfStock || ordersOff || bagButtonLoading || guideSelectionBlocked}
                           className={`w-full min-w-0 min-h-12 font-bold px-2 py-2 rounded-full transition-all flex items-center justify-center gap-1 text-sm ${
-                            brandBlocked || isOutOfStock || ordersOff || bagButtonLoading
+                            brandBlocked || isOutOfStock || ordersOff || bagButtonLoading || guideSelectionBlocked
                               ? 'bg-slate-300 dark:bg-white/15 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                               : `bg-[color:var(--brand-primary)] hover:bg-[color:var(--brand-primary-strong)] text-white ${isAuth && !brandBlocked ? 'aru-bag-action-pulse' : ''}`
                           }`}
@@ -1151,7 +1190,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                             status={bagPulseStatus}
                             context="detail"
                             size={32}
-                            disabled={brandBlocked || isOutOfStock || ordersOff || bagButtonLoading}
+                            disabled={brandBlocked || isOutOfStock || ordersOff || bagButtonLoading || guideSelectionBlocked}
                           />
                           <span>{isOutOfStock ? 'Sold Out' : BAG_IT_LABEL}</span>
                         </button>
