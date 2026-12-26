@@ -96,6 +96,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
     return {
       ...item,
       media: { ...item.media, url: image, thumbnailUrl: image, ...(index === 1 ? { width, height } : {}) },
+      ...(index === 2 ? { brand: { ...item.brand, acceptsOrders: false } } : {}),
       ...(index === 1 ? {
         title: 'Exceptionally Long Handwoven Indigo and Copper Ceremony Tailored Coat with Extended Title',
         brand: { ...item.brand, name: 'Deola Atelier Heritage Design Collective' },
@@ -440,8 +441,8 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     });
   }
 
-  for (const width of [320, 360, 390, 430]) {
-    test(`compact Market top controls: card Bag It alignment at ${width}px`, async ({ page }) => {
+  for (const width of [320, 360, 390, 430, 1363]) {
+    test(`compact Market top controls: natural card content flow at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await installMarketMocks(page, { localOnly: true, heterogeneousFixture: true });
@@ -449,7 +450,6 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       await dismissCookieBanner(page);
       const cards = page.locator('#market-all-pieces [data-market-cell]');
       await expect(cards).toHaveCount(3);
-      const first = cards.nth(0);
       const second = cards.nth(1);
       const longTitle = second.getByRole('heading', { name: /Exceptionally Long Handwoven/ });
       await expect(longTitle).toBeVisible();
@@ -469,7 +469,9 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         expect(await img.evaluate(e => getComputedStyle(e).objectFit)).toBe('contain');
         expect(await img.evaluate(e => getComputedStyle(e).transform)).toBe('none');
       }
-      const [a, b] = await Promise.all([first, second].map((card) => card.evaluate((el) => {
+      await expect(cards.nth(0).getByRole('button', { name: 'Bag It' })).toBeEnabled();
+      await expect(cards.nth(2).getByRole('button', { name: 'Bag It' })).toBeDisabled();
+      const [a, b, c] = await Promise.all([cards.nth(0), second, cards.nth(2)].map((card) => card.evaluate((el) => {
         const article = el.querySelector('article')!;
         const title = article.querySelector('h3')!;
         const button = article.querySelector('button[aria-label="Bag It"]')!;
@@ -477,25 +479,35 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         const bounds = article.getBoundingClientRect();
         const action = button.getBoundingClientRect();
         const image = media.getBoundingClientRect();
+        const body = media.nextElementSibling!;
+        const meta = body.firstElementChild!.getBoundingClientRect();
+        const actions = body.lastElementChild!.getBoundingClientRect();
         return {
+          gap: actions.top - meta.bottom, bottomGap: bounds.bottom - action.bottom,
+          minTitleHeight: parseFloat(getComputedStyle(title).minHeight) || 0,
+          bodyTopGap: meta.top - image.bottom,
           top: bounds.top, bottom: bounds.bottom, actionTop: action.top, actionBottom: action.bottom,
           ratio: image.height / image.width, titleClipped: title.scrollHeight > title.clientHeight + 1,
           titleClamp: getComputedStyle(title).webkitLineClamp,
         };
       })));
       expect(Math.abs(a.top - b.top)).toBeLessThanOrEqual(2);
-      expect(Math.abs(a.bottom - b.bottom)).toBeLessThanOrEqual(2);
-      expect(Math.abs(a.actionBottom - b.actionBottom)).toBeLessThanOrEqual(2);
-      expect(Math.abs(a.actionTop - b.actionTop)).toBeLessThanOrEqual(2);
+      // Mixed ratios must keep their own content heights rather than stretching to a neighbor's action.
       expect(a.ratio).toBeCloseTo(500 / 400, 1);
       expect(b.ratio).toBeCloseTo(420 / 640, 1);
-      for (const item of [a, b]) {
+      expect(c.ratio).toBeCloseTo(1, 1);
+      for (const item of [a, b, c]) {
+        expect(item.gap).toBeLessThanOrEqual(6);
+        expect(item.gap).toBeGreaterThanOrEqual(0);
+        expect(item.bodyTopGap).toBeLessThanOrEqual(11);
+        expect(item.bottomGap).toBeLessThanOrEqual(11);
+        expect(item.minTitleHeight).toBe(0);
         expect(item.ratio).toBeGreaterThan(0);
         expect(item.titleClipped).toBe(false);
         expect(item.titleClamp).toBe('none');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await captureEvidence(page, `market-card-alignment-${width}.png`);
+      await captureEvidence(page, `market-card-natural-flow-${width}.png`);
     });
   }
 
