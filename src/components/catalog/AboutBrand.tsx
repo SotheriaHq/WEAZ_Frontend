@@ -68,7 +68,7 @@ export const AboutBrand: React.FC<AboutBrandProps> = ({ brandData }) => (
   <div className="flex flex-col gap-4">
     <InfoCard
       title={brandData.title}
-      className="bg-gradient-to-br from-purple-50 via-white to-indigo-50 dark:from-purple-600/20 dark:via-gray-900/60 dark:to-indigo-500/20"
+      className="bg-gradient-to-br from-neutral-50 via-white to-indigo-50 dark:from-neutral-600/20 dark:via-gray-900/60 dark:to-indigo-500/20"
     >
       <div className="mb-4">
         {/* <h2 className="text-2xl font-black italic tracking-[0.3em] text-transparent drop-shadow-xl sm:text-2xl"> */}
@@ -109,7 +109,7 @@ export const AboutBrand: React.FC<AboutBrandProps> = ({ brandData }) => (
 
     <InfoCard
       title="Brand Policies"
-      className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-indigo-600/20 dark:via-gray-900/60 dark:to-purple-500/20"
+      className="bg-gradient-to-br from-indigo-50 via-white to-neutral-50 dark:from-indigo-600/20 dark:via-gray-900/60 dark:to-neutral-500/20"
     >
       <ul className="space-y-3 text-sm text-gray-700 dark:text-gray-200">
         <li className="flex items-center gap-3">

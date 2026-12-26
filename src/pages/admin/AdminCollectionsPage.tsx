@@ -68,7 +68,7 @@ const AdminCollectionsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <section className="rounded-3xl border border-purple-200/40 bg-gradient-to-br from-white/95 via-[#f8f3ff] to-[#efe6ff] p-5 shadow-md shadow-purple-500/10 dark:border-white/10 dark:from-white/10 dark:via-[#140c1d] dark:to-[#1a1026]">
+      <section className="rounded-3xl border border-calm-border bg-gradient-to-br from-white/95 via-[#f8f3ff] to-[#efe6ff] p-5 shadow-md shadow-black/10 dark:border-white/10 dark:from-white/10 dark:via-[#140c1d] dark:to-[#1a1026]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-3xl font-black tracking-tight text-gray-900 dark:text-white">🗂️ Collections</h1>
@@ -77,7 +77,7 @@ const AdminCollectionsPage: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-            <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 dark:bg-purple-500/20 px-3 py-1 text-xs font-semibold text-purple-700 dark:text-purple-300">
+            <span className="inline-flex items-center gap-1 rounded-full bg-calm-tint px-3 py-1 text-xs font-semibold text-calm-text">
               {collections.length} loaded
             </span>
           </div>
@@ -93,7 +93,7 @@ const AdminCollectionsPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search collections by title..."
-            className="w-full rounded-xl border border-gray-200 bg-white pl-10 pr-4 py-2.5 text-sm text-gray-900 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-black/20 dark:text-white"
+            className="w-full rounded-xl border border-gray-200 bg-white pl-10 pr-4 py-2.5 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-black/20 dark:text-white"
           />
         </div>
       </div>

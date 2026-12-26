@@ -378,7 +378,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
         <p className="text-gray-500 dark:text-gray-400 mb-4">Collection not found</p>
         <button
           onClick={onBack}
-          className="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 font-medium text-sm"
+          className="text-calm-text hover:text-link font-medium text-sm"
         >
           ← Back to store
         </button>
@@ -405,7 +405,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1 hover:text-purple-600 dark:hover:text-purple-400 transition-colors font-medium"
+          className="inline-flex items-center gap-1 hover:text-link transition-colors font-medium"
         >
           <ArrowLeft className="w-4 h-4" />
           Store
@@ -481,7 +481,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
             onClick={() => setViewMode('products')}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
               viewMode === 'products'
-                ? 'border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400'
+                ? 'aru-selected'
                 : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
@@ -493,7 +493,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
             onClick={() => setViewMode('gallery')}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
               viewMode === 'gallery'
-                ? 'border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400'
+                ? 'aru-selected'
                 : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >

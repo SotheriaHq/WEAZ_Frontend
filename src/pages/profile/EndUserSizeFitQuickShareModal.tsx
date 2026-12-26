@@ -185,14 +185,14 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
             >
               <span className="relative z-10">Incoming Requests</span>
               {incomingPending.length > 0 ? (
-                <span className="relative z-10 inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-fuchsia-500 text-[10px] font-black text-white">
+                <span className="relative z-10 inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-calm text-[10px] font-black text-calm-on">
                   {incomingPending.length}
                 </span>
               ) : null}
             </button>
             <button type="button" aria-pressed={activeTab === 'granted'}
               onClick={() => { setRevokeId(null); setActiveTab('granted'); }}
-              className={`relative min-h-9 px-3 pb-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 ${activeTab === 'granted' ? 'border-b-2 border-fuchsia-500 text-fuchsia-600 dark:text-fuchsia-400' : 'text-gray-500 dark:text-gray-400'}`}>
+              className={`relative min-h-9 px-3 pb-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 ${activeTab === 'granted' ? 'border-b-2 border-transparent aru-selected' : 'text-gray-500 dark:text-gray-400'}`}>
               Granted access
             </button>
           </div>
@@ -256,7 +256,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                       <input
                         value={shareTarget}
                         onChange={(event) => setShareTarget(event.target.value)}
-                        className="w-full rounded-lg neu-modal-inset px-3 py-2 text-sm text-[color:var(--neu-text)] focus:outline-none focus:ring-1 focus:ring-fuchsia-400/40"
+                        className="w-full rounded-lg neu-modal-inset px-3 py-2 text-sm text-[color:var(--neu-text)] focus:outline-none focus:ring-1 focus:ring-focus/40"
                         placeholder="Username or email"
                       />
                       

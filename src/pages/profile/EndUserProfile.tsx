@@ -1517,7 +1517,7 @@ export const EndUserProfile: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsSizeFitOpen(true)}
-              className="mt-3 flex w-full items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-left transition hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] dark:border-amber-400/30 dark:bg-amber-500/[0.08] dark:hover:bg-amber-500/[0.12]"
+              className="mt-3 flex w-full items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 px-4 py-3 text-left transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] dark:border-amber-400/30 dark:bg-amber-500/[0.08] dark:hover:bg-amber-500/[0.12]"
             >
               <span aria-hidden="true" className="mt-0.5 inline-flex shrink-0 items-center leading-none">
                 <AruIconGlyph def={chartsIconDef} size={17} />

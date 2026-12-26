@@ -12,7 +12,7 @@ const CollectionsSkeleton: React.FC<{ count?: number }> = ({ count = 8 }) => {
           style={{ aspectRatio: aspectRatios[index % aspectRatios.length] }}
         >
           {/* Image area skeleton with animated gradient */}
-          <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-purple-200/50 via-gray-100/40 to-purple-100/30 dark:from-purple-900/30 dark:via-gray-800/30 dark:to-gray-900/40" />
+          <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-neutral-200/50 via-gray-100/40 to-neutral-100/30 dark:from-neutral-900/30 dark:via-gray-800/30 dark:to-gray-900/40" />
 
           {/* Shimmer overlay */}
           <div className="absolute inset-0 overflow-hidden">

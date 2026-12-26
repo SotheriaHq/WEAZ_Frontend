@@ -772,7 +772,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     if (type.includes('CANCEL') || type.includes('REJECT') || type.includes('REFUND') || type.includes('DISPUTE')) return 'border-rose-300/70 bg-rose-50/80 dark:border-rose-500/20 dark:bg-rose-500/10';
     if (type.includes('ACCEPT')) return 'border-sky-300/70 bg-sky-50/80 dark:border-sky-500/20 dark:bg-sky-500/10';
     if (type.includes('EXTENSION')) return 'border-amber-300/70 bg-amber-50/80 dark:border-amber-500/20 dark:bg-amber-500/10';
-    if (type.includes('EXCEPTION')) return 'border-purple-300/70 bg-purple-50/80 dark:border-purple-500/20 dark:bg-purple-500/10';
+    if (type.includes('EXCEPTION')) return 'border-calm-border bg-calm-tint';
     if (type.includes('STAGE') || type.includes('PRODUCTION')) return 'border-indigo-300/70 bg-indigo-50/80 dark:border-indigo-500/20 dark:bg-indigo-500/10';
     return 'border-black/10 bg-white/80 dark:border-white/10 dark:bg-white/[0.04]';
   };

@@ -110,7 +110,7 @@ const WorkingHoursEditor: React.FC<WorkingHoursEditorProps> = ({
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-semibold text-theme">Timezone</p>
           <details className="relative shrink-0">
-            <summary aria-label="About working hours" className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500">
+            <summary aria-label="About working hours" className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
               <span aria-hidden="true">ℹ️</span>
             </summary>
             <div className="absolute right-0 z-20 mt-1 w-64 max-w-[calc(100vw-2.5rem)] rounded-xl bg-[color:var(--surface-primary)] p-3 text-xs text-theme shadow-lg">
@@ -149,7 +149,7 @@ const WorkingHoursEditor: React.FC<WorkingHoursEditorProps> = ({
                     aria-expanded={editing}
                     aria-controls={editing ? panelId : undefined}
                     onClick={() => setEditingDay(editing ? null : key)}
-                    className={`inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg px-1 text-xs font-bold transition sm:px-2 sm:text-sm ${invalid ? 'text-rose-600 dark:text-rose-400' : 'text-purple-700 hover:bg-purple-500/10 dark:text-purple-300'} disabled:opacity-60`}
+                    className={`inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg px-1 text-xs font-bold transition sm:px-2 sm:text-sm ${invalid ? 'text-rose-600 dark:text-rose-400' : 'text-calm-text hover:bg-calm-tint'} disabled:opacity-60`}
                   >
                     <span>{day.open || '—'}–{day.close || '—'}</span>
                     <span aria-hidden="true">✏️</span>
@@ -185,7 +185,7 @@ const WorkingHoursEditor: React.FC<WorkingHoursEditorProps> = ({
                       className="mt-1 block min-h-11 w-full min-w-0 rounded-lg bg-white px-1.5 text-sm font-bold text-theme dark:bg-white/5 sm:px-2"
                     />
                   </label>
-                  <button type="button" onClick={() => setEditingDay(null)} className="col-span-2 justify-self-end rounded-lg px-3 py-2 text-xs font-bold text-purple-700 dark:text-purple-300" disabled={disabled}>Done</button>
+                  <button type="button" onClick={() => setEditingDay(null)} className="col-span-2 justify-self-end rounded-lg px-3 py-2 text-xs font-bold text-calm-text" disabled={disabled}>Done</button>
                 </div>
               ) : null}
               {invalid ? (

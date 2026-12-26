@@ -202,7 +202,7 @@ const StoreMediaReviewStep: React.FC<StoreMediaReviewStepProps> = ({
                 </>
               ) : (
                 <>
-                  <Wand2 className="w-4 h-4 text-purple-600 dark:text-indigo-400" />
+                  <Wand2 className="w-4 h-4 text-calm-text dark:text-indigo-400" />
                   Auto-fix All
                 </>
               )}
@@ -215,7 +215,7 @@ const StoreMediaReviewStep: React.FC<StoreMediaReviewStepProps> = ({
           {mediaItems.map((item) => (
             <div
               key={item.id}
-              className={`bg-white border border-gray-200 shadow-sm rounded-2xl overflow-hidden group hover:border-gray-300 dark:border-white/10 dark:bg-[#1a1a1a] dark:hover:border-white/20 transition-all duration-300 ${
+              className={`bg-white border border-gray-200 shadow-sm rounded-2xl overflow-hidden group dark:border-white/10 dark:bg-[#1a1a1a] transition-all duration-300 ${
                 item.status === 'failed'
                   ? 'border-red-500/30'
                   : item.status === 'warning'
@@ -360,8 +360,8 @@ const StoreMediaReviewStep: React.FC<StoreMediaReviewStepProps> = ({
                 className="w-full flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 border border-gray-200 dark:border-white/5 transition-all group disabled:opacity-50"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center">
-                    <Wand2 className="w-4 h-4 text-purple-600 dark:text-indigo-400" />
+                  <div className="w-8 h-8 rounded-full bg-calm-tint flex items-center justify-center">
+                    <Wand2 className="w-4 h-4 text-calm-text dark:text-indigo-400" />
                   </div>
                   <div className="text-left">
                     <div className="text-sm font-medium text-gray-900 dark:text-white">Auto-Enhance</div>
@@ -400,7 +400,7 @@ const StoreMediaReviewStep: React.FC<StoreMediaReviewStepProps> = ({
           </div>
 
           {/* Pro Tip */}
-          <div className="p-4 rounded-xl bg-gradient-to-br from-purple-500/10 to-indigo-500/10 border border-purple-500/20">
+          <div className="p-4 rounded-xl bg-gradient-to-br from-neutral-500/10 to-indigo-500/10 border border-calm-border">
             <div className="flex gap-3">
               <Lightbulb className="w-5 h-5 text-yellow-500 flex-shrink-0" />
               <p className="text-xs text-gray-700 dark:text-white/70 leading-relaxed">

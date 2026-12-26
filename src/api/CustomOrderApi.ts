@@ -590,6 +590,27 @@ export interface CustomOrderLifecycleDates {
   lastBrandProgressUpdateAt?: string | null;
 }
 
+export interface CustomOrderDisputeFundsRelease {
+  id: string;
+  disputeId: string;
+  reason: string;
+  amount: number;
+  currency: string;
+  releasedAt: string;
+  releasedBy: { id: string; username?: string | null; email?: string | null };
+  active: boolean;
+  revokedAt?: string | null;
+}
+
+/** Released money on the order held back from the brand while a dispute is open. */
+export interface CustomOrderDisputeFunds {
+  currency: string;
+  frozenForDispute: number;
+  hasActiveDispute: boolean;
+  activeRelease: CustomOrderDisputeFundsRelease | null;
+  releases: CustomOrderDisputeFundsRelease[];
+}
+
 export interface CustomOrderDetail {
   queue?: QueuePresenter | null;
   id: string;
@@ -673,6 +694,7 @@ export interface CustomOrderDetail {
   issues: CustomOrderIssue[];
   disputes: CustomOrderDispute[];
   ledgerAllocations?: CustomOrderLedgerAllocation[];
+  disputeFunds?: CustomOrderDisputeFunds | null;
   timelineEvents: CustomOrderTimelineEvent[];
   buyerAdminNoticeAt?: string | null;
   buyerAdminNoticeAckAt?: string | null;
@@ -904,6 +926,8 @@ export interface CustomOrderRiskDashboard {
     acceptanceSlaRisk: number;
     acceptanceTimeouts: number;
     rushOrdersWithExceptions: number;
+    /** Disputes open right now, whenever they were opened. */
+    currentOpenDisputes?: number;
   }>;
 }
 
@@ -1641,6 +1665,25 @@ export const customOrdersAdminApi = {
   async escalateRefundReview(orderId: string, payload: { reason: string; note?: string }) {
     const response = await apiClient.post(`/admin/custom-orders/${orderId}/escalate-refund-review`, payload);
     return registerQueuePayload(unwrapApiResponse<CustomOrderDetail>(response.data));
+  },
+
+  async releaseDisputeFrozenFunds(orderId: string, payload: { reason: string }) {
+    const response = await apiClient.post(
+      `/admin/custom-orders/${orderId}/dispute-funds/release`,
+      payload,
+    );
+    return unwrapApiResponse<{
+      created: boolean;
+      release: {
+        id: string;
+        disputeId: string;
+        reason: string;
+        amount: number;
+        currency: string;
+        releasedById: string;
+        releasedAt: string;
+      };
+    }>(response.data);
   },
 
   async cancelPaidOrder(orderId: string, payload: { reason: string; note?: string }) {

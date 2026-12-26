@@ -104,7 +104,7 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
             {/* Header: compact, content-driven, theme-aware */}
             <div className="shrink-0 border-b border-gray-100 dark:border-white/10 px-5 py-4 text-center">
               <div className="relative mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/10">
-                <div className="absolute inset-0 rounded-full bg-purple-500/25 blur-xl" aria-hidden="true" />
+                <div className="absolute inset-0 rounded-full bg-calm-tint blur-xl" aria-hidden="true" />
                 <span className="relative text-xl" aria-hidden="true">
                   🏪
                 </span>
@@ -160,8 +160,8 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
                   'group flex items-center justify-between rounded-lg border px-3 py-2 transition-colors';
                 const rowClass = isMissing
                   ? isCritical
-                    ? 'border-purple-200 bg-purple-50 hover:border-purple-300 dark:border-purple-500/25 dark:bg-purple-500/[0.06] dark:hover:border-purple-500/40'
-                    : 'border-gray-100 bg-gray-50/30 hover:border-purple-300/50 dark:border-white/5 dark:bg-white/5 dark:hover:border-purple-500/30'
+                    ? 'border-transparent bg-calm-tint'
+                    : 'border-gray-100 bg-gray-50/30 dark:border-white/5 dark:bg-white/5'
                   : 'border-transparent bg-transparent opacity-60 cursor-default';
 
                 return (
@@ -177,8 +177,8 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
                         <div
                           className={
                             isCritical
-                              ? 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-purple-500 text-purple-600 dark:border-purple-400/60 dark:text-purple-300'
-                              : 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-gray-300 text-gray-400 dark:border-white/30 dark:text-white/60 group-hover:border-purple-400/60 group-hover:text-purple-500 dark:group-hover:text-purple-300'
+                              ? 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-gray-900 text-gray-900 dark:border-white dark:text-white'
+                              : 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-gray-300 text-gray-400 dark:border-white/30 dark:text-white/60 group-hover:text-link'
                           }
                         >
                           {isCritical ? (
@@ -214,21 +214,21 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
                               ? '0 selected'
                               : `${tagsSelectedCount} selected`}
                           </span>
-                          <span className="text-gray-300 group-hover:text-purple-500 dark:text-white/30 dark:group-hover:text-purple-300" aria-hidden="true">
+                          <span className="text-gray-300 group-hover:text-link dark:text-white/30" aria-hidden="true">
                             →
                           </span>
                         </>
                       ) : isCritical ? (
                         <>
-                          <span className="rounded border border-purple-500/30 bg-purple-500/20 px-2 py-1 text-xs font-medium text-purple-200">
+                          <span className="rounded border border-calm-border bg-calm-tint px-2 py-1 text-xs font-medium text-calm">
                             Required
                           </span>
-                          <span className="text-gray-300 group-hover:text-purple-500 dark:text-white/30 dark:group-hover:text-purple-300" aria-hidden="true">
+                          <span className="text-gray-300 group-hover:text-link dark:text-white/30" aria-hidden="true">
                             →
                           </span>
                         </>
                       ) : (
-                        <span className="text-gray-300 group-hover:text-purple-500 dark:text-white/30 dark:group-hover:text-purple-300" aria-hidden="true">
+                        <span className="text-gray-300 group-hover:text-link dark:text-white/30" aria-hidden="true">
                           →
                         </span>
                       )}
@@ -244,7 +244,7 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
               <button
                 type="button"
                 onClick={handleCompleteSetup}
-                className="group w-full rounded-lg bg-gradient-to-r from-purple-600 to-purple-500 px-4 py-2.5 font-bold text-white shadow-lg shadow-purple-900/20 transition-all hover:from-purple-500 hover:to-purple-400 active:scale-[0.98]"
+                className="group w-full rounded-lg bg-gradient-to-r from-purple-600 to-purple-500 px-4 py-2.5 font-bold text-white shadow-lg shadow-black/20 transition-all hover:from-purple-500 hover:to-purple-400 active:scale-[0.98]"
               >
                 <span className="inline-flex items-center justify-center gap-2">
                   Complete Store Setup

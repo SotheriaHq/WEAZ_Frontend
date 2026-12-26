@@ -48,7 +48,7 @@ const AvatarCard: React.FC<AvatarCardProps> = ({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-xl ${sizeMap[size]} ${className} ${clickable ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-300' : ''}`}
+      className={`relative shrink-0 overflow-hidden rounded-xl ${sizeMap[size]} ${className} ${clickable ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus' : ''}`}
       onClick={onClick}
       role={clickable ? 'button' : undefined}
       tabIndex={clickable ? 0 : undefined}
@@ -87,7 +87,7 @@ const AvatarCard: React.FC<AvatarCardProps> = ({
             event.stopPropagation();
             onEdit?.();
           }}
-          className="absolute right-2 bottom-2 z-30 rounded-full bg-purple-600 p-2 text-white shadow-sm transition hover:scale-105 hover:bg-purple-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-300 disabled:cursor-not-allowed disabled:opacity-70"
+          className="absolute right-2 bottom-2 z-30 rounded-full bg-purple-600 p-2 text-white shadow-sm transition hover:scale-105 hover:bg-purple-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-70"
           disabled={loading}
           type="button"
         >

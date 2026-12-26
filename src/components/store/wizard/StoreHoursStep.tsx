@@ -93,7 +93,7 @@ const StoreHoursStep: React.FC<StoreHoursStepProps> = ({
                 is exactly how a required field goes unnoticed. */}
             <div className="px-8 pt-8 pb-4 border-b border-[color:var(--border-default)]/50 dark:border-white/5">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-purple-600/20 flex items-center justify-center text-purple-600 dark:text-purple-400 text-sm font-bold border border-purple-500/30">
+                <div className="w-8 h-8 rounded-full bg-calm-tint flex items-center justify-center text-calm-text text-sm font-bold border border-calm-border">
                   {getStoreSetupStepNumber('hours')}
                 </div>
                 <span className="text-[color:var(--text-primary)] dark:text-white font-medium">
@@ -149,7 +149,7 @@ const StoreHoursStep: React.FC<StoreHoursStepProps> = ({
                 type="button"
                 onClick={handleContinue}
                 disabled={busy || isLoading || !valid}
-                className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-purple-500/20 transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-8 sm:py-2.5 sm:text-sm"
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-black/20 transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-8 sm:py-2.5 sm:text-sm"
               >
                 {busy ? <MuseLoader size={16} /> : null}
                 {busy ? 'Saving...' : 'Save & Continue'}

@@ -1351,6 +1351,10 @@ export interface AdminFinanceSettlementState {
   finalReleasePendingFunds: number;
   finalReleaseEligibleFunds: number;
   frozenFunds: number;
+  /** Escrow holds frozen on standard orders. */
+  standardFrozenFunds?: number;
+  /** Released custom-order money held back while a dispute is open. */
+  disputeFrozenFunds?: number;
   refundedFunds: number;
   availableBrandWalletFunds: number;
   payoutPendingFunds: number;

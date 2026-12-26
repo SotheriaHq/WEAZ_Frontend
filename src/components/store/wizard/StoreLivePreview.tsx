@@ -37,7 +37,7 @@ const StoreLivePreview: React.FC<StoreLivePreviewProps> = ({ data }) => {
       {/* Preview Card */}
       <div className="rounded-2xl overflow-hidden bg-white/80 dark:bg-white/[0.03] backdrop-blur-xl border border-gray-200/50 dark:border-purple-500/10">
         {/* Banner - Will use brand's existing banner */}
-        <div className="h-40 bg-gradient-to-r from-purple-500/20 to-purple-700/20 relative overflow-hidden">
+        <div className="h-40 bg-gradient-to-r from-neutral-500/20 to-neutral-700/20 relative overflow-hidden">
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="w-12 h-12 rounded-lg bg-gray-200/50 dark:bg-white/10 flex items-center justify-center">
               <Store className="w-6 h-6 text-gray-400" />
@@ -71,7 +71,7 @@ const StoreLivePreview: React.FC<StoreLivePreviewProps> = ({ data }) => {
                   data.categories.map(cat => (
                     <span
                       key={cat}
-                      className="px-3 py-1 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-200/50 dark:border-purple-500/30"
+                      className="px-3 py-1 rounded-full text-xs font-medium bg-calm-tint text-calm-text border border-calm-border"
                     >
                       {CATEGORY_LABELS[cat] || cat}
                     </span>
@@ -88,7 +88,7 @@ const StoreLivePreview: React.FC<StoreLivePreviewProps> = ({ data }) => {
       {/* Preview Info */}
       <div className="mt-6 rounded-lg p-4 bg-white/80 dark:bg-white/[0.03] backdrop-blur-xl border border-gray-200/50 dark:border-purple-500/10">
         <div className="flex items-start gap-3">
-          <Info className="w-5 h-5 text-purple-500 mt-0.5 flex-shrink-0" />
+          <Info className="w-5 h-5 text-calm-text mt-0.5 flex-shrink-0" />
           <div className="text-sm">
             <p className="font-medium text-gray-900 dark:text-white mb-1">Preview Updates in Real-Time</p>
             <p className="text-gray-500">Changes you make to the form will instantly reflect in this preview.</p>

@@ -57,14 +57,14 @@ export function StudioPlanNotice() {
       <PlanNoticeBanner notice={notice}>
         <Link
           to="/settings?tab=subscription-billing&from=studio"
-          className="inline-flex min-h-10 items-center rounded-xl bg-purple-700 px-4 text-sm font-semibold text-white transition hover:bg-purple-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-700"
+          className="inline-flex min-h-10 items-center rounded-xl bg-purple-700 px-4 text-sm font-semibold text-white transition hover:bg-purple-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           See plans
         </Link>
         <button
           type="button"
           onClick={dismiss}
-          className="min-h-10 rounded-xl px-3 text-sm font-semibold text-gray-700 transition hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-700 dark:text-gray-300 dark:hover:text-white"
+          className="min-h-10 rounded-xl px-3 text-sm font-semibold text-gray-700 transition hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus dark:text-gray-300 dark:hover:text-white"
         >
           Not now
         </button>

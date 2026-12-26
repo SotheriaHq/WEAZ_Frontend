@@ -425,7 +425,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/admin/finance/settlement-policies')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
+          className="pb-3 text-sm font-semibold transition-all border-b-2 border-transparent aru-selected"
         >
           Settlement Policies
         </button>
@@ -445,14 +445,14 @@ const AdminSettlementPoliciesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => void loadPolicies()}
-              className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+              className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
             >
               Refresh
             </button>
             <button
               type="button"
               onClick={() => openPreviewModal()}
-              className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+              className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
             >
               Preview settlement
             </button>
@@ -873,7 +873,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={closeFormModal}
-                className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+                className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
               >
                 Cancel
               </button>
@@ -1134,7 +1134,7 @@ const AdminSettlementPoliciesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmState(null)}
-                className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+                className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
               >
                 Cancel
               </button>
@@ -1200,7 +1200,7 @@ const ActionButton: React.FC<{
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+    className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
   >
     {label}
   </button>

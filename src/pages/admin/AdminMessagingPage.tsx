@@ -289,7 +289,7 @@ const AdminMessagingPage: React.FC = () => {
                 onChange={(e) => setSearchQ(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') void fetchInbox(false); }}
                 placeholder="Search conversations..."
-                className="w-full rounded-lg bg-gray-100/80 dark:bg-white/5 px-3 py-2 pl-8 text-xs outline-none focus:ring-1 focus:ring-purple-400/50 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                className="w-full rounded-lg bg-gray-100/80 dark:bg-white/5 px-3 py-2 pl-8 text-xs outline-none focus:ring-1 focus:ring-focus/50 placeholder:text-gray-400 dark:placeholder:text-gray-500"
               />
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">🔍</span>
             </div>
@@ -338,7 +338,7 @@ const AdminMessagingPage: React.FC = () => {
                       onClick={() => void loadThread(item.threadId)}
                       className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ${
                         isActive
-                          ? 'bg-purple-50 dark:bg-purple-500/10'
+                          ? 'aru-selected-card'
                           : 'hover:bg-gray-50 dark:hover:bg-white/5'
                       }`}
                     >
@@ -387,7 +387,7 @@ const AdminMessagingPage: React.FC = () => {
                     type="button"
                     onClick={() => void fetchInbox(true)}
                     disabled={inboxLoading}
-                    className="w-full py-2 text-[11px] font-medium text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-500/10 rounded-lg transition-colors"
+                    className="w-full py-2 text-[11px] font-medium text-calm-text hover:bg-calm-tint rounded-lg transition-colors"
                   >
                     {inboxLoading ? 'Loading...' : 'Load more'}
                   </button>
@@ -413,7 +413,7 @@ const AdminMessagingPage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                        Thread <span className="font-mono text-purple-600 dark:text-purple-400">#{threadInfo.id?.slice(0, 12)}</span>
+                        Thread <span className="font-mono text-calm-text">#{threadInfo.id?.slice(0, 12)}</span>
                       </p>
                       <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                         Status: {threadInfo.status || 'N/A'} · {messages.length} messages
@@ -652,7 +652,7 @@ const AdminMessagingPage: React.FC = () => {
                       onChange={(e) => setSystemMsg(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') void handleSendSystem(); }}
                       placeholder="Send system message..."
-                      className="flex-1 rounded-lg bg-gray-100/80 dark:bg-white/5 px-2.5 py-1.5 text-xs outline-none focus:ring-1 focus:ring-purple-400/50"
+                      className="flex-1 rounded-lg bg-gray-100/80 dark:bg-white/5 px-2.5 py-1.5 text-xs outline-none focus:ring-1 focus:ring-focus/50"
                     />
                     <button
                       type="button"

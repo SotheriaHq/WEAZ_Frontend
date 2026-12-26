@@ -2188,7 +2188,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
     const showSessionBadge = options?.showSessionBadge ?? isSession;
 
     const actionButtonBase =
-      "inline-flex min-h-11 w-full items-center md:min-h-9 justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
+      "inline-flex min-h-11 w-full items-center md:min-h-9 justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
     const linkedContext = showSessionBadge && isSession ? "New product" : showLinkedBadge ? "Already in collection" : null;
 
     return (
@@ -2257,7 +2257,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
               aria-pressed={isPrimary}
               disabled={!selected || !readySelectedProductIds.includes(product.id)}
               className={`${actionButtonBase} ${
-                isPrimary ? "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-200" : "surface-control surface-interactive-hover text-theme"
+                isPrimary ? "bg-calm-tint text-calm-text" : "surface-control surface-interactive-hover text-theme"
               } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <Star size={12} aria-hidden="true" />
@@ -2299,7 +2299,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
           {collectionLoadError ?? "Loading collection…"}
           {collectionLoadError && (
             <button type="button" onClick={() => setCollectionLoadAttempt((previous) => previous + 1)}
-              className="ml-3 font-semibold text-purple-600 dark:text-purple-300">
+              className="ml-3 font-semibold text-calm-text">
               Retry
             </button>
           )}
@@ -2323,7 +2323,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
           {creationMode === "existing" && (
             <button type="button" aria-label="Search collection products" aria-expanded={showProductSearch}
               aria-controls="collection-product-search" onClick={() => setShowProductSearch((open) => !open)}
-              className={`grid size-11 shrink-0 place-items-center rounded-lg text-theme hover:bg-purple-50 focus-visible:outline focus-visible:outline-2 dark:hover:bg-purple-500/10 ${mobileStep === "details" ? "hidden lg:grid" : ""}`}>
+              className={`grid size-11 shrink-0 place-items-center rounded-lg text-theme hover:bg-calm-tint focus-visible:outline focus-visible:outline-2 ${mobileStep === "details" ? "hidden lg:grid" : ""}`}>
               <Search size={19} aria-hidden="true" />
             </button>
           )}
@@ -2336,7 +2336,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       </header>
       <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-theme-secondary">
         <span aria-label="Publication status">{effectiveEditorStatus}</span>
-        <span role="status" className="rounded-full bg-purple-100 px-2 py-1 font-semibold tabular-nums text-purple-800 dark:bg-purple-500/20 dark:text-purple-200">Selected {selectedProductIds.length}/{MAX_PRODUCTS}</span>
+        <span role="status" className="rounded-full bg-calm-tint px-2 py-1 font-semibold tabular-nums text-calm-text">Selected {selectedProductIds.length}/{MAX_PRODUCTS}</span>
       </div>
 
       <div className="flex items-center gap-1.5 lg:hidden">
@@ -2350,7 +2350,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
               aria-current={active ? 'step' : undefined}
               className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-2 py-1 text-left transition ${
                 active
-                  ? 'border-gray-300 bg-purple-50/70 dark:border-white/20 dark:bg-purple-500/10'
+                  ? 'aru-selected-card border-gray-300 dark:border-white/20'
                   : 'border-theme text-theme-secondary'
               }`}
             >
@@ -2379,7 +2379,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
             {(["existing", "new"] as const).map((mode) => (
               <button key={mode} type="button" onClick={() => setCreationMode(mode)} aria-pressed={creationMode === mode}
                 className={`min-h-11 min-w-0 rounded-xl px-2 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 ${creationMode === mode
-                  ? "bg-purple-100 text-purple-900 dark:bg-purple-500/20 dark:text-purple-100"
+                  ? "aru-selected"
                   : "surface-control surface-interactive-hover text-theme-secondary"}`}>
                 {creationMode === mode && <span aria-hidden="true">✓ </span>}{mode === "existing" ? "Existing products" : "Create new product"}
               </button>
@@ -2502,7 +2502,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
                           <button
                             type="button"
                             onClick={() => toggleProduct(queuedItem.tempId)}
-                            className="text-[11px] font-semibold text-purple-600 hover:text-purple-700"
+                            className="text-[11px] font-semibold text-calm-text hover:text-link"
                           >
                             Remove
                           </button>
@@ -2850,7 +2850,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
                           <button
                             type="button"
                             onClick={() => toggleProduct(entry.id)}
-                            className="min-h-11 px-1 text-purple-600 hover:text-purple-700"
+                            className="min-h-11 px-1 text-calm-text hover:text-link"
                           >
                             Remove
                           </button>
@@ -2903,7 +2903,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
             type="button"
             onClick={() => handleSubmit("publish")}
             disabled={submitting || hasPendingSelectedProducts || publishBlockedByProducts}
-            className="min-h-11 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-purple-500/20 disabled:opacity-60 inline-flex items-center gap-2"
+            className="min-h-11 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-black/20 disabled:opacity-60 inline-flex items-center gap-2"
           >
             {submitting && (
               <MuseLoader size={14} />
@@ -2929,7 +2929,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
               type="button"
               onClick={() => handleSubmit("publish")}
               disabled={submitting || hasPendingSelectedProducts || publishBlockedByProducts}
-              className="rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 disabled:opacity-60 inline-flex items-center gap-2"
+              className="rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-black/20 disabled:opacity-60 inline-flex items-center gap-2"
             >
               {submitting && submitAction === "publish" && (
                 <MuseLoader size={14} />
@@ -2952,14 +2952,14 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
           <div className="fixed inset-0 z-layer-modal flex items-center justify-center px-4 animate-in fade-in duration-200">
             <button
               type="button"
-              className="absolute inset-0 bg-gradient-to-br from-purple-900/60 via-black/70 to-pink-900/60 backdrop-blur-md transition-opacity duration-200"
+              className="absolute inset-0 bg-gradient-to-br from-neutral-900/60 via-black/70 to-pink-900/60 backdrop-blur-md transition-opacity duration-200"
               onClick={() => setPreviewProduct(null)}
               aria-label="Close product preview"
             />
-            <div className="relative w-full max-w-3xl rounded-3xl border border-white/20 bg-gradient-to-br from-white/95 via-white/90 to-purple-50/90 dark:from-zinc-900/95 dark:via-zinc-900/90 dark:to-purple-950/90 shadow-2xl shadow-purple-500/20 overflow-hidden backdrop-blur-xl animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 ease-out">
+            <div className="relative w-full max-w-3xl rounded-3xl border border-white/20 bg-gradient-to-br from-white/95 via-white/90 to-neutral-50/90 dark:from-zinc-900/95 dark:via-zinc-900/90 shadow-2xl shadow-black/20 overflow-hidden backdrop-blur-xl animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 ease-out">
               {/* Decorative gradient orbs */}
-              <div className="absolute -top-20 -right-20 h-40 w-40 rounded-full bg-gradient-to-br from-purple-400/30 via-fuchsia-400/20 to-transparent blur-3xl" />
-              <div className="absolute -bottom-20 -left-20 h-40 w-40 rounded-full bg-gradient-to-tr from-pink-400/30 via-purple-400/20 to-transparent blur-3xl" />
+              <div className="absolute -top-20 -right-20 h-40 w-40 rounded-full bg-gradient-to-br from-neutral-400/30 via-neutral-400/20 to-transparent blur-3xl" />
+              <div className="absolute -bottom-20 -left-20 h-40 w-40 rounded-full bg-gradient-to-tr from-pink-400/30 via-neutral-400/20 to-transparent blur-3xl" />
 
               {/* Header with gradient accent */}
               <div className="relative">
@@ -2982,7 +2982,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
                   <button
                     type="button"
                     onClick={() => setPreviewProduct(null)}
-                    className="rounded-full bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 px-4 py-2 text-xs font-semibold text-theme-secondary hover:from-purple-100 hover:to-pink-100 dark:hover:from-purple-800 dark:hover:to-pink-800 hover:text-purple-700 dark:hover:text-white transition-all duration-200 active:scale-95"
+                    className="rounded-full bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 px-4 py-2 text-xs font-semibold text-theme-secondary hover:from-neutral-100 hover:to-pink-100 dark:hover:to-pink-800 hover:text-link dark:hover:text-white transition-all duration-200 active:scale-95"
                   >
                     Close
                   </button>
@@ -2991,7 +2991,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
 
               <div className="relative grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
                 {/* Image Container with enhanced styling */}
-                <div className="rounded-2xl bg-gradient-to-br from-gray-100/80 via-white to-purple-50/50 dark:from-white/10 dark:via-white/5 dark:to-purple-900/20 p-4 border border-gray-200/50 dark:border-white/10 shadow-inner">
+                <div className="rounded-2xl bg-gradient-to-br from-gray-100/80 via-white to-neutral-50/50 dark:from-white/10 dark:via-white/5 dark:to-neutral-900/20 p-4 border border-gray-200/50 dark:border-white/10 shadow-inner">
                   <div className="flex items-center justify-center min-h-[260px]">
                     {activePreviewImage ? (
                       <ImageWithFallback
@@ -3019,7 +3019,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
                             className={`h-14 rounded-lg border-2 overflow-hidden transition-all ${
                               isActive
                                 ? "border-gray-400 shadow-sm"
-                                : "border-gray-200/80 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20"
+                                : "border-gray-200/80 dark:border-white/10"
                             }`}
                           >
                             <ImageWithFallback
@@ -3041,7 +3041,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
                 {/* Details Section */}
                 <div className="space-y-5">
                   <div>
-                    <div className="text-2xl font-bold bg-gradient-to-r from-gray-900 via-purple-800 to-gray-900 dark:from-white dark:via-purple-200 dark:to-white bg-clip-text text-transparent">
+                    <div className="text-2xl font-bold bg-gradient-to-r from-gray-900 via-purple-800 to-gray-900 dark:from-white dark:via-neutral-200 dark:to-white bg-clip-text text-transparent">
                       {previewProduct.name}
                     </div>
                     <div className="text-lg font-bold aru-price-current mt-1">
@@ -3072,11 +3072,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
                         {previewProduct.isActive ? "Active" : "Draft"}
                       </div>
                     </div>
-                    <div className="rounded-xl bg-gradient-to-br from-purple-50 to-fuchsia-50 dark:from-purple-900/30 dark:to-fuchsia-900/30 border border-gray-200/50 dark:border-white/10 px-4 py-3 shadow-sm">
-                      <div className="text-[10px] uppercase tracking-wider text-purple-500 dark:text-purple-400 font-semibold">
+                    <div className="rounded-xl bg-gradient-to-br from-neutral-50 to-neutral-50 dark:from-neutral-900/30 dark:to-neutral-900/30 border border-gray-200/50 dark:border-white/10 px-4 py-3 shadow-sm">
+                      <div className="text-[10px] uppercase tracking-wider text-calm-text font-semibold">
                         Sizes
                       </div>
-                      <div className="font-bold text-purple-900 dark:text-purple-100 text-base mt-0.5">
+                      <div className="font-bold text-calm-text text-base mt-0.5">
                         {previewProduct.sizes?.length
                           ? previewProduct.sizes.join(", ")
                           : "-"}
