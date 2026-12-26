@@ -199,9 +199,9 @@ const DesignCommentsPanelForViewer: React.FC<Props> = ({
     const node = commentNodeRefs.current[highlightCommentId];
     if (!node) return;
     node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    node.classList.add('ring-2', 'ring-fuchsia-400');
+    node.classList.add('ring-2', 'ring-focus');
     const timer = window.setTimeout(
-      () => node.classList.remove('ring-2', 'ring-fuchsia-400'),
+      () => node.classList.remove('ring-2', 'ring-focus'),
       2200,
     );
     return () => window.clearTimeout(timer);
@@ -315,7 +315,7 @@ const DesignCommentsPanelForViewer: React.FC<Props> = ({
               {c.replyCount > 0 && (
                 <button
                   type="button"
-                  className="ml-10 mt-1 text-[12px] text-purple-600 hover:text-purple-700 dark:text-purple-300"
+                  className="ml-10 mt-1 text-[12px] text-link hover:text-calm-hover"
                   onClick={() => void toggleReplies(c.id, c.replyCount)}
                 >
                   {expanded[c.id] ? `Hide replies (${c.replyCount})` : `View replies (${c.replyCount})`}
@@ -357,7 +357,7 @@ const DesignCommentsPanelForViewer: React.FC<Props> = ({
             {boundedDesktopPaging && pageFailed ? <p role="status" className="px-3 text-xs text-theme-secondary">Could not load older comments. Try again.</p> : null}
             <button
               type="button"
-              className="w-full rounded-lg px-3 py-2 text-sm font-medium text-fuchsia-700 transition hover:bg-fuchsia-500/10 disabled:opacity-50 dark:text-fuchsia-300"
+              className="w-full rounded-lg px-3 py-2 text-sm font-medium text-calm-text transition hover:bg-calm-tint disabled:opacity-50"
               onClick={() => void loadMore()}
               disabled={busy}
             >
