@@ -331,7 +331,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 setShowProfileMenu(false);
               }}
             >
-              Dashboard
+              Studio
             </DropdownItem>
           ) : null}
 
