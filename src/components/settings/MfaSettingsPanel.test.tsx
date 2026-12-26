@@ -4,14 +4,14 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MfaRecoveryPage from '@/pages/settings/MfaRecoveryPage';
 import AdminMfaRecoveryPage from '@/pages/admin/AdminMfaRecoveryPage';
-import { MfaSetupModal, MfaVerificationDialog } from './MfaSettingsPanel';
+import { MfaSetupModal, MfaVerificationDialog, MfaSettingsPanel } from './MfaSettingsPanel';
 import { SecurityMfaApi, type MfaStatus } from '@/api/SecurityMfaApi';
 import { createPasskey, passkeyAvailability } from '@/auth/passkeys';
 import { securityChallenges, SecurityVerificationError } from '@/auth/securityChallenge';
 import { clearDashboardReadPromptDeferral, dashboardReadPromptDeferred } from '@/auth/dashboardReadPromptDeferral';
 import { requestPhoneSessionVerification } from '@/auth/parentSessionBridge';
-const routeSession = vi.hoisted(() => ({ token: null as string | null }));
-vi.mock('@/api/httpClient', () => ({ apiClient: {}, getStoredAccessToken: () => routeSession.token }));
+const routeSession = vi.hoisted(() => ({ token: null as string | null, identity:null as string|null, listeners:new Set<()=>void>(),refresh:vi.fn() }));
+vi.mock('@/api/httpClient', () => ({ apiClient: {}, getStoredAccessToken: () => routeSession.token, getApiSecurityIdentity:()=>routeSession.identity, subscribeAccessToken:(cb:()=>void)=>{routeSession.listeners.add(cb);return()=>routeSession.listeners.delete(cb);},refreshAccessToken:routeSession.refresh }));
 vi.mock('react-redux', () => ({
   useSelector: (select: (state: { user: { profile: { id: string } } }) => unknown) =>
     select({ user: { profile: { id: '11111111-1111-4111-8111-111111111111' } } }),
@@ -24,8 +24,8 @@ const status: MfaStatus = { factors: [{ id: 'old', kind: 'TOTP', label: 'My app'
   recoveryCodesRemaining: 2, readVerificationSeconds: 300, setup: { hasPassword: true, emailVerified: true },
   passkeys: { webConfigured: true, androidConfigured: true } };
 beforeEach(() => {
-  routeSession.token = null;
-  vi.resetAllMocks(); vi.mocked(SecurityMfaApi.status).mockResolvedValue(status);
+  routeSession.token = null; routeSession.identity=null;
+  vi.resetAllMocks(); routeSession.refresh.mockResolvedValue(null); vi.mocked(SecurityMfaApi.status).mockResolvedValue(status);
   vi.mocked(passkeyAvailability).mockResolvedValue({ available: true, message: null });
   vi.mocked(SecurityMfaApi.beginPasskey).mockResolvedValue({ challengeId: 'setup', options: {} as never, expiresInSeconds: 300 });
   vi.mocked(createPasskey).mockResolvedValue({ id: 'credential' } as never);
@@ -357,4 +357,18 @@ it('closes a Dashboard read verification on explicit cancel and defers late prom
     expect(dashboardReadPromptDeferred('dashboard-session')).toBe(true);
     expect(dashboardReadPromptDeferred('other-session')).toBe(false);
   } finally { clearDashboardReadPromptDeferral('dashboard-session'); }
+});
+
+it('loads verification method status only after restoring the expected signed-in actor',async()=>{
+  const actor='11111111-1111-4111-8111-111111111111';
+  const sid='22222222-2222-4222-8222-222222222222';
+  routeSession.refresh.mockImplementationOnce(async()=>{
+    routeSession.token=['header',btoa(JSON.stringify({sub:actor,sid,authVersion:1,role:'User'})).replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_'),'sig'].join('.');
+    routeSession.identity=`${actor}:${sid}:1:User`;
+    routeSession.listeners.forEach(cb=>cb());
+    return routeSession.token;
+  });
+  render(<MemoryRouter><MfaSettingsPanel actorId={actor}/></MemoryRouter>);
+  expect(await screen.findByText('My app')).toBeVisible();
+  expect(SecurityMfaApi.status).toHaveBeenCalledWith(expect.any(AbortSignal),`${actor}:${sid}:1:User`);
 });
