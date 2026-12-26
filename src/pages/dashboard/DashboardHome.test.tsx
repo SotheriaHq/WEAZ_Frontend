@@ -1,16 +1,20 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DashboardHome from './DashboardHome';
+import StudioSidebar from '@/components/studio/StudioSidebar';
 import navbarSource from '@/components/Navbar.tsx?raw';
 import { brandApi } from '@/api/BrandApi';
 
 vi.mock('@/api/BrandApi', () => ({brandApi:{getDashboardOverview:vi.fn()}}));
 vi.mock('@/api/StoreApi', () => ({getStoreStatus:vi.fn().mockImplementation(async ({expectedBrandId})=>({brandId:expectedBrandId}))}));
 vi.mock('@/api/collectionUploads', () => ({getDraftExpiryStats:vi.fn().mockResolvedValue(null)}));
+let studioUnread = 0;
+vi.mock('@/hooks/useMessagingUnreadCount', () => ({useMessagingUnreadCount:()=>({unreadCount:studioUnread,refresh:vi.fn()})}));
+vi.mock('@/hooks/useStoreSetupStatus', () => ({useStoreSetupStatus:()=>true}));
 vi.mock('@/hooks/useEmbeddedSurface', () => ({useEmbeddedSurface:()=>'mobile-app'}));
 vi.mock('@/components/collections/DraftExpiryComponents', () => ({DraftExpiryStats:()=>null}));
 
@@ -26,6 +30,41 @@ describe('Studio overview truthful compact presentation',()=>{
     vi.clearAllMocks();
     Object.defineProperty(window,'matchMedia',{configurable:true,value:vi.fn().mockImplementation((query:string)=>({matches:false,media:query,addListener:vi.fn(),removeListener:vi.fn(),addEventListener:vi.fn(),removeEventListener:vi.fn(),dispatchEvent:vi.fn()}))});
     vi.mocked(brandApi.getDashboardOverview).mockImplementation(async (_brand,range)=>({range,currency:'NGN',kpis:{totalRevenue:300,totalOrders:6,paidOrders:3,paidAmountCount:3,avgOrderValue:100,patches:0,activeProducts:2},actionRequired:actions}));
+  });
+  it('renders standalone metric glyphs without changing Quick Actions or figures',async()=>{
+    mount();
+    await screen.findByText('₦300.00');
+    for(const title of ['Paid Order Value','Orders','Conversion Rate','Avg Order Value','Store Views','Patches','Active Products','Reviews']){
+      const label=screen.getByText(title,{exact:true,selector:'p'});
+      const marker=label.parentElement!.lastElementChild!;
+      expect(marker).toHaveClass('w-7','h-7');
+      expect(marker.className).not.toMatch(/(?:^|\s)(?:bg-|rounded-|border-)/);
+      expect(marker.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    }
+    const quick=screen.getByRole('button',{name:'Add Product'}).firstElementChild!;
+    expect(quick.className).toContain('bg-purple-500/20');
+    expect(screen.getByText('₦300.00')).toBeVisible();
+  });
+  it('keeps a fixed backgroundless Studio Messages count slot and actual navigation',()=>{
+    studioUnread=0;const select=vi.fn();
+    const Route=()=> <output>{useLocation().pathname}</output>;
+    const shell=()=> <MemoryRouter initialEntries={['/studio']}><StudioSidebar active="overview" onSelect={select}/><Route/></MemoryRouter>;
+    const mounted=render(shell());
+    const aside=within(mounted.container.querySelector('aside')!);
+    const initial=aside.getByRole('button',{name:'Messages',exact:true});
+    const slot=initial.lastElementChild!;
+    expect(slot).toHaveClass('w-8','shrink-0');
+    expect(slot).toBeEmptyDOMElement();
+    studioUnread=102;mounted.rerender(shell());
+    const updated=aside.getByRole('button',{name:'Messages, 102 unread',exact:true});
+    expect(updated.lastElementChild).toBe(slot);
+    const count=within(updated).getByText('99+');
+    expect(count.className).toContain('text-[color:var(--brand-primary,#9333ea)]');
+    expect(count.className).toContain('font-extrabold');
+    expect(count.className).not.toMatch(/(?:^|\s)(?:bg-|rounded-)/);
+    fireEvent.click(updated);
+    expect(select).toHaveBeenCalledWith('messages');
+    expect(screen.getByText('/studio/messages',{selector:'output'})).toBeVisible();
   });
   it('retains every returned priority action in a bounded independent scroll region and removes sample trends',async()=>{
     mount();

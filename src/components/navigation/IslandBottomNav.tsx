@@ -17,6 +17,8 @@ export type IslandBottomNavItem = {
   disabled?: boolean;
   badge?: number;
   badgeKind?: 'items' | 'unread';
+  /** Opt-in backgroundless, fixed-width count for Studio Messages overflow. */
+  badgePresentation?: 'count';
 };
 
 export function getIslandItemAccessibleLabel(item: Pick<IslandBottomNavItem, 'label' | 'disabled' | 'badge' | 'badgeKind'>): string {
@@ -455,7 +457,11 @@ export const IslandBottomNav: React.FC<IslandBottomNavProps> = ({
                     </span>
                   ) : null}
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {showBadge ? (
+                  {item.badgePresentation === 'count' ? (
+                    <span className="flex w-8 shrink-0 items-center justify-center leading-none" aria-hidden="true">
+                      {showBadge && <CountBadge count={item.badge ?? 0} placement="inline" />}
+                    </span>
+                  ) : showBadge ? (
                     <span className="shrink-0 rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-[18px] text-white">
                       {(item.badge ?? 0) > 99 ? '99+' : item.badge}
                     </span>
