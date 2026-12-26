@@ -159,14 +159,14 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
   const renderGridCard = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}
-      className="group relative rounded-2xl border border-purple-200/40 dark:border-purple-500/15 bg-gradient-to-br from-white/80 via-white/60 to-purple-50/40 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-purple-900/10 backdrop-blur-md p-4 transition-all duration-300 hover:shadow-xl hover:shadow-purple-500/10 hover:border-purple-400/50 dark:hover:border-purple-400/30 hover:-translate-y-0.5 cursor-pointer overflow-hidden"
+      className="group relative rounded-2xl border border-calm-border bg-gradient-to-br from-white/80 via-white/60 to-neutral-50/40 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-neutral-900/10 backdrop-blur-md p-4 transition-all duration-300 hover:shadow-xl hover:shadow-black/10 hover:-translate-y-0.5 cursor-pointer overflow-hidden"
       onClick={() => navigateToBrandCatalog(brand.id)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigateToBrandCatalog(brand.id); } }}
     >
       {/* Subtle gradient shine on hover */}
-      <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-purple-500/0 via-purple-500/0 to-purple-500/0 group-hover:from-purple-500/[0.03] group-hover:via-transparent group-hover:to-pink-500/[0.03] transition-all duration-500 pointer-events-none" />
+      <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-neutral-500/0 via-neutral-500/0 to-neutral-500/0 group-hover:from-neutral-500/[0.03] group-hover:via-transparent group-hover:to-pink-500/[0.03] transition-all duration-500 pointer-events-none" />
 
       <div className="relative flex items-start gap-3.5">
         {/* Square profile image */}
@@ -178,16 +178,16 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
             fit="cover"
             rounded="lg"
             fallbackName={fallback}
-            containerClassName="h-14 w-14 rounded-xl overflow-hidden ring-2 ring-purple-200/50 dark:ring-purple-500/20 shadow-sm"
+            containerClassName="h-14 w-14 rounded-xl overflow-hidden ring-2 ring-black/5 dark:ring-white/10 shadow-sm"
             className="h-14 w-14 object-cover"
           />
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="font-bold text-gray-900 dark:text-white truncate group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
+          <p className="font-bold text-gray-900 dark:text-white truncate group-hover:text-link transition-colors">
             {brand.brandName}
           </p>
-          {brand.username ? <p className="text-sm text-purple-600/70 dark:text-purple-400/60 font-medium truncate">
+          {brand.username ? <p className="text-sm text-calm-text/70 font-medium truncate">
             @{brand.username}
           </p> : null}
           {brand.brandTitle && (
@@ -195,21 +195,21 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           )}
         </div>
 
-        <ChevronRight size={16} className="shrink-0 mt-1 text-purple-300 dark:text-purple-500/40 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+        <ChevronRight size={16} className="shrink-0 mt-1 text-calm opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
       </div>
 
       {/* Meta row */}
-      <div className="relative mt-3 pt-3 border-t border-purple-100/50 dark:border-purple-500/10 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+      <div className="relative mt-3 pt-3 border-t border-calm-border flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
         <div className="flex flex-wrap items-center gap-3">
           {brand.location && (
             <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3 w-3 text-purple-400" />
+              <MapPin className="h-3 w-3 text-calm" />
               <span className="line-clamp-1">{brand.location}</span>
             </span>
           )}
           {brand.patchedAt && (
             <span className="inline-flex items-center gap-1">
-              <CalendarClock className="h-3 w-3 text-purple-400" />
+              <CalendarClock className="h-3 w-3 text-calm" />
               <span>Patched {new Date(brand.patchedAt).toLocaleDateString()}</span>
             </span>
           )}
@@ -219,7 +219,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/20 hover:shadow-md hover:shadow-purple-500/30 hover:brightness-110 transition-all"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-black/20 hover:shadow-md hover:shadow-black/30 hover:brightness-110 transition-all"
             onClick={() => navigateToBrandCatalog(brand.id)}
           >
             Catalog
@@ -227,7 +227,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           {isOwner && (
             <button
               type="button"
-              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200/60 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-500/10 dark:hover:text-red-400 dark:hover:border-red-500/20 transition-all"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200/60 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 transition-all"
               onClick={() => handleUnpatchBrand(brand.id)}
               disabled={unpatchingBrandId === brand.id}
             >
@@ -242,7 +242,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
   const renderListRow = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}
-      className="group relative flex items-center gap-4 rounded-2xl border border-purple-200/40 dark:border-purple-500/15 bg-gradient-to-r from-white/80 to-purple-50/30 dark:from-white/[0.06] dark:to-purple-900/10 backdrop-blur-md px-4 py-3 transition-all duration-300 hover:shadow-lg hover:shadow-purple-500/10 hover:border-purple-400/50 dark:hover:border-purple-400/30 hover:-translate-y-0.5 cursor-pointer overflow-hidden"
+      className="group relative flex items-center gap-4 rounded-2xl border border-calm-border bg-gradient-to-r from-white/80 to-neutral-50/30 dark:from-white/[0.06] dark:to-neutral-900/10 backdrop-blur-md px-4 py-3 transition-all duration-300 hover:shadow-lg hover:shadow-black/10 hover:-translate-y-0.5 cursor-pointer overflow-hidden"
       onClick={() => navigateToBrandCatalog(brand.id)}
       role="button"
       tabIndex={0}
@@ -256,25 +256,25 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           fit="cover"
           rounded="lg"
           fallbackName={fallback}
-          containerClassName="h-12 w-12 rounded-xl overflow-hidden ring-2 ring-purple-200/50 dark:ring-purple-500/20 shadow-sm"
+          containerClassName="h-12 w-12 rounded-xl overflow-hidden ring-2 ring-black/5 dark:ring-white/10 shadow-sm"
           className="h-12 w-12 object-cover"
         />
       </div>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <p className="font-bold text-gray-900 dark:text-white truncate group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
+          <p className="font-bold text-gray-900 dark:text-white truncate group-hover:text-link transition-colors">
             {brand.brandName}
           </p>
-          {brand.username ? <span className="text-xs text-purple-600/70 dark:text-purple-400/60 font-medium truncate shrink-0">@{brand.username}</span> : null}
+          {brand.username ? <span className="text-xs text-calm-text/70 font-medium truncate shrink-0">@{brand.username}</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-3 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
           {brand.location && (
-            <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-purple-400" />{brand.location}</span>
+            <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-calm" />{brand.location}</span>
           )}
           {brand.patchedAt && (
             <span className="inline-flex items-center gap-1">
-              <CalendarClock className="h-3 w-3 text-purple-400" />
+              <CalendarClock className="h-3 w-3 text-calm" />
               Patched {new Date(brand.patchedAt).toLocaleDateString()}
             </span>
           )}
@@ -284,7 +284,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
       <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
-          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/20 hover:shadow-md hover:shadow-purple-500/30 hover:brightness-110 transition-all"
+          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-black/20 hover:shadow-md hover:shadow-black/30 hover:brightness-110 transition-all"
           onClick={() => navigateToBrandCatalog(brand.id)}
         >
           Catalog
@@ -292,7 +292,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
         {isOwner && (
           <button
             type="button"
-            className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200/60 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-500/10 dark:hover:text-red-400 dark:hover:border-red-500/20 transition-all"
+            className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200/60 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 transition-all"
             onClick={() => handleUnpatchBrand(brand.id)}
             disabled={unpatchingBrandId === brand.id}
           >
@@ -301,14 +301,14 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
         )}
       </div>
 
-      <ChevronRight size={16} className="shrink-0 text-purple-300 dark:text-purple-500/40 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+      <ChevronRight size={16} className="shrink-0 text-calm opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
     </div>
   );
 
   const renderCompactPill = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}
-      className="group inline-flex items-center gap-2.5 rounded-xl border border-purple-200/40 dark:border-purple-500/15 bg-gradient-to-r from-white/70 to-purple-50/30 dark:from-white/[0.06] dark:to-purple-900/10 backdrop-blur-md px-3 py-2 transition-all duration-300 hover:shadow-md hover:shadow-purple-500/10 hover:border-purple-400/50 dark:hover:border-purple-400/30 cursor-pointer"
+      className="group inline-flex items-center gap-2.5 rounded-xl border border-calm-border bg-gradient-to-r from-white/70 to-neutral-50/30 dark:from-white/[0.06] dark:to-neutral-900/10 backdrop-blur-md px-3 py-2 transition-all duration-300 hover:shadow-md hover:shadow-black/10 cursor-pointer"
       onClick={() => navigateToBrandCatalog(brand.id)}
       role="button"
       tabIndex={0}
@@ -322,11 +322,11 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           fit="cover"
           rounded="lg"
           fallbackName={fallback}
-          containerClassName="h-8 w-8 rounded-lg overflow-hidden ring-1 ring-purple-200/50 dark:ring-purple-500/20"
+          containerClassName="h-8 w-8 rounded-lg overflow-hidden ring-1 ring-black/5 dark:ring-white/10"
           className="h-8 w-8 object-cover"
         />
       </div>
-      <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
+      <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate group-hover:text-link transition-colors">
         {brand.brandName}
       </span>
       {isOwner && (
@@ -348,7 +348,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
         <div className="text-sm text-[color:var(--text-secondary)]">
           {sortedPatchedBrands.length} active patch{sortedPatchedBrands.length === 1 ? '' : 'es'}
         </div>
-        <div className="inline-flex items-center rounded-full border border-purple-200/40 dark:border-purple-500/15 bg-white/60 dark:bg-white/5 backdrop-blur-md p-1 shadow-sm">
+        <div className="inline-flex items-center rounded-full border border-calm-border bg-white/60 dark:bg-white/5 backdrop-blur-md p-1 shadow-sm">
           {(['grid', 'list', 'compact'] as const).map((mode) => (
             <button
               key={mode}
@@ -356,8 +356,8 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
               onClick={() => setViewMode(mode)}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                 viewMode === mode
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50/50 dark:hover:bg-purple-500/10'
+                  ? 'aru-selected'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-link hover:bg-calm-tint'
               }`}
             >
               {mode === 'grid' ? 'Cards' : mode === 'list' ? 'List' : 'Compact'}

@@ -173,7 +173,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
 
       {/* Social Links Section */}
       {socialLinks.length > 0 && (
-        <section className="text-center py-12 bg-gradient-to-r from-purple-50 via-pink-50 to-indigo-50 dark:from-purple-900/20 dark:via-pink-900/20 dark:to-indigo-900/20 rounded-2xl border border-purple-100 dark:border-purple-800/30">
+        <section className="text-center py-12 bg-gradient-to-r from-neutral-50 via-pink-50 to-indigo-50 dark:from-neutral-900/20 dark:via-pink-900/20 dark:to-indigo-900/20 rounded-2xl border border-calm-border">
           <h3 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
             Connect With Us
           </h3>
@@ -191,8 +191,8 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
           {brandData.contactInfo.email ? (
             <Card variant="bordered" padding="lg" className="hover:shadow-lg transition-shadow">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center flex-shrink-0">
-                  <Mail className="w-6 h-6 text-purple-600 dark:text-purple-400" />
+                <div className="w-12 h-12 bg-calm-tint rounded-xl flex items-center justify-center flex-shrink-0">
+                  <Mail className="w-6 h-6 text-calm-text" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">
@@ -200,7 +200,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
                   </p>
                   <a
                     href={`mailto:${brandData.contactInfo.email}`}
-                    className="text-lg font-medium text-gray-900 dark:text-white hover:text-purple-600 dark:hover:text-purple-400 transition-colors break-all"
+                    className="text-lg font-medium text-gray-900 dark:text-white hover:text-link transition-colors break-all"
                   >
                     {brandData.contactInfo.email}
                   </a>
