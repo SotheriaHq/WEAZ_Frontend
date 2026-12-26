@@ -868,13 +868,13 @@ const router = createBrowserRouter([
         path: '/brand/reviews',
         element: <StudioRedirect to="/studio?tab=reviews" />,
       },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
       {
         element: <GuestRoute />,
         children: [
           { path: '/signup', element: <SignupPage /> },
           { path: '/login', element: <LoginPage /> },
-          { path: '/forgot-password', element: <ForgotPasswordPage /> },
-          { path: '/reset-password', element: <ResetPasswordPage /> },
           { path: '/account-reactivation', element: <AccountReactivationRequestPage /> },
         ],
       },

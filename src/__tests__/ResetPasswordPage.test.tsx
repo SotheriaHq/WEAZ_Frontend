@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,18 @@ describe('ResetPasswordPage', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('keeps reset and fresh-link routes outside guest-only and protected account redirects', () => {
+    const routes = readFileSync('src/App.tsx', 'utf8');
+    const guest = routes.indexOf('element: <GuestRoute />');
+    const protectedRoute = routes.indexOf('element: <ProtectedRoute />');
+    for (const route of ['/reset-password', '/forgot-password']) {
+      const position = routes.indexOf(`path: '${route}'`);
+      expect(position).toBeGreaterThan(0);
+      expect(position).toBeLessThan(guest);
+      expect(position).toBeLessThan(protectedRoute);
+    }
   });
 
   it('shows a missing-token state when the reset link has no token', () => {
