@@ -80,7 +80,7 @@ export function MarketListToolbar({
               <span className={leadingControls ? "max-sm:sr-only" : undefined}>Sort &amp; filter</span>
               <span
                 aria-hidden={activeCount === 0 ? true : undefined}
-                className={`inline-flex h-4 w-6 shrink-0 items-center justify-center rounded-full bg-purple-600 text-[11px] font-bold tabular-nums text-white motion-safe:transition-opacity ${activeCount > 0 ? 'opacity-100' : 'opacity-0'}`}
+                className={`inline-flex h-4 w-6 shrink-0 items-center justify-center rounded-full bg-calm text-[11px] font-bold tabular-nums text-calm-on motion-safe:transition-opacity ${activeCount > 0 ? 'opacity-100' : 'opacity-0'}`}
               >{activeCount}</span>
             </button>
           ) : null}
@@ -124,7 +124,7 @@ export function MarketListToolbar({
               else onFilters(EMPTY_MARKET_FILTERS);
               refocus();
             }}
-            className="rounded-full px-2 py-1 text-xs font-bold text-purple-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
+            className="rounded-full px-2 py-1 text-xs font-bold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
           >
             Clear all
           </button>

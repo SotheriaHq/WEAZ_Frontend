@@ -82,7 +82,7 @@ describe('Market chip state presentation', () => {
     rerender(<MarketFilterChip label="Outerwear" pressed onToggle={toggle} />);
     expect(chip).toHaveAttribute('aria-pressed', 'true');
     expect(chip).toHaveTextContent('✓');
-    expect(chip).toHaveClass('bg-[color:var(--wiez-action-brand)]');
+    expect(chip).toHaveClass('bg-calm');
     expect(chip).not.toHaveClass('bg-neutral-200');
     rerender(<MarketFilterChip label="Outerwear" pressed={false} disabled onToggle={toggle} />);
     expect(chip).toBeDisabled();

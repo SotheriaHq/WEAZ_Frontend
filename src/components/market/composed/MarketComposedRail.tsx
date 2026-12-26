@@ -149,7 +149,7 @@ function MarketComposedRailImpl({
           {section.personalization === 'personal' || secondary ? (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[color:var(--wiez-text-secondary)] sm:text-sm">
               {section.personalization === 'personal' ? (
-                <span className="rounded-full bg-purple-500/15 px-2 py-0.5 text-[11px] font-bold text-purple-700 dark:text-purple-200">
+                <span className="rounded-full bg-calm-tint px-2 py-0.5 text-[11px] font-bold text-calm-text">
                   For you
                 </span>
               ) : null}
@@ -166,7 +166,7 @@ function MarketComposedRailImpl({
               onClickCapture={captureViewAll}
               onClick={trackViewAll}
               aria-label={`${section.viewAll.label}: ${section.title}`}
-              className="rounded-full px-1 text-xs font-bold text-purple-700 underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 dark:text-purple-300 sm:text-sm"
+              className="rounded-full px-1 text-xs font-bold text-link underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:text-sm"
             >
               {section.viewAll.label} ›
             </Link>
@@ -233,7 +233,7 @@ function MarketComposedRailImpl({
               tabIndex={tailOnly ? 0 : -1}
               data-market-designers-tail={tailOnly ? '' : undefined}
               aria-label={tailOnly ? `${section.viewAll.label}: ${section.title}` : undefined}
-              className="group flex w-[132px] flex-col items-center justify-center gap-2 rounded-2xl bg-gray-50 p-4 text-center outline-none transition-colors hover:bg-purple-50 focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-inset dark:bg-white/[0.04] dark:hover:bg-purple-950/30 sm:w-[168px]"
+              className="group flex w-[132px] flex-col items-center justify-center gap-2 rounded-2xl bg-gray-50 p-4 text-center outline-none transition-colors hover:bg-calm-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset dark:bg-white/[0.04] sm:w-[168px]"
             >
               <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gray-900 text-lg font-bold text-white transition-transform group-hover:scale-105 motion-reduce:transition-none dark:bg-white dark:text-gray-900">
                 →

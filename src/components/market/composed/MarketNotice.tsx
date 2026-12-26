@@ -15,7 +15,7 @@ export function MarketNotice({ emoji, children, actionLabel, onAction, onDismiss
       className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-4 py-2.5 text-sm font-semibold ${
         tone === 'warning'
           ? 'bg-amber-500/15 text-amber-900 dark:text-amber-100'
-          : 'bg-purple-500/10 text-[color:var(--wiez-text-primary)]'
+          : 'bg-calm-tint text-[color:var(--wiez-text-primary)]'
       }`}
     >
       <span aria-hidden="true">{emoji}</span>
@@ -24,7 +24,7 @@ export function MarketNotice({ emoji, children, actionLabel, onAction, onDismiss
         <button
           type="button"
           onClick={onAction}
-          className="rounded-full px-2 py-1 text-xs font-bold text-purple-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
+          className="rounded-full px-2 py-1 text-xs font-bold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
         >
           {actionLabel}
         </button>

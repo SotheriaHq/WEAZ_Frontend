@@ -34,7 +34,7 @@ export function MarketFilterChip({ label, pressed, disabled = false, disabledRea
       onClick={onToggle}
       className={`inline-flex min-h-[32px] max-w-full items-center gap-1 rounded-full px-3 py-1.5 text-left text-xs font-bold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] disabled:cursor-not-allowed ${
         pressed
-          ? 'bg-[color:var(--wiez-action-brand)] text-white'
+          ? 'bg-calm text-calm-on'
           : disabled
             ? 'bg-black/[0.05] text-theme opacity-60 dark:bg-white/10'
             : 'bg-neutral-200 text-[color:var(--wiez-text-primary)] hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700'
@@ -114,7 +114,7 @@ export function MarketFacetChipGroup({
             runningAnimation.current?.cancel();
             setExpanded((value) => !value);
           }}
-          className="text-xs font-bold text-purple-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
+          className="text-xs font-bold text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
         >
           {expanded ? 'Show fewer' : `Show all ${options.length}`}
         </button>
