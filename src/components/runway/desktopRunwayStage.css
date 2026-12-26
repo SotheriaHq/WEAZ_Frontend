@@ -163,7 +163,19 @@
 @media(prefers-reduced-motion:reduce) {.desktop-runway-stage-controls .desktop-runway-scroll-chevron {animation:none;}}
 
 /* Scope the non-border focus treatment to comment typing, never search filters. */
-.desktop-runway-comment-composer input:focus {outline:none;border:0;box-shadow:none;border-radius:8px;background:var(--surface-muted);}
+.desktop-runway-comment-composer > input[type="text"][aria-label="Add a comment"]:is(:focus,:focus-visible) {
+  outline:none;border:0;border-radius:8px;background:var(--surface-muted);
+  /* The application-wide editable-field focus style uses an important inset shadow. */
+  box-shadow:none !important;
+}
+.desktop-runway-comment-composer:has(> input[type="text"][aria-label="Add a comment"]:focus-visible) {
+  outline:3px solid var(--brand-primary,#9333ea);
+  outline-offset:2px;
+  border-radius:8px;
+}
+@media (forced-colors:active) {
+  .desktop-runway-comment-composer:has(> input[type="text"][aria-label="Add a comment"]:focus-visible) {outline-color:Highlight;}
+}
 .desktop-runway-details .runway-brand-name {font-size:16px;font-weight:750;line-height:1.25;}
 .desktop-runway-details .runway-brand-handle {font-size:12px;font-weight:650;line-height:1.3;color:var(--text-primary);}
 .desktop-runway-details .runway-description {font-size:11px;font-weight:400;line-height:1.3;overflow-wrap:anywhere;}
