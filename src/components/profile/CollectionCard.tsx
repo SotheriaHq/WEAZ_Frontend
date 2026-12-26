@@ -336,12 +336,12 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
       toast.info(CLIP_OWN_CONTENT_TOAST);
       return;
     }
-    if (isControlled) {
-      onToggleSave?.(collection.id);
-      return;
-    }
     if (!isAuth) {
       toast.info(copy.signInSaveMessage);
+      return;
+    }
+    if (isControlled) {
+      onToggleSave?.(collection.id);
       return;
     }
     if (saveBusyLocal) return;

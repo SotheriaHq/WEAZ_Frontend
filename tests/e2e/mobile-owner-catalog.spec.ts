@@ -472,7 +472,13 @@ for(const theme of ['light','dark'] as const){
         const exactCard=cards.filter({has:page.getByRole('heading',{name:'Ceremony Garment 1',exact:true})});
         const clip=exactCard.getByRole('button',{name:viewer==='owner'?'Clip unavailable on your own design':'Clip design'});
         if(viewer==='owner') await expect(clip).toBeDisabled();
-        else await clip.click({timeout:10000});
+        else if(viewer==='guest'){
+          let savedWrites=0;
+          page.on('request',req=>{if(/\/saved(?:\?|$)/.test(req.url()) && ['POST','DELETE'].includes(req.method()))savedWrites++});
+          await clip.click({timeout:10000});
+          await expect(page.getByText('Please sign in to clip this design.',{exact:true})).toBeVisible();
+          expect(savedWrites).toBe(0);
+        }else await clip.click({timeout:10000});
         await exactCard.getByRole('button',{name:'View 0 threads',exact:true}).click({timeout:10000});
         expect(page.url()).toBe(url);
       });
