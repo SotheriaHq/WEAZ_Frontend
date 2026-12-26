@@ -1,5 +1,6 @@
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 import { normalizeSizingMode } from '@/types/sizing';
+import { hasLowStock } from '@/lib/lowStock';
 import { resolveCatalogEntityType } from '@/utils/catalogEntity';
 
 export interface RawProductsPayload {
@@ -144,7 +145,12 @@ export const normalizeMarketProduct = (raw: any): MarketplaceProduct | null => {
     colors: Array.isArray(raw?.colors) ? raw.colors.map((color: any) => String(color)) : [],
     variants,
     totalStock,
-    isLowStock: totalStock > 0 && totalStock <= 5,
+    isLowStock: hasLowStock({
+      totalStock,
+      sizes: raw?.sizes,
+      sizeStock: raw?.sizeStock,
+      variants: raw?.variants,
+    }),
     isOutOfStock: totalStock <= 0,
     isFeatured: Boolean(raw?.isFeatured),
     isActive: typeof raw?.isActive === 'boolean' ? raw.isActive : undefined,

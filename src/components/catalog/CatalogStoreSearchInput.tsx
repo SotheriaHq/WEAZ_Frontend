@@ -10,7 +10,6 @@ export default function CatalogStoreSearchInput({value,onChange,items,status,onS
   const visible=open&&Boolean(value.trim());
   const options=status==='ready'?items:[];
   const active=options.findIndex(item=>item.id===activeId);
-  useEffect(()=>{setActiveId(null);},[value,status]);
   useEffect(()=>{const close=(event:MouseEvent)=>{if(root.current&&!root.current.contains(event.target as Node)){setOpen(false);setActiveId(null);}};document.addEventListener('mousedown',close);return()=>document.removeEventListener('mousedown',close);},[]);
   const change=(next:string)=>{onChange(next);setOpen(true);setActiveId(null);};
   const select=(item:StoreProduct)=>{if(!visible||!options.includes(item))return;setOpen(false);setActiveId(null);onSelect(item);};

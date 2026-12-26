@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import { useDispatch, useSelector } from 'react-redux';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -36,6 +36,8 @@ import {
   isCustomOrderOnlyProduct,
   isStrictlyOutOfStockProduct,
 } from '@/lib/productAvailability';
+import { getLowSizeCount, getStockSizes, getUnsizedLowCount } from '@/lib/lowStock';
+import { SizeStockCount } from '@/components/commerce/SizeStockCount';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import PublicTargetReviewDisclosure from '@/components/reviews/PublicTargetReviewDisclosure';
 
@@ -98,6 +100,7 @@ export default function InlineProductDetail({
 }: InlineProductDetailProps) {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
+  const sizeCountId = useId();
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const currentUser = useSelector((s: RootState) => s.user.profile);
   const { addStandard, bagProduct, beginCustomFlow, getPulseStatus, loadingByProductId } = useBagging();
@@ -286,6 +289,14 @@ export default function InlineProductDetail({
   const selectableVariants = isCustomOrderOnly ? variants : inStockVariants;
   const compareAtPrice = (product as any).compareAtPrice as number | undefined;
   const isOutOfStock = !product.totalStock || product.totalStock <= 0;
+  const stockDetail = productDetailQuery.data;
+  const stockSource = stockDetail?.id === product.id ? stockDetail : product;
+  const lowCountOf = (size: string) =>
+    isCustomOrderOnly || isStrictlyOutOfStock ? null : getLowSizeCount(stockSource, size, selectedColor);
+  const unlistedLowSizes = sizes.length > 0
+    ? []
+    : getStockSizes(stockSource).filter((size) => lowCountOf(size) !== null);
+  const unsizedLowCount = sizes.length > 0 || !stockDetail ? null : getUnsizedLowCount(stockSource);
   const ownerCandidates = [
     product.brandId,
     product.brand?.id,
@@ -720,26 +731,47 @@ export default function InlineProductDetail({
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
-                {sizes.map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    disabled={hasVariants && !availableSizes.includes(size)}
-                    onClick={() => setSelectedSize(size === selectedSize ? null : size)}
-                    className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
-                      selectedSize === size
-                        ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300'
-                        : hasVariants && !availableSizes.includes(size)
-                          ? 'border-gray-200/60 dark:border-white/5 text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-60'
-                          : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-purple-300'
-                    }`}
-                  >
-                    {size}
-                  </button>
-                ))}
+                {sizes.map((size, index) => {
+                  const lowCount = hasVariants && !availableSizes.includes(size) ? null : lowCountOf(size);
+                  const countId = `${sizeCountId}-${index}`;
+                  return (
+                    <div key={size} className="flex flex-col items-center gap-1.5">
+                      <button
+                        aria-describedby={lowCount === null ? undefined : countId}
+                        type="button"
+                        disabled={hasVariants && !availableSizes.includes(size)}
+                        onClick={() => setSelectedSize(size === selectedSize ? null : size)}
+                        className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
+                          selectedSize === size
+                            ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300'
+                            : hasVariants && !availableSizes.includes(size)
+                              ? 'border-gray-200/60 dark:border-white/5 text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-60'
+                              : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-purple-300'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                      <SizeStockCount id={countId} count={lowCount} />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
+
+          {unlistedLowSizes.length > 0 ? (
+            <div>
+              <h3 id={`${sizeCountId}-low`} className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Low stock sizes</h3>
+              <ul aria-labelledby={`${sizeCountId}-low`} className="flex flex-wrap gap-2">
+                {unlistedLowSizes.map((size) => (
+                  <li key={size} className="flex flex-col items-center gap-1.5">
+                    <span className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 dark:bg-white/10 dark:text-gray-200">{size}</span>
+                    <SizeStockCount count={lowCountOf(size)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {/* Color Selection */}
           {colors.length > 0 && (
@@ -807,7 +839,7 @@ export default function InlineProductDetail({
                 {isCustomOrderOnly
                   ? 'Custom order only'
                   : !isOutOfStock
-                    ? (isOwnProduct ? `${product.totalStock} in stock` : 'In stock')
+                    ? (isOwnProduct ? `${product.totalStock} in stock` : unsizedLowCount !== null ? `Only ${unsizedLowCount} left` : 'In stock')
                     : 'Out of stock'}
               </span>
             </div>

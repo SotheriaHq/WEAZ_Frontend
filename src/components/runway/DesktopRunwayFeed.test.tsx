@@ -262,6 +262,9 @@ describe('single-design stage input', () => {
     const view=render(<DesktopRunwayFeed items={[a,b]}/>);
     const guide=screen.getByRole('region',{name:'Runway guide'});
     expect(guide).toHaveTextContent('1/3 · Explore looks');
+    expect(view.container.contains(guide)).toBe(false);
+    expect(guide.closest('.desktop-runway-stage')).toBeNull();
+    expect(guide.closest('.desktop-runway-guide-overlay')).not.toBeNull();
     expect(screen.getByText('Scroll to explore',{exact:false})).toBeVisible();
     fireEvent.keyDown(screen.getByRole('region',{name:'Scroll through designs'}),{key:'ArrowDown'});
     expect(screen.getByRole('region',{name:'Scroll through designs'}).querySelector('[data-active-design]')).toHaveAttribute('data-active-design','Buba');
@@ -275,9 +278,16 @@ describe('single-design stage input', () => {
     view.unmount();
     render(<DesktopRunwayFeed items={[a,b]}/>);
     expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Runway help'}));
+    const help=screen.getByRole('button',{name:'Runway help'});
+    help.focus();
+    fireEvent.click(help);
     expect(screen.getByRole('region',{name:'Runway guide'})).toHaveTextContent('1/3 · Explore looks');
+    fireEvent.keyDown(window,{key:'Escape'});
+    expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
+    expect(help).toHaveFocus();
+    fireEvent.click(screen.getByRole('button',{name:'Runway help'}));
     fireEvent.click(screen.getByRole('button',{name:'Skip'}));
+    expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
   });
 
 });

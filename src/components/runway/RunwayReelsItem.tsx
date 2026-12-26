@@ -511,11 +511,11 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
               }}
               className="min-w-0 rounded-lg text-left"
             >
-              <span className="block truncate text-xs font-bold leading-tight text-white drop-shadow">
+              <span className="block whitespace-normal break-words [overflow-wrap:anywhere] text-[14px] font-bold leading-tight text-white drop-shadow">
                 {item.brandName ?? item.username ?? 'Brand'}
               </span>
               {item.username && item.brandName !== item.username ? (
-                <span className="block truncate text-[10px] leading-tight text-white/80">
+                <span className="block whitespace-normal break-words [overflow-wrap:anywhere] text-xs font-semibold leading-tight text-white/95">
                   @{item.username}
                 </span>
               ) : null}
@@ -537,7 +537,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           </h3>
 
           {item.collectionDescription ? (
-            <p className="mt-1 line-clamp-2 break-words text-xs leading-snug text-white/95 drop-shadow">{item.collectionDescription}</p>
+            <p className="mt-0.5 line-clamp-2 break-words text-[11px] leading-tight text-white/95 drop-shadow">{item.collectionDescription}</p>
           ) : null}
           {item.tags.length > 0 ? (
             <p className="mt-1 truncate text-[11px] font-medium text-white/90 drop-shadow">{item.tags.map((tag) => `#${tag.replace(/^#/, '')}`).join(' ')}</p>

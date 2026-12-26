@@ -4,6 +4,7 @@ import StoreProductCard, { type StoreProduct } from './StoreProductCard';
 import { clearCachedMediaUrls } from '@/utils/mediaUrlCache';
 
 const api = vi.hoisted(() => ({ getSignedS3Url: vi.fn(), getSignedFileUrl: vi.fn(), getSignedMediaSourceUrl: vi.fn() }));
+const bagProductMock = vi.hoisted(() => vi.fn());
 vi.mock('@/api/BrandApi', () => ({ brandApi: api }));
 vi.mock('react-redux', () => ({
   useDispatch: () => vi.fn(),
@@ -12,7 +13,7 @@ vi.mock('react-redux', () => ({
   }),
 }));
 vi.mock('@/features/wishlistSlice', () => ({ addToWishlist: vi.fn(), removeFromWishlist: vi.fn() }));
-vi.mock('@/hooks/useBagging', () => ({ useBagging: () => ({ bagProduct: vi.fn(), getPulseStatus: () => 'enabled', loadingByProductId: {} }) }));
+vi.mock('@/hooks/useBagging', () => ({ useBagging: () => ({ bagProduct: bagProductMock, getPulseStatus: () => 'enabled', loadingByProductId: {} }) }));
 vi.mock('@/currency/PriceEstimate', () => ({ PriceEstimate: () => null }));
 vi.mock('@/components/icons/AruIcon', () => ({ AruIcon: () => null }));
 vi.mock('@/components/icons/useAruMotionFeedback', () => ({ useAruMotionFeedback: () => ({ ref: null, trigger: vi.fn() }) }));
@@ -34,6 +35,23 @@ describe('Store product card media entry', () => {
   beforeEach(() => {
     clearCachedMediaUrls();
     vi.resetAllMocks();
+  });
+
+  it('shows the red orders-off status in the public card body, keeps the Bag It disabled and does not send a bag action', () => {
+    const open = product('open', first);
+    const closed = { ...product('closed', first), brand: { ...open.brand, acceptsOrders: false } };
+    const view = render(<StoreProductCard product={closed} />);
+    expect(screen.getByText('Orders off', { exact: true })).toBeVisible();
+    const bag = screen.getByRole('button', { name: 'Bag It' });
+    expect(bag).toBeDisabled();
+    expect(bag).not.toHaveClass('wiez-bag-heartbeat');
+    fireEvent.click(bag);
+    expect(bagProductMock).not.toHaveBeenCalled();
+    expect(screen.getByAltText('Fixture closed')).toBeVisible();
+    view.rerender(<StoreProductCard product={open} />);
+    expect(screen.queryByText('Orders off', { exact: true })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bag It' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Bag It' })).toHaveClass('wiez-bag-heartbeat');
   });
 
   it('renders the current usable source on cold entry and warm remount without preliminary no-image or a signing request', async () => {
@@ -97,5 +115,16 @@ describe('Store product card media entry', () => {
     expect(await screen.findByText('No image')).toBeInTheDocument();
     view.rerender(<StoreProductCard product={product('c')} />);
     expect(screen.getByText('No image')).toBeInTheDocument();
+  });
+
+  it('shows one readable low stock badge only while the product is on sale from stock', () => {
+    const low = { ...product('low', first), isLowStock: true };
+    const view = render(<StoreProductCard product={low} />);
+    expect(screen.getAllByText('Low stock')).toHaveLength(1);
+    expect(screen.getByText('Low stock')).toBeVisible();
+    view.rerender(<StoreProductCard product={{ ...low, totalStock: 0, isOutOfStock: true }} />);
+    expect(screen.queryByText('Low stock')).not.toBeInTheDocument();
+    view.rerender(<StoreProductCard product={{ ...low, isLowStock: false }} />);
+    expect(screen.queryByText('Low stock')).not.toBeInTheDocument();
   });
 });

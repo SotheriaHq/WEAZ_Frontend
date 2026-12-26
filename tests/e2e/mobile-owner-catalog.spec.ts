@@ -273,7 +273,8 @@ for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as
     const counts=main.getByText(/^\d+ (items?|products?|variants?)$/i);
     await expect(dress).toBeVisible({timeout:20000});
     await expect(jacket).toBeVisible();
-    await expect(main.getByTitle('Low Stock')).toBeVisible();
+    await expect(main.getByText('Low stock',{exact:true})).toHaveCount(1);
+    await expect(main.getByText('Low stock',{exact:true})).toBeVisible();
     await expect(counts).toHaveCount(0);
     if(width<768){
       await main.getByText(/Filter and sort ·/).click();
@@ -398,6 +399,28 @@ for(const theme of ['light','dark'] as const){
   });
 }
 
+test('public Featured Collection brings inline details into view and restores the originating card on Back', async ({page})=>{
+  await page.setViewportSize({width:1440,height:936});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await installOwnerMocks(page,true,false,true,true);
+  await page.goto('/profile/'+brandId+'?tab=Store');
+  await dismissConsent(page);
+  const main=page.locator('main');
+  const featured=main.getByRole('heading',{name:'Featured Collections',exact:true}).locator('..').locator('..').locator('..');
+  const title=featured.getByText('Fixture Collection',{exact:true});
+  await expect(title).toBeVisible({timeout:20000});
+  await title.scrollIntoViewIfNeeded();
+  const originRect=await title.boundingBox();
+  expect(originRect).not.toBeNull();
+  await title.click();
+  const heading=main.getByRole('heading',{name:'Fixture Collection',exact:true});
+  await expect(heading).toBeVisible();
+  await expect.poll(async()=> (await heading.boundingBox())?.y ?? 10000).toBeLessThan(400);
+  expect((await heading.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  await main.getByRole('button',{name:'Store',exact:true}).click();
+  await expect(title).toBeVisible();
+  await expect.poll(async()=>Math.abs(((await title.boundingBox())?.y ?? 10000)-(originRect?.y ?? 0))).toBeLessThan(35);
+});
 for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[1440,true]] as const){
  test(`Store inline search has stable accessible suggestions at ${width}px (${visitor?'visitor':'owner'})`,async({page})=>{
   await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,'light',true);

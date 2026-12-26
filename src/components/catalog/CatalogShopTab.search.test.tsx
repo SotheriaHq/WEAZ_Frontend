@@ -23,7 +23,7 @@ describe('Catalog Store interactive search',()=>{
   mount(owner);await screen.findByRole('button',{name:'Linen product'});fireEvent.click(screen.getByRole('button',{name:'Open search'}));const input=screen.getByRole('combobox',{name:'Search'});
   fireEvent.change(input,{target:{value:'NaVy'}});expect(await screen.findByRole('option',{name:'Navy Public Product'})).toBeVisible();
   expect(screen.queryByRole('option',{name:'Navy Private Draft'})).not.toBeInTheDocument();expect(screen.queryByRole('option',{name:'Navy Foreign'})).not.toBeInTheDocument();
-  fireEvent.keyDown(input,{key:'ArrowDown'});expect(screen.getByRole('option',{name:'Navy Public Product'})).toHaveAttribute('aria-selected','true');fireEvent.keyDown(input,{key:'Enter'});
+  fireEvent.keyDown(input,{key:'ArrowDown'});await waitFor(()=>expect(screen.getByRole('option',{name:'Navy Public Product'})).toHaveAttribute('aria-selected','true'));fireEvent.keyDown(input,{key:'Enter'});
   expect(await screen.findByRole('heading',{name:'Navy Public Product'})).toBeVisible();fireEvent.click(screen.getByRole('button',{name:'Back to products'}));expect(screen.getByRole('button',{name:'Navy Public Product'})).toBeVisible();
  });
  it('does not publish late old query or prior actor results and distinguishes empty',async()=>{
@@ -31,6 +31,22 @@ describe('Catalog Store interactive search',()=>{
   mount();fireEvent.click(screen.getByRole('button',{name:'Open search'}));const input=screen.getByRole('combobox',{name:'Search'});fireEvent.change(input,{target:{value:'Old'}});await waitFor(()=>expect(resolveOld).toBeTypeOf('function'));fireEvent.change(input,{target:{value:'New'}});expect(await screen.findByRole('option',{name:'New match'})).toBeVisible();await act(async()=>resolveOld(page([product('old','Old match')])));expect(screen.queryByRole('option',{name:'Old match'})).not.toBeInTheDocument();
   fireEvent.change(input,{target:{value:'Missing'}});expect(await screen.findByText('No matching products in loaded results.')).toBeVisible();
   act(()=>{mock.scope++;mock.identity='other-session';mock.listeners.forEach(f=>f());});expect(screen.queryByRole('listbox',{name:'Matching store products'})).not.toBeInTheDocument();
+ });
+ it('shows a retryable search failure rather than a false empty result',async()=>{
+  let failed=true;mock.get.mockImplementation(async(path,opts)=>{if(path.endsWith('/categories'))return {data:[]};if(opts?.params?.q&&failed)throw Error('Temporary unavailable');return page(opts?.params?.q?[product('navy','Navy retry matched')]:[]);});
+  mount();fireEvent.click(screen.getByRole('button',{name:'Open search'}));fireEvent.change(screen.getByRole('combobox',{name:'Search'}),{target:{value:'Navy'}});
+  expect(await screen.findByText('Search unavailable.')).toBeVisible();expect(screen.queryByText('No matching products in loaded results.')).not.toBeInTheDocument();
+  failed=false;fireEvent.click(screen.getByRole('button',{name:'Retry search'}));expect(await screen.findByRole('option',{name:'Navy retry matched'})).toBeVisible();
+ });
+ it('never shows previous-brand suggestions after switching storefronts during a pending read',async()=>{
+  const other='brand-other';let resolveOld!:(r:unknown)=>void;
+  mock.get.mockImplementation(async(path,opts)=>{if(path.endsWith('/categories'))return {data:[]};const q=opts?.params?.q;if(!q)return page([]);if(path.includes('/'+brand+'/'))return new Promise(r=>resolveOld=r);return page([product('other','Navy other storefront','PUBLISHED',other)]);});
+  const mounted=mount();fireEvent.click(screen.getByRole('button',{name:'Open search'}));fireEvent.change(screen.getByRole('combobox',{name:'Search'}),{target:{value:'Navy'}});
+  await waitFor(()=>expect(resolveOld).toBeTypeOf('function'));mounted.rerender(mounted.view(other));
+  expect(screen.queryByRole('listbox',{name:'Matching store products'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Open search'}));fireEvent.change(screen.getByRole('combobox',{name:'Search'}),{target:{value:'Navy'}});
+  expect(await screen.findByRole('option',{name:'Navy other storefront'})).toBeVisible();await act(async()=>resolveOld(page([product('prior','Navy previous storefront')])));
+  expect(screen.queryByRole('option',{name:'Navy previous storefront'})).not.toBeInTheDocument();expect(screen.getByRole('option',{name:'Navy other storefront'})).toBeVisible();
  });
  it('offers the same scoped search in compact visitor filter layer',async()=>{
   mount(false,true);const details=await screen.findByText(/Filter and sort/);fireEvent.click(details);const input=screen.getByRole('combobox',{name:'Search this store'});fireEvent.change(input,{target:{value:'Navy'}});const list=await screen.findByRole('listbox',{name:'Matching store products'});expect(await within(list).findByRole('option',{name:'Navy Public Product'})).toBeVisible();fireEvent.keyDown(input,{key:'Escape'});expect(screen.queryByRole('listbox',{name:'Matching store products'})).not.toBeInTheDocument();
