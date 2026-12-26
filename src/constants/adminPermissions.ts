@@ -295,6 +295,14 @@ const CATALOGUE = [
     label: 'View payment runtime health',
     description: 'Read gateway configuration and live payment health.',
   },
+  {
+    key: 'FINANCE_DISPUTE_FUNDS_RELEASE',
+    code: 'finance.dispute_funds.release',
+    group: 'Payments & payouts',
+    label: 'Release funds frozen by a dispute',
+    description:
+      'Let a brand withdraw custom-order money that an open dispute froze. Moves money. Every release is recorded with a reason.',
+  },
 
   {
     key: 'DISPUTES_READ',
