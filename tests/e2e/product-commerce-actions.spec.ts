@@ -75,7 +75,7 @@ for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px reta
 });
 
 for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Size Guide Back restores exact media and size with current inventory at ${width}px`,async({page})=>{
-  await page.setViewportSize({width,height:900});await install(page,'REGULAR');
+  await page.setViewportSize({width,height:width===1440?700:900});await install(page,'REGULAR');
   const secondImage='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="560" height="800"><rect width="560" height="800" fill="#284a83"/></svg>');
   let returning=false;let freshReads=0;const bagWrites:string[]=[];
   page.on('request',req=>{if(/\/bag(?:\/|\?|$)/.test(new URL(req.url()).pathname)&&['POST','PUT','PATCH','DELETE'].includes(req.method()))bagWrites.push(req.method());});
@@ -94,7 +94,12 @@ for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Size Guide Bac
   const size=page.getByRole('button',{name:'M',exact:true});
   await size.click();await expect(size).toHaveAttribute('aria-pressed','true');
   const original=page.url();
-  await page.getByRole('button',{name:'Size Guide',exact:true}).click();
+  const guide=page.getByRole('button',{name:'Size Guide',exact:true});
+  if(width===1440)await guide.evaluate(el=>window.scrollTo({top:Math.max(0,window.scrollY+el.getBoundingClientRect().top-140),behavior:'instant'}));
+  await guide.scrollIntoViewIfNeeded();
+  const beforePosition=await page.evaluate(()=>({y:window.scrollY,panel:document.getElementById('product-metadata-panel')?.scrollTop??0}));
+  if(width===1440)expect(beforePosition.y).toBeGreaterThan(0);
+  await guide.click();
   await expect(page).toHaveURL(/\/size-charts$/);
   // Wait for the guide to mount, rather than a rapid Back during a lazy route transition.
   await expect(page.getByRole('tab',{name:'Find point',exact:true})).toBeVisible({timeout:20000});
@@ -102,6 +107,10 @@ for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Size Guide Bac
   await expect(image2).toHaveAttribute('aria-pressed','true',{timeout:20000});
   await expect(size).toHaveAttribute('aria-pressed','true');
   await expect.poll(()=>freshReads).toBeGreaterThan(0);
+  await expect.poll(()=>page.evaluate(expected=>Math.abs(window.scrollY-expected),beforePosition.y)).toBeLessThanOrEqual(2);
+  if(width===390)await expect.poll(()=>page.evaluate(expected=>Math.abs((document.getElementById('product-metadata-panel')?.scrollTop??0)-expected),beforePosition.panel)).toBeLessThanOrEqual(2);
+  await page.waitForTimeout(1200);
+  expect(await page.evaluate(expected=>Math.abs(window.scrollY-expected),beforePosition.y)).toBeLessThanOrEqual(2);
   if(stockAfter>0)await expect(page.getByRole('button',{name:'Bag It',exact:true})).toBeEnabled();
   else {
     await expect(page.getByRole('status').filter({hasText:'Your previous selection is no longer available.'})).toBeVisible();

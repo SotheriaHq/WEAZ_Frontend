@@ -3,7 +3,7 @@ import type { ProductDto } from '@/api/ProductApi';
 import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable } from './productGuideReturn';
 
 const identity = { locationKey: 'original-entry', productId: 'fixture-product', viewer: 'fixture-viewer', scope: 3 };
-const selection = { size: 'M', color: 'Indigo', variantId: 'sku-m', mediaId: 'media-2', detailsExpanded: true };
+const selection = { size: 'M', color: 'Indigo', variantId: 'sku-m', mediaId: 'media-2', detailsExpanded: true, scrollY:550, metadataScrollTop:12 };
 const fixture = (stock: number) => ({ id: identity.productId, variants: [
   { id: 'sku-xs', size: 'XS', color: 'Indigo', stock: 5 },
   { id: 'sku-m', size: 'M', color: 'Indigo', stock },
