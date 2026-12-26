@@ -61,7 +61,7 @@ function ProductTileBody({ className = '', children, naturalFlow = false, ...res
   return (
     <div
       {...rest}
-      className={`flex flex-col ${naturalFlow ? 'flex-none justify-start gap-1 p-2 sm:p-2.5' : 'flex-1 justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5'} ${className}`}
+      className={`flex flex-col ${naturalFlow ? 'flex-none justify-start gap-0.5 p-2 sm:p-2.5' : 'flex-1 justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5'} ${className}`}
     >
       {children}
     </div>
