@@ -507,9 +507,9 @@ const PaymentReturnContent: React.FC = () => {
       )}
 
       {shouldOfferCustomOrderRetry ? (
-        <section className="mb-8 rounded-3xl border border-fuchsia-200/80 bg-fuchsia-50/70 p-5 text-left shadow-sm dark:border-fuchsia-500/25 dark:bg-fuchsia-500/10">
+        <section className="mb-8 rounded-3xl border border-calm-border bg-calm-tint p-5 text-left shadow-sm">
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fuchsia-700 dark:text-fuchsia-200">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-calm-text">
               Unified checkout retry
             </p>
             <h2 className="text-lg font-bold text-slate-950 dark:text-white">

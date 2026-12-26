@@ -27,7 +27,7 @@ function MarketCuratedHeroImpl({ section, epoch, onOpen, onTrackSignal }: Market
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-5 rounded-3xl bg-purple-50/70 p-4 dark:bg-white/[0.04] sm:flex-row sm:items-center sm:gap-8 sm:p-6"
+      className="flex flex-col gap-5 rounded-3xl bg-neutral-100/70 p-4 dark:bg-white/[0.04] sm:flex-row sm:items-center sm:gap-8 sm:p-6"
     >
       <div className="w-[62%] max-w-[260px] shrink-0 self-center sm:w-[240px] lg:w-[260px]">
         <MarketCardCell item={item} index={0} format="product-rail" observe={observe} onOpen={open} priority />

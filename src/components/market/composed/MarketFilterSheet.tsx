@@ -118,7 +118,7 @@ export function MarketFilterSheet({
                   setPriceValid(true);
                   setDraftRevision((value) => value + 1);
                 }}
-                className="rounded-full px-2.5 py-1 text-xs font-bold text-purple-700 transition-opacity disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] dark:text-purple-300"
+                className="rounded-full px-2.5 py-1 text-xs font-bold text-link transition-opacity disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)]"
               >
                 Reset
               </button>

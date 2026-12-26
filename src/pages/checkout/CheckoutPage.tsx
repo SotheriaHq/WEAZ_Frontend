@@ -286,7 +286,7 @@ const CheckoutPanel: React.FC<{
   <section className="wiez-chrome-surface relative overflow-hidden rounded-[32px] p-6 sm:p-8">
     <div className="space-y-6">
       <div className="space-y-3">
-        <div className="text-[11px] font-black uppercase tracking-[0.28em] text-fuchsia-500 dark:text-fuchsia-300">
+        <div className="text-[11px] font-black uppercase tracking-[0.28em] text-calm-text">
           {kicker}
         </div>
         <div className="space-y-2">
@@ -755,7 +755,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
             setAcceptedFeeQuoteKey(event.target.checked ? feeQuoteKey : null);
             setFeeConsentError(null);
           }}
-          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-calm focus:ring-focus/30"
         />
         <span>I understand the payment processing fee is added to my order total and can vary by payment method.</span>
       </label>
@@ -1516,7 +1516,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
           return (
             <React.Fragment key={s}>
               {i > 0 && (
-                <div className={`h-px w-8 sm:w-12 ${isCompleted ? 'bg-purple-500' : 'bg-gray-300 dark:bg-zinc-700'}`} />
+                <div className={`h-px w-8 sm:w-12 ${isCompleted ? 'bg-calm' : 'bg-gray-300 dark:bg-zinc-700'}`} />
               )}
               <button
                 type="button"
@@ -1524,18 +1524,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 disabled={i >= stepIdx}
                 className={`flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold transition-colors ${
                   isActive
-                    ? 'text-fuchsia-600 dark:text-fuchsia-300'
+                    ? 'text-calm-text'
                     : isCompleted
-                      ? 'text-fuchsia-600 dark:text-fuchsia-300 cursor-pointer'
+                      ? 'text-calm-text cursor-pointer'
                       : 'text-slate-400 dark:text-zinc-500 cursor-default'
                 }`}
               >
                 <span
                   className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-black border-2 transition-colors ${
                     isActive
-                      ? 'border-fuchsia-500 bg-fuchsia-500 text-white shadow-[0_0_0_8px_rgba(217,70,239,0.12)]'
+                      ? 'border-calm bg-calm text-calm-on shadow-[0_0_0_8px_rgb(var(--aru-calm)/0.12)]'
                       : isCompleted
-                        ? 'border-fuchsia-400 bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-500/[0.18] dark:text-fuchsia-200'
+                        ? 'border-calm-border bg-calm-tint text-calm-text'
                         : 'border-slate-300 dark:border-zinc-600 text-slate-400 dark:text-zinc-500'
                   }`}
                 >
@@ -1618,7 +1618,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <button
                           type="button"
                           onClick={handleEditSelectedAddress}
-                          className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-fuchsia-300 hover:text-fuchsia-700 dark:border-white/15 dark:text-slate-200 dark:hover:border-fuchsia-400/40 dark:hover:text-fuchsia-300"
+                          className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-calm-border hover:text-calm-text dark:border-white/15 dark:text-slate-200"
                         >
                           Update address
                         </button>
@@ -1626,7 +1626,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       <button
                         type="button"
                         onClick={handleStartNewAddress}
-                        className="rounded-full bg-fuchsia-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-fuchsia-500/20 transition-colors hover:bg-fuchsia-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
+                        className="rounded-full bg-calm px-3.5 py-1.5 text-xs font-semibold text-calm-on shadow-sm shadow-calm/20 transition-colors hover:bg-calm-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
                       >
                         Add new address
                       </button>
@@ -1645,8 +1645,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           key={savedAddress.id}
                           className={`rounded-[24px] border p-4 text-left transition-all ${
                             isSelected
-                              ? 'border-fuchsia-300 bg-white shadow-[0_12px_28px_rgba(99,102,241,0.12)] dark:border-fuchsia-400/35 dark:bg-white/[0.06]'
-                              : 'border-white/60 bg-white/75 hover:border-fuchsia-200 dark:border-white/10 dark:bg-white/[0.03]'
+                              ? 'border-selected-border bg-white shadow-[0_12px_28px_rgba(99,102,241,0.12)] dark:bg-white/[0.06]'
+                              : 'border-white/60 bg-white/75 hover:border-calm-border dark:border-white/10 dark:bg-white/[0.03]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3">
@@ -1825,7 +1825,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveCurrentAddress}
-                  className="rounded-full bg-fuchsia-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-fuchsia-500/20 transition-colors hover:bg-fuchsia-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
+                  className="rounded-full bg-calm px-3.5 py-1.5 text-xs font-semibold text-calm-on shadow-sm shadow-calm/20 transition-colors hover:bg-calm-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
                 >
                   {editingAddressId ? 'Save changes' : 'Save address'}
                 </button>
@@ -1869,8 +1869,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       key={opt.value}
                       className={`rounded-[28px] border transition-all duration-200 ${
                         isSelected
-                          ? 'border-fuchsia-300/90 bg-white shadow-[0_14px_34px_rgba(99,102,241,0.12)] dark:border-fuchsia-400/35 dark:bg-white/[0.06]'
-                          : 'border-white/60 bg-white/75 shadow-[0_14px_32px_rgba(15,23,42,0.06)] hover:border-fuchsia-200 dark:border-white/10 dark:bg-white/[0.03]'
+                          ? 'border-selected-border bg-white shadow-[0_14px_34px_rgba(99,102,241,0.12)] dark:bg-white/[0.06]'
+                          : 'border-white/60 bg-white/75 shadow-[0_14px_32px_rgba(15,23,42,0.06)] hover:border-calm-border dark:border-white/10 dark:bg-white/[0.03]'
                       }`}
                     >
                       <label className="flex cursor-pointer items-center gap-4 p-5">
@@ -1890,18 +1890,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <span
                           className={`flex h-5 w-5 flex-shrink-0 rounded-full border-2 transition-colors ${
                             isSelected
-                              ? 'border-fuchsia-500 bg-fuchsia-500'
+                              ? 'border-calm bg-calm'
                               : 'border-slate-300 dark:border-zinc-600'
                           }`}
                         >
                           {isSelected && (
-                            <span className="block h-full w-full rounded-full bg-purple-500 ring-2 ring-white dark:ring-zinc-900" />
+                            <span className="block h-full w-full rounded-full bg-calm ring-2 ring-white dark:ring-zinc-900" />
                           )}
                         </span>
                       </label>
 
                       {isSelected && (
-                        <div className="border-t border-fuchsia-200/70 px-4 pb-4 pt-1 dark:border-white/10 sm:px-5 sm:pb-5">
+                        <div className="border-t border-calm-border/70 px-4 pb-4 pt-1 dark:border-white/10 sm:px-5 sm:pb-5">
                           <PaymentDetailsSection
                             paymentData={optionPaymentData}
                             shippingAddress={address}
@@ -2135,7 +2135,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
           <div className="wiez-summary-surface min-w-0 rounded-[32px] p-3 sm:p-4 xl:p-6">
             <div className="space-y-6">
               <div className="space-y-1">
-                <p className="text-[11px] font-black uppercase tracking-[0.28em] text-fuchsia-500 dark:text-fuchsia-300/80">Checkout</p>
+                <p className="text-[11px] font-black uppercase tracking-[0.28em] text-calm-text">Checkout</p>
                 <h3 className="text-2xl font-black tracking-tight">Order Summary</h3>
               </div>
 
@@ -2248,7 +2248,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
               <div className="wiez-chrome-surface rounded-[22px] px-4 py-4 text-sm text-slate-700 dark:text-slate-300">
                 <div className="flex gap-3">
-                  <span className="mt-0.5 text-base text-fuchsia-500 dark:text-fuchsia-300">◉</span>
+                  <span className="mt-0.5 text-base text-calm">◉</span>
                   <p>
                     Items in your order may ship separately when they come from different brands. Tracking updates will follow each package.
                   </p>
