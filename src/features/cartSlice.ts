@@ -6,6 +6,7 @@ import type { SizingMode } from '@/types/sizing';
 import { queryClient } from '@/query/queryClient';
 import { queryKeys } from '@/query/queryKeys';
 import { withDiscoveryAttribution } from '@/services/discoveryAttribution';
+import { classifyBagStockRejection, isBagStockRejection } from '@/features/bagging/bagSelectorInventory';
 
 const CART_READ_TTL_MS = 30 * 1000;
 
@@ -165,21 +166,27 @@ export const addToCart = createAsyncThunk(
       sizeFitData?: Record<string, any>;
       requiredMeasurementKeys?: string[];
       measurementOverrideAccepted?: boolean;
+      classifyStockRejection?: boolean;
     },
     { getState, rejectWithValue }
   ) => {
+    const { classifyStockRejection, ...cartPayload } = payload;
     try {
       const userId = selectLifecycleUserId(getState() as LifecycleRootState);
       const cartQueryKey = queryKeys.store.cart(userId);
       const response = await apiClient.post(
         '/store/cart',
-        withDiscoveryAttribution(payload, 'PRODUCT', payload.productId),
-      );
+        withDiscoveryAttribution(cartPayload, 'PRODUCT', cartPayload.productId),
+      ).catch((error: unknown) => {
+        const rejection = classifyStockRejection ? classifyBagStockRejection(error) : null;
+        throw rejection ?? error;
+      });
       const data = unwrapResponse(response.data);
       queryClient.setQueryData(cartQueryKey, data);
       queryClient.invalidateQueries({ queryKey: queryKeys.store.bagCount(userId) });
       return data;
     } catch (error: any) {
+      if (isBagStockRejection(error)) return rejectWithValue(error);
       const serverMessage =
         error?.response?.data?.message ||
         error?.message ||
@@ -379,7 +386,7 @@ export const cartSlice = createSlice({
       })
       .addCase(addToCart.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload as string;
+        state.error = isBagStockRejection(action.payload) ? action.payload.message : action.payload as string;
       });
 
     builder

@@ -127,7 +127,7 @@ jobs:
         run: npx vitest run --maxWorkers=3 src/auth/sessionCleanup.test.ts src/api/DesignApi.cache.test.ts src/__tests__/dashboard/OrderManagement.test.tsx src/pages/dashboard/dashboardMetrics.test.ts src/pages/dashboard/DashboardHome.test.tsx src/__tests__/OrderDetail.test.tsx src/components/reviews/OrderReviewPrompts.compact.test.tsx
 
       - name: Mobile shopper Bag navigation
-        run: npx vitest run src/pages/bag/BagPage.test.tsx src/components/designs/CartDrawer.page.test.tsx src/__tests__/SettingsNavigation.test.ts
+        run: npx vitest run src/pages/bag/BagPage.test.tsx src/components/designs/CartDrawer.page.test.tsx src/__tests__/SettingsNavigation.test.ts src/features/bagging/bagSelectorInventory.test.ts src/components/bagging/ProductBagSelectorModal.test.tsx
 
       - name: Desktop fixed-stage Runway and mobile reel regressions
         run: npx vitest run src/components/runway/DesktopRunwayFeed.test.tsx src/components/runway/RunwayReelsFeed.test.tsx src/components/designs/DesignCommentsPanel.navigation.test.tsx
