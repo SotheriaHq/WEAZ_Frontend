@@ -10,7 +10,7 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light"){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light",searchFixture=false){
   const secondProduct={...product,id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
   const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
   const pendingDesign={...design,id:'pending-design-01',title:'Owner Pending Design',status:'IN_REVIEW',publicationStatus:'IN_REVIEW'};
@@ -43,12 +43,15 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
     if(path.endsWith('/brands/'+brandId+'/products')||path.endsWith('/store/brands/'+brandId+'/products')){
       const category=url.searchParams.get('category');
       const query=url.searchParams.get('q')?.toLowerCase();
-      let items=storeCounts?[product,secondProduct]:[product];
+      const extraProducts=searchFixture?Array.from({length:9},(_,i)=>({...product,id:`search-fixture-${i}`,name:`Owner garment ${i+1} with full long label`,price:95000+i})):[];
+      let items=storeCounts?[product,secondProduct,...extraProducts]:[product,...extraProducts];
+      if(searchFixture&&query==='ow'){await new Promise(resolve=>setTimeout(resolve,500));return ok({items:[{...product,id:'stale-search-fixture',name:'Owner stale response'}],total:1,hasNextPage:false,nextCursor:null});}
       if(category) items=items.filter(item=>item.categorySlug===category);
       if(query) items=items.filter(item=>item.name.toLowerCase().includes(query));
       if(url.searchParams.get('sortBy')==='price_asc') items.sort((a,b)=>a.price-b.price);
       return ok({items,total:items.length,hasNextPage:false,nextCursor:null});
     }
+    if(searchFixture&&path.endsWith('/products/'+product.id))return ok(product);
     if(path.endsWith('/bag/sources/COLLECTION/'+collection.id+'/status'))return ok({
       sourceType:'COLLECTION',sourceId:collection.id,
       collection:{id:collection.id,title:collection.title,priceRange:{min:82000,max:82000,currency:'NGN'}},
@@ -265,8 +268,8 @@ for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as
     await page.goto('/profile/'+brandId+'?tab=Store');
     await dismissConsent(page);
     const main=page.locator('main');
-    const dress=main.getByText('Fixture Dress',{exact:true});
-    const jacket=main.getByText('Owner Product',{exact:true});
+    const dress=main.getByRole('heading',{name:'Fixture Dress',exact:true});
+    const jacket=main.getByRole('heading',{name:'Owner Product',exact:true});
     const counts=main.getByText(/^\d+ (items?|products?|variants?)$/i);
     await expect(dress).toBeVisible({timeout:20000});
     await expect(jacket).toBeVisible();
@@ -294,6 +297,7 @@ for (const [width,guest] of [[320,true],[390,false],[1440,true],[1440,false]] as
       await main.getByPlaceholder('Search store...').fill('Fixture Dress');
       await expect(jacket).toHaveCount(0);
       await expect(dress).toBeVisible();
+      await expect(main.getByRole('option',{name:'Fixture Dress',exact:true})).toBeVisible();
       await main.getByRole('button',{name:'Clear search',exact:true}).click();
       await expect(jacket).toBeVisible();
       await main.getByPlaceholder('Search store...').fill('Fixture Dress');
@@ -396,21 +400,29 @@ for(const theme of ['light','dark'] as const){
 
 for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[1440,true]] as const){
  test(`Store inline search has stable accessible suggestions at ${width}px (${visitor?'visitor':'owner'})`,async({page})=>{
-  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor);
+  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,'light',true);
   await page.goto(visitor?'/profile/'+brandId+'?tab=Store':'/profile?tab=Store');await dismissConsent(page);
   const main=page.locator('main');await expect(main.getByText('Owner Product',{exact:true})).toBeVisible({timeout:20000});
   if(width<768)await main.getByText(/Filter and sort ·/).click();else await main.getByRole('button',{name:'Open search'}).click();
   const input=main.getByRole('combobox',{name:width<768?'Search this store':'Search',exact:true});
   await expect(input).toBeVisible();const anchor=width<768?main.getByRole('combobox',{name:'Category'}):main.getByRole('button',{name:'All Items',exact:true});
   const before=await anchor.boundingBox();
-  await input.fill('Ow');await input.fill('Owner');
+  await input.fill('Ow');await page.waitForTimeout(300);await input.fill('Owner');
   const option=main.getByRole('option',{name:'Owner Product',exact:true});await expect(option).toBeVisible();
+  await page.waitForTimeout(550);await expect(main.getByRole('option',{name:'Owner stale response',exact:true})).toHaveCount(0);await expect(option).toBeVisible();
   const after=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(before![k]-after![k])).toBeLessThanOrEqual(2);
   expect(await option.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+  const dropdown=main.getByTestId('catalog-store-suggestions');
+  const scrollBefore=await page.evaluate(()=>window.scrollY);
+  for(let i=0;i<8;i++)await input.press('ArrowDown');
+  await expect(main.getByRole('option',{name:/Owner garment 7/})).toHaveAttribute('aria-selected','true');
+  expect(await dropdown.evaluate(node=>node.scrollTop)).toBeGreaterThan(0);
+  expect(Math.abs(await page.evaluate(()=>window.scrollY)-scrollBefore)).toBeLessThanOrEqual(2);
+  const afterScroll=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(after![k]-afterScroll![k])).toBeLessThanOrEqual(2);
   await input.fill('missing');await expect(main.getByText('No matching products in loaded results.')).toBeVisible();
   await input.fill('Owner');await expect(option).toBeVisible();await input.press('ArrowDown');await expect(option).toHaveAttribute('aria-selected','true');await input.press('Enter');
-  await expect(main.getByRole('heading',{name:'Owner Product',exact:true})).toBeVisible();
-  await main.getByRole('button',{name:/Back to/}).click();await expect(main.getByText('Owner Product',{exact:true})).toBeVisible();
+  await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:1})).toBeVisible();
+  await main.getByRole('button',{name:/Back to/}).click();await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:3})).toBeVisible();
   await noHorizontalOverflow(page);
  });
 }

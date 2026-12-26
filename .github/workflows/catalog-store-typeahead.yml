@@ -17,4 +17,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx vitest run src/components/catalog/CatalogShopTab.search.test.tsx src/pages/catalog/Catalog.phase3.test.ts src/utils/isPublishedCatalogProduct.test.ts
+      - run: npx vitest run src/components/catalog/CatalogShopTab.search.test.tsx src/components/catalog/inlineProductMedia.test.ts src/pages/catalog/Catalog.phase3.test.ts src/utils/isPublishedCatalogProduct.test.ts
