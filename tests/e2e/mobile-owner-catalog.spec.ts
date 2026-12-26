@@ -696,7 +696,7 @@ for(const [state,width,theme] of [['OPEN',390,'light'],['CLOSED',1440,'dark']] a
 }
 
 for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
-  test(`unavailable public product has the red stamp across the inert faded Bag It button at ${width}px ${theme}`, async ({page})=>{
+  test(`unavailable public product has the transparent red stamp across the muted purple Bag It button at ${width}px ${theme}`, async ({page},info)=>{
     await page.setViewportSize({width,height:850});
     await installOwnerMocks(page,true,false,true,false,theme);
     const closed={...product,id:'closed-product',name:'Unavailable fixture garment',brand:{...product.brand,acceptsOrders:false}};
@@ -725,7 +725,38 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
     expect(geometry.rotation).not.toBe('none');
     const open=page.locator('[data-card-branch="product"]').filter({has:page.getByRole('heading',{name:product.name,exact:true})});
     await expect(open.getByText('Orders off',{exact:true})).toHaveCount(0);
-    await expect(open.getByRole('button',{name:'Bag It'})).toBeEnabled();
+    const enabled= open.getByRole('button',{name:'Bag It'});
+    await expect(enabled).toBeEnabled();
+    // Real CSS paint: disabled status retains the exact eligible purple hue, only muted.
+    const paint=async(button:typeof bag)=>button.evaluate(el=>{
+      const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+      const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;
+      ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);
+    });
+    const livePaint=await paint(enabled),mutedPaint=await paint(bag);
+    expect(livePaint[2]).toBeGreaterThan(livePaint[0]);
+    expect(livePaint[0]).toBeGreaterThan(livePaint[1]);
+    expect(livePaint[3]).toBe(255);
+    expect(mutedPaint[3]).toBeGreaterThan(120);
+    expect(mutedPaint[3]).toBeLessThan(230);
+    for(let channel=0;channel<3;channel++)expect(Math.abs(mutedPaint[channel]-livePaint[channel])).toBeLessThanOrEqual(3);
+    const glyph=bag.locator('svg[data-aru-icon="bag"]');
+    const label=bag.getByText('Bag It',{exact:true});
+    await expect(glyph).toBeVisible();
+    await expect(glyph).toHaveAttribute('data-aru-active','true');
+    await expect(label).toBeVisible();
+    // The stamp is a transparent outline and lettering, never an opaque layer masking the original action.
+    expect(await stamp.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    const buttonBounds=await bag.boundingBox();
+    for(const item of [glyph,label]){
+      const bounds=await item.boundingBox();
+      expect(bounds!.width).toBeGreaterThan(12);
+      expect(bounds!.height).toBeGreaterThan(8);
+      expect(bounds!.x).toBeGreaterThanOrEqual(buttonBounds!.x);
+      expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(buttonBounds!.x+buttonBounds!.width+1);
+      expect(await item.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.9);
+    }
+    await card.screenshot({path:info.outputPath(`orders-off-muted-purple-${width}-${theme}.png`),animations:'disabled'});
     await noHorizontalOverflow(page);
   });
 }
