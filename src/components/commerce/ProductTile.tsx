@@ -16,15 +16,17 @@ type DivProps = React.HTMLAttributes<HTMLDivElement>;
 
 export interface ProductTileRootProps extends React.HTMLAttributes<HTMLElement> {
   selected?: boolean;
+  naturalFlow?: boolean;
   children: React.ReactNode;
 }
 
-function ProductTileRoot({ selected = false, className = '', children, ...rest }: ProductTileRootProps) {
+function ProductTileRoot({ selected = false, naturalFlow = false, className = '', children, ...rest }: ProductTileRootProps) {
   return (
     <article
       {...rest}
       className={[
-        'group relative flex h-full flex-col overflow-hidden rounded-2xl border-0 bg-[color:var(--wiez-surface-card)] shadow-sm shadow-slate-900/5 transition-shadow duration-300 ease-out dark:bg-zinc-900 dark:shadow-purple-950/30',
+        'group relative flex flex-col overflow-hidden rounded-2xl border-0 bg-[color:var(--wiez-surface-card)] shadow-sm shadow-slate-900/5 transition-shadow duration-300 ease-out dark:bg-zinc-900 dark:shadow-purple-950/30',
+        naturalFlow ? 'h-auto self-start' : 'h-full',
         selected
           ? 'ring-2 ring-[color:var(--wiez-action-brand)]'
           : 'hover:shadow-md hover:shadow-slate-900/10',
@@ -55,22 +57,22 @@ function ProductTileMedia({ className = '', children, intrinsic, ...rest }: DivP
   );
 }
 
-function ProductTileBody({ className = '', children, ...rest }: DivProps) {
+function ProductTileBody({ className = '', children, naturalFlow = false, ...rest }: DivProps & { naturalFlow?: boolean }) {
   return (
     <div
       {...rest}
-      className={`flex flex-1 flex-col justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5 ${className}`}
+      className={`flex flex-col ${naturalFlow ? 'flex-none justify-start gap-1 p-2 sm:p-2.5' : 'flex-1 justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5'} ${className}`}
     >
       {children}
     </div>
   );
 }
 
-function ProductTileTitle({ className = '', children, wrap = false, ...rest }: React.HTMLAttributes<HTMLHeadingElement> & { wrap?: boolean }) {
+function ProductTileTitle({ className = '', children, wrap = false, naturalFlow = false, ...rest }: React.HTMLAttributes<HTMLHeadingElement> & { wrap?: boolean; naturalFlow?: boolean }) {
   return (
     <h3
       {...rest}
-      className={`${wrap ? '' : 'line-clamp-2'} min-h-[2.75em] break-words text-xs font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm ${className}`}
+      className={`${wrap ? '' : 'line-clamp-2'} ${naturalFlow ? '' : 'min-h-[2.75em]'} break-words text-xs font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm ${className}`}
     >
       {children}
     </h3>

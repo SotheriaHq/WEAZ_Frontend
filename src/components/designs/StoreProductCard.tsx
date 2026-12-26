@@ -571,7 +571,8 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
     <ProductTile.Root
       data-entity-type={product.entityType ?? 'PRODUCT'}
       data-card-branch="product"
-      className={`cursor-pointer ${alignMarketCard ? 'min-w-0 flex-1' : ''} ${className}`}
+      naturalFlow={alignMarketCard}
+      className={`cursor-pointer ${alignMarketCard ? 'min-w-0 w-full' : ''} ${className}`}
       onClick={handleCardClick}
       onMouseEnter={() => {
         setIsHovered(true);
@@ -781,9 +782,9 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         ) : null}
       </ProductTile.Media>
 
-      <ProductTile.Body>
+      <ProductTile.Body naturalFlow={alignMarketCard}>
         <div className="min-w-0">
-          <ProductTile.Title wrap>{product.name}</ProductTile.Title>
+          <ProductTile.Title wrap naturalFlow={alignMarketCard}>{product.name}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
             {isOwnerView ? (
               <span className="inline-flex items-center gap-1">
