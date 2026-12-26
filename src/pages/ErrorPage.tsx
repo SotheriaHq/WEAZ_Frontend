@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { captureClientException } from '@/observability/sentry';
 import {
   STALE_BUNDLE_SESSION_KEYS,
+  isOffline,
+  isStaleBundleError,
   recoverFromStaleBundle,
   shouldRecoverFromStaleBundle,
 } from '@/utils/staleBundle';
@@ -106,15 +108,34 @@ const ErrorPage: React.FC = () => {
         message = error.statusText || error.data || 'An error occurred.';
     }
   } else if (error instanceof Error) {
-    const isNetworkOrOffline =
-      (typeof navigator !== 'undefined' && !navigator.onLine) ||
+    const offline = isOffline();
+    const transportFailure =
       error.message.includes('fetch') ||
       error.message.includes('network') ||
-      error.message.includes('Failed to fetch') ||
-      error.message.includes('dynamically imported module') ||
+      error.message.includes('Network Error') ||
       error.message.includes('NetworkError');
 
-    if (isNetworkOrOffline) {
+    if (!offline && isStaleBundleError(error)) {
+      // Online, but this tab still runs an earlier release whose page files were
+      // replaced by a deployment. Saying "offline" here is wrong and alarming.
+      status = 0;
+      title = 'ARU was just updated';
+      message = 'This page needs the latest version of ARU to open.';
+      emoji = '✨';
+      Icon = RefreshCcw;
+      suggestion = 'Tap Try Again to load the latest version.';
+      accentColor = 'text-purple-300';
+      bgGradient = 'from-purple-600/20 via-indigo-600/15 to-blue-600/10';
+    } else if (!offline && transportFailure) {
+      status = 0;
+      title = 'This page did not load';
+      message = 'ARU could not be reached just now. Your connection looks fine.';
+      emoji = '📡';
+      Icon = RefreshCcw;
+      suggestion = 'Try again in a moment.';
+      accentColor = 'text-blue-400';
+      bgGradient = 'from-blue-600/20 via-cyan-600/15 to-teal-600/10';
+    } else if (offline) {
       status = 0;
       title = 'Connection Lost';
       message = "You're currently offline. Please check your internet connection.";
