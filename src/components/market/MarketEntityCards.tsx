@@ -68,7 +68,7 @@ export function MarketItemTile({ item, onOpen, className = '' }: CardProps) {
           </ProductTile.Meta>
           {price ? <ProductTile.Price className="mt-1" price={price} /> : null}
         </div>
-        <div className="flex items-center pt-1.5">
+        <div className="flex items-center pt-0.5">
           <button
             type="button"
             onClick={(event) => {

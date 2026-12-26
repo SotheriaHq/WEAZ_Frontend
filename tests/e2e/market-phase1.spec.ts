@@ -154,7 +154,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
                 subtitle: 'Just added',
                 template: 'RAIL',
                 layout: 'HORIZONTAL_RAIL',
-                items: baseItems.slice(0, 2),
+                items: options.heterogeneousFixture ? baseItems : baseItems.slice(0, 2),
                 viewAll: { enabled: true, label: 'View all', availableSorts: ['newest', 'price_asc', 'price_desc'] },
               },
               ...(options.expandedFixture ? [{
@@ -518,6 +518,58 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await captureEvidence(page, `market-card-natural-flow-${width}.png`);
+    });
+  }
+
+  for (const [width,height] of [[936,414],[936,936],[1363,936]] as const) {
+    test(`Fresh Drops price-to-action spacing stays compact with mixed media at ${width}x${height}`,async({page})=>{
+      await page.setViewportSize({width,height});
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await installMarketMocks(page,{localOnly:true,heterogeneousFixture:true});
+      await page.goto('/market',{waitUntil:'domcontentloaded'});
+      await dismissCookieBanner(page);
+      const rail=page.locator('section[aria-labelledby="market-section-fresh-drops"]');
+      const cards=rail.locator('[data-market-cell]');
+      await expect(cards).toHaveCount(3);
+      const metrics=[];
+      for(let i=0;i<3;i++){
+        const card=cards.nth(i);
+        const frame=card.locator('[data-intrinsic-media-frame]');
+        const image=frame.locator('img').first();
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(()=>image.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+        await expect.poll(()=>frame.evaluate(el=>{
+          const image=el.querySelector('img')!;
+          const box=el.getBoundingClientRect();
+          return Math.abs(box.height/box.width-image.naturalHeight/image.naturalWidth);
+        })).toBeLessThan(.03);
+        const metric=await card.evaluate(el=>{
+          const article=el.querySelector('article')!;
+          const image=article.querySelector('[data-intrinsic-media-frame]')!;
+          const body=image.nextElementSibling!;
+          const meta=body.firstElementChild!.getBoundingClientRect();
+          const price=body.querySelector('.aru-price-current')!.getBoundingClientRect();
+          const action=body.querySelector('button[aria-label="Bag It"]')!.getBoundingClientRect();
+          const box=article.getBoundingClientRect();
+          return {raw:action.top-price.bottom,metadataTail:Math.max(0,meta.bottom-price.bottom),
+            bottom:box.bottom-action.bottom,grow:getComputedStyle(body).flexGrow,
+            justify:getComputedStyle(body).justifyContent,disabled:body.querySelector<HTMLButtonElement>('button[aria-label="Bag It"]')!.disabled};
+        });
+        metrics.push(metric);
+        // Allow legitimate visible compare-at/custom/estimated-price metadata,
+        // not artificial room reserved to align a neighboring card's bottom.
+        expect(metric.raw-metric.metadataTail).toBeLessThanOrEqual(6);
+        expect(metric.raw).toBeGreaterThanOrEqual(0);
+        expect(metric.raw).toBeLessThanOrEqual(36);
+        expect(metric.bottom).toBeLessThanOrEqual(11);
+        expect(metric.grow).toBe('0');
+        expect(metric.justify).toBe('flex-start');
+      }
+      expect(metrics[0].raw).toBeLessThanOrEqual(6);
+      expect(metrics[2].raw).toBeLessThanOrEqual(6);
+      expect(metrics[0].disabled).toBe(false);
+      expect(metrics[2].disabled).toBe(true);
+      await captureEvidence(page,`market-fresh-drops-price-gap-${width}x${height}.png`);
     });
   }
 

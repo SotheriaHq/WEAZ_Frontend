@@ -820,9 +820,9 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         </div>
 
         {!isOwnerView ? (
-          <div className="relative flex items-center pt-1.5">
+          <div className={`relative flex items-center ${alignMarketCard ? "pt-0.5" : "pt-1.5"}`}>
             {ordersOff ? (
-              <span data-orders-off-stamp="" className="pointer-events-none absolute inset-x-1 top-1.5 z-10 flex h-4 select-none items-center justify-center">
+              <span data-orders-off-stamp="" className={`pointer-events-none absolute inset-x-1 z-10 flex h-4 select-none items-center justify-center ${alignMarketCard ? "top-0.5" : "top-1.5"}`}>
                 <span className="-rotate-3 rounded-sm border border-rose-700 bg-transparent px-1.5 text-[9px] font-black uppercase leading-none tracking-wide text-rose-900 dark:border-rose-400 dark:text-rose-200">
                   Orders off
                 </span>
