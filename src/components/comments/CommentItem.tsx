@@ -4,6 +4,7 @@ import { Link2, Reply, Trash2 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import type { RootState } from '@/store';
+import { getApiSecurityIdentity, getApiSessionScope } from '@/api/httpClient';
 import { CommentsApi } from '@/api/CommentsApi';
 import { toast } from 'sonner';
 import { useRealtime } from '@/realtime';
@@ -24,10 +25,19 @@ type Props = {
 
 const CommentItem: React.FC<Props> = ({ comment, onThread, onReply, onDelete, currentUserId, contentOwnerId, enableReplyComposer = false, onCreateReply }) => {
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
+  const viewer = useSelector((s: RootState) => s.user.profile?.id ?? null);
   const navigate = useNavigate();
-  const [threaded, setThreaded] = React.useState(Boolean(comment.isThreadedByMe));
+  const [stateViewer, setStateViewer] = React.useState(viewer);
+  const [threadState, setThreaded] = React.useState(Boolean(viewer && comment.isThreadedByMe));
+  const threaded = viewer !== null && stateViewer === viewer && threadState;
   const [threadCount, setThreadCount] = React.useState(comment.threadCount ?? 0);
 
+  React.useEffect(() => {
+    if (stateViewer !== viewer) {
+      setStateViewer(viewer);
+      setThreaded(false);
+    }
+  }, [stateViewer, viewer]);
   const { onComment, joinComment } = useRealtime();
   React.useEffect(() => {
     joinComment(comment.id);
@@ -42,7 +52,10 @@ const CommentItem: React.FC<Props> = ({ comment, onThread, onReply, onDelete, cu
   }, [comment.id]);
 
   const toggle = async () => {
-    if (!isAuth) {
+    const identity = getApiSecurityIdentity();
+    const scope = getApiSessionScope();
+    const current = () => identity === getApiSecurityIdentity() && scope === getApiSessionScope();
+    if (!isAuth || !identity || identity.split(':')[0] !== viewer) {
       toast.info('Please sign in to thread comments.');
       return;
     }
@@ -50,11 +63,13 @@ const CommentItem: React.FC<Props> = ({ comment, onThread, onReply, onDelete, cu
     setThreaded(next);
     setThreadCount((c) => Math.max(0, c + (next ? 1 : -1)));
     try {
-      const res = await CommentsApi.toggleThread(comment.id);
+      const res = await CommentsApi.toggleThread(comment.id, {_securityIdentity: identity, _authScope: scope});
+      if (!current()) return;
       setThreaded(res.threaded);
       setThreadCount(res.threadCount);
       if (onThread) onThread(comment.id, res.threadCount, res.threaded);
     } catch {
+      if (!current()) return;
       setThreaded(!next);
       setThreadCount((c) => Math.max(0, c + (next ? -1 : 1)));
     }
