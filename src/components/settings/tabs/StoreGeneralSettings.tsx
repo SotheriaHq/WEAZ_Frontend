@@ -55,6 +55,9 @@ const StoreGeneralSettingsContent: React.FC = () => {
     refetchOnMount: true,
   });
   const isLoading = !resource.data;
+  const isLive = !resource.isError && typeof resource.data?.isStoreOpen === 'boolean'
+    ? resource.data.isStoreOpen : null;
+  const publishedStoreSlug = isLive === true ? resource.data?.slug?.trim() : null;
   const dirtyRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
@@ -70,7 +73,6 @@ const StoreGeneralSettingsContent: React.FC = () => {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [responseTime, setResponseTime] = useState('24h');
   const [brandColor, setBrandColor] = useState('#8B5CF6');
-  const [isLive, setIsLive] = useState(false);
 
   const [initialSettings, setInitialSettings] = useState<StoreGeneralSettingsResponse | null>(null);
 
@@ -95,7 +97,6 @@ const StoreGeneralSettingsContent: React.FC = () => {
     setContactEmailPublic(Boolean(settings.contactEmailPublic));
     setSelectedCategories(normalizeBrandSpecializations(settings.tags || []));
     setResponseTime(resolveResponseTime(settings.responseTimeSla));
-    setIsLive(Boolean(settings.isStoreOpen));
     setInitialSettings(settings);
   }, [resource.data]);
 
@@ -194,6 +195,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
   };
 
   const handleToggleStatus = async () => {
+    if (isLive === null || isTogglingStatus) return;
     setIsTogglingStatus(true);
     const nextLiveState = !isLive;
 
@@ -209,7 +211,6 @@ const StoreGeneralSettingsContent: React.FC = () => {
       if (nextLiveState) {
         if (actor?.id) primeStoreSetupStatusCache(true, actor.id, getActiveBrandId(actor));
       }
-      setIsLive(nextLiveState);
       setInitialSettings((previous) => previous ? { ...previous, isStoreOpen: nextLiveState } : previous);
       client.setQueryData<StoreGeneralSettingsResponse>(settingsKey, (previous) => previous ? { ...previous, isStoreOpen: nextLiveState } : previous);
       refreshSavedSettings();
@@ -247,13 +248,13 @@ const StoreGeneralSettingsContent: React.FC = () => {
             Manage your store's basic information and branding.
           </p>
         </div>
-        <a
-          href="#"
+        {publishedStoreSlug && <a
+          href={`/brand/${encodeURIComponent(publishedStoreSlug)}`}
           className="text-sm text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-medium flex items-center gap-2"
         >
           <ExternalLink className="w-4 h-4" />
           View Store
-        </a>
+        </a>}
       </div>
 
       {/* Basic Information */}
@@ -486,20 +487,26 @@ const StoreGeneralSettingsContent: React.FC = () => {
               Store Status
             </SettingsSectionHeading>
             <span
+              role="status"
+              aria-live="polite"
               className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 ${
-                isLive
-                  ? 'bg-green-500/20 text-green-600 dark:text-green-400 border border-green-500/20'
-                  : 'bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 border border-yellow-500/20'
+                isLive === null
+                  ? 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300'
+                  : isLive
+                    ? 'bg-green-500/20 text-green-600 dark:text-green-400 border border-green-500/20'
+                    : 'bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 border border-yellow-500/20'
               }`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-green-500 animate-pulse' : 'bg-yellow-500'}`} />
-              {isLive ? 'LIVE' : 'PAUSED'}
+              <span className={`w-1.5 h-1.5 rounded-full ${isLive === null ? 'bg-gray-400' : isLive ? 'bg-green-500 animate-pulse' : 'bg-yellow-500'}`} />
+              {isLive === null ? (resource.isError ? 'STATUS UNAVAILABLE' : 'CHECKING STATUS') : isLive ? 'LIVE' : 'PAUSED'}
             </span>
           </div>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
-            {isLive
-              ? 'Your store is currently visible to customers and accepting orders.'
-              : 'Your store is paused and not accepting new orders.'}
+            {isLive === null
+              ? 'Your store status has not been confirmed.'
+              : isLive
+                ? 'Your store is currently visible to customers and accepting orders.'
+                : 'Your store is paused and not accepting new orders.'}
           </p>
 
           <div className="flex items-center justify-between bg-gray-50 dark:bg-white/5 rounded-lg p-4 border border-gray-200 dark:border-white/5" data-settings-section>
@@ -510,16 +517,11 @@ const StoreGeneralSettingsContent: React.FC = () => {
             <button
               type="button"
               onClick={handleToggleStatus}
-              disabled={isTogglingStatus || isLoading}
+              disabled={isTogglingStatus || isLoading || isLive === null}
               className="px-4 py-2 rounded-lg bg-white dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-gray-900 dark:text-white text-sm font-medium border border-gray-200 dark:border-white/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isTogglingStatus ? 'Updating...' : isLive ? 'Go On Break' : 'Go Live'}
+              {isTogglingStatus ? 'Updating...' : isLive === null ? (resource.isError ? 'Status unavailable' : 'Checking status…') : isLive ? 'Go On Break' : 'Go Live'}
             </button>
-          </div>
-          <div className="mt-4 text-right">
-            <a href="#" className="text-xs text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors">
-              View status history
-            </a>
           </div>
         </section>
 
@@ -554,9 +556,9 @@ const StoreGeneralSettingsContent: React.FC = () => {
               </div>
               <div>
                 <p className="text-xs text-purple-600 dark:text-purple-400 font-medium uppercase tracking-wide">
-                  Current Performance
+                  Measured response time
                 </p>
-                <p className="text-gray-900 dark:text-white font-semibold">Avg. 4.2 hours</p>
+                <p className="text-gray-900 dark:text-white font-semibold">Not available yet</p>
               </div>
             </div>
           </div>
