@@ -12,7 +12,7 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false){
   const secondProduct={...product,...(naturalFixture ? { thumbnail:landscapeCover, images:[{url:landscapeCover}] } : {}),id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
   const thirdProduct={...product,id:'product-03',name:'Square fixture garment',thumbnail:squareCover,images:[{url:squareCover}]};
   const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
@@ -43,16 +43,22 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:viewer,...viewer});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
+    if(path.endsWith('/public/storefronts/fixtureatelier'))return ok({ownerId:brandId,slug:'fixtureatelier',displayName:'Fixture Atelier'});
     if(path.endsWith('/brands/'+brandId+'/products')||path.endsWith('/store/brands/'+brandId+'/products')){
+      const canonicalBrandId=distinctCatalogScope?'44444444-4444-4444-8444-444444444444':brandId;
+      const catalogScope={brandId:canonicalBrandId,ownerId:brandId};
+      const scopedProduct=(item:typeof product)=>({...item,brandId:canonicalBrandId,brand:{...item.brand,id:canonicalBrandId}});
       const category=url.searchParams.get('category');
       const query=url.searchParams.get('q')?.toLowerCase();
       const extraProducts=searchFixture?Array.from({length:9},(_,i)=>({...product,id:`search-fixture-${i}`,name:`Owner garment ${i+1} with full long label`,price:95000+i})):[];
       let items=naturalFixture?[product,secondProduct,thirdProduct,...extraProducts]:storeCounts?[product,secondProduct,...extraProducts]:[product,...extraProducts];
-      if(searchFixture&&query==='ow'){await new Promise(resolve=>setTimeout(resolve,500));return ok({items:[{...product,id:'stale-search-fixture',name:'Owner stale response'}],total:1,hasNextPage:false,nextCursor:null});}
+      if(searchFixture&&query==='ow'){await new Promise(resolve=>setTimeout(resolve,500));return ok({catalogScope,items:[scopedProduct({...product,id:'stale-search-fixture',name:'Owner stale response'})],total:1,hasNextPage:false,nextCursor:null});}
       if(category) items=items.filter(item=>item.categorySlug===category);
       if(query) items=items.filter(item=>item.name.toLowerCase().includes(query));
       if(url.searchParams.get('sortBy')==='price_asc') items.sort((a,b)=>a.price-b.price);
-      return ok({items,total:items.length,hasNextPage:false,nextCursor:null});
+      const scopedItems=items.map(scopedProduct);
+      if(distinctCatalogScope&&query==='owner')scopedItems.push({...product,id:'foreign-product',name:'Owner foreign product'});
+      return ok({catalogScope,items:scopedItems,total:scopedItems.length,hasNextPage:false,nextCursor:null});
     }
     if(searchFixture&&path.endsWith('/products/'+product.id))return ok(product);
     if(path.endsWith('/bag/sources/COLLECTION/'+collection.id+'/status'))return ok({
@@ -627,8 +633,8 @@ for(const width of [360, 768, 1024, 1440]){
 }
 for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[1440,true]] as const){
  test(`Store inline search has stable accessible suggestions at ${width}px (${visitor?'visitor':'owner'})`,async({page})=>{
-  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,'light',false,true);
-  await page.goto(visitor?'/profile/'+brandId+'?tab=Store':'/profile?tab=Store');await dismissConsent(page);
+  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,'light',false,true,visitor);
+  await page.goto(visitor?'/brand/fixtureatelier?tab=Store':'/profile?tab=Store');await dismissConsent(page);
   const main=page.locator('main');await expect(main.getByText('Owner Product',{exact:true})).toBeVisible({timeout:20000});
   if(width<768)await main.getByText(/Filter and sort ·/).click();else await main.getByRole('button',{name:'Open search'}).click();
   const input=main.getByRole('combobox',{name:width<768?'Search this store':'Search',exact:true});
@@ -636,6 +642,7 @@ for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[144
   const before=await anchor.boundingBox();
   await input.fill('Ow');await page.waitForTimeout(300);await input.fill('Owner');
   const option=main.getByRole('option',{name:'Owner Product',exact:true});await expect(option).toBeVisible();
+  await expect(main.getByRole('option',{name:'Owner foreign product',exact:true})).toHaveCount(0);
   await page.waitForTimeout(550);await expect(main.getByRole('option',{name:'Owner stale response',exact:true})).toHaveCount(0);await expect(option).toBeVisible();
   const after=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(before![k]-after![k])).toBeLessThanOrEqual(2);
   expect(await option.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
