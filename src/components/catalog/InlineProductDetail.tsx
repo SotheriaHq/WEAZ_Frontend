@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
+import { Share2 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
@@ -910,23 +911,24 @@ export default function InlineProductDetail({
                 </Button>
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={handleShare}
-                  className="flex-1 h-11 rounded-xl text-sm font-medium flex items-center justify-center gap-2"
+                  className="flex-none min-h-11 min-w-11 max-w-full rounded-xl text-xs font-semibold"
                   aria-label="Share product"
+                  leftIcon={<Share2 size={16} aria-hidden="true" />}
                 >
-                  <span aria-hidden="true">🔗</span>
-                  <span>Share</span>
+                  Share
                 </Button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={handleShare}
-                className="w-full h-11 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:text-purple-500 hover:border-purple-300 transition-all flex items-center justify-center gap-2 font-medium text-sm"
+                className="inline-flex min-h-11 min-w-11 max-w-full rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 py-2 text-gray-700 dark:text-gray-300 hover:text-purple-500 hover:border-purple-300 transition-all items-center justify-center gap-1.5 font-semibold text-xs"
                 aria-label="Share product"
               >
-                <span aria-hidden="true">🔗</span>
-                <span>Share Product</span>
+                <Share2 size={16} aria-hidden="true" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">Share Product</span>
               </button>
             )}
           </div>

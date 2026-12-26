@@ -425,8 +425,8 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           <span ref={commentsMotion.ref} className="aru-motion-wrap card-actions__icon" aria-hidden="true"><AruIcon name="comments-chat" size={17} /></span>
           <span className="card-actions__label">{formatCompactCount(commentsCount)} {commentsCount === 1 ? 'Comment' : 'Comments'}</span>
         </button>}
-        {canSharePublicCard && <button type="button" className="card-actions__button" aria-label="Share" onClick={sharePublicCard}>
-          <span className="card-actions__icon" aria-hidden="true">🔗</span>
+        {canSharePublicCard && <button type="button" className="card-actions__button card-actions__button--share" aria-label="Share" onClick={sharePublicCard}>
+          <span className="card-actions__icon" aria-hidden="true"><Share2 size={16} strokeWidth={2} /></span>
           <span className="card-actions__label">Share</span>
         </button>}
       </div>

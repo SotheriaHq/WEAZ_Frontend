@@ -9,6 +9,7 @@ const marketItem={id:productId,sourceId:productId,sourceType:'PRODUCT',entityTyp
 async function install(page:Page,actor:'guest'|'REGULAR'|'BRAND'){
   const profile=actor==='guest'?null:{id:viewerId,type:actor,role:'USER',username:'testviewer',email:'testviewer@example.test',firstName:'Synthetic',lastName:'Viewer',isEmailVerified:true,gender:'MAN'};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId,sid:'55555555-5555-4555-8555-555555555555',authVersion:1,role:'USER'})).toString('base64url')+'.sig';
+  await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{sessionStorage.setItem('fixture-product-share',JSON.stringify(data));}}));
   await page.addInitScript(({profile,token})=>{if(profile){localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));}const consent=JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});localStorage.setItem('aru.consent.v1',consent);localStorage.setItem('wiez.consent',consent);},{profile,token});
   const reads:string[]=[];const writes:string[]=[];
   await page.route('**/*',async route=>{
@@ -49,6 +50,8 @@ async function assertPair(pair:Locator){
   expect(m!.x).toBeGreaterThanOrEqual(b!.x+b!.width-1);
   expect(m!.x+m!.width).toBeLessThanOrEqual(g!.x+g!.width+1);
   expect(await message.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(message.locator('svg')).toBeVisible();
+  expect(m!.height).toBeGreaterThanOrEqual(44);
   return {bag,message};
 }
 for(const width of [390,1440])test(`canonical product at ${width}px places shopper actions together and opens existing brand conversation without sending`,async({page})=>{
@@ -67,6 +70,17 @@ for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px reta
   await expect(card.getByRole('button',{name:'Message Brand'})).toHaveCount(0);
   await card.getByText(title,{exact:true}).first().click();
   const pair=page.getByTestId('product-primary-actions');const {bag,message}=await assertPair(pair);
+  const share=page.getByRole('button',{name:'Share product',exact:true});
+  await expect(share).toBeVisible();
+  await expect(share.locator('svg')).toBeVisible();
+  const shareGeometry=await share.evaluate(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,overflow:el.scrollWidth-el.clientWidth}));
+  expect(shareGeometry.width).toBeGreaterThanOrEqual(44);expect(shareGeometry.width).toBeLessThanOrEqual(135);
+  expect(shareGeometry.height).toBeGreaterThanOrEqual(44);expect(shareGeometry.overflow).toBeLessThanOrEqual(1);
+  await share.click();
+  const shared=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fixture-product-share')||'null'));
+  expect(shared.title).toBe(title);
+  expect(['/p/fixture-product','/products/'+productId]).toContain(new URL(shared.url).pathname);
+  expect(writes).toEqual([]);
   if(actor==='BRAND')await expect(bag).toBeDisabled();
   await message.click();
   if(actor==='BRAND'){await expect(page).toHaveURL(/\/messages\?threadId=/);expect(reads).toEqual([brandId]);}
