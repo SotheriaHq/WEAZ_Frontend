@@ -280,7 +280,7 @@ export default function StoreManagement() {
           <button
             type="button"
             onClick={() => navigate(returnTo)}
-            className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white/80 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-gray-300 hover:text-purple-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:border-white/20 dark:hover:text-white"
+            className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white/80 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-gray-300 hover:text-link dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:border-white/20 dark:hover:text-white"
           >
             <span aria-hidden="true">←</span>
             {returnLabel}
@@ -310,7 +310,7 @@ export default function StoreManagement() {
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           <Link
             to="/studio/verification"
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-purple-700 hover:underline md:inline-flex dark:text-purple-300"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-calm-text hover:underline md:inline-flex"
           >
             <AruIcon name="verification-seal" size={16} active={verificationStatus === 'APPROVED'} />
             {verificationLabel}
@@ -367,7 +367,7 @@ export default function StoreManagement() {
           <>
             {isEmbeddedMobile && (
               <Link to="/studio/verification" aria-label={verificationLabel} title={verificationLabel}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-purple-700 dark:text-purple-300 [html[data-native-store-verification=true]_&]:hidden">
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-calm-text [html[data-native-store-verification=true]_&]:hidden">
                 <span aria-hidden="true"><AruIcon name="verification-seal" size={16} active={verificationStatus === 'APPROVED'} /></span>
               </Link>
             )}

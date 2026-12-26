@@ -207,7 +207,7 @@ export default function BrandReviewsDashboardPage() {
             <span aria-hidden="true">🔄 </span>Refresh
           </button>
           <details className="relative">
-            <summary className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500" aria-label="About reviews">
+            <summary className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" aria-label="About reviews">
               <span aria-hidden="true">ℹ️</span>
             </summary>
             <div className="absolute right-0 z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-[color:var(--surface-primary)] p-3 text-sm text-theme shadow-lg">
@@ -228,7 +228,7 @@ export default function BrandReviewsDashboardPage() {
         ].map(([label, value], index) => (
           <div key={label} className={`wiez-card-base min-w-0 rounded-xl p-2.5 text-center shadow-sm sm:col-span-1 sm:text-left sm:p-4 ${index < 2 ? 'col-span-3' : 'col-span-2'}`}>
             <p className="text-xs font-semibold leading-tight text-theme-secondary break-words">{label}</p>
-            <p className="mt-1 text-xl font-black leading-tight text-purple-700 dark:text-purple-300 break-words sm:text-2xl">{value}</p>
+            <p className="mt-1 text-xl font-black leading-tight text-calm-text break-words sm:text-2xl">{value}</p>
           </div>
         ))}
       </section>
@@ -243,13 +243,13 @@ export default function BrandReviewsDashboardPage() {
               setSelectedTarget(null);
             }}
             disabled={activeFilterCount === 0}
-            className="shrink-0 text-xs font-semibold text-purple-700 dark:text-purple-300 disabled:opacity-40"
+            className="shrink-0 text-xs font-semibold text-calm-text disabled:opacity-40"
           >
             Clear filters
           </button>
         </div>
         <details className="group">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg bg-black/[0.03] px-3 py-2 text-sm font-semibold text-theme dark:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg bg-black/[0.03] px-3 py-2 text-sm font-semibold text-theme dark:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
             <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
             <span aria-hidden="true" className="group-open:rotate-180">⌄</span>
           </summary>
@@ -284,12 +284,12 @@ export default function BrandReviewsDashboardPage() {
           </div>
         </details>
         <details className="group">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg bg-black/[0.03] px-3 py-2 text-sm font-semibold text-theme dark:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg bg-black/[0.03] px-3 py-2 text-sm font-semibold text-theme dark:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
             <span>Target breakdown{hasCurrentSummary ? ` (${dashboard.breakdown.targets.length})` : ''}</span>
             <span aria-hidden="true" className="group-open:rotate-180">⌄</span>
           </summary>
           {selectedTarget ? (
-            <button type="button" onClick={() => setSelectedTarget(null)} className="mt-2 text-xs font-semibold text-purple-700 dark:text-purple-300">Clear target</button>
+            <button type="button" onClick={() => setSelectedTarget(null)} className="mt-2 text-xs font-semibold text-calm-text">Clear target</button>
           ) : null}
           {!hasCurrentSummary ? (
             <p className="mt-2 text-xs text-theme-secondary">{error ? 'Breakdown unavailable' : 'Loading breakdown…'}</p>
@@ -308,7 +308,7 @@ export default function BrandReviewsDashboardPage() {
                       setSelectedTarget(selected ? null : target);
                       setFilters((current) => ({ ...current, targetType: target.targetType }));
                     }}
-                    className={`min-w-0 rounded-lg px-3 py-2 text-left transition ${selected ? 'bg-purple-100 dark:bg-purple-500/15' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}
+                    className={`min-w-0 rounded-lg px-3 py-2 text-left transition ${selected ? 'bg-calm-tint' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}
                   >
                     <p className="text-xs font-semibold text-theme-secondary">{target.targetType}</p>
                     <p className="break-words text-sm font-bold text-theme [overflow-wrap:anywhere]">{target.name ?? target.targetId ?? 'Unknown target'}</p>
@@ -355,7 +355,7 @@ export default function BrandReviewsDashboardPage() {
               >
                 <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                   <div className="flex w-full min-w-0 items-center gap-2.5 sm:w-auto sm:flex-1">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-600/15 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300 font-bold text-sm">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-calm-tint text-calm-text font-bold text-sm">
                       {(review.reviewer?.displayName || 'V')[0].toUpperCase()}
                     </div>
                     <div className="min-w-0">
@@ -374,7 +374,7 @@ export default function BrandReviewsDashboardPage() {
                       <span>{review.rating}/5</span>
                     </div>
                     {review.satisfaction ? (
-                      <span className="inline-flex rounded-full bg-purple-500/15 px-2.5 py-1 text-xs font-semibold text-purple-700 dark:text-purple-300">
+                      <span className="inline-flex rounded-full bg-calm-tint px-2.5 py-1 text-xs font-semibold text-calm-text">
                         {review.satisfaction}
                       </span>
                     ) : null}
@@ -432,7 +432,7 @@ export default function BrandReviewsDashboardPage() {
                 onChange={(event) => setReportDetails(event.target.value)}
                 rows={4}
                 maxLength={1000}
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
                 placeholder="Optional context for admins"
               />
             </div>
