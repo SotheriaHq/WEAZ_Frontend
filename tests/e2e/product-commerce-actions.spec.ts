@@ -100,8 +100,13 @@ for(const width of [390,1440])test(`Market quick view traps keyboard, closes nes
 });
 
 for(const width of [390,1440])test(`Bag Options Escape restores its exact quick-view opener without closing parent at ${width}px`,async({page})=>{
-  await page.setViewportSize({width,height:850});const {commerceWrites}=await install(page,'REGULAR');
+  await page.setViewportSize({width,height:850});
+  // The normal eligible CTA intentionally breathes. Exercise pointer activation in
+  // actual reduced-motion mode and keyboard activation with the normal pulse.
+  if(width===390)await page.emulateMedia({reducedMotion:'reduce'});
+  const {commerceWrites}=await install(page,'REGULAR');
   await page.route(new RegExp('/store/products/'+productId+'/bag-status(?:\\?|$)'),async route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
     await new Promise(resolve=>setTimeout(resolve,200));
     const status={canBag:true,standard:{available:true,stock:7,requiresSize:true,requiresColor:true,sizes:['M','L'],colors:['Black','Blue'],alreadyBagged:false},custom:{available:false,fittingState:'COMPLETE',alreadyBagged:false},ui:{defaultAction:'OPEN_SELECTOR'}};
     return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:status})});
@@ -112,7 +117,8 @@ for(const width of [390,1440])test(`Bag Options Escape restores its exact quick-
   await card.getByText(title,{exact:true}).first().click();
   const parent=page.getByRole('dialog',{name:`Product details: ${title}`});
   const opener=parent.getByRole('button',{name:'Bag It',exact:true});
-  await expect(opener).toBeEnabled();await opener.click();
+  await expect(opener).toBeEnabled();
+  if(width===390)await opener.click();else {await opener.focus();await opener.press('Enter');}
   const child=page.getByRole('dialog',{name:`Select options for ${title}`});
   await expect(child).toBeVisible();await expect(child.getByRole('button',{name:'Close selector'})).toBeFocused();
   await expect(child.getByRole('button',{name:/Add to bag/})).toBeDisabled();
