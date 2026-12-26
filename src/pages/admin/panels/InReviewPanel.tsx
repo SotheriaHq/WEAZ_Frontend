@@ -285,7 +285,7 @@ const InReviewPanel: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[960px] text-sm">
               <thead>
-                <tr className="border-b-2 border-calm-border bg-gray-50/60 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-gray-400">
+                <tr className="border-b-2 border-gray-200 bg-gray-50/60 dark:border-white/10 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-gray-400">
                   <th className="px-4 py-3">Brand</th>
                   <th className="px-4 py-3">UID</th>
                   <th className="px-4 py-3">Owner</th>

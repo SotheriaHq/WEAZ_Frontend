@@ -60,8 +60,8 @@ const AdminSidebar: React.FC = () => {
                   onClick={() => navigate(item.path)}
                   className={`group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-all duration-150 ${
                     isActive
-                      ? 'bg-selected font-semibold text-selected-text shadow-sm'
-                      : 'text-gray-700 hover:bg-calm-tint dark:text-gray-300 dark:hover:bg-white/[0.06]'
+                      ? 'aru-selected'
+                      : 'text-gray-700 hover:bg-black/[0.04] dark:text-gray-300 dark:hover:bg-white/[0.06]'
                   }`}
                 >
                   <span className="inline-flex items-center text-base">

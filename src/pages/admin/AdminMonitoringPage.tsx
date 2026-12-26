@@ -475,7 +475,7 @@ const AdminMonitoringPage: React.FC = () => {
                   type="button"
                   onClick={() => void selectAlert(alert)}
                   className={`grid w-full grid-cols-1 gap-2 border-b border-slate-100 px-4 py-3 text-left transition hover:bg-slate-50 dark:border-white/5 dark:hover:bg-white/5 md:grid-cols-[120px_minmax(0,1fr)_120px] ${
-                    selectedAlert?.id === alert.id ? 'bg-calm-tint' : ''
+                    selectedAlert?.id === alert.id ? 'aru-selected-card' : ''
                   }`}
                 >
                   <div className="flex items-center gap-2">

@@ -979,7 +979,7 @@ const AdminFinancePage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/admin/finance')}
-          className="pb-3 text-sm font-semibold transition-all border-b-2 border-calm text-calm-text"
+          className="pb-3 text-sm font-semibold transition-all border-b-2 border-transparent aru-selected"
         >
           Finance Control
         </button>
@@ -1115,7 +1115,7 @@ const AdminFinancePage: React.FC = () => {
                         key={document.id}
                         type="button"
                         onClick={() => void openDocumentDetail(document.id)}
-                        className="w-full rounded-2xl border border-black/5 bg-slate-50/70 px-4 py-3 text-left transition hover:border-slate-300 hover:bg-slate-100/80 dark:border-white/5 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+                        className="w-full rounded-2xl border border-black/5 bg-slate-50/70 px-4 py-3 text-left transition hover:bg-slate-100/80 dark:border-white/5 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
@@ -1238,7 +1238,7 @@ const AdminFinancePage: React.FC = () => {
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{prettify(attempt.gateway)} • {attempt.providerMode}</td>
                         <td className="px-4 py-3"><Badge tone={toneFor(attempt.status, 'payment')} label={prettify(attempt.status)} /></td>
                         <td className="px-4 py-3">
-                          <button type="button" onClick={() => navigate(`/admin/finance/payments/${encodeURIComponent(attempt.reference)}`)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                          <button type="button" onClick={() => navigate(`/admin/finance/payments/${encodeURIComponent(attempt.reference)}`)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                             Inspect
                           </button>
                         </td>
@@ -1297,7 +1297,7 @@ const AdminFinancePage: React.FC = () => {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-2">
-                            <button type="button" onClick={() => void openReference(hold.holdType === 'CUSTOM_ORDER' ? 'CustomOrder' : 'Order', hold.referenceId)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                            <button type="button" onClick={() => void openReference(hold.holdType === 'CUSTOM_ORDER' ? 'CustomOrder' : 'Order', hold.referenceId)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                               View order
                             </button>
                             {canProcess && hold.canManualRelease && (
@@ -1393,7 +1393,7 @@ const AdminFinancePage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setSelectedTransactionGroup(group)}
-                              className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+                              className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
                             >
                               Activity
                             </button>
@@ -1463,7 +1463,7 @@ const AdminFinancePage: React.FC = () => {
                                 Read only
                               </span>
                             ) : (
-                              <button type="button" onClick={() => openEditRule(rule)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                              <button type="button" onClick={() => openEditRule(rule)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                                 Edit
                               </button>
                             )}
@@ -1486,7 +1486,7 @@ const AdminFinancePage: React.FC = () => {
                       <button type="button" onClick={() => void handleRunReconciliation('PAYMENTS')} disabled={busyKey === 'run:PAYMENTS'} className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-slate-950">
                         {busyKey === 'run:PAYMENTS' ? 'Running...' : '💳 Run payments'}
                       </button>
-                      <button type="button" onClick={() => void handleRunReconciliation('PAYOUTS')} disabled={busyKey === 'run:PAYOUTS'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                      <button type="button" onClick={() => void handleRunReconciliation('PAYOUTS')} disabled={busyKey === 'run:PAYOUTS'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                         {busyKey === 'run:PAYOUTS' ? 'Running...' : '💰 Run payouts'}
                       </button>
                     </>
@@ -1521,7 +1521,7 @@ const AdminFinancePage: React.FC = () => {
                           </td>
                           <td className="px-4 py-3">
                             {canProcess && run.status !== 'COMPLETED' && run.coverage?.tracked ? (
-                              <button type="button" onClick={() => void handleResumeReconciliationRun(run)} disabled={busyKey === `resume:${run.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                              <button type="button" onClick={() => void handleResumeReconciliationRun(run)} disabled={busyKey === `resume:${run.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                                 {busyKey === `resume:${run.id}` ? 'Resuming…' : 'Resume'}
                               </button>
                             ) : '—'}
@@ -1566,8 +1566,8 @@ const AdminFinancePage: React.FC = () => {
                           <td className="px-4 py-3">
                             {canProcess && item.status !== 'RESOLVED' ? (
                               <div className="flex flex-wrap gap-2">
-                                <button type="button" onClick={() => void handleReconciliationAction(item, 'claim')} disabled={busyKey === `claim:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Claim</button>
-                                <button type="button" onClick={() => void handleReconciliationAction(item, 'release')} disabled={busyKey === `release:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Release</button>
+                                <button type="button" onClick={() => void handleReconciliationAction(item, 'claim')} disabled={busyKey === `claim:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Claim</button>
+                                <button type="button" onClick={() => void handleReconciliationAction(item, 'release')} disabled={busyKey === `release:${item.id}`} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">Release</button>
                                 <button type="button" onClick={() => void handleReconciliationAction(item, 'resolve')} disabled={busyKey === `resolve:${item.id}`} className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">Resolve</button>
                               </div>
                             ) : '—'}
@@ -1579,7 +1579,7 @@ const AdminFinancePage: React.FC = () => {
                 </TableWrap>
                 {reconciliationItemsCursor ? (
                   <div className="pt-4">
-                    <button type="button" onClick={() => void handleLoadMoreReconciliationItems()} disabled={busyKey === 'reconciliation:more'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                    <button type="button" onClick={() => void handleLoadMoreReconciliationItems()} disabled={busyKey === 'reconciliation:more'} className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                       {busyKey === 'reconciliation:more' ? 'Loading…' : 'Load more'}
                     </button>
                   </div>
@@ -1619,7 +1619,7 @@ const AdminFinancePage: React.FC = () => {
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{document.netAmount ? amountOf(document.netAmount, document.currency) : '—'}</td>
                         <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDate(document.issuedAt)}</td>
                         <td className="px-4 py-3">
-                          <button type="button" onClick={() => void openDocumentDetail(document.id)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
+                          <button type="button" onClick={() => void openDocumentDetail(document.id)} className="rounded-full border border-black/10 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]">
                             Inspect
                           </button>
                         </td>

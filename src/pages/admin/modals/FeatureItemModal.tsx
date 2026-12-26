@@ -145,7 +145,7 @@ const FeatureItemModal: React.FC<Props> = ({ placement, onClose, onSuccess }) =>
                 disabled={!item.eligible}
                 className={`flex w-full items-center gap-3 border-b border-gray-100 px-3 py-3 text-left transition last:border-b-0 dark:border-white/5 ${
                   selected?.entityId === item.entityId
-                    ? 'bg-calm-tint'
+                    ? 'aru-selected-card'
                     : item.eligible
                       ? 'hover:bg-gray-50 dark:hover:bg-white/5'
                       : 'cursor-not-allowed opacity-50'

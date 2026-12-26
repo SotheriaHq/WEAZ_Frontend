@@ -682,7 +682,7 @@ const AdminSettingsPage: React.FC = () => {
                   key={key}
                   className={`rounded-xl border p-3.5 transition-colors ${
                     changed
-                      ? 'border-calm-border bg-calm-tint'
+                      ? 'border-transparent bg-calm-tint'
                       : 'border-gray-200/60 bg-white/60 dark:border-white/[0.08] dark:bg-white/[0.02]'
                   }`}
                 >
@@ -817,7 +817,7 @@ const AdminSettingsPage: React.FC = () => {
                   onChange={(e) => setRejectReason(e.target.value)}
                   rows={3}
                   placeholder="Reason for rejection..."
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-primary dark:border-white/10 dark:bg-gray-800"
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none dark:border-white/10 dark:bg-gray-800"
                 />
                 <div className="mt-4 flex justify-end gap-2">
                   <button

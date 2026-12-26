@@ -338,7 +338,7 @@ const AdminMessagingPage: React.FC = () => {
                       onClick={() => void loadThread(item.threadId)}
                       className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ${
                         isActive
-                          ? 'bg-calm-tint'
+                          ? 'aru-selected-card'
                           : 'hover:bg-gray-50 dark:hover:bg-white/5'
                       }`}
                     >

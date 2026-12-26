@@ -245,8 +245,8 @@ const AdminAuditPage: React.FC = () => {
                 key={log.id}
                 className={`rounded-xl border transition-all ${
                   isExpanded
-                    ? 'border-calm-border shadow-sm'
-                    : 'border-gray-200/60 dark:border-white/5 hover:border-gray-300/80 dark:hover:border-white/10'
+                    ? 'border-gray-200/60 shadow-sm dark:border-white/5'
+                    : 'border-gray-200/60 dark:border-white/5'
                 } bg-white/80 dark:bg-white/[0.03]`}
               >
                 {/* Summary row */}
