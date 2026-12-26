@@ -165,4 +165,18 @@ describe('Wave 4A Product Detail Vertical Slice (ProductDetailModal)', () => {
     const shareBtn = screen.getByRole('button', { name: /Share product/i });
     expect(shareBtn).toHaveClass('wiez-lg-surface');
   });
+
+  it('shows each low size count without selection and never estimates one', () => {
+    const view = render(<ProductDetailModal isOpen onClose={vi.fn()} product={mockProduct} />);
+    expect(screen.getByRole('button', { name: 'L' })).toHaveAccessibleDescription('2 left');
+    expect(screen.getByRole('button', { name: 'M' })).not.toHaveAccessibleDescription();
+    expect(screen.getByRole('button', { name: 'XL' })).toBeDisabled();
+    expect(screen.getAllByText(/^\d+ left$/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'M' }));
+    expect(screen.queryByText(/left in stock/)).not.toBeInTheDocument();
+    view.rerender(<ProductDetailModal isOpen onClose={vi.fn()} product={{ ...mockProduct, sizeStock: undefined, totalStock: 4 }} />);
+    expect(screen.queryByText(/^\d+ left$/)).not.toBeInTheDocument();
+    view.rerender(<ProductDetailModal isOpen onClose={vi.fn()} product={{ ...mockProduct, sizes: [], sizeStock: undefined, totalStock: 3 }} />);
+    expect(screen.getByText(/Only 3 left in stock/)).toBeInTheDocument();
+  });
 });

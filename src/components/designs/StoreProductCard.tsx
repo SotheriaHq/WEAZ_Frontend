@@ -678,11 +678,8 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
             </span>
           ) : null}
           {product.isLowStock && !isCustomOrderOnly && !product.isOutOfStock ? (
-            <span className="group/badge relative cursor-default text-base leading-none drop-shadow-md" title="Low Stock">
-              ⚠️
-              <span className="pointer-events-none absolute left-full top-1/2 ml-1.5 -translate-y-1/2 whitespace-nowrap rounded bg-gray-900/90 px-2 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover/badge:opacity-100">
-                Low Stock
-              </span>
+            <span className="whitespace-nowrap rounded-full bg-amber-300 px-2 py-1 text-[11px] font-bold leading-none text-amber-950 shadow-sm">
+              Low stock
             </span>
           ) : null}
           {ownerCanShowBag ? (

@@ -84,7 +84,7 @@ jobs:
         run: npx vitest run src/utils/publicBrandIdentity.test.ts src/utils/brandPublicIdentity.test.ts src/utils/designMarketItem.test.ts src/utils/publicBrandContact.test.ts src/components/comments/CommentItem.publicPrivacy.test.tsx src/api/MarketApi.test.ts src/api/SearchApi.publicPrivacy.test.ts src/pages/SearchResultsPage.test.tsx
 
       - name: Semantic listing prices
-        run: npx vitest run src/components/commerce/ProductTile.test.tsx
+        run: npx vitest run src/components/commerce/ProductTile.test.tsx src/lib/lowStock.test.ts src/components/catalog/InlineProductDetail.lowStock.test.tsx src/components/designs/ProductDetailModal.test.tsx src/components/designs/StoreProductCard.media.test.tsx src/pages/catalog/ProductDetailsPage.options.test.tsx src/utils/marketProductMapper.test.ts
 
       - name: Focused media and query tests
         run: npm run test:release-boot

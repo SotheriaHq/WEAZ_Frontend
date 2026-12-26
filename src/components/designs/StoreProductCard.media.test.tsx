@@ -98,4 +98,15 @@ describe('Store product card media entry', () => {
     view.rerender(<StoreProductCard product={product('c')} />);
     expect(screen.getByText('No image')).toBeInTheDocument();
   });
+
+  it('shows one readable low stock badge only while the product is on sale from stock', () => {
+    const low = { ...product('low', first), isLowStock: true };
+    const view = render(<StoreProductCard product={low} />);
+    expect(screen.getAllByText('Low stock')).toHaveLength(1);
+    expect(screen.getByText('Low stock')).toBeVisible();
+    view.rerender(<StoreProductCard product={{ ...low, totalStock: 0, isOutOfStock: true }} />);
+    expect(screen.queryByText('Low stock')).not.toBeInTheDocument();
+    view.rerender(<StoreProductCard product={{ ...low, isLowStock: false }} />);
+    expect(screen.queryByText('Low stock')).not.toBeInTheDocument();
+  });
 });
