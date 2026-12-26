@@ -331,7 +331,7 @@ const OrderConfirmationContent: React.FC = () => {
             ))}
           </div>
           {nextAction.ussdCode && (
-            <div className="rounded-lg border border-purple-200/70 bg-purple-50 px-4 py-3 font-mono text-sm text-purple-900 dark:border-purple-700/40 dark:bg-purple-900/20 dark:text-purple-100">
+            <div className="rounded-lg border border-calm-border bg-calm-tint px-4 py-3 font-mono text-sm text-[color:var(--text-primary)]">
               {nextAction.ussdCode}
             </div>
           )}
@@ -342,8 +342,8 @@ const OrderConfirmationContent: React.FC = () => {
       )}
 
       {bankAccount && (
-        <div className="mb-6 space-y-2 rounded-xl border border-purple-200/70 bg-purple-50 p-5 text-left dark:border-purple-700/40 dark:bg-purple-900/20">
-          <p className="text-sm font-semibold text-purple-900 dark:text-purple-200">
+        <div className="mb-6 space-y-2 rounded-xl border border-calm-border bg-calm-tint p-5 text-left">
+          <p className="text-sm font-semibold text-calm-text">
             Transfer Details
           </p>
           <div className="space-y-1 text-sm text-gray-700 dark:text-zinc-300">
