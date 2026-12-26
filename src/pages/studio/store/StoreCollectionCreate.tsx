@@ -3,7 +3,7 @@ import { readCollectionProductHandoff, resolveCollectionHandoff, restoreCollecti
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection } from "@/utils/collectionBuilderDraft";
+import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -127,6 +127,7 @@ type CollectionDraftSnapshot = {
   hasManualTagEdits: boolean;
   hasManualCategoryEdit: boolean;
   hasManualSubCategoryEdit: boolean;
+  hasManualAudienceEdit: boolean;
   updatedAt: number;
 };
 
@@ -427,9 +428,15 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [filterSelection, setFilterSelection] = useState<FilterSelection>({});
   const [hasManualFilterEdits, setHasManualFilterEdits] = useState(false);
-  const [hasManualTagEdits, setHasManualTagEdits] = useState(false);
+  const [hasManualTagEdits, setHasManualTagEditsState] = useState(false);
+  const manualTagEditsRef = useRef(false);
+  const setHasManualTagEdits = useCallback((manual: boolean) => {
+    manualTagEditsRef.current = manual;
+    setHasManualTagEditsState(manual);
+  }, []);
   const [hasManualCategoryEdit, setHasManualCategoryEdit] = useState(false);
   const [hasManualSubCategoryEdit, setHasManualSubCategoryEdit] = useState(false);
+  const [hasManualAudienceEdit, setHasManualAudienceEdit] = useState(false);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
 
   const [products, setProducts] = useState<StoreProduct[]>(
@@ -686,6 +693,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         hasManualTagEdits: parsed.hasManualTagEdits === true,
         hasManualCategoryEdit: parsed.hasManualCategoryEdit === true,
         hasManualSubCategoryEdit: parsed.hasManualSubCategoryEdit === true,
+        hasManualAudienceEdit: parsed.hasManualAudienceEdit === true,
         updatedAt:
           typeof parsed.updatedAt === "number" ? parsed.updatedAt : Date.now(),
       };
@@ -718,6 +726,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     setHasManualTagEdits(snapshot.hasManualTagEdits);
     setHasManualCategoryEdit(snapshot.hasManualCategoryEdit);
     setHasManualSubCategoryEdit(snapshot.hasManualSubCategoryEdit);
+    setHasManualAudienceEdit(snapshot.hasManualAudienceEdit);
 
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("collectionId", snapshot.sessionId);
@@ -733,6 +742,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     returnMode,
     searchParams,
     setSearchParams,
+    setHasManualTagEdits,
     workspaceKey,
   ]);
 
@@ -915,19 +925,20 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         setDescription(
           typeof detail.description === "string" ? detail.description : "",
         );
-        if (typeof detail.categoryId === "string" && detail.categoryId) {
-          setCategoryId(detail.categoryId);
+        const classification = readPersistedCollectionClassification(detail);
+        if (classification.categoryId) {
+          setCategoryId(classification.categoryId);
+          setHasManualCategoryEdit(true);
         }
-        const hydratedSubCategoryId =
-          (detail as any).subCategoryId || detail.categoryTypeId;
-        if (
-          typeof hydratedSubCategoryId === "string" &&
-          hydratedSubCategoryId
-        ) {
-          setCategoryTypeId(hydratedSubCategoryId);
+        if (classification.categoryTypeId) {
+          setCategoryTypeId(classification.categoryTypeId);
+          setHasManualSubCategoryEdit(true);
         }
         if (detail.visibility) setVisibility(detail.visibility);
-        if (detail.type) setType(detail.type);
+        if (classification.type) {
+          setType(classification.type);
+          setHasManualAudienceEdit(true);
+        }
         const savedTags = Array.isArray(detail.tags)
           ? detail.tags.filter((tag: any) => typeof tag === "string")
           : [];
@@ -975,6 +986,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     navigate,
     preselectProductId,
     returnMode,
+    setHasManualTagEdits,
   ]);
 
   useEffect(() => {
@@ -1087,6 +1099,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       hasManualTagEdits,
       hasManualCategoryEdit,
       hasManualSubCategoryEdit,
+      hasManualAudienceEdit,
       updatedAt: Date.now(),
     };
 
@@ -1109,6 +1122,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     description,
     existingLinkedProductIds,
     filterSelection,
+    hasManualAudienceEdit,
     hasManualCategoryEdit,
     hasManualFilterEdits,
     hasManualSubCategoryEdit,
@@ -1129,26 +1143,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   }, [collectionSessionId, persistCollectionDraft]);
 
   useEffect(() => {
-    if (!categoryId) {
-      setCategoryTypeId("");
-      return;
-    }
-    const selectedCategory = categories.find(
-      (category) => category.id === categoryId,
-    );
-    if (!selectedCategory) {
-      setCategoryTypeId("");
-      return;
-    }
-    if (
-      categoryTypeId &&
-      selectedCategory.types.some(
-        (categoryType) => categoryType.id === categoryTypeId,
-      )
-    ) {
-      return;
-    }
-    setCategoryTypeId(selectedCategory.types[0]?.id ?? "");
+    const next = reconcileCollectionGarmentType(categoryId, categoryTypeId, categories);
+    if (next !== categoryTypeId) setCategoryTypeId(next);
   }, [categories, categoryId, categoryTypeId]);
 
   const normalizedTags = useMemo(() => {
@@ -1204,7 +1200,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       return [...prev, cleaned];
     });
     setTagInput("");
-  }, [tagInput]);
+  }, [tagInput, setHasManualTagEdits]);
 
   const handleTagKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -1219,7 +1215,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   const handleRemoveTag = useCallback((tagToRemove: string) => {
     setHasManualTagEdits(true);
     setTags((prev) => prev.filter((tag) => tag !== tagToRemove));
-  }, []);
+  }, [setHasManualTagEdits]);
 
   const handleFilterSelectionChange = useCallback((next: FilterSelection) => {
     setHasManualFilterEdits(true);
@@ -1592,7 +1588,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       const g = product.gender;
       if (g) genderCounts.set(g, (genderCounts.get(g) ?? 0) + 1);
     });
-    if (genderCounts.size > 0) {
+    if (!hasManualAudienceEdit && genderCounts.size > 0) {
       const uniqueGenders = [...genderCounts.keys()];
       const inferredType =
         uniqueGenders.length === 1
@@ -1608,7 +1604,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         );
       }
     }
-  }, [selectedProducts, hasManualFilterEdits, hasManualCategoryEdit, hasManualSubCategoryEdit]);
+  }, [selectedProducts, hasManualFilterEdits, hasManualCategoryEdit, hasManualSubCategoryEdit, hasManualAudienceEdit]);
 
   const inferredTagCandidates = useMemo(
     () => selectedProducts.flatMap((product) => Array.isArray(product.tags) ? product.tags : []),
@@ -1629,13 +1625,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   useEffect(() => {
     if (hasManualTagEdits) return;
     const controller = new AbortController();
-    void loadApprovedTags(inferredTagCandidates, controller.signal).then(
-      (approved) => {
-        if (!controller.signal.aborted) setTags(approved);
-      },
-      () => {
-        if (!controller.signal.aborted) setTags([]);
-      },
+    void applyInferredCollectionTags(
+      () => loadApprovedTags(inferredTagCandidates, controller.signal),
+      () => !controller.signal.aborted && !manualTagEditsRef.current,
+      setTags,
     );
     return () => controller.abort();
   }, [hasManualTagEdits, inferredTagCandidates, loadApprovedTags]);
@@ -2658,9 +2651,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                       </label>
                       <Select
                         value={type}
-                        onChange={(e) =>
-                          setType(e.target.value as CollectionType)
-                        }
+                        onChange={(e) => {
+                          setHasManualAudienceEdit(true);
+                          setType(e.target.value as CollectionType);
+                        }}
                         variant="default"
                       >
                         {CREATOR_AUDIENCE_OPTIONS.map((option) => (
@@ -2695,7 +2689,12 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
                                     tags.length < MAX_TAGS &&
                                     !tags.includes(suggestion)
                                   ) {
-                                    setTags([...tags, suggestion]);
+                                    // Suggested tags are explicit owner choices too.
+                                    setHasManualTagEdits(true);
+                                    setTags((prev) =>
+                                      prev.length < MAX_TAGS && !prev.includes(suggestion)
+                                        ? [...prev, suggestion] : prev,
+                                    );
                                   }
                                 }}
                                 className="px-2 py-1 rounded-lg text-[10px] font-medium bg-purple-50 dark:bg-purple-500/10
