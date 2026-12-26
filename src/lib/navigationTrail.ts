@@ -1,6 +1,6 @@
 export const NAVIGATION_TRAIL_STORAGE_KEY = 'aru.navigation.trail';
 const MAX_TRAIL_LENGTH = 200;
-const TRANSIENT_PATHS = /^\/(login|signup|sign-up|forgot-password|reset-password|verify-email|email\/verify|auth)(\/|$)/;
+const TRANSIENT_PATHS = /^\/(login|signup|sign-up|forgot-password|reset-password|verify-email|email\/(?:verify|reset)|change-email\/confirm|admin\/reset-password|auth)(\/|$)/i;
 
 export type TrailAction = 'PUSH' | 'REPLACE' | 'POP';
 
@@ -18,6 +18,23 @@ const STUDIO_PARENTS: ReadonlyArray<readonly [RegExp, string]> = [
 
 const pathnameOf = (href: string) => href.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
 
+// Navigation records run in a layout effect, before a recovery screen can scrub its link.
+// Store neither link credentials nor legacy email-change credentials in session storage.
+export function safeNavigationTrailHref(href: string): string {
+  if (!href.startsWith('/') || href.startsWith('//')) return '';
+  try {
+    const url = new URL(href, 'https://trail.invalid');
+    if (url.origin !== 'https://trail.invalid') return '';
+    if (TRANSIENT_PATHS.test(url.pathname)) return url.pathname;
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    for (const key of ['token', 'emailChangeToken']) {
+      if (url.searchParams.has(key)) url.searchParams.delete(key);
+      if (fragment.has(key)) { fragment.delete(key); url.hash = fragment.size ? `#${fragment}` : ''; }
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch { return ''; }
+}
+
 export function currentHistoryIndex(): number | null {
   if (typeof window === 'undefined') return null;
   const index = (window.history.state as { idx?: number } | null)?.idx;
@@ -27,7 +44,10 @@ export function currentHistoryIndex(): number | null {
 export function readNavigationTrail(): string[] {
   try {
     const parsed: unknown = JSON.parse(window.sessionStorage.getItem(NAVIGATION_TRAIL_STORAGE_KEY) || '[]');
-    return Array.isArray(parsed) ? parsed.map((entry) => (typeof entry === 'string' ? entry : '')) : [];
+    if (!Array.isArray(parsed)) return [];
+    const safe = parsed.map(entry => typeof entry === 'string' ? safeNavigationTrailHref(entry) : '');
+    if (safe.some((entry,index)=>entry!==parsed[index])) window.sessionStorage.setItem(NAVIGATION_TRAIL_STORAGE_KEY,JSON.stringify(safe));
+    return safe;
   } catch {
     return [];
   }
@@ -37,7 +57,7 @@ export function recordNavigation(href: string, index: number | null, action: Tra
   if (index === null || index < 0) return;
   const trail = readNavigationTrail();
   const next = action === 'PUSH' ? trail.slice(0, index) : trail.slice();
-  next[index] = href;
+  next[index] = safeNavigationTrailHref(href);
   for (let position = 0; position < next.length; position += 1) {
     if (typeof next[position] !== 'string') next[position] = '';
   }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useResetLinkToken } from '@/hooks/useResetLinkToken';
 import { AuthApi } from '@/api/AuthApi';
@@ -13,10 +13,11 @@ import {
 } from '@/components/auth/PasswordPolicyFeedback';
 
 const AdminResetPasswordPage: React.FC = () => {
-  const tokenFromQuery = useResetLinkToken();
+  const tokenFromLink = useResetLinkToken();
 
   const [email, setEmail] = useState('');
-  const [token, setToken] = useState(tokenFromQuery);
+  const [manualToken, setToken] = useState('');
+  const token = tokenFromLink || manualToken;
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -24,7 +25,13 @@ const AdminResetPasswordPage: React.FC = () => {
   const [resetCompleted, setResetCompleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [manualTokenEntry, setManualTokenEntry] = useState(Boolean(tokenFromQuery));
+  const [manualTokenEntry, setManualTokenEntry] = useState(false);
+
+  useEffect(() => {
+    setToken(''); setManualTokenEntry(false);
+    setNewPassword(''); setConfirmPassword('');
+    setResetCompleted(false); setError(null); setMessage(null);
+  }, [tokenFromLink]);
 
   const hasToken = useMemo(() => token.trim().length > 0, [token]);
   const canConfirmReset = hasToken || manualTokenEntry;
@@ -185,17 +192,17 @@ const AdminResetPasswordPage: React.FC = () => {
           </div>
         ) : (
           <form onSubmit={confirmReset} className="space-y-3">
-            <div>
+            {!tokenFromLink ? <div>
               <label className="block text-xs text-gray-500 mb-1">Reset Token</label>
               <input
                 type="text"
-                value={token}
+                value={manualToken}
                 onChange={(e) => setToken(e.target.value)}
                 required
                 className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm"
                 disabled={resetCompleted}
               />
-            </div>
+            </div> : null}
             <div>
               <label className="block text-xs text-gray-500 mb-1">New Password</label>
               <input

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  NAVIGATION_TRAIL_STORAGE_KEY,
   readNavigationTrail,
   recordNavigation,
   resolveBackDelta,
@@ -26,6 +27,17 @@ describe('navigation trail', () => {
     recordNavigation('/login', 1, 'PUSH');
     recordNavigation('/studio', 2, 'PUSH');
     expect(resolveBackDelta(readNavigationTrail(), 2, '/studio')).toBe(-2);
+  });
+
+  it('never keeps recovery credentials from new or preexisting navigation history',()=>{
+    window.sessionStorage.setItem(NAVIGATION_TRAIL_STORAGE_KEY,JSON.stringify(['/market','/settings?tab=account-security&emailChangeToken=old-fixture','/change-email/confirm#token=historical-fixture']));
+    expect(readNavigationTrail()).toEqual(['/market','/settings?tab=account-security','/change-email/confirm']);
+    recordNavigation('/email/reset#token=fragment-fixture',3,'PUSH');
+    recordNavigation('/admin/reset-password?token=admin-fixture',4,'PUSH');
+    recordNavigation('/runway?view=look',5,'PUSH');
+    const contents=window.sessionStorage.getItem(NAVIGATION_TRAIL_STORAGE_KEY);
+    expect(contents).not.toContain('fixture');
+    expect(resolveBackDelta(readNavigationTrail(),5,'/runway')).toBe(-4);
   });
 
   it('drops the forward branch on a new push and keeps it on a replace', () => {

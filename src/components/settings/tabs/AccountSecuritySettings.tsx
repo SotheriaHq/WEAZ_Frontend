@@ -439,39 +439,18 @@ const AccountSecuritySettings: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (isAdmin) return;
-    const rawToken = searchParams.get('emailChangeToken');
-    const token = rawToken?.trim() ?? '';
-    if (!token) {
-      if (rawToken !== null) {
-        const next = new URLSearchParams(searchParams);
-        next.delete('emailChangeToken');
-        setSearchParams(next, { replace: true });
-      }
-      return;
+    if (isAdmin || !searchParams.has('emailChangeToken')) return;
+    const values = searchParams.getAll('emailChangeToken').map(value => value.trim());
+    const token = values.every(value => value === values[0]) ? values[0] : '';
+    if (token) {
+      // Legacy account links use the same explicit token-bound confirmation page.
+      navigate(`/change-email/confirm#${new URLSearchParams({ token })}`, { replace: true });
+    } else {
+      const next = new URLSearchParams(searchParams);
+      next.delete('emailChangeToken');
+      setSearchParams(next, { replace: true });
     }
-
-    let cancelled = false;
-    void AuthApi.confirmEmailChange(token)
-      .then((result) => {
-        if (cancelled) return;
-        toast.success(result.message || 'Email updated successfully');
-      })
-      .catch((error: any) => {
-        if (cancelled) return;
-        toast.error(error?.response?.data?.message ?? 'Unable to confirm email change');
-      })
-      .finally(() => {
-        if (cancelled) return;
-        const next = new URLSearchParams(searchParams);
-        next.delete('emailChangeToken');
-        setSearchParams(next, { replace: true });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [searchParams, setSearchParams, isAdmin]);
+  }, [searchParams, setSearchParams, navigate, isAdmin]);
 
   if (!profile) {
     return null;

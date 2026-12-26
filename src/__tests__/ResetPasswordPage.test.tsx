@@ -34,7 +34,7 @@ describe('ResetPasswordPage', () => {
     const routes = readFileSync('src/App.tsx', 'utf8');
     const guest = routes.indexOf('element: <GuestRoute />');
     const protectedRoute = routes.indexOf('element: <ProtectedRoute />');
-    for (const route of ['/reset-password', '/forgot-password']) {
+    for (const route of ['/reset-password', '/email/reset', '/forgot-password']) {
       const position = routes.indexOf(`path: '${route}'`);
       expect(position).toBeGreaterThan(0);
       expect(position).toBeLessThan(guest);
@@ -57,6 +57,15 @@ describe('ResetPasswordPage', () => {
     );
   });
 
+  it('scrubs fragment credentials before using the existing explicit reset action', async()=>{
+    const {container}=render(<MemoryRouter initialEntries={['/reset-password?next=home#token=fragment-fixture&view=reset']}><ResetPasswordPage/><LocationProbe/></MemoryRouter>);
+    await waitFor(()=>expect(screen.getByTestId('reset-location')).toHaveTextContent('/reset-password?next=home#view=reset'));
+    expect(screen.getByTestId('reset-location')).not.toHaveTextContent('token');
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
+    for(const input of container.querySelectorAll('input[type="password"]')) fireEvent.change(input,{target:{value:'very-long-password-12345'}});
+    fireEvent.click(screen.getByRole('button',{name:/reset password/i}));
+    await waitFor(()=>expect(confirmPasswordReset).toHaveBeenCalledWith(expect.objectContaining({token:'fragment-fixture'})));
+  });
   it('offers a new link after the server rejects an expired token', async () => {
     confirmPasswordReset.mockRejectedValueOnce({ response: { data: { message: 'Reset link expired' } } });
     const { container } = render(
