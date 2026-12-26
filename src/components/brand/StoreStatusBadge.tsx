@@ -32,7 +32,7 @@ export const STORE_STATUS_DESCRIPTORS: Record<
     iconName: 'store-open',
     label: 'Open',
     fullLabel: 'Store open',
-    title: 'Store open — this brand is taking orders',
+    title: 'Store open — store setup complete',
     pillClass:
       'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200',
   },
