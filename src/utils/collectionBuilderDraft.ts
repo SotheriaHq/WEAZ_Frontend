@@ -35,7 +35,7 @@ export function readPersistedCollectionClassification(detail: {
   categoryId?: unknown; categoryTypeId?: unknown; subCategoryId?: unknown; type?: unknown;
 }) {
   const id = (value: unknown) => typeof value === 'string' && value.trim() ? value : '';
-  const type = detail.type === 'MALE' || detail.type === 'FEMALE' || detail.type === 'EVERYBODY'
+  const type: 'MALE' | 'FEMALE' | 'EVERYBODY' | null = detail.type === 'MALE' || detail.type === 'FEMALE' || detail.type === 'EVERYBODY'
     ? detail.type : null;
   return {
     categoryId: id(detail.categoryId),

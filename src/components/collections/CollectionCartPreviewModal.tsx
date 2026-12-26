@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
-import { Select } from '@/components/ui/Select';
+import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import ImageWithFallback from '@/components/ImageWithFallback';
 
@@ -374,15 +374,19 @@ const ProductCard: React.FC<{
 
       {product.isAvailable && isSelected && (requiresSize || requiresColor) && (
         <div className="border-t border-[color:var(--border-strong)] bg-[color:rgba(var(--brand-primary-rgb),0.04)] px-2.5 py-2">
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div role="group" aria-label={`Variants for ${product.name}`} className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {requiresSize && (
-              <label className="text-[11px] text-[color:var(--text-secondary)]">
-                <span className="mb-0.5 block">Size</span>
-                <Select
-                  variant="compact"
+              <div className="min-w-0">
+                <UniversalSelect
+                  label="Size"
+                  compact
+                  optionCompact
+                  menuLayer="modal"
+                  reserveErrorSpace={false}
                   value={selection?.size || ''}
-                  onChange={(event) => {
-                    const nextSize = String(event.target.value || '').trim() || undefined;
+                  options={[{ value: '', label: 'Select size' }, ...availableSizeOptions.map((size) => ({ value: size, label: size }))]}
+                  onChange={(value) => {
+                    const nextSize = String(value || '').trim() || undefined;
                     const nextSelection: ProductSelection = {
                       size: nextSize,
                       color: selection?.color,
@@ -399,30 +403,26 @@ const ProductCard: React.FC<{
                     }
                     onSelectionChange(nextSelection);
                   }}
-                >
-                  <option value="">Select size</option>
-                  {availableSizeOptions.map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </Select>
+                />
                 {selectionError?.size && (
                   <span className="mt-1 block text-[11px] text-rose-600 dark:text-rose-300">
                     {selectionError.size}
                   </span>
                 )}
-              </label>
+              </div>
             )}
             {requiresColor && (
-              <label className="text-[11px] text-[color:var(--text-secondary)]">
-                <span className="mb-0.5 block">Color</span>
-                <Select
-                  variant="compact"
+              <div className="min-w-0">
+                <UniversalSelect
+                  label="Color"
+                  compact
+                  optionCompact
+                  menuLayer="modal"
+                  reserveErrorSpace={false}
                   value={selection?.color || ''}
-                  onChange={(event) => {
-                    const nextColor =
-                      String(event.target.value || '').trim() || undefined;
+                  options={[{ value: '', label: 'Select color' }, ...availableColorOptions.map((color) => ({ value: color, label: color }))]}
+                  onChange={(value) => {
+                    const nextColor = String(value || '').trim() || undefined;
                     const nextSelection: ProductSelection = {
                       size: selection?.size,
                       color: nextColor,
@@ -439,20 +439,13 @@ const ProductCard: React.FC<{
                     }
                     onSelectionChange(nextSelection);
                   }}
-                >
-                  <option value="">Select color</option>
-                  {availableColorOptions.map((color) => (
-                    <option key={color} value={color}>
-                      {color}
-                    </option>
-                  ))}
-                </Select>
+                />
                 {selectionError?.color && (
                   <span className="mt-1 block text-[11px] text-rose-600 dark:text-rose-300">
                     {selectionError.color}
                   </span>
                 )}
-              </label>
+              </div>
             )}
           </div>
           {selectionError?.combination && (
@@ -686,6 +679,7 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
               </div>
               <button
                 onClick={onClose}
+                aria-label="Close collection bag preview"
                 className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[color:var(--surface-secondary)]"
               >
                 <X className="h-5 w-5 text-[color:var(--text-secondary)]" />
@@ -713,7 +707,7 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
                 {/* Summary stats */}
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-[color:var(--text-secondary)]">
-                    {previewData.availableCount} of {previewData.totalProducts} items available
+                    {previewData.availableCount} of {previewData.totalProducts} {previewData.totalProducts === 1 ? 'item' : 'items'} available
                   </span>
                   <button
                     onClick={allSelected ? deselectAll : selectAll}
@@ -800,11 +794,11 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
           <div className="flex-shrink-0 border-t border-[color:var(--border-strong)] bg-[color:var(--surface-secondary)]/60 px-6 py-4">
             <div className="flex items-center justify-between mb-3">
               <div className="text-sm text-[color:var(--text-secondary)]">
-                {selectedIds.size} items selected
+                {selectedIds.size} {selectedIds.size === 1 ? 'item' : 'items'} selected
               </div>
               <div className="text-right">
                 <div className="text-xs text-[color:var(--text-secondary)]">Subtotal</div>
-                <div className="text-lg font-bold text-[color:var(--text-primary)]">
+                <div className="text-lg font-bold aru-price-current">
                   {formatCurrency(selectedTotal, previewData?.currency || 'NGN')}
                 </div>
               </div>

@@ -227,7 +227,7 @@ jobs:
         run: npx vitest run src/pages/checkout/PaymentReturnPage.test.tsx
 
       - name: Bag Options storefront selections
-        run: npx vitest run src/components/bagging/ProductBagSelectorModal.test.tsx
+        run: npx vitest run src/components/bagging/ProductBagSelectorModal.test.tsx src/components/collections/CollectionCartPreviewModal.test.tsx
 
       - name: Explicit checkout card saving consent
         run: npx vitest run src/pages/checkout/PaymentDetailsSection.test.tsx src/pages/checkout/paymentFlow.test.ts
