@@ -61,6 +61,20 @@ function fixture(store: ReturnType<typeof makeStore>, count: number, initialThre
   );
 }
 
+describe('Catalog Thread control', () => {
+  it.each([[0, '0 threads'], [1, '1 thread'], [1234, '1.2K threads'], [15400, '15K threads']])('labels %i as %s', (count, label) => {
+    render(
+      <Provider store={makeStore()}>
+        <ThreadButton {...content} variant="catalog" initialCount={count} initialThreaded={false} />
+      </Provider>,
+    );
+    const button = screen.getByRole('button', { name: `View ${count} ${count === 1 ? 'thread' : 'threads'}` });
+    expect(button).toHaveTextContent(label);
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Thread list');
+  });
+});
+
 describe('Runway Thread control', () => {
   beforeEach(() => { vi.clearAllMocks(); actor.identity = 'shopper-one:session:1:User'; actor.scope = 1; localStorage.clear(); });
 
