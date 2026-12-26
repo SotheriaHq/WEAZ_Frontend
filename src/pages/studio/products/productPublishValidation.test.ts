@@ -50,9 +50,13 @@ describe('validateProductForPublish', () => {
     expect(validateProductForPublish(publishable({variantCount:5,hasInvalidVariants:true})).variants)
       .toMatch(/Complete or remove unfinished/);
     expect(validateProductForPublish(publishable({variantCount:4,hasInvalidVariants:true})).variants)
-      .toMatch(/Add 1 more size variant/);
+      .toMatch(/Complete or remove unfinished/);
     expect(validateProductForPublish(publishable({variantCount:5,hasDuplicateVariants:true})).variants)
       .toMatch(/Two variants share/);
+  });
+
+  it('prioritizes a friendly colorway length error over a misleading missing-size count',()=>{
+    expect(validateProductForPublish(publishable({variantCount:4,hasInvalidVariants:true,hasInvalidColorways:true})).variants).toMatch(/colorway to 40 characters/);
   });
 
   it('passes a complete product', () => {
@@ -128,9 +132,17 @@ describe('validateProductForPublish', () => {
   });
 
   describe('variants', () => {
-    it('counts down to the minimum', () => {
-      const errors = validateProductForPublish(publishable({ variantCount: 4 }));
-      expect(errors.variants).toContain('Add 1 more size variant');
+    it('requires one complete size variant and never forces extra rows', () => {
+      expect(MIN_PRODUCT_VARIANTS).toBe(1);
+      expect(validateProductForPublish(publishable({ variantCount: 0 })).variants).toBe('Add at least one size variant.');
+      for (const variantCount of [1, 2, 5]) {
+        expect(validateProductForPublish(publishable({ variantCount }))).toEqual({});
+      }
+      expect(validateProductForPublish(publishable({ variantCount: 0, hasInvalidVariants: true })).variants).toMatch(/Complete or remove unfinished/);
+      expect(validateProductForPublish(publishable({ variantCount: 1, hasInvalidVariants: true })).variants).toMatch(/Complete or remove unfinished/);
+      expect(validateProductForPublish(publishable({ variantCount: 1, stock: 0 })).stock).toBeTruthy();
+      expect(validateProductForPublish(publishable({ variantCount: 1, mediaCount: 3 })).media).toBeTruthy();
+      expect(validateProductForPublish(publishable({ variantCount: 1, styleDetailCount: 0 })).styleDetails).toBeTruthy();
     });
 
     it('reports duplicates ahead of the shortfall', () => {

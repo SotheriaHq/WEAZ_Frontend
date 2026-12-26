@@ -1,7 +1,9 @@
+import { PRODUCT_COLORWAY_LENGTH_ERROR } from './productVariantSize';
+
 
 export const MIN_PRODUCT_MEDIA = 4;
 export const MAX_PRODUCT_MEDIA = 6;
-export const MIN_PRODUCT_VARIANTS = 5;
+export const MIN_PRODUCT_VARIANTS = 1;
 
 const VALID_AUDIENCES = new Set(['MALE', 'FEMALE', 'EVERYBODY']);
 
@@ -76,6 +78,7 @@ export interface ProductPublishInput {
   variantCount: number;
   hasDuplicateVariants?: boolean;
   hasInvalidVariants?: boolean;
+  hasInvalidColorways?: boolean;
   mediaCount: number;
   hasCover: boolean;
   missingMediaSlots?: string[];
@@ -142,17 +145,14 @@ export function validateProductForPublish(
     errors.price = 'Set a price above 0.';
   }
 
-  if (input.hasDuplicateVariants) {
+  if (input.hasInvalidColorways) {
+    errors.variants = PRODUCT_COLORWAY_LENGTH_ERROR;
+  } else if (input.hasDuplicateVariants) {
     errors.variants = 'Two variants share the same size and colour — remove one.';
-  } else if (input.variantCount < MIN_PRODUCT_VARIANTS) {
-    const remaining = MIN_PRODUCT_VARIANTS - input.variantCount;
-    errors.variants = `Add ${remaining} more size ${
-      remaining === 1 ? 'variant' : 'variants'
-    } (${MIN_PRODUCT_VARIANTS} minimum).`;
-  }
-
-  if (!errors.variants && input.hasInvalidVariants) {
+  } else if (input.hasInvalidVariants) {
     errors.variants = 'Complete or remove unfinished size variants; use supported sizes and whole-number stock of 0 or greater.';
+  } else if (input.variantCount < MIN_PRODUCT_VARIANTS) {
+    errors.variants = 'Add at least one size variant.';
   }
 
   if (input.trackInventory) {
