@@ -708,7 +708,7 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
     await installOwnerMocks(page,true,false,true,false,theme);
     const closed={...product,id:'closed-product',name:'Unavailable fixture garment',brand:{...product.brand,acceptsOrders:false}};
     await page.route(new RegExp('/brands/'+brandId+'/products(?:\\?|$)'),route=>route.request().method()==='GET'
-      ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{items:[closed,product],total:2,hasNextPage:false,nextCursor:null}})})
+      ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{catalogScope:{brandId,ownerId:brandId},items:[closed,product],total:2,hasNextPage:false,nextCursor:null}})})
       :route.fallback());
     await page.goto('/profile/'+brandId+'?tab=Store');
     await dismissConsent(page);
