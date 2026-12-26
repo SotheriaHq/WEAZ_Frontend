@@ -28,7 +28,7 @@ export function StoreFilterTrigger({
       aria-label={count > 0 ? `Search, filter and sort, ${count} active` : 'Search, filter and sort'}
       className={`relative flex shrink-0 items-center justify-center rounded-lg border-0 transition-all size-11 focus-visible:ring-2 focus-visible:ring-primary ${
         count > 0
-          ? 'bg-transparent text-calm-text'
+          ? 'aru-selected'
           : 'bg-transparent text-theme hover:bg-black/5 dark:hover:bg-white/10'
       }`}
     >

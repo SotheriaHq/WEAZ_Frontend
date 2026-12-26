@@ -308,7 +308,7 @@ export default function BrandReviewsDashboardPage() {
                       setSelectedTarget(selected ? null : target);
                       setFilters((current) => ({ ...current, targetType: target.targetType }));
                     }}
-                    className={`min-w-0 rounded-lg px-3 py-2 text-left transition ${selected ? 'bg-calm-tint' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}
+                    className={`min-w-0 rounded-lg px-3 py-2 text-left transition ${selected ? 'aru-selected-card' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}
                   >
                     <p className="text-xs font-semibold text-theme-secondary">{target.targetType}</p>
                     <p className="break-words text-sm font-bold text-theme [overflow-wrap:anywhere]">{target.name ?? target.targetId ?? 'Unknown target'}</p>

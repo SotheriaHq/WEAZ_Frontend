@@ -2350,7 +2350,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
               aria-current={active ? 'step' : undefined}
               className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-2 py-1 text-left transition ${
                 active
-                  ? 'border-gray-300 bg-calm-tint dark:border-white/20'
+                  ? 'aru-selected-card border-gray-300 dark:border-white/20'
                   : 'border-theme text-theme-secondary'
               }`}
             >
@@ -2379,7 +2379,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
             {(["existing", "new"] as const).map((mode) => (
               <button key={mode} type="button" onClick={() => setCreationMode(mode)} aria-pressed={creationMode === mode}
                 className={`min-h-11 min-w-0 rounded-xl px-2 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 ${creationMode === mode
-                  ? "bg-calm-tint text-calm-text"
+                  ? "aru-selected"
                   : "surface-control surface-interactive-hover text-theme-secondary"}`}>
                 {creationMode === mode && <span aria-hidden="true">✓ </span>}{mode === "existing" ? "Existing products" : "Create new product"}
               </button>
@@ -3019,7 +3019,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
                             className={`h-14 rounded-lg border-2 overflow-hidden transition-all ${
                               isActive
                                 ? "border-gray-400 shadow-sm"
-                                : "border-gray-200/80 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20"
+                                : "border-gray-200/80 dark:border-white/10"
                             }`}
                           >
                             <ImageWithFallback

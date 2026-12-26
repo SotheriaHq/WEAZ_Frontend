@@ -280,7 +280,7 @@ export default function StoreManagement() {
           <button
             type="button"
             onClick={() => navigate(returnTo)}
-            className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white/80 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-gray-300 hover:text-link dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:border-white/20 dark:hover:text-white"
+            className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white/80 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:text-link dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:text-white"
           >
             <span aria-hidden="true">←</span>
             {returnLabel}
