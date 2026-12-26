@@ -254,6 +254,10 @@ test('exact public focus opens a recommendation and Back restores the original d
   const rail=page.getByRole('complementary',{name:'Discover more designs'});
   await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
   await dismissFixtureConsent(page);
+  // The guide opens on first visit; its card now sits by the on-media
+  // controls, beside the Discover rail, so close it before using the rail.
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  if(await guide.isVisible()) await guide.getByRole('button',{name:'Skip tour'}).click();
   await rail.getByRole('button',{name:'Buba Set'}).click();
   await expect(page).toHaveURL(/anchorDesignId=col-2/);
   await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
