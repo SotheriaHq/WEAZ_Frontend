@@ -699,7 +699,7 @@ export default function InlineProductDetail({
               )
             )}
             {(galleryProduct.brand as { isVerified?: boolean } | undefined)?.isVerified === true && <VerifiedBrandBadge size={24} className="mb-1 drop-shadow-sm" />}
-            <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{product.name}</h1>
+            <h1 className="aru-content-title text-2xl lg:text-3xl font-bold">{product.name}</h1>
             {isCustomOrderProduct && (
               <div className="mt-2 inline-flex items-center gap-2">
                 <CustomOrderIndicator

@@ -836,7 +836,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         </button>
                       </div>
 
-                      <h1 className="mt-2 text-base font-bold leading-snug text-slate-900 dark:text-white">
+                      <h1 className="aru-content-title mt-2 text-base font-bold leading-snug">
                         {item.collectionTitle}
                       </h1>
 

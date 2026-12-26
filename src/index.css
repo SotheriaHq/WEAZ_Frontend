@@ -252,6 +252,8 @@ button.runway-reel-slide:not(:disabled):active {
     --wiez-surface-stage: #080a0f;
 
     --wiez-text-primary: #0a0a0a;
+    /* Content titles (products, designs, collections) use ARU purple. 6.4:1 on white. */
+    --wiez-text-title: var(--wiez-brand-accent);
     --wiez-text-secondary: #475569;
     --wiez-text-muted: #525f72;
     --wiez-text-placeholder: #5e6b7e;
@@ -477,6 +479,8 @@ button.runway-reel-slide:not(:disabled):active {
     --wiez-surface-stage: #080a0f;
 
     --wiez-text-primary: #fafafa;
+    /* Lighter ARU purple keeps titles readable on dark cards: 6.7:1 on #141414. */
+    --wiez-text-title: var(--wiez-brand-accent-hover);
     --wiez-text-secondary: #d4d0cb;
     --wiez-text-muted: #9d968f;
     --wiez-text-placeholder: #69758a;
@@ -3982,4 +3986,10 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
     outline: 2px solid Highlight !important;
     outline-offset: 2px;
   }
+}
+
+/* Content titles on card and detail surfaces render in ARU purple in both themes.
+   Titles laid over photographs keep their light overlay colour. */
+.aru-content-title {
+  color: var(--wiez-text-title);
 }

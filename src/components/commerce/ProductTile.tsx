@@ -72,7 +72,7 @@ function ProductTileTitle({ className = '', children, wrap = false, naturalFlow 
   return (
     <h3
       {...rest}
-      className={`${wrap ? '' : 'line-clamp-2'} ${naturalFlow ? '' : 'min-h-[2.75em]'} break-words text-xs font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm ${className}`}
+      className={`${wrap ? '' : 'line-clamp-2'} ${naturalFlow ? '' : 'min-h-[2.75em]'} aru-content-title break-words text-xs font-bold leading-snug [overflow-wrap:anywhere] sm:text-sm ${className}`}
     >
       {children}
     </h3>
