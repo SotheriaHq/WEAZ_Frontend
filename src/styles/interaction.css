@@ -237,18 +237,19 @@
   box-shadow: none !important;
 }
 
-.island-dock-pill button[aria-current='page'] {
+.island-dock-pill:not(#island-more-sheet) button[aria-current='page'] {
   color: var(--text-primary) !important;
   -webkit-text-stroke: var(--aru-selected-stroke) currentColor;
 }
 
 /* The scale sits on the icon and label so the button's own box, which
-   other parts of the dock measure, does not change size. */
-.island-dock-pill button > span {
+   other parts of the dock measure, does not change size. The More sheet's
+   rows keep their plain layout. */
+.island-dock-pill:not(#island-more-sheet) button > span {
   transition: scale var(--aru-scale-duration) ease-out;
 }
-.island-dock-pill button[aria-current='page'] > span,
-.island-dock-pill button[aria-expanded='true'] > span {
+.island-dock-pill:not(#island-more-sheet) button[aria-current='page'] > span,
+.island-dock-pill:not(#island-more-sheet) button[aria-expanded='true'] > span {
   scale: 1.08;
 }
 
@@ -271,4 +272,10 @@
 .dark .wiez-lg-surface.wiez-lg-tone-brand-soft {
   --wiez-lg-local-bg: rgb(255 255 255 / 0.08);
   --wiez-lg-local-hover-bg: rgb(255 255 255 / 0.12);
+}
+
+/* The current page in the More sheet shows bold text, with no scale. */
+#island-more-sheet button[aria-current='page'] {
+  color: var(--text-primary) !important;
+  -webkit-text-stroke: var(--aru-selected-stroke) currentColor;
 }
