@@ -228,6 +228,7 @@ test('late published collection detail cannot hydrate a new editor after Back', 
   await dismissConsent(page);
   await expect.poll(()=>started).toBe(true);
   await expect(page.getByText('Loading collection…',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('storeCollectionDraftSnapshot:')))).toEqual([]);
   await page.getByRole('button',{name:'Back to collections',exact:true}).click();
   await page.getByRole('button',{name:/New collection/}).click();
   await expect(page.getByRole('heading',{name:'Create Collection',exact:true})).toBeVisible();

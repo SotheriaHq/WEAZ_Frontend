@@ -1131,8 +1131,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
   ]);
 
   useEffect(() => {
-    if (collectionSessionId) persistCollectionDraft(collectionSessionId);
-  }, [collectionSessionId, persistCollectionDraft]);
+    if (collectionSessionId && hydratedSessionRef.current === collectionSessionId) persistCollectionDraft(collectionSessionId);
+  }, [collectionSessionId, persistCollectionDraft, existingCollectionStatus]);
 
   useEffect(() => {
     const next = reconcileCollectionGarmentType(categoryId, categoryTypeId, categories);
