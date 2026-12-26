@@ -28,7 +28,7 @@ export function StoreFilterTrigger({
       aria-label={count > 0 ? `Search, filter and sort, ${count} active` : 'Search, filter and sort'}
       className={`relative flex shrink-0 items-center justify-center rounded-lg border-0 transition-all size-11 focus-visible:ring-2 focus-visible:ring-primary ${
         count > 0
-          ? 'bg-transparent text-purple-700 dark:text-purple-300'
+          ? 'aru-selected'
           : 'bg-transparent text-theme hover:bg-black/5 dark:hover:bg-white/10'
       }`}
     >
@@ -59,7 +59,7 @@ export function StoreActiveFilters({ groups }: { groups: StoreFilterGroup[] }) {
               type="button"
               onClick={() => group.onChange(group.defaultValue)}
               aria-label={`Remove ${group.label} filter: ${label}`}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-purple-50 px-3 text-xs font-semibold text-purple-700 dark:bg-purple-500/10 dark:text-purple-300"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-calm-tint px-3 text-xs font-semibold text-calm-text"
             >
               <span className="break-words">{label}</span>
               <span aria-hidden="true">✕</span>

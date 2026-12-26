@@ -230,7 +230,7 @@ export const VisitScheduleModal: React.FC<VisitScheduleModalProps> = ({
             <span
               className={`${CHIP_BASE} ${
                 isVideoCall
-                  ? 'bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300'
+                  ? 'bg-calm-tint text-calm-text'
                   : 'bg-black/[0.05] text-slate-700 dark:bg-white/10 dark:text-slate-200'
               }`}
             >

@@ -28,7 +28,7 @@ const ComingSoonModal: React.FC<ComingSoonModalProps> = ({
       <div className="relative w-full max-w-sm mx-4 neu-modal-surface bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 fade-in duration-200">
         <div className="p-8 text-center">
           {/* Icon */}
-          <div className="w-24 h-24 mx-auto bg-gradient-to-br from-purple-100 to-indigo-100 dark:from-purple-900/30 dark:to-indigo-900/30 rounded-full flex items-center justify-center mb-6 animate-bounce-slow">
+          <div className="w-24 h-24 mx-auto bg-gradient-to-br from-neutral-100 to-indigo-100 dark:from-neutral-900/30 dark:to-indigo-900/30 rounded-full flex items-center justify-center mb-6 animate-bounce-slow">
             <span className="text-5xl">🚀</span>
           </div>
           
@@ -43,7 +43,7 @@ const ComingSoonModal: React.FC<ComingSoonModalProps> = ({
           </p>
           
           {/* Coming soon badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full text-sm font-medium mb-6">
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-calm-tint text-calm-text rounded-full text-sm font-medium mb-6">
             <span className="w-2 h-2 bg-purple-500 rounded-full animate-pulse" />
             Coming Soon
           </div>
