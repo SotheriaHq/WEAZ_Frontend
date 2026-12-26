@@ -1,0 +1,19 @@
+name: Catalog store availability
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - '.github/workflows/catalog-store-availability.yml'
+      - 'src/**'
+jobs:
+  mounted-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/pages/catalog/Catalog.storeAvailability.test.tsx src/components/brand/__tests__/phase5Badges.test.tsx

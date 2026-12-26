@@ -14,6 +14,7 @@ import { toToastMessage } from '@/utils/errorMessage';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import ImageLightbox from './ImageLightbox';
+import { getInlineProductImages } from './inlineProductMedia';
 import type { AppDispatch, RootState } from '@/store';
 import { addToWishlist, removeFromWishlist } from '@/features/wishlistSlice';
 import { SizeFitApi } from '@/api/SizeFitApi';
@@ -229,47 +230,7 @@ export default function InlineProductDetail({
     } as StoreProduct;
   }, [product, productDetailQuery.data]);
 
-  const getProductImages = () => {
-    const images: Array<{ id: string; url: string; type?: string; fileId?: string }> = [];
-
-    if (Array.isArray((galleryProduct as any)?.media)) {
-      const media = (galleryProduct as any).media as Array<{ id?: string; url?: string; type?: string }>;
-      media.forEach((m, idx) => {
-        if (m.url) {
-          const candidateId = typeof m.id === 'string' ? m.id.trim() : '';
-          const looksLikeFileId =
-            candidateId.length > 0 &&
-            !candidateId.startsWith('img-') &&
-            !candidateId.startsWith('thumb-') &&
-            !candidateId.startsWith('media-') &&
-            !candidateId.includes('/');
-          images.push({
-            id: m.id || `media-${idx}`,
-            url: m.url,
-            type: m.type,
-            fileId: looksLikeFileId ? candidateId : undefined,
-          });
-        }
-      });
-    }
-    
-    if (images.length === 0) {
-      if (galleryProduct.thumbnail) {
-        images.push({ id: 'thumb-0', url: galleryProduct.thumbnail });
-      }
-      if (Array.isArray(galleryProduct.images)) {
-        galleryProduct.images.forEach((img, idx) => {
-          if (img && !images.some(i => i.url === img)) {
-            images.push({ id: `img-${idx}`, url: img });
-          }
-        });
-      }
-    }
-    
-    return images;
-  };
-
-  const productImages = getProductImages();
+  const productImages = useMemo(() => getInlineProductImages(galleryProduct), [galleryProduct]);
   const currentImage = productImages[selectedImageIndex];
 
   const moveImage = (direction: -1 | 1) => {

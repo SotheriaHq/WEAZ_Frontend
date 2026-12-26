@@ -42,7 +42,7 @@ describe('mobile public brand visitor', () => {
   it('uses existing store categories in a compact filter and keeps duplicate search out', () => {
     const shop = readSource('src/components/catalog/CatalogShopTab.tsx');
     const start = shop.indexOf('{compactMobile ? (');
-    const compact = shop.slice(start, shop.indexOf('<SearchField', start));
+    const compact = shop.slice(start, shop.indexOf('<CatalogStoreSearchInput value', start));
     const panel = compact.slice(0, compact.indexOf(') : ('));
     expect(panel).toContain('<details');
     expect(panel).toContain('displayCategories.map');
@@ -77,7 +77,8 @@ describe('mobile owner brand catalog', () => {
     expect(shop).toContain('data-owner-featured-row');
     expect(shop).toContain("navigate('/studio/store/collections/new')");
     expect(shop).toContain('compact={compactMobile && isOwner}');
-    expect(shop).toContain('Search this store');
+    expect(shop).toContain('<CatalogStoreSearchInput compact');
+    expect(readSource('src/components/catalog/CatalogStoreSearchInput.tsx')).toContain('Search this store');
     expect(shop).toContain('setSelectedCategory(category)');
     expect(shop).toContain('Clear all');
     expect(shop).toContain('isOwnerView={isOwner}');

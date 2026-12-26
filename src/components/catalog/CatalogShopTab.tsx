@@ -1,8 +1,8 @@
-import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef } from 'react';
+import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef, useSyncExternalStore } from 'react';
 import { PanelLeftClose } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSessionScope, getApiSecurityIdentity, subscribeAccessToken } from '@/api/httpClient';
 import { toast } from 'sonner';
 import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST } from '@/constants/clipping';
 import { hasLowStock } from '@/lib/lowStock';
@@ -14,7 +14,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { unwrapApiResponse } from '@/types/auth';
 import { brandApi } from '@/api/BrandApi';
 import type { CollectionDto } from '@/types/profile';
-import SearchField from '@/components/SearchField';
+import CatalogStoreSearchInput from './CatalogStoreSearchInput';
 import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { searchIconDef } from '@/components/icons/definitions/search';
 import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
@@ -169,13 +169,20 @@ const CollectionCardMini = memo(function CollectionCardMini({
   );
 });
 
-export default function CatalogShopTab({
+export default function CatalogShopTab(props:CatalogShopTabProps){
+  const sessionScope=useSyncExternalStore(subscribeAccessToken,getApiSessionScope,()=>-1);
+  const identity=useSyncExternalStore(subscribeAccessToken,getApiSecurityIdentity,()=>null);
+  const scope=JSON.stringify([props.brandId,props.isOwner===true,sessionScope,identity]);
+  return <CatalogShopTabSession key={scope} {...props} scope={scope} sessionScope={sessionScope} identity={identity}/>;
+}
+
+function CatalogShopTabSession({
   brandId,
   isStoreOpen,
   isOwner = false,
   ownerHasStoreProfile,
-  compactMobile = false,
-}: CatalogShopTabProps) {
+  compactMobile = false,scope,sessionScope,identity,
+}: CatalogShopTabProps&{scope:string;sessionScope:number;identity:string|null}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -192,7 +199,7 @@ export default function CatalogShopTab({
         params?.limit === 20 &&
         params?.sortBy === 'newest' &&
         params?.publicationStatus === 'PUBLISHED' &&
-        params?.audience === catalogAudience &&
+        params?.audience === catalogAudience && params?.scope===scope &&
         !params?.cursor &&
         !params?.q &&
         !params?.minPrice &&
@@ -201,7 +208,7 @@ export default function CatalogShopTab({
         !params?.category
       );
     })?.[1];
-  }, [brandId, catalogAudience, queryClient]);
+  }, [brandId, catalogAudience, queryClient,scope]);
   const [products, setProducts] = useState<StoreProduct[]>(
     () => (initialProductsPage?.items ?? []).filter((product) => isPublishedCatalogProduct(product)),
   );
@@ -220,6 +227,9 @@ export default function CatalogShopTab({
   );
 
   const [search, setSearch] = useState('');
+  const [suggestionResponse,setSuggestionResponse]=useState<{key:string;error?:boolean}|null>(null);
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const debouncedSearch = useDebounce(search.trim(), 250);
   const [sortBy, setSortBy] = useState('newest');
   const [onSale, setOnSale] = useState(false);
@@ -362,6 +372,9 @@ export default function CatalogShopTab({
     return Number.isFinite(maxPrice) ? maxPrice : undefined;
   }, [maxPrice]);
 
+  const requestKey=JSON.stringify([scope,debouncedSearch,sortBy,onSale,normalizedMinPrice,normalizedMaxPrice,selectedCategory]);
+  const latestKey=useRef(requestKey);latestKey.current=requestKey;
+  const latestRawSearch=useRef(search.trim());latestRawSearch.current=search.trim();
   const applyProductsPage = useCallback(
     (payload: CatalogProductsPage, opts: { resetPage: boolean; currentPage: number }) => {
       setProducts((prev) =>
@@ -383,6 +396,8 @@ export default function CatalogShopTab({
     async (opts?: { resetPage?: boolean; page?: number }) => {
       if (!brandId) return;
       if (isStoreOpen === false) return;
+      const isCurrent=()=>mounted.current&&latestKey.current===requestKey&&latestRawSearch.current===debouncedSearch&&getApiSessionScope()===sessionScope&&getApiSecurityIdentity()===identity;
+      if(!isCurrent())return;
       const resetPage = Boolean(opts?.resetPage);
       const currentPage = resetPage ? 1 : opts?.page ?? page;
       const cursor = resetPage ? undefined : nextCursor ?? undefined;
@@ -391,7 +406,7 @@ export default function CatalogShopTab({
         limit: 20,
         sortBy,
         publicationStatus: 'PUBLISHED',
-        audience: catalogAudience,
+        audience: catalogAudience,scope,
         cursor: cursor ?? null,
         q: debouncedSearch || null,
         minPrice: normalizedMinPrice ?? null,
@@ -410,6 +425,7 @@ export default function CatalogShopTab({
 
       if (cachedPage) {
         applyProductsPage(cachedPage, { resetPage, currentPage });
+        setSuggestionResponse({key:requestKey});
         setLoading(false);
         setLoadingMore(false);
       } else if (append) {
@@ -440,7 +456,8 @@ export default function CatalogShopTab({
               { params, signal },
             );
             const payload = unwrapApiResponse<Partial<ProductsResponse>>(response.data);
-            const items = Array.isArray(payload?.items) ? payload.items.filter((product) => isPublishedCatalogProduct(product)) : [];
+            if(!Array.isArray(payload?.items))throw Error('Product response unavailable');
+            const items = payload.items.filter((product) => isPublishedCatalogProduct(product)).filter(product=>product.brandId===brandId);
             const responseNextCursor = payload?.nextCursor;
             return {
               items: catalogAudience === 'owner'
@@ -457,24 +474,27 @@ export default function CatalogShopTab({
           staleTime: 3 * 60 * 1000,
           gcTime: 30 * 60 * 1000,
         });
+        if(!isCurrent())return;
         applyProductsPage(pageData, { resetPage, currentPage });
+        setSuggestionResponse({key:requestKey});
       } catch (e) {
+        if(!isCurrent())return;
         if (!cachedPage) {
           const message = (e as any)?.response?.data?.message ?? 'Failed to load products';
           setProducts([]);
           setTotal(0);
           setHasMore(false);
           setError(typeof message === 'string' ? message : 'Failed to load products');
+          setSuggestionResponse({key:requestKey,error:true});
           toast.error(typeof message === 'string' ? message : 'Failed to load products');
           setNextCursor(null);
         }
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if(isCurrent()){setLoading(false);setLoadingMore(false);}
       }
     },
     [
-      applyProductsPage,
+      requestKey,scope,sessionScope,identity,applyProductsPage,
       brandId,
       catalogAudience,
       debouncedSearch,
@@ -561,6 +581,10 @@ export default function CatalogShopTab({
     }
     return result;
   }, [products, selectedColors, selectedSizes, inStockOnly]);
+
+  const suggestionStatus=search.trim()!==debouncedSearch||suggestionResponse?.key!==requestKey?'loading':suggestionResponse.error?'error':'ready';
+  const matchingSuggestions=useMemo(()=>suggestionStatus==='ready'?filteredProducts.filter(p=>p.brandId===brandId&&isPublishedCatalogProduct(p)&&typeof p.name==='string'&&p.name.toLowerCase().includes(search.trim().toLowerCase())):[],[suggestionStatus,filteredProducts,brandId,search]);
+  const selectSuggestion=(product:StoreProduct)=>{if(!matchingSuggestions.includes(product)||getApiSessionScope()!==sessionScope||getApiSecurityIdentity()!==identity)return;setViewContext('store');setSelectedProduct(product);};
 
   const isSystemStoreCollection = useCallback((collection: CollectionDto) => {
     if (collection.isSystemGenerated) return true;
@@ -890,7 +914,7 @@ export default function CatalogShopTab({
       {compactMobile ? (
         <details className="mb-4 rounded-xl border border-gray-200/80 p-3 dark:border-white/10">
           <summary className="cursor-pointer text-sm font-semibold">Filter and sort · {displayCategories.find((cat) => cat.slug === selectedCategory)?.label ?? 'All Items'}</summary>
-          {isOwner && <label className="mt-3 grid gap-1 text-xs">Search this store<input type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} className="min-w-0 rounded-md border bg-transparent p-2 text-sm" placeholder="Search products"/></label>}
+          <div className="mt-3"><CatalogStoreSearchInput compact value={search} onChange={setSearch} items={matchingSuggestions.slice(0,8)} status={suggestionStatus} more={hasMore||matchingSuggestions.length>8} onSelect={selectSuggestion} onRetry={()=>{setSuggestionResponse(null);void fetchProducts({resetPage:true,page:1});}}/></div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="grid min-w-0 gap-1 text-xs">Category
               <select className="min-w-0 rounded-md border bg-transparent p-2 text-sm" value={selectedCategory} onChange={(event) => { const category = event.currentTarget.value; startTransition(() => setSelectedCategory(category)); }}>
@@ -934,14 +958,7 @@ export default function CatalogShopTab({
               </button>
             ) : (
               <div className="relative flex items-center w-full">
-                <SearchField
-                  value={search}
-                  onChange={setSearch}
-                  placeholder="Search store..."
-                  showFilter={false}
-                  collapsible={false}
-                  className="!max-w-none w-full shadow-md border-0 animate-in fade-in slide-in-from-left-2 duration-200 text-xs sm:text-sm"
-                />
+                <CatalogStoreSearchInput value={search} onChange={setSearch} items={matchingSuggestions.slice(0,8)} status={suggestionStatus} more={hasMore||matchingSuggestions.length>8} onSelect={selectSuggestion} onRetry={()=>{setSuggestionResponse(null);void fetchProducts({resetPage:true,page:1});}}/>
                 <button
                   type="button"
                   onClick={() => {
