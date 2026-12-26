@@ -704,7 +704,23 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
     expect(geometry.rotation).not.toBe('none');
     const open=page.locator('[data-card-branch="product"]').filter({has:page.getByRole('heading',{name:product.name,exact:true})});
     await expect(open.getByText('Orders off',{exact:true})).toHaveCount(0);
-    await expect(open.getByRole('button',{name:'Bag It'})).toBeEnabled();
+    const enabled= open.getByRole('button',{name:'Bag It'});
+    await expect(enabled).toBeEnabled();
+    // Real CSS paint: disabled status retains the exact eligible purple hue, only muted.
+    const paint=async(button:typeof bag)=>button.evaluate(el=>{
+      const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+      const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;
+      ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);
+    });
+    const livePaint=await paint(enabled),mutedPaint=await paint(bag);
+    expect(livePaint[2]).toBeGreaterThan(livePaint[0]);
+    expect(livePaint[0]).toBeGreaterThan(livePaint[1]);
+    expect(livePaint[3]).toBe(255);
+    expect(mutedPaint[3]).toBeGreaterThan(120);
+    expect(mutedPaint[3]).toBeLessThan(230);
+    for(let channel=0;channel<3;channel++)expect(Math.abs(mutedPaint[channel]-livePaint[channel])).toBeLessThanOrEqual(3);
+    await expect(bag.locator('svg[data-aru-icon="bag-it"]')).toBeVisible();
+    await expect(bag.locator('svg[data-aru-icon="bag-it"]')).toHaveAttribute('data-aru-active','true');
     await noHorizontalOverflow(page);
   });
 }

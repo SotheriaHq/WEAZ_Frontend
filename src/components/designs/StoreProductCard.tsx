@@ -833,6 +833,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
               }}
               busy={cartLoading}
               disabled={bagUnavailable}
+              ordersOffAppearance={ordersOff && !isOwnProduct}
               title={bagTitle}
             />
           </div>
