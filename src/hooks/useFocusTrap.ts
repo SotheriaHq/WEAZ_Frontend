@@ -18,8 +18,9 @@ export function useFocusTrap(opts: {
   initialFocusSelector?: string;
   restoreFocusTo?: React.RefObject<HTMLElement | null>;
   preventFocusScroll?: boolean;
+  restoreFocusOnClose?: boolean;
 }) {
-  const { active, containerRef, onEscape, initialFocusSelector, restoreFocusTo, preventFocusScroll = false } = opts;
+  const { active, containerRef, onEscape, initialFocusSelector, restoreFocusTo, preventFocusScroll = false, restoreFocusOnClose = true } = opts;
   const onEscapeRef = useRef<typeof onEscape>(onEscape);
   const openerRef = useRef<HTMLElement | null>(null);
 
@@ -97,7 +98,7 @@ export function useFocusTrap(opts: {
       activeTraps.splice(activeTraps.indexOf(trap), 1);
       const current = document.activeElement;
       const movedElsewhere = current && current !== document.body && !container.contains(current);
-      if (restoreTarget?.isConnected && !movedElsewhere) focus(restoreTarget);
+      if (restoreFocusOnClose && restoreTarget?.isConnected && !movedElsewhere) focus(restoreTarget);
     };
-  }, [active, containerRef, initialFocusSelector, restoreFocusTo, preventFocusScroll]);
+  }, [active, containerRef, initialFocusSelector, restoreFocusTo, preventFocusScroll, restoreFocusOnClose]);
 }
