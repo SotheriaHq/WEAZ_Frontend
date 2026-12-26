@@ -474,13 +474,17 @@ for(const theme of ['light','dark'] as const){
         const sizes=[[400,500],[627,627],[800,400],[300,600]];
         const designs=[[0,0,1],[1234,1250,4],[1,1,2],[987654,987654,12]].map(([threadsCount,commentsCount,itemCount],index)=>{
           const [w,h]=sizes[index];
-          const img='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#af7595"/></svg>`);
+          const color=['#fffefb','#171528','#af7595','#f5e3b8'][index];
+          const img='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${color}"/></svg>`);
           return {...design,id:`action-design-${index}`,title:`Ceremony Garment ${index+1}`,coverImage:img,
             medias:[{id:`media-${index}`,file:{url:img,...(index%2===0 ? {width:w,height:h} : {})}}],
             coverMediaId:`media-${index}`,threadsCount,commentsCount,itemCount,postsCount:itemCount,isThreaded:viewer==='shopper'&&index===1};
         });
         await page.route(/\/designs\/user\//,route=>route.request().method()==='GET'
           ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{items:new URL(route.request().url()).searchParams.has('onlyDeleted')?[]:designs,hasNextPage:false}})})
+          :route.fallback());
+        await page.route(/\/collections\/action-design-\d+\/reactions(?:\?|$)/,route=>route.request().method()==='GET'
+          ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{users:[],totalThreads:0,totalDislikes:0}})})
           :route.fallback());
         await page.goto(viewer==='owner'?'/profile?tab=Content':`/profile/${brandId}?tab=Content`);
         const cards=page.locator('[data-compact-brand-design="true"]');
@@ -510,6 +514,16 @@ for(const theme of ['light','dark'] as const){
           const manage=card.querySelector('[aria-label^="Manage "]');
           if(manage&&rail.contains(manage))found.push('management in rail');
           const scale=box.width/(card as HTMLElement).offsetWidth;
+          if(getComputedStyle(rail).backgroundColor!=='rgba(0, 0, 0, 0)')found.push('photo rail background');
+          const glyph=rail.querySelector('.thread-activity-indicator');
+          const count=rail.querySelector('.thread-count-btn');
+          if(!glyph||!count)found.push('missing distinct Thread controls');
+          else {
+            const text=document.createRange();text.selectNodeContents(count);
+            const visibleGap=(text.getBoundingClientRect().top-glyph.getBoundingClientRect().bottom)/scale;
+            if(visibleGap<-.75||visibleGap>6)found.push(`Thread glyph/count gap ${visibleGap}`);
+            if(rail.classList.contains('card-photo-actions--overlay')&&getComputedStyle(count).textShadow==='none')found.push('missing photo text contrast');
+          }
           if(buttons.length!==5)found.push(`buttons ${buttons.length}`);
           buttons.forEach(button=>{
             const r=button.getBoundingClientRect();
@@ -546,7 +560,13 @@ for(const theme of ['light','dark'] as const){
           await expect(page.getByText('Please sign in to clip this design.',{exact:true})).toBeVisible();
           expect(savedWrites).toBe(0);
         }else await clip.click({timeout:10000});
-        await exactCard.getByRole('button',{name:'View 0 threads',exact:true}).click({timeout:10000});
+        const count=exactCard.getByRole('button',{name:'View 0 threads',exact:true});
+        await count.click({timeout:10000});
+        const threads=page.getByRole('dialog',{name:'Threads',exact:true});
+        await expect(threads).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(threads).toHaveCount(0);
+        await expect(count).toBeFocused();
         expect(page.url()).toBe(url);
       });
     }
