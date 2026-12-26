@@ -291,7 +291,7 @@ const DeleteProductModal: React.FC<DeleteProductModalProps> = ({
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value.toUpperCase())}
                 placeholder="Type DELETE to confirm"
-                className="w-full px-4 py-3 border-2 border-gray-200 dark:border-zinc-700 rounded-xl text-center font-mono text-lg tracking-widest focus:outline-none focus:border-rose-500 dark:focus:border-rose-500 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400"
+                className="w-full px-4 py-3 border-2 border-gray-200 dark:border-zinc-700 rounded-xl text-center font-mono text-lg tracking-widest focus:outline-none bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400"
                 autoFocus
               />
 

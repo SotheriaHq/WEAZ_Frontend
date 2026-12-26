@@ -122,7 +122,7 @@ export default function ReviewFormModal({
             onChange={(event) => setReviewText(event.target.value)}
             disabled={submitting}
             placeholder={`Share what stood out about this ${targetLabel(prompt?.targetType ?? review?.targetType ?? 'PRODUCT')}.`}
-            className="min-h-32 w-full resize-y rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-gray-400 disabled:opacity-60 dark:border-white/10 dark:bg-slate-950 dark:text-white"
+            className="min-h-32 w-full resize-y rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition disabled:opacity-60 dark:border-white/10 dark:bg-slate-950 dark:text-white"
           />
         </label>
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500 dark:text-gray-400">

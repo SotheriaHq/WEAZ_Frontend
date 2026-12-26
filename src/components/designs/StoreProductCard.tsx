@@ -31,12 +31,13 @@ import {
   type ContentPublicationStatus,
 } from '@/utils/contentIntegrity';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
+import OrdersOffStamp from '@/components/commerce/OrdersOffStamp';
 import {
   BagItButton,
   ProductTile,
 } from '@/components/commerce/ProductTile';
 /** A faint, blurred copy of the same photograph fills the frame behind it. */
-const MARKET_CARD_BACKDROP_CLASS = 'block h-full w-full scale-110 object-cover blur-2xl saturate-50';
+const MARKET_CARD_BACKDROP_CLASS = 'block h-full w-full scale-125 object-cover blur-xl';
 
 const ContentReviewDecisionModal = React.lazy(() => import('@/components/content-integrity/ContentReviewDecisionModal'));
 
@@ -615,7 +616,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
               loading={priority ? 'eager' : 'lazy'}
               fetchPriority="low"
             />
-            <div data-market-card-backdrop-tint="" className="absolute inset-0 bg-white/75 dark:bg-black/80" />
+            <div data-market-card-backdrop-tint="" className="absolute inset-0 bg-white/25 dark:bg-black/45" />
           </div>
         ) : null}
 
@@ -850,11 +851,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         {!isOwnerView ? (
           <div className={`relative flex items-center ${alignMarketCard ? "mt-auto pt-0.5" : "pt-1.5"}`}>
             {ordersOff ? (
-              <span data-orders-off-stamp="" className={`pointer-events-none absolute inset-x-1 z-10 flex h-4 select-none items-center justify-center ${alignMarketCard ? "top-0.5" : "top-1.5"}`}>
-                <span className="-rotate-3 rounded-sm border border-rose-700 bg-transparent px-1.5 text-[9px] font-black uppercase leading-none tracking-wide text-rose-900 dark:border-rose-400 dark:text-rose-200">
-                  Orders off
-                </span>
-              </span>
+              <OrdersOffStamp className={alignMarketCard ? "top-0.5" : "top-1.5"} />
             ) : null}
             <BagItButton
               onClick={() => {

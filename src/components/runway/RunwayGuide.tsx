@@ -4,7 +4,7 @@ import { hasSeenTour, markTourSeen } from '@/utils/tourPreferences';
 
 const KEY = 'wiez_tour_runway_web';
 const steps = [
-  { target: '.desktop-runway-stage-controls', title: 'Explore looks', body: 'Scroll or swipe up and down to move between looks. Use the left and right arrows to browse photos within a look.' },
+  { target: '.desktop-runway-stage-controls', title: 'Explore looks', body: 'Scroll or swipe up and down to move between looks, or use the up and down buttons on the photo. Use the left and right arrows to browse photos within a look.' },
   { target: '.desktop-runway-comment-composer', title: 'Join the conversation', body: 'Read comments in the details panel and write a comment without leaving the look. Comments scroll independently.' },
   { target: '.desktop-runway-primary-actions button[aria-label="Message Brand"]', title: 'Connect with a brand', body: 'Message Brand opens your existing conversation or lets you write a new one. Use Bag It when the look is available to order.' },
 ] as const;
@@ -67,9 +67,10 @@ export default function RunwayGuide({actorId, auto, children}: {actorId?: string
         <section ref={panel} tabIndex={-1} id={panelId} className="desktop-runway-guide" aria-label="Runway guide" style={{left,width,top,bottom,maxHeight:top!==undefined?Math.max(100,vh-top-12):bottom!==undefined?Math.max(100,vh-bottom-12):undefined}}>
           <div aria-live="polite"><strong>{step+1}/3 · {steps[step].title}</strong><p>{steps[step].body}</p></div>
           <div className="desktop-runway-guide-actions">
+            {/* Skip tour on every step, as the product and co-creation tours have. */}
+            {step < steps.length-1 ? <button type="button" className="desktop-runway-guide-skip" onClick={close}>Skip tour</button> : null}
             {step > 0 ? <button type="button" onClick={()=>setStep(step-1)}>Back</button> : null}
-            <button type="button" onClick={close}>{step===steps.length-1?'Done':'Skip'}</button>
-            {step < steps.length-1 ? <button type="button" onClick={()=>setStep(step+1)}>Next</button> : null}
+            {step < steps.length-1 ? <button type="button" onClick={()=>setStep(step+1)}>Next</button> : <button type="button" onClick={close}>Done</button>}
           </div>
         </section>
       </div>

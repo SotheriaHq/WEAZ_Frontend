@@ -140,7 +140,7 @@ const ManageAccessModal: React.FC<Props> = ({ open, collectionId, onClose }) => 
                             <FrostedButton
                               size="sm"
                               variant="outline"
-                              className="border-red-400/40 text-red-300 hover:border-red-400 hover:text-red-200"
+                              className="border-red-400/40 text-red-300 hover:text-red-200"
                               onClick={() => void handleRevoke(r.viewer.id)}
                               disabled={busy}
                             >

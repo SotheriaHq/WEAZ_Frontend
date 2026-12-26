@@ -358,7 +358,7 @@ const BulkDeleteProductsModal: React.FC<BulkDeleteProductsModalProps> = ({
                     placeholder:text-gray-300 dark:placeholder:text-zinc-600 placeholder:font-normal placeholder:tracking-[0.3em]
                     ${isDeleteTyped
                       ? 'border-red-500 dark:border-red-500 ring-4 ring-red-500/10 dark:ring-red-500/20'
-                      : 'border-gray-200 dark:border-white/10 focus:border-red-300 dark:focus:border-red-500/50 focus:ring-4 focus:ring-red-500/5'
+                      : 'border-gray-200 dark:border-white/10 focus:ring-4 focus:ring-red-500/5'
                     }
                   `}
                 />

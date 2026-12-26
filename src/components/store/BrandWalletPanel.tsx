@@ -1,16 +1,10 @@
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-import { showNotice } from '@/components/ui/NoticeModal';
-import { brandApi, type PayoutChallenge } from '@/api/BrandApi';
-import PayoutConfirmDialog from '@/components/payouts/PayoutConfirmDialog';
+import { Link } from 'react-router-dom';
+import PayoutRequestFlow from '@/components/payouts/PayoutRequestFlow';
 import { getStoreWallet, type StoreWalletResponse } from '@/api/StoreApi';
 import { getPayoutStatusMeta } from '@/components/payouts/payoutStatus';
-import {
-  PAYOUT_ACCOUNT_SETTINGS_PATH,
-  resolvePayoutAccountIssue,
-} from '@/lib/payoutAccountIssue';
+import { PAYOUT_MINIMUM_NGN, payoutDestinationReadiness } from '@/lib/payoutReadiness';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { releasedFundsIconDef } from '@/components/icons/definitions/released-funds';
 import { heldFundsIconDef } from '@/components/icons/definitions/held-funds';
@@ -36,12 +30,10 @@ const cardClassName =
   'rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-black/20';
 
 const BrandWalletPanel: React.FC = () => {
-  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [wallet, setWallet] = useState<StoreWalletResponse | null>(null);
-  const [requesting, setRequesting] = useState(false);
-  const [payoutChallenge, setPayoutChallenge] = useState<PayoutChallenge | null>(null);
+  const [flowOpen, setFlowOpen] = useState(false);
 
   const loadWallet = useCallback(async () => {
     setLoading(true);
@@ -61,68 +53,17 @@ const BrandWalletPanel: React.FC = () => {
   }, [loadWallet]);
 
   const availableForPayout = Number(wallet?.summary.availableForPayout || 0);
-  const paymentAccount = wallet?.paymentAccount ?? null;
-  const payoutAccountReady =
-    String(paymentAccount?.status || '').trim().toUpperCase() === 'ACTIVE' &&
-    Boolean(paymentAccount?.transferRecipientCode) &&
-    Boolean(paymentAccount?.transferRecipientActive);
+  const readiness = payoutDestinationReadiness(wallet?.paymentAccount ?? null);
   const canRequestPayout =
-    !loading &&
-    !requesting &&
-    !!wallet?.brandId &&
-    availableForPayout >= 5000 &&
-    payoutAccountReady;
+    !loading && !!wallet?.brandId && availableForPayout >= PAYOUT_MINIMUM_NGN;
 
   const payoutUnavailableReason = !wallet?.brandId
     ? 'Brand wallet is not ready yet.'
-    : availableForPayout < 5000
+    : availableForPayout < PAYOUT_MINIMUM_NGN
       ? 'Minimum payout amount is NGN 5,000.'
-      : !payoutAccountReady
-        ? 'Finish setting up your payout account below before requesting a payout.'
+      : !readiness.ready
+        ? readiness.message
         : null;
-
-  const handleRequestPayout = useCallback(async () => {
-    if (!wallet?.brandId) {
-      toast.error('Brand wallet is not ready yet');
-      return;
-    }
-    if (availableForPayout < 5000) {
-      toast.error('Minimum payout amount is NGN 5,000');
-      return;
-    }
-    if (!payoutAccountReady) {
-      toast.error('Finish setting up your payout account below, then request the payout.');
-      return;
-    }
-
-    setRequesting(true);
-    try {
-      const challenge = await brandApi.requestPayout(wallet.brandId, availableForPayout);
-      setPayoutChallenge(challenge);
-      toast.success(`Confirmation code sent to ${challenge.emailHint}`);
-    } catch (err: any) {
-      const issue = resolvePayoutAccountIssue(err);
-      if (issue) {
-        showNotice({
-          tone: 'action',
-          emoji: '🏦',
-          title: issue.title,
-          message: issue.message,
-          detail: `Your ${formatMoney(availableForPayout, wallet.currency || 'NGN')} stays in your available balance while you do this. Nothing is lost.`,
-          action: {
-            label: issue.ctaLabel,
-            onSelect: () => navigate(PAYOUT_ACCOUNT_SETTINGS_PATH),
-          },
-        });
-        return;
-      }
-      toast.error(err?.response?.data?.message || 'Unable to request payout');
-    } finally {
-      setRequesting(false);
-    }
-    // `loadWallet` is no longer called here: requesting only issues a code, and
-    // the wallet is reloaded when the dialog confirms the payout.
-  }, [availableForPayout, navigate, payoutAccountReady, wallet?.brandId, wallet?.currency]);
 
   const metrics = useMemo(() => {
     const currency = wallet?.currency || 'NGN';
@@ -172,11 +113,11 @@ const BrandWalletPanel: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => void handleRequestPayout()}
+              onClick={() => setFlowOpen(true)}
               disabled={!canRequestPayout}
               className="rounded-lg px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand"
             >
-              {requesting ? 'Requesting...' : 'Request payout'}
+              Request payout
             </button>
             <Link
               to="/store/payouts"
@@ -185,7 +126,7 @@ const BrandWalletPanel: React.FC = () => {
               View payout history
             </Link>
           </div>
-          {!canRequestPayout && payoutUnavailableReason ? (
+          {payoutUnavailableReason ? (
             <p className="text-xs text-gray-500 dark:text-gray-400">{payoutUnavailableReason}</p>
           ) : null}
         </div>
@@ -256,24 +197,11 @@ const BrandWalletPanel: React.FC = () => {
         </div>
       </div>
 
-      <PayoutConfirmDialog
-        open={Boolean(payoutChallenge)}
+      <PayoutRequestFlow
+        open={flowOpen}
         brandId={wallet?.brandId ?? ''}
-        challenge={payoutChallenge}
-        onCancel={() => setPayoutChallenge(null)}
-        onConfirmed={() => {
-          setPayoutChallenge(null);
-          void loadWallet();
-        }}
-        onResend={async () => {
-          if (!wallet?.brandId) return null;
-          try {
-            return await brandApi.requestPayout(wallet.brandId, availableForPayout);
-          } catch (error: any) {
-            toast.error(error?.response?.data?.message || 'Could not send a new code.');
-            return null;
-          }
-        }}
+        onClose={() => setFlowOpen(false)}
+        onSubmitted={() => void loadWallet()}
       />
     </section>
   );

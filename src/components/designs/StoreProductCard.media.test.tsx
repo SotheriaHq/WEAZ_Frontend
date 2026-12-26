@@ -145,8 +145,9 @@ describe('Store product card media entry', () => {
     expect(screen.getByAltText('Fixture market')).toHaveClass('!object-contain', '!h-full', '!w-full');
     const backdrop = frame?.querySelector('[data-market-card-backdrop]');
     expect(backdrop).toHaveAttribute('aria-hidden', 'true');
-    expect(backdrop?.querySelector('img')).toHaveClass('object-cover', 'blur-2xl');
-    expect(backdrop?.querySelector('[data-market-card-backdrop-tint]')).toHaveClass('bg-white/75', 'dark:bg-black/80');
+    expect(backdrop?.querySelector('img')).toHaveClass('object-cover', 'blur-xl');
+    // A light tint lets the fill read as the photo's own colours, not an empty band.
+    expect(backdrop?.querySelector('[data-market-card-backdrop-tint]')).toHaveClass('bg-white/25', 'dark:bg-black/45');
     // The backdrop is drawn first, so the real photograph sits above it.
     expect(backdrop?.compareDocumentPosition(screen.getByAltText('Fixture market')) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getAllByRole('img', { name: 'Fixture market' })).toHaveLength(1);

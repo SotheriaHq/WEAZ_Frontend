@@ -48,11 +48,35 @@ const statusTone = (status: string) => {
   }
 };
 
-const statusExplanation = (request: CustomOrderExtensionRequest): string => {
+type ExtensionHistoryViewer = 'shopper' | 'admin';
+
+const statusExplanation = (
+  request: CustomOrderExtensionRequest,
+  viewer: ExtensionHistoryViewer = 'shopper',
+): string => {
   const days = request.appliedExtraDays ?? request.requestedExtraDays;
+  const dayLabel = (count: number) => `${count} extra day${count === 1 ? '' : 's'}`;
+  if (viewer === 'admin') {
+    switch (request.buyerResponseStatus) {
+      case 'ACCEPTED':
+        return `The shopper granted ${dayLabel(days)}.`;
+      case 'REJECTED':
+        return 'The shopper declined. ARU reviewed the order with the maker.';
+      case 'COUNTERED':
+        return request.buyerCounterDays
+          ? `The shopper offered ${request.buyerCounterDays} day${request.buyerCounterDays === 1 ? '' : 's'} instead.`
+          : 'The shopper offered a different number of days.';
+      case 'EXPIRED':
+        return 'This expired without an answer from the shopper. No extra time was granted.';
+      case 'VOIDED':
+        return 'No longer needed — the work had already moved on.';
+      default:
+        return "Waiting for the shopper's answer.";
+    }
+  }
   switch (request.buyerResponseStatus) {
     case 'ACCEPTED':
-      return `You granted ${days} extra day${days === 1 ? '' : 's'}.`;
+      return `You granted ${dayLabel(days)}.`;
     case 'REJECTED':
       return 'You declined. ARU reviewed the order with the maker.';
     case 'COUNTERED':
@@ -70,7 +94,8 @@ const statusExplanation = (request: CustomOrderExtensionRequest): string => {
 
 export const ExtensionHistoryList: React.FC<{
   requests: CustomOrderExtensionRequest[];
-}> = ({ requests }) => {
+  viewer?: ExtensionHistoryViewer;
+}> = ({ requests, viewer = 'shopper' }) => {
   if (requests.length === 0) {
     return (
       <div className="text-sm text-gray-500 dark:text-gray-400">
@@ -99,7 +124,7 @@ export const ExtensionHistoryList: React.FC<{
             </span>
           </div>
           <p className="mt-1.5 text-[13px] text-gray-600 dark:text-gray-300">
-            {statusExplanation(request)}
+            {statusExplanation(request, viewer)}
           </p>
           <dl className="mt-2 space-y-1 text-[12px] text-gray-500 dark:text-gray-400">
             <div className="flex gap-1.5">
@@ -108,7 +133,7 @@ export const ExtensionHistoryList: React.FC<{
             </div>
             {request.buyerNote ? (
               <div className="flex gap-1.5">
-                <dt className="font-semibold">Your note:</dt>
+                <dt className="font-semibold">{viewer === 'admin' ? "Shopper's note:" : 'Your note:'}</dt>
                 <dd className="min-w-0 break-words">{request.buyerNote}</dd>
               </div>
             ) : null}

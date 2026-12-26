@@ -48,6 +48,8 @@ describe('Studio custom order detail', () => {
     expect(screen.queryByText('Production management')).not.toBeInTheDocument();
     fireEvent.click(workspace.getByRole('button', { name: 'Operations' }));
     expect(screen.getByText('🔒 Updates are locked')).toBeVisible();
+    expect(screen.getByText(/extra time cannot be requested until ARU resolves it/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Request extension' })).not.toBeInTheDocument();
     fireEvent.click(workspace.getByRole('button', { name: 'Measurements' }));
     expect(screen.getByText('Shoulder Width', { exact: true })).toBeVisible();
     expect(screen.getByText('42')).toBeVisible();

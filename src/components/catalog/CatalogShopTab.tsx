@@ -1210,7 +1210,7 @@ function CatalogShopTabSession({
                             className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-all ${
                               isSelected
                                 ? 'bg-purple-600 border-transparent text-white shadow-inner'
-                                : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-gray-300'
+                                : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300'
                             }`}
                           >
                             {size}
