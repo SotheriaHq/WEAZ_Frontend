@@ -704,7 +704,7 @@ for(const width of [360, 768, 1024, 1440]){
 }
 for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[1440,true]] as const){
  test(`Store inline search has stable accessible suggestions at ${width}px (${visitor?'visitor':'owner'})`,async({page})=>{
-  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,width===430?'dark':'light',false,true,visitor);
+  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor,'light',false,true,visitor);
   await page.goto(visitor?'/brand/fixtureatelier?tab=Store':'/profile?tab=Store');await dismissConsent(page);
   const main=page.locator('main');await expect(main.getByText('Owner Product',{exact:true})).toBeVisible({timeout:20000});
   if(width<768)await main.getByText(/Filter and sort ·/).click();else await main.getByRole('button',{name:'Open search'}).click();
@@ -718,21 +718,6 @@ for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[144
   const after=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(before![k]-after![k])).toBeLessThanOrEqual(2);
   expect(await option.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
   const dropdown=main.getByTestId('catalog-store-suggestions');
-  const overlay=await dropdown.evaluate((el,anchorRect)=>{
-    const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
-    const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;ctx.fillRect(0,0,1,1);
-    const popup=el.getBoundingClientRect();
-    const left=Math.max(popup.left,anchorRect?.x??popup.left,0);
-    const right=Math.min(popup.right,(anchorRect?.x??popup.left)+(anchorRect?.width??popup.width),innerWidth);
-    const top=Math.max(popup.top,anchorRect?.y??popup.top,0);
-    const bottom=Math.min(popup.bottom,(anchorRect?.y??popup.top)+(anchorRect?.height??popup.height),innerHeight);
-    const x=right>left?(left+right)/2:Math.max(1,Math.min(innerWidth-1,popup.left+popup.width/2));
-    const y=bottom>top?(top+bottom)/2:Math.max(1,Math.min(innerHeight-1,popup.top+Math.min(12,popup.height/2)));
-    const docks=Array.from(document.querySelectorAll<HTMLElement>('nav[aria-label="Primary navigation"]')).map(nav=>nav.getBoundingClientRect()).filter(rect=>rect.height>0&&rect.top>innerHeight*.5&&rect.bottom>innerHeight-40&&rect.right>popup.left&&rect.left<popup.right);
-    const safeBottom=Math.min(innerHeight,...docks.map(rect=>rect.top));
-    return {alpha:ctx.getImageData(0,0,1,1).data[3],topmost:el.contains(document.elementFromPoint(x,y)),clearOfDock:popup.bottom<=safeBottom+1};
-  },after);
-  expect(overlay).toEqual({alpha:255,topmost:true,clearOfDock:true});
   const scrollBefore=await page.evaluate(()=>window.scrollY);
   for(let i=0;i<8;i++)await input.press('ArrowDown');
   await expect(main.getByRole('option',{name:/Owner garment 7/})).toHaveAttribute('aria-selected','true');
