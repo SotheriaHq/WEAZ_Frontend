@@ -1033,10 +1033,10 @@ export const brandApi = {
       const items = Array.isArray(data?.items) ? data.items : [];
       const mapped = items.map((item: unknown) => {
         const backendItem = item as Record<string, unknown>;
-        const medias = (backendItem.medias as Array<{ id?: string; commentsCount?: number; threadsCount?: number; file?: { url?: string; s3Url?: string; id?: string } }>) || [];
+        const medias = (backendItem.medias as Array<{ id?: string; commentsCount?: number; threadsCount?: number; file?: { url?: string; s3Url?: string; id?: string; width?: number | null; height?: number | null } }>) || [];
         const coverMediaId = (backendItem as any)?.coverMediaId as string | undefined;
         const preferredMedia = (coverMediaId && medias.find((m) => String(m.id) === String(coverMediaId))) || medias[0] || null;
-        const fileObj = (preferredMedia?.file as { url?: string; s3Url?: string; id?: string } | undefined) ?? undefined;
+        const fileObj = (preferredMedia?.file as { url?: string; s3Url?: string; id?: string; width?: number | null; height?: number | null } | undefined) ?? undefined;
         const coverImageUrl =
           (fileObj?.s3Url && typeof fileObj.s3Url === 'string' ? fileObj.s3Url : undefined) ||
           (fileObj?.url && typeof fileObj.url === 'string' ? fileObj.url : undefined) ||
@@ -1075,15 +1075,15 @@ export const brandApi = {
         const productCoverUrl = primaryProductSource?.src ?? undefined;
         const productCoverFileId = primaryProductSource?.fileId ?? undefined;
         const previewFromBackend = Array.isArray((backendItem as any)?.previewImages)
-          ? ((backendItem as any).previewImages as Array<{ url?: string | null; fileId?: string | null }>)
+          ? ((backendItem as any).previewImages as Array<{ url?: string | null; fileId?: string | null; width?: number | null; height?: number | null }>)
           : [];
-        const derivedPreviewImages: Array<{ url?: string; fileId?: string; productName?: string }> = [];
+        const derivedPreviewImages: Array<{ url?: string; fileId?: string; productName?: string; width?: number | null; height?: number | null }> = [];
         previewFromBackend.forEach((entry) => {
           const url = typeof entry?.url === 'string' && entry.url.length > 0 ? entry.url : undefined;
           const fileId =
             typeof entry?.fileId === 'string' && entry.fileId.length > 0 ? entry.fileId : undefined;
           if (!url && !fileId) return;
-          derivedPreviewImages.push({ url, fileId, productName: (entry as any)?.productName });
+          derivedPreviewImages.push({ url, fileId, productName: (entry as any)?.productName, ...(typeof entry.width === 'number' && Number.isFinite(entry.width) && entry.width > 0 && typeof entry.height === 'number' && Number.isFinite(entry.height) && entry.height > 0 ? { width: entry.width, height: entry.height } : {}) });
         });
 
         if (derivedPreviewImages.length === 0) {
@@ -1191,6 +1191,8 @@ export const brandApi = {
               : undefined,
           coverImage: resolvedCoverImage || undefined,
           coverFileId,
+          ...(fileObj && typeof fileObj.width === 'number' && Number.isFinite(fileObj.width) && fileObj.width > 0 && typeof fileObj.height === 'number' && Number.isFinite(fileObj.height) && fileObj.height > 0 && ((coverFileId && coverFileId === fileObj.id) || (resolvedCoverImage && resolvedCoverImage === coverImageUrl))
+            ? { coverWidth: fileObj.width, coverHeight: fileObj.height } : {}),
           previewImages: derivedPreviewImages.slice(0, 8),
           deletedAt:
             typeof (backendItem as any).deletedAt === 'string'

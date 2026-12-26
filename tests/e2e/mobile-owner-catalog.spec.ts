@@ -203,8 +203,8 @@ for (const width of [320,390,1440]) {
     expect(ownerGap).toBeGreaterThanOrEqual(-1);
     expect(await media.locator('img').first().evaluate(e=>getComputedStyle(e).objectFit)).toBe('contain');
     await expect(media.getByRole('button',{name:/View design/i})).toBeVisible();
-    await expect(body.getByRole('button',{name:/Clip unavailable on your own design/i})).toBeDisabled();
-    await expect(media.getByRole('button',{name:/clip|thread/i})).toHaveCount(0);
+    await expect(card.getByRole('group',{name:'Thread and Clip'}).getByRole('button',{name:/Clip unavailable on your own design/i})).toBeDisabled();
+    await expect(body.getByRole('button',{name:/clip|thread/i})).toHaveCount(0);
     const compactHeight=await body.evaluate(el=>({height:el.clientHeight,title:el.querySelector('h3')!.clientHeight,actions:(el.querySelector('.card-actions') as HTMLElement).clientHeight}));
     // Preserve the normal narrow card's full action/price labels with a four-pixel layout tolerance.
     expect(compactHeight.actions).toBeLessThanOrEqual(88);
@@ -401,12 +401,17 @@ for(const theme of ['light','dark'] as const){
 for(const theme of ['light','dark'] as const){
   for(const width of [320,360,760,1440]){
     for(const viewer of ['guest','shopper','owner'] as const){
-      test(`design card actions stay labelled below the photo at ${width}px in ${theme} (${viewer})`,async({page},info)=>{
+      test(`design cards keep natural aspect and lower-right stacked labelled actions at ${width}px in ${theme} (${viewer})`,async({page},info)=>{
         await page.setViewportSize({width,height:900});
         await installOwnerMocks(page,viewer!=='owner',false,false,viewer==='guest',theme);
-        const designs=[[0,0,1],[1234,1250,4],[1,1,2],[987654,987654,12]].map(([threadsCount,commentsCount,itemCount],index)=>({
-          ...design,id:`action-design-${index}`,title:`Ceremony Garment ${index+1}`,threadsCount,commentsCount,itemCount,postsCount:itemCount,isThreaded:viewer==='shopper'&&index===1,
-        }));
+        const sizes=[[400,500],[627,627],[800,400],[300,600]];
+        const designs=[[0,0,1],[1234,1250,4],[1,1,2],[987654,987654,12]].map(([threadsCount,commentsCount,itemCount],index)=>{
+          const [w,h]=sizes[index];
+          const img='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#af7595"/></svg>`);
+          return {...design,id:`action-design-${index}`,title:`Ceremony Garment ${index+1}`,coverImage:img,
+            medias:[{id:`media-${index}`,file:{url:img,...(index%2===0 ? {width:w,height:h} : {})}}],
+            coverMediaId:`media-${index}`,threadsCount,commentsCount,itemCount,postsCount:itemCount,isThreaded:viewer==='shopper'&&index===1};
+        });
         await page.route(/\/designs\/user\//,route=>route.request().method()==='GET'
           ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{items:new URL(route.request().url()).searchParams.has('onlyDeleted')?[]:designs,hasNextPage:false}})})
           :route.fallback());
@@ -414,27 +419,44 @@ for(const theme of ['light','dark'] as const){
         const cards=page.locator('[data-compact-brand-design="true"]');
         await expect(cards).toHaveCount(4,{timeout:20000});
         await dismissConsent(page);
+        await expect.poll(async()=>cards.evaluateAll(nodes=>nodes.every(card=>{
+          const image=card.querySelector('[data-card-media] img') as HTMLImageElement;
+          const media=card.querySelector('[data-card-media]') as HTMLElement;
+          return !!image?.complete && image.naturalWidth>0 && Math.abs(media.clientWidth/media.clientHeight-image.naturalWidth/image.naturalHeight)<.025;
+        })),{timeout:15000}).toBe(true);
         const issues=await cards.evaluateAll(nodes=>nodes.flatMap(card=>{
           const found:string[]=[];
           const media=card.querySelector('[data-card-media]')!.getBoundingClientRect();
           const box=card.getBoundingClientRect();
           const group=card.querySelector('[aria-label="Design interactions"]')!;
-          const buttons=[...group.querySelectorAll('button')];
+          const rail=card.querySelector('[data-card-photo-actions]')!;
+          const railBox=rail.getBoundingClientRect();
+          const stack=[...rail.querySelectorAll('button')];
+          const buttons=[...stack,...group.querySelectorAll('button')];
+          if(stack.length!==3)found.push('rail control count');
+          const stackBoxes=stack.map(button=>button.getBoundingClientRect());
+          if(stackBoxes.some((r,i)=>i>0&&r.top<stackBoxes[i-1].bottom-.75))found.push('not vertically stacked');
+          if(rail.classList.contains('card-photo-actions--overlay')){
+            if(railBox.right>media.right+.5||railBox.right<media.right-10||railBox.bottom>media.bottom+.5||railBox.bottom<media.bottom-10||railBox.top<media.top-.5)found.push('rail not lower-right');
+            if(railBox.width>media.width*.7)found.push('rail too wide');
+          }else if(railBox.top<media.bottom-1||railBox.right<media.right-12)found.push('short rail not lower-right below media');
+          const manage=card.querySelector('[aria-label^="Manage "]');
+          if(manage&&rail.contains(manage))found.push('management in rail');
           const scale=box.width/(card as HTMLElement).offsetWidth;
           if(buttons.length!==5)found.push(`buttons ${buttons.length}`);
           buttons.forEach(button=>{
             const r=button.getBoundingClientRect();
             if(r.width/scale<35.9||r.height/scale<35.9)found.push(`target ${button.ariaLabel} ${r.width}x${r.height}`);
-            if(r.top<media.bottom-1)found.push(`over photo ${button.ariaLabel}`);
+            if(group.contains(button)&&r.top<media.bottom-1)found.push(`metadata action over photo ${button.ariaLabel}`);
             if(r.left<box.left-0.5||r.right>box.right+0.5)found.push(`outside ${button.ariaLabel}`);
           });
-          const labels=[...group.querySelectorAll('.card-actions__label,.card-actions__meta,.thread-count-btn')].map(node=>{
+          const labels=[...card.querySelectorAll('.card-actions__label,.card-actions__meta,.thread-count-btn')].map(node=>{
             const range=document.createRange();range.selectNodeContents(node);
             return {text:node.textContent,size:parseFloat(getComputedStyle(node).fontSize),lines:new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size,rect:range.getBoundingClientRect()};
           });
           labels.forEach((label,i)=>{
             if(label.size<9)found.push(`small ${label.text} ${label.size}`);
-            if(label.lines>(/Comments?$/i.test(label.text??'') ? 2 : 1))found.push(`wrapped ${label.text}`);
+            if(label.lines>(/Comments?$|threads?$/i.test(label.text??'') ? 2 : 1))found.push(`wrapped ${label.text}`);
             if(label.rect.left<box.left||label.rect.right>box.right)found.push(`clipped ${label.text}`);
             labels.slice(i+1).forEach(other=>{
               if(label.rect.left<other.rect.right&&other.rect.left<label.rect.right&&label.rect.top<other.rect.bottom&&other.rect.top<label.rect.bottom)found.push(`overlap ${label.text}/${other.text}`);
@@ -463,11 +485,14 @@ for(const width of [360, 768, 1024, 1440]){
   test(`Clips media geometry follows brand Content cards at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:850});
     await installOwnerMocks(page,true);
-    const saved=Array.from({length:4},(_,index)=>({
-      id:`saved-${index}`,targetId:`design-${index}`,targetType:'DESIGN',title:`Fixture Clip ${index}`,
-      thumbnail:cover,price:75000,brand:{id:brandId,isBrand:true,brandFullName:'Fixture Atelier',username:'fixtureatelier'},
-      createdAt:'2026-11-01T00:00:00Z',
-    }));
+    const sizes=[[400,520],[627,627],[800,400],[300,600]];
+    const saved=Array.from({length:4},(_,index)=>{
+      const [w,h]=sizes[index];
+      const img='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#af7595"/></svg>`);
+      return {id:`saved-${index}`,targetId:`design-${index}`,targetType:'DESIGN',title:`Fixture Clip ${index}`,
+      thumbnail:img,...(index%2===0?{thumbnailWidth:w,thumbnailHeight:h}:{}),price:75000,brand:{id:brandId,isBrand:true,brandFullName:'Fixture Atelier',username:'fixtureatelier'},
+      createdAt:'2026-11-01T00:00:00Z'};
+    });
     await page.route(/\/saved\/me(?:\?|$)/,route=>route.request().method()==='GET'
       ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:saved})})
       :route.fallback());
@@ -475,11 +500,16 @@ for(const width of [360, 768, 1024, 1440]){
     await dismissConsent(page);
     const brandMedia=page.locator('[data-public-content-card] [data-card-media]').first();
     await expect(brandMedia).toBeVisible({timeout:20000});
+    await expect.poll(()=>brandMedia.evaluate(el=>{const img=el.querySelector('img');return !!img?.complete && img.naturalWidth>0 && Math.abs(el.clientWidth/el.clientHeight-img.naturalWidth/img.naturalHeight)<.025;})).toBe(true);
     const brandGeometry=await brandMedia.evaluate(el=>({width:el.clientWidth,ratio:el.clientWidth/el.clientHeight}));
     await page.goto('/profile?tab=clips');
     const grid=page.locator('[data-clips-grid]');
     await expect(grid.getByText('Fixture Clip 0',{exact:true})).toBeVisible({timeout:20000});
     await expect(grid.getByRole('button',{name:/Unclip Fixture Clip/})).toHaveCount(4);
+    await expect.poll(()=>grid.locator('[data-content-tile-media]').evaluateAll(nodes=>nodes.every(el=>{
+      const img=el.querySelector('img');
+      return !!img?.complete && img.naturalWidth>0 && Math.abs(el.clientWidth/el.clientHeight-img.naturalWidth/img.naturalHeight)<.025;
+    })),{timeout:15000}).toBe(true);
     const geometry=await grid.evaluate(el=>{
       const cards=[...el.children];
       const media=cards[0].querySelector('button > div') as HTMLElement;
