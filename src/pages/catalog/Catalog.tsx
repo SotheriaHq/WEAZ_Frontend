@@ -1575,7 +1575,7 @@ const ProfilePage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleOpenEditModal(true)}
-            className="inline-flex items-center rounded-lg bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--brand-primary-strong)]"
+            className="btn-frost-primary btn-tight-md max-w-full whitespace-normal"
           >
             Complete brand profile
           </button>
@@ -1586,7 +1586,7 @@ const ProfilePage: React.FC = () => {
               type="button"
               onClick={handleOpenStoreSetup}
               disabled={isStoreSetupNavigating}
-              className="inline-flex items-center rounded-lg bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--brand-primary-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-frost-primary btn-tight-md max-w-full whitespace-normal disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isStoreSetupNavigating ? 'Opening setup...' : 'Continue store setup'}
             </button>
@@ -1595,7 +1595,7 @@ const ProfilePage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(buildDesignRoute({ mode: 'create' }))}
-              className="inline-flex items-center rounded-lg bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--brand-primary-strong)]"
+              className="btn-frost-primary btn-tight-md max-w-full whitespace-normal"
             >
               Create first design
             </button>
@@ -2189,7 +2189,7 @@ const ProfilePage: React.FC = () => {
         </p>
         <button
           type="button"
-          className="mt-6 rounded-full bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
+          className="btn-frost-primary btn-tight-md mt-6"
           onClick={() => {
             void visitorProfileQuery.refetch();
             void visitorCollectionsQuery.refetch();
@@ -2281,7 +2281,7 @@ const ProfilePage: React.FC = () => {
                 type="button"
                 onClick={handleOpenStoreSetup}
                 disabled={isStoreSetupNavigating}
-                className="rounded-full bg-[color:var(--brand-primary)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[color:var(--brand-primary-strong)] disabled:cursor-not-allowed disabled:opacity-70"
+                className="btn-frost-primary btn-tight-xs disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {isStoreSetupNavigating ? 'Opening...' : 'Set up'}
               </button>
