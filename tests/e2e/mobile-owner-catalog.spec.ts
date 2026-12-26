@@ -456,6 +456,34 @@ test('public Featured Collection brings inline details into view and restores th
   await expect.poll(async()=>Math.abs(((await title.boundingBox())?.y ?? 10000)-(originRect?.y ?? 0))).toBeLessThan(35);
 });
 
+for (const [width,height] of [[390,700],[960,500],[1440,936]] as const) {
+  test(`own Store Featured Collection brings inline details into view and restores card at ${width}x${height}`,async({page})=>{
+    await page.setViewportSize({width,height});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await installOwnerMocks(page,false,false,true);
+    await page.goto('/profile?tab=Store');
+    await dismissConsent(page);
+    const main=page.locator('main');
+    const featured=main.getByRole('heading',{name:'Featured Collections',exact:true}).locator('..').locator('..').locator('..');
+    const title=featured.getByText('Fixture Collection',{exact:true});
+    await expect(title).toBeVisible({timeout:20000});
+    await title.scrollIntoViewIfNeeded();
+    const origin=await title.boundingBox();
+    const trigger=title.locator('xpath=ancestor::*[@role="button"][1]');
+    await title.click();
+    const target=main.locator('[aria-label="Collection details"]');
+    const heading=target.getByRole('heading',{name:'Fixture Collection',exact:true});
+    await expect(heading).toBeVisible();
+    await expect(target).toBeFocused();
+    await expect.poll(async()=> (await heading.boundingBox())?.y ?? 10000).toBeLessThan(Math.min(400,height*.75));
+    expect((await heading.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+    await target.getByRole('button',{name:'Store',exact:true}).click();
+    await expect(title).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await expect.poll(async()=>Math.abs(((await title.boundingBox())?.y ?? 10000)-(origin?.y ?? 0))).toBeLessThan(35);
+  });
+}
+
 async function expectNaturalImage(page: Page, title: string) {
   const frame = page.locator('[data-intrinsic-media-frame]').filter({has:page.getByRole('img',{name:title,exact:true})}).first();
   const image = frame.getByRole('img',{name:title,exact:true});

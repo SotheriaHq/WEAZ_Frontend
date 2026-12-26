@@ -663,17 +663,15 @@ function CatalogShopTabSession({
   useEffect(() => { featuredReturnRef.current = null; }, [brandId]);
 
   const handleOpenFeaturedCollection = useCallback((id: string, trigger?: HTMLElement) => {
-    if (!isOwner) {
-      const ancestors: { element: HTMLElement; x: number; y: number }[] = [];
-      for (let node = trigger?.parentElement; node && node !== document.body; node = node.parentElement) {
-        if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) {
-          ancestors.push({ element: node, x: node.scrollLeft, y: node.scrollTop });
-        }
+    const ancestors: { element: HTMLElement; x: number; y: number }[] = [];
+    for (let node = trigger?.parentElement; node && node !== document.body; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) {
+        ancestors.push({ element: node, x: node.scrollLeft, y: node.scrollTop });
       }
-      featuredReturnRef.current = { id, opened:false, trigger, x: window.scrollX, y: window.scrollY, ancestors };
     }
+    featuredReturnRef.current = { id, opened:false, trigger, x: window.scrollX, y: window.scrollY, ancestors };
     handleOpenCollection(id);
-  }, [handleOpenCollection, isOwner]);
+  }, [handleOpenCollection]);
 
   useEffect(() => {
     const entry = featuredReturnRef.current;
