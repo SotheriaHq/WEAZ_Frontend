@@ -181,3 +181,31 @@
 .desktop-runway-details .runway-brand-name {font-size:16px;font-weight:750;line-height:1.25;}
 .desktop-runway-details .runway-brand-handle {font-size:12px;font-weight:650;line-height:1.3;color:var(--text-primary);}
 .desktop-runway-details .runway-description {font-size:11px;font-weight:400;line-height:1.3;overflow-wrap:anywhere;}
+
+/* Reels stage (owner, 26 Dec): no position counter row above the media. The
+   up and down cues and help sit on the media itself, so the look fills the
+   whole centre column. */
+.desktop-runway-center {position:relative;gap:0;}
+.desktop-runway-stage-controls {position:absolute;top:12px;right:12px;z-index:20;flex-direction:column;gap:6px;min-height:0;padding:4px;border-radius:999px;background:rgba(0,0,0,.42);backdrop-filter:blur(6px);}
+.desktop-runway-stage-controls button {min-width:32px;min-height:32px;border:0;border-radius:999px;color:#fff;background:transparent;font-size:15px;font-weight:700;}
+.desktop-runway-stage-controls button:hover {background:rgba(255,255,255,.16);}
+.desktop-runway-scroll-cue {position:absolute;left:50%;bottom:14px;z-index:20;transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font-size:12px;font-weight:600;pointer-events:none;white-space:nowrap;}
+.desktop-runway-center:has([data-runway-gallery=true]) .desktop-runway-scroll-cue {bottom:calc(5.5rem + 10px);}
+
+/* Threads, their count and Clip ride on the media, as on mobile and native. */
+.desktop-runway-media-rail {position:absolute;right:12px;bottom:56px;z-index:16;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 6px;border-radius:999px;background:rgba(0,0,0,.42);backdrop-filter:blur(6px);color:#fff;}
+[data-runway-gallery=true] .desktop-runway-media-rail {bottom:calc(5.5rem + 10px);}
+.desktop-runway-media-rail .thread-button-root {display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;}
+.desktop-runway-media-rail .thread-button-root button {color:#fff;font-size:10px;font-weight:700;text-shadow:none;}
+.desktop-runway-media-rail-clip {display:flex;flex-direction:column;align-items:center;gap:2px;min-width:40px;color:#fff;background:transparent;border:0;}
+.desktop-runway-media-rail-label {font-size:10px;font-weight:700;line-height:1.1;}
+
+/* Clip moved to the media, so three secondary actions remain in the panel. */
+.desktop-runway-actions .desktop-runway-action-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+
+/* Discover tools show as icons; a field opens only when its icon is tapped. */
+.desktop-runway-filter-tools {display:flex;justify-content:center;gap:6px;}
+.desktop-runway-discovery .desktop-runway-filter-tools button {display:flex;align-items:center;justify-content:center;width:34px;height:32px;padding:0;font-size:15px;border-radius:8px;}
+.desktop-runway-filter-tools button[aria-expanded=true],.desktop-runway-filter-tools button[data-active=true] {border-color:var(--color-primary,var(--brand-primary));background:var(--surface-muted);}
+.desktop-runway-filter-field {display:grid;gap:4px;}
+.desktop-runway-guide-skip {margin-right:auto;}
