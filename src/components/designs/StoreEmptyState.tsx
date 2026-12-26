@@ -40,14 +40,14 @@ const EMPTY_STATES: Record<EmptyStateType, {
   actionLabel?: string;
 }> = {
   'no-products': {
-    icon: <Package size={48} className="text-purple-400" />,
+    icon: <Package size={48} className="text-calm" />,
     emoji: '✨',
     title: 'No products yet',
     description: 'This store is just getting started. Check back soon for amazing fashion pieces!',
     actionLabel: 'Explore Other Stores',
   },
   'no-collections': {
-    icon: <Package size={48} className="text-purple-400" />,
+    icon: <Package size={48} className="text-calm" />,
     emoji: '🧵',
     title: 'No collections yet',
     description: 'This brand hasn\'t published any collections yet. Check back soon!',
@@ -68,7 +68,7 @@ const EMPTY_STATES: Record<EmptyStateType, {
     actionLabel: 'Go to Marketplace',
   },
   'store-setup': {
-    icon: <Sparkles size={48} className="text-purple-500" />,
+    icon: <Sparkles size={48} className="text-calm" />,
     emoji: '🎨',
     title: 'Set up your store',
     description: 'Your store is ready to go! Add your first products and start selling your amazing fashion pieces.',
@@ -222,15 +222,15 @@ const StoreEmptyState: React.FC<StoreEmptyStateProps> = ({
       </p>
 
       {firstTimeGuide.length > 0 ? (
-        <div className="mb-8 w-full max-w-md surface-card rounded-2xl border border-gray-200/60 bg-gradient-to-br from-purple-50 via-fuchsia-50 to-white dark:border-white/10 dark:from-purple-500/10 dark:via-fuchsia-500/10 dark:to-white/5 p-4 text-left">
-          <div className="flex items-center gap-2 text-sm font-semibold text-purple-800 dark:text-purple-200">
+        <div className="mb-8 w-full max-w-md surface-card rounded-2xl border border-gray-200/60 bg-gradient-to-br from-neutral-50 via-neutral-50 to-white dark:border-white/10 dark:from-white/[0.04] dark:via-white/[0.02] dark:to-white/5 p-4 text-left">
+          <div className="flex items-center gap-2 text-sm font-semibold text-calm-text">
             <span aria-hidden="true">🧭</span>
             First-time guide
           </div>
           <div className="mt-3 space-y-2 text-sm text-gray-700 dark:text-gray-300">
             {firstTimeGuide.map((step, index) => (
               <div key={step} className="flex items-start gap-2">
-                <span className="mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-purple-600 text-[11px] font-bold text-white">
+                <span className="mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-calm text-[11px] font-bold text-calm-on">
                   {index + 1}
                 </span>
                 <span>{step}</span>
@@ -251,7 +251,7 @@ const StoreEmptyState: React.FC<StoreEmptyStateProps> = ({
       {type === 'no-results' && onClearFilters && (
         <button
           onClick={onClearFilters}
-          className="mt-4 text-sm text-purple-600 dark:text-purple-400 hover:underline"
+          className="mt-4 text-sm text-link hover:underline"
         >
           Clear all filters
         </button>
