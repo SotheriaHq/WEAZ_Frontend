@@ -1,4 +1,4 @@
-import { resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
+import StoreStatusBadge, { resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
 import { catalogTaskAliases, collectionListChanged, filterCatalogTaskPlaceholders, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -2346,8 +2346,11 @@ const ProfilePage: React.FC = () => {
               Content: isOwner ? 'My Content' : 'Content',
               Store: storeTabAvailability !== 'UNKNOWN' ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className={`size-2 rounded-full ${storeTabAvailability === 'OPEN' ? 'bg-emerald-500' : storeTabAvailability === 'CLOSED' ? 'bg-rose-500' : 'bg-amber-500'}`} />
-                  Store<span className="sr-only"> ({STORE_STATUS_DESCRIPTORS[storeTabAvailability].label})</span>
+                  Store
+                  <span aria-hidden="true" className="inline-flex shrink-0">
+                    <StoreStatusBadge storeStatus={storeTabAvailability} size={14} showLabel className="shrink-0" />
+                  </span>
+                  <span className="sr-only"> ({STORE_STATUS_DESCRIPTORS[storeTabAvailability].label})</span>
                 </span>
               ) : 'Store',
             }}

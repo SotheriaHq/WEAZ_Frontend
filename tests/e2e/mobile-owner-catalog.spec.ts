@@ -90,6 +90,28 @@ async function dismissConsent(page:Page){
 async function noHorizontalOverflow(page:Page){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
 }
+for(const width of [320,390]){
+  test(`owner Store availability badge remains readable at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page);
+    await page.goto('/profile?tab=Store');
+    const store=page.getByRole('tab',{name:'Store (Open)'});
+    await expect(store).toBeVisible({timeout:20000});
+    await dismissConsent(page);
+    const badge=store.locator('[data-store-status="OPEN"]');
+    await expect(page.locator('[data-store-status]')).toHaveCount(1);
+    await expect(badge).toBeVisible();
+    const label=badge.getByText('Open',{exact:true});
+    await expect(label).toBeVisible();
+    await expect(store.locator('svg[data-aru-icon="store-open"]')).toBeVisible();
+    const labelBounds=await label.boundingBox();
+    const tabBounds=await store.boundingBox();
+    expect(labelBounds!.x).toBeGreaterThanOrEqual(tabBounds!.x);
+    expect(labelBounds!.x+labelBounds!.width).toBeLessThanOrEqual(Math.min(width,tabBounds!.x+tabBounds!.width)+1);
+    expect(labelBounds!.width).toBeGreaterThan(20);
+    await noHorizontalOverflow(page);
+  });
+}
 for(const width of [360,430]){
   test(`compact owner Store, Content and About at ${width}px`,async({page},info)=>{
     await page.setViewportSize({width,height:850});
@@ -101,7 +123,11 @@ for(const width of [360,430]){
     const brandBanner=page.getByRole('img',{name:/Fixture Atelier.*banner/i});
     await expect(brandBanner).toBeVisible();
     expect((await brandBanner.boundingBox())!.height).toBeLessThanOrEqual(170);
-    await expect(page.locator('[data-store-status]')).toHaveCount(0);
+    // Availability belongs on the Store tab, not duplicated in the profile header.
+    await expect(page.locator('[data-store-status]')).toHaveCount(1);
+    await expect(store.locator('[data-store-status="OPEN"]')).toBeVisible();
+    await expect(store.locator('[data-store-status="OPEN"]').getByText('Open',{exact:true})).toBeVisible();
+    await expect(store.locator('svg[data-aru-icon="store-open"]')).toBeVisible();
     await expect(page.getByRole('button',{name:/^Notifications/})).toHaveCount(0);
     const menu=page.getByRole('button',{name:/Profile menu/});
     await expect(menu).toBeVisible();
