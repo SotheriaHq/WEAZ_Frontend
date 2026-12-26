@@ -170,10 +170,41 @@
 .card-actions__row:has(> :only-child) {
   grid-template-columns: 1fr;
 }
+/* Footer controls are deliberate compact outlined buttons, distinct from
+   the unbacked photo rail. Full labels and existing targets remain intact. */
 [data-compact-brand-design='true'] .card-actions__row {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(36px,1.25fr) minmax(36px,1fr);
+  gap: 4px;
+  margin-top: 2px;
 }
-[data-compact-brand-design='true'] .card-actions__button--comments {
-  flex: 1 1 0;
+[data-compact-brand-design='true'] .card-actions__row:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+[data-compact-brand-design='true'] .card-actions__row .card-actions__button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 3px 4px;
+  gap: 2px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: transparent;
+}
+[data-compact-brand-design='true'] .card-actions__row .card-actions__button:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+[data-compact-brand-design='true'] .card-actions__row .card-actions__icon {
+  flex-shrink: 0;
+}
+[data-compact-brand-design='true'] .card-actions__row .card-actions__label {
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 180px) {
+  [data-compact-brand-design='true'] .card-actions__row .card-actions__button {
+    flex-direction: row;
+    gap: 4px;
+  }
 }
