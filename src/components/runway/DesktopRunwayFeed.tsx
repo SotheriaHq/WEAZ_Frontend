@@ -65,6 +65,13 @@ type Props = {
   discoveryCategory?: string;
 };
 
+type DiscoveryTool = 'search' | 'tag' | 'sort';
+const DISCOVERY_TOOLS: ReadonlyArray<{key: DiscoveryTool; label: string; icon: string}> = [
+  {key: 'search', label: 'Search designs', icon: '🔍'},
+  {key: 'tag', label: 'Filter by tag', icon: '🏷️'},
+  {key: 'sort', label: 'Sort designs', icon: '↕️'},
+];
+
 export default function DesktopRunwayFeed({items, initialDesignId, focusComments = false, hasMore, loadingMore, onLoadMore, onActiveDesignChange, onCommentCountChange, discoveryItems, discoveryHasMore, discoveryLoadingMore, onLoadMoreDiscovery, onPickExternal, remoteDiscovery = false, discoveryCategory}: Props) {
   useScrollLock(true, false);
   useLockShellViewport(true);
@@ -89,6 +96,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
   const [form, setForm] = useState({query: '', tag: ''});
   const [filter, setFilter] = useState(form);
   const [sort, setSort] = useState<'recommended' | 'newest' | 'random'>('recommended');
+  const [openTool, setOpenTool] = useState<DiscoveryTool | null>(null);
   const discovery = useInfiniteQuery({
     queryKey: ['standard-runway-discovery', accountId ?? 'guest', anchorDesignId, filter, sort, discoveryCategory],
     initialPageParam: null as string | null,
@@ -174,11 +182,12 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
     <div className="desktop-runway-stage">
       <section className="desktop-runway-center" aria-label="Runway stage">
         <RunwayGuide key={accountId ?? "guest"} actorId={accountId} auto={!focusComments}>
+          {/* Reels, not a gallery: no position counter (a feed can hold
+              millions of looks), only up and down cues on the media itself. */}
           <button type="button" onClick={() => move(index - 1)} onKeyDown={handleStageKey} aria-disabled={index === 0} aria-label="Previous design">↑</button>
-          <span className="desktop-runway-progress" aria-live="polite">{index + 1} / {source.length}</span>
-          {!hasExplored && source.length > 1 ? <span className="desktop-runway-scroll-cue">Scroll to explore <span aria-hidden="true" className="desktop-runway-scroll-chevron">⌄</span></span> : null}
           <button type="button" onClick={() => move(index + 1)} onKeyDown={handleStageKey} aria-disabled={index === source.length - 1} aria-label="Next design">↓</button>
         </RunwayGuide>
+        {!hasExplored && source.length > 1 ? <span className="desktop-runway-scroll-cue">Scroll to explore <span aria-hidden="true" className="desktop-runway-scroll-chevron">⌄</span></span> : null}
         <div ref={viewport} className="desktop-runway-viewport" role="region" aria-label="Scroll through designs" tabIndex={0}
           aria-description="Use the mouse wheel or up and down arrows to change designs. Left and right arrows change images."
           onKeyDown={handleStageKey}
@@ -219,12 +228,26 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
           else void discovery.refetch();
         }}>↻</button> : null}</div>
         {remoteDiscovery ? <form className="desktop-runway-filter" onSubmit={event => {event.preventDefault();setFilter({query:form.query.trim(),tag:form.tag.trim()});}}>
-          <input type="search" maxLength={100} aria-label="Search discovery" placeholder="Search designs" value={form.query} onChange={event => setForm({...form,query:event.target.value})}/>
-          <input maxLength={80} aria-label="Filter discovery by tag" placeholder="Tag" value={form.tag} onChange={event => setForm({...form,tag:event.target.value})}/>
-          <button type="submit">Apply filters</button>
-          <select aria-label="Sort discovery" value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
-            <option value="recommended">Recommended</option><option value="newest">Newest</option><option value="random">Random</option>
-          </select>
+          {/* Icons first; a field opens only when tapped, so the rail keeps its space for looks. */}
+          <div className="desktop-runway-filter-tools" role="group" aria-label="Discovery tools">
+            {DISCOVERY_TOOLS.map(tool => <button key={tool.key} type="button" aria-label={tool.label} title={tool.label}
+              aria-expanded={openTool === tool.key} aria-controls={`desktop-runway-tool-${tool.key}`}
+              data-active={(tool.key === 'search' && filter.query) || (tool.key === 'tag' && filter.tag) || (tool.key === 'sort' && sort !== 'recommended') ? 'true' : undefined}
+              onClick={() => setOpenTool(previous => previous === tool.key ? null : tool.key)}><span aria-hidden="true">{tool.icon}</span></button>)}
+          </div>
+          {openTool === 'search' ? <div id="desktop-runway-tool-search" className="desktop-runway-filter-field">
+            <input autoFocus type="search" maxLength={100} aria-label="Search discovery" placeholder="Search designs" value={form.query} onChange={event => setForm({...form,query:event.target.value})}/>
+            <button type="submit">Apply filters</button>
+          </div> : null}
+          {openTool === 'tag' ? <div id="desktop-runway-tool-tag" className="desktop-runway-filter-field">
+            <input autoFocus maxLength={80} aria-label="Filter discovery by tag" placeholder="Tag" value={form.tag} onChange={event => setForm({...form,tag:event.target.value})}/>
+            <button type="submit">Apply filters</button>
+          </div> : null}
+          {openTool === 'sort' ? <div id="desktop-runway-tool-sort" className="desktop-runway-filter-field">
+            <select autoFocus aria-label="Sort discovery" value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
+              <option value="recommended">Recommended</option><option value="newest">Newest</option><option value="random">Random</option>
+            </select>
+          </div> : null}
         </form> : null}
         <div className="desktop-runway-rail-list">
           {candidates.map(item => <button type="button" key={runwayIdentity(item)} className="desktop-runway-rail-card" aria-label={item.collectionTitle} aria-current={runwayIdentity(item) === runwayIdentity(active) ? 'true' : undefined} onClick={() => {

@@ -24,6 +24,7 @@ import { formatPrice } from '@/utils/helpers';
 import { getAvatarFallback, resolveProfileImageSource } from '@/utils/profileImage';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
+import OrdersOffStamp from '@/components/commerce/OrdersOffStamp';
 import { useBagFlow } from '@/features/bagging/BagFlowProvider';
 import {
   ownsDesignBrand,
@@ -562,7 +563,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       isOwnBrandContent ||
                       brandBagBlocked
                     }
-                    className={`${ACTION_TILE_CLASS} ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""} ${embeddedPanel ? "text-primary hover:bg-[color:var(--surface-muted)]" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
+                    className={`relative ${ACTION_TILE_CLASS} ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""} ${embeddedPanel ? "text-primary hover:bg-[color:var(--surface-muted)]" : "bg-indigo-600 text-white hover:bg-indigo-500"} disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 dark:disabled:bg-slate-700 dark:disabled:text-slate-400`}
                     onClick={() => {
                       void handleOpenDesignCustomOrder();
                     }}
@@ -578,7 +579,9 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                               : 'Bag this design as a custom order'
                     }
                     aria-label={BAG_IT_LABEL}
+                    data-orders-off={ordersOff ? '' : undefined}
                   >
+                    {ordersOff ? <OrdersOffStamp className="-top-2" /> : null}
                     <BagPulseIcon
                       status={
                         openingCustomComposer || resolvingCustomConfiguration
@@ -836,7 +839,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         </button>
                       </div>
 
-                      <h1 className="mt-2 text-base font-bold leading-snug text-slate-900 dark:text-white">
+                      <h1 className="aru-content-title mt-2 text-base font-bold leading-snug">
                         {item.collectionTitle}
                       </h1>
 
@@ -858,8 +861,10 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                           }}
                           title={bagTitle}
                           aria-label={BAG_IT_LABEL}
-                          className={`inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-300 ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""}`}
+                          data-orders-off={ordersOff ? '' : undefined}
+                          className={`relative inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-300 ${isAuth && isRegularViewer && !bagDisabled && customConfigurationId ? "aru-bag-action-pulse" : ""}`}
                         >
+                          {ordersOff ? <OrdersOffStamp className="-top-2" /> : null}
                           <BagPulseIcon status={bagStatus} context="detail" size={26} disabled={bagDisabled} />
                           {openingCustomComposer ? 'Loading...' : BAG_IT_LABEL}
                         </button>
@@ -1100,6 +1105,32 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 />}
               </div>
 
+              {embeddedPanel && item?.id ? (
+                <div className="desktop-runway-media-rail" role="group" aria-label="Look actions">
+                  <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
+                    initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
+                    ownerId={item.brandId} parentCollectionId={item.collectionId} size={22} />
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      desktopClipMotion.trigger();
+                      handleToggleSave();
+                    }}
+                    disabled={saveBusy}
+                    aria-pressed={isSaved}
+                    aria-label={clipActionLabel(isSaved)}
+                    title={isOwnBrandContent ? CLIP_OWN_CONTENT_TOAST : clipActionHint(isSaved)}
+                    className="desktop-runway-media-rail-clip disabled:opacity-50"
+                  >
+                    <span ref={desktopClipMotion.ref} aria-hidden="true" className="aru-motion-wrap leading-none">
+                      <AruIcon name="clip" size={22} active={isSaved} theme="dark" />
+                    </span>
+                    <span className="desktop-runway-media-rail-label">{clipActionLabel(isSaved)}</span>
+                  </button>
+                </div>
+              ) : null}
+
               {showMediaNav ? (
                 <>
                   <button
@@ -1198,11 +1229,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
                 </div>
 
-                  {embeddedPanel && item?.id ? <div className="desktop-runway-reaction">
-                    <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
-                      initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
-                      ownerId={item.brandId} parentCollectionId={item.collectionId} size={19} />
-                  </div> : null}
 
                 {/* Title + description */}
                 <div className={embeddedPanel ? 'relative' : undefined}>
@@ -1277,7 +1303,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 <div className={embeddedPanel ? "desktop-runway-action-grid" : "grid grid-cols-6 gap-1.5"}>
                   {embeddedPanel ? <div className="desktop-runway-primary-actions">{desktopBagAction}{desktopMessageAction}</div> : <>{desktopBagAction}{desktopMessageAction}</>}
 
-                  <button
+                  {/* On Runway, Clip sits on the media with threads, as on mobile and native. */}
+                  {!embeddedPanel ? <button
                     type="button"
                     onClick={() => {
                       desktopClipMotion.trigger();
@@ -1292,7 +1319,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       <AruIcon name="clip" size={17} active={isSaved} />
                     </span>
                     <span className={ACTION_TILE_LABEL_CLASS}>{clipActionLabel(isSaved)}</span>
-                  </button>
+                  </button> : null}
 
                   <button
                     type="button"

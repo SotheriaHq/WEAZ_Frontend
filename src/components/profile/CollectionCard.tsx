@@ -899,7 +899,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         )}
       {ownerTextBelow && !richTextBelow && (
         <div data-owner-card-metadata className="min-w-0 space-y-1 p-2.5 text-theme">
-          <h3 className="text-sm font-bold leading-tight [overflow-wrap:anywhere]">{displayTitle}</h3>
+          <h3 className="aru-content-title text-sm font-bold leading-tight [overflow-wrap:anywhere]">{displayTitle}</h3>
           {isDeleted ? <p className="text-xs text-theme-secondary">Deleted</p> : isDraft ? <p className="text-xs text-theme-secondary">Draft</p> : reviewStatusLabel || ['IN_REVIEW','CHANGES_REQUESTED','REJECTED','FAILED'].includes(backendStatus) ? <p className="text-xs text-theme-secondary">{reviewStatusLabel || getContentStatusLabel(backendStatus)}</p> : null}
           <div className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
             {(baseBand || saleBand) && (
@@ -928,7 +928,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
               </div>
             </div>
           )}
-          <h3 className="text-sm font-bold leading-snug [overflow-wrap:anywhere]">{displayTitle}</h3>
+          <h3 className="aru-content-title text-sm font-bold leading-snug [overflow-wrap:anywhere]">{displayTitle}</h3>
           {!compactPublishedDesign && previewSources.length > 1 && previewSources[hoverFrame]?.productName && <p className="text-xs text-theme-secondary [overflow-wrap:anywhere]">{previewSources[hoverFrame].productName}</p>}
           <div className="flex flex-wrap items-baseline justify-between gap-1">
             {(baseBand || saleBand) && <div className="min-w-0 [overflow-wrap:anywhere]">

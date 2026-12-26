@@ -104,7 +104,7 @@ describe('Studio overview truthful compact presentation',()=>{
   it('collapses standalone notifications only in Studio with an accessible unread route',()=>{
     expect(navbarSource).toContain('user && !secondaryPageTitle && !hideStandaloneNotifications');
     expect(navbarSource).toContain('(collapseNotificationsIntoProfile && isMobileViewport) || isStudioProfileMenu');
-    expect(navbarSource).toContain('notificationsInProfile && <NotificationCountSlot count={unreadCount}');
+    expect(navbarSource).toContain('notificationsInProfile && <NotificationAvatarBadge count={unreadCount}');
     expect(navbarSource).toContain("Notifications <NotificationCountSlot count={unreadCount}");
     expect(navbarSource).toContain('goToNotifications();');
   });

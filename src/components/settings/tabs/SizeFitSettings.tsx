@@ -117,7 +117,7 @@ const SizeFitSettings: React.FC = () => {
                 className={`min-h-11 rounded-2xl border px-3 py-2.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] ${
                   selected
                     ? 'border-indigo-600 bg-indigo-600 text-white'
-                    : 'border-indigo-200/80 bg-indigo-50/70 text-indigo-900 hover:border-indigo-400 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-100'
+                    : 'border-indigo-200/80 bg-indigo-50/70 text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-100'
                 }`}
               >
                 {option.label}

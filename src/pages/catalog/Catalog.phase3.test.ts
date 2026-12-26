@@ -109,7 +109,7 @@ describe('mobile owner brand catalog', () => {
     const navbar = readSource('src/components/Navbar.tsx');
     expect(navbar).toContain('collapseNotificationsIntoProfile && isMobileViewport');
     expect(navbar).toContain('Profile menu, ${unreadCount} unread notifications');
-    expect(navbar).toContain('notificationsInProfile && <NotificationCountSlot');
+    expect(navbar).toContain('notificationsInProfile && <NotificationAvatarBadge');
     expect(readSource('src/components/catalog/ProfileLayout.tsx')).toContain('collapseNotificationsIntoProfile={ownerCatalogHeader}');
     const header = readSource('src/components/catalog/ProfileHeader.tsx');
     // Every viewer gets the bottom shade under the white name, not only the owner.
