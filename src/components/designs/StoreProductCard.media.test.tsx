@@ -48,9 +48,10 @@ describe('Store product card media entry', () => {
     expect(stamp.closest('[data-orders-off-stamp]')).toHaveClass('pointer-events-none', 'absolute');
     expect(stamp.closest('[data-orders-off-stamp]')?.parentElement).toBe(bag.parentElement);
     expect(bag).toBeDisabled();
-    expect(bag).toHaveClass('bg-purple-600/60', 'text-white');
+    expect(bag).toHaveClass('bg-gray-200', 'cursor-not-allowed');
     expect(bag).not.toHaveClass('wiez-bag-heartbeat');
-    expect(bag).not.toHaveClass('bg-gray-200');
+    expect(bag).not.toHaveClass('bg-purple-600');
+    expect(stamp).toHaveClass('text-rose-900');
     fireEvent.click(bag);
     expect(bagProductMock).not.toHaveBeenCalled();
     expect(screen.getByAltText('Fixture closed')).toBeVisible();
@@ -66,7 +67,7 @@ describe('Store product card media entry', () => {
     const bag = screen.getByRole('button', { name: 'Bag It' });
     expect(bag).toBeDisabled();
     expect(bag).toHaveClass('bg-gray-200');
-    expect(bag).not.toHaveClass('bg-purple-600/60');
+    expect(bag).not.toHaveClass('bg-purple-600');
     expect(bag).not.toHaveClass('wiez-bag-heartbeat');
     fireEvent.click(bag);
     expect(onClick).not.toHaveBeenCalled();
