@@ -270,3 +270,83 @@
     font-size: 0.8125rem;
   }
 }
+
+
+/* Size chart expansion remains bounded by its own panel. Numeric ranges are
+   not truncated: if the table needs more room, scroll just the table. */
+.store-policy-size-chart,
+.store-policy-size-chart .store-policy-chart-content,
+.store-policy-size-chart .store-policy-chart-preview,
+.store-policy-size-chart .store-policy-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.store-policy-size-chart .store-policy-chart-preview,
+.store-policy-size-chart .store-policy-table-scroll {
+  width: 100%;
+}
+
+.store-policy-size-chart .store-policy-table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+}
+
+.store-policy-size-chart .store-policy-table-scroll:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: -2px;
+}
+
+.store-policy-size-chart .store-policy-chart-header {
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.store-policy-size-chart .store-policy-chart-header > :first-child,
+.store-policy-size-chart .store-policy-chart-header > :first-child > :last-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.store-policy-size-chart .store-policy-chart-header > :last-child,
+.store-policy-size-chart .store-policy-section-icon {
+  flex-shrink: 0;
+}
+
+.store-policy-size-chart .store-policy-chart-title {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.store-policy-size-chart .store-policy-preset-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.store-policy-size-chart .store-policy-preset {
+  min-width: 0;
+  transform: none;
+}
+
+.store-policy-size-chart .store-policy-preset :is(h5, p) {
+  overflow-wrap: anywhere;
+}
+
+.store-policy-size-chart .store-policy-preset-recommendation {
+  position: static;
+  align-self: flex-end;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.store-policy-size-chart .store-policy-upload {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.store-policy-size-chart .store-policy-image-preview {
+  max-width: 100%;
+  min-width: 0;
+}
