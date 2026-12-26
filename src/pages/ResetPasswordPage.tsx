@@ -296,7 +296,7 @@ const ResetPasswordPage: React.FC = () => {
                   Password reset successfully!
                 </h2>
                 <p className="text-sm auth-muted leading-relaxed mb-8">
-                  Your password has been updated. You can now sign in to {PRODUCT_NAME} with your new password.
+                  Your password has been updated. If another account is open, sign out of that account first, then sign in to {PRODUCT_NAME} with your new password.
                 </p>
                 <Link
                   to="/login"
