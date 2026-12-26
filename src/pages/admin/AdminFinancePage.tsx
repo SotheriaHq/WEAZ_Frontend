@@ -33,6 +33,7 @@ import { formatPaymentMinor, readPaymentBreakdown } from '@/pages/checkout/payme
 import { describeReconciliationCoverage } from './reconciliationCoverage';
 import ProviderFeeEvidencePreview from './ProviderFeeEvidencePreview';
 import StandardDeliveryPilot from './StandardDeliveryPilot';
+import LedgerMovementAmounts from './LedgerMovementAmounts';
 
 type FinanceTab =
   | 'overview'
@@ -181,8 +182,6 @@ type TransactionGroup = {
   title: string;
   brandName: string | null;
   buyerName: string | null;
-  currency: string;
-  gross: number;
   latestAt: string;
   typeCounts: Record<string, number>;
   items: AdminFinanceTransaction[];
@@ -920,7 +919,6 @@ const AdminFinancePage: React.FC = () => {
           : `entry:${transaction.id}`;
 
       const existing = groups.get(key);
-      const amount = Number(transaction.totalAmount) || 0;
       const at = transaction.createdAt;
 
       if (!existing) {
@@ -931,8 +929,6 @@ const AdminFinancePage: React.FC = () => {
           title: transaction.referenceTitle || transaction.description || 'Untitled',
           brandName: transaction.brand?.name ?? null,
           buyerName: transaction.buyerName ?? null,
-          currency: transaction.currency,
-          gross: amount,
           latestAt: at,
           typeCounts: { [transaction.type]: 1 },
           items: [transaction],
@@ -940,7 +936,6 @@ const AdminFinancePage: React.FC = () => {
         continue;
       }
 
-      existing.gross += amount;
       existing.items.push(transaction);
       existing.typeCounts[transaction.type] = (existing.typeCounts[transaction.type] ?? 0) + 1;
       if (at && (!existing.latestAt || new Date(at) > new Date(existing.latestAt))) {
@@ -1326,7 +1321,7 @@ const AdminFinancePage: React.FC = () => {
           )}
 
           {activeTab === 'transactions' && (
-            <Panel title="Ledger Transactions" description="Filterable payment, release, payout, refund, and reversal activity">
+            <Panel title="Ledger Transactions" description="Filterable payment, release, payout, refund, and reversal activity. Movement amounts are not payment totals.">
               <div className="grid gap-3 pb-4 md:grid-cols-2 xl:grid-cols-4">
                 <UniversalSelect value={transactionTypeFilter} onChange={setTransactionTypeFilter} options={SELECTS.transactionType} placeholder="Transaction type" />
                 <UniversalSelect value={transactionReferenceFilter} onChange={setTransactionReferenceFilter} options={SELECTS.transactionReference} placeholder="Reference type" />
@@ -1347,7 +1342,7 @@ const AdminFinancePage: React.FC = () => {
                       <th className="px-4 py-3 font-medium">Activity</th>
                       <th className="px-4 py-3 font-medium">Parties</th>
                       <th className="px-4 py-3 font-medium">Last movement</th>
-                      <th className="px-4 py-3 text-right font-medium">Total</th>
+                      <th className="px-4 py-3 text-right font-medium">Movement amounts</th>
                       <th className="px-4 py-3 font-medium" />
                     </tr>
                   </thead>
@@ -1381,9 +1376,7 @@ const AdminFinancePage: React.FC = () => {
                           <div className="mt-0.5 text-xs text-slate-400">{formatDate(group.latestAt)}</div>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <div className="text-base font-bold tabular-nums text-slate-900 dark:text-white">
-                            {amountOf(group.gross, group.currency)}
-                          </div>
+                          <LedgerMovementAmounts items={group.items} />
                           <div className="mt-0.5 text-xs text-slate-400">
                             {group.items.length} {group.items.length === 1 ? 'entry' : 'entries'}
                           </div>
@@ -2039,9 +2032,7 @@ const AdminFinancePage: React.FC = () => {
                   <span className="not-italic text-slate-400"> · </span>
                   {selectedTransactionGroup.buyerName || '—'}
                 </div>
-                <div className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">
-                  {amountOf(selectedTransactionGroup.gross, selectedTransactionGroup.currency)}
-                </div>
+                <LedgerMovementAmounts items={selectedTransactionGroup.items} />
               </div>
             </div>
 

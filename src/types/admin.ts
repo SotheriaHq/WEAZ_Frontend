@@ -1640,6 +1640,7 @@ export interface AdminLedgerTransaction {
     | 'ESCROW_RELEASE'
     | 'PAYOUT_DISBURSED'
     | 'REFUND_ISSUED'
+    | 'PROVIDER_FEE'
     | 'REVERSAL';
   description: string;
   referenceType?: string | null;
