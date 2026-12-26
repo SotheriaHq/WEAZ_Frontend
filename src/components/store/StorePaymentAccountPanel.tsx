@@ -325,6 +325,16 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
   const [saving, setSaving] = useState(false);
   const [syncNotice, setSyncNotice] = useState<PayoutSyncNotice | null>(null);
   const syncInFlight = useRef(false);
+  // The result of a save appears under the form. After the verification
+  // dialog closes, the page can be scrolled far from it, so bring it into view.
+  const syncNoticeRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!syncNotice) return;
+    const node = syncNoticeRef.current;
+    if (!node) return;
+    if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    node.focus({ preventScroll: true });
+  }, [syncNotice]);
   const [syncAction, setSyncAction] = useState<'primary' | 'resync' | null>(null);
   const [accountResponse, setAccountResponse] = useState<StorePaymentAccountResponse | null>(null);
   const [banks, setBanks] = useState<StorePaymentBankOption[]>([]);
@@ -1274,7 +1284,7 @@ const StorePaymentAccountPanel: React.FC<StorePaymentAccountPanelProps> = ({
         </div>
       </div>
 
-      {syncNotice && <div role={syncNotice.tone === 'error' ? 'alert' : 'status'} className="rounded-xl px-3 py-2 text-sm break-words bg-[color:var(--surface-muted)] text-[color:var(--text-primary)]">
+      {syncNotice && <div ref={syncNoticeRef} tabIndex={-1} role={syncNotice.tone === 'error' ? 'alert' : 'status'} className="rounded-xl px-3 py-2 text-sm break-words bg-[color:var(--surface-muted)] text-[color:var(--text-primary)]">
         <p>{syncNotice.message}</p>
         {syncNotice.security && <Link to="/settings?tab=account-security" className="inline-flex min-h-11 items-center font-semibold underline">Open Password &amp; security</Link>}
       </div>}
