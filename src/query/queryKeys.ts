@@ -266,6 +266,11 @@ export const PRIVATE_QUERY_ROOTS = new Set<string>([
   'verification',
   'admin',
   'category-suggestions',
+  'comments',
+  'threaded',
+  'collection',
+  'custom-order-intake',
+  'products',
   'design-create',
 ]);
 

@@ -13,19 +13,20 @@ export const CommentsApi = {
     const { data } = await apiClient.post(pathForTarget(targetType, targetId), { content, parentId }, config);
     return unwrapApiResponse<CommentV2Dto>(data);
   },
-  async list(targetType: CommentTarget, targetId: string, cursor?: string, limit = 20) {
-    const { data } = await apiClient.get(pathForTarget(targetType, targetId), { params: { cursor, limit } });
+  async list(targetType: CommentTarget, targetId: string, cursor?: string, limit = 20, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity'>) {
+    const { data } = await apiClient.get(pathForTarget(targetType, targetId), { ...config, params: { cursor, limit } });
     return unwrapApiResponse<PageResult<CommentV2Dto>>(data);
   },
-  async replies(commentId: string, cursor?: string, limit = 20) {
-    const { data } = await apiClient.get(`/api/v1/comments/${commentId}/replies`, { params: { cursor, limit } });
+  async replies(commentId: string, cursor?: string, limit = 20, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity'>) {
+    const { data } = await apiClient.get(`/api/v1/comments/${commentId}/replies`, { ...config, params: { cursor, limit } });
     return unwrapApiResponse<PageResult<CommentV2Dto>>(data);
   },
-  async toggleThread(commentId: string) {
+  async toggleThread(commentId: string, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity'>) {
     const clientEventId = (globalThis.crypto && 'randomUUID' in globalThis.crypto)
       ? (globalThis.crypto as any).randomUUID()
       : undefined;
     const { data } = await apiClient.post(`/api/v1/comments/${commentId}/thread`, {}, {
+      ...config,
       headers: clientEventId ? { 'x-client-event-id': clientEventId } : undefined,
     });
     return unwrapApiResponse<{ threaded: boolean; threadCount: number }>(data);
@@ -42,8 +43,8 @@ export const CommentsApi = {
     const { data } = await apiClient.get(`/api/v1/comments/${commentId}/stats`);
     return unwrapApiResponse<{ threadCount: number; replyCount: number }>(data);
   },
-  async listUnifiedForCollection(collectionId: string, cursor?: string, limit = 20) {
-    const { data } = await apiClient.get(`/api/v1/collections/${collectionId}/comments-unified`, { params: { cursor, limit } });
+  async listUnifiedForCollection(collectionId: string, cursor?: string, limit = 20, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity'>) {
+    const { data } = await apiClient.get(`/api/v1/collections/${collectionId}/comments-unified`, { ...config, params: { cursor, limit } });
     return unwrapApiResponse<PageResult<CommentV2Dto>>(data);
   },
 };

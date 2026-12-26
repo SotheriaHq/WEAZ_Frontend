@@ -143,6 +143,15 @@ describe('clearWebPrivateSessionState', () => {
     for (const key of keys) expect(localStorage.getItem(key)).toBeNull();
   });
 
+  it('clears viewer-specific comments, likes, collection access and intake counts', async () => {
+    const { clearWebPrivateSessionState } = await loadCleanupModule();
+    const client = new QueryClient();
+    const roots = ['comments', 'threaded', 'collection', 'custom-order-intake', 'products'];
+    for (const root of roots) client.setQueryData([root, 'item'], { mine: true });
+    await clearWebPrivateSessionState({ client });
+    for (const root of roots) expect(client.getQueryData([root, 'item'])).toBeUndefined();
+  });
+
   it('purges the Studio roots that used to outlive a sign-out', async () => {
     const { clearWebPrivateSessionState } = await loadCleanupModule();
     const client = new QueryClient();

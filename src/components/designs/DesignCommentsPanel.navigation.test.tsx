@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import DesignCommentsPanel from './DesignCommentsPanel';
 
-const mocks=vi.hoisted(()=>({load:vi.fn(),dispatch:vi.fn(),join:vi.fn(),unsub:vi.fn(),toast:vi.fn()}));
-vi.mock('react-redux',()=>({useSelector:()=>true,useDispatch:()=>mocks.dispatch}));
+const mocks=vi.hoisted(()=>({viewer:'a',load:vi.fn(),dispatch:vi.fn(),join:vi.fn(),unsub:vi.fn(),toast:vi.fn()}));
+vi.mock('react-redux',()=>({useSelector:(fn:(s:unknown)=>unknown)=>fn({user:{profile:{id:mocks.viewer},isAuthenticated:true}}),useDispatch:()=>mocks.dispatch}));
 vi.mock('@/realtime',()=>({useRealtime:()=>({joinCollection:mocks.join,joinCollectionMedia:mocks.join,
   joinComment:mocks.join,onComment:()=>mocks.unsub,degraded:false})}));
 vi.mock('@/query/queries',()=>({fetchUnifiedCollectionCommentsQuery:mocks.load,fetchCommentRepliesQuery:vi.fn(),
@@ -32,6 +32,16 @@ describe('Runway comments navigation',()=>{
     expect(screen.queryByText('Could not load comments.')).not.toBeInTheDocument();
     expect(screen.getByText('New look comment')).toBeVisible();
     expect(mocks.toast).not.toHaveBeenCalled();
+  });
+  it('remounts viewer-specific comment data instead of showing a previous account’s list state', async () => {
+    mocks.viewer='a';
+    mocks.load.mockReset().mockResolvedValueOnce(result('Old viewer comment')).mockResolvedValueOnce(result('New viewer comment'));
+    const view=render(panel('same'),{wrapper});
+    expect(await screen.findByText('Old viewer comment')).toBeVisible();
+    mocks.viewer='b';view.rerender(panel('same'));
+    expect(await screen.findByText('New viewer comment')).toBeVisible();
+    expect(screen.queryByText('Old viewer comment')).not.toBeInTheDocument();
+    mocks.viewer='a';
   });
   it('shows retry for a current load failure instead of a false empty thread',async()=>{
     mocks.load.mockReset().mockRejectedValueOnce(new Error('Network error')).mockResolvedValueOnce(result());
