@@ -433,7 +433,17 @@ test('homepage desktop Gallery and skippable guide are available without removin
   const unfocused=await input.evaluate(element=>getComputedStyle(element).backgroundColor);
   await input.focus();
   await expect(input).toHaveCSS('border-bottom-width','0px');
+  await expect(input).toHaveCSS('box-shadow','none');
+  await expect(composer).toHaveCSS('outline-width','3px');
+  await expect(composer).toHaveCSS('outline-style','solid');
   expect(await input.evaluate(element=>getComputedStyle(element).backgroundColor)).not.toEqual(unfocused);
+  // Text inputs can be :focus-visible on pointer focus too. Keep the same
+  // parent ring without an inset underline, and never submit a comment here.
+  await stage.focus();
+  await input.click();
+  await expect(input).toHaveCSS('box-shadow','none');
+  await expect(input).toHaveCSS('border-bottom-width','0px');
+  await expect(composer).toHaveCSS('outline-width','3px');
   await page.reload();
   await expect(page.getByRole('region',{name:'Scroll through designs'})).toBeVisible();
   await expect(guide).toHaveCount(0);
