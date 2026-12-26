@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StoreProductCard, { type StoreProduct } from './StoreProductCard';
+import { BagItButton } from '@/components/commerce/ProductTile';
 import { clearCachedMediaUrls } from '@/utils/mediaUrlCache';
 
 const api = vi.hoisted(() => ({ getSignedS3Url: vi.fn(), getSignedFileUrl: vi.fn(), getSignedMediaSourceUrl: vi.fn() }));
@@ -47,14 +48,28 @@ describe('Store product card media entry', () => {
     expect(stamp.closest('[data-orders-off-stamp]')).toHaveClass('pointer-events-none', 'absolute');
     expect(stamp.closest('[data-orders-off-stamp]')?.parentElement).toBe(bag.parentElement);
     expect(bag).toBeDisabled();
+    expect(bag).toHaveClass('bg-purple-600/60', 'text-white');
     expect(bag).not.toHaveClass('wiez-bag-heartbeat');
+    expect(bag).not.toHaveClass('bg-gray-200');
     fireEvent.click(bag);
     expect(bagProductMock).not.toHaveBeenCalled();
     expect(screen.getByAltText('Fixture closed')).toBeVisible();
     view.rerender(<StoreProductCard product={open} />);
     expect(screen.queryByText('Orders off', { exact: true })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bag It' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Bag It' })).toHaveClass('wiez-bag-heartbeat');
+    expect(screen.getByRole('button', { name: 'Bag It' })).toHaveClass('wiez-bag-heartbeat', 'bg-purple-600');
+  });
+
+  it('keeps ordinary unavailable or self-product actions neutral instead of applying Orders Off styling', () => {
+    const onClick = vi.fn();
+    render(<BagItButton disabled onClick={onClick} />);
+    const bag = screen.getByRole('button', { name: 'Bag It' });
+    expect(bag).toBeDisabled();
+    expect(bag).toHaveClass('bg-gray-200');
+    expect(bag).not.toHaveClass('bg-purple-600/60');
+    expect(bag).not.toHaveClass('wiez-bag-heartbeat');
+    fireEvent.click(bag);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('renders the current usable source on cold entry and warm remount without preliminary no-image or a signing request', async () => {

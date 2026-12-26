@@ -1874,11 +1874,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                 }`}
               >
                 <span className="relative z-10">
-                  {opt === 'ALL'
-                    ? 'All'
-                    : opt === 'PROCESSING'
-                      ? 'Processing'
-                      : opt.charAt(0) + opt.slice(1).toLowerCase()}
+                  {opt.split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')}
                 </span>
                 {active ? (
                   <motion.div

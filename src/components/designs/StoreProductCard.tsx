@@ -823,7 +823,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
           <div className="relative flex items-center pt-1.5">
             {ordersOff ? (
               <span data-orders-off-stamp="" className="pointer-events-none absolute inset-x-1 bottom-0 top-1.5 z-10 flex select-none items-center justify-center">
-                <span className="-rotate-6 rounded border-2 border-rose-700 bg-rose-50/90 px-2 py-0.5 text-[10px] font-black uppercase leading-none tracking-wide text-rose-800 shadow-sm dark:border-rose-500 dark:bg-rose-950/95 dark:text-rose-200">
+                <span className="-rotate-12 rounded border-2 border-rose-700 bg-transparent px-2 py-0.5 text-[10px] font-black uppercase leading-none tracking-wide text-rose-900 dark:border-rose-400 dark:text-rose-200">
                   Orders off
                 </span>
               </span>
@@ -834,6 +834,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
               }}
               busy={cartLoading}
               disabled={bagUnavailable}
+              ordersOffAppearance={ordersOff && !isOwnProduct}
               title={bagTitle}
             />
           </div>
