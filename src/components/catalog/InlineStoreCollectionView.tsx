@@ -458,7 +458,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
                 onClick={handleAddAllToCart}
                 disabled={addingAll || Boolean(bagDisabledReason)}
                 title={bagDisabledReason}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold transition-colors shadow-sm disabled:opacity-60"
+                className="aru-bag-action-pulse inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold transition-colors shadow-sm disabled:opacity-60"
               >
                 <ShoppingCart className="w-4 h-4" />
                 {addingAll ? 'Loading…' : BAG_ALL_LABEL}

@@ -863,7 +863,7 @@ export default function InlineProductDetail({
                       void handleStartCustomOrder();
                     }}
                     disabled={brandBlocked || ordersOff || startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
-                    className="w-full min-w-0 min-h-12 h-auto py-2 px-2 rounded-xl text-xs font-semibold !border-[color:var(--wiez-action-brand)]/40 !text-[color:var(--wiez-action-brand)]"
+                    className="aru-bag-action-pulse w-full min-w-0 min-h-12 h-auto py-2 px-2 rounded-xl text-xs font-semibold !border-[color:var(--wiez-action-brand)]/40 !text-[color:var(--wiez-action-brand)]"
                   >
                     <span aria-hidden="true" className="inline-flex items-center">
                       <AruIcon name="bag-it" size={16} active />
@@ -1029,7 +1029,7 @@ export default function InlineProductDetail({
                     type="button"
                     onClick={handleModalSaveAndAdd}
                     disabled={savingMeasurements}
-                    className="w-full py-3 rounded-full bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] text-white text-sm font-bold transition-all disabled:opacity-50"
+                    className="aru-bag-action-pulse w-full py-3 rounded-full bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] text-white text-sm font-bold transition-all disabled:opacity-50"
                   >
                     {savingMeasurements ? (
                       'Saving...'

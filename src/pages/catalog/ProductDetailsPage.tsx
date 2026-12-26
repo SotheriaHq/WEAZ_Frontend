@@ -709,7 +709,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                     type="button"
                     onClick={handleModalSaveAndAdd}
                     disabled={savingMeasurements}
-                    className="w-full py-3 rounded-full bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] text-white text-sm font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="aru-bag-action-pulse w-full py-3 rounded-full bg-[color:var(--wiez-action-brand)] hover:bg-[color:var(--wiez-action-brand-hover)] text-white text-sm font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {savingMeasurements ? (
                       <>
@@ -1113,7 +1113,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                             onClick={handleStartCustomOrder}
                             type="button"
                             disabled={brandBlocked || ordersOff || startingCustomOrder || customOrderAvailability.isLoading || !customOrderAvailability.isAvailable}
-                            className="inline-flex min-h-12 w-full min-w-0 items-center justify-center gap-1 rounded-full border border-[color:var(--wiez-action-brand)]/40 bg-[color:var(--surface-muted)] px-2 py-2 text-xs font-semibold text-[color:var(--wiez-action-brand)] transition disabled:cursor-not-allowed disabled:opacity-60"
+                            className="aru-bag-action-pulse inline-flex min-h-12 w-full min-w-0 items-center justify-center gap-1 rounded-full border border-[color:var(--wiez-action-brand)]/40 bg-[color:var(--surface-muted)] px-2 py-2 text-xs font-semibold text-[color:var(--wiez-action-brand)] transition disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {startingCustomOrder ? (
                               'Opening custom-order bag...'
