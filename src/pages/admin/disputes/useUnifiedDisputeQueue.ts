@@ -46,7 +46,11 @@ function mapOrderDispute(row: DisputeQueueRow): UnifiedDisputeRow {
     reason: describeReason(row.reasonType),
     openedAt: row.openedAt,
     ownerId: row.claimedByAdminId,
-    ownerLabel: row.claimedByAdminId ? 'Claimed' : 'Unclaimed',
+    ownerLabel: row.claimedByAdminId
+      ? row.claimedByAdminName
+        ? `Claimed by ${row.claimedByAdminName}`
+        : 'Claimed'
+      : 'Unclaimed',
     overdue: row.claimOverdue,
     order: row,
   };
