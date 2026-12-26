@@ -393,3 +393,26 @@ for(const theme of ['light','dark'] as const){
     await noHorizontalOverflow(page);
   });
 }
+
+test('public Featured Collection brings inline details into view and restores the originating card on Back', async ({page})=>{
+  await page.setViewportSize({width:1440,height:936});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await installOwnerMocks(page,true,false,true,true);
+  await page.goto('/profile/'+brandId+'?tab=Store');
+  await dismissConsent(page);
+  const main=page.locator('main');
+  const featured=main.getByRole('heading',{name:'Featured Collections',exact:true}).locator('..').locator('..').locator('..');
+  const title=featured.getByText('Fixture Collection',{exact:true});
+  await expect(title).toBeVisible({timeout:20000});
+  await title.scrollIntoViewIfNeeded();
+  const originRect=await title.boundingBox();
+  expect(originRect).not.toBeNull();
+  await title.click();
+  const heading=main.getByRole('heading',{name:'Fixture Collection',exact:true});
+  await expect(heading).toBeVisible();
+  await expect.poll(async()=> (await heading.boundingBox())?.y ?? 10000).toBeLessThan(400);
+  expect((await heading.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  await main.getByRole('button',{name:'Store',exact:true}).click();
+  await expect(title).toBeVisible();
+  await expect.poll(async()=>Math.abs(((await title.boundingBox())?.y ?? 10000)-(originRect?.y ?? 0))).toBeLessThan(35);
+});
