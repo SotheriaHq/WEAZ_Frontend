@@ -206,6 +206,20 @@ button.runway-reel-slide:not(:disabled):active {
     --aru-ring: var(--wiez-ring);
     --aru-ring-soft: var(--wiez-ring-soft);
 
+    /* Calm second colour (Lagoon) and the roles it serves. RGB channels,
+       so Tailwind opacity modifiers work: bg-calm-tint, text-link, ring-focus. */
+    --aru-calm: var(--palette-lagoon-600);
+    --aru-calm-hover: var(--palette-lagoon-700);
+    --aru-calm-text: var(--palette-lagoon-700);
+    --aru-calm-tint: var(--palette-lagoon-100);
+    --aru-calm-border: var(--palette-lagoon-300);
+    --aru-calm-on: var(--palette-white);
+    --aru-link: var(--aru-calm-text);
+    --aru-selected-bg: var(--aru-calm-tint);
+    --aru-selected-text: var(--aru-calm-text);
+    --aru-selected-border: var(--aru-calm);
+    --aru-focus: var(--aru-calm);
+
     --wiez-brand-mark: #6015e2;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #4e11b8;
@@ -420,6 +434,18 @@ button.runway-reel-slide:not(:disabled):active {
     --aru-brand-accent: var(--wiez-brand-accent);
     --aru-ring: var(--wiez-ring);
     --aru-ring-soft: var(--wiez-ring-soft);
+
+    --aru-calm: var(--palette-lagoon-400);
+    --aru-calm-hover: var(--palette-lagoon-300);
+    --aru-calm-text: var(--palette-lagoon-400);
+    --aru-calm-tint: var(--palette-lagoon-900);
+    --aru-calm-border: var(--palette-lagoon-800);
+    --aru-calm-on: var(--palette-neutral-950);
+    --aru-link: var(--aru-calm-text);
+    --aru-selected-bg: var(--aru-calm-tint);
+    --aru-selected-text: var(--aru-calm-text);
+    --aru-selected-border: var(--aru-calm);
+    --aru-focus: var(--aru-calm);
 
     --wiez-brand-mark: #af87f4;
     --wiez-brand-mark-ondark: #af87f4;
