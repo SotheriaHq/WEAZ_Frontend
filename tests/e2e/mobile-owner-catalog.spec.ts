@@ -740,7 +740,7 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
     expect(mutedPaint[3]).toBeGreaterThan(120);
     expect(mutedPaint[3]).toBeLessThan(230);
     for(let channel=0;channel<3;channel++)expect(Math.abs(mutedPaint[channel]-livePaint[channel])).toBeLessThanOrEqual(3);
-    const glyph=bag.locator('svg[data-aru-icon="bag-it"]');
+    const glyph=bag.locator('svg[data-aru-icon="bag"]');
     const label=bag.getByText('Bag It',{exact:true});
     await expect(glyph).toBeVisible();
     await expect(glyph).toHaveAttribute('data-aru-active','true');
