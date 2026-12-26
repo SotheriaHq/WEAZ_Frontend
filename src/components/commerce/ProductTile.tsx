@@ -121,6 +121,8 @@ export interface BagItButtonProps {
   title?: string;
   className?: string;
   compact?: boolean;
+  /** Retain the same visual Bag It glyph and purple surface for an explicit Orders Off stamp. */
+  ordersOffAppearance?: boolean;
 }
 
 export function BagItButton({
@@ -131,8 +133,10 @@ export function BagItButton({
   title,
   className = '',
   compact = false,
+  ordersOffAppearance = false,
 }: BagItButtonProps) {
   const live = !disabled && !busy;
+  const mutedOrdersOff = disabled && ordersOffAppearance;
   const bagMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
 
   return (
@@ -155,14 +159,16 @@ export function BagItButton({
           : 'wiez-bag-it-button relative flex min-h-[36px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border-0 px-3 py-1.5 text-xs font-bold tracking-wide shadow-md transition-colors',
         live
           ? 'wiez-bag-heartbeat bg-purple-600 text-white hover:bg-purple-500 active:scale-[0.98]'
-          : busy
+          : mutedOrdersOff
+            ? 'cursor-not-allowed bg-purple-600/60 text-white shadow-none'
+            : busy
             ? 'cursor-wait bg-purple-600/80 text-white'
             : 'cursor-not-allowed bg-gray-200 text-gray-500 shadow-none dark:bg-zinc-800 dark:text-zinc-500',
         className,
       ].join(' ')}
     >
       <span ref={bagMotion.ref} className="wiez-bag-it-chip aru-motion-wrap" aria-hidden="true">
-        <AruIcon name="bag-it" size={compact ? 13 : 16} active={live} theme="light" />
+        <AruIcon name="bag-it" size={compact ? 13 : 16} active={live || mutedOrdersOff} theme="light" />
       </span>
       <span className="break-words">{busy ? 'Bagging…' : label}</span>
       {live ? (

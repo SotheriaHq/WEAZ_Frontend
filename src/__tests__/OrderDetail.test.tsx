@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrderDetail from '@/pages/orders/OrderDetail';
 import { OrdersPanel } from '@/pages/profile/tabs/OrdersPanel';
+import { customOrdersBuyerApi } from '@/api/CustomOrderApi';
 
 const resolveOrderAccess = vi.fn();
 const getMyOrder = vi.fn();
@@ -38,7 +39,7 @@ vi.mock('@/api/CustomOrderApi', async (importOriginal) => ({
 
 vi.mock('@/api/MessagingApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/MessagingApi')>(),
-  messagingApi: { getBulkOrderSummaries: vi.fn(async () => ({ items: [] })) },
+  messagingApi: { getBulkOrderSummaries: vi.fn(async () => ({ items: [] })), getBulkCustomOrderSummaries: vi.fn(async () => ({ items: [] })) },
 }));
 
 vi.mock('@/hooks/useReviewRuntimeFlags', () => ({
@@ -140,6 +141,38 @@ describe('OrderDetail', () => {
       },
     });
     confirmMyOrderDelivery.mockResolvedValue(null);
+  });
+
+  it.each(['summary', 'full'] as const)('uses human-readable custom filter names and retains exact lane filtering in %s mode', async (mode) => {
+    const makeOrder = (lane: 'UP_NEXT' | 'IN_DELIVERY', sourceTitle: string, status: string) => ({
+      id: 'label-fixture-' + lane, sourceTitle, status, paymentStatus: 'PAID',
+      queue: { lane }, buyerPriceSummary: { grandTotal: 1000, currency: 'NGN' },
+      brand: { id: 'fixture-brand', name: 'Fixture brand' }, createdAt: '2026-01-01T00:00:00Z',
+    });
+    vi.mocked(customOrdersBuyerApi.list).mockResolvedValueOnce({ items: [
+      makeOrder('UP_NEXT', 'Synthetic waiting garment', 'QUEUED'),
+      makeOrder('IN_DELIVERY', 'Synthetic delivery garment', 'IN_TRANSIT'),
+    ] } as unknown as Awaited<ReturnType<typeof customOrdersBuyerApi.list>>);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile']}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode={mode} />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: /^Custom$/ }));
+    expect(await screen.findByText('Synthetic waiting garment')).toBeVisible();
+    expect(screen.getByText('Synthetic delivery garment')).toBeVisible();
+    const upNext = screen.getByRole('button', { name: /^Up Next$/ });
+    const inDelivery = screen.getByRole('button', { name: /^In Delivery$/ });
+    expect(screen.queryByRole('button', { name: /up_next|in_delivery/i })).not.toBeInTheDocument();
+    fireEvent.click(upNext);
+    expect(screen.getByText('Synthetic waiting garment')).toBeVisible();
+    expect(screen.queryByText('Synthetic delivery garment')).not.toBeInTheDocument();
+    fireEvent.click(inDelivery);
+    expect(screen.getByText('Synthetic delivery garment')).toBeVisible();
+    expect(screen.queryByText('Synthetic waiting garment')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^All$/ }));
+    expect(screen.getByText('Synthetic waiting garment')).toBeVisible();
+    expect(screen.getByText('Synthetic delivery garment')).toBeVisible();
   });
 
   it('shows exact completed profile order lifecycle reviews with capture enabled, never foreign prompts', async () => {
