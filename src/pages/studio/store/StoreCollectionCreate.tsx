@@ -3,7 +3,7 @@ import { readCollectionProductHandoff, resolveCollectionHandoff, restoreCollecti
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags } from "@/utils/collectionBuilderDraft";
+import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -403,7 +403,7 @@ const normalizeLinkedProduct = (raw: any): StoreProduct | null => {
   };
 };
 
-const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ workspaceKey }) => {
+const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSessionSync: (id: string) => void }> = ({ workspaceKey, authorizeSessionSync }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const user = useSelector((state: RootState) => state.user.profile);
@@ -490,7 +490,6 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   const [previewImageIndex, setPreviewImageIndex] = useState(0);
 
   const freshStart = searchParams.get("fresh") === "1";
-  const autoRestoredSessionRef = useRef<string | null>(null);
   const preselectProductId = searchParams.get("productId");
   const returnedCreatedProductId = searchParams.get("createdProductId");
   const prefillCollectionId = searchParams.get("collectionId");
@@ -523,6 +522,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     CollectionProductQueueItem[]
   >([]);
   const hydratedSessionRef = useRef<string | null>(null);
+  const editorMountedRef = useRef(false);
+  useEffect(() => {
+    editorMountedRef.current = true;
+    return () => { editorMountedRef.current = false; };
+  }, []);
   const submitLockRef = useRef(false);
   const hydratedSelectionMetaRef = useRef<Set<string>>(new Set());
   const ensureSessionPromiseRef = useRef<Promise<string> | null>(null);
@@ -621,6 +625,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   useEffect(() => {
     if (
       freshStart ||
+      !prefillCollectionId ||
       collectionSessionId ||
       !workspaceKey ||
       restoredDraftSnapshotRef.current
@@ -630,10 +635,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 
     let snapshot: CollectionDraftSnapshot | null = null;
     try {
-      const activeSessionId = localStorage.getItem(
-        getActiveCollectionDraftKey(workspaceKey),
-      );
-      if (!activeSessionId || (prefillCollectionId && prefillCollectionId !== activeSessionId)) return;
+      const activeSessionId = prefillCollectionId;
 
       const raw = localStorage.getItem(
         getCollectionDraftStorageKey(activeSessionId, workspaceKey),
@@ -704,7 +706,6 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     if (!snapshot) return;
 
     restoredDraftSnapshotRef.current = true;
-    if (!prefillCollectionId) autoRestoredSessionRef.current = snapshot.sessionId;
     if (snapshot.ownsDraftCleanup && returnMode !== "edit") autoCleanupSessionRef.current = true;
 
     setCollectionSessionId(snapshot.sessionId);
@@ -763,6 +764,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     }
 
     const nextParams = new URLSearchParams(searchParams);
+    if (!currentCollectionId) authorizeSessionSync(collectionSessionId);
     nextParams.set("collectionId", collectionSessionId);
     nextParams.set("mode", expectedMode);
     nextParams.delete("autoclean");
@@ -773,6 +775,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     returnMode,
     searchParams,
     setSearchParams,
+    authorizeSessionSync,
   ]);
 
   useEffect(() => {
@@ -811,28 +814,17 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
       } catch (error: any) {
         if (!mounted) return;
         const statusCode = Number(error?.response?.status);
-        if (isStaleAutoRestoredCollection(statusCode, autoRestoredSessionRef.current, collectionSessionId)) {
-          clearCollectionDraftSnapshot(collectionSessionId);
-          autoRestoredSessionRef.current = null;
-          navigate("/studio/store/collections/new?fresh=1", { replace: true });
-          toast.info("That draft is no longer available. Started a new collection.");
-          return;
-        }
         setCollectionLoadError(statusCode === 404 || statusCode === 410
           ? "This collection is no longer available."
           : "Couldn’t load the collection. Try again.");
         return;
       }
       if (!mounted) return;
-      if (!detail || !["DRAFT", "PUBLISHED", "ARCHIVED", "IN_REVIEW", "CHANGES_REQUESTED", "REJECTED"].includes(detail.status)) {
+      if (!detail || (detail.id && detail.id !== collectionSessionId) || !["DRAFT", "PUBLISHED", "ARCHIVED", "IN_REVIEW", "CHANGES_REQUESTED", "REJECTED"].includes(detail.status)) {
         setCollectionLoadError("Couldn’t load the collection. Try again.");
         return;
       }
       hydratedSessionRef.current = collectionSessionId;
-      if (autoRestoredSessionRef.current === collectionSessionId) {
-        autoRestoredSessionRef.current = null;
-        toast.info("Restored your in-progress collection draft.");
-      }
       const storedStatus = detail.storedStatus ?? detail.status;
       setExistingCollectionStatus(
         storedStatus === "DRAFT" ||
@@ -1721,6 +1713,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   }, [primaryProductId, selectedProductIds]);
 
   const ensureCollectionSession = useCallback(async () => {
+    if (prefillCollectionId && (collectionSessionId !== prefillCollectionId || hydratedSessionRef.current !== prefillCollectionId)) {
+      throw new Error("Wait for this collection to finish loading.");
+    }
     if (collectionSessionId) {
       return collectionSessionId;
     }
@@ -1738,6 +1733,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
           isAvailableInStore: true,
           subCategoryId: categoryTypeId || undefined,
         });
+        if (!editorMountedRef.current) throw new Error('Collection editor changed.');
         autoCleanupSessionRef.current = true;
         setCollectionSessionId(init.sessionId);
         return init.sessionId;
@@ -1753,6 +1749,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     categoryId,
     categoryTypeId,
     collectionSessionId,
+    prefillCollectionId,
     creationMode,
     description,
     title,
@@ -1778,6 +1775,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
     setOpeningProductEditor(true);
     try {
       const sessionId = await ensureCollectionSession();
+      if (!editorMountedRef.current) return;
       persistCollectionDraft(sessionId);
       const mode = returnMode === "edit" ? "edit" : creationMode === "new" ? "new" : "existing";
       const returnPath = `/studio/store/collections/new?collectionId=${sessionId}&mode=${mode}`;
@@ -1798,7 +1796,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
   };
 
   const handleSubmit = async (action: "publish" | "draft") => {
-    if (submitLockRef.current || submitting) return;
+    if (submitLockRef.current || submitting || !editorMountedRef.current) return;
+    if (prefillCollectionId && (collectionSessionId !== prefillCollectionId || hydratedSessionRef.current !== prefillCollectionId)) {
+      toast.error('Wait for this collection to finish loading.');
+      return;
+    }
 
     if (!title.trim()) {
       toast.error("Please enter a collection title.");
@@ -1865,6 +1867,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
         return;
       }
       const sessionId = await ensureCollectionSession();
+      if (!editorMountedRef.current) return;
       try {
         localStorage.setItem(
           `${FILTER_SELECTION_STORAGE_PREFIX}${sessionId}`,
@@ -3102,7 +3105,14 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null }> = ({ work
 export default function StoreCollectionCreateRoute() {
   const [searchParams] = useSearchParams();
   const freshStart = searchParams.get("fresh") === "1";
+  const routeSessionId = searchParams.get("collectionId");
   const user = useSelector((state: RootState) => state.user.profile);
   const workspaceKey = user?.id ? JSON.stringify([user.id, user.activeBrandId ?? null]) : null;
-  return <StoreCollectionCreate key={`${workspaceKey ?? "anonymous"}:${freshStart ? "fresh" : "resume"}`} workspaceKey={workspaceKey} />;
+  const identity = JSON.stringify([workspaceKey, routeSessionId, freshStart]);
+  const route = useRef({ identity, workspaceKey, routeSessionId, freshStart, key: 0, expectedId: null as string | null });
+  route.current = nextCollectionEditorIdentity(route.current, workspaceKey, routeSessionId, freshStart);
+  const authorizeSessionSync = useCallback((id: string) => {
+    if (route.current.routeSessionId === null) route.current.expectedId = id;
+  }, []);
+  return <StoreCollectionCreate key={route.current.key} workspaceKey={workspaceKey} authorizeSessionSync={authorizeSessionSync} />;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
-import { appendCollectionProductIds, canRestoreCollectionDraft, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags } from './collectionBuilderDraft';
+import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
   it('protects hydrated collection filter IDs from later product-derived suggestions', () => {
@@ -18,11 +18,25 @@ describe('hybrid collection builder', () => {
     for (const status of [401, 403, 429, 500, NaN]) {
       expect(isStaleAutoRestoredCollection(status, 'stale', 'stale')).toBe(false);
     }
-    expect(source).toContain('if (!prefillCollectionId) autoRestoredSessionRef.current = snapshot.sessionId;');
-    expect(source).toContain('clearCollectionDraftSnapshot(collectionSessionId);');
-    expect(source).toContain('navigate("/studio/store/collections/new?fresh=1", { replace: true });');
-    expect(source).toContain('freshStart ||');
-    expect(source).toContain('freshStart ? "fresh" : "resume"');
+    expect(source).toContain('!prefillCollectionId ||');
+    expect(source).toContain('const activeSessionId = prefillCollectionId;');
+    expect(source).not.toContain('autoRestoredSessionRef');
+    expect(source).toContain('hydratedSessionRef.current !== prefillCollectionId');
+    expect(canRestoreCollectionDraft({ workspaceKey:'brand',sessionId:'old' },'brand','old',null)).toBe(false);
+  });
+
+  it('changes editor identity for explicit new and unrelated routes, allowing only its own internal handoff', () => {
+    const original = { identity: JSON.stringify(['workspace', null, false]), workspaceKey:'workspace', routeSessionId:null, freshStart:false, key:0, expectedId:null };
+    const initialized = nextCollectionEditorIdentity({ ...original, expectedId:'draft-a' },'workspace','draft-a',false);
+    expect(initialized.key).toBe(0);
+    const newRoute = nextCollectionEditorIdentity(initialized,'workspace',null,false);
+    expect(newRoute.key).toBe(1);
+    const editA = nextCollectionEditorIdentity(newRoute,'workspace','a',false);
+    expect(editA.key).toBe(2);
+    const editB = nextCollectionEditorIdentity(editA,'workspace','b',false);
+    expect(editB.key).toBe(3);
+    expect(nextCollectionEditorIdentity(editB,'other-workspace','b',false).key).toBe(4);
+    expect(nextCollectionEditorIdentity({ ...newRoute, expectedId:'draft-a' },'workspace','other-id',false).key).toBe(2);
   });
 
   it('restores three existing picks and the primary through two editor handoffs', () => {
