@@ -13,15 +13,15 @@ export const CommentsApi = {
     const { data } = await apiClient.post(pathForTarget(targetType, targetId), { content, parentId });
     return unwrapApiResponse<CommentV2Dto>(data);
   },
-  async list(targetType: CommentTarget, targetId: string, cursor?: string, limit = 20, config?: SessionRequestConfig) {
+  async list(targetType: CommentTarget, targetId: string, cursor?: string, limit = 20, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity'>) {
     const { data } = await apiClient.get(pathForTarget(targetType, targetId), { ...config, params: { cursor, limit } });
     return unwrapApiResponse<PageResult<CommentV2Dto>>(data);
   },
-  async replies(commentId: string, cursor?: string, limit = 20, config?: SessionRequestConfig) {
+  async replies(commentId: string, cursor?: string, limit = 20, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity'>) {
     const { data } = await apiClient.get(`/api/v1/comments/${commentId}/replies`, { ...config, params: { cursor, limit } });
     return unwrapApiResponse<PageResult<CommentV2Dto>>(data);
   },
-  async toggleThread(commentId: string, config?: SessionRequestConfig) {
+  async toggleThread(commentId: string, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity'>) {
     const clientEventId = (globalThis.crypto && 'randomUUID' in globalThis.crypto)
       ? (globalThis.crypto as any).randomUUID()
       : undefined;
@@ -43,7 +43,7 @@ export const CommentsApi = {
     const { data } = await apiClient.get(`/api/v1/comments/${commentId}/stats`);
     return unwrapApiResponse<{ threadCount: number; replyCount: number }>(data);
   },
-  async listUnifiedForCollection(collectionId: string, cursor?: string, limit = 20, config?: SessionRequestConfig) {
+  async listUnifiedForCollection(collectionId: string, cursor?: string, limit = 20, config?: Pick<SessionRequestConfig, '_authScope' | '_securityIdentity'>) {
     const { data } = await apiClient.get(`/api/v1/collections/${collectionId}/comments-unified`, { ...config, params: { cursor, limit } });
     return unwrapApiResponse<PageResult<CommentV2Dto>>(data);
   },
