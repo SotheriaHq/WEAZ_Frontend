@@ -136,6 +136,26 @@ describe('Store product card media entry', () => {
     expect(screen.getByText('No image')).toBeInTheDocument();
   });
 
+  it('shows the whole Market photograph uncropped over a faint themed backdrop while other surfaces keep natural proportions', () => {
+    const view = render(<StoreProductCard product={product('market', first)} alignMarketCard />);
+    const frame = view.container.querySelector('[data-market-card-media]');
+    expect(frame).not.toBeNull();
+    expect(frame).toHaveClass('aspect-[100/148]');
+    expect(frame?.hasAttribute('data-intrinsic-media-frame')).toBe(false);
+    expect(screen.getByAltText('Fixture market')).toHaveClass('!object-contain', '!h-full', '!w-full');
+    const backdrop = frame?.querySelector('[data-market-card-backdrop]');
+    expect(backdrop).toHaveAttribute('aria-hidden', 'true');
+    expect(backdrop?.querySelector('img')).toHaveClass('object-cover', 'blur-2xl');
+    expect(backdrop?.querySelector('[data-market-card-backdrop-tint]')).toHaveClass('bg-white/75', 'dark:bg-black/80');
+    // The backdrop is drawn first, so the real photograph sits above it.
+    expect(backdrop?.compareDocumentPosition(screen.getByAltText('Fixture market')) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getAllByRole('img', { name: 'Fixture market' })).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Fixture market' })).toHaveClass('line-clamp-2');
+    view.rerender(<StoreProductCard product={product('store', first)} />);
+    expect(view.container.querySelector('[data-market-card-media]')).toBeNull();
+    expect(view.container.querySelector('[data-intrinsic-media-frame]')).not.toBeNull();
+  });
+
   it('shows one readable low stock badge only while the product is on sale from stock', () => {
     const low = { ...product('low', first), isLowStock: true };
     const view = render(<StoreProductCard product={low} />);
