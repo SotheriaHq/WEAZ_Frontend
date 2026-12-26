@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useState, useRef } from 'react';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useScrollLock } from '@/hooks/useScrollLock';
+import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import type { SizeFitShareDto, SizeFitSharePolicy, SizeFitSharesPayload } from '@/types/sizeFit';
 import SearchApi from '@/api/SearchApi';
 import MediaRenderer from '@/components/media/MediaRenderer';
@@ -30,6 +33,19 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   onShare,
   onRespond,
 }) => {
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  useOverlayBackClose(open, onClose);
+  useFocusTrap({
+    active: open,
+    containerRef: dialogRef,
+    onEscape: onClose,
+    initialFocusSelector: '[data-quick-share-close]',
+    preventFocusScroll: true,
+  });
+  useScrollLock(open, false);
+
   const [shareTarget, setShareTarget] = useState('');
   const [shareNote, setShareNote] = useState('');
   const [canReshare, setCanReshare] = useState(false);
@@ -49,18 +65,6 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
     () => (Array.isArray(shares?.incoming) ? shares.incoming : []),
     [shares],
   );
-
-  useEffect(() => {
-    if (!open) return;
-    const previousBodyOverflow = document.body.style.overflow;
-    const previousHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousBodyOverflow;
-      document.documentElement.style.overflow = previousHtmlOverflow;
-    };
-  }, [open]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -125,19 +129,19 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   return (
     <OverlayPortal>
       <div className="fixed inset-0 z-layer-modal flex items-center justify-center p-2 sm:p-6">
-        <button
-          type="button"
+        <div
           className="absolute inset-0 z-0 bg-black/55 backdrop-blur-sm"
           onClick={onClose}
-          aria-label="Close quick share modal"
+          aria-hidden="true"
         />
 
-        <section className="relative z-10 w-full max-w-2xl rounded-3xl neu-modal-surface shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[min(88vh,720px)]">
+        <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} tabIndex={-1} className="relative z-10 w-full max-w-2xl rounded-3xl neu-modal-surface shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[min(88vh,720px)]">
           <button
             type="button"
             onClick={onClose}
             className="absolute top-4 right-4 z-20 inline-flex items-center justify-center h-9 w-9 rounded-xl neu-modal-inset focus-visible:ring-2 focus-visible:ring-indigo-400"
             aria-label="Close"
+            data-quick-share-close
           >
             <span aria-hidden="true" className="text-[color:var(--neu-text-muted)]">✕</span>
           </button>
@@ -149,8 +153,8 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                   📤
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-lg font-semibold text-[color:var(--neu-text)]">Quick Share</h2>
-                  <p className="text-xs text-[color:var(--neu-text-muted)]">
+                  <h2 id={titleId} className="text-lg font-semibold text-[color:var(--neu-text)]">Quick Share</h2>
+                  <p id={descriptionId} className="text-xs text-[color:var(--neu-text-muted)]">
                     Share your size/fits profile fast. Requests are handled here.
                   </p>
                 </div>
