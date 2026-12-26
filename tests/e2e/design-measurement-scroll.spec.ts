@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 
 const origin='http://127.0.0.1:4188';
 const brandId='11111111-1111-4111-8111-111111111111';
@@ -333,8 +333,31 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
 }
 
 
-async function openInteractiveChart(page:Page,width:number) {
-  await page.setViewportSize({width,height:820});
+async function expectPaintedTape(svg:Locator) {
+  await expect(svg).toBeVisible();
+  const strokes=await svg.locator('.aru-guide-tape').evaluateAll(elements=>elements.map(node=>{
+    const path=node as SVGGeometryElement,style=getComputedStyle(path),box=path.getBoundingClientRect();
+    return {length:path.getTotalLength(),size:Math.max(box.width,box.height),stroke:style.stroke,width:parseFloat(style.strokeWidth),opacity:parseFloat(style.opacity),visibility:style.visibility,display:style.display};
+  }));
+  expect(strokes.length).toBeGreaterThan(0);
+  for(const stroke of strokes){
+    // A vertical SVG line has a zero-width geometric bounding box even when
+    // its nonzero stroke is painted. Assert length, screen span and actual
+    // contrasting stroke instead of mistaking zero-width line geometry for
+    // CSS visibility.
+    expect(stroke.length).toBeGreaterThan(0);
+    expect(stroke.size).toBeGreaterThan(0);
+    expect(stroke.stroke).not.toBe('none');
+    expect(stroke.stroke).not.toBe('rgba(0, 0, 0, 0)');
+    expect(stroke.width).toBeGreaterThan(0);
+    expect(stroke.opacity).toBeGreaterThan(0);
+    expect(stroke.visibility).toBe('visible');
+    expect(stroke.display).not.toBe('none');
+  }
+}
+
+async function openInteractiveChart(page:Page,width:number,height=820) {
+  await page.setViewportSize({width,height});
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.protocol==='data:'||(url.origin===origin&&['document','script','stylesheet','font','image','media'].includes(req.resourceType())))return route.continue();
@@ -346,9 +369,10 @@ async function openInteractiveChart(page:Page,width:number) {
   await dismissConsent(page);
   return page.getByRole('region',{name:'Interactive measurement guide'});
 }
-for(const width of [320,390,820,1363]){
-  test(`actual 3D rotation and canonical measuring landmarks at ${width}px`,async({page},info)=>{
-    const guide=await openInteractiveChart(page,width);
+for(const {width,height} of [{width:320,height:820},{width:390,height:820},{width:820,height:820},{width:1363,height:820},
+  {width:390,height:600},{width:640,height:360},{width:820,height:500}]){
+  test(`actual 3D rotation and canonical measuring landmarks at ${width}×${height}px`,async({page},info)=>{
+    const guide=await openInteractiveChart(page,width,height);
     const canvas=guide.locator('canvas.aru-guide-mannequin');
     const tape=guide.locator('.aru-guide-tape-overlay');
     await expect(canvas).toBeVisible();
@@ -365,12 +389,15 @@ for(const width of [320,390,820,1363]){
       return {board:rect('.aru-guide-board'),canvas:rect('.aru-guide-model-frame'),caption:rect('.aru-guide-caption'),details:rect('.aru-guide-details')};
     });
     const original=await modelBounds();
+    // Toolbar receives its own fixed height; it must not shrink the body
+    // compared with the dedicated geometry-only reference.
+    expect(original.board[3]).toBeGreaterThanOrEqual(height>=820?440:290);
     const stable=async()=>{
       const current=await modelBounds();
       for(const key of ['board','canvas','caption','details'] as const)current[key].forEach((v,i)=>expect(Math.abs(v-original[key][i])).toBeLessThanOrEqual(1));
     };
     const frontPixels=await pixels();
-    await expect(tape.locator('.aru-guide-tape').first()).toBeVisible();
+    await expectPaintedTape(tape);
     const slider=guide.getByRole('slider',{name:'Rotate body'});
     await slider.focus();
     await slider.press('PageUp');
@@ -396,17 +423,17 @@ for(const width of [320,390,820,1363]){
     const list=guide.getByRole('listbox',{name:'Measurement points'});
     await list.getByRole('option',{name:'Ankle Circumference',exact:true}).click();
     await expect(slider).toHaveAttribute('aria-valuetext','front view');
-    await expect(tape.locator('.aru-guide-tape').first()).toBeVisible();
+    await expectPaintedTape(tape);
     await stable();
     await list.getByRole('option',{name:'Waist to Knee Length',exact:true}).click();
     await expect(slider).toHaveAttribute('aria-valuetext','side view');
-    await expect(tape.locator('.aru-guide-tape').first()).toBeVisible();
+    await expectPaintedTape(tape);
     await stable();
     if(width===1363){
       for(const option of await list.getByRole('option').all()){
         await option.click();
         await expect(option).toHaveAttribute('aria-selected','true');
-        await expect(tape.locator('.aru-guide-tape').first()).toBeVisible();
+        await expectPaintedTape(tape);
         await stable();
       }
     }
@@ -416,13 +443,13 @@ for(const width of [320,390,820,1363]){
     await guide.getByRole('button',{name:'2D reference'}).click();
     await expect(canvas).toHaveCount(0);
     await expect(guide.locator('svg.aru-guide-svg .anatomy')).toBeVisible();
-    await expect(guide.locator('svg.aru-guide-svg .aru-guide-tape').first()).toBeVisible();
+    await expectPaintedTape(guide.locator('svg.aru-guide-svg'));
     await expect(slider).toBeDisabled();
-    await page.screenshot({path:info.outputPath('static-reference.png')});
+    await guide.locator('.aru-guide-board').screenshot({path:info.outputPath('static-reference.png')});
     await guide.getByRole('button',{name:'3D model'}).click();
     await expect(canvas).toBeVisible();
     await stable();
-    await page.screenshot({path:info.outputPath('interactive-mannequin.png')});
+    await guide.locator('.aru-guide-board').screenshot({path:info.outputPath('interactive-mannequin.png')});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
   });
 }

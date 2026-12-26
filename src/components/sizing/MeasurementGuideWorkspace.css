@@ -11,7 +11,7 @@
 .aru-guide-category[aria-pressed=true]{font-weight:750;color:var(--guide-accent)}
 .aru-guide-category[aria-pressed=true]::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:4px;background:var(--guide-accent)}
 .aru-guide-category small{font-size:11px;color:inherit}
-.aru-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;height:clamp(560px,calc(100dvh - 11rem),790px);min-width:0;min-height:0}
+.aru-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;height:clamp(calc(560px + 5.2rem),calc(100dvh - 5.8rem),calc(790px + 5.2rem));min-width:0;min-height:0}
 /* Reserve the exact body, caption and legend slots. Neither a longer note
    nor a different measurement can change the figure's scale or position. */
 .aru-guide-diagram{display:grid;grid-template-rows:minmax(0,1fr) 5.2rem 6rem 2.5rem;gap:4px;min-width:0;min-height:0;align-items:stretch;background:transparent;overflow:hidden}
@@ -95,5 +95,5 @@
 .aru-guide-legend-line,.aru-guide-legend-around { width:16px; border-top:3px solid var(--guide-tape); }
 .aru-guide-legend-around { border-top:2px dashed var(--guide-tape); }
 .aru-guide-legend-point { width:8px; height:8px; border:2px solid var(--guide-tape); border-radius:50%; background:var(--guide-surface); }
-@media(max-width:600px){.aru-guide-title p{display:none}.aru-guide-grid{gap:12px;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(450px,calc(100dvh - 8rem),620px) clamp(350px,calc(100dvh - 15rem),520px);height:auto}.aru-guide-category-list{gap:10px}.aru-guide-legend{font-size:10px}.aru-guide-point{font-size:13px}.aru-guide-caption{font-size:12px}.aru-guide-footer{text-align:left}}
+@media(max-width:600px){.aru-guide-title p{display:none}.aru-guide-grid{gap:12px;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(calc(450px + 5.2rem),calc(100dvh - 2.8rem),calc(620px + 5.2rem)) clamp(350px,calc(100dvh - 15rem),520px);height:auto}.aru-guide-category-list{gap:10px}.aru-guide-legend{font-size:10px}.aru-guide-point{font-size:13px}.aru-guide-caption{font-size:12px}.aru-guide-footer{text-align:left}}
 @media(prefers-reduced-motion:reduce){.aru-desktop-guide *{scroll-behavior:auto!important}}
