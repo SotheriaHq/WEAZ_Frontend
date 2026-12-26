@@ -52,4 +52,13 @@ describe('Studio profile cache', () => {
     expect(screen.queryByDisplayValue('Ada Studio')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry settings' })); await screen.findByDisplayValue('Ada Studio');
   });
+  it('links to the real storefront and shows no placeholder data or dead links', async () => {
+    render(ui()); await screen.findByDisplayValue('Ada Studio');
+    expect(screen.getByRole('link', { name: 'View Store' }).getAttribute('href')).toMatch(/\/brand\/ada$/);
+    expect(screen.getByText(/\/brand\/$/)).toBeTruthy();
+    expect(screen.queryByText('wiez.store/')).toBeNull();
+    expect(screen.queryByText(/Current Performance/i)).toBeNull();
+    expect(screen.queryByText('View status history')).toBeNull();
+    expect(document.querySelector('a[href="#"]')).toBeNull();
+  });
 });
