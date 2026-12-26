@@ -75,10 +75,13 @@ for(const width of [320,360,390,430]) test(`mobile route commit and first shell 
     mock.runwayFeed.release();
     await expect(runway).toHaveAttribute('aria-current','page');
     await info.attach('route-frames.json',{body:JSON.stringify({width,clickAt,preClick,duringChunk,duringFeed}),contentType:'application/json'});
-    expect(preClick.every(frame=>frame.selected==='Market'&&frame.oldVisible)).toBe(true);
     const firstSelected=duringChunk.find(frame=>frame.selected==='Runway');
     const firstTarget=duringChunk.find(frame=>frame.targetVisible&&!frame.oldVisible);
-    console.log(JSON.stringify({width,clickAt,firstSelected,firstTarget}));
+    const initialMarker=preClick.find(frame=>frame.markerX!==null)?.markerX;
+    const firstMarkerMove=duringChunk.find(frame=>initialMarker!==undefined&&initialMarker!==null&&frame.markerX!==null&&Math.abs(frame.markerX-initialMarker)>1.5);
+    console.log(JSON.stringify({width,clickAt,firstSelected,firstTarget,firstMarkerMove}));
+    expect(preClick.every(frame=>frame.selected==='Market'&&frame.oldVisible)).toBe(true);
+    expect(preClick.filter(frame=>frame.markerX!==null).every(frame=>initialMarker!==undefined&&initialMarker!==null&&Math.abs(frame.markerX!-initialMarker)<=1.5)).toBe(true);
     expect(firstSelected).toBeDefined();expect(firstTarget).toBeDefined();
     expect(firstTarget!.ms-firstSelected!.ms).toBeLessThanOrEqual(34);
     expect(firstSelected!.ms-clickAt).toBeLessThan(250);

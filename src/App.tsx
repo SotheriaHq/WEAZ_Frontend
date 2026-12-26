@@ -37,7 +37,7 @@ import { ProfileAliasRedirect } from './pages/redirects/PublicAliasRedirects';
 import { useDispatch } from 'react-redux';
 import { useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store';
-import { setViewportWidth } from '@/features/uiSlice';
+import { selectIsMobile, setViewportWidth } from '@/features/uiSlice';
 import RequireAdmin from './components/admin/RequireAdmin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
@@ -157,8 +157,36 @@ const ChangeEmailConfirmPage = lazy(() => import('./pages/ChangeEmailConfirmPage
 const LegalIndexPage = lazy(() => import('./pages/legal/LegalIndexPage'));
 const LegalDocumentPage = lazy(() => import('./pages/legal/LegalDocumentPage'));
 
+const PRIMARY_LOADING_LABELS: Record<string, string> = {
+  '/': 'Runway', '/runway': 'Runway', '/market': 'Market', '/bag': 'Bag',
+  '/messages': 'Messages', '/size-charts': 'Size Charts', '/profile': 'Profile',
+};
+
 const AppRouteFallback: React.FC = () => {
   useHoldStudioReady();
+  const { pathname } = useLocation();
+  const isMobile = useSelector(selectIsMobile);
+  const label = PRIMARY_LOADING_LABELS[pathname];
+  if (isMobile && label) {
+    const runway = label === 'Runway';
+    return (
+      <div role="status" aria-live="polite" aria-busy="true" aria-label={`Loading ${label.toLowerCase()}`}
+        data-primary-route-shell={label.toLowerCase().replace(/ /g, '-')}
+        className={runway ? 'fixed inset-0 z-10 bg-black text-white' : 'min-h-[calc(100dvh-10rem)] bg-[color:var(--surface-primary)] px-4 py-5'}>
+        {runway ? <div className="flex h-full flex-col items-center justify-center gap-3 pb-20">
+          <h1 className="text-lg font-semibold">Runway</h1>
+          <div className="h-3 w-20 rounded-full bg-white/15 motion-safe:animate-pulse" aria-hidden="true" />
+          <p className="text-sm text-white/75">Loading designs…</p>
+        </div> : <div className="mx-auto max-w-6xl space-y-4">
+          <h1 className="text-xl font-semibold">{label}</h1>
+          <div className="h-10 w-40 max-w-full rounded-full bg-gray-200 motion-safe:animate-pulse dark:bg-gray-800" aria-hidden="true" />
+          <div className="grid grid-cols-2 gap-3" aria-hidden="true">
+            {[0,1,2,3].map(index => <div key={index} className="h-44 rounded-xl bg-gray-200 motion-safe:animate-pulse dark:bg-gray-800" />)}
+          </div>
+        </div>}
+      </div>
+    );
+  }
   return (
   <div className="px-4 pb-8 pt-20 sm:px-6 lg:px-8">
     <div className="mx-auto max-w-6xl space-y-5">
@@ -184,8 +212,8 @@ const StudioProtected: React.FC<{ children: React.ReactNode }> = ({ children }) 
   </StudioHandoffGate>
 );
 
-const withRouteFallback = (element: React.ReactNode) => (
-  <Suspense fallback={<AppRouteFallback />}>{element}</Suspense>
+const withRouteFallback = (element: React.ReactNode, routeKey?: string) => (
+  <Suspense key={routeKey} fallback={<AppRouteFallback />}>{element}</Suspense>
 );
 
 const withStudioContentFallback = (element: React.ReactNode) => (
@@ -546,9 +574,9 @@ const router = createBrowserRouter([
         path: '/',
         element: <Layout />,
         children: [
-          { index: true, element: withRouteFallback(<Runway mode="designs" />) },
-          { path: 'runway', element: withRouteFallback(<Runway mode="designs" />) },
-          { path: 'market', element: withRouteFallback(<MarketHome />) },
+          { index: true, element: withRouteFallback(<Runway mode="designs" />, "runway") },
+          { path: 'runway', element: withRouteFallback(<Runway mode="designs" />, "runway") },
+          { path: 'market', element: withRouteFallback(<MarketHome />, "market") },
           { path: 'market-place', element: <Navigate to="/market" replace /> },
           { path: 'market/sections/:sectionKey', element: withRouteFallback(<MarketSectionPage />) },
           { path: 'search', element: withRouteFallback(<SearchResultsPage />) },
@@ -557,7 +585,7 @@ const router = createBrowserRouter([
           { path: 'history', element: withRouteFallback(<HistoryPlaceholder />) },
           { path: 'watch-later', element: withRouteFallback(<WatchLaterPlaceholder />) },
           { path: 'trending', element: withRouteFallback(<TrendingPlaceholder />) },
-          { path: 'size-charts', element: withRouteFallback(<SizeChartsPage />) },
+          { path: 'size-charts', element: withRouteFallback(<SizeChartsPage />, "size-charts") },
           { path: 'help/verified-badge', element: <VerifiedBadgeMeaningPage /> },
           { path: 'legal', element: withRouteFallback(<LegalIndexPage />) },
           { path: 'terms', element: withRouteFallback(<LegalDocumentPage />) },
@@ -821,7 +849,9 @@ const router = createBrowserRouter([
         element: (
           <RequireAuthenticated>
             <AdminProfileRouteGuard>
-              <ProfileLayout />
+              <Suspense fallback={<Layout><AppRouteFallback /></Layout>}>
+                <ProfileLayout />
+              </Suspense>
             </AdminProfileRouteGuard>
           </RequireAuthenticated>
         ),
@@ -881,7 +911,7 @@ const router = createBrowserRouter([
       {
         element: <ProtectedRoute />,
         children: [
-          { path: '/bag', element: <Layout>{withRouteFallback(<BagPage />)}</Layout> },
+          { path: '/bag', element: <Layout>{withRouteFallback(<BagPage />, "bag")}</Layout> },
           { path: '/checkout', element: <Layout>{withRouteFallback(<CheckoutPage />)}</Layout> },
           { path: '/bag/payment-return', element: <Layout><PaymentReturnPage /></Layout> },
           { path: '/bag/payment-history', element: <Layout><PaymentHistoryPage /></Layout> },
@@ -889,7 +919,7 @@ const router = createBrowserRouter([
           { path: '/orders', element: <Layout secondaryPageTitle="Orders"><MyOrders /></Layout> },
           { path: '/notifications', element: <Layout secondaryPageTitle="Notifications">{withRouteFallback(<NotificationsPage />)}</Layout> },
           { path: '/account/reviews', element: <Layout><MyReviewsPage /></Layout> },
-          { path: '/messages', element: <Layout><MessagingManagementPage /></Layout> },
+          { path: '/messages', element: <Layout>{withRouteFallback(<MessagingManagementPage />, "messages")}</Layout> },
           {
             path: '/store/payouts',
             element: (

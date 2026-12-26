@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'src/components/navigation/IslandBottomNav.tsx'
+      - 'src/components/navigation/islandRouteSelection.test.tsx'
       - 'src/components/SideBar.tsx'
       - 'src/App.tsx'
       - 'tests/e2e/main-island-route.spec.ts'
@@ -27,6 +28,8 @@ jobs:
           node-version: 22.12.0
           cache: npm
       - run: npm ci
+      - name: Verify committed and Studio selection contracts
+        run: npx vitest run src/components/navigation/islandBottomNav.test.ts src/components/navigation/islandRouteSelection.test.tsx
       - name: Prepare local-only fixture build
         env:
           VITE_API_BASE_URL: https://audit-fixture.invalid
@@ -51,3 +54,10 @@ jobs:
         run: npx playwright test --config=playwright.island-mounted.config.ts
       - name: Measure committed route and visible shell frames on mobile
         run: npx playwright test --config=playwright.main-island-route.config.ts
+      - name: Preserve route frame and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-island-route-frames
+          path: test-results/main-island-route
+          if-no-files-found: ignore
