@@ -89,6 +89,7 @@ describe('Store tab availability badge', () => {
     expect(badge.className).not.toMatch(/bg-|rounded-full/);
     expect(badge.querySelector(`svg[data-aru-icon="${icon}"]`)).toHaveAttribute('width','23');
     expect(tab).not.toHaveTextContent(/\d/);
+    if (label==='Open') expect(badge).toHaveAttribute('title','Store open — store setup complete');
   });
 
   it.each([true,false])('shows the owning brand’s real store boolean (%s)', async open => {

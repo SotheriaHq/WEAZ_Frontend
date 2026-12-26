@@ -45,7 +45,7 @@ async function setup(page: Page, emptyDesigns = false) {
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me')) return ok({accessToken:token,user,...user});
     if(path.endsWith('/store/status')) return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/brands/'+brandId+'/products')||path.endsWith('/store/brands/'+brandId+'/products'))
-      return ok({items:[product],total:1,hasNextPage:false,nextCursor:null});
+      return ok({catalogScope:{brandId,ownerId:brandId},items:[product],total:1,hasNextPage:false,nextCursor:null});
     if(path.endsWith('/products/categories')) return ok([{id:'fixture-category',slug:'outerwear',name:'Outerwear',description:null}]);
     if(path.endsWith('/brands/'+brandId)) return ok(brand);
     if(path.includes('/private-access/my-states')) return ok([]);
