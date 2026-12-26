@@ -79,7 +79,7 @@ const BASE_FACETS = {
   price: { min: 35000, max: 145000, count: 3, bands: [{ min: 30000, max: 100000, count: 2 }] },
 };
 
-async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean; expandedFixture?: boolean; heterogeneousFixture?: boolean } = {}) {
+async function installMarketMocks(page: Page, options: { catalogErrorOnce?: boolean; localOnly?: boolean; expandedFixture?: boolean; heterogeneousFixture?: boolean; manyFilterChips?: boolean } = {}) {
   let errorNextCatalog = Boolean(options.catalogErrorOnce);
   const catalogRequests: string[] = [];
   const facetsRequests: string[] = [];
@@ -156,7 +156,7 @@ async function installMarketMocks(page: Page, options: { catalogErrorOnce?: bool
     }
     if (pathname.endsWith('/market/facets')) {
       facetsRequests.push(url.search);
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: BASE_FACETS }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ statusCode: 200, message: 'OK', data: options.manyFilterChips ? { ...BASE_FACETS, tags: Array.from({ length: 15 }, (_, index) => ({ value: `tag-${index + 1}`, label: `Fabric detail ${index + 1}`, count: 1, disabled: false, categoryId: null })) } : BASE_FACETS }) });
     }
     if (pathname.endsWith('/market/catalog')) {
       catalogRequests.push(url.search);
@@ -316,6 +316,66 @@ async function dismissCookieBanner(page: Page) {
 }
 
 test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
+  for (const width of [320, 360, 390, 430, 1363]) {
+    test(`compact Market top controls: stable chip geometry at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 936 });
+      await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
+      await installMarketMocks(page, { localOnly: true, manyFilterChips: true });
+      await page.goto('/market', { waitUntil: 'domcontentloaded' });
+      await dismissCookieBanner(page);
+      await expect(page.getByRole('heading', { name: 'Fresh Drops' })).toBeVisible({ timeout: 30_000 });
+      const audience = page.getByRole('group', { name: 'Audience' });
+      const filter = page.getByRole('button', { name: /Sort & filter/i });
+      const geometry = (group: typeof audience) => group.getByRole('button').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const rect = button.getBoundingClientRect();
+          const parent = button.parentElement!.getBoundingClientRect();
+          const text = button.querySelector('span:not([aria-hidden])')!;
+          const textBox = text.getBoundingClientRect();
+          return { x: Math.round((rect.x - parent.x) * 10), y: Math.round((rect.y - parent.y) * 10),
+            w: Math.round(rect.width * 10), h: Math.round(rect.height * 10), textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
+        }));
+      const originalAudience = await geometry(audience);
+      expect(originalAudience.every((rect) => rect.textFits)).toBe(true);
+      for (const option of ['Menswear', 'Womenswear', 'All']) {
+        const chip = audience.getByRole('button', { name: option, exact: true });
+        await chip.click();
+        await expect(chip).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(() => geometry(audience)).toEqual(originalAudience);
+      }
+      await filter.click();
+      const dialog = page.getByRole('dialog', { name: 'Sort & filter' });
+      await expect(dialog).toBeVisible();
+      const sort = dialog.getByRole('group', { name: 'Sort by' });
+      const sortBoxes = await geometry(sort);
+      expect(sortBoxes.every((rect) => rect.textFits)).toBe(true);
+      for (const option of ['Price: low to high', 'Price: high to low', 'Newest']) {
+        const chip = sort.getByRole('button', { name: option, exact: true });
+        await chip.click();
+        await expect(chip).toHaveAttribute('aria-pressed', 'true');
+        expect(await geometry(sort)).toEqual(sortBoxes);
+      }
+      const category = dialog.getByRole('group', { name: 'Category' });
+      const categoryBoxes = await geometry(category);
+      for (const label of ['Outerwear', 'Accessories', 'Outerwear', 'Accessories']) {
+        await category.getByRole('button', { name: label, exact: true }).click();
+        expect(await geometry(category)).toEqual(categoryBoxes);
+      }
+      const tags = dialog.getByRole('group', { name: 'Tag' });
+      await tags.getByRole('button', { name: 'Show all 15' }).click();
+      await expect(tags.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
+      await expect(tags.getByRole('button', { name: 'Fabric detail 15' })).toBeVisible();
+      await tags.getByRole('button', { name: 'Show fewer' }).click();
+      await expect(tags.getByRole('button', { name: 'Fabric detail 15' })).toHaveCount(0);
+      await expect(tags.getByRole('button', { name: 'Show all 15' })).toHaveAttribute('aria-expanded', 'false');
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await dialog.getByRole('button', { name: 'Close filters' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(filter).toBeFocused();
+      expect(await geometry(audience)).toEqual(originalAudience);
+    });
+  }
+
   for (const width of [390, 1069, 1440]) {
     test(`compact Market top controls at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
