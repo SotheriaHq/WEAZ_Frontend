@@ -219,6 +219,30 @@ describe('Custom-order operations consoles', () => {
     });
   });
 
+  it('shows each risky brand\'s disputes that are open now, not only those opened in the period', async () => {
+    adminRiskDashboard.mockResolvedValueOnce({
+      overview: {
+        periodDays: 30, ordersPlaced: 1, rushOrders: 0, brandRejections: 0, disputesOpened: 0,
+        refundsInitiated: 0, adminEscalations: 0, currentStaleOrders: 0, currentOpenDisputes: 2,
+        currentAcceptanceSlaRisk: 0, currentAcceptanceTimeouts: 0, rushOrdersWithExceptions: 0,
+      },
+      brandRisk: [{
+        brandId: 'brand-1', brandName: 'Ada Atelier', riskScore: 52, ordersPlaced: 1, rushOrders: 0,
+        brandRejections: 0, disputesOpened: 0, refundsInitiated: 0, adminEscalations: 0, staleOrders: 0,
+        acceptanceSlaRisk: 0, acceptanceTimeouts: 0, rushOrdersWithExceptions: 0, currentOpenDisputes: 2,
+      }],
+    });
+    render(
+      <MemoryRouter initialEntries={['/admin/custom-orders']}>
+        <Routes>
+          <Route path="/admin/custom-orders" element={<AdminCustomOrdersPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/Open disputes 2 • Refunds 0 • Stale 0/)).toBeInTheDocument();
+  });
+
   it('requires confirmation before admin risk-flagging', async () => {
     render(
       <MemoryRouter initialEntries={['/admin/custom-orders/order-1']}>

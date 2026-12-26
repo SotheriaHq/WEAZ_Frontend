@@ -926,6 +926,8 @@ export interface CustomOrderRiskDashboard {
     acceptanceSlaRisk: number;
     acceptanceTimeouts: number;
     rushOrdersWithExceptions: number;
+    /** Disputes open right now, whenever they were opened. */
+    currentOpenDisputes?: number;
   }>;
 }
 
