@@ -189,7 +189,7 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   }
 
   return (
-    <section data-clips-grid className="grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-3">
+    <section data-clips-grid className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]">
       {savedItems.map((item, index) => (
         <ContentTile
           key={item.id}

@@ -389,7 +389,6 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
       <div className="card-actions__summary">
         <ThreadButton variant="catalog" contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount}
           initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} size={19} />
-        {compactPublishedDesign && <span className="card-actions__meta">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>}
       </div>
       <div className="card-actions__row">
         <button type="button" className="card-actions__button"
@@ -911,7 +910,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
               {showStacked && baseBand && <p className="text-[10px] aru-price-former" aria-label="Original price">{baseBand}</p>}
               <p className="text-xs font-bold aru-price-current" aria-label={saleBand ? "Sale price" : "Price band"}>{singleBand}</p>
             </div>}
-            {!compactPublishedDesign && <span className="text-xs text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>}
+            <span className="text-xs text-theme-secondary [overflow-wrap:anywhere]">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
           </div>
           {compactPublishedDesign || (hasPersistedCollectionId && (!scopedDesignCard || canSharePublicCard)) ? cardActions : null}
           {canOpenCard && !compactPublishedDesign && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)] text-left" onClick={openPublicCard}>{copy.viewLabel}</button>}

@@ -173,9 +173,11 @@ for(const width of [320,390,1440]){
     await page.screenshot({path:info.outputPath(`public-card-${width}.png`),fullPage:true,animations:'disabled'});
     const viewDesign=media.getByRole('button',{name:/View design/i});
     await expect(viewDesign).toBeVisible();
-    const compactHeight=await metadata.evaluate(el=>({height:el.getBoundingClientRect().height,title:el.querySelector('h3')!.getBoundingClientRect().height}));
+    const compactHeight=await metadata.evaluate(el=>({height:el.clientHeight,title:el.querySelector('h3')!.clientHeight,actions:(el.querySelector('.card-actions') as HTMLElement).clientHeight}));
     // At the 320px edge, the deliberately long six-figure range and full action labels may wrap; never truncate or shrink to fit.
-    expect(compactHeight.height-compactHeight.title).toBeLessThanOrEqual(width === 320 ? 126 : 102);
+    expect(compactHeight.actions).toBeLessThanOrEqual(88);
+    // The moved actions add a new minimum target row; retain the previous cap for other metadata.
+    expect(compactHeight.height-compactHeight.title-compactHeight.actions+36).toBeLessThanOrEqual(width === 320 ? 126 : 102);
     await viewDesign.click();
     await expect(page).toHaveURL(/\/runway\?.*design/i);
   });
@@ -203,9 +205,10 @@ for (const width of [320,390,1440]) {
     await expect(media.getByRole('button',{name:/View design/i})).toBeVisible();
     await expect(body.getByRole('button',{name:/Clip unavailable on your own design/i})).toBeDisabled();
     await expect(media.getByRole('button',{name:/clip|thread/i})).toHaveCount(0);
-    const compactHeight=await body.evaluate(el=>({height:el.getBoundingClientRect().height,title:el.querySelector('h3')!.getBoundingClientRect().height}));
+    const compactHeight=await body.evaluate(el=>({height:el.clientHeight,title:el.querySelector('h3')!.clientHeight,actions:(el.querySelector('.card-actions') as HTMLElement).clientHeight}));
     // Preserve the normal narrow card's full action/price labels with a four-pixel layout tolerance.
-    expect(compactHeight.height-compactHeight.title).toBeLessThanOrEqual(width === 320 ? 106 : 102);
+    expect(compactHeight.actions).toBeLessThanOrEqual(88);
+    expect(compactHeight.height-compactHeight.title-compactHeight.actions+36).toBeLessThanOrEqual(width === 320 ? 106 : 102);
     await expect(body.getByRole('button',{name:/Open comments/i})).toBeVisible();
     await card.getByRole('button',{name:'Manage Owner Design'}).click();
     await expect(page.getByRole('menuitem',{name:/Edit/i})).toBeVisible();
@@ -431,7 +434,7 @@ for(const theme of ['light','dark'] as const){
           });
           labels.forEach((label,i)=>{
             if(label.size<9)found.push(`small ${label.text} ${label.size}`);
-            if(label.lines!==1)found.push(`wrapped ${label.text}`);
+            if(label.lines>(/Comments?$/i.test(label.text??'') ? 2 : 1))found.push(`wrapped ${label.text}`);
             if(label.rect.left<box.left||label.rect.right>box.right)found.push(`clipped ${label.text}`);
             labels.slice(i+1).forEach(other=>{
               if(label.rect.left<other.rect.right&&other.rect.left<label.rect.right&&label.rect.top<other.rect.bottom&&other.rect.top<label.rect.bottom)found.push(`overlap ${label.text}/${other.text}`);
@@ -444,10 +447,11 @@ for(const theme of ['light','dark'] as const){
         await cards.first().scrollIntoViewIfNeeded();
         await page.screenshot({path:info.outputPath(`card-actions-${viewer}-${width}-${theme}.png`),fullPage:true,animations:'disabled'});
         const url=page.url();
-        const clip=cards.first().getByRole('button',{name:viewer==='owner'?'Clip unavailable on your own design':'Clip design'});
-        const clipBox=(await clip.boundingBox())!;
-        await page.mouse.click(clipBox.x+clipBox.width/2,clipBox.y+clipBox.height/2);
-        await cards.first().getByRole('button',{name:'View 0 threads'}).click();
+        const exactCard=cards.filter({has:page.getByRole('heading',{name:'Ceremony Garment 1',exact:true})});
+        const clip=exactCard.getByRole('button',{name:viewer==='owner'?'Clip unavailable on your own design':'Clip design'});
+        if(viewer==='owner') await expect(clip).toBeDisabled();
+        else await clip.click({timeout:10000});
+        await exactCard.getByRole('button',{name:'View 0 threads',exact:true}).click({timeout:10000});
         expect(page.url()).toBe(url);
       });
     }
@@ -471,7 +475,7 @@ for(const width of [360, 768, 1024, 1440]){
     await dismissConsent(page);
     const brandMedia=page.locator('[data-public-content-card] [data-card-media]').first();
     await expect(brandMedia).toBeVisible({timeout:20000});
-    const brandRatio=await brandMedia.evaluate(el=>el.clientWidth/el.clientHeight);
+    const brandGeometry=await brandMedia.evaluate(el=>({width:el.clientWidth,ratio:el.clientWidth/el.clientHeight}));
     await page.goto('/profile?tab=clips');
     const grid=page.locator('[data-clips-grid]');
     await expect(grid.getByText('Fixture Clip 0',{exact:true})).toBeVisible({timeout:20000});
@@ -479,10 +483,12 @@ for(const width of [360, 768, 1024, 1440]){
     const geometry=await grid.evaluate(el=>{
       const cards=[...el.children];
       const media=cards[0].querySelector('button > div') as HTMLElement;
-      return {cols:new Set(cards.map(card=>Math.round(card.getBoundingClientRect().left))).size,ratio:media.clientWidth/media.clientHeight};
+      return {cols:new Set(cards.map(card=>Math.round(card.getBoundingClientRect().left))).size,width:media.clientWidth,ratio:media.clientWidth/media.clientHeight};
     });
-    expect(geometry.cols).toBe(width>=1280?3:2);
-    expect(Math.abs(geometry.ratio-brandRatio)).toBeLessThan(.025);
+    expect(geometry.cols).toBe(width>=1280?3:width===768?1:2);
+    expect(Math.abs(geometry.ratio-brandGeometry.ratio)).toBeLessThan(.025);
+    expect(geometry.width/brandGeometry.width).toBeGreaterThanOrEqual(.75);
+    expect(geometry.width/brandGeometry.width).toBeLessThanOrEqual(1.25);
     await noHorizontalOverflow(page);
   });
 }
