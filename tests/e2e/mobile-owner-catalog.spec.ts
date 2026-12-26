@@ -467,6 +467,18 @@ for (const [width,height] of [[390,700],[960,500],[1440,936]] as const) {
     const featured=main.getByRole('heading',{name:'Featured Collections',exact:true}).locator('..').locator('..').locator('..');
     const title=featured.getByText('Fixture Collection',{exact:true});
     await expect(title).toBeVisible({timeout:20000});
+    // Check real frame-to-frame geometry before interaction; never force a click
+    // on a moving card. The owner header identity must remain fully readable.
+    await expect.poll(()=>title.evaluate(el=>new Promise<number>(resolve=>{
+      const points:number[]=[];
+      const sample=()=>{points.push(el.getBoundingClientRect().y);if(points.length<24)requestAnimationFrame(sample);else resolve(Math.max(...points)-Math.min(...points));};
+      requestAnimationFrame(sample);
+    })),{timeout:15000}).toBeLessThanOrEqual(1);
+    for(const text of ['Fixture Atelier','Lagos, Lagos, Nigeria']){
+      const identity=main.getByText(text,{exact:true}).first();
+      await expect(identity).toBeVisible();
+      expect(await identity.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1)).toBe(true);
+    }
     await title.scrollIntoViewIfNeeded();
     const origin=await title.boundingBox();
     const trigger=title.locator('xpath=ancestor::*[@role="button"][1]');
