@@ -160,8 +160,8 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
                   'group flex items-center justify-between rounded-lg border px-3 py-2 transition-colors';
                 const rowClass = isMissing
                   ? isCritical
-                    ? 'border-calm-border bg-calm-tint hover:border-calm-border'
-                    : 'border-gray-100 bg-gray-50/30 hover:border-calm-border dark:border-white/5 dark:bg-white/5'
+                    ? 'border-transparent bg-calm-tint'
+                    : 'border-gray-100 bg-gray-50/30 dark:border-white/5 dark:bg-white/5'
                   : 'border-transparent bg-transparent opacity-60 cursor-default';
 
                 return (
@@ -177,8 +177,8 @@ const StoreSetupRequiredGate: React.FC<StoreSetupRequiredGateProps> = ({
                         <div
                           className={
                             isCritical
-                              ? 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-calm text-calm-text'
-                              : 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-gray-300 text-gray-400 dark:border-white/30 dark:text-white/60 group-hover:border-calm-border group-hover:text-link'
+                              ? 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-gray-900 text-gray-900 dark:border-white dark:text-white'
+                              : 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-gray-300 text-gray-400 dark:border-white/30 dark:text-white/60 group-hover:text-link'
                           }
                         >
                           {isCritical ? (

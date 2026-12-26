@@ -426,7 +426,7 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
               <div className="border-t border-[color:var(--border-default)] dark:border-gray-800 pt-6 space-y-4">
                 <BrandSettlementNoteFlag />
 
-                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-[color:var(--surface-secondary)] dark:bg-[#1a1a1a] border border-[color:var(--border-default)] dark:border-gray-700 hover:border-calm-border transition-colors">
+                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-[color:var(--surface-secondary)] dark:bg-[#1a1a1a] border border-[color:var(--border-default)] dark:border-gray-700 transition-colors">
                   <input
                     type="checkbox"
                     checked={data.termsAccepted}

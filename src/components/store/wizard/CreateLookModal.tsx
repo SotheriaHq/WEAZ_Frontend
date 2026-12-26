@@ -273,7 +273,7 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g., Urban Minimalist Fall Edit"
-                    className="w-full bg-gray-50 dark:bg-slate-950/50 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-600"
+                    className="w-full bg-gray-50 dark:bg-slate-950/50 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-focus/50 transition-all text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-600"
                   />
                 </div>
                 <div className="space-y-2">
@@ -302,7 +302,7 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe the vibe, occasion, or styling tips..."
-                  className="w-full bg-gray-50 dark:bg-slate-950/50 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all resize-none text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-600"
+                  className="w-full bg-gray-50 dark:bg-slate-950/50 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-focus/50 transition-all resize-none text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-600"
                 />
               </div>
             </div>
@@ -328,7 +328,7 @@ const CreateLookModal: React.FC<CreateLookModalProps> = ({
                   {taggedProducts.map((product) => (
                     <div
                       key={product.id}
-                      className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200/50 dark:border-white/5 hover:border-gray-300 dark:hover:border-white/10 transition-all"
+                      className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200/50 dark:border-white/5 transition-all"
                     >
                       <div className="max-h-12 max-w-[3rem] rounded-lg overflow-y-auto flex-shrink-0">
                         <MediaRenderer

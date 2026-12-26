@@ -173,7 +173,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Summer Essentials 2024"
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all"
+              className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 transition-all"
             />
           </div>
 
@@ -190,7 +190,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe your collection..."
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all resize-none"
+              className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 transition-all resize-none"
             />
           </div>
 
@@ -201,7 +201,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
             </label>
             <div
               onClick={() => document.getElementById('cover-upload')?.click()}
-              className={`relative border-2 border-dashed rounded-xl overflow-hidden cursor-pointer hover:border-purple-500/50 transition-all group ${
+              className={`relative border-2 border-dashed rounded-xl overflow-hidden cursor-pointer transition-all group ${
                 coverImage
                   ? 'border-gray-200 dark:border-zinc-700'
                   : 'border-gray-300 dark:border-zinc-700/50'
@@ -260,8 +260,8 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                   }
                   className={`px-4 py-3 border rounded-xl transition-all text-sm font-medium flex items-center gap-2 ${
                     collectionType === type.id
-                      ? 'bg-calm-tint border-calm text-calm-text'
-                      : 'bg-gray-50 dark:bg-zinc-800/30 border-gray-200 dark:border-zinc-700/50 text-gray-600 dark:text-zinc-400 hover:border-gray-300 dark:hover:border-zinc-600'
+                      ? 'aru-selected'
+                      : 'bg-gray-50 dark:bg-zinc-800/30 border-gray-200 dark:border-zinc-700/50 text-gray-600 dark:text-zinc-400'
                   }`}
                 >
                   <type.icon className="w-4 h-4" />
@@ -287,7 +287,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                   type="datetime-local"
                   value={launchDate}
                   onChange={(e) => setLaunchDate(e.target.value)}
-                  className="w-full px-4 py-3 bg-white dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all"
+                  className="w-full px-4 py-3 bg-white dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-focus/50 transition-all"
                 />
               </div>
 
@@ -354,7 +354,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                 value={quantityCap}
                 onChange={(e) => setQuantityCap(e.target.value)}
                 placeholder="e.g., 100"
-                className="w-full px-4 py-3 bg-white dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 focus:border-calm transition-all"
+                className="w-full px-4 py-3 bg-white dark:bg-zinc-800/50 border border-gray-200 dark:border-zinc-700/50 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-focus/50 transition-all"
               />
             </div>
           )}
@@ -512,7 +512,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                   className={`flex-1 px-4 py-3 border rounded-xl transition-all text-sm font-medium flex items-center justify-center gap-2 ${
                     status === 'active'
                       ? 'bg-green-600/20 border-green-500 text-green-600 dark:text-green-400'
-                      : 'bg-gray-50 dark:bg-zinc-800/30 border-gray-200 dark:border-zinc-700/50 text-gray-600 dark:text-zinc-400 hover:border-gray-300 dark:hover:border-zinc-600'
+                      : 'bg-gray-50 dark:bg-zinc-800/30 border-gray-200 dark:border-zinc-700/50 text-gray-600 dark:text-zinc-400'
                   }`}
                 >
                   <Check className="w-4 h-4" />
@@ -523,7 +523,7 @@ const CreateCollectionModal: React.FC<CreateCollectionModalProps> = ({
                   className={`flex-1 px-4 py-3 border rounded-xl transition-all text-sm font-medium flex items-center justify-center gap-2 ${
                     status === 'inactive'
                       ? 'bg-gray-600/20 border-gray-500 text-gray-600 dark:text-zinc-300'
-                      : 'bg-gray-50 dark:bg-zinc-800/30 border-gray-200 dark:border-zinc-700/50 text-gray-600 dark:text-zinc-400 hover:border-gray-300 dark:hover:border-zinc-600'
+                      : 'bg-gray-50 dark:bg-zinc-800/30 border-gray-200 dark:border-zinc-700/50 text-gray-600 dark:text-zinc-400'
                   }`}
                 >
                   <X className="w-4 h-4" />

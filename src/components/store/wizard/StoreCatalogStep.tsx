@@ -202,7 +202,7 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
               {productsCount === 0 && (
                 <div
                   onClick={onOpenAddProduct}
-                  className="col-span-full bg-gray-50/50 dark:bg-white/[0.02] border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer hover:border-purple-500/50 transition-all group"
+                  className="col-span-full bg-gray-50/50 dark:bg-white/[0.02] border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all group"
                 >
                   <div className="w-12 h-12 rounded-full bg-calm-tint flex items-center justify-center mb-3 group-hover:bg-calm-tint transition-all">
                     <Plus className="w-6 h-6 text-calm-text" />
@@ -336,7 +336,7 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
                   <div
                     key={template.id}
                     onClick={() => handleApplyTemplate(template.id)}
-                    className="bg-gray-50 dark:bg-white/[0.02] border border-gray-200/50 dark:border-gray-700 rounded-xl p-6 hover:border-purple-500/50 transition-all duration-200 cursor-pointer group"
+                    className="bg-gray-50 dark:bg-white/[0.02] border border-gray-200/50 dark:border-gray-700 rounded-xl p-6 transition-all duration-200 cursor-pointer group"
                   >
                     <div className="w-12 h-12 rounded-lg bg-calm-tint flex items-center justify-center mb-4 group-hover:bg-calm-tint transition-all duration-200">
                       <template.icon className="w-6 h-6 text-calm-text" />
