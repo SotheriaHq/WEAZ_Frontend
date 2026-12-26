@@ -293,6 +293,10 @@ const AdminFinancePage: React.FC = () => {
   const [reconciliationItemsCursor, setReconciliationItemsCursor] = useState<string | null>(null);
   const [documents, setDocuments] = useState<AdminFinancialDocument[]>([]);
   const [paymentDetail, setPaymentDetail] = useState<AdminFinancePaymentDetail | null>(null);
+  const [paymentDetailAsOf, setPaymentDetailAsOf] = useState<string | null>(null);
+  const [paymentDetailRefreshing, setPaymentDetailRefreshing] = useState(false);
+  const [paymentDetailRefreshError, setPaymentDetailRefreshError] = useState(false);
+  const paymentDetailRequest = useRef(0);
   const [orderDetailKind, setOrderDetailKind] = useState<OrderDetailKind | null>(null);
   const [standardOrderDetail, setStandardOrderDetail] = useState<AdminStandardOrderDetail | null>(null);
   const [customOrderDetail, setCustomOrderDetail] = useState<CustomOrderDetail | null>(null);
@@ -603,23 +607,51 @@ const AdminFinancePage: React.FC = () => {
   }, [activeTab, loadCommissionRules, loadDocuments, loadEscrow, loadOverview, loadPayments, loadReconciliation, loadTransactions]);
 
   const openPaymentDetail = useCallback(async (reference: string) => {
+    const request = ++paymentDetailRequest.current;
     setPaymentDetail(null);
+    setPaymentDetailAsOf(null);
+    setPaymentDetailRefreshing(false);
+    setPaymentDetailRefreshError(false);
     setPaymentDetailLoading(true);
     try {
       const response = await adminFinanceApi.getPayment(reference);
       const detail = unwrapApiResponse<AdminFinancePaymentDetail>(response.data as any);
+      if (request !== paymentDetailRequest.current) return null;
       setPaymentDetail(detail);
+      setPaymentDetailAsOf(new Date().toISOString());
       return detail;
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Unable to load payment detail');
+      if (request === paymentDetailRequest.current) toast.error(error?.response?.data?.message || 'Unable to load payment detail');
       return null;
     } finally {
-      setPaymentDetailLoading(false);
+      if (request === paymentDetailRequest.current) setPaymentDetailLoading(false);
+    }
+  }, []);
+
+  const refreshPaymentDetail = useCallback(async (reference: string) => {
+    const request = ++paymentDetailRequest.current;
+    setPaymentDetailRefreshing(true);
+    setPaymentDetailRefreshError(false);
+    try {
+      const response = await adminFinanceApi.getPayment(reference);
+      const detail = unwrapApiResponse<AdminFinancePaymentDetail>(response.data as any);
+      if (request !== paymentDetailRequest.current) return;
+      if (!detail || detail.reference !== reference) throw new Error('Payment detail reference mismatch');
+      setPaymentDetail(current => current?.reference === reference ? detail : current);
+      setPaymentDetailAsOf(new Date().toISOString());
+    } catch {
+      if (request === paymentDetailRequest.current) setPaymentDetailRefreshError(true);
+    } finally {
+      if (request === paymentDetailRequest.current) setPaymentDetailRefreshing(false);
     }
   }, []);
 
   const closePaymentDetail = useCallback(() => {
+    ++paymentDetailRequest.current;
     setPaymentDetail(null);
+    setPaymentDetailAsOf(null);
+    setPaymentDetailRefreshError(false);
+    setPaymentDetailRefreshing(false);
     setPaymentDetailLoading(false);
     if (routePaymentReference) {
       navigate('/admin/finance', { replace: true });
@@ -628,7 +660,11 @@ const AdminFinancePage: React.FC = () => {
 
   useEffect(() => {
     if (!routePaymentReference) {
+      ++paymentDetailRequest.current;
       setPaymentDetail(null);
+      setPaymentDetailAsOf(null);
+      setPaymentDetailRefreshError(false);
+      setPaymentDetailRefreshing(false);
       setPaymentDetailLoading(false);
       return;
     }
@@ -1980,7 +2016,14 @@ const AdminFinancePage: React.FC = () => {
                 {!paymentDetail.orders.length && !(paymentDetail.customOrders?.length || paymentDetail.customOrder) && <p className="text-sm text-slate-500 dark:text-slate-400">No committed orders are linked to this payment yet.</p>}
               </div>
             </Panel>
-            <Panel title="Settlement Details" description="Read-only settlement snapshot, release mode, and release status for linked records.">
+            <Panel title="Settlement Details" description="Current recorded settlement movements. Released gross is not the amount paid out; brand wallet credits are net after commission.">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span role="status">{paymentDetailRefreshError ? 'Refresh failed; showing previously loaded settlement. ' : ''}{paymentDetailAsOf ? `Loaded ${formatDate(paymentDetailAsOf)}` : 'Load time unavailable'}</span>
+                <button type="button" className="rounded-lg border border-black/10 px-3 py-1.5 font-medium disabled:opacity-50 dark:border-white/10"
+                  disabled={paymentDetailRefreshing} onClick={() => void refreshPaymentDetail(paymentDetail.reference)}>
+                  {paymentDetailRefreshing ? 'Refreshing detail…' : 'Refresh payment detail'}
+                </button>
+              </div>
               {Array.isArray(paymentDetail.settlementDetails) && paymentDetail.settlementDetails.length > 0 ? (
                 <div className="space-y-3">
                   {paymentDetail.settlementDetails.map((detail, index) => (
@@ -2223,8 +2266,14 @@ const PaymentSettlementCard: React.FC<{
       <DetailList
         items={[
           { label: 'Upfront release percent', value: `${Number(detail.upfrontReleasePercent || 0).toFixed(2)}%` },
-          { label: 'Upfront released amount', value: amountOf(detail.upfrontReleasedAmount, currency) },
-          { label: 'Final held amount', value: amountOf(detail.finalHeldAmount, currency) },
+          { label: 'Waiting capture held (gross)', value: detail.placementHeldAmount == null ? 'Not recorded' : amountOf(detail.placementHeldAmount, currency) },
+          { label: 'Upfront released (gross)', value: amountOf(detail.upfrontReleasedAmount, currency) },
+          { label: 'Upfront wallet credit (net)', value: detail.upfrontReleasedNetAmount == null ? 'Not recorded' : amountOf(detail.upfrontReleasedNetAmount, currency) },
+          { label: 'Final held (gross)', value: amountOf(detail.finalHeldAmount, currency) },
+          { label: 'Final held (net)', value: detail.finalHeldNetAmount == null ? 'Not recorded' : amountOf(detail.finalHeldNetAmount, currency) },
+          { label: 'Final released (gross)', value: detail.finalReleasedAmount == null ? 'Not recorded' : amountOf(detail.finalReleasedAmount, currency) },
+          { label: 'Final wallet credit (net)', value: detail.finalReleasedNetAmount == null ? 'Not recorded' : amountOf(detail.finalReleasedNetAmount, currency) },
+          { label: 'Recorded final eligibility', value: detail.finalEligibleAt ? formatDate(detail.finalEligibleAt) : 'Not recorded' },
           { label: 'Snapshot id', value: detail.snapshotId || 'Not created' },
           { label: 'Settlement policy id', value: detail.settlementPolicyId || 'No policy id' },
           { label: 'Commission rule id', value: detail.commissionRuleId || 'No rule id' },
