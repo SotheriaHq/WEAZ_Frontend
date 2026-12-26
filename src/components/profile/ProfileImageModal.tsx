@@ -54,7 +54,7 @@ const ProfileImageModal: React.FC<ProfileImageModalProps> = ({ open, src, fileId
             <button
               type="button"
               data-initial-focus="true"
-              className="absolute top-3 right-3 z-10 rounded-full bg-white/90 px-3 py-2 text-gray-900 shadow-lg transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 dark:bg-gray-900/80 dark:text-gray-100"
+              className="absolute top-3 right-3 z-10 rounded-full bg-white/90 px-3 py-2 text-gray-900 shadow-lg transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-focus dark:bg-gray-900/80 dark:text-gray-100"
               onClick={onClose}
               aria-label="Close image preview"
             >

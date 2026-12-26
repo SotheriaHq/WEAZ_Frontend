@@ -71,7 +71,7 @@ function LightboxThumbnail({
       className={`
         relative min-w-[70px] h-[70px] md:min-w-[80px] md:h-[80px] rounded-lg overflow-hidden border-2 transition-all
         ${isActive 
-          ? 'border-purple-600 shadow-[0_0_12px_rgba(146,52,234,0.4)]' 
+          ? 'border-calm shadow-[0_0_12px_rgb(var(--aru-calm)_/_0.4)]' 
           : 'border-transparent hover:border-white/30'}
       `}
     >
@@ -82,7 +82,7 @@ function LightboxThumbnail({
         fit="contain"
         className="h-full w-full"
       />
-      {isActive && <div className="absolute inset-0 bg-purple-600/10" />}
+      {isActive && <div className="absolute inset-0 bg-calm-tint" />}
     </button>
   );
 }

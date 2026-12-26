@@ -1602,7 +1602,7 @@ export const EndUserProfile: React.FC = () => {
                   onClick={() => setActiveTab(key)}
                   className={`relative flex min-w-0 flex-shrink-0 items-center gap-2 px-4 py-3.5 text-sm transition-colors sm:px-6 ${key === 'Patches' ? 'font-bold' : 'font-semibold'} ${
                     active
-                      ? 'text-fuchsia-600 dark:text-fuchsia-400'
+                      ? 'text-calm-text'
                       : key === 'Patches'
                         ? 'text-theme'
                         : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
@@ -1613,7 +1613,7 @@ export const EndUserProfile: React.FC = () => {
                   {active && (
                     <motion.div
                       layoutId="profile-tab-indicator"
-                      className="absolute inset-x-0 bottom-0 h-0.5 rounded-t-full bg-fuchsia-500"
+                      className="absolute inset-x-0 bottom-0 h-0.5 rounded-t-full bg-calm"
                       transition={{ type: 'spring', stiffness: 500, damping: 40 }}
                     />
                   )}

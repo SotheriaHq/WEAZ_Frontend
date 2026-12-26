@@ -169,7 +169,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
               onClick={() => setActiveTab('share')}
               className={`relative px-4 pb-2 text-xs font-bold transition-colors focus:outline-none ${
                 activeTab === 'share'
-                  ? 'text-fuchsia-600 dark:text-fuchsia-400'
+                  ? 'text-calm-text'
                   : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
               }`}
             >
@@ -177,7 +177,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
               {activeTab === 'share' ? (
                 <motion.div
                   layoutId="activeShareTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-fuchsia-500"
+                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-calm"
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               ) : null}
@@ -187,27 +187,27 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
               onClick={() => setActiveTab('incoming')}
               className={`relative px-4 pb-2 text-xs font-bold transition-colors focus:outline-none flex items-center gap-1.5 ${
                 activeTab === 'incoming'
-                  ? 'text-fuchsia-600 dark:text-fuchsia-400'
+                  ? 'text-calm-text'
                   : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
               }`}
             >
               <span className="relative z-10">Incoming Requests</span>
               {incomingPending.length > 0 ? (
-                <span className="relative z-10 inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-fuchsia-500 text-[10px] font-black text-white">
+                <span className="relative z-10 inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-calm text-[10px] font-black text-calm-on">
                   {incomingPending.length}
                 </span>
               ) : null}
               {activeTab === 'incoming' ? (
                 <motion.div
                   layoutId="activeShareTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-fuchsia-500"
+                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-calm"
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               ) : null}
             </button>
             <button type="button" aria-pressed={activeTab === 'granted'}
               onClick={() => { setRevokeId(null); setActiveTab('granted'); }}
-              className={`relative min-h-9 px-3 pb-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 ${activeTab === 'granted' ? 'border-b-2 border-fuchsia-500 text-fuchsia-600 dark:text-fuchsia-400' : 'text-gray-500 dark:text-gray-400'}`}>
+              className={`relative min-h-9 px-3 pb-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 ${activeTab === 'granted' ? 'border-b-2 border-calm text-calm-text' : 'text-gray-500 dark:text-gray-400'}`}>
               Granted access
             </button>
           </div>
@@ -271,7 +271,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                       <input
                         value={shareTarget}
                         onChange={(event) => setShareTarget(event.target.value)}
-                        className="w-full rounded-lg neu-modal-inset px-3 py-2 text-sm text-[color:var(--neu-text)] focus:outline-none focus:ring-1 focus:ring-fuchsia-400/40"
+                        className="w-full rounded-lg neu-modal-inset px-3 py-2 text-sm text-[color:var(--neu-text)] focus:outline-none focus:ring-1 focus:ring-focus/40"
                         placeholder="Username or email"
                       />
                       

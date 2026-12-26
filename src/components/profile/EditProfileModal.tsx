@@ -508,7 +508,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
             {/* Section: Identity */}
             <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
               <div className="flex items-center space-x-3 mb-6 pb-4 border-b border-gray-100 dark:border-gray-700">
-                <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-900/40 flex items-center justify-center text-purple-600 dark:text-purple-400">
+                <div className="w-10 h-10 rounded-full bg-calm-tint flex items-center justify-center text-calm-text">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                     <path d="M16 2v4M8 2v4M3 10h18"></path>
@@ -792,7 +792,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 <div className="space-y-2 md:col-span-2">
                   <label className="text-sm font-semibold text-theme-secondary">Instagram Handle</label>
                   <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-purple-600 transition-colors">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-calm-text transition-colors">
                       <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
                         <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
@@ -816,7 +816,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
             {/* Actions (inside body, no separate footer) */}
             <div className="flex items-center justify-end gap-4 pt-2">
               {isSubmitting && submitStatusMessage ? (
-                <div className="mr-auto flex min-h-11 items-center gap-2 rounded-full bg-purple-50 px-4 py-2 text-sm font-semibold text-purple-700 dark:bg-purple-500/10 dark:text-fuchsia-200" role="status" aria-live="polite">
+                <div className="mr-auto flex min-h-11 items-center gap-2 rounded-full bg-calm-tint px-4 py-2 text-sm font-semibold text-calm-text" role="status" aria-live="polite">
                   <MuseLoader size={18} />
                   <span>{submitStatusMessage}</span>
                 </div>
