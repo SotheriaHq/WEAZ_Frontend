@@ -61,8 +61,8 @@ describe('the loading system', () => {
       expect(mask).toMatch(/(?:aru|wiez)-loader-mark-/);
     }
 
-    expect(layers[0].style.background).toContain('--wiez-ring');
-    expect(layers[1].style.background).toContain('--wiez-ring');
+    expect(layers[0].style.background).toContain('--wiez-brand-mark');
+    expect(layers[1].style.background).toContain('--wiez-brand-mark');
     expect(Number(layers[0].style.opacity)).toBeLessThan(0.5);
     expect(layers[1].style.opacity).toBe('');
     expect(layers[1].className).toMatch(/animate-wiez-rise/);
