@@ -75,6 +75,7 @@ export interface ProductPublishInput {
   minVariantPrice?: number;
   variantCount: number;
   hasDuplicateVariants?: boolean;
+  hasInvalidVariants?: boolean;
   mediaCount: number;
   hasCover: boolean;
   missingMediaSlots?: string[];
@@ -148,6 +149,10 @@ export function validateProductForPublish(
     errors.variants = `Add ${remaining} more size ${
       remaining === 1 ? 'variant' : 'variants'
     } (${MIN_PRODUCT_VARIANTS} minimum).`;
+  }
+
+  if (!errors.variants && input.hasInvalidVariants) {
+    errors.variants = 'Complete or remove unfinished size variants; use supported sizes and whole-number stock of 0 or greater.';
   }
 
   if (input.trackInventory) {

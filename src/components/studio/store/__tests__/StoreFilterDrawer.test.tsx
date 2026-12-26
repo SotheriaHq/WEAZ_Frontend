@@ -1,12 +1,15 @@
 import catalogSource from '../StoreProductsPanel.tsx?raw';
 import navbarSource from '@/components/Navbar.tsx?raw';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StoreFilterDrawer, type StoreFilterGroup } from '../StoreFilterDrawer';
 import { StoreActiveFilters, StoreFilterTrigger } from '../StoreFilterTrigger';
+import { ProductPublishFillerCard } from '../ProductPublishFillerCard';
+import { useStoreProductStatusFilter, type ProductStatusFilter } from '../useStoreProductStatusFilter';
+import type { PublishTask } from '@/utils/publishTracker';
 
 const groups = (overrides: Partial<Record<'status' | 'sort', string>> = {}) => {
   const onStatus = vi.fn();
@@ -168,5 +171,66 @@ describe('store filter drawer', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Remove Status filter: Drafts' }));
     expect(onStatus).toHaveBeenCalledWith('all');
+  });
+});
+
+describe('owner product save status continuity', () => {
+  afterEach(cleanup);
+
+  const allowed = new Set<ProductStatusFilter>(['all', 'draft', 'active', 'in_review', 'deleted']);
+
+  it('selects the same validated status at first render and route changes, preserving manual filtering otherwise', () => {
+    const routeRenders: Array<{ search: string; status: ProductStatusFilter }> = [];
+    const { result, rerender } = renderHook(
+      ({ search }) => {
+        const selection = useStoreProductStatusFilter(search, allowed);
+        routeRenders.push({ search, status: selection[0] });
+        return selection;
+      },
+      { initialProps: { search: '?status=draft' } },
+    );
+    expect(result.current[0]).toBe('draft');
+    act(() => result.current[1]('active'));
+    expect(result.current[0]).toBe('active');
+    rerender({ search: '?status=draft' });
+    expect(result.current[0]).toBe('active');
+    rerender({ search: '?status=in_review' });
+    expect(result.current[0]).toBe('in_review');
+    expect(routeRenders.filter((rendered) => rendered.search === '?status=in_review').every((rendered) => rendered.status === 'in_review')).toBe(true);
+    rerender({ search: '?productStatus=draft&status=active' });
+    expect(result.current[0]).toBe('draft');
+    rerender({ search: '?status=unexpected' });
+    expect(result.current[0]).toBe('all');
+    rerender({ search: '?productStatus=deleted' });
+    expect(result.current[0]).toBe('deleted');
+    rerender({ search: '' });
+    expect(result.current[0]).toBe('all');
+    expect(catalogSource).toContain('useStoreProductStatusFilter(');
+  });
+
+  it('shows an ongoing draft and both newly saved and legacy completed drafts without calling them Live', () => {
+    const task: PublishTask = {
+      id: 'draft-job', title: 'Draft coat', kind: 'draft', entity: 'product',
+      status: 'uploading', progress: 45, startedAt: 1, updatedAt: 1,
+    };
+    const onRetry = vi.fn();
+    const onRemove = vi.fn();
+    const card = (next: PublishTask) => <ProductPublishFillerCard task={next} onRetry={onRetry} onRemove={onRemove} />;
+    const view = render(card(task));
+    expect(screen.getByText('Saving draft')).toBeInTheDocument();
+    expect(screen.getByText('45%')).toBeInTheDocument();
+    view.rerender(card({ ...task, status: 'saved', progress: 100 }));
+    expect(screen.getByText('Draft saved')).toBeInTheDocument();
+    expect(screen.queryByText('Saving draft')).not.toBeInTheDocument();
+    expect(screen.queryByText('Live')).not.toBeInTheDocument();
+    view.rerender(card({ ...task, status: 'published', progress: 100 }));
+    expect(screen.getByText('Draft saved')).toBeInTheDocument();
+    expect(screen.queryByText('Live')).not.toBeInTheDocument();
+    view.rerender(card({ ...task, kind: 'publish', status: 'published', progress: 100 }));
+    expect(screen.getByText('Submitted')).toBeInTheDocument();
+    expect(screen.getByText('In review')).toBeInTheDocument();
+    expect(screen.queryByText('Live')).not.toBeInTheDocument();
+    expect(onRetry).not.toHaveBeenCalled();
+    expect(onRemove).not.toHaveBeenCalled();
   });
 });

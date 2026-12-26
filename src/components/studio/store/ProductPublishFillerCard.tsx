@@ -15,17 +15,16 @@ export const ProductPublishFillerCard: React.FC<{
   const preview = task.coverPreviewUrl || getPublishTaskRuntimePreview(task.id);
   const progress = Math.max(0, Math.min(100, Math.round(task.progress)));
   const isDraft = task.kind === 'draft';
-  const label = getCompactPublishTaskStatusLabel({
-    status: failed
-      ? 'failed'
-      : task.status === 'finalizing'
-        ? 'finalizing'
-        : task.status === 'published'
-          ? 'published'
-          : 'uploading',
-    kind: task.kind,
-    progress,
-  });
+  // A product job completes after saving or submitting; only the reconciled
+  // server row can prove it is live. Also recognize old persisted draft tasks.
+  const completed = task.status === 'saved' || task.status === 'published';
+  const label = completed
+    ? (isDraft || task.status === 'saved' ? 'Draft saved' : 'Submitted')
+    : getCompactPublishTaskStatusLabel({
+      status: task.status,
+      kind: task.kind,
+      progress,
+    });
 
   return (
     <div className="group relative aspect-[5/6] overflow-hidden rounded-xl border border-black/5 shadow-sm dark:border-white/10">
@@ -92,7 +91,7 @@ export const ProductPublishFillerCard: React.FC<{
           {task.title}
         </h3>
         <p className="text-[10px] text-white/60">
-          {isDraft ? 'Saving draft' : 'In review'}
+          {isDraft ? (completed ? 'Draft' : 'Saving draft') : 'In review'}
         </p>
       </div>
     </div>

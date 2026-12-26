@@ -60,6 +60,7 @@ import {
   clearRetryableProductPublishJob,
 } from '@/features/products/productPublishJob';
 import { ProductPublishFillerCard } from '@/components/studio/store/ProductPublishFillerCard';
+import { useStoreProductStatusFilter, type ProductStatusFilter } from './useStoreProductStatusFilter';
 import {
   BagItButton,
   PRODUCT_TILE_IMAGE_CLASS,
@@ -82,16 +83,6 @@ type StudioStatus =
   | 'ARCHIVED'
   | 'DELETED';
 type OutletView = 'products' | 'collections';
-type ProductStatusFilter =
-  | 'all'
-  | 'active'
-  | 'draft'
-  | 'in_review'
-  | 'changes_requested'
-  | 'rejected'
-  | 'featured'
-  | 'archived'
-  | 'deleted';
 type ProductSortBy = 'newest' | 'price_asc' | 'price_desc' | 'popular';
 type CollectionStatusFilter = 'all' | 'published' | 'draft' | 'in_review' | 'archived';
 type CollectionSortBy = 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'items_desc';
@@ -447,15 +438,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     return () => window.clearTimeout(timer);
   }, [productPublishScope, productPublishTasks]);
 
-  const [filterStatus, setFilterStatus] = useState<ProductStatusFilter>(() => {
-    try {
-      const requested = new URLSearchParams(window.location.search).get('status');
-      const known = PRODUCT_FILTER_OPTIONS.some((opt) => opt.value === requested);
-      return known ? (requested as ProductStatusFilter) : 'all';
-    } catch {
-      return 'all';
-    }
-  });
+  const [filterStatus, setFilterStatus] = useStoreProductStatusFilter(
+    location.search, PRODUCT_STATUS_FILTER_VALUES,
+  );
   const [filterCollection, setFilterCollection] = useState<'all' | string>('all');
   const [filterStock, setFilterStock] = useState('all');
   const [productSortBy, setProductSortBy] = useState<ProductSortBy>('newest');
@@ -764,16 +749,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const productStatus = params.get('productStatus');
     const stock = params.get('stock');
     const query = params.get('q');
     const collectionStatus = params.get('collectionStatus');
-
-    if (productStatus && PRODUCT_STATUS_FILTER_VALUES.has(productStatus as ProductStatusFilter)) {
-      setFilterStatus(productStatus as ProductStatusFilter);
-    } else if (!productStatus) {
-      setFilterStatus('all');
-    }
 
     if (stock && STOCK_FILTER_VALUES.has(stock)) {
       setFilterStock(stock);
@@ -1377,7 +1355,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       }
       break;
     }
-  }, [outletView, filterStatus, productPublishTasks, products]);
+  }, [outletView, filterStatus, productPublishTasks, products, setFilterStatus]);
 
   const handleDuplicate = async (productId: string) => {
     try {
@@ -3213,7 +3191,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
               {/* ─── Main image area ─── */}
               <div
-                className="relative flex flex-1 items-center justify-center overflow-hidden"
+                className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+                role="group"
+                aria-label="Collection gallery image"
                 onTouchStart={onTouchStart}
                 onTouchEnd={onTouchEnd}
               >
@@ -3273,8 +3253,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         alt={selectedCollectionGalleryImage.alt}
                         fit="contain"
                         rounded="none"
-                        containerClassName="h-full w-full flex items-center justify-center"
-                        className="h-auto max-h-screen w-auto max-w-screen object-contain"
+                        containerClassName="h-full w-full"
+                        maxHeightClassName="max-h-full"
+                        className="h-full w-full object-contain object-center"
                         fallbackName={selectedCollectionGalleryImage.productName || collectionGallerySourceName || 'Collection'}
                       />
                     </div>

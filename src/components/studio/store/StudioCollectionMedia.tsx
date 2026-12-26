@@ -47,10 +47,11 @@ export function StudioCollectionMedia({
             src={frame.src}
             fileId={frame.fileId}
             alt={frame.alt}
-            fit="cover"
+            fit={layout === 'mosaic' ? 'contain' : 'cover'}
             rounded="none"
             containerClassName="h-full w-full"
-            className="h-full w-full"
+            maxHeightClassName={layout === 'mosaic' ? 'max-h-full' : undefined}
+            className={layout === 'mosaic' ? 'h-full w-full object-contain object-center' : 'h-full w-full'}
           />
         </div>
       ))}

@@ -146,11 +146,11 @@ async function runProductPublishJobInternal(
   const setProgress = (
     progress: number,
     message: string,
-    status: 'uploading' | 'finalizing' | 'published' | 'failed' = 'uploading',
+    status: 'uploading' | 'finalizing' | 'published' | 'saved' | 'failed' = 'uploading',
   ) => {
     const next = clamp(progress);
     const now = Date.now();
-    const terminal = status === 'published' || status === 'failed';
+    const terminal = status === 'published' || status === 'saved' || status === 'failed';
     if (!terminal && status !== 'finalizing' && next < 100 && now - lastWriteAt < 220) {
       return;
     }
@@ -306,7 +306,8 @@ async function runProductPublishJobInternal(
 
     if (ownerId && persistent) await deleteProductRestart(ownerId, input.taskId);
     if (token !== productRestartGeneration()) return;
-    setProgress(100, finalStatus === 'DRAFT' ? 'Draft saved' : 'In review', 'published');
+    setProgress(100, finalStatus === 'DRAFT' ? 'Draft saved' : 'In review',
+      finalStatus === 'DRAFT' ? 'saved' : 'published');
     emitProductStudioSync({ productId: created.id, reason: 'product-created' });
     input.onComplete?.({ productId: created.id, payload: created });
     addClientDiagnostic('info', 'product-publish-job', 'Publish job completed', {
