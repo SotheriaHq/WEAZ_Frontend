@@ -38,6 +38,24 @@ describe('compact profile QR modal artwork', () => {
     expect(calls.fillText).not.toHaveBeenCalled();
     expect(calls.clip).not.toHaveBeenCalled();
   });
+  it('renders the requested handle only inside the guarded symbol', () => {
+    calls.measureText.mockImplementation(() => ({width: 210}));
+    render(<BrandedQRCode value="https://weaz.me/u/aru" username="aru" compactProfile usernameInside previewSize={270} exportSize={960} />);
+    expect(screen.getByRole('img', {name:'QR code for @aru'})).toBeInTheDocument();
+    expect(screen.queryByText('@aru')).not.toBeInTheDocument();
+    expect(calls.fillText).toHaveBeenCalledWith('@aru',expect.any(Number),expect.any(Number),expect.any(Number));
+    expect(calls.clip).toHaveBeenCalledTimes(1);
+    expect(calls.roundRect).not.toHaveBeenCalled();
+  });
+  it('preserves an untouched, accessible QR when a safe inside label cannot fit, without outside text', () => {
+    const value = 'https://weaz.me/u/' + 'synthetic-long-handle-'.repeat(7);
+    render(<BrandedQRCode value={value} username="synthetic-long-handle" compactProfile usernameInside previewSize={270} />);
+    expect(screen.getByRole('img',{name:'QR code for @synthetic-long-handle'})).toBeInTheDocument();
+    expect(screen.queryByText('@synthetic-long-handle')).not.toBeInTheDocument();
+    expect(calls.fillText).not.toHaveBeenCalled();
+    expect(calls.clip).not.toHaveBeenCalled();
+  });
+
   it('leaves the non-profile order QR on the existing generic renderer', () => {
     render(<BrandedQRCode value="https://weaz.me/orders/synthetic" />);
     expect(screen.getByTestId('generic-qr')).toHaveAttribute('data-value','https://weaz.me/orders/synthetic');

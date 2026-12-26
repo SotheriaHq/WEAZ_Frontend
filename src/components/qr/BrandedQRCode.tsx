@@ -3,7 +3,7 @@ import { QRCode } from 'react-qrcode-logo';
 import { useCurrentTheme } from '@/hooks/useCurrentTheme';
 import { resolveQrLogo, type QrLogoSource } from '@/utils/qrLogoResolver';
 import { drawQrCenterLabel } from '@/utils/qrCenterLabel';
-import { buildProfileQrArtwork, drawProfileQrArtwork } from '@/utils/profileQrArtwork';
+import { buildProfileQrArtwork, buildProfileQrWithUsername, drawProfileQrArtwork, profileLabelFont } from '@/utils/profileQrArtwork';
 
 export interface BrandedQRCodeProps {
   value: string;
@@ -13,14 +13,22 @@ export interface BrandedQRCodeProps {
   className?: string;
   username?: string | null;
   compactProfile?: boolean;
+  usernameInside?: boolean;
 }
+
+const measureLabel = (text: string, fontSize: number) => {
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) return Number.POSITIVE_INFINITY;
+  context.font = profileLabelFont(100);
+  return context.measureText(text).width * fontSize / 100;
+};
 
 const WIEZ_FG_COLOR = '#6d28d9'; // purple-700
 const WIEZ_EYE_COLOR = '#4f46e5'; // indigo-600
 
 export const BrandedQRCode = forwardRef<HTMLDivElement, BrandedQRCodeProps>(
   (
-    { value, logo, previewSize = 236, exportSize = 960, className, username, compactProfile = false },
+    { value, logo, previewSize = 236, exportSize = 960, className, username, compactProfile = false, usernameInside = false },
     ref,
   ) => {
     const theme = useCurrentTheme();
@@ -32,8 +40,12 @@ export const BrandedQRCode = forwardRef<HTMLDivElement, BrandedQRCodeProps>(
     const centerHandle = compactProfile ? null : handle;
     const profileArtwork = useMemo(() => {
       if (!compactProfile || !value) return null;
-      try { return buildProfileQrArtwork(value, handle, previewSize); } catch { return null; }
-    }, [compactProfile, value, handle, previewSize]);
+      try {
+        return usernameInside && handle
+          ? buildProfileQrWithUsername(value, handle, previewSize, measureLabel)
+          : buildProfileQrArtwork(value, handle, previewSize);
+      } catch { return null; }
+    }, [compactProfile, usernameInside, value, handle, previewSize]);
 
     const wantsLogo = !compactProfile && !handle && Boolean(logo);
 
@@ -89,7 +101,7 @@ export const BrandedQRCode = forwardRef<HTMLDivElement, BrandedQRCodeProps>(
             {profileArtwork ? (
               <canvas width={exportSize} height={exportSize} style={{ width: previewSize, height: 'auto', maxWidth: '100%', display: 'block' }} />
             ) : <p className="text-sm text-theme-secondary">QR code unavailable</p>}
-            {handle && !profileArtwork?.center ? <p className="mt-1 text-center text-sm font-semibold text-theme">{handle}</p> : null}
+            {handle && !usernameInside && !profileArtwork?.center ? <p className="mt-1 text-center text-sm font-semibold text-theme">{handle}</p> : null}
           </>
         ) : <QRCode
           value={value}
