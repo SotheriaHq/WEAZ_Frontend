@@ -115,7 +115,7 @@ for(const width of [360,430]){
     await page.screenshot({path:info.outputPath(`store-${width}.png`),fullPage:true,animations:'disabled'});
     const filter=page.getByText(/Filter and sort ·/);
     await filter.click();
-    await expect(page.getByRole('searchbox',{name:'Search this store'})).toBeVisible();
+    await expect(page.getByRole('combobox',{name:'Search this store'})).toBeVisible();
     await expect(page.getByRole('combobox',{name:'Category'})).toBeVisible();
     await expect(page.getByRole('combobox',{name:'Sort by'})).toBeVisible();
     await filter.click();
@@ -392,4 +392,25 @@ for(const theme of ['light','dark'] as const){
     await expect(size).toBeFocused();
     await noHorizontalOverflow(page);
   });
+}
+
+for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[1440,true]] as const){
+ test(`Store inline search has stable accessible suggestions at ${width}px (${visitor?'visitor':'owner'})`,async({page})=>{
+  await page.setViewportSize({width,height:850});await installOwnerMocks(page,visitor,false,true,visitor);
+  await page.goto(visitor?'/profile/'+brandId+'?tab=Store':'/profile?tab=Store');await dismissConsent(page);
+  const main=page.locator('main');await expect(main.getByText('Owner Product',{exact:true})).toBeVisible({timeout:20000});
+  if(width<768)await main.getByText(/Filter and sort ·/).click();else await main.getByRole('button',{name:'Open search'}).click();
+  const input=main.getByRole('combobox',{name:width<768?'Search this store':'Search',exact:true});
+  await expect(input).toBeVisible();const anchor=width<768?main.getByRole('combobox',{name:'Category'}):main.getByRole('button',{name:'All Items',exact:true});
+  const before=await anchor.boundingBox();
+  await input.fill('Ow');await input.fill('Owner');
+  const option=main.getByRole('option',{name:'Owner Product',exact:true});await expect(option).toBeVisible();
+  const after=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(before![k]-after![k])).toBeLessThanOrEqual(2);
+  expect(await option.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+  await input.fill('missing');await expect(main.getByText('No matching products in loaded results.')).toBeVisible();
+  await input.fill('Owner');await expect(option).toBeVisible();await input.press('ArrowDown');await expect(option).toHaveAttribute('aria-selected','true');await input.press('Enter');
+  await expect(main.getByRole('heading',{name:'Owner Product',exact:true})).toBeVisible();
+  await main.getByRole('button',{name:/Back to/}).click();await expect(main.getByText('Owner Product',{exact:true})).toBeVisible();
+  await noHorizontalOverflow(page);
+ });
 }
