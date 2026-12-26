@@ -199,8 +199,55 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
       const points=node.querySelector('.aru-guide-point-list')! as HTMLElement;
       return {diagram:diagram.left,diagramRight:diagram.right,diagramWidth:diagram.width,diagramHeight:diagram.height,details:details.left,detailsWidth:details.width,detailsHeight:details.height,diagramRelativeTop:diagram.top-node.querySelector('.aru-guide-grid')!.getBoundingClientRect().top,pointsHeight:points.clientHeight,pointsScroll:points.scrollHeight}
     });
-    expect(geometry.diagramRight).toBeLessThanOrEqual(geometry.details+1);
+    if(width<=600) {
+      expect(Math.abs(geometry.diagramWidth-geometry.detailsWidth)).toBeLessThanOrEqual(1);
+      expect(Math.abs(geometry.diagram-geometry.details)).toBeLessThanOrEqual(1);
+      const stacked=await guide.evaluate(node=>{
+        const body=node.querySelector('.aru-guide-diagram')!.getBoundingClientRect(),detail=node.querySelector('.aru-guide-details')!.getBoundingClientRect();
+        return detail.top>=body.bottom;
+      });
+      expect(stacked).toBe(true);
+    } else {
+      expect(geometry.diagramRight).toBeLessThanOrEqual(geometry.details+1);
+      expect(Math.abs(geometry.diagramWidth-geometry.detailsWidth)).toBeLessThanOrEqual(1);
+    }
     expect(geometry.pointsHeight).toBeGreaterThan(65);expect(geometry.pointsScroll).toBeGreaterThan(geometry.pointsHeight);
+    const measureBody=()=>guide.evaluate(node=>{
+      const rect=(selector:string)=>{
+        const box=node.querySelector(selector)!.getBoundingClientRect();
+        return [box.x+scrollX,box.y+scrollY,box.width,box.height];
+      };
+      return {board:rect('.aru-guide-board'),figure:rect('.aru-guide-svg'),anatomy:rect('.aru-guide-svg .anatomy'),
+        caption:rect('.aru-guide-caption'),legend:rect('.aru-guide-legend'),details:rect('.aru-guide-details')};
+    });
+    const baseline=await measureBody();
+    const stationary=async()=>{
+      const current=await measureBody();
+      for(const key of ['board','figure','anatomy','caption','legend','details'] as const)
+        current[key].forEach((value,index)=>expect(Math.abs(value-baseline[key][index]),`${key} dimension ${index}`).toBeLessThanOrEqual(1));
+    };
+    // The two reported points differ in label length and front/side note.
+    // Follow with every registered point on desktop, including all notes.
+    const ankle=list.getByRole('option',{name:'Ankle Circumference',exact:true});
+    const waistToKnee=list.getByRole('option',{name:'Waist to Knee Length',exact:true});
+    await ankle.click();
+    await expect(ankle).toHaveAttribute('aria-selected','true');
+    await stationary();
+    await waistToKnee.click();
+    await expect(waistToKnee).toHaveAttribute('aria-selected','true');
+    await expect(guide.getByText(/Measured from the side/)).toBeVisible();
+    await stationary();
+    if(width===1363) {
+      for(const option of await list.getByRole('option').all()) {
+        await option.click();
+        await expect(option).toHaveAttribute('aria-selected','true');
+        await stationary();
+      }
+    }
+    const caption=guide.getByRole('region',{name:'Measurement illustration note'});
+    const captionStyle=await caption.evaluate(el=>({overflow:getComputedStyle(el).overflowY,height:el.clientHeight,scrollHeight:el.scrollHeight}));
+    expect(captionStyle.overflow).toBe('auto');
+    expect(captionStyle.height).toBeGreaterThan(70);
     const finder=guide.getByRole('tab',{name:'Find point'});
     const instructions=guide.getByRole('tab',{name:'Instructions'});
     await expect(finder).toHaveAttribute('aria-selected','true');
@@ -233,6 +280,7 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
     await expect(instructions).toHaveAttribute('aria-selected','true');
     await expect(list).toHaveCount(0);
     await expect(guide.getByRole('tabpanel',{name:'Instructions'})).toBeVisible();
+    await stationary();
     for(const text of ['What to measure','How to measure','Tailor’s tip','Common mistake'])
       await expect(guide.getByText(text,{exact:true})).toBeVisible();
     const after=await guide.evaluate(node=>{
