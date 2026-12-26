@@ -105,7 +105,7 @@ const DiscountSaleModal: React.FC<Props> = ({ open, onClose, collectionId, curre
               type="number"
               value={saleMin}
               onChange={(e) => setSaleMin(e.target.value === '' ? '' : Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 transition-all"
               placeholder="₦0"
             />
           </div>
@@ -117,7 +117,7 @@ const DiscountSaleModal: React.FC<Props> = ({ open, onClose, collectionId, curre
               type="number"
               value={saleMax}
               onChange={(e) => setSaleMax(e.target.value === '' ? '' : Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 transition-all"
               placeholder="₦0"
             />
           </div>

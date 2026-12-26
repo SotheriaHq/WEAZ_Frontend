@@ -120,6 +120,8 @@ describe('desktop fixed-stage Runway', () => {
     expect(screen.getByRole('complementary', {name:'Discover more designs'})).toBe(rail);
     expect(within(rail).getByRole('button', {name:'Buba'})).toBeVisible();
     expect(mocks.fetchDiscovery).toHaveBeenCalledTimes(before);
+    expect(screen.queryByRole('searchbox', {name:'Search discovery'})).not.toBeInTheDocument();
+    fireEvent.click(within(rail).getByRole('button', {name:'Search designs'}));
     fireEvent.change(screen.getByRole('searchbox', {name:'Search discovery'}), {target:{value:'Lace'}});
     fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
     await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({query:'Lace',anchorDesignId:'Adire'}), expect.any(AbortSignal)));
@@ -190,6 +192,7 @@ describe('stage navigation buttons', () => {
     mocks.fetchDiscovery.mockResolvedValue({items:[],nextCursor:undefined});
     render(<DesktopRunwayFeed items={[a,b]} remoteDiscovery/>);
     fireEvent.keyDown(screen.getByRole('button',{name:'Runway help'}),{key:'ArrowDown'});
+    fireEvent.click(screen.getByRole('button',{name:'Search designs'}));
     fireEvent.keyDown(screen.getByRole('searchbox',{name:'Search discovery'}),{key:'ArrowDown'});
     expect(activeId()).toBe('Adire');
   });
@@ -286,8 +289,41 @@ describe('single-design stage input', () => {
     expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
     expect(help).toHaveFocus();
     fireEvent.click(screen.getByRole('button',{name:'Runway help'}));
-    fireEvent.click(screen.getByRole('button',{name:'Skip'}));
+    fireEvent.click(screen.getByRole('button',{name:'Skip tour'}));
     expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
   });
 
+});
+
+describe('reels stage', () => {
+  it('shows no position counter above the media', () => {
+    render(<DesktopRunwayFeed items={[a,b]}/>);
+    expect(screen.queryByText(/^\s*1\s*\/\s*2\s*$/)).not.toBeInTheDocument();
+    expect(document.querySelector('.desktop-runway-progress')).toBeNull();
+    expect(screen.getByRole('button',{name:'Previous design'})).toBeInTheDocument();
+    expect(screen.getByRole('button',{name:'Next design'})).toBeInTheDocument();
+  });
+
+  it('keeps Discover fields folded into icons until one is tapped', () => {
+    mocks.fetchDiscovery.mockResolvedValue({items:[],nextCursor:undefined});
+    render(<DesktopRunwayFeed items={[a,b]} remoteDiscovery/>);
+    const rail = screen.getByRole('complementary', {name:'Discover more designs'});
+    expect(within(rail).queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(within(rail).queryByRole('combobox')).not.toBeInTheDocument();
+    const tag = within(rail).getByRole('button',{name:'Filter by tag'});
+    expect(tag).toHaveAttribute('aria-expanded','false');
+    fireEvent.click(tag);
+    expect(tag).toHaveAttribute('aria-expanded','true');
+    expect(within(rail).getByRole('textbox',{name:'Filter discovery by tag'})).toBeVisible();
+    fireEvent.click(tag);
+    expect(within(rail).queryByRole('textbox',{name:'Filter discovery by tag'})).not.toBeInTheDocument();
+  });
+
+  it('puts threads and Clip on the media and keeps the guide skippable', () => {
+    const modal = readFileSync('src/components/designs/DesignViewModalContent.tsx','utf8');
+    expect(modal).toContain('className="desktop-runway-media-rail"');
+    expect(modal).not.toContain('className="desktop-runway-reaction"');
+    const guide = readFileSync('src/components/runway/RunwayGuide.tsx','utf8');
+    expect(guide).toContain('Skip tour');
+  });
 });

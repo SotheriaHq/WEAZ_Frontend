@@ -21,7 +21,7 @@ export default function LegalIndexPage() {
             <Link
               key={document.key}
               to={`/${document.slug}`}
-              className="rounded-[24px] border border-slate-200/80 bg-white/80 p-5 shadow-sm transition hover:border-fuchsia-300 hover:shadow-md dark:border-white/10 dark:bg-white/[0.04]"
+              className="rounded-[24px] border border-slate-200/80 bg-white/80 p-5 shadow-sm transition hover:shadow-md dark:border-white/10 dark:bg-white/[0.04]"
             >
               <p className="text-lg font-bold">{document.title}</p>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">

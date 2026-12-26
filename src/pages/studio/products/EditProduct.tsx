@@ -3421,7 +3421,7 @@ const EditProduct: React.FC = () => {
                           mediaFileInputRef.current?.click();
                         }}
                         disabled={preparingMedia || saving}
-                        className="w-6 h-6 rounded-full border-2 border-dashed border-theme-strong flex items-center justify-center text-gray-400 hover:border-gray-400 hover:text-purple-500 transition-all"
+                        className="w-6 h-6 rounded-full border-2 border-dashed border-theme-strong flex items-center justify-center text-gray-400 hover:text-purple-500 transition-all"
                         aria-label="Add more images"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -3447,7 +3447,7 @@ const EditProduct: React.FC = () => {
                       await processAndUploadFiles(files);
                     }
                   }}
-                  className="group aspect-[4/3] w-full rounded-2xl border-2 border-dashed border-gray-300/80 bg-gray-50/50 hover:bg-purple-50/5 hover:border-gray-400 dark:hover:border-white/30 dark:border-white/15 dark:bg-white/[0.02] flex items-center justify-center transition-all cursor-pointer"
+                  className="group aspect-[4/3] w-full rounded-2xl border-2 border-dashed border-gray-300/80 bg-gray-50/50 hover:bg-purple-50/5 dark:border-white/15 dark:bg-white/[0.02] flex items-center justify-center transition-all cursor-pointer"
                 >
                   <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-white/10 flex items-center justify-center text-purple-600 transition-colors group-hover:bg-purple-200">
                     <Plus className="w-6 h-6" />
@@ -4292,7 +4292,7 @@ const EditProduct: React.FC = () => {
 
                 {/* Custom order toggle */}
                 <div className="py-2">
-                  <label className="flex items-start gap-3 p-3 rounded-xl border border-gray-100 dark:border-white/5 cursor-pointer transition-colors hover:border-purple-500/30">
+                  <label className="flex items-start gap-3 p-3 rounded-xl border border-gray-100 dark:border-white/5 cursor-pointer transition-colors">
                     <input
                       type="checkbox"
                       checked={form.customOrderEnabled}

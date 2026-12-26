@@ -97,7 +97,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ isOpen, onClose, onApply, ini
                     numeric onValueChange={(raw) => setFilters(prev => ({ ...prev, minPrice: raw ? Number(raw) : undefined }))}
                     aria-invalid={priceRangeError.min ? true : undefined}
                     className={`w-full pl-7 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 rounded-xl focus:bg-white dark:focus:bg-black focus:ring-0 transition-all text-sm ${
-                      priceRangeError.min ? 'border border-red-500' : 'border-transparent focus:border-primary'
+                      priceRangeError.min ? 'border border-red-500' : 'border-transparent'
                     }`}
                   />
                 </div>
@@ -112,7 +112,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ isOpen, onClose, onApply, ini
                     numeric onValueChange={(raw) => setFilters(prev => ({ ...prev, maxPrice: raw ? Number(raw) : undefined }))}
                     aria-invalid={priceRangeError.max ? true : undefined}
                     className={`w-full pl-7 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 rounded-xl focus:bg-white dark:focus:bg-black focus:ring-0 transition-all text-sm ${
-                      priceRangeError.max ? 'border border-red-500' : 'border-transparent focus:border-primary'
+                      priceRangeError.max ? 'border border-red-500' : 'border-transparent'
                     }`}
                   />
                 </div>

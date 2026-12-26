@@ -224,7 +224,7 @@ export const EndUserSizeFitModal: React.FC<EndUserSizeFitModalProps> = ({
                           className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--menu-focus-ring)] ${
                             active
                               ? 'border-indigo-500 bg-indigo-600 text-white'
-                              : 'border-gray-300 text-[color:var(--neu-text-muted)] hover:border-indigo-400 dark:border-white/15'
+                              : 'border-gray-300 text-[color:var(--neu-text-muted)] dark:border-white/15'
                           }`}
                         >
                           {entry.label} {entry.size}

@@ -75,7 +75,7 @@ const CreateAdminModal: React.FC<Props> = ({ open, onClose, onCreated }) => {
             value={form.email}
             onChange={(e) => set('email', e.target.value)}
             required
-            className="w-full rounded-xl border border-white/55 bg-white/65 px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-violet-500 focus:bg-white/90 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-100 dark:focus:border-violet-400"
+            className="w-full rounded-xl border border-white/55 bg-white/65 px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white/90 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-100"
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -86,7 +86,7 @@ const CreateAdminModal: React.FC<Props> = ({ open, onClose, onCreated }) => {
               value={form.firstName}
               onChange={(e) => set('firstName', e.target.value)}
               required
-              className="w-full rounded-xl border border-white/55 bg-white/65 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white/90 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-100 dark:focus:border-violet-400"
+              className="w-full rounded-xl border border-white/55 bg-white/65 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:bg-white/90 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-100"
             />
           </div>
           <div>
@@ -96,7 +96,7 @@ const CreateAdminModal: React.FC<Props> = ({ open, onClose, onCreated }) => {
               value={form.lastName}
               onChange={(e) => set('lastName', e.target.value)}
               required
-              className="w-full rounded-xl border border-white/55 bg-white/65 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-violet-500 focus:bg-white/90 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-100 dark:focus:border-violet-400"
+              className="w-full rounded-xl border border-white/55 bg-white/65 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:bg-white/90 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-100"
             />
           </div>
         </div>

@@ -1497,7 +1497,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
           <button
             type="button"
             onClick={handleReturnToSourcePage}
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/25 dark:hover:text-white"
+            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-700 transition-colors hover:text-slate-900 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:text-white"
           >
             Return to shopping
           </button>
@@ -1516,7 +1516,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
           return (
             <React.Fragment key={s}>
               {i > 0 && (
-                <div className={`h-px w-8 sm:w-12 ${isCompleted ? 'bg-calm' : 'bg-gray-300 dark:bg-zinc-700'}`} />
+                <div className={`h-px w-8 sm:w-12 ${isCompleted ? 'bg-gray-900 dark:bg-white' : 'bg-gray-300 dark:bg-zinc-700'}`} />
               )}
               <button
                 type="button"
@@ -1524,18 +1524,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 disabled={i >= stepIdx}
                 className={`flex items-center gap-2 rounded-full px-2.5 py-1.5 text-sm font-semibold transition-colors ${
                   isActive
-                    ? 'text-calm-text'
+                    ? 'font-bold text-gray-900 dark:text-white'
                     : isCompleted
-                      ? 'text-calm-text cursor-pointer'
+                      ? 'text-gray-700 dark:text-zinc-200 cursor-pointer'
                       : 'text-slate-400 dark:text-zinc-500 cursor-default'
                 }`}
               >
                 <span
                   className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-black border-2 transition-colors ${
                     isActive
-                      ? 'border-calm bg-calm text-calm-on shadow-[0_0_0_8px_rgb(var(--aru-calm)/0.12)]'
+                      ? 'aru-selected-step border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
                       : isCompleted
-                        ? 'border-calm-border bg-calm-tint text-calm-text'
+                        ? 'border-gray-900 text-gray-900 dark:border-white dark:text-white'
                         : 'border-slate-300 dark:border-zinc-600 text-slate-400 dark:text-zinc-500'
                   }`}
                 >
@@ -1618,7 +1618,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <button
                           type="button"
                           onClick={handleEditSelectedAddress}
-                          className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-calm-border hover:text-calm-text dark:border-white/15 dark:text-slate-200"
+                          className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:text-calm-text dark:border-white/15 dark:text-slate-200"
                         >
                           Update address
                         </button>
@@ -1645,8 +1645,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           key={savedAddress.id}
                           className={`rounded-[24px] border p-4 text-left transition-all ${
                             isSelected
-                              ? 'border-selected-border bg-white shadow-[0_12px_28px_rgba(99,102,241,0.12)] dark:bg-white/[0.06]'
-                              : 'border-white/60 bg-white/75 hover:border-calm-border dark:border-white/10 dark:bg-white/[0.03]'
+                              ? 'aru-selected-card bg-white shadow-[0_12px_28px_rgba(0,0,0,0.10)] dark:bg-white/[0.06]'
+                              : 'border-white/60 bg-white/75 dark:border-white/10 dark:bg-white/[0.03]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3">
@@ -1817,7 +1817,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <button
                     type="button"
                     onClick={handleCancelAddressForm}
-                    className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 dark:border-white/15 dark:text-slate-200 dark:hover:border-white/25 dark:hover:text-white"
+                    className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:text-slate-900 dark:border-white/15 dark:text-slate-200 dark:hover:text-white"
                   >
                     Cancel
                   </button>
@@ -1869,8 +1869,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       key={opt.value}
                       className={`rounded-[28px] border transition-all duration-200 ${
                         isSelected
-                          ? 'border-selected-border bg-white shadow-[0_14px_34px_rgba(99,102,241,0.12)] dark:bg-white/[0.06]'
-                          : 'border-white/60 bg-white/75 shadow-[0_14px_32px_rgba(15,23,42,0.06)] hover:border-calm-border dark:border-white/10 dark:bg-white/[0.03]'
+                          ? 'aru-selected-card bg-white shadow-[0_14px_34px_rgba(0,0,0,0.10)] dark:bg-white/[0.06]'
+                          : 'border-white/60 bg-white/75 shadow-[0_14px_32px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-white/[0.03]'
                       }`}
                     >
                       <label className="flex cursor-pointer items-center gap-4 p-5">
@@ -1890,12 +1890,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <span
                           className={`flex h-5 w-5 flex-shrink-0 rounded-full border-2 transition-colors ${
                             isSelected
-                              ? 'border-calm bg-calm'
+                              ? 'border-gray-900 bg-gray-900 dark:border-white dark:bg-white'
                               : 'border-slate-300 dark:border-zinc-600'
                           }`}
                         >
                           {isSelected && (
-                            <span className="block h-full w-full rounded-full bg-calm ring-2 ring-white dark:ring-zinc-900" />
+                            <span className="block h-full w-full rounded-full bg-gray-900 ring-2 ring-white dark:bg-white dark:ring-zinc-900" />
                           )}
                         </span>
                       </label>

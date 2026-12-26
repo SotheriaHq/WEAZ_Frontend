@@ -2624,7 +2624,7 @@ const CreateDesignInner: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleCancelPromptChoice("return")}
-                  className="flex-1 px-4 py-3 rounded-xl border border-white/15 bg-white/5 text-white font-medium hover:border-white/30"
+                  className="flex-1 px-4 py-3 rounded-xl border border-white/15 bg-white/5 text-white font-medium"
                 >
                   Return to creation
                 </button>

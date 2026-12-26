@@ -314,7 +314,7 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
             <div className="flex items-center gap-3 px-5 py-3 border-t border-white/10">
               <button
                 type="button"
-                className="w-7 h-7 rounded-md border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-600 dark:text-gray-300 text-sm font-bold flex items-center justify-center hover:border-purple-400 hover:text-purple-600 transition-colors disabled:opacity-40 shrink-0"
+                className="w-7 h-7 rounded-md border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-600 dark:text-gray-300 text-sm font-bold flex items-center justify-center hover:text-purple-600 transition-colors disabled:opacity-40 shrink-0"
                 onClick={() => setZoom((z) => clamp(z - ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
                 disabled={controlsDisabled || zoom <= MIN_ZOOM}
                 aria-label="Zoom out"
@@ -346,7 +346,7 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
               <button
                 type="button"
-                className="w-7 h-7 rounded-md border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-600 dark:text-gray-300 text-sm font-bold flex items-center justify-center hover:border-purple-400 hover:text-purple-600 transition-colors disabled:opacity-40 shrink-0"
+                className="w-7 h-7 rounded-md border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-600 dark:text-gray-300 text-sm font-bold flex items-center justify-center hover:text-purple-600 transition-colors disabled:opacity-40 shrink-0"
                 onClick={() => setZoom((z) => clamp(z + ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
                 disabled={controlsDisabled || zoom >= MAX_ZOOM}
                 aria-label="Zoom in"
@@ -360,7 +360,7 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
               <button
                 type="button"
-                className="w-7 h-7 rounded-md border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-600 dark:text-gray-300 flex items-center justify-center hover:border-purple-400 hover:text-purple-600 transition-colors disabled:opacity-40 text-sm shrink-0"
+                className="w-7 h-7 rounded-md border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-600 dark:text-gray-300 flex items-center justify-center hover:text-purple-600 transition-colors disabled:opacity-40 text-sm shrink-0"
                 onClick={() => setRotation((r) => (r - 90 + 360) % 360)}
                 disabled={controlsDisabled}
                 aria-label="Rotate left 90 degrees"
@@ -368,7 +368,7 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
               >↺</button>
               <button
                 type="button"
-                className="w-7 h-7 rounded-md border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-600 dark:text-gray-300 flex items-center justify-center hover:border-purple-400 hover:text-purple-600 transition-colors disabled:opacity-40 text-sm shrink-0"
+                className="w-7 h-7 rounded-md border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-600 dark:text-gray-300 flex items-center justify-center hover:text-purple-600 transition-colors disabled:opacity-40 text-sm shrink-0"
                 onClick={() => setRotation((r) => (r + 90) % 360)}
                 disabled={controlsDisabled}
                 aria-label="Rotate right 90 degrees"

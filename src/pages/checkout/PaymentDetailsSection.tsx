@@ -259,7 +259,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                                 void onSetDefaultSavedCard(card.id);
                               }}
                               disabled={Boolean(savedCardMutatingId)}
-                              className="rounded-full border border-slate-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600 transition-colors hover:border-calm-border hover:text-calm-text disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:text-slate-300"
+                              className="rounded-full border border-slate-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600 transition-colors hover:text-calm-text disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:text-slate-300"
                             >
                               {isMutating ? 'Saving...' : 'Default'}
                             </button>
@@ -271,7 +271,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                                 void onRemoveSavedCard(card.id);
                               }}
                               disabled={Boolean(savedCardMutatingId)}
-                              className="rounded-full border border-rose-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-600 transition-colors hover:border-rose-400 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300"
+                              className="rounded-full border border-rose-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-600 transition-colors hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300"
                             >
                               {isMutating ? 'Removing...' : 'Remove'}
                             </button>
@@ -303,8 +303,8 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
               onClick={() => selectNewCard(false)}
               className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
                 paymentData.useSavedCard
-                  ? 'border-slate-200/80 bg-white/70 hover:border-calm-border dark:border-white/10 dark:bg-white/[0.03]'
-                  : 'border-selected-border bg-selected'
+                  ? 'border-slate-200/80 bg-white/70 dark:border-white/10 dark:bg-white/[0.03]'
+                  : 'aru-selected-card'
               }`}
             >
               <div className="flex items-center justify-between gap-3">
