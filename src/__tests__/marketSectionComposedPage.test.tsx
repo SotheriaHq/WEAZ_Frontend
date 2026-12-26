@@ -140,7 +140,7 @@ describe('Market See All (composed)', () => {
     fireEvent.keyDown(tail,{key:'ArrowLeft'});expect(last).toHaveFocus();
     fireEvent.keyDown(last,{key:'ArrowRight'});expect(tail).toHaveFocus();
     fireEvent.click(tail);await waitFor(()=>expect(getSectionPage).toHaveBeenCalled());
-    expect(track).toHaveBeenCalledTimes(1);expect(track).toHaveBeenCalledWith(expect.objectContaining({targetId:key,signalType:'VIEW_ALL_CLICK'}));expect(selected).toHaveBeenCalledExactlyOnceWith(section);
+    expect(track).toHaveBeenCalledTimes(1);expect(track).toHaveBeenCalledWith(expect.objectContaining({targetId:key,signalType:'VIEW_ALL_CLICK'}));expect(selected).toHaveBeenCalledExactlyOnceWith(section,tail);expect(tail).toHaveAttribute('id',`market-return-${key}-tail`);
   });
 
   it('shows the section title and its own list, with section-scoped facets', async () => {
