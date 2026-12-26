@@ -502,6 +502,7 @@ for(const theme of ['light','dark'] as const){
       test(`design cards keep natural aspect and lower-right stacked labelled actions at ${width}px in ${theme} (${viewer})`,async({page},info)=>{
         await page.setViewportSize({width,height:900});
         await installOwnerMocks(page,viewer!=='owner',false,false,viewer==='guest',theme);
+        await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{sessionStorage.setItem('fixture-share',JSON.stringify(data));}}));
         const sizes=[[400,500],[627,627],[800,400],[300,600]];
         const designs=[[0,0,1],[1234,1250,4],[1,1,2],[987654,987654,12]].map(([threadsCount,commentsCount,itemCount],index)=>{
           const [w,h]=sizes[index];
@@ -556,6 +557,17 @@ for(const theme of ['light','dark'] as const){
             if(rail.classList.contains('card-photo-actions--overlay')&&getComputedStyle(count).textShadow==='none')found.push('missing photo text contrast');
           }
           if(buttons.length!==5)found.push(`buttons ${buttons.length}`);
+          const footerButtons=[...group.querySelectorAll('button')];
+          footerButtons.forEach(button=>{
+            const style=getComputedStyle(button);
+            if(style.borderTopWidth!=='1px'||style.backgroundColor!=='rgba(0, 0, 0, 0)')found.push('footer action lacks compact outline');
+            if(!button.querySelector('svg'))found.push('footer action missing glyph');
+          });
+          if(footerButtons.length===2){
+            const first=footerButtons[0].getBoundingClientRect(),second=footerButtons[1].getBoundingClientRect();
+            const gap=(second.left-first.right)/scale;
+            if(gap<0||gap>6)found.push(`footer action spacing ${gap}`);
+          }
           buttons.forEach(button=>{
             const r=button.getBoundingClientRect();
             if(r.width/scale<35.9||r.height/scale<35.9)found.push(`target ${button.ariaLabel} ${r.width}x${r.height}`);
@@ -582,6 +594,11 @@ for(const theme of ['light','dark'] as const){
         await page.screenshot({path:info.outputPath(`card-actions-${viewer}-${width}-${theme}.png`),fullPage:true,animations:'disabled'});
         const url=page.url();
         const exactCard=cards.filter({has:page.getByRole('heading',{name:'Ceremony Garment 1',exact:true})});
+        await exactCard.getByRole('button',{name:'Share',exact:true}).click();
+        const shared=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fixture-share')||'null'));
+        expect(shared.title).toBe('Ceremony Garment 1');
+        expect(new URL(shared.url).pathname).toBe('/designs/action-design-0');
+        expect(page.url()).toBe(url);
         const clip=exactCard.getByRole('button',{name:viewer==='owner'?'Clip unavailable on your own design':'Clip design'});
         if(viewer==='owner') await expect(clip).toBeDisabled();
         else if(viewer==='guest'){
