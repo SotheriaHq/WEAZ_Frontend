@@ -43,9 +43,9 @@ export interface PayoutChallenge {
 export interface UpdateBrandProfilePayload {
   brandFullName?: string;
   brandDescription: string;
-  brandCountry?: string;
-  brandState?: string;
-  brandCity?: string;
+  brandCountry?: string | null;
+  brandState?: string | null;
+  brandCity?: string | null;
   brandStreetAddress?: string;
   brandTags?: string[];
   socialInstagram?: string;
