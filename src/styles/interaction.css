@@ -126,6 +126,12 @@
   transition: scale var(--aru-scale-duration) ease-out;
 }
 
+/* One scale only: older per-component focus transforms on fields are turned
+   off so the field grows by the token amount and nothing else. */
+:is(input, textarea, select, [role='textbox'][contenteditable='true']):focus {
+  transform: none !important;
+}
+
 :is(input, textarea, select, [role='textbox'][contenteditable='true']):not(.bg-transparent):focus {
   outline: none !important;
   box-shadow: none !important;
