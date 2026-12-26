@@ -2,6 +2,7 @@ import React from 'react';
 import { BAG_IT_LABEL } from '@/constants/bagging';
 import { AruIcon } from '@/components/icons/AruIcon';
 import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
+import { IntrinsicMediaFrame, type IntrinsicMediaFrameProps } from '@/components/media/IntrinsicMediaFrame';
 
 
 export const PRODUCT_TILE_MEDIA_RATIO = 1.48;
@@ -35,7 +36,15 @@ function ProductTileRoot({ selected = false, className = '', children, ...rest }
   );
 }
 
-function ProductTileMedia({ className = '', children, ...rest }: DivProps) {
+function ProductTileMedia({ className = '', children, intrinsic, ...rest }: DivProps & {
+  intrinsic?: Pick<IntrinsicMediaFrameProps, 'sourceKey' | 'imageAlt' | 'metadata'>;
+}) {
+  if (intrinsic) return (
+    <IntrinsicMediaFrame {...rest} {...intrinsic} fallbackRatio={100 / 148}
+      className={`relative w-full shrink-0 overflow-hidden rounded-2xl bg-[color:var(--wiez-surface-recessed)] dark:bg-zinc-800/50 ${className}`}>
+      {children}
+    </IntrinsicMediaFrame>
+  );
   return (
     <div
       {...rest}

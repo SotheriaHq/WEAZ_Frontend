@@ -22,6 +22,7 @@ import InlineStoreCollectionView from './InlineStoreCollectionView';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import type { RootState } from '@/store';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { INTRINSIC_MEDIA_IMAGE_CLASS, IntrinsicMediaFrame } from '@/components/media/IntrinsicMediaFrame';
 import useDebounce from '@/hooks/useDebounce';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSavedBatchStatusQuery } from '@/query/queries';
@@ -108,7 +109,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
     <div role="button" tabIndex={0} onClick={() => onOpen(collection.id)} onKeyDown={(event) => {
       if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id);}
     }} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-theme bg-[color:var(--surface-base)] p-2 text-left">
-      <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="contain" rounded="lg" containerClassName="size-14 shrink-0" className="size-14 object-contain" fallbackName={title}/>
+      <IntrinsicMediaFrame sourceKey={JSON.stringify([collection.id, cover, collection.coverFileId])} imageAlt={title}
+        className="w-14 shrink-0 overflow-hidden rounded-lg" fallbackRatio={1}>
+        <ImageWithFallback src={cover ?? null} fileId={collection.coverFileId ?? null} alt={title} fit="contain" rounded="none" containerClassName="h-full w-full" className={INTRINSIC_MEDIA_IMAGE_CLASS} maxHeightClassName="max-h-none" fallbackName={title}/>
+      </IntrinsicMediaFrame>
       <div className="min-w-0 flex-1">
         <div className="[overflow-wrap:anywhere] text-sm font-semibold text-theme">{title}</div>
         {isOwner && <div className="text-xs text-theme-secondary">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>}
@@ -133,7 +137,8 @@ const CollectionCardMini = memo(function CollectionCardMini({
       }}
       className="group cursor-pointer text-left"
     >
-      <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-100 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/5">
+      <IntrinsicMediaFrame sourceKey={JSON.stringify([collection.id, cover, collection.coverFileId])} imageAlt={title}
+        className="relative w-full overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-100 shadow-sm transition-shadow duration-300 hover:shadow-lg dark:border-white/10 dark:bg-white/5">
         <ImageWithFallback
           src={cover ?? null}
           fileId={collection.coverFileId ?? null}
@@ -141,7 +146,8 @@ const CollectionCardMini = memo(function CollectionCardMini({
           fit="contain"
           rounded="none"
           containerClassName="h-full w-full"
-          className="h-full w-full "
+          className={INTRINSIC_MEDIA_IMAGE_CLASS}
+          maxHeightClassName="max-h-none"
           fallbackName={title}
         />
         <button
@@ -153,10 +159,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
         >
           <AruIcon name="clip" size={18} active={isSaved} theme="dark" />
         </button>
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent p-4">
-          <div className="[overflow-wrap:anywhere] text-sm font-semibold text-white">{title}</div>
-          {isOwner && <div className="text-xs text-white/80">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>}
-        </div>
+      </IntrinsicMediaFrame>
+      <div className="min-w-0 px-2 py-2">
+        <div className="break-words [overflow-wrap:anywhere] text-sm font-semibold text-theme">{title}</div>
+        {isOwner && <div className="text-xs text-theme-secondary">{itemCount} {itemCount === 1 ? 'item' : 'items'}</div>}
       </div>
     </div>
   );
