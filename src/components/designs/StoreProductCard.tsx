@@ -35,6 +35,9 @@ import {
   BagItButton,
   ProductTile,
 } from '@/components/commerce/ProductTile';
+/** Market cards fill their uniform frame edge to edge, centred on the garment. */
+const MARKET_CARD_IMAGE_CLASS = 'block h-full w-full object-cover object-center';
+
 const ContentReviewDecisionModal = React.lazy(() => import('@/components/content-integrity/ContentReviewDecisionModal'));
 
 export interface StoreProduct {
@@ -571,8 +574,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
     <ProductTile.Root
       data-entity-type={product.entityType ?? 'PRODUCT'}
       data-card-branch="product"
-      naturalFlow={alignMarketCard}
-      className={`cursor-pointer ${alignMarketCard ? 'min-w-0 w-full' : ''} ${className}`}
+      className={`cursor-pointer ${alignMarketCard ? 'min-w-0 w-full flex-1' : ''} ${className}`}
       onClick={handleCardClick}
       onMouseEnter={() => {
         setIsHovered(true);
@@ -586,7 +588,13 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
       {/* The photograph owns the top of the card, edge to edge and at full
           colour. Nothing is laid across it except small corner controls; all
           reading copy sits in the body below. */}
-      <ProductTile.Media intrinsic={{ sourceKey: displayImage?.key ?? requestedSources[0]?.key ?? product.id, imageAlt: product.name, metadata: displayImage ? displayImage.metadata : requestedSources[0]?.metadata }}>
+      {/* Market rails and grids use one uniform media frame so every card in a
+          row has the same height; the photograph fills that frame edge to edge.
+          Other surfaces keep the photograph's own proportions. */}
+      <ProductTile.Media
+        data-market-card-media={alignMarketCard ? '' : undefined}
+        intrinsic={alignMarketCard ? undefined : { sourceKey: displayImage?.key ?? requestedSources[0]?.key ?? product.id, imageAlt: product.name, metadata: displayImage ? displayImage.metadata : requestedSources[0]?.metadata }}
+      >
         {pendingImage && !displayImage?.url && !imgError ? (
           <div aria-hidden="true" className="absolute inset-0 bg-gray-100 dark:bg-zinc-900/60" />
         ) : null}
@@ -596,9 +604,9 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
             kind="image"
             src={displayImage.url}
             alt={product.name}
-            fit="contain"
+            fit={alignMarketCard ? 'cover' : 'contain'}
             className="absolute inset-0 block h-full w-full max-w-full"
-            mediaClassName={INTRINSIC_MEDIA_IMAGE_CLASS}
+            mediaClassName={alignMarketCard ? MARKET_CARD_IMAGE_CLASS : INTRINSIC_MEDIA_IMAGE_CLASS}
             maxHeightClassName="max-h-none"
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : 'low'}
@@ -782,9 +790,9 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         ) : null}
       </ProductTile.Media>
 
-      <ProductTile.Body naturalFlow={alignMarketCard}>
+      <ProductTile.Body>
         <div className="min-w-0">
-          <ProductTile.Title wrap naturalFlow={alignMarketCard}>{product.name}</ProductTile.Title>
+          <ProductTile.Title wrap={!alignMarketCard} title={alignMarketCard ? product.name : undefined}>{product.name}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
             {isOwnerView ? (
               <span className="inline-flex items-center gap-1">

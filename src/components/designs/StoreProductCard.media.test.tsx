@@ -135,6 +135,19 @@ describe('Store product card media entry', () => {
     expect(screen.getByText('No image')).toBeInTheDocument();
   });
 
+  it('fills one uniform Market frame edge to edge while other surfaces keep natural media proportions', () => {
+    const view = render(<StoreProductCard product={product('market', first)} alignMarketCard />);
+    const frame = view.container.querySelector('[data-market-card-media]');
+    expect(frame).not.toBeNull();
+    expect(frame).toHaveClass('aspect-[100/148]');
+    expect(frame?.hasAttribute('data-intrinsic-media-frame')).toBe(false);
+    expect(screen.getByAltText('Fixture market')).toHaveClass('object-cover', 'h-full', 'w-full');
+    expect(screen.getByRole('heading', { name: 'Fixture market' })).toHaveClass('line-clamp-2');
+    view.rerender(<StoreProductCard product={product('store', first)} />);
+    expect(view.container.querySelector('[data-market-card-media]')).toBeNull();
+    expect(view.container.querySelector('[data-intrinsic-media-frame]')).not.toBeNull();
+  });
+
   it('shows one readable low stock badge only while the product is on sale from stock', () => {
     const low = { ...product('low', first), isLowStock: true };
     const view = render(<StoreProductCard product={low} />);
