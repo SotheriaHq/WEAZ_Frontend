@@ -30,13 +30,13 @@ const FitText: React.FC<FitTextProps> = ({ text, maxPx, minPx = 8, className, fi
         el.style.overflowWrap = '';
       }
       el.style.fontSize = `${maxPx}px`;
-      const available = box.clientWidth;
+      const available = Math.max(0, box.clientWidth - (fillAvailable ? 2 : 0));
       if (!available) return;
       const intrinsicWidth = () => {
         if (!fillAvailable) return el.scrollWidth;
         const range = document.createRange();
         range.selectNodeContents(el);
-        return Math.ceil(range.getBoundingClientRect().width);
+        return Math.max(el.scrollWidth, Math.ceil(range.getBoundingClientRect().width));
       };
       const needed = intrinsicWidth();
       if (needed > available) {
@@ -47,21 +47,30 @@ const FitText: React.FC<FitTextProps> = ({ text, maxPx, minPx = 8, className, fi
             fitted -= 1;
             el.style.fontSize = `${fitted}px`;
           }
-          // At the minimum readable size, wrap unusually long identity text
-          // rather than clipping it or resizing the surrounding header repeatedly.
-          if (intrinsicWidth() > available) {
-            el.style.whiteSpace = 'normal';
-            el.style.overflowWrap = 'anywhere';
-          }
         }
+      }
+      if (fillAvailable) {
+        // Keep the fixed flex allocation and never clip identity text, even
+        // if a late webfont changes glyph widths after our fit measurement.
+        // A label which fits remains one line; only an oversized label wraps.
+        el.style.whiteSpace = 'normal';
+        el.style.overflowWrap = 'anywhere';
       }
     };
 
     fit();
     const observer = new ResizeObserver(() => fit());
     observer.observe(box);
-    if (fillAvailable && document.fonts) void document.fonts.ready.then(() => fit(true));
-    return () => { active = false; observer.disconnect(); };
+    const onFontsLoaded = () => fit(true);
+    if (fillAvailable && document.fonts) {
+      void document.fonts.ready.then(onFontsLoaded);
+      document.fonts.addEventListener('loadingdone', onFontsLoaded);
+    }
+    return () => {
+      active = false;
+      observer.disconnect();
+      if (fillAvailable && document.fonts) document.fonts.removeEventListener('loadingdone', onFontsLoaded);
+    };
   }, [text, maxPx, minPx, fillAvailable]);
 
   return (
