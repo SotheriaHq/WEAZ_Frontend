@@ -71,6 +71,8 @@ type FinanceOverview = {
   queuedCustomHeldAmount?: number;
   queuedCustomOrderCount?: number;
   pendingRefundAmount?: number;
+  /** Released custom-order money held back while a dispute is open. */
+  frozenForDispute?: number;
   negativeBalance: boolean;
 };
 
@@ -263,6 +265,7 @@ const FinancePage: React.FC = () => {
               queuedCustomHeldAmount: Number(overviewData.queuedCustomHeldAmount || 0),
               queuedCustomOrderCount: Number(overviewData.queuedCustomOrderCount || 0),
               pendingRefundAmount: Number(overviewData.pendingRefundAmount || 0),
+              frozenForDispute: Number(overviewData.frozenForDispute || 0),
               negativeBalance: Boolean(overviewData.negativeBalance),
             }
           : null;
@@ -680,6 +683,11 @@ const FinancePage: React.FC = () => {
                 Negative — new releases will offset recovery automatically.
               </p>
             ) : null}
+            {Number(overview?.frozenForDispute ?? 0) > 0 ? (
+              <p className="mt-1 text-xs text-slate-600 dark:text-white/70" data-testid="finance-dispute-frozen">
+                Held while a dispute is open: {formatCurrency(Number(overview?.frozenForDispute ?? 0))}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
@@ -694,6 +702,7 @@ const FinancePage: React.FC = () => {
         <div id="finance-balance-info" hidden={!balanceInfoOpen} className="mt-2 space-y-1 rounded-lg bg-white/65 px-3 py-2 text-xs leading-5 text-slate-700 dark:bg-black/20 dark:text-white/80">
           <p>Money for waiting custom orders, including queue-jump fees, cannot be withdrawn until the order is Active.</p>
           <p>A refund that is processing has not reached the shopper yet.</p>
+          <p>Released money on a custom order with an open dispute is held until the dispute is resolved.</p>
         </div>
 
         <div className="mt-2">

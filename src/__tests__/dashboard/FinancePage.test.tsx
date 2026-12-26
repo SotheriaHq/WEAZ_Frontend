@@ -104,6 +104,22 @@ describe('FinancePage', () => {
     expect(screen.getByText('COMPLETED')).toBeInTheDocument();
   });
 
+  it('shows money held while a dispute is open beside the available balance', async () => {
+    api.getPayoutOverview.mockResolvedValue({ ...overview, frozenForDispute: 55440 });
+    renderPage();
+    const card = screen.getByRole('region', { name: 'Balance summary' });
+    const line = await within(card).findByTestId('finance-dispute-frozen');
+    expect(line).toHaveTextContent('Held while a dispute is open:');
+    expect(line).toHaveTextContent(/55,440/);
+  });
+
+  it('shows no dispute hold line when nothing is frozen', async () => {
+    renderPage();
+    const card = screen.getByRole('region', { name: 'Balance summary' });
+    await waitFor(() => expect(within(card).getByText(/15,000/)).toBeInTheDocument());
+    expect(within(card).queryByTestId('finance-dispute-frozen')).not.toBeInTheDocument();
+  });
+
   it('explains waiting funds and refunds inside the balance card only when requested', async () => {
     renderPage();
     const card = screen.getByRole('region', { name: 'Balance summary' });

@@ -10,6 +10,7 @@ import { useReturnTo } from '@/hooks/useReturnTo';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import OrderMessagesPanel from '@/components/messaging/OrderMessagesPanel';
 import CustomOrderActionConfirmModal from '@/components/custom-orders/CustomOrderActionConfirmModal';
+import DisputeFrozenFundsPanel from '@/components/custom-orders/DisputeFrozenFundsPanel';
 import {
   CustomOrderBadge,
   CustomOrderBuyerPaymentBreakdown,
@@ -1156,12 +1157,22 @@ const AdminCustomOrderDetailPage: React.FC = () => {
             title="Payout allocations"
             description="How buyer payment is split for the brand: production advance vs final completion hold. Status shows whether each tranche is still held, payout-eligible, or paid out."
             summary={
-              ledgerAllocations.length > 0
-                ? `${ledgerAllocations.length} tranche${ledgerAllocations.length === 1 ? '' : 's'}`
-                : 'None yet'
+              Number(selected.disputeFunds?.frozenForDispute ?? 0) > 0
+                ? `Frozen ${formatCurrency(selected.disputeFunds?.frozenForDispute, selected.disputeFunds?.currency || 'NGN')}`
+                : ledgerAllocations.length > 0
+                  ? `${ledgerAllocations.length} tranche${ledgerAllocations.length === 1 ? '' : 's'}`
+                  : 'None yet'
             }
           >
               <div className="space-y-2">
+                {orderId ? (
+                  <DisputeFrozenFundsPanel
+                    orderId={orderId}
+                    disputeFunds={selected.disputeFunds}
+                    canRelease={hasPermission('FINANCE_DISPUTE_FUNDS_RELEASE')}
+                    onReleased={() => refresh({ background: true })}
+                  />
+                ) : null}
                 {ledgerAllocations.length === 0 ? (
                   <div className="text-sm text-slate-500 dark:text-slate-400">No ledger allocations linked to this order yet.</div>
                 ) : (
