@@ -102,7 +102,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
   return (
     <div className="w-full">
       {showBanner ? (
-        <div className="relative rounded-3xl">
+        <div data-profile-banner="" className="relative rounded-3xl">
           {hasBannerImage ? (
             <ImageWithFallback
               src={profile.bannerImage}
@@ -131,8 +131,10 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
             </div>
           )}
 
-          {hasBannerImage && profile.isOwner ? (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 rounded-b-3xl bg-gradient-to-t from-black/80 via-black/50 to-transparent" />
+          {/* Every brand's name sits on the bottom of its banner, so every viewer gets
+              the same soft bottom shade that keeps the white name readable. */}
+          {hasBannerImage ? (
+            <div aria-hidden="true" data-profile-banner-shade="" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 rounded-b-3xl bg-gradient-to-t from-black/80 via-black/50 to-transparent" />
           ) : null}
           {showBannerLoader && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm">
@@ -230,14 +232,15 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 identityTop = bannerBottom - pullUp + rowPadding(16)
                 mt          = pullUp - 16 - nameLineHeight
               pullUp per bp: 56 / 80 / 96 / 112 (matches -mt-14/-mt-20/-mt-24/-mt-28 above)
-              name line-height (clamp font * leading-tight): ~20 / ~22 / ~27 / 30
-              => mt: 20 / 42 / 53 / 66 px. These arbitrary values ARE the tuning knobs. */}
-          <div className={`flex min-w-0 flex-1 flex-col gap-1 ${showBanner ? 'mt-[20px] sm:mt-[42px] md:mt-[53px] lg:mt-[66px]' : ''} ${showBanner ? '' : 'text-gray-900 dark:text-white'}`}>
+              name line-height: FitText fills up to 24px * leading-tight = 30px at every
+              width, plus 4px clearance so descenders never cross onto the page
+              => mt: 6 / 30 / 46 / 62 px. These arbitrary values ARE the tuning knobs. */}
+          <div className={`flex min-w-0 flex-1 flex-col gap-1 ${showBanner ? 'mt-[6px] sm:mt-[30px] md:mt-[46px] lg:mt-[62px]' : ''} ${showBanner ? '' : 'text-gray-900 dark:text-white'}`}>
             {/* NAME + BADGES: one line, always. flex-nowrap keeps the badges
                 glued beside the name; FitText scales the name down to fit the
                 remaining width instead of wrapping or truncating. */}
             <h1
-              className={`flex flex-nowrap items-center gap-1.5 font-bold italic tracking-[0.08em] leading-tight ${
+              className={`flex flex-nowrap gap-1.5 font-bold italic tracking-[0.08em] leading-tight ${showBanner ? 'h-[30px] items-end' : 'items-center'} ${
                 showBanner ? 'text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]' : 'text-gray-900 dark:text-white'
               }`}
             >
@@ -287,7 +290,7 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
               </span>
             ) : null}
             {tags.length > 0 ? (
-              <div className={profile.isOwner ? "mt-2 flex w-fit max-w-full min-w-0 flex-wrap gap-1" : "mt-2 grid w-fit max-w-full grid-cols-[repeat(3,minmax(0,auto))] justify-items-start gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide"}>
+              <div className={profile.isOwner ? "mt-2 flex w-fit max-w-full min-w-0 flex-wrap gap-1" : "mt-2 flex w-fit max-w-full min-w-0 flex-wrap gap-1 max-h-[8.5rem] overflow-y-auto scrollbar-hide"}>
                 {tags.map((tag) => {
                   const color = getTagColor(tag);
                   return (

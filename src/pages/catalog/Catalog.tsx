@@ -1,4 +1,5 @@
 import StoreStatusBadge, { resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
+import VisitorDesignsEmpty from '@/components/catalog/VisitorDesignsEmpty';
 import { catalogTaskAliases, collectionListChanged, filterCatalogTaskPlaceholders, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -2422,6 +2423,7 @@ const ProfilePage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setSearchQuery('')}
+                              aria-label="Clear design filter"
                               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-1.5 py-0.5 text-xs text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white"
                             >
                               &times;
@@ -2644,9 +2646,10 @@ const ProfilePage: React.FC = () => {
                             cta={ownerEmptyStateCta}
                           />
                         ) : (
-                          <div className="text-center text-gray-500">
-                            No designs available.
-                          </div>
+                          <VisitorDesignsEmpty
+                            query={searchQuery}
+                            onClear={() => setSearchQuery('')}
+                          />
                         )
                       )
                     )}

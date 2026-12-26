@@ -49,7 +49,7 @@ const resolveStatusBadge = (product: StoreProduct): { label: string; className: 
     return {
       label: 'Custom Fit Ready',
       className:
-        'border-purple-300/60 bg-purple-500/10 text-purple-700 dark:border-purple-500/30 dark:text-purple-300',
+        'border-calm-border bg-calm-tint text-calm-text',
     };
   }
   if (product.totalStock > 0 && !product.isOutOfStock) {
@@ -337,7 +337,7 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
               <button
                 type="button"
                 onClick={onSeeAll}
-                className="text-xs font-bold uppercase tracking-wider text-purple-700 transition hover:underline dark:text-purple-400"
+                className="text-xs font-bold uppercase tracking-wider text-link transition hover:underline"
               >
                 SEE ALL ({products.length}) &gt;
               </button>
@@ -362,10 +362,10 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
                         onOpenProduct(product, { source: 'market_hero_up_next' });
                       }
                     }}
-                    className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-theme surface-card p-3 transition hover:border-purple-400/60 hover:shadow-md"
+                    className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-theme surface-card p-3 transition hover:border-calm-border hover:shadow-md"
                   >
                     {/* Thumbnail with Rank Badge (#2, #3, #4) */}
-                    <div className="relative h-18 w-18 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl bg-purple-50/50 dark:bg-white/5">
+                    <div className="relative h-18 w-18 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl bg-neutral-100/50 dark:bg-white/5">
                       <ImageWithFallback
                         src={product.thumbnail || product.images?.[0] || null}
                         alt={product.name}
@@ -411,7 +411,7 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
             <button
               type="button"
               onClick={onSeeAll}
-              className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-gray-600 transition hover:text-purple-600 dark:text-gray-400 dark:hover:text-purple-400"
+              className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-gray-600 transition hover:text-link dark:text-gray-400"
             >
               <span>VIEW FULL EDITORIAL QUEUE ({products.length} PIECES)</span>
               <span aria-hidden="true" className="text-base leading-none">→</span>

@@ -910,3 +910,45 @@ test('private route titles use fixed generic labels and never resolve private me
   }
   expect(leaked).toEqual([]);
 });
+
+// Owner rule, 26 December: every brand's name sits at the bottom of its banner,
+// inside it, at every width and in both themes, whatever the name's length.
+const headerCases = [
+  { label: 'usual name', name: 'Fixture Atelier', banner: true },
+  { label: 'short name', name: 'Bo', banner: true },
+  { label: 'long name', name: 'The Exceptionally Long Heritage Couture Atelier of Lagos', banner: true },
+  { label: 'no cover photo', name: 'Fixture Atelier', banner: false },
+] as const;
+for (const theme of ['light', 'dark'] as const) for (const item of headerCases) for (const width of [360, 500, 760, 1440]) {
+  test(`visitor brand header seats the ${item.label} on the banner bottom with whole hashtags at ${width}px ${theme}`, async ({page}) => {
+    await page.setViewportSize({width, height: 850});
+    await installOwnerMocks(page, true, false, false, false, theme);
+    const variant = {...brand, brandFullName: item.name, brandName: item.name, bannerImage: item.banner ? brand.bannerImage : null};
+    await page.route(new RegExp('/brands/'+brandId+'(?:\\?|$)'), route => route.request().method() === 'GET'
+      ? route.fulfill({status: 200, headers: {'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true'}, contentType: 'application/json', body: JSON.stringify({statusCode: 200, message: 'OK', data: variant})})
+      : route.fallback());
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const name = page.getByRole('heading', {level: 1}).filter({hasText: item.name}).first();
+    await expect(name).toBeVisible({timeout: 20000});
+    const banner = page.locator('[data-profile-banner]').first();
+    await expect(banner).toBeVisible();
+    const text = name.getByText(item.name, {exact: true}).first();
+    const [textBox, bannerBox] = await Promise.all([text.boundingBox(), banner.boundingBox()]);
+    expect(textBox && bannerBox).toBeTruthy();
+    const bannerBottom = bannerBox!.y + bannerBox!.height;
+    // Seated at the bottom: inside the banner and within a few pixels of its edge.
+    expect(textBox!.y).toBeGreaterThanOrEqual(bannerBox!.y);
+    expect(textBox!.y + textBox!.height).toBeLessThanOrEqual(bannerBottom + 1);
+    expect(bannerBottom - (textBox!.y + textBox!.height)).toBeLessThanOrEqual(12);
+    if (item.banner) await expect(page.locator('[data-profile-banner-shade]')).toHaveCount(1);
+    for (const tag of user.brandTags) {
+      const chip = page.getByText('#' + tag, {exact: true}).first();
+      await expect(chip).toBeVisible();
+      expect(await chip.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const box = await chip.boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    }
+    await noHorizontalOverflow(page);
+  });
+}

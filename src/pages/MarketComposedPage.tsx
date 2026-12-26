@@ -192,13 +192,13 @@ function MarketComposedHome({
           ) : null}
 
         {emptyMarket ? (
-          <div className="rounded-3xl bg-purple-50/70 p-10 text-center dark:bg-white/[0.04]">
+          <div className="rounded-3xl bg-neutral-100/70 p-10 text-center dark:bg-white/[0.04]">
             <p className="text-3xl" aria-hidden="true">🧵</p>
             <h2 className="mt-3 text-xl font-extrabold text-[color:var(--wiez-text-primary)]">Market opens soon</h2>
             <p className="mt-2 text-sm font-semibold text-[color:var(--wiez-text-secondary)]">
               Follow designers on the Runway to be first when their pieces go on sale.
             </p>
-            <Link to="/runway" className="mt-5 inline-flex rounded-xl px-4 py-2 text-sm font-bold text-purple-700 underline-offset-4 hover:underline dark:text-purple-300">
+            <Link to="/runway" className="mt-5 inline-flex rounded-xl px-4 py-2 text-sm font-bold text-link underline-offset-4 hover:underline">
               Explore the Runway
             </Link>
           </div>

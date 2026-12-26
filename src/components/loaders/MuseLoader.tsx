@@ -32,7 +32,7 @@ const EMPTY_OPACITY = 0.2;
 export type MuseLoaderTone = 'brand' | 'current';
 
 const inkFor = (tone: MuseLoaderTone) =>
-  tone === 'current' ? 'currentColor' : 'var(--wiez-ring)';
+  tone === 'current' ? 'currentColor' : 'var(--wiez-brand-mark)';
 
 type MuseLoaderProps = {
   size?: number;
@@ -128,7 +128,7 @@ export const MuseProgress: React.FC<MuseProgressProps> = ({
       {showValue ? (
         <span
           className="mt-2 text-sm font-semibold tabular-nums"
-          style={{ color: tone === 'current' ? undefined : 'var(--wiez-ring)' }}
+          style={{ color: tone === 'current' ? undefined : 'var(--wiez-brand-mark)' }}
         >
           {Math.round(clamped)}%
         </span>
