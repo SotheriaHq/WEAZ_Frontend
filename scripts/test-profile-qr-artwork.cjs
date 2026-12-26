@@ -12,7 +12,7 @@ const mod = new Module(source, module);
 mod.filename = source;
 mod.paths = module.paths;
 mod._compile(js, source);
-const { buildProfileQrArtwork, drawProfileQrArtwork, PROFILE_QR_QUIET_MODULES, isProfileQrReservedCell } = mod.exports;
+const { buildProfileQrArtwork, buildProfileQrWithUsername, drawProfileQrArtwork, PROFILE_QR_QUIET_MODULES, isProfileQrReservedCell } = mod.exports;
 assert.equal(PROFILE_QR_QUIET_MODULES, 4);
 const links = [
   ['https://weaz.me/u/aru', '@aru'],
@@ -60,12 +60,52 @@ for (const [value, handle] of links) {
     fixtures.push({value,size,artwork,rendered:artwork.rendered});
   }
 }
+const measureLabel = (text, size) => Array.from(text).length * size * .57;
+const insideFixtures = [
+  ['https://weaz.me/u/aru', '@aru'],
+  ['https://weaz.me/u/fixtureatelier', '@fixtureatelier'],
+  ['https://weaz.me/brand/fixture-atelier', '@fixture-atelier'],
+  ['https://weaz.me/u/' + 'long'.repeat(35), '@long'],
+  ['https://weaz.me/u/fixture', '@' + 'very-long-'.repeat(6)],
+];
+for (const [value, handle] of insideFixtures) {
+  for (const size of [256, 270, 960]) {
+    const artwork = buildProfileQrWithUsername(value, handle, size, measureLabel);
+    const raw = encoder(0, artwork.correction);
+    raw.addData(Array.from(new TextEncoder().encode(value), byte => String.fromCharCode(byte)).join(''), 'Byte');
+    raw.make();
+    assert.equal(raw.getModuleCount(), artwork.modules);
+    const center = artwork.center;
+    if (handle === '@aru') assert.equal(center?.text, handle);
+    if (value.includes('long'.repeat(35))) assert.equal(center, null);
+    if (center) {
+      assert.ok(center.placed);
+      assert.ok(center.text === handle || (center.text.endsWith('…') && handle.startsWith(center.text.slice(0,-1))));
+      assert.equal(center.touchedPerBlock.reduce((a,b)=>a+b,0), center.touchedCodewords);
+      const version = (artwork.modules - 17) / 4;
+      const parity = (artwork.correction === 'H' ? [17,28,22,16,22,28] : [13,22,18,26,18,24])[version-1];
+      assert.ok(center.touchedPerBlock.every(count => count <= Math.floor(parity/4)));
+      assert.ok(center.fontSize * size / (artwork.modules + 8) >= 9);
+    }
+    for (let row=0; row<artwork.modules; row++) for (let col=0; col<artwork.modules; col++) {
+      const covered = center && row>=center.top && row<center.top+center.height && col>=center.left && col<center.left+center.width;
+      if (covered) assert.equal(isProfileQrReservedCell(artwork.modules,row,col),false);
+      if (!covered) assert.equal(artwork.rendered[row][col], Number(raw.isDark(row,col)));
+    }
+    const calls = [];
+    const context = Object.fromEntries(['fillRect','save','restore','beginPath','rect','clip','fillText'].map(key=>[key,(...args)=>calls.push([key,...args])]));
+    drawProfileQrArtwork({getContext:()=>context}, artwork, 960);
+    assert.equal(calls.filter(call=>call[0]==='fillText').length, center?1:0);
+    assert.equal(calls.filter(call=>call[0]==='clip').length, center?1:0);
+  }
+}
+
 assert.ok(fixtures.some(x => x.artwork.center));
 assert.ok(fixtures.some(x => !x.artwork.center));
 const sourceComponent = fs.readFileSync(path.join(root,'src/components/qr/BrandedQRCode.tsx'),'utf8');
 assert.match(sourceComponent,/compactProfile && profileArtwork/);
 assert.match(sourceComponent,/drawProfileQrArtwork\(canvas, profileArtwork, exportSize, WIEZ_FG_COLOR\)/);
-assert.match(sourceComponent,/handle && !profileArtwork\?\.center/);
+assert.match(sourceComponent,/handle && !usernameInside && !profileArtwork\?\.center/);
 assert.match(sourceComponent,/if \(centerHandle\) drawQrCenterLabel\(canvas, centerHandle, \{ fgColor, bgColor \}, false\)/);
 // Local paired checkout: independently validate every reserved cell against
 // the pinned native encoder, not merely the same Web predicate.

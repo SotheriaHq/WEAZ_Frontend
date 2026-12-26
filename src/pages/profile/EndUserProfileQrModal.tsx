@@ -26,6 +26,7 @@ export const EndUserProfileQrModal: React.FC<EndUserProfileQrModalProps> = ({
       downloadFileName="profile-qr.png"
       logoUrl={logoUrl}
       username={username}
+      usernameInside
     />
   );
 };
