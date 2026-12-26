@@ -46,7 +46,7 @@ export default function RunwayGuide({actorId, auto, children}: {actorId?: string
     if (!open) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panel.current?.focus({preventScroll:true});
-    const onKeyDown = (event:KeyboardEvent) => { if(event.key==='Escape') {event.preventDefault();setStep(null);} };
+    const onKeyDown = (event:KeyboardEvent) => { if(event.key==='Escape' && !document.querySelector('dialog[open]')) {event.preventDefault();setStep(null);} };
     window.addEventListener('keydown',onKeyDown);
     return () => {window.removeEventListener('keydown',onKeyDown); if(panel.current?.contains(document.activeElement) || document.activeElement===document.body) (previous?.isConnected && previous!==document.body ? previous : help.current)?.focus({preventScroll:true});};
   },[open]);
