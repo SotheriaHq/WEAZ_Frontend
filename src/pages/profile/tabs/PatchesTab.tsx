@@ -159,7 +159,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
   const renderGridCard = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}
-      className="group relative rounded-2xl border border-calm-border bg-gradient-to-br from-white/80 via-white/60 to-neutral-50/40 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-neutral-900/10 backdrop-blur-md p-4 transition-all duration-300 hover:shadow-xl hover:shadow-black/10 hover:border-calm-border hover:-translate-y-0.5 cursor-pointer overflow-hidden"
+      className="group relative rounded-2xl border border-calm-border bg-gradient-to-br from-white/80 via-white/60 to-neutral-50/40 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-neutral-900/10 backdrop-blur-md p-4 transition-all duration-300 hover:shadow-xl hover:shadow-black/10 hover:-translate-y-0.5 cursor-pointer overflow-hidden"
       onClick={() => navigateToBrandCatalog(brand.id)}
       role="button"
       tabIndex={0}
@@ -242,7 +242,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
   const renderListRow = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}
-      className="group relative flex items-center gap-4 rounded-2xl border border-calm-border bg-gradient-to-r from-white/80 to-neutral-50/30 dark:from-white/[0.06] dark:to-neutral-900/10 backdrop-blur-md px-4 py-3 transition-all duration-300 hover:shadow-lg hover:shadow-black/10 hover:border-calm-border hover:-translate-y-0.5 cursor-pointer overflow-hidden"
+      className="group relative flex items-center gap-4 rounded-2xl border border-calm-border bg-gradient-to-r from-white/80 to-neutral-50/30 dark:from-white/[0.06] dark:to-neutral-900/10 backdrop-blur-md px-4 py-3 transition-all duration-300 hover:shadow-lg hover:shadow-black/10 hover:-translate-y-0.5 cursor-pointer overflow-hidden"
       onClick={() => navigateToBrandCatalog(brand.id)}
       role="button"
       tabIndex={0}
@@ -308,7 +308,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
   const renderCompactPill = (brand: PatchedBrand, avatar: ReturnType<typeof resolveProfileImageSource>, fallback: string) => (
     <div
       key={brand.id}
-      className="group inline-flex items-center gap-2.5 rounded-xl border border-calm-border bg-gradient-to-r from-white/70 to-neutral-50/30 dark:from-white/[0.06] dark:to-neutral-900/10 backdrop-blur-md px-3 py-2 transition-all duration-300 hover:shadow-md hover:shadow-black/10 hover:border-calm-border cursor-pointer"
+      className="group inline-flex items-center gap-2.5 rounded-xl border border-calm-border bg-gradient-to-r from-white/70 to-neutral-50/30 dark:from-white/[0.06] dark:to-neutral-900/10 backdrop-blur-md px-3 py-2 transition-all duration-300 hover:shadow-md hover:shadow-black/10 cursor-pointer"
       onClick={() => navigateToBrandCatalog(brand.id)}
       role="button"
       tabIndex={0}

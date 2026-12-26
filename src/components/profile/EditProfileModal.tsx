@@ -749,7 +749,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       }}
                       disabled={isSubmitting}
                       placeholder="12 Adeola Odeku St, Victoria Island"
-                      className="w-full rounded-lg border border-[color:var(--field-border)] bg-[color:var(--surface-primary)] px-3 py-2.5 text-sm text-theme placeholder:text-theme-muted focus:border-brand-primary focus:outline-none focus:ring-1 focus:ring-brand-primary disabled:opacity-60"
+                      className="w-full rounded-lg border border-[color:var(--field-border)] bg-[color:var(--surface-primary)] px-3 py-2.5 text-sm text-theme placeholder:text-theme-muted focus:outline-none focus:ring-1 focus:ring-brand-primary disabled:opacity-60"
                     />
                     <p className="text-xs text-theme-secondary">
                       Only you can see this. Hidden entirely when “Show my location” is off in Settings.

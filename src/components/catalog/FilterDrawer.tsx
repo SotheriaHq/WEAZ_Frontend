@@ -144,7 +144,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                          className={`px-3 py-1.5 text-xs rounded-full border transition-all ${
                            localFilters.category === 'ALL' || !localFilters.category
                              ? 'aru-selected'
-                             : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-calm-border'
+                             : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300'
                          }`}
                       >
                         All
