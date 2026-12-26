@@ -165,14 +165,11 @@ const hashToTab = (hash: string): StudioDetailTab | null => {
 };
 
 
-const lockedStatuses = new Set<CustomOrderStatus>([
-  'CANCELLED_BY_BUYER_PRE_ACCEPTANCE',
-  'REJECTED_BY_BRAND',
-  'DELIVERY_ISSUE_REPORTED',
-  'REFUND_IN_PROGRESS',
-  'DISPUTED',
-  'CLOSED',
-  'COMPLETED',
+const productionStatuses = new Set<CustomOrderStatus>([
+  'ACCEPTED', 'IN_PRODUCTION', 'READY_FOR_DISPATCH',
+]);
+const productionExtensionStatuses = new Set<CustomOrderStatus>([
+  'ACCEPTED', 'IN_PRODUCTION',
 ]);
 
 const getStageTone = (stage: CustomOrderProgressStage, currentStage: CustomOrderProgressStage) => {
@@ -352,7 +349,18 @@ const StudioCustomOrderDetailPage: React.FC = () => {
   }, [order?.currentProgressStage]);
 
   const availableLifecycleOptions = useMemo(() => {
-    if (!order) return [];
+    if (!order || !canUpdateOrders(profile, brandId) || order.paymentStatus !== 'PAID' ||
+        orderResource.error || order.anonymizedAt ||
+        order.disputes?.some((dispute) => !disputeIsClosed(String(dispute.status)))) return [];
+    const lane = order.queue?.lane;
+    if (order.status === 'COMPLETED') {
+      return lane === 'TERMINAL' || lane === 'COMPLETED'
+        ? lifecycleStatusOptions.filter((option) => option.value === 'CLOSED')
+        : [];
+    }
+    if (lane !== 'ACTIVE' && lane !== 'IN_DELIVERY') return [];
+    if (lane === 'ACTIVE' && order.status === 'IN_TRANSIT') return [];
+    if (lane === 'IN_DELIVERY' && order.status !== 'IN_TRANSIT') return [];
 
     switch (order.status) {
       case 'ACCEPTED':
@@ -364,12 +372,10 @@ const StudioCustomOrderDetailPage: React.FC = () => {
         );
       case 'IN_TRANSIT':
         return lifecycleStatusOptions.filter((option) => option.value === 'DELIVERED_PENDING_BUYER_CONFIRMATION');
-      case 'COMPLETED':
-        return lifecycleStatusOptions.filter((option) => option.value === 'CLOSED');
       default:
         return [];
     }
-  }, [order]);
+  }, [order, profile, brandId, orderResource.error]);
 
   useEffect(() => {
     if (!order) {
@@ -465,16 +471,38 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
   const currentStage = order?.currentProgressStage ?? 'ORDER_RECEIVED';
   const currentStageLabel = humanizeCustomOrderToken(currentStage);
+  const canManageOrderOperations = Boolean(
+    order && brandId && canUpdateOrders(profile, brandId) &&
+    order.paymentStatus === 'PAID' && !order.anonymizedAt &&
+    !orderResource.error && openDisputeCount === 0,
+  );
   const canUpdateProgressStage = Boolean(
-    order &&
-      brandId &&
-      !lockedStatuses.has(order.status),
+    canManageOrderOperations && order?.queue?.lane === 'ACTIVE' &&
+    productionStatuses.has(order.status),
+  );
+  const canRequestProductionExtension = Boolean(
+    canManageOrderOperations && order?.queue?.lane === 'ACTIVE' &&
+    productionExtensionStatuses.has(order.status),
+  );
+  const canRequestExceptionReview = Boolean(
+    canManageOrderOperations && order &&
+      ((order.queue?.lane === 'ACTIVE' && productionStatuses.has(order.status)) ||
+       (order.queue?.lane === 'IN_DELIVERY' &&
+          ['IN_TRANSIT', 'DELIVERED_PENDING_BUYER_CONFIRMATION'].includes(order.status))),
+  );
+  const canShowDeadlines = Boolean(
+    order && (order.queue?.lane === 'ACTIVE' || order.queue?.lane === 'IN_DELIVERY' ||
+      ((order.queue?.lane === 'TERMINAL' || order.queue?.lane === 'COMPLETED' || order.queue?.lane === 'CANCELLED') &&
+        order.queue.activatedAt)),
   );
 
   const productionLockReason = useMemo((): string | null => {
     if (!order) return null;
     if (openDisputeCount > 0) {
       return 'This order is in dispute. Production and lifecycle updates are frozen while ARU reviews it — reply in the Notices tab and the controls unlock when the dispute is resolved.';
+    }
+    if (order.queue?.lane === 'UP_NEXT' || order.queue?.lane === 'PENDING') {
+      return 'Production updates and deadlines become available when the order enters Active.';
     }
     switch (order.status) {
       case 'DELIVERY_ISSUE_REPORTED':
@@ -547,7 +575,8 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
   const handleStageChange = async (value: string) => {
     setOperationError('');
-    if (!brandId || !order || !value) return;
+    if (!brandId || !order || !value || !canUpdateProgressStage || busy ||
+        !brandManagedStageOptions.some((option) => option.value === value)) return;
     const nextStage = value as CustomOrderProgressStage;
     setSelectedStage(nextStage);
     setBusy(true);
@@ -567,7 +596,8 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
   const handleLifecycleStatusChange = async (value: string) => {
     setOperationError('');
-    if (!brandId || !order || !value) return;
+    if (!brandId || !order || !value || busy ||
+        !availableLifecycleOptions.some((option) => option.value === value)) return;
     const nextStatus = value as CustomOrderStatus;
     setSelectedLifecycleStatus(nextStatus);
     setBusy(true);
@@ -605,6 +635,9 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     if (extensionPolicy?.rushBlocked) {
       return 'This shopper paid for rush production, so extra time cannot be requested on this order. If you cannot meet the date, contact ARU.';
     }
+    if (!canRequestProductionExtension) {
+      return 'Production extensions are unavailable in this order state.';
+    }
     if (outstandingExtension) {
       return outstandingExtension.buyerResponseStatus === 'COUNTERED'
         ? 'The shopper countered your request with a different number of days. Answer that before asking again.'
@@ -616,14 +649,15 @@ const StudioCustomOrderDetailPage: React.FC = () => {
         : `This order has no extension days left (${extensionPolicy.totalExtensionDaysGranted} of ${extensionPolicy.maxTotalDays} used). Contact ARU if you still cannot meet the date.`;
     }
     return null;
-  }, [extensionPolicy, order, outstandingExtension]);
+  }, [extensionPolicy, order, outstandingExtension, canRequestProductionExtension]);
 
   const handleCreateExtensionRequest = async () => {
     setOperationError('');
-    if (!brandId || !order) return;
+    if (!brandId || !order || !canRequestProductionExtension || extensionBlockedReason || busy) return;
     const requestedExtraDays = Number(extensionDays);
-    if (!Number.isFinite(requestedExtraDays) || requestedExtraDays < 1) {
-      setOperationError('Extension days must be at least 1.');
+    if (!Number.isInteger(requestedExtraDays) || requestedExtraDays < 1 ||
+        requestedExtraDays > (extensionPolicy?.maxRequestableDays ?? 3)) {
+      setOperationError('Choose a whole number of days within the available extension allowance.');
       return;
     }
     if (!extensionReason.trim()) {
@@ -650,7 +684,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
   const handleExceptionReview = async () => {
     setOperationError('');
-    if (!brandId || !order) return;
+    if (!brandId || !order || !canRequestExceptionReview || busy) return;
     if (!exceptionReason.trim()) {
       setOperationError('Explain why this order needs an exception review.');
       return;
@@ -950,10 +984,14 @@ const StudioCustomOrderDetailPage: React.FC = () => {
               </div>
             </div>
             <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2">
-              <CustomOrderKeyValueList items={[
-                { label: 'Production deadline', value: formatDateTime(order.promisedProductionAt) },
-                { label: 'Delivery deadline', value: formatDateTime(order.promisedDeliveryAt) },
-              ]} />
+              {canShowDeadlines ? (
+                <CustomOrderKeyValueList items={[
+                  { label: 'Production deadline', value: formatDateTime(order.promisedProductionAt) },
+                  { label: 'Delivery deadline', value: formatDateTime(order.promisedDeliveryAt) },
+                ]} />
+              ) : order.queue?.lane === 'UP_NEXT' || order.queue?.lane === 'PENDING' ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">Production and delivery deadlines start when the order enters Active.</p>
+              ) : null}
               <CustomOrderKeyValueList items={topSummaryRows} />
             </div>
             <details className="mt-2 min-w-0 border-t border-black/10 dark:border-white/10">
@@ -1087,7 +1125,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 label="Production status"
                 value={selectedStage}
                 onChange={(value) => void handleStageChange(value)}
-                options={brandManagedStageOptions.map((option) => ({
+                options={(canUpdateProgressStage ? brandManagedStageOptions : []).map((option) => ({
                   value: option.value,
                   label: option.label,
                 }))}
@@ -1192,6 +1230,9 @@ const StudioCustomOrderDetailPage: React.FC = () => {
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Escalate unusual production, delivery, pricing, or buyer-handling blockers to admin review.
               </p>
+              {!canRequestExceptionReview ? (
+                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Operational exception requests are unavailable in this order state.</p>
+              ) : (
               <div className="mt-4 space-y-3">
                 <textarea
                   value={exceptionReason}
@@ -1215,6 +1256,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                   Submit exception review
                 </button>
               </div>
+              )}
             </div>
           </section>
         </div>

@@ -262,12 +262,12 @@ export const CustomOrderBuyerPaymentBreakdown: React.FC<{
     });
   }
   rows.push({
-    label: paymentConfirmed ? 'Buyer paid total' : 'Order total',
+    label: 'Order total before payment processing fee',
     value: formatCurrency(grandTotal, currency),
     emphasized: true,
     hint: paymentConfirmed
-      ? 'Exact amount the buyer paid (production + fabric + rush + delivery).'
-      : 'Order amount (production + fabric + rush + delivery). Payment is not confirmed.',
+      ? 'Order amount, excluding any payment processing fee. The buyer’s verified bank debit is not shown here.'
+      : 'Order amount before any payment processing fee. Payment is not confirmed.',
   });
 
   return (

@@ -1,0 +1,22 @@
+name: Studio custom order operation gates
+on:
+  pull_request:
+    paths:
+      - 'src/pages/studio/StudioCustomOrderDetailPage.tsx'
+      - 'src/components/custom-orders/CustomOrderUi.tsx'
+      - 'src/__tests__/StudioCustomOrderDetail.test.tsx'
+      - '.github/workflows/studio-custom-order-operation-gates.yml'
+permissions:
+  contents: read
+jobs:
+  mounted-order-operations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/__tests__/StudioCustomOrderDetail.test.tsx
