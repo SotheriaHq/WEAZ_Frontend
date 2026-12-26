@@ -58,15 +58,30 @@ export const installChunkFailureRecovery = (reload: () => boolean): void => {
 // back-to-back reloads from several handlers.
 const STALE_CHUNK_RELOAD_KEY = 'vite:preloadError:reloadedAt';
 const STALE_CHUNK_RELOAD_WINDOW = 10_000;
+// A boundary may recover again after a later deploy in the same tab. The
+// cooldown still stops a reload loop when the newest build itself is broken.
+export const STALE_BOUNDARY_RECOVERY_COOLDOWN = 5 * 60 * 1000;
+
+const boundaryAttemptAt = (sessionKey: string): number => {
+  const raw = sessionStorage.getItem(sessionKey);
+  if (!raw) return 0;
+  // Older builds stored '1' with no time. Treat it as an old attempt.
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 1 ? value : 0;
+};
 
 export const requestStaleChunkReload = (sessionKey?: string): boolean => {
   if (isOffline()) return false;
   try {
-    if (sessionKey && sessionStorage.getItem(sessionKey) === '1') return false;
+    const now = Date.now();
+    if (sessionKey) {
+      const lastBoundary = boundaryAttemptAt(sessionKey);
+      if (lastBoundary && now - lastBoundary <= STALE_BOUNDARY_RECOVERY_COOLDOWN) return false;
+    }
     const last = Number(sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY) || 0);
-    if (last && Date.now() - last <= STALE_CHUNK_RELOAD_WINDOW) return false;
-    sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, String(Date.now()));
-    if (sessionKey) sessionStorage.setItem(sessionKey, '1');
+    if (last && now - last <= STALE_CHUNK_RELOAD_WINDOW) return false;
+    sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, String(now));
+    if (sessionKey) sessionStorage.setItem(sessionKey, String(now));
   } catch {
     // No reliable budget: let the normal visible error state handle recovery.
     return false;
