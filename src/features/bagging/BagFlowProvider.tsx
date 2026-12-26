@@ -37,6 +37,7 @@ type BagProductInput = {
 type BagFlowTarget = {
   product: BagProductInput;
   status: BagStatus;
+  restoreFocusTo?: HTMLElement | null;
 };
 
 type PendingAuthResume = {
@@ -91,7 +92,7 @@ const clearPendingBagAction = () => {
 };
 
 type BagFlowContextValue = {
-  openSelector: (product: BagProductInput, status: BagStatus) => void;
+  openSelector: (product: BagProductInput, status: BagStatus, restoreFocusTo?: HTMLElement | null) => void;
   openCustomFlow: (product: BagProductInput, status: BagStatus) => void;
   openFittings: (product: BagProductInput, status: BagStatus) => void;
   openStaleConfirmation: (product: BagProductInput, status: BagStatus) => void;
@@ -260,12 +261,12 @@ export function BagFlowProvider({ children }: BagFlowProviderProps) {
       .catch(() => undefined);
   }, [isAuthenticated, resumePersistedBagAction]);
 
-  const openSelector = useCallback((product: BagProductInput, status: BagStatus) => {
+  const openSelector = useCallback((product: BagProductInput, status: BagStatus, restoreFocusTo?: HTMLElement | null) => {
     setPendingAuth(null);
     setCustomTarget(null);
     setFittingsTarget(null);
     setStaleTarget(null);
-    setSelectorTarget({ product, status });
+    setSelectorTarget({ product, status, restoreFocusTo });
   }, []);
 
   const openCustomFlow = useCallback((product: BagProductInput, status: BagStatus) => {
@@ -389,6 +390,7 @@ export function BagFlowProvider({ children }: BagFlowProviderProps) {
         isOpen={Boolean(selectorTarget)}
         product={selectorTarget?.product ?? null}
         status={selectorTarget?.status ?? null}
+        restoreFocusTo={selectorTarget?.restoreFocusTo}
         onClose={closeActiveFlow}
         onRequireFittings={(product, status) => {
           setSelectorTarget(null);

@@ -19,6 +19,22 @@ const status = (available = true, stock = 3) => ({
 
 describe('Bag Options storefront selections', () => {
   beforeEach(() => { getProduct.mockResolvedValue(inventory()); });
+  it('restores an explicitly captured opener after the async selector opens from another focus', async () => {
+    const opener=document.createElement('button');
+    opener.textContent='Exact Bag It opener';
+    document.body.append(opener);
+    const onClose=vi.fn();
+    const props={ product:{id:'fixture'}, status:status(), onClose, restoreFocusTo:opener };
+    try {
+      const view=render(<ProductBagSelectorModal isOpen {...props}/>);
+      await waitFor(()=>expect(screen.getByRole('button',{name:'Close selector'})).toHaveFocus());
+      fireEvent.keyDown(document,{key:'Escape'});
+      expect(onClose).toHaveBeenCalledTimes(1);
+      view.rerender(<ProductBagSelectorModal isOpen={false} {...props}/>);
+      await waitFor(()=>expect(opener).toHaveFocus());
+      expect(addStandard).not.toHaveBeenCalled();
+    } finally { opener.remove(); }
+  });
   it('retains the selected size, asks for the missing color, and never auto-adds', () => {
     render(<ProductBagSelectorModal isOpen product={{ id: 'fixture', selectedSize: 'M' }} status={status()} onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'M' }).getAttribute('aria-pressed')).toBe('true');

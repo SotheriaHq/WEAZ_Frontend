@@ -25,6 +25,7 @@ type ProductBagSelectorModalProps = {
   product: BagProductInput | null;
   status: BagStatus | null;
   onClose: () => void;
+  restoreFocusTo?: HTMLElement | null;
   onRequireFittings?: (product: BagProductInput, status: BagStatus) => void;
   onRequireStaleConfirmation?: (product: BagProductInput, status: BagStatus) => void;
 };
@@ -34,10 +35,13 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
   product,
   status,
   onClose,
+  restoreFocusTo,
   onRequireFittings,
   onRequireStaleConfirmation,
 }) => {
   const dialogRef = React.useRef<HTMLDivElement>(null);
+  const restoreFocusRef = React.useRef<HTMLElement | null>(null);
+  restoreFocusRef.current = restoreFocusTo ?? null;
   const { addStandard, loadingByProductId } = useBagging();
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
@@ -72,6 +76,8 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
     containerRef: dialogRef,
     active: Boolean(isOpen && product && status),
     onEscape: onClose,
+    restoreFocusTo: restoreFocusRef,
+    preventFocusScroll: true,
   });
 
   useEffect(() => {
