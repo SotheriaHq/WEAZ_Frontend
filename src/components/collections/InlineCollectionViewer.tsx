@@ -670,7 +670,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                 <FrostedButton
                   onClick={handleAddAllToCart}
                   disabled={addingAll}
-                  className="text-xs px-3 py-1.5"
+                  className="aru-bag-action-pulse text-xs px-3 py-1.5"
                 >
                   {addingAll ? 'Adding…' : BAG_ALL_LABEL}
                 </FrostedButton>

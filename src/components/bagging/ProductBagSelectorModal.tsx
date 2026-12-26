@@ -292,7 +292,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                       disabled={!canSubmit}
                       loading={isLoading}
                       onClick={() => void handleSubmit()}
-                      className="flex-1"
+                      className="aru-bag-action-pulse flex-1"
                     >
                       Add to bag →
                     </Button>

@@ -3303,7 +3303,7 @@ html:not(.dark) .input-glass:focus {
 }
 
 .bag-pulse-currently-bagged {
-  --bag-pulse-scale: 1.025;
+  --bag-pulse-scale: 1.012;
   --bag-ring-scale: 1.12;
   --bag-pulse-duration: 2600ms;
 }
@@ -3354,14 +3354,30 @@ html:not(.dark) .input-glass:focus {
   }
 }
 
-/* Shared shopper commerce CTA: restrained motion on the enabled control only. */
-.aru-bag-action-pulse:not(:disabled):not([aria-disabled="true"]) {
+/* Shared commerce beat. Keep rail/card glyph motion instead of scaling
+   neighbouring controls; primary detail and collection actions pulse once. */
+:is(.aru-bag-action-pulse, button:has(.bag-pulse-detail)):not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]):not(:has(.bag-pulse-bagging, .bag-pulse-disabled)) {
   animation: aru-bag-action-breathe 3s ease-in-out infinite;
   transform-origin: center;
 }
-.aru-bag-action-pulse .bag-pulse-core { animation: none; }
-@keyframes aru-bag-action-breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.018); } }
-@media (prefers-reduced-motion: reduce) { .aru-bag-action-pulse { animation:none !important; } }
+:is(.aru-bag-action-pulse, button:has(.bag-pulse-detail)) .bag-pulse-core {
+  animation: none;
+}
+/* The visible action may be disabled before an icon's own state catches up
+   (e.g. missing size or a pending request). Never pulse that control. */
+:is(button:disabled, button[aria-disabled="true"], button[aria-busy="true"]) :is(.bag-pulse-core, .wiez-bag-it-chip),
+.bag-pulse-bagging .bag-pulse-core {
+  animation: none;
+}
+@keyframes aru-bag-action-breathe {
+  0%, 42%, 100% { scale: 1; }
+  10% { scale: 1.012; }
+  20% { scale: 1.005; }
+  30% { scale: 1.018; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.aru-bag-action-pulse, button:has(.bag-pulse-detail)) { animation: none !important; }
+}
 
 .catalog-masonry-grid {
   width: 100%;
@@ -3695,7 +3711,7 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   line-height: 1;
 }
 
-.wiez-bag-heartbeat .wiez-bag-it-chip {
+.wiez-bag-heartbeat:not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]) .wiez-bag-it-chip {
   animation: wiezBagHeartbeat 1.9s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
   transform-origin: center;
   will-change: transform;
@@ -3721,7 +3737,7 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 
 @media (prefers-reduced-motion: reduce) {
   .wiez-bag-heartbeat .wiez-bag-it-chip {
-    animation: none;
+    animation: none !important;
   }
 }
 

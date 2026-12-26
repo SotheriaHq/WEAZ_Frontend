@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 const origin='http://127.0.0.1:4182';
 const brandId='22222222-2222-4222-8222-222222222222', viewerId='11111111-1111-4111-8111-111111111111', threadId='33333333-3333-4333-8333-333333333333', productId='44444444-4444-4444-8444-444444444444';
@@ -57,7 +58,9 @@ for(const width of [390,1440])test(`canonical product at ${width}px places shopp
   await dismissFixtureConsent(page);
   if(width<1024)await page.getByRole('button',{name:/View details/}).click();
   const pair=page.getByTestId('product-primary-actions');const {bag,message}=await assertPair(pair);
-  await expect(bag).toBeEnabled();await message.click();
+  await expect(bag).toBeEnabled();
+  expect(await bag.evaluate(el => getComputedStyle(el).animationName)).toBe('aru-bag-action-breathe');
+  await message.click();
   await expect(page).toHaveURL(/\/messages\?threadId=33333333-3333-4333-8333-333333333333/);expect(reads).toEqual([brandId]);expect(writes).toEqual([]);
 });
 for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px retains correct ${actor} commerce and conversation behavior`,async({page})=>{
@@ -67,9 +70,64 @@ for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px reta
   await expect(card.getByRole('button',{name:'Message Brand'})).toHaveCount(0);
   await card.getByText(title,{exact:true}).first().click();
   const pair=page.getByTestId('product-primary-actions');const {bag,message}=await assertPair(pair);
-  if(actor==='BRAND')await expect(bag).toBeDisabled();
+  if(actor==='BRAND'){
+    await expect(bag).toBeDisabled();
+    expect(await bag.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  }
   await message.click();
   if(actor==='BRAND'){await expect(page).toHaveURL(/\/messages\?threadId=/);expect(reads).toEqual([brandId]);}
   else{await expect(page.getByText('Please sign in to message this brand.')).toBeVisible();expect(reads).toEqual([]);}
   expect(writes).toEqual([]);
+});
+
+test('Bag actions beat continuously only while enabled, including reduced motion', async ({ page }) => {
+  const css = readFileSync('src/index.css', 'utf8');
+  await page.setContent(`<style>${css}</style>
+    <button id="all" class="aru-bag-action-pulse">Bag All</button>
+    <button id="preview" class="aru-bag-action-pulse">Bag It</button>
+    <button id="detail">Bag It<span class="bag-pulse-icon bag-pulse-detail bag-pulse-not-bagged"><span class="bag-pulse-core">bag</span></span></button>
+    <button id="rail">Bag It<span class="bag-pulse-icon bag-pulse-rail bag-pulse-not-bagged"><span class="bag-pulse-core">bag</span></span></button>
+    <button id="card" class="wiez-bag-heartbeat">Bag It<span class="wiez-bag-it-chip">bag</span></button>
+    <button id="disabled" disabled class="aru-bag-action-pulse">Bag All</button>
+    <button id="aria" aria-disabled="true" class="aru-bag-action-pulse">Bag It</button>
+    <button id="busy" aria-busy="true" class="aru-bag-action-pulse">Bagging</button>
+    <button id="railDisabled" disabled><span class="bag-pulse-icon bag-pulse-rail bag-pulse-not-bagged"><span class="bag-pulse-core">bag</span></span></button>
+    <button id="bagging"><span class="bag-pulse-icon bag-pulse-detail bag-pulse-bagging"><span class="bag-pulse-core">bag</span></span></button>
+    <button id="other">Checkout</button>`);
+  const animation = (selector: string) => page.locator(selector).evaluate(el => {
+    const style = getComputedStyle(el);
+    return { name: style.animationName, iterations: style.animationIterationCount };
+  });
+  for (const selector of ['#all', '#preview', '#detail', '#rail .bag-pulse-core', '#card .wiez-bag-it-chip']) {
+    expect(await animation(selector)).toMatchObject({ iterations: 'infinite' });
+    expect((await animation(selector)).name).not.toBe('none');
+  }
+  for (const selector of ['#detail .bag-pulse-core', '#disabled', '#aria', '#busy', '#railDisabled .bag-pulse-core', '#bagging', '#bagging .bag-pulse-core', '#other']) {
+    expect((await animation(selector)).name).toBe('none');
+  }
+  await page.locator('#all').evaluate(el => { (el as HTMLButtonElement).disabled = true; });
+  expect((await animation('#all')).name).toBe('none');
+  await page.locator('#all').evaluate(el => { (el as HTMLButtonElement).disabled = false; });
+  expect((await animation('#all')).name).toBe('aru-bag-action-breathe');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const selector of ['#all', '#preview', '#detail', '#rail .bag-pulse-core', '#card .wiez-bag-it-chip']) {
+    expect((await animation(selector)).name).toBe('none');
+  }
+});
+
+test('all raw bag and collection action entry points opt into shared motion', () => {
+  const scopes = {
+    'src/components/catalog/InlineStoreCollectionView.tsx': [/handleAddAllToCart[\s\S]{0,350}aru-bag-action-pulse/],
+    'src/components/collections/InlineCollectionViewer.tsx': [/handleAddAllToCart[\s\S]{0,200}aru-bag-action-pulse/],
+    'src/components/collections/CollectionCartPreviewModal.tsx': [/onClick=\{handleAddToCart\}[\s\S]{0,250}aru-bag-action-pulse/],
+    'src/components/collections/CollectionMetadata.tsx': [/onClick=\{onAddToCart\}[\s\S]{0,150}aru-bag-action-pulse/],
+    'src/components/designs/WishlistDrawer.tsx': [/requiresOptionSelection\(product\) \? "" : "aru-bag-action-pulse"/],
+    'src/components/bagging/ProductBagSelectorModal.tsx': [/handleSubmit\(\)\}[\s\S]{0,120}aru-bag-action-pulse/],
+    'src/pages/catalog/ProductDetailsPage.tsx': [/handleModalSaveAndAdd[\s\S]{0,150}aru-bag-action-pulse/, /handleStartCustomOrder[\s\S]{0,350}aru-bag-action-pulse/],
+    'src/components/catalog/InlineProductDetail.tsx': [/handleModalSaveAndAdd[\s\S]{0,150}aru-bag-action-pulse/, /handleStartCustomOrder\(\)[\s\S]{0,280}aru-bag-action-pulse/],
+  };
+  for (const [file, checks] of Object.entries(scopes)) {
+    const source = readFileSync(file, 'utf8');
+    for (const check of checks) expect(source, file).toMatch(check);
+  }
 });

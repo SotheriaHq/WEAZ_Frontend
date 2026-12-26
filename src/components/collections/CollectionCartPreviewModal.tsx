@@ -813,7 +813,7 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
             <button
               onClick={handleAddToCart}
               disabled={selectedIds.size === 0 || isAdding || missingSelectionCount > 0}
-              className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+              className="aru-bag-action-pulse flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
               style={{
                 background:
                   'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-strong))',
