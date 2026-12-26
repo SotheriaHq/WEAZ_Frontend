@@ -724,10 +724,11 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
       const button=el.querySelector('button[aria-label="Bag It"]')!;
       const a=stamp.getBoundingClientRect(),b=button.getBoundingClientRect();
       const overlap=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
-      return {overlap:overlap/(a.width*a.height),centerGap:Math.abs((a.top+a.bottom-b.top-b.bottom)/2),pointer:getComputedStyle(wrapper).pointerEvents,rotation:getComputedStyle(stamp).transform};
+      return {overlap:overlap/(a.width*a.height),centerFraction:((a.top+a.bottom)/2-b.top)/b.height,pointer:getComputedStyle(wrapper).pointerEvents,rotation:getComputedStyle(stamp).transform};
     });
     expect(geometry.overlap).toBeGreaterThan(.9);
-    expect(geometry.centerGap).toBeLessThanOrEqual(3);
+    expect(geometry.centerFraction).toBeGreaterThan(0);
+    expect(geometry.centerFraction).toBeLessThan(.45);
     expect(geometry.pointer).toBe('none');
     expect(geometry.rotation).not.toBe('none');
     const open=page.locator('[data-card-branch="product"]').filter({has:page.getByRole('heading',{name:product.name,exact:true})});
@@ -755,12 +756,17 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
     // The stamp is a transparent outline and lettering, never an opaque layer masking the original action.
     expect(await stamp.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     const buttonBounds=await bag.boundingBox();
+    const stampBounds=await stamp.boundingBox();
     for(const item of [glyph,label]){
       const bounds=await item.boundingBox();
       expect(bounds!.width).toBeGreaterThan(12);
       expect(bounds!.height).toBeGreaterThan(8);
       expect(bounds!.x).toBeGreaterThanOrEqual(buttonBounds!.x);
       expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(buttonBounds!.x+buttonBounds!.width+1);
+      expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(buttonBounds!.y+buttonBounds!.height+1);
+      // The stamp is still layered on the button, but neither underlying glyph
+      // nor label is painted through the red lettering.
+      expect(stampBounds!.y+stampBounds!.height).toBeLessThanOrEqual(bounds!.y+1);
       expect(await item.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.9);
     }
     await card.screenshot({path:info.outputPath(`orders-off-muted-purple-${width}-${theme}.png`),animations:'disabled'});
