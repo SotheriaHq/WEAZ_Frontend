@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { CommentV2Dto } from '@/types/comments';
 import { CommentsApi } from '@/api/CommentsApi';
 import { OfflineComments } from '@/lib/offlineComments';
+import { captureQueueActor, isQueueActorCurrent, queueRequest } from '@/lib/offlineActorQueue';
 import CommentItem from '@/components/comments/CommentItem';
 import CommentInput from '@/components/ui/CommentInput';
 import { AruIcon } from '@/components/icons/AruIcon';
@@ -48,6 +49,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
   externalComment,
 }) => {
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
+  const viewerId = useSelector((s: RootState) => s.user.profile?.id);
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const windowSize = 100;
@@ -215,7 +217,8 @@ const DesignCommentsPanel: React.FC<Props> = ({
   }, [degraded, mediaId, collectionId]);
 
   const submit = async () => {
-    if (!isAuth) { toast.info('Please sign in to comment.'); return; }
+    const actor = captureQueueActor();
+    if (!isAuth || !actor || actor.ownerId.split(':')[0] !== viewerId) { toast.info('Please sign in to comment.'); return; }
     const content = text.trim();
     if (!content || content.length > 500) { toast.error('Comment must be 1-500 characters.'); return; }
     setBusy(true);
@@ -228,7 +231,8 @@ const DesignCommentsPanel: React.FC<Props> = ({
         setItems((prev) => [optimistic, ...prev]);
         onCommentAdded?.();
       } else {
-        const created = await CommentsApi.create('COLLECTION_MEDIA', mediaId, content);
+        const created = await CommentsApi.create('COLLECTION_MEDIA', mediaId, content, undefined, queueRequest(actor));
+        if (!isQueueActorCurrent(actor)) return;
         setText('');
         setPostedOk(true);
         setTimeout(() => setPostedOk(false), 1200);
@@ -241,7 +245,7 @@ const DesignCommentsPanel: React.FC<Props> = ({
         });
       }
     } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? 'Failed to post comment');
+      if (isQueueActorCurrent(actor)) toast.error(e?.response?.data?.message ?? 'Failed to post comment');
     } finally { setBusy(false); }
   };
 

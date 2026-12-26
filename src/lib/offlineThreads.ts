@@ -1,56 +1,15 @@
 import { ReactionsApi } from '@/api/ReactionsApi';
+import { makeOfflineActorQueue } from './offlineActorQueue';
 
-type QueueItem = { kind: 'COLLECTION_TOGGLE' | 'COLLECTION_MEDIA_TOGGLE'; id: string; ts: number };
-const KEY = 'offline_thread_queue_v1';
-
-function load(): QueueItem[] {
-  try { return JSON.parse(localStorage.getItem(KEY) || '[]') as QueueItem[]; } catch { return []; }
-}
-function save(items: QueueItem[]) { localStorage.setItem(KEY, JSON.stringify(items)); }
-
-let _threadsBound = false;
-const _threadsOnlineHandler = () => { void OfflineThreads.flush(); };
-
+type QueueItem = { queueId: string; ownerId: string; kind: 'COLLECTION_TOGGLE' | 'COLLECTION_MEDIA_TOGGLE'; id: string };
+const queue = makeOfflineActorQueue<QueueItem>('offline_thread_queue_v1', (it, config) => {
+  if (it.kind === 'COLLECTION_TOGGLE') return ReactionsApi.toggleCollectionThread(it.id, config, it.queueId);
+  if (it.kind === 'COLLECTION_MEDIA_TOGGLE') return ReactionsApi.toggleCollectionMediaThread(it.id, config, it.queueId);
+  return Promise.reject(new Error('Invalid queued thread'));
+});
 export const OfflineThreads = {
-  enqueueCollectionToggle(id: string) {
-    const items = load();
-    items.push({ kind: 'COLLECTION_TOGGLE', id, ts: Date.now() });
-    save(items);
-  },
-  enqueueCollectionMediaToggle(id: string) {
-    const items = load();
-    items.push({ kind: 'COLLECTION_MEDIA_TOGGLE', id, ts: Date.now() });
-    save(items);
-  },
-  async flush() {
-    const items = load();
-    if (items.length === 0) return;
-    const remaining: QueueItem[] = [];
-    for (const it of items) {
-      try {
-        if (it.kind === 'COLLECTION_TOGGLE') {
-          await ReactionsApi.toggleCollectionThread(it.id);
-        } else if (it.kind === 'COLLECTION_MEDIA_TOGGLE') {
-          await ReactionsApi.toggleCollectionMediaThread(it.id);
-        }
-      } catch {
-        remaining.push(it); // keep for later if failed
-      }
-    }
-    save(remaining);
-  },
-  attach() {
-    if (_threadsBound) return;
-    window.addEventListener('online', _threadsOnlineHandler);
-    _threadsBound = true;
-  },
-  detach() {
-    if (!_threadsBound) return;
-    window.removeEventListener('online', _threadsOnlineHandler);
-    _threadsBound = false;
-  },
+  ...queue,
+  enqueueCollectionToggle(id: string) { return queue.enqueue({ kind: 'COLLECTION_TOGGLE', id }); },
+  enqueueCollectionMediaToggle(id: string) { return queue.enqueue({ kind: 'COLLECTION_MEDIA_TOGGLE', id }); },
 };
-
-if (typeof window !== 'undefined') {
-  OfflineThreads.attach();
-}
+if (typeof window !== 'undefined') OfflineThreads.attach();

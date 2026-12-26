@@ -6,7 +6,8 @@ import { ReactionsApi } from '@/api/ReactionsApi';
 import engagement, { setEngagementState } from '@/features/engagementSlice';
 import ThreadButton from './ThreadButton';
 
-const { threadEvent } = vi.hoisted(() => ({
+const { threadEvent, actor } = vi.hoisted(() => ({
+  actor: { identity: 'shopper-one:session:1:User' as string | null, scope: 1 },
   threadEvent: {
     listener: null as null | ((event: {
       contentType: string; contentId: string; threadCount: number;
@@ -14,6 +15,11 @@ const { threadEvent } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('@/api/httpClient', () => ({
+  getApiSecurityIdentity: () => actor.identity,
+  getApiSessionScope: () => actor.scope,
+  subscribeAccessToken: () => () => {},
+}));
 vi.mock('@/realtime', () => ({
   useRealtime: () => ({
     joinCollection: vi.fn(),
@@ -70,7 +76,7 @@ describe('Catalog Thread control', () => {
 });
 
 describe('Runway Thread control', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); actor.identity = 'shopper-one:session:1:User'; actor.scope = 1; localStorage.clear(); });
 
   it.each([0, 1, 2, 40])('uses a single correctly pluralized count label for %i', (count) => {
     render(fixture(makeStore(), count));
@@ -97,7 +103,7 @@ describe('Runway Thread control', () => {
     expect(icon).toHaveAttribute('data-active', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Thread' }));
 
-    expect(toggle).toHaveBeenCalledWith('artwork-1');
+    expect(toggle).toHaveBeenCalledWith('artwork-1', { _securityIdentity: actor.identity, _authScope: actor.scope });
     expect(screen.getByRole('button', { name: 'View 10 threads' })).toBe(count);
     expect(count.querySelector('.thread-runway-count__number')).toBe(number);
     expect(count.className).toBe('thread-count-btn');
@@ -122,6 +128,20 @@ describe('Runway Thread control', () => {
 
     act(() => { store.dispatch({ type: 'test/switchViewer' }); });
     expect(screen.getByRole('button', { name: 'Thread' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('does not queue a failed old-account reaction after a switch', async () => {
+    let reject!: (error: Error) => void;
+    vi.mocked(ReactionsApi.toggleCollectionMediaThread).mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail; }));
+    const store = makeStore();
+    render(fixture(store, 1));
+    fireEvent.click(screen.getByRole('button', { name: 'Thread' }));
+    act(() => { actor.identity = 'shopper-two:session:1:User'; actor.scope++; store.dispatch({ type: 'test/switchViewer' }); });
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      await act(async () => reject(new Error('offline')));
+      expect(localStorage.getItem('offline_thread_queue_v1')).toBeNull();
+    } finally { online.mockRestore(); }
   });
 
   it('unthreads from one to zero and animates only the glyph', async () => {
