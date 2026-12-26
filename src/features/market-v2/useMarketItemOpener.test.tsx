@@ -40,7 +40,7 @@ function Consumer() {
   });
   return <>
     <output>{location.pathname + location.search}</output>
-    <button onClick={() => openFor(context)(item, 0, product)}>Open coat</button>
+    <button onClick={(event) => openFor(context)(item, 0, product, event.currentTarget)}>Open coat</button>
     {overlay}
     {bagOpen && <section role="dialog" aria-label="My Bag"><button onClick={() => dispatch({ type: 'bag/close' })}>Close bag</button></section>}
   </>;
@@ -58,6 +58,29 @@ function mount(mobile = false) {
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe('Market quick-view bag handoff', () => {
+  it('names the quick view, focuses Close, traps Tab, and restores the exact explicit opener on Escape', async () => {
+    mount();
+    const trigger = screen.getByRole('button', { name: 'Open coat' });
+    fireEvent.click(trigger); // pointer activation does not necessarily focus the underlying card
+    const dialog = await screen.findByRole('dialog', { name: 'Product details: Synthetic coat' }, { timeout: 5000 });
+    const closeButton = screen.getByRole('button', { name: /Close/ });
+    await waitFor(() => expect(closeButton).toHaveFocus());
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(screen.getByRole('button', { name: 'Complete variant add' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(closeButton).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(document.body.style.overflow).not.toBe('hidden');
+    expect(mocks.writes).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    await screen.findByRole('dialog', { name: 'Product details: Synthetic coat' }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: /Close/ }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(mocks.writes).not.toHaveBeenCalled();
+  }, 15000);
   it('removes the higher modal after the confirmed variant add, retains market context and restores focus after bag close', async () => {
     mount();
     const trigger = screen.getByRole('button', { name: 'Open coat' });

@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useMemo } from 'react';
+import React, { memo, useCallback, useMemo, useRef } from 'react';
 import type { MarketV2Item } from '@/api/MarketV2Api';
 import type { MarketSectionFormat } from '@/constants/marketSections';
 import { StoreProductCard } from '@/components/designs/StoreProductCard';
@@ -13,7 +13,7 @@ import { mapSectionProductToMarketplaceProduct } from '@/utils/marketSectionMapp
 import type { MarketplaceProduct } from '@/utils/marketProductMapper';
 import { marketItemHref, marketItemLabel } from '@/features/market-v2/marketItemRoutes';
 
-export type MarketCardOpen = (item: MarketV2Item, index: number, product: MarketplaceProduct | null) => void;
+export type MarketCardOpen = (item: MarketV2Item, index: number, product: MarketplaceProduct | null, opener?: HTMLElement | null) => void;
 
 export interface MarketCardCellProps {
   item: MarketV2Item;
@@ -40,7 +40,8 @@ function MarketCardCellImpl({
 }: MarketCardCellProps) {
   const product = useMemo(() => mapSectionProductToMarketplaceProduct(item), [item]);
   const ref = useMemo(() => observe(item, index), [observe, item, index]);
-  const open = useCallback(() => onOpen(item, index, product), [index, item, onOpen, product]);
+  const openerRef = useRef<HTMLAnchorElement | null>(null);
+  const open = useCallback(() => onOpen(item, index, product, openerRef.current), [index, item, onOpen, product]);
 
   const coverable = format !== 'brand-rail' && format !== 'category-grid';
   const href = coverable ? marketItemHref(item) : null;
@@ -57,6 +58,7 @@ function MarketCardCellImpl({
     <div ref={ref} data-market-cell="" className={`relative ${product ? 'flex h-full min-w-0 flex-col' : ''} ${className}`}>
       {href ? (
         <a
+          ref={openerRef}
           href={href}
           data-market-card=""
           tabIndex={tabIndex}
