@@ -66,6 +66,17 @@ html {
   touch-action: pan-x pan-y;
   scrollbar-width: none;
 }
+/* The full-stage button toggles metadata, not a pressed visual card.
+   Global press feedback otherwise scales the entire photo under the finger. */
+button.runway-reel-slide,
+button.runway-reel-slide:not(:disabled):active {
+  transform: none;
+  transition: none;
+}
+.runway-reel-slide:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
 .runway-reels-hcarousel::-webkit-scrollbar {
   display: none;
   width: 0;
@@ -3252,15 +3263,11 @@ html:not(.dark) .input-glass:focus {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%));
 }
 
-.runway-reel-rail-label {
-  text-shadow: 0 1px 3px #000, 0 0 4px rgb(0 0 0 / 85%);
-}
-
 .runway-reel-rail-label,
 .runway-reel-stage .thread-runway-count {
-  border-radius: 1px;
-  background-color: rgb(10 10 10 / 75%);
-  box-shadow: 0 0 0 2px rgb(10 10 10 / 75%);
+  text-shadow: 0 1px 3px #000, 0 0 4px rgb(0 0 0 / 85%);
+  background: transparent;
+  box-shadow: none;
 }
 
 @media (max-width: 360px) {

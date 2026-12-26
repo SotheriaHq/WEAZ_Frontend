@@ -256,7 +256,8 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
               type="button"
               onClick={revealMeta}
               aria-label={`${item.collectionTitle || 'Design'} — view ${index + 1} of ${slides.length}`}
-              className="relative block h-full w-full shrink-0 cursor-pointer border-0 bg-black p-0"
+              className="runway-reel-slide relative block h-full w-full shrink-0 cursor-pointer border-0 bg-black p-0"
+              aria-expanded={metaRevealed}
               style={{
                 minWidth: '100%',
                 scrollSnapAlign: 'start',
