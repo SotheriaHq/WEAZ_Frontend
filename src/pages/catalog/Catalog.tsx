@@ -785,9 +785,17 @@ const ProfilePage: React.FC = () => {
     if (isVisitorView) return Boolean(visitorProfile?.isStoreOpen);
     return Boolean(storeStatus?.isStoreOpen);
   }, [isVisitorView, visitorProfile?.isStoreOpen, storeStatus?.isStoreOpen]);
-  const storeTabAvailability = isOwner
-    ? resolveStoreAvailabilityState({ storeStatus: brandProfile?.storeStatus, isStoreOpen: storeStatus?.isStoreOpen })
-    : resolveStoreAvailabilityState({ storeStatus: visitorProfile?.storeStatus, isStoreOpen: visitorProfile?.isStoreOpen });
+  const storeTabStatus = isOwner ? brandProfile?.storeStatus : visitorProfile?.storeStatus;
+  const storeTabOpen = isOwner ? storeStatus?.isStoreOpen : visitorProfile?.isStoreOpen;
+  const resolvedStoreTabAvailability = resolveStoreAvailabilityState({ storeStatus: storeTabStatus, isStoreOpen: storeTabOpen });
+  // Do not advertise a store as open against the authoritative setup/closure state.
+  const storeTabAvailability = isOwner && storeStatus?.isSetupComplete === false
+    ? 'CLOSED'
+    : typeof storeTabStatus === 'string' && storeTabStatus.trim().toUpperCase() === 'UNKNOWN'
+      ? 'UNKNOWN'
+      : resolvedStoreTabAvailability === 'OPEN' && storeTabOpen === false
+        ? 'CLOSED'
+        : resolvedStoreTabAvailability;
 
   const shopBrandId = routeBrandId ?? ownerBrandId ?? '';
   
@@ -2348,7 +2356,7 @@ const ProfilePage: React.FC = () => {
                 <span className="inline-flex items-center gap-1.5">
                   Store
                   <span aria-hidden="true" className="inline-flex shrink-0">
-                    <StoreStatusBadge storeStatus={storeTabAvailability} size={14} showLabel className="shrink-0" />
+                    <StoreStatusBadge storeStatus={storeTabAvailability} size={23} className="shrink-0" />
                   </span>
                   <span className="sr-only"> ({STORE_STATUS_DESCRIPTORS[storeTabAvailability].label})</span>
                 </span>

@@ -73,18 +73,21 @@ describe('Store tab availability badge', () => {
 
   it.each([
     ['OPEN', true, 'Open', 'store-open'],
+    ['OPEN', false, 'Closed', 'store-closed'],
     ['CLOSED', false, 'Closed', 'store-closed'],
     ['PENDING_VERIFICATION', false, 'Limited', 'store-limited'],
     ['CUSTOM_ONLY', false, 'Limited', 'store-limited'],
-  ] as const)('displays a legible public %s badge with the actual status and no inventory count', async (status, open, label, icon) => {
+    ['UNAVAILABLE', false, 'Limited', 'store-limited'],
+  ] as const)('displays a legible public %s (%s) glyph with the actual status and no inventory count', async (status, open, label, icon) => {
     mock.owner=false; mock.signedIn=false; mock.mobile=true;
     mock.guestProfile.storeStatus=status; mock.guestProfile.isStoreOpen=open;
     showCatalog(false);
     const tab=await screen.findByRole('tab',{name:`Store (${label})`});
     const badge=tab.querySelector('[data-store-status]')!;
     expect(badge).toBeVisible();
-    expect(within(badge as HTMLElement).getByText(label,{exact:true})).toBeVisible();
-    expect(badge.querySelector(`svg[data-aru-icon="${icon}"]`)).toBeTruthy();
+    expect(within(badge as HTMLElement).queryByText(label,{exact:true})).not.toBeInTheDocument();
+    expect(badge.className).not.toMatch(/bg-|rounded-full/);
+    expect(badge.querySelector(`svg[data-aru-icon="${icon}"]`)).toHaveAttribute('width','23');
     expect(tab).not.toHaveTextContent(/\d/);
   });
 
@@ -95,6 +98,23 @@ describe('Store tab availability badge', () => {
     const label=open?'Open':'Closed';
     const tab=await screen.findByRole('tab',{name:`Store (${label})`});
     expect(tab.querySelector('[data-store-status]')).toHaveAttribute('data-store-status', label.toUpperCase());
+  });
+
+  it('does not advertise an incomplete owner store as Open even if its open boolean is stale', async()=>{
+    mock.owner=true;mock.signedIn=true;mock.mobile=true;
+    mock.storeStatus={isStoreOpen:true,isSetupComplete:false};
+    showCatalog(true);
+    const tab=await screen.findByRole('tab',{name:'Store (Closed)'});
+    expect(tab.querySelector('svg[data-aru-icon="store-closed"]')).toBeVisible();
+    expect(tab.querySelector('svg[data-aru-icon="store-open"]')).toBeNull();
+  });
+
+  it('does not invent an open glyph when the visitor status is unavailable or explicitly unknown', async()=>{
+    mock.owner=false;mock.signedIn=false;mock.mobile=true;
+    mock.guestProfile.storeStatus='UNKNOWN';mock.guestProfile.isStoreOpen=true;
+    showCatalog(false);
+    const tab=await screen.findByRole('tab',{name:'Store'});
+    expect(tab.querySelector('[data-store-status]')).toBeNull();
   });
 
   it('does not invent a badge for unknown status', async ()=>{
