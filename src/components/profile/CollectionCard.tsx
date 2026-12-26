@@ -6,6 +6,7 @@ import { AruIcon } from '@/components/icons/AruIcon';
 import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 import type { CollectionDto } from '../../types/profile';
 import { formatPrice } from '@/utils/helpers';
+import { formatCompactCount } from '@/utils/compactCount';
 import { buildCollectionUrl, buildDesignUrl } from '@/utils/publicUrlBuilder';
 import { brandApi } from '@/api/BrandApi';
 import ImageWithFallback from '@/components/ImageWithFallback';
@@ -14,13 +15,14 @@ import ManageAccessModal from './ManageAccessModal';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { apiClient } from '@/api/httpClient';
 import { toast } from 'sonner';
-import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST, CLIP_OWN_CONTENT_TOAST } from '@/constants/clipping';
+import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST, CLIP_OWN_CONTENT_TOAST, clipActionLabel } from '@/constants/clipping';
 import type { RootState } from '@/store';
 
 import { getCatalogEntityCardCopy, resolveCatalogEntityCardBranch } from './catalogEntityCardModel';
 import { mapCatalogTargetForLegacyApi, toSavedItemRequest } from '@/utils/catalogTarget';
 import { getCompactPublishTaskStatusLabel, isLocalPublishTaskId } from '@/utils/publishTracker';
 import { getContentStatusLabel, getContentStatusTone } from '@/utils/contentIntegrity';
+import './CardActions.css';
 import ContentReviewDecisionModal from '@/components/content-integrity/ContentReviewDecisionModal';
 
 export interface CollectionCardProps {
@@ -381,6 +383,36 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
     }
   };
 
+  const clipLocked = compactPublishedDesign && ownsCard;
+  const cardActions = (
+    <div role="group" aria-label="Design interactions" className="card-actions" onClick={(event) => event.stopPropagation()}>
+      <div className="card-actions__summary">
+        <ThreadButton variant="catalog" contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount}
+          initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} size={19} />
+        {compactPublishedDesign && <span className="card-actions__meta">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>}
+      </div>
+      <div className="card-actions__row">
+        <button type="button" className="card-actions__button"
+          onClick={(event) => { clipMotion.trigger(); void handleToggleSave(event); }}
+          disabled={resolvedSaveBusy || clipLocked} aria-pressed={resolvedSaved}
+          aria-label={clipLocked ? 'Clip unavailable on your own design' : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}
+          title={clipLocked ? CLIP_OWN_CONTENT_TOAST : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
+          <span ref={clipMotion.ref} className="aru-motion-wrap card-actions__icon" aria-hidden="true"><AruIcon name="clip" size={17} active={resolvedSaved} /></span>
+          <span className="card-actions__label">{clipActionLabel(resolvedSaved)}</span>
+        </button>
+        {(!compactPublishedDesign || onOpenComments) && <button type="button" className="card-actions__button card-actions__button--comments"
+          onClick={compactPublishedDesign ? openCardComments : (event) => { commentsMotion.trigger(); openPublicCard(event); }}
+          disabled={!canOpenCard} aria-label={`Open comments (${commentsCount}) for ${displayTitle}`}>
+          <span ref={commentsMotion.ref} className="aru-motion-wrap card-actions__icon" aria-hidden="true"><AruIcon name="comments-chat" size={17} /></span>
+          <span className="card-actions__label">{formatCompactCount(commentsCount)} {commentsCount === 1 ? 'Comment' : 'Comments'}</span>
+        </button>}
+        {canSharePublicCard && <button type="button" className="card-actions__button" aria-label="Share" onClick={sharePublicCard}>
+          <span className="card-actions__icon" aria-hidden="true">🔗</span>
+          <span className="card-actions__label">Share</span>
+        </button>}
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -563,23 +595,8 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         )}
 
         {compactPublishedDesign && (
-          <>
-            <button type="button" className="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--brand-accent)]"
-              aria-label={`${copy.viewLabel}: ${displayTitle}`} onClick={openPublicCard}>
-              <span aria-hidden="true" className="absolute bottom-1 left-2 hidden text-xs font-semibold text-[color:var(--brand-accent)] md:group-hover:inline md:group-focus-within:inline">{copy.viewLabel} ↗</span>
-            </button>
-            <div className="absolute left-1 top-1 z-20 flex items-center gap-1" aria-label="Design interactions">
-              <ThreadButton variant="catalog" contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount}
-                initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} size={20} />
-              <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center border-0 bg-transparent disabled:opacity-50"
-                onClick={(event) => {clipMotion.trigger(); void handleToggleSave(event);}}
-                disabled={resolvedSaveBusy || ownsCard} aria-pressed={resolvedSaved}
-                aria-label={ownsCard ? 'Clip unavailable on your own design' : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}
-                title={ownsCard ? CLIP_OWN_CONTENT_TOAST : resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
-                <span ref={clipMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="clip" size={20} active={resolvedSaved} /></span>
-              </button>
-            </div>
-          </>
+          <button type="button" className="absolute inset-0 z-10 cursor-pointer border-0 bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--brand-accent)]"
+            aria-label={`${copy.viewLabel}: ${displayTitle}`} onClick={openPublicCard} />
         )}
 
         {/* Vertical Action Bar (like in Reels) - Right side */}
@@ -896,28 +913,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
             </div>}
             {!compactPublishedDesign && <span className="text-xs text-theme-secondary">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>}
           </div>
-          {compactPublishedDesign ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1">
-              <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">{displayItemCount} {displayItemCount === 1 ? copy.countSingular : copy.countPlural}</span>
-              {onOpenComments && <button type="button" className="inline-flex min-h-9 items-center gap-1" onClick={openCardComments} aria-label={`Open comments (${commentsCount}) for ${displayTitle}`}>
-                <span ref={commentsMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="comments-chat" size={20} /></span>
-                <span className="text-xs font-medium">{commentsCount}</span>
-              </button>}
-              <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>
-            </div>
-          ) : hasPersistedCollectionId && (!scopedDesignCard || canSharePublicCard) ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Design interactions">
-              <ThreadButton contentType="COLLECTION" contentId={collection.id} initialCount={threadsCount} initialThreaded={typeof collection.isThreaded === 'boolean' ? collection.isThreaded : undefined} ownerId={collection.ownerId} />
-              <button type="button" className="inline-flex min-h-9 items-center justify-center" onClick={(event) => { clipMotion.trigger(); handleToggleSave(event); }} disabled={resolvedSaveBusy} aria-label={resolvedSaved ? copy.unsaveLabel : copy.saveLabel}>
-                <span ref={clipMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="clip" size={20} active={resolvedSaved} /></span>
-              </button>
-              <button type="button" className="inline-flex min-h-9 items-center gap-1" onClick={(event) => { commentsMotion.trigger(); openPublicCard(event); }} disabled={!canOpenCard} aria-label={`Open comments (${commentsCount})`}>
-                <span ref={commentsMotion.ref} className="aru-motion-wrap" aria-hidden="true"><AruIcon name="comments-chat" size={20} /></span>
-                <span className="text-xs">{commentsCount}</span>
-              </button>
-              {canSharePublicCard && <button type="button" className="inline-flex min-h-9 items-center" aria-label="Share" onClick={sharePublicCard}><Share2 className="size-5" /></button>}
-            </div>
-          ) : null}
+          {compactPublishedDesign || (hasPersistedCollectionId && (!scopedDesignCard || canSharePublicCard)) ? cardActions : null}
           {canOpenCard && !compactPublishedDesign && <button type="button" className="min-h-9 text-xs font-semibold text-[color:var(--brand-accent)] text-left" onClick={openPublicCard}>{copy.viewLabel}</button>}
         </div>
       )}

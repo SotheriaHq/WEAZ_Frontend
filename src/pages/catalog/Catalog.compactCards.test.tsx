@@ -78,7 +78,15 @@ describe('mounted brand content cards',()=>{
     expect(within(root).getByText('4 media',{exact:false})).toBeVisible();
     const media=root.querySelector('[data-card-media]')!;
     expect(media.querySelector('[data-fit="contain"]')).toBeTruthy();
-    expect(media.querySelector('[data-thread-target="navy-design"]')).toBeTruthy();
+    expect(media.querySelector('[data-thread-target]')).toBeNull();
+    const actions=within(root).getByRole('group',{name:'Design interactions'});
+    expect(media.contains(actions)).toBe(false);
+    expect(actions.querySelector('[data-thread-target="navy-design"]')).toBeTruthy();
+    expect(within(actions).getByText('Clip')).toBeVisible();
+    expect(within(actions).getByText('3 Comments')).toBeVisible();
+    expect(within(actions).getByText('Share')).toBeVisible();
+    fireEvent.click(actions);
+    expect(screen.queryByTestId('focus-route')).not.toBeInTheDocument();
     const clip=within(root).getByRole('button',{name:owner?/Clip unavailable/:/Clip/i});
     expect(owner?clip.hasAttribute('disabled'):!clip.hasAttribute('disabled')).toBe(true);
     expect(within(root).getByRole('button',{name:/View design: Navy Silver/})).toBeVisible();

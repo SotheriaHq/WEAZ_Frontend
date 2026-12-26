@@ -189,7 +189,7 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   }
 
   return (
-    <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+    <section data-clips-grid className="grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-3">
       {savedItems.map((item, index) => (
         <ContentTile
           key={item.id}
@@ -198,6 +198,7 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
           priceLabel={typeof item.price === 'number' ? formatPrice(item.price) : null}
           mediaUrl={item.thumbnail ?? null}
           mediaAlt={item.title}
+          aspectClassName="aspect-[4/5]"
           priority={index < 2}
           onOpen={() => openItem(item)}
           actions={
