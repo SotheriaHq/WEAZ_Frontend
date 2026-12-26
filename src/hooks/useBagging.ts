@@ -11,6 +11,7 @@ import {
 } from '@/features/cartSlice';
 import { useBagFlow } from '@/features/bagging/BagFlowProvider';
 import { BagApi } from '@/api/BagApi';
+import { isBagStockRejection } from '@/features/bagging/bagSelectorInventory';
 import {
   type BagDefaultAction,
   type BagPulseStatus,
@@ -48,6 +49,7 @@ type StandardBagOptions = {
   sizeFitData?: Record<string, unknown>;
   measurementOverrideAccepted?: boolean;
   suppressAuthPrompt?: boolean;
+  classifyStockRejection?: boolean;
 };
 
 type BagProductResult = {
@@ -72,6 +74,7 @@ const requiresStaleConfirmation = (status: BagStatus) =>
 const duplicateClasses = (status: BagStatus) => status.duplicateState?.classifications ?? [];
 
 const readableError = (error: unknown, fallback: string) => {
+  if (isBagStockRejection(error)) return error.message;
   if (typeof error === 'string' && error.trim()) return error;
   if (error && typeof error === 'object') {
     const response = (error as { response?: { data?: { message?: unknown } } }).response;
@@ -167,6 +170,7 @@ export function useBagging() {
             requiredMeasurementKeys: options.requiredMeasurementKeys,
             sizeFitData: options.sizeFitData,
             measurementOverrideAccepted: options.measurementOverrideAccepted,
+            classifyStockRejection: options.classifyStockRejection,
           }),
         ).unwrap();
         await refreshBagCounts();

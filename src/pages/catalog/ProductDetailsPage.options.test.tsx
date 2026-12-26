@@ -107,4 +107,16 @@ describe('product detail options', () => {
     expect(handle).toHaveAttribute('aria-expanded', 'true');
     expect(sheet).toHaveClass('max-lg:bg-surface-primary', 'max-lg:h-[65%]');
   });
+
+  it('shows the remaining count under each low size of the chosen colour', () => {
+    for (const size of ['XL', 'M', 'L']) {
+      expect(screen.getByRole('button', { name: size })).toHaveAccessibleDescription('1 left');
+    }
+    for (const size of ['XS', 'S']) {
+      expect(screen.getByRole('button', { name: size })).not.toHaveAccessibleDescription();
+    }
+    fireEvent.click(screen.getByTitle('Black'));
+    expect(screen.getAllByText('1 left')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'S' })).toHaveAccessibleDescription('1 left');
+  });
 });

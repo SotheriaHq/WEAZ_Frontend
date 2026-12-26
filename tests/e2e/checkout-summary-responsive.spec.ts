@@ -79,6 +79,10 @@ async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:strin
     });
     if (figureFixture && path.endsWith('/market/facets')) return ok(facets);
     if (figureFixture && path.endsWith('/store/products/'+variantId+'/bag-status')) return ok(variantStatus);
+    if (figureFixture && path.endsWith('/products/'+variantId)) return ok({
+      id:variantId,title:variantTitle,trackInventory:true,allowBackorders:false,totalStock:5,
+      variants:[{size:'M',color:'Petroleum Teal',stock:1},{size:'M',color:'Black',stock:2},{size:'L',color:'Petroleum Teal',stock:1},{size:'L',color:'Black',stock:1}]
+    });
     if(path.includes('/bag/count'))return ok({standardQuantity:2,customLineCount:2,combinedCount:4});
     if(path.includes('/custom-orders/checkout-bag'))return ok({items:custom,total:2});
     if(path.includes('/delivery-addresses'))return ok({items:[]});
@@ -209,6 +213,10 @@ for (const {theme,width} of [
     await expect(quantity).toHaveCSS('color',priceColor);
     await selector.getByRole('button',{name:'Increase quantity'}).click();
     await expect(quantity).toHaveText('2');
+    await expect(selector.getByRole('button',{name:'Increase quantity'})).toBeDisabled();
+    await teal.click();
+    await expect(quantity).toHaveText('1');
+    await expect(selector.getByRole('button',{name:'Increase quantity'})).toBeDisabled();
     expect(await selector.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
     await selector.screenshot({path:info.outputPath(`bag-selector-${theme}-${width}.png`)});
     await selector.getByRole('button',{name:/Cancel/}).click();

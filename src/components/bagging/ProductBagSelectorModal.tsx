@@ -5,6 +5,9 @@ import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useBagging } from '@/hooks/useBagging';
 import Button from '@/components/ui/Button';
 import type { BagStatus } from '@/api/StoreApi';
+import { productApi, type ProductDto } from '@/api/ProductApi';
+import { getApiSessionScope } from '@/api/httpClient';
+import { getBagSelectorQuantityLimit, getExistingSelectionQuantity, boundAdditionalQuantity, isBagStockRejection } from '@/features/bagging/bagSelectorInventory';
 
 const SELECTED_OPTION = 'border-[var(--wiez-action-brand,#9333ea)] bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm';
 const AVAILABLE_OPTION = 'border-[var(--wiez-border-subtle,#e5e7eb)] bg-white text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
@@ -41,13 +44,28 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
   const [quantity, setQuantity] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submissionUnconfirmed, setSubmissionUnconfirmed] = useState(false);
+  const [inventory, setInventory] = useState<{ productId: string; data: ProductDto; scope: number } | null>(null);
+  const [stockRejection, setStockRejection] = useState<{ key: string; limit: number; message: string } | null>(null);
   const pendingSubmission = React.useRef(false);
   const submissionGeneration = React.useRef(0);
 
   useEffect(() => {
     submissionGeneration.current += 1;
     setSubmissionUnconfirmed(false);
+    setStockRejection(null);
     return () => { submissionGeneration.current += 1; };
+  }, [isOpen, product?.id]);
+
+  useEffect(() => {
+    const id = product?.id;
+    setInventory(null);
+    if (!isOpen || !id) return;
+    let active = true;
+    const scope = getApiSessionScope();
+    void productApi.getProduct(id, { freshInventory: true }).then(data => {
+      if (active && data?.id === id && getApiSessionScope() === scope) setInventory({ productId: id, data, scope });
+    }).catch(() => undefined);
+    return () => { active = false; };
   }, [isOpen, product?.id]);
 
   useFocusTrap({
@@ -70,12 +88,24 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
   const requiresSize = Boolean(status?.standard.requiresSize);
   const requiresColor = Boolean(status?.standard.requiresColor);
 
+  const selectionKey = JSON.stringify([selectedSize, selectedColor]);
+  const currentInventory = inventory && inventory.productId === product?.id && inventory.scope === getApiSessionScope() ? inventory.data : null;
+  const exactLimit = getBagSelectorQuantityLimit(currentInventory, status, selectedSize, selectedColor);
+  const rejectionForSelection = stockRejection?.key === selectionKey ? stockRejection : null;
+  const quantityLimit = rejectionForSelection
+    ? Math.min(exactLimit ?? 1, rejectionForSelection.limit)
+    : exactLimit ?? 1;
+
+  useEffect(() => {
+    setQuantity(current => Math.min(current, Math.max(1, quantityLimit)));
+  }, [quantityLimit]);
+
   const canSubmit = useMemo(() => {
     if (!status?.standard.available || !product) return false;
     if (requiresSize && !selectedSize) return false;
     if (requiresColor && !selectedColor) return false;
-    return !isLoading && !submissionUnconfirmed;
-  }, [isLoading, product, requiresColor, requiresSize, selectedColor, selectedSize, status, submissionUnconfirmed]);
+    return quantity <= quantityLimit && !isLoading && !submissionUnconfirmed;
+  }, [isLoading, product, requiresColor, requiresSize, selectedColor, selectedSize, status, submissionUnconfirmed, quantity, quantityLimit]);
 
   const handleSubmit = async () => {
     if (!product || !status || !canSubmit || pendingSubmission.current) return;
@@ -102,12 +132,20 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
         size: selectedSize,
         color: selectedColor,
         quantity,
+        classifyStockRejection: true,
       });
       if (submissionGeneration.current !== generation) return;
       if (result) onClose();
       else setSubmissionUnconfirmed(true);
-    } catch {
-      if (submissionGeneration.current === generation) setSubmissionUnconfirmed(true);
+    } catch (error) {
+      if (submissionGeneration.current !== generation) return;
+      if (isBagStockRejection(error)) {
+        const limit = boundAdditionalQuantity(error.available, getExistingSelectionQuantity(status, selectedSize, selectedColor));
+        setStockRejection({ key: selectionKey, limit, message: error.message });
+        setQuantity(current => Math.min(current, Math.max(1, limit)));
+      } else {
+        setSubmissionUnconfirmed(true);
+      }
     } finally {
       pendingSubmission.current = false;
       setSubmitting(false);
@@ -260,7 +298,8 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                         </span>
                         <button
                           type="button"
-                          onClick={() => setQuantity((current) => Math.min(10, current + 1))}
+                          onClick={() => setQuantity((current) => Math.min(quantityLimit, current + 1))}
+                          disabled={quantity >= quantityLimit || isLoading || submissionUnconfirmed}
                           className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                           aria-label="Increase quantity"
                         >
@@ -270,6 +309,9 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                     </section>
                   </div>
 
+                  {rejectionForSelection && !submissionUnconfirmed && (
+                    <p role="alert" className="mt-4 text-sm text-slate-700 dark:text-slate-300">{rejectionForSelection.message}</p>
+                  )}
                   {submissionUnconfirmed && (
                     <p role="alert" className="mt-4 text-sm text-slate-700 dark:text-slate-300">
                       We could not confirm this bag update. Close and check your Bag before trying again.
