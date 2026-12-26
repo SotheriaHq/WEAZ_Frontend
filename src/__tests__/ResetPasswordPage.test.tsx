@@ -57,6 +57,29 @@ describe('ResetPasswordPage', () => {
     );
   });
 
+  it('shows only one minimum requirement and no redundant confirmation helper while retaining validation and labels',async()=>{
+    render(<MemoryRouter initialEntries={['/reset-password?token=copy-fixture']}><ResetPasswordPage/></MemoryRouter>);
+    expect(screen.getAllByText('At least 12 characters required.')).toHaveLength(1);
+    expect(screen.queryByText(/use at least 12 characters/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/retype the same password to confirm/i)).not.toBeInTheDocument();
+    const password=screen.getByLabelText('New Password');const confirmation=screen.getByLabelText('Confirm Password');
+    expect(confirmation).toHaveAttribute('placeholder',' ');
+    expect(confirmation).toHaveAttribute('autocomplete','new-password');
+    expect(confirmation).toHaveAttribute('aria-describedby','reset-confirm-feedback');
+    expect(screen.getAllByText('Confirm Password')).toHaveLength(1);
+    expect(password).toHaveAttribute('minlength','12');expect(confirmation).toHaveAttribute('minlength','12');
+    fireEvent.change(password,{target:{value:'short'}});
+    expect(screen.getByText(/5\/12 characters. Minimum length not met/i)).toBeVisible();
+    fireEvent.change(password,{target:{value:'long-valid-password'}});
+    fireEvent.change(confirmation,{target:{value:'different-password'}});
+    expect(screen.getByText('Passwords do not match.')).toBeVisible();
+    expect(confirmation).toHaveAttribute('aria-invalid','true');
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
+    fireEvent.change(confirmation,{target:{value:'long-valid-password'}});
+    expect(screen.getByText('Passwords match.')).toBeVisible();
+    expect(confirmation).toHaveAttribute('aria-invalid','false');
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
+  });
   it('offers a new link after the server rejects an expired token', async () => {
     confirmPasswordReset.mockRejectedValueOnce({ response: { data: { message: 'Reset link expired' } } });
     const { container } = render(
