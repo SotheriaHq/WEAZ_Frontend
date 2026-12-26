@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
 import { apiClient } from '../../../src/api/httpClient';
+import ResetPasswordPage from '../../../src/pages/ResetPasswordPage';
 import AdminDisputesPage from '../../../src/pages/admin/AdminDisputesPage';
 import SearchField from '../../../src/components/SearchField';
 import { Input } from '../../../src/components/ui/Input';
@@ -16,7 +17,10 @@ if (new URLSearchParams(location.search).get('theme') === 'dark') document.docum
 const profile = { id:'fixture', role:'SuperAdmin', username:'synthetic-admin' };
 const store = configureStore({ reducer: () => ({ user: { profile, isAuthenticated: true } }) });
 apiClient.defaults.adapter = async config => ({config, status:200, statusText:'OK', headers:{}, data:{data:{items:[],counts:{unclaimed:0,mine:0,overdue:0}}}});
-createRoot(document.getElementById('root')!).render(<Provider store={store}><MemoryRouter><main className="mx-auto max-w-3xl p-4 space-y-6">
+const root = createRoot(document.getElementById('root')!);
+if (new URLSearchParams(location.search).get('screen') === 'reset') {
+  root.render(<Provider store={store}><MemoryRouter initialEntries={['/reset-password?token=synthetic-field-fixture']}><ResetPasswordPage/></MemoryRouter></Provider>);
+} else root.render(<Provider store={store}><MemoryRouter><main className="mx-auto max-w-3xl p-4 space-y-6">
   <AdminDisputesPage />
   <SearchField collapsible={false} placeholder="Shopper search" ariaLabel="Shopper search" />
   <Input label="Street address" id="street" />

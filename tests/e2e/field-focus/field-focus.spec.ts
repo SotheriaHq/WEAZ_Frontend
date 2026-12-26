@@ -35,3 +35,28 @@ for (const theme of ['light','dark']) {
     await expect.poll(async()=> (await style(page.getByLabel('Description'))).outline).toBe('solid');
   });
 }
+
+for (const theme of ['light','dark']) {
+  test('actual reset confirmation has a single floating label and preserves validation: '+theme, async ({page}) => {
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('/tests/e2e/field-focus/fixture.html?theme='+theme+'&screen=reset');
+    const input=page.getByLabel('Confirm Password',{exact:true});const label=page.locator('label[for="reset-confirm-password"]');
+    await expect(input).toBeVisible();await expect(label).toBeVisible();
+    await expect(page.getByText('At least 12 characters required.')).toHaveCount(1);
+    await expect(page.getByText(/use at least 12 characters|retype the same password to confirm/i)).toHaveCount(0);
+    await expect(input).toHaveAttribute('autocomplete','new-password');
+    const position = () => label.evaluate(el=>{const b=el.getBoundingClientRect(),p=el.parentElement!.getBoundingClientRect();return {top:b.top-p.top,font:parseFloat(getComputedStyle(el).fontSize)};});
+    const idle=await position();expect(idle.font).toBeGreaterThan(12);
+    await input.focus();await expect.poll(async()=> (await position()).font).toBeLessThan(12);
+    expect((await position()).top).toBeLessThan(idle.top);
+    await input.fill('different-password');await page.getByLabel('New Password',{exact:true}).fill('long-valid-password');
+    await expect.poll(async()=> (await position()).font).toBeLessThan(12);
+    await expect(input).toHaveAttribute('aria-invalid','true');
+    await expect(page.getByText('Passwords do not match.')).toBeVisible();
+    await input.fill('long-valid-password');await page.getByLabel('New Password',{exact:true}).focus();
+    await expect.poll(async()=> (await position()).font).toBeLessThan(12);
+    await expect(page.getByText('Passwords match.')).toBeVisible();
+    await input.fill('');await page.getByLabel('New Password',{exact:true}).focus();
+    await expect.poll(async()=> (await position()).font).toBeGreaterThan(12);
+  });
+}
