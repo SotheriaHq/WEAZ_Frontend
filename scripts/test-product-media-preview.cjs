@@ -12,14 +12,16 @@ const handler = stripTypeScriptTypes(source.slice(
   source.indexOf('  const handleMediaFilesSelected'),
 ));
 
-function harness({ edit = false, occupied = [] } = {}) {
+function harness({ edit = false, occupied = [], failUpload = false } = {}) {
   const original = new File(['raw'], 'original.jpg', { type: 'image/jpeg' });
   const prepared = new File(['valid'], 'processed.jpg', { type: 'image/jpeg' });
   const revoked = [];
   const uploaded = [];
   const state = { visual: [], queued: [], busy: false, prepareCalls: 0 };
   const controls = { current: null };
-  const mediaUrls = occupied.map((viewSlot, index) => ({ viewSlot, id: 'saved-' + index, isPrimary: index === 0 }));
+  const mediaUrls = occupied.map((viewSlot, index) => ({ viewSlot, id: 'saved-' + index, fileUploadId: 'saved-' + index, isPrimary: index === 0 }));
+  state.media = mediaUrls;
+  let deletes = 0;
   let done;
   const deferred = new Promise((resolve) => { done = resolve; });
   const names = ['FRONT', 'LEFT', 'RIGHT', 'BACK'];
@@ -43,20 +45,22 @@ function harness({ edit = false, occupied = [] } = {}) {
       state.queued = files.map((file, idx) => ({ file, viewSlot: options.requestedSlot ?? 'FRONT', isPrimary: options.makePrimary, tempId: 'pending-' + idx }));
       return state.queued;
     },
-    setMediaUrls: (update) => { state.media = update(state.queued.map((pending) => ({ ...pending, id: pending.tempId }))); },
+    setMediaUrls: (update) => { state.media = update(state.queued.length ? state.queued.map((pending) => ({ ...pending, id: pending.tempId })) : state.media); },
+    handleDeleteMedia: async () => { deletes += 1; return true; },
     setPendingMediaFiles() {},
     normalizePrimary: (items) => items,
     syncPersistedMediaIds() {},
     notifyProductStudioSync() {},
     isEditMode: edit,
     productId: edit ? 'demo' : undefined,
-    productApi: { uploadProductMedia: async (id, file, primary, slot) => {
-      uploaded.push({ id, file, primary, slot });
+    productApi: { uploadProductMedia: async (id, file, primary, slot, replaceMediaId) => {
+      uploaded.push({ id, file, primary, slot, ...(replaceMediaId ? { replaceMediaId } : {}) });
+      if (failUpload) throw Error('upload failed');
       return { id: 'persisted', url: 'uploaded-image', viewSlot: slot };
     } },
   };
   const run = new Function(...Object.keys(context), handler + '\nreturn processAndUploadFiles;')(...Object.values(context));
-  return { run, original, prepared, done, state, controls, revoked, uploaded };
+  return { run, original, prepared, done, state, controls, revoked, uploaded, get deletes() { return deletes; } };
 }
 
 test('renders a local photo before the promise settles without staging raw bytes for save', async () => {
@@ -77,16 +81,15 @@ test('renders a local photo before the promise settles without staging raw bytes
 
 test('invalid replacement or second pick preserves existing image without upload or deletion', async () => {
   const h = harness({ edit: true, occupied: ['FRONT','LEFT','RIGHT','BACK'] });
-  let deletes = 0;
-  const replace = async () => { deletes += 1; return true; };
+  const replace = h.state.media[2];
   const action = h.run([h.original], 'RIGHT', replace);
   assert.equal(h.state.visual[0].viewSlot, 'RIGHT');
   await h.run([h.original], 'LEFT', replace);
   assert.equal(h.state.prepareCalls, 1);
-  assert.equal(deletes, 0);
+  assert.equal(h.deletes, 0);
   h.done([]);
   await action;
-  assert.equal(deletes, 0);
+  assert.equal(h.deletes, 0);
   assert.equal(h.uploaded.length, 0);
   assert.equal(h.state.visual.length, 0);
   assert.deepEqual(h.revoked, ['blob:raw']);
@@ -94,22 +97,23 @@ test('invalid replacement or second pick preserves existing image without upload
 
 test('valid replacement at capacity persists normalized bytes to the selected role', async () => {
   const h = harness({ edit: true, occupied: ['FRONT','LEFT','RIGHT','BACK'] });
-  let deletes = 0;
-  const action = h.run([h.original], 'RIGHT', async () => { deletes += 1; return true; });
+  const action = h.run([h.original], 'RIGHT', h.state.media[2]);
   h.done([h.prepared]);
   await action;
-  assert.equal(deletes, 1);
-  assert.deepEqual(h.uploaded, [{ id: 'demo', file: h.prepared, primary: false, slot: 'RIGHT' }]);
-  assert.equal(h.state.media[0].viewSlot, 'RIGHT');
-  assert.equal(h.state.media[0].id, 'persisted');
+  assert.equal(h.deletes, 0);
+  assert.deepEqual(h.uploaded, [{ id: 'demo', file: h.prepared, primary: false, slot: 'RIGHT', replaceMediaId: 'saved-2' }]);
+  assert.equal(h.state.media[2].viewSlot, 'RIGHT');
+  assert.equal(h.state.media[2].id, 'persisted');
 });
 
-test('failed removal prevents upload in that slot', async () => {
-  const h = harness({ edit: true, occupied: ['FRONT'] });
-  const action = h.run([h.original], 'FRONT', async () => false);
+test('failed replacement keeps original and does not delete before upload', async () => {
+  const h = harness({ edit: true, occupied: ['FRONT'], failUpload: true });
+  const action = h.run([h.original], 'FRONT', h.state.media[0]);
   h.done([h.prepared]);
   await action;
-  assert.equal(h.uploaded.length, 0);
+  assert.equal(h.uploaded.length, 1);
+  assert.equal(h.deletes, 0);
+  assert.equal(h.state.media[0].id, 'saved-0');
   assert.equal(h.state.visual.length, 0);
 });
 
@@ -125,7 +129,7 @@ test('scope departure discards preparation completion', async () => {
 
 test('replacement of a cover carries the cover flag with the role', async () => {
   const h = harness({ edit: true, occupied: ['FRONT', 'LEFT'] });
-  const action = h.run([h.original], 'FRONT', async () => true);
+  const action = h.run([h.original], 'FRONT', h.state.media[0]);
   assert.equal(h.state.visual[0].isPrimary, true);
   h.done([h.prepared]);
   await action;
