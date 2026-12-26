@@ -1,0 +1,212 @@
+/*
+ * ARU interaction rule.
+ *
+ * - No highlight colours: focus shows no ring, outline or coloured border,
+ *   and selected items and the active navigation item get no fill,
+ *   underline or coloured text.
+ * - Text fields keep their rounded corners but have no visible border.
+ *   They sit on a quiet neutral fill so they stay easy to find.
+ * - The field or control being used scales up slightly instead. Keyboard
+ *   focus adds a soft neutral lift so it is visible without colour.
+ * - Selected tabs, chips and the current navigation item use bold text and
+ *   the same slight scale.
+ *
+ * Every value lives in the tokens below, so one edit here changes the app.
+ * This file loads after index.css and wins over older focus styles there.
+ */
+
+:root {
+  --aru-field-bg: rgb(var(--palette-neutral-100));
+  --aru-scale-field: 1.015;
+  --aru-scale-control: 1.03;
+  --aru-scale-selected: 1.04;
+  --aru-scale-duration: 160ms;
+  --aru-focus-lift: drop-shadow(0 2px 6px rgb(0 0 0 / 0.18));
+  --aru-selected-weight: 700;
+}
+
+.dark {
+  --aru-field-bg: rgb(255 255 255 / 0.07);
+  --aru-focus-lift: drop-shadow(0 2px 8px rgb(0 0 0 / 0.6));
+}
+
+/* Older focus and active tokens resolve to nothing. */
+:root,
+.dark {
+  --wiez-ring: transparent;
+  --wiez-ring-soft: transparent;
+  --wiez-border-focus: transparent;
+  --menu-focus-ring: transparent;
+  --menu-selected-bg: transparent;
+  --menu-selected-text: var(--text-primary);
+  --wiez-lg-focus-ring: 0 0 #0000;
+  --wiez-lg-active-bg: none;
+  --wiez-lg-active-border: transparent;
+  --wiez-lg-active-shadow: 0 0 #0000;
+  --wiez-lg-active-text: var(--text-primary);
+}
+
+.island-dock-pill[data-lg-lens='on'] button,
+.dark .island-dock-pill[data-lg-lens='on'] button {
+  --wiez-lg-active-text: var(--text-primary);
+}
+
+/* No ring, outline or glow on focus anywhere. */
+*:focus,
+*:focus-visible,
+[class*='focus-within:ring']:focus-within {
+  outline: none !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* Text fields: rounded, no visible border, neutral fill. */
+:is(
+    input:not([type]),
+    input:is(
+        [type='text'],
+        [type='search'],
+        [type='email'],
+        [type='password'],
+        [type='tel'],
+        [type='url'],
+        [type='number'],
+        [type='date'],
+        [type='time'],
+        [type='datetime-local'],
+        [type='month'],
+        [type='week']
+      ),
+    textarea,
+    select
+  ):not(.bg-transparent, [data-aru-field='plain']) {
+  background-color: var(--aru-field-bg) !important;
+  box-shadow: none !important;
+}
+
+/* A field with an error keeps its own error border; every other field has none. */
+:is(
+    input:not([type]),
+    input:is(
+        [type='text'],
+        [type='search'],
+        [type='email'],
+        [type='password'],
+        [type='tel'],
+        [type='url'],
+        [type='number'],
+        [type='date'],
+        [type='time'],
+        [type='datetime-local'],
+        [type='month'],
+        [type='week']
+      ),
+    textarea,
+    select
+  ):not(.bg-transparent, [data-aru-field='plain'], [aria-invalid='true']) {
+  border-color: transparent !important;
+}
+
+/* A field box that wraps a transparent input (search bars, inputs with icons)
+   takes the same look, so the wrapper is the field. */
+[class*='border']:has(> :is(input, textarea, select).bg-transparent):not([data-aru-field='plain']),
+[class*='rounded']:has(> :is(input, textarea, select).bg-transparent):not([data-aru-field='plain']) {
+  border-color: transparent !important;
+  background-color: var(--aru-field-bg) !important;
+  box-shadow: none !important;
+  transition: scale var(--aru-scale-duration) ease-out;
+}
+
+[class*='border']:has(> :is(input, textarea, select).bg-transparent):focus-within,
+[class*='rounded']:has(> :is(input, textarea, select).bg-transparent):focus-within {
+  scale: var(--aru-scale-field);
+}
+
+:is(input, textarea, select, [role='textbox'][contenteditable='true']) {
+  transition: scale var(--aru-scale-duration) ease-out;
+}
+
+:is(input, textarea, select, [role='textbox'][contenteditable='true']):not(.bg-transparent):focus {
+  outline: none !important;
+  box-shadow: none !important;
+  scale: var(--aru-scale-field);
+}
+
+/* Buttons, links, tabs and other controls: slight scale and a neutral lift
+   when reached by keyboard. */
+:is(
+    a[href],
+    button,
+    summary,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='option'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio'],
+    input[type='checkbox'],
+    input[type='radio']
+  ) {
+  transition: scale var(--aru-scale-duration) ease-out;
+}
+
+:is(
+    a[href],
+    button,
+    summary,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='option'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio'],
+    input[type='checkbox'],
+    input[type='radio']
+  ):focus-visible {
+  scale: var(--aru-scale-control);
+  filter: var(--aru-focus-lift);
+}
+
+/* Selected tabs, chips and the current navigation item: bold text and a
+   slight scale, with no fill, border or colour. */
+.aru-selected,
+[role='tab'][aria-selected='true'],
+.wiez-lg-surface.wiez-lg-active,
+.menu-item-selected {
+  font-weight: var(--aru-selected-weight) !important;
+  scale: var(--aru-scale-selected);
+  transition: scale var(--aru-scale-duration) ease-out;
+}
+
+.aru-selected {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
+}
+
+/* Windows high contrast and other forced-colour modes keep a system outline. */
+/* A selected option card (address, payment method) keeps its surface but
+   drops any coloured border, and lifts with bold text and a slight scale. */
+.aru-selected-card {
+  border-color: transparent !important;
+  font-weight: var(--aru-selected-weight);
+  scale: var(--aru-scale-field);
+  transition: scale var(--aru-scale-duration) ease-out;
+}
+
+/* The current step in a stepper: neutral ink fill, slight scale. */
+.aru-selected-step {
+  box-shadow: none !important;
+  scale: var(--aru-scale-selected);
+}
+
+@media (forced-colors: active) {
+  *:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}
