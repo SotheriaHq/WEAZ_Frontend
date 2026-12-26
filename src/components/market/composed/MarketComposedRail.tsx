@@ -13,7 +13,7 @@ export interface MarketComposedRailProps {
   section: MarketV2Section;
   epoch: string | null;
   onOpen: (section: MarketV2Section) => MarketCardOpen;
-  onViewAll: (section: MarketV2Section) => void;
+  onViewAll: (section: MarketV2Section, element: HTMLAnchorElement) => void;
   onTrackSignal: (event: MarketSignalEvent) => void;
   startIndex?: number;
   filters: MarketFilters;
@@ -92,7 +92,7 @@ function MarketComposedRailImpl({
     });
   };
 
-  const trackViewAll = () => {
+  const trackViewAll = (event: React.MouseEvent<HTMLAnchorElement>) => {
     onTrackSignal({
       targetType: 'SECTION',
       targetId: section.key,
@@ -100,7 +100,8 @@ function MarketComposedRailImpl({
       surface: 'MARKET_HOME',
       sectionKey: section.key,
     });
-    onViewAll(section);
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
+    onViewAll(section, event.currentTarget);
   };
 
   if (items.length === 0) return null;
@@ -141,6 +142,7 @@ function MarketComposedRailImpl({
         <div className="flex shrink-0 items-center gap-3">
           {section.viewAll.enabled ? (
             <Link
+              id={`market-return-${encodeURIComponent(section.key)}-header`}
               to={viewAllHref}
               onClick={trackViewAll}
               aria-label={`${section.viewAll.label}: ${section.title}`}
@@ -176,6 +178,8 @@ function MarketComposedRailImpl({
 
       <div
         ref={scrollerRef}
+        id={`market-return-rail-${encodeURIComponent(section.key)}`}
+        data-market-return-rail
         role="list"
         aria-labelledby={headingId}
         onScroll={checkScroll}
@@ -202,6 +206,7 @@ function MarketComposedRailImpl({
         {section.viewAll.enabled ? (
           <div role="listitem" className={`${format === 'product-grid' || format === 'category-grid' ? 'row-span-2' : ''} flex shrink-0 snap-start`}>
             <Link
+              id={`market-return-${encodeURIComponent(section.key)}-tail`}
               to={viewAllHref}
               onClick={trackViewAll}
               tabIndex={-1}

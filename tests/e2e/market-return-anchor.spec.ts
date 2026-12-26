@@ -65,11 +65,14 @@ async function setup(page: Page) {
 }
 
 for (const width of [390, 1363]) {
-  test(`compact Market top controls: View All returns to exact click anchor after delayed layout at ${width}px`, async ({ page }) => {
+  for (const destination of ['section', 'full-catalog'] as const) {
+  test(`compact Market top controls: View All ${destination} returns to exact click anchor after delayed layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 936 });
     await page.emulateMedia({ reducedMotion: width === 390 ? 'reduce' : 'no-preference' });
     const releaseImage = await setup(page);
-    const link = page.getByRole('link', { name: 'View all: Fixture return', exact: true });
+    const link = destination === 'section'
+      ? page.getByRole('link', { name: 'View all: Fixture return', exact: true })
+      : page.locator('#market-all-pieces').getByRole('link', { name: 'View all', exact: true });
     await expect(link).toBeVisible({ timeout: 30_000 });
     // Place the actual link partway down the viewport; record the click-time
     // coordinates, not the scroll position before Playwright's auto-scroll.
@@ -80,9 +83,15 @@ for (const width of [390, 1363]) {
       })), { once: true });
     });
     await link.click();
-    await expect(page).toHaveURL(/\/market\/sections\/fixture-return/);
-    await expect(page.getByRole('heading', { name: 'Fixture return', exact: true })).toBeVisible();
+    if (destination === 'section') {
+      await expect(page).toHaveURL(/\/market\/sections\/fixture-return/);
+      await expect(page.getByRole('heading', { name: 'Fixture return', exact: true })).toBeVisible();
+    } else {
+      await expect(page).toHaveURL(/view=all/);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(2);
+    }
     await page.goBack();
+    await expect(page).not.toHaveURL(/view=all|\/market\/sections\//);
     await expect(link).toBeVisible();
     const before = await page.evaluate(() => JSON.parse(sessionStorage.getItem('fixture-return-sample')!) as { top: number; y: number });
     // An image without dimensions in a preceding rail simulates the layout
@@ -105,4 +114,5 @@ for (const width of [390, 1363]) {
     await expect.poll(() => link.evaluate((el, top) => Math.abs(el.getBoundingClientRect().top - top), before.top),
       { timeout: 2500 }).toBeLessThanOrEqual(2);
   });
+  }
 }

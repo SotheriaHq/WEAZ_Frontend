@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { AppDispatch, RootState } from '@/store';
@@ -6,7 +6,7 @@ import type { MarketV2Section } from '@/api/MarketV2Api';
 import { fetchWishlist } from '@/features/wishlistSlice';
 import Button from '@/components/ui/Button';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
-import { useScrollRestore } from '@/components/ScrollRestoreProvider';
+import { useScrollRestore, type ScrollReturnAnchor } from '@/components/ScrollRestoreProvider';
 import { useMarketSignals } from '@/hooks/useMarketSignals';
 import { MarketComposedRail } from '@/components/market/composed/MarketComposedRail';
 import { MarketCuratedHero } from '@/components/market/composed/MarketCuratedHero';
@@ -88,10 +88,25 @@ function MarketComposedHome({
   }, [dispatch, isAuth]);
 
   const beforeNavigate = useCallback(() => saveScrollPosition(scrollKey, window.scrollY), [saveScrollPosition, scrollKey]);
-  const beforeOpenFullCatalog = useCallback(() => {
-    beforeNavigate();
+  const saveViewAllAnchor = useCallback((element: HTMLAnchorElement) => {
+    const rail = element.closest<HTMLElement>('[data-market-return-rail]');
+    const anchor: ScrollReturnAnchor = {
+      elementId: element.id,
+      viewportTop: element.getBoundingClientRect().top,
+      route: window.location.pathname + window.location.search + window.location.hash,
+      restoreFocus: document.activeElement === element,
+      ...(rail?.id ? { horizontal: { elementId: rail.id, left: rail.scrollLeft } } : {}),
+    };
+    saveScrollPosition(scrollKey, window.scrollY, undefined, undefined, anchor);
+  }, [saveScrollPosition, scrollKey]);
+  const beforeOpenSection = useCallback((_section: MarketV2Section, element: HTMLAnchorElement) => {
+    saveViewAllAnchor(element);
+  }, [saveViewAllAnchor]);
+  const beforeOpenFullCatalog = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented) return;
+    saveViewAllAnchor(event.currentTarget);
     saveScrollPosition(FULL_MARKET_SCROLL_KEY, 0);
-  }, [beforeNavigate, saveScrollPosition]);
+  }, [saveScrollPosition, saveViewAllAnchor]);
   const flush = useCallback(() => void flushMarketSignals(), [flushMarketSignals]);
   const { openFor, overlay } = useMarketItemOpener({ track: trackMarketSignal, flush, beforeNavigate });
   const openSection = useCallback(
@@ -126,7 +141,7 @@ function MarketComposedHome({
   const emptyMarket = !filtered && catalog.total === 0 && sections.length === 0 && !catalog.isLoading && sectionsSettled;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-4 pt-2 sm:px-6 sm:pt-3 lg:px-8 lg:pb-12">
+    <div data-market-scroll-return-surface className="mx-auto w-full max-w-[1440px] px-4 pb-4 pt-2 sm:px-6 sm:pt-3 lg:px-8 lg:pb-12">
       <MarketPagedListSection
         id="market-all-pieces"
         heading={filtered ? "Matching pieces" : "Market Pieces"}
@@ -142,7 +157,7 @@ function MarketComposedHome({
         backHref={fullCatalog ? homeHref : undefined}
         showCatalog={fullCatalog || (!emptyMarket && sectionsSettled)}
         previewLimit={fullCatalog ? undefined : 3}
-        viewAll={!fullCatalog && catalog.items.length > 0 ? <Link to={`/market?${fullQuery.toString()}`} onClick={beforeOpenFullCatalog} className="font-bold text-[color:var(--wiez-text-primary)]">View all</Link> : undefined}
+        viewAll={!fullCatalog && catalog.items.length > 0 ? <Link id="market-return-full-catalog" to={`/market?${fullQuery.toString()}`} onClick={beforeOpenFullCatalog} className="font-bold text-[color:var(--wiez-text-primary)]">View all</Link> : undefined}
         leadingControls={<div role="group" aria-label="Audience" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
             <MarketFilterChip label="All" pressed={filters.audience.length === 0} onToggle={() => setAudience(null)} />
             {AUDIENCES.map((value) => (
@@ -217,7 +232,7 @@ function MarketComposedHome({
                   epoch={page?.epoch ?? null}
                   startIndex={section === hero ? 1 : 0}
                   onOpen={openSection}
-                  onViewAll={beforeNavigate}
+                  onViewAll={beforeOpenSection}
                   filters={filters}
                   sort={sort}
                   onTrackSignal={trackMarketSignal}

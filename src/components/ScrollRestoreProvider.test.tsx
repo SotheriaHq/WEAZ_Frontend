@@ -35,3 +35,40 @@ it('retains the immutable intended route position despite late layout scroll eve
   expect(y).toBe(450);
   expect(hook.result.current.getScrollPosition('home')?.y).toBe(450);
 });
+
+it('restores a one-shot exact route anchor after late geometry, then stops on deliberate input', () => {
+  vi.useFakeTimers();
+  let y = 0, documentTop = 900;
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => y });
+  vi.spyOn(window, 'scrollTo').mockImplementation((first, second) => {
+    y = typeof first === 'number' ? second as number : first.top ?? 0;
+    window.dispatchEvent(new Event('scroll'));
+  });
+  const target = document.createElement('a');
+  target.id = 'fixture-anchor';
+  document.body.append(target);
+  const rect = () => ({ top: documentTop - y, bottom: documentTop - y + 20, left: 0, right: 20, width: 20, height: 20,
+    x: 0, y: documentTop - y, toJSON: () => ({}) }) as DOMRect;
+  vi.spyOn(target, 'getBoundingClientRect').mockImplementation(rect);
+  const wrapper = ({ children }: { children: React.ReactNode }) => <ScrollRestoreProvider>{children}</ScrollRestoreProvider>;
+  const hook = renderHook(({ key }) => useScrollRestore(key, undefined, true), { wrapper, initialProps: { key: 'other' } });
+  const route = window.location.pathname + window.location.search + window.location.hash;
+  try {
+    act(() => hook.result.current.saveScrollPosition('home', 700, undefined, undefined, {
+      elementId: target.id, viewportTop: 200, route, restoreFocus: false,
+    }));
+    hook.rerender({ key: 'home' });
+    expect(y).toBe(700);
+    act(() => { documentTop += 220; vi.advanceTimersByTime(1300); });
+    expect(y).toBe(920);
+    act(() => {
+      window.dispatchEvent(new WheelEvent('wheel'));
+      window.scrollTo(0, 500);
+      documentTop += 200;
+      vi.advanceTimersByTime(2500);
+    });
+    expect(y).toBe(500);
+    expect(hook.result.current.getScrollPosition('home')?.y).toBe(500);
+    expect(hook.result.current.getScrollPosition('home')?.anchor).toBeUndefined();
+  } finally { hook.unmount(); target.remove(); }
+});
