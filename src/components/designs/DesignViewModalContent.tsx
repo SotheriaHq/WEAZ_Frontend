@@ -1105,6 +1105,32 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 />}
               </div>
 
+              {embeddedPanel && item?.id ? (
+                <div className="desktop-runway-media-rail" role="group" aria-label="Look actions">
+                  <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
+                    initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
+                    ownerId={item.brandId} parentCollectionId={item.collectionId} size={22} />
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      desktopClipMotion.trigger();
+                      handleToggleSave();
+                    }}
+                    disabled={saveBusy}
+                    aria-pressed={isSaved}
+                    aria-label={clipActionLabel(isSaved)}
+                    title={isOwnBrandContent ? CLIP_OWN_CONTENT_TOAST : clipActionHint(isSaved)}
+                    className="desktop-runway-media-rail-clip disabled:opacity-50"
+                  >
+                    <span ref={desktopClipMotion.ref} aria-hidden="true" className="aru-motion-wrap leading-none">
+                      <AruIcon name="clip" size={22} active={isSaved} theme="dark" />
+                    </span>
+                    <span className="desktop-runway-media-rail-label">{clipActionLabel(isSaved)}</span>
+                  </button>
+                </div>
+              ) : null}
+
               {showMediaNav ? (
                 <>
                   <button
@@ -1203,11 +1229,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
                 </div>
 
-                  {embeddedPanel && item?.id ? <div className="desktop-runway-reaction">
-                    <ThreadButton variant="runway" contentType="COLLECTION_MEDIA" contentId={item.id}
-                      initialCount={item.threadsCount ?? 0} initialThreaded={item.isThreaded}
-                      ownerId={item.brandId} parentCollectionId={item.collectionId} size={19} />
-                  </div> : null}
 
                 {/* Title + description */}
                 <div className={embeddedPanel ? 'relative' : undefined}>
@@ -1282,7 +1303,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 <div className={embeddedPanel ? "desktop-runway-action-grid" : "grid grid-cols-6 gap-1.5"}>
                   {embeddedPanel ? <div className="desktop-runway-primary-actions">{desktopBagAction}{desktopMessageAction}</div> : <>{desktopBagAction}{desktopMessageAction}</>}
 
-                  <button
+                  {/* On Runway, Clip sits on the media with threads, as on mobile and native. */}
+                  {!embeddedPanel ? <button
                     type="button"
                     onClick={() => {
                       desktopClipMotion.trigger();
@@ -1297,7 +1319,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       <AruIcon name="clip" size={17} active={isSaved} />
                     </span>
                     <span className={ACTION_TILE_LABEL_CLASS}>{clipActionLabel(isSaved)}</span>
-                  </button>
+                  </button> : null}
 
                   <button
                     type="button"
