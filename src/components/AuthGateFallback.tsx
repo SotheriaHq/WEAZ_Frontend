@@ -3,8 +3,8 @@ import React, { useEffect, useState } from 'react';
 
 export const FALLBACK_DELAY_MS = 400;
 
-export const AuthGateFallback: React.FC<{ fullScreen?: boolean }> = ({
-  fullScreen = false,
+export const AuthGateFallback: React.FC<{ fullScreen?: boolean; onRetry?: () => void; onSignOut?: () => void }> = ({
+  fullScreen = false, onRetry, onSignOut,
 }) => {
   const [visible, setVisible] = useState(false);
 
@@ -13,6 +13,16 @@ export const AuthGateFallback: React.FC<{ fullScreen?: boolean }> = ({
     return () => window.clearTimeout(timer);
   }, []);
 
+  if (onRetry) return (
+    <div className="flex min-h-[40vh] items-center justify-center px-4" role="status">
+      <div className="max-w-sm text-center">
+        <h1 className="text-lg font-semibold">Unable to confirm your sign-in</h1>
+        <p className="mt-2 text-sm">Check your connection. Your sign-in has not been cleared.</p>
+        <button type="button" className="mt-5 rounded-xl bg-[var(--brand-primary)] px-4 py-2 font-semibold text-white" onClick={onRetry}>Retry</button>
+        {onSignOut && <button type="button" className="ml-3 rounded-xl border px-4 py-2" onClick={onSignOut}>Sign out</button>}
+      </div>
+    </div>
+  );
   if (!visible) return null;
 
   return (
