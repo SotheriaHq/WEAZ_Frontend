@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { getApiSecurityIdentity, getApiSessionScope } from '@/api/httpClient';
 import { messagingApi } from '@/api/MessagingApi';
 import { resolveExistingBrandConversation } from '@/lib/resolveExistingBrandConversation';
+import { AruIconGlyph } from '@/components/icons/AruIcon';
+import { inboxIconDef } from '@/components/icons/definitions/inbox';
 
 type Props = { brandId?: string | null; actorId?: string | null; authenticated: boolean; blocked: boolean; allowNewConversation?: boolean; fullWidth?: boolean };
 
@@ -82,8 +84,9 @@ export default function ProductBrandConversationAction({ brandId, actorId, authe
   };
   return <>
     <button type="button" onClick={() => void open()} disabled={blocked || !brandId || busy} aria-expanded={composing} aria-busy={busy}
-      className={`${fullWidth ? 'col-span-2' : ''} w-full min-w-0 min-h-12 rounded-xl px-2 py-2 border border-[color:var(--wiez-action-brand)]/40 bg-[color:var(--surface-muted)] text-[color:var(--text-primary)] text-xs font-semibold leading-tight whitespace-normal break-words transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}>
-      {busy ? 'Opening conversation...' : 'Message Brand'}
+      className={`${fullWidth ? 'col-span-2' : ''} inline-flex flex-wrap items-center justify-center gap-1.5 w-full min-w-0 min-h-12 rounded-xl px-2 py-2 border border-[color:var(--wiez-action-brand)]/40 bg-[color:var(--surface-muted)] text-[color:var(--text-primary)] text-xs font-semibold leading-tight whitespace-normal break-words transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}>
+      <span aria-hidden="true" className="inline-flex shrink-0 items-center leading-none"><AruIconGlyph def={inboxIconDef} size={17} /></span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{busy ? 'Opening conversation...' : 'Message Brand'}</span>
     </button>
     {composing && !blocked && allowNewConversation ? <div className="col-span-full flex min-w-0 flex-col gap-2" role="group" aria-label="Write to this brand">
       <label htmlFor={inputId} className="sr-only">Message this brand</label>

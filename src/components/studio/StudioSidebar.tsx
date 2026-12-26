@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import IslandBottomNav from '@/components/navigation/IslandBottomNav';
+import CountBadge from '@/components/navigation/CountBadge';
 import { useMessagingUnreadCount } from '@/hooks/useMessagingUnreadCount';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { dashboardIconDef } from '@/components/icons/definitions/dashboard';
@@ -89,14 +90,15 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
                               : 'text-gray-700 hover:bg-purple-500/[0.06] hover:text-black dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white'
                         }`}
                         title={isLocked ? 'Complete store setup to unlock this section' : label}
+                        aria-label={key === 'messages' && unreadMessages > 0 ? `Messages, ${unreadMessages} unread` : undefined}
                       >
                         <span className="inline-flex shrink-0 items-center leading-none">
                           <AruIconGlyph def={iconDef} size={18} active={isActive && !isLocked} />
                         </span>
                         <span className="flex-1 break-words">{label}</span>
-                        {key === 'messages' && unreadMessages > 0 && (
-                          <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white">
-                            {unreadMessages > 99 ? '99+' : unreadMessages}
+                        {key === 'messages' && (
+                          <span className="ml-auto flex w-8 shrink-0 items-center justify-center leading-none" aria-hidden="true">
+                            <CountBadge count={unreadMessages} placement="inline" />
                           </span>
                         )}
                       </button>
@@ -123,6 +125,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
             active: active === key,
             disabled: isLocked,
             badge: key === 'messages' ? unreadMessages : undefined,
+            badgePresentation: key === 'messages' ? 'count' as const : undefined,
           };
         })}
         onSelect={(item) => {
