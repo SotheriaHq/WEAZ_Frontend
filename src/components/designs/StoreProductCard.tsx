@@ -817,7 +817,12 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         </div>
 
         {!isOwnerView ? (
-          <div className="flex items-center pt-1.5">
+          <div className={ordersOff ? "flex flex-col gap-1 pt-1.5" : "flex items-center pt-1.5"}>
+            {ordersOff ? (
+              <span className="self-start rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-800 dark:border-rose-500/50 dark:bg-rose-950 dark:text-rose-200">
+                Orders off
+              </span>
+            ) : null}
             <BagItButton
               onClick={() => {
                 void handleQuickAddToCart();
