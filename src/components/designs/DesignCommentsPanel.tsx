@@ -35,7 +35,7 @@ type Props = {
   externalComment?: CommentV2Dto | null;
 };
 
-const DesignCommentsPanel: React.FC<Props> = ({
+const DesignCommentsPanelForViewer: React.FC<Props> = ({
   mediaId,
   collectionId,
   className,
@@ -400,4 +400,8 @@ const DesignCommentsPanel: React.FC<Props> = ({
   );
 };
 
+const DesignCommentsPanel: React.FC<Props> = (props) => {
+  const viewer = useSelector((state: RootState) => state.user.profile?.id ?? 'guest');
+  return <DesignCommentsPanelForViewer key={viewer} {...props} />;
+};
 export default DesignCommentsPanel;

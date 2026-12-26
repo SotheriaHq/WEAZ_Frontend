@@ -1,4 +1,4 @@
-import { apiClient } from './httpClient';
+import { apiClient, type SessionRequestConfig } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 
 const readThreadResult = (response: unknown): {threads: number; threaded: boolean; dislikes: number} => {
@@ -29,8 +29,8 @@ export const ReactionsApi = {
     const { data } = await apiClient.get(`/collections/${collectionId}/reactions`, { params: { limit } });
     return unwrapApiResponse<{ users: Array<{ id: string; username?: string; firstName?: string; lastName?: string; profileImage?: string }>; totalThreads: number; totalDislikes: number }>(data);
   },
-  async getCollectionIsThreaded(collectionId: string) {
-    const { data } = await apiClient.get(`/collections/${collectionId}/is-threaded`);
+  async getCollectionIsThreaded(collectionId: string, config?: SessionRequestConfig) {
+    const { data } = await apiClient.get(`/collections/${collectionId}/is-threaded`, config);
     return readThreadStatus(data);
   },
 
@@ -47,8 +47,8 @@ export const ReactionsApi = {
     const { data } = await apiClient.get(`/collections/media/${mediaId}/reactions`, { params: { limit } });
     return unwrapApiResponse<{ users: Array<{ id: string; username?: string; firstName?: string; lastName?: string; profileImage?: string }>; totalThreads: number }>(data);
   },
-  async getCollectionMediaIsThreaded(mediaId: string) {
-    const { data } = await apiClient.get(`/collections/media/${mediaId}/is-threaded`);
+  async getCollectionMediaIsThreaded(mediaId: string, config?: SessionRequestConfig) {
+    const { data } = await apiClient.get(`/collections/media/${mediaId}/is-threaded`, config);
     return readThreadStatus(data);
   },
 

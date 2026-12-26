@@ -24,7 +24,7 @@
     "test:auth-link-route-contract": "node scripts/test-auth-link-route-contract.cjs",
     "test:app-links-contract": "node scripts/test-app-links-contract.cjs",
     "test:lifecycle-sync-contract": "node scripts/test-lifecycle-sync-contract.cjs",
-    "test:market-signals-contract": "vitest run src/services/marketSignalQueue.test.ts src/auth/sessionCleanup.test.ts",
+    "test:market-signals-contract": "vitest run src/query/commentViewerQuery.test.ts src/components/comments/CommentItem.viewerScope.test.tsx src/services/marketSignalQueue.test.ts src/auth/sessionCleanup.test.ts",
     "test:watch": "vitest --watch",
     "audit:theme": "node scripts/audit-theme-system.js",
     "check:perf-regressions": "node scripts/test-vendor-chunks.mjs && node scripts/check-perf-regressions.cjs",
