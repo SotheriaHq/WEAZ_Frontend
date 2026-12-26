@@ -538,27 +538,27 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
               value={filters.q}
               onChange={(event) => setFilters((current) => ({ ...current, q: event.target.value }))}
               placeholder="Search title or brand"
-              className="w-full min-h-10 rounded-lg border border-gray-200 bg-white py-1.5 pl-9 pr-3 text-xs text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+              className="w-full min-h-10 rounded-lg border border-gray-200 bg-white py-1.5 pl-9 pr-3 text-xs text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             />
           </div>
           <input
             value={filters.brandId}
             onChange={(event) => setFilters((current) => ({ ...current, brandId: event.target.value }))}
             placeholder="Brand ID"
-            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
           />
           <input
             type="date"
             value={filters.from}
             onChange={(event) => setFilters((current) => ({ ...current, from: event.target.value }))}
-            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             aria-label="Submitted after"
           />
           <input
             type="date"
             value={filters.to}
             onChange={(event) => setFilters((current) => ({ ...current, to: event.target.value }))}
-            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full min-w-0 min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
             aria-label="Submitted before"
           />
         </div>
@@ -751,7 +751,7 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
                           rows={2}
                           maxLength={500}
                           placeholder="Resolution note"
-                          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
                         />
                         <button
                           type="button"
@@ -1027,7 +1027,7 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
             rows={5}
             maxLength={1000}
             placeholder="Optional admin note"
-            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:border-calm-border focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
           />
           <div className="flex justify-end gap-2">
             <button

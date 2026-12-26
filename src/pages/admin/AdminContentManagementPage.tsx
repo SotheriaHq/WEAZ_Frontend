@@ -366,7 +366,7 @@ const AdminContentManagementPage: React.FC = () => {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={`Search ${tab}...`}
-                className="w-full min-h-9 rounded-xl border border-slate-200/70 bg-slate-50/60 py-1.5 pl-9 pr-7 font-hanken-grotesk text-xs text-slate-900 placeholder:text-slate-400 outline-none transition-all focus:border-calm-border focus:bg-white focus:ring-2 focus:ring-focus/10 dark:border-white/10 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-900 shadow-2xs"
+                className="w-full min-h-9 rounded-xl border border-slate-200/70 bg-slate-50/60 py-1.5 pl-9 pr-7 font-hanken-grotesk text-xs text-slate-900 placeholder:text-slate-400 outline-none transition-all focus:bg-white focus:ring-2 focus:ring-focus/10 dark:border-white/10 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-900 shadow-2xs"
               />
               {search && (
                 <button
@@ -770,7 +770,7 @@ const AdminContentManagementPage: React.FC = () => {
               value={reasonInput}
               onChange={(e) => setReasonInput(e.target.value)}
               autoFocus
-              className="mt-4 w-full resize-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-calm-border dark:border-white/10 dark:bg-black/30 dark:text-white"
+              className="mt-4 w-full resize-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 outline-none dark:border-white/10 dark:bg-black/30 dark:text-white"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button

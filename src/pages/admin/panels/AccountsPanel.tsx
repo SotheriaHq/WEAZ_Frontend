@@ -28,7 +28,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 const SELECT_CLASS =
-  'h-9 w-full rounded-xl border border-gray-200 bg-white px-3 py-0 text-sm text-gray-800 outline-none ring-0 transition focus:border-calm-border dark:border-white/10 dark:bg-black/30 dark:text-gray-200 appearance-none cursor-pointer';
+  'h-9 w-full rounded-xl border border-gray-200 bg-white px-3 py-0 text-sm text-gray-800 outline-none ring-0 transition dark:border-white/10 dark:bg-black/30 dark:text-gray-200 appearance-none cursor-pointer';
 
 function sortUsers(items: AdminUser[], sortBy: SortBy): AdminUser[] {
   if (sortBy === 'created_desc' || sortBy === 'created_asc') return items;
@@ -193,7 +193,7 @@ const AccountsPanel: React.FC<AccountsPanelProps> = ({ mode }) => {
                 placeholder="Name, username, or email..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none transition focus:border-calm-border dark:border-white/10 dark:bg-black/30 dark:text-white"
+                className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none transition dark:border-white/10 dark:bg-black/30 dark:text-white"
               />
             </div>
 

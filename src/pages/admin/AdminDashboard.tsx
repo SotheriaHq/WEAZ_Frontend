@@ -143,7 +143,7 @@ const statusBadge = (status: string | null | undefined) => {
 const PRIMARY_CARD_BASE =
   'group relative overflow-hidden rounded-2xl border border-calm-border bg-gradient-to-br from-white/90 to-neutral-50/70 p-5 text-left backdrop-blur-sm dark:border-white/10 dark:from-white/[0.06] dark:to-neutral-900/20';
 const PRIMARY_CARD_INTERACTIVE =
-  'transition-all hover:-translate-y-0.5 hover:scale-[1.01] hover:border-calm-border hover:shadow-xl hover:shadow-black/10 dark:hover:shadow-black/30';
+  'transition-all hover:-translate-y-0.5 hover:scale-[1.01] hover:shadow-xl hover:shadow-black/10 dark:hover:shadow-black/30';
 const METRIC_TILE_BASE =
   'flex flex-col items-center rounded-xl border border-calm-border bg-gradient-to-br from-white/80 to-neutral-50/40 p-3 dark:border-white/10 dark:from-white/[0.05] dark:to-neutral-900/10';
 const METRIC_TILE_INTERACTIVE =

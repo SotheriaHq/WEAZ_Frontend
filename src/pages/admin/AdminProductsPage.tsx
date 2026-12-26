@@ -371,7 +371,7 @@ const AdminProductsPage: React.FC = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search products by name..."
-                className="col-span-2 md:col-span-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-calm-border dark:border-white/10 dark:bg-black/20 dark:text-white"
+                className="col-span-2 md:col-span-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
               />
               <div className="inline-flex overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
                 {(['ALL', 'ACTIVE', 'INACTIVE'] as StatusFilter[]).map((option) => (

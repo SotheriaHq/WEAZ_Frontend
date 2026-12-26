@@ -212,7 +212,7 @@ const InReviewPanel: React.FC = () => {
               placeholder="Search brand, owner, or email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="col-span-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-calm-border md:col-span-2 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="col-span-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none md:col-span-2 dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
             <FilterDropdown
               value={statusFilter}

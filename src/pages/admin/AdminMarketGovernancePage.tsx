@@ -257,7 +257,7 @@ const Field: React.FC<{ label: string; children: React.ReactNode; hint?: string 
 );
 
 const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-calm-border dark:border-white/10 dark:bg-black/20 dark:text-white';
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition dark:border-white/10 dark:bg-black/20 dark:text-white';
 
 const panelClass =
   'rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]';

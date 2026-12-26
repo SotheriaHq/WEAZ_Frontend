@@ -32,7 +32,7 @@ const NEW_KEY = '__new__';
 const DEFAULT_TEMPLATE = 'CATALOG_FILTER';
 
 const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus-visible:border-calm-border focus-visible:ring-2 focus-visible:ring-focus dark:border-white/10 dark:bg-black/20 dark:text-white';
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus-visible:ring-2 focus-visible:ring-focus dark:border-white/10 dark:bg-black/20 dark:text-white';
 const panelClass =
   'rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]';
 const buttonClass =

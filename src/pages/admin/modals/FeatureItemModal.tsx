@@ -127,7 +127,7 @@ const FeatureItemModal: React.FC<Props> = ({ placement, onClose, onSuccess }) =>
           onChange={(e) => setSearch(e.target.value)}
           placeholder={`Search ${searchType.toLowerCase()}s by name…`}
           aria-label={`Search ${searchType.toLowerCase()}s`}
-          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-calm-border dark:border-white/10 dark:bg-black/20 dark:text-white"
+          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
         />
 
         {/* Results */}
