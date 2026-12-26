@@ -67,11 +67,12 @@ async function noHorizontalOverflow(page: Page) {
 }
 
 for(const {width,embedded} of [
-  ...[320,390,768,820,1024,1363].map(width=>({width,embedded:false})),
+  ...[320,390,768,820,960,1024,1363].map(width=>({width,embedded:false})),
   ...[320,820].map(width=>({width,embedded:true})),
 ]) test(`Expanded store size chart stays inside its own scroll panel at ${width}px ${embedded?'embedded':'web'}`,async({page})=>{
   const writes:Array<{path:string,data:any}>=[];
-  await page.setViewportSize({width,height:760});
+  const height=[820,960].includes(width)?500:760;
+  await page.setViewportSize({width,height});
   await installOwnerMocks(page,writes,true);
   await page.goto('/studio/store/setup'+(embedded?'?surface=mobile-app':''));
   const consent=page.getByRole('button',{name:'Reject optional'});
@@ -86,7 +87,7 @@ for(const {width,embedded} of [
   const region=chart.getByRole('region',{name:'Size chart table'});
   await expect(region).toBeVisible();
   await expect(region).toHaveAttribute('tabindex','0');
-  const uk=chart.getByRole('button',{name:/UK\/EU Conversion/});
+  const uk=chart.locator('.store-policy-preset').filter({hasText:'UK/EU Conversion'});
   await expect(uk).toBeVisible();
   await uk.click();
   await expect(uk).toHaveAttribute('aria-pressed','true');
@@ -134,7 +135,7 @@ for(const {width,embedded} of [
   const footerBox=(await continueButton.boundingBox())!;
   expect(footerBox.x).toBeGreaterThanOrEqual(-1);
   expect(footerBox.x+footerBox.width).toBeLessThanOrEqual(width+1);
-  expect(footerBox.y+footerBox.height).toBeLessThanOrEqual(761);
+  expect(footerBox.y+footerBox.height).toBeLessThanOrEqual(height+1);
   await continueButton.click({trial:true}); // inspect reachability; never advance or save
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded','false');
