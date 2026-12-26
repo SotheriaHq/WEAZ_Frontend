@@ -2,7 +2,9 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render as rawRender, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import FilterSelector from "./FilterSelector";
+import FilterSelector, {type FilterSelection} from "./FilterSelector";
+import { getSelectedFilterValueIds } from "@/utils/creatorMetadata";
+import { EMPTY_MARKET_FILTERS, parseMarketUrlState, serializeMarketUrlState, toggleMarketDimensionValue } from "@/features/market-v2/marketFilterState";
 import { brandApi } from "@/api/BrandApi";
 
 vi.mock("@/api/BrandApi", () => ({
@@ -42,7 +44,7 @@ const dimensions = [
     name: "Fabric",
     isMulti: true,
     appliesTo: ["COLLECTION", "DESIGN", "PRODUCT", "STORE_COLLECTION"],
-    values: [{ id: "value-fabric", slug: "lace", name: "Lace" }],
+    values: [{ id: "value-fabric", slug: "lace", name: "Lace" },{id:"value-adire",slug:"adire",name:"Adire"}],
   },
   {
     id: "dim-color",
@@ -50,7 +52,7 @@ const dimensions = [
     name: "Color Family",
     isMulti: true,
     appliesTo: ["COLLECTION", "DESIGN", "PRODUCT", "STORE_COLLECTION"],
-    values: [{ id: "value-color", slug: "gold", name: "Gold" }],
+    values: [{ id: "value-color", slug: "gold", name: "Gold" },{id:"value-blue",slug:"blue",name:"Blue"},{id:"value-white",slug:"white",name:"White"},{id:"value-multicolor",slug:"multicolor",name:"Multicolor"}],
   },
   {
     id: "dim-fit",
@@ -104,6 +106,18 @@ describe("FilterSelector", () => {
     vi.mocked(brandApi.getFilterDimensions).mockRejectedValueOnce(new Error('offline'));
     render(<FilterSelector value={{}} onChange={vi.fn()} entityType="PRODUCT" />);
     expect(await screen.findByText(/Style details could not load/)).toBeInTheDocument();
+  });
+
+  it('selects multiple existing color families and Adire Fabric as discovery descriptors, separate from variants',async()=>{
+    const observed=vi.fn();function Controlled(){const [value,setValue]=React.useState<FilterSelection>({});return <FilterSelector entityType="PRODUCT" value={value} onChange={next=>{setValue(next);observed(next);}}/>;}
+    render(<Controlled/>);fireEvent.click(await screen.findByText('Color family'));
+    for(const name of ['Blue','White','Multicolor'])fireEvent.click(await screen.findByText(name));
+    fireEvent.click(screen.getByText('Fabric'));fireEvent.click(await screen.findByText('Adire'));
+    const expected={'dim-color':['value-blue','value-white','value-multicolor'],'dim-fabric':['value-adire']};
+    expect(observed).toHaveBeenLastCalledWith(expected);expect(getSelectedFilterValueIds(expected)).toHaveLength(4);
+    let filters=EMPTY_MARKET_FILTERS;for(const color of ['blue','white','multicolor'])filters=toggleMarketDimensionValue(filters,'color-family',color,true);
+    filters=toggleMarketDimensionValue(filters,'fabric','adire',true);
+    const canonical=serializeMarketUrlState({filters,sort:null});expect(parseMarketUrlState(canonical).filters.dimensions).toEqual({'color-family':['blue','multicolor','white'],fabric:['adire']});
   });
 
   it("maps selected values back into the filterSelection structure", async () => {
