@@ -11,16 +11,25 @@
 }
 
 .card-actions__summary {
-  justify-content: flex-start;
-  gap: 4px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 4px;
+  row-gap: 0;
 }
 
+.card-actions__meta,
 .card-actions__label,
 .card-actions .thread-button-root--catalog .thread-count-btn {
   font-size: clamp(9px, calc(5.5px + 2.4cqi), 12px);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   white-space: nowrap;
+}
+
+.card-actions__meta {
+  flex: 0 0 auto;
+  max-width: 100%;
+  color: var(--text-secondary);
 }
 
 .card-actions__button {
