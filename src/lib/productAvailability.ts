@@ -1,5 +1,6 @@
-export type ProductAvailabilityInput = {
-  totalStock?: number | null;
+import { hasLowStock, type LowStockInput } from "@/lib/lowStock";
+
+export type ProductAvailabilityInput = LowStockInput & {
   customAvailable?: boolean | null;
   customOrderEnabled?: boolean | null;
   isCustomOrderOnly?: boolean | null;
@@ -55,6 +56,6 @@ export const getProductStockState = (
   if (isCustomOrderOnlyProduct(product)) return "CUSTOM_ORDER_ONLY";
   const totalStock = Number(product.totalStock ?? 0);
   if (totalStock <= 0) return "OUT_OF_STOCK";
-  if (totalStock <= 5) return "LOW_STOCK";
+  if (hasLowStock(product)) return "LOW_STOCK";
   return "IN_STOCK";
 };

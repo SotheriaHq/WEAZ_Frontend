@@ -5,6 +5,7 @@ import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { apiClient } from '@/api/httpClient';
 import { toast } from 'sonner';
 import { CLIP_ADDED_TOAST, CLIP_ERROR_TOAST, CLIP_REMOVED_TOAST } from '@/constants/clipping';
+import { hasLowStock } from '@/lib/lowStock';
 import StoreProductCard, { type StoreProduct } from '@/components/designs/StoreProductCard';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import StoreEmptyState from '@/components/designs/StoreEmptyState';
@@ -434,7 +435,9 @@ export default function CatalogShopTab({
             const items = Array.isArray(payload?.items) ? payload.items.filter((product) => isPublishedCatalogProduct(product)) : [];
             const responseNextCursor = payload?.nextCursor;
             return {
-              items,
+              items: catalogAudience === 'owner'
+                ? items
+                : items.map((product) => ({ ...product, isLowStock: hasLowStock(product) })),
               total: typeof payload?.total === 'number' ? payload.total : items.length,
               hasNextPage: Boolean(payload?.hasNextPage),
               nextCursor:

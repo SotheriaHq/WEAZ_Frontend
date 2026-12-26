@@ -1,5 +1,5 @@
 import { formatMoney } from '@/utils/moneyFormatting';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useId, useState, useEffect, useRef } from 'react';
 import Button from '@/components/ui/Button';
 import {
   X, Minus, Plus, Star, ChevronRight, AlertTriangle, Check, Share2,
@@ -18,6 +18,8 @@ import MediaRenderer from '@/components/media/MediaRenderer';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useBagging } from '@/hooks/useBagging';
+import { getLowSizeCount, isLowStockCount } from '@/lib/lowStock';
+import { SizeStockCount } from '@/components/commerce/SizeStockCount';
 import { areBrandOrdersOff } from '@/lib/baggingAccess';
 import {
   CONTENT_DISPLAY_FRAME_CLASS,
@@ -92,6 +94,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onViewProduct,
 }) => {
   const dispatch = useDispatch<AppDispatch>();
+  const sizeCountId = useId();
   const navigate = useNavigate();
   const wishlistedIds = useSelector((s: RootState) => s.wishlist.wishlistedIds);
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
@@ -189,7 +192,9 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const isSizeAvailable = (size: string): boolean => getSizeStock(size) > 0;
   
   const selectedSizeStock = selectedSize ? getSizeStock(selectedSize) : product.totalStock;
-  const isLowStock = selectedSizeStock > 0 && selectedSizeStock <= 5;
+  const lowStockCount = product.sizes.length > 0
+    ? selectedSize ? getLowSizeCount(product, selectedSize) : null
+    : isLowStockCount(product.totalStock) ? product.totalStock : null;
   const isOutOfStock = selectedSizeStock === 0;
 
   const formatPrice = (price: number) => {
@@ -510,28 +515,29 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           </button>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          {product.sizes.map((size) => {
+                          {product.sizes.map((size, index) => {
                             const available = isSizeAvailable(size);
-                            const stock = getSizeStock(size);
+                            const lowCount = getLowSizeCount(product, size);
+                            const countId = `${sizeCountId}-${index}`;
                             
                             return (
-                              <button
-                                key={size}
-                                onClick={() => available && setSelectedSize(size)}
-                                disabled={!available}
-                                className={`min-w-[44px] h-11 px-3 rounded-lg border-2 text-sm font-semibold transition-all relative ${
-                                  !available
-                                    ? 'border-[color:var(--wiez-border-subtle)] bg-[color:var(--wiez-surface-subtle)] text-[color:var(--wiez-text-muted)] cursor-not-allowed line-through'
-                                    : selectedSize === size
-                                    ? 'neu-inset-chip selected border-[color:var(--neu-border)] bg-[color:var(--wiez-action-brand)] text-white'
-                                    : 'neu-pressed-button text-[color:var(--wiez-text-primary)]'
-                                }`}
-                              >
-                                {size}
-                                {available && stock <= 3 && (
-                                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-orange-500" />
-                                )}
-                              </button>
+                              <div key={size} className="flex flex-col items-center gap-1.5">
+                                <button
+                                  aria-describedby={lowCount === null ? undefined : countId}
+                                  onClick={() => available && setSelectedSize(size)}
+                                  disabled={!available}
+                                  className={`min-w-[44px] h-11 px-3 rounded-lg border-2 text-sm font-semibold transition-all relative ${
+                                    !available
+                                      ? 'border-[color:var(--wiez-border-subtle)] bg-[color:var(--wiez-surface-subtle)] text-[color:var(--wiez-text-muted)] cursor-not-allowed line-through'
+                                      : selectedSize === size
+                                      ? 'neu-inset-chip selected border-[color:var(--neu-border)] bg-[color:var(--wiez-action-brand)] text-white'
+                                      : 'neu-pressed-button text-[color:var(--wiez-text-primary)]'
+                                  }`}
+                                >
+                                  {size}
+                                </button>
+                                <SizeStockCount id={countId} count={lowCount} />
+                              </div>
                             );
                           })}
                         </div>
@@ -567,10 +573,10 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         </div>
 
                         {/* Stock indicator */}
-                        {isLowStock && !isOutOfStock && (
+                        {lowStockCount !== null && (
                           <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400 text-sm">
                             <AlertTriangle size={14} />
-                            Only {selectedSizeStock} left in stock
+                            Only {lowStockCount} left in stock
                           </div>
                         )}
                         {isOutOfStock && (
