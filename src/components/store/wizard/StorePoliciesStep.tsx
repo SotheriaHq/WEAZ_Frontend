@@ -239,7 +239,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
   const canContinue = stepValidation.valid && !isSaving;
 
   return (
-    <div className={isSettingsMode ? "store-policy-settings-flow min-w-0 w-full" : "flex flex-col min-h-[calc(100vh-4rem)]"}>
+    <div className={isSettingsMode ? "store-policy-settings-flow min-w-0 w-full" : "store-policy-wizard-flow min-w-0 flex flex-col min-h-[calc(100vh-4rem)]"}>
       {/* Main Content - Centered Card */}
       <div className={isSettingsMode ? "w-full min-w-0" : "flex-1 flex items-start justify-center p-3 sm:p-6 lg:p-12 overflow-y-auto"}>
         <div className={isSettingsMode ? "w-full min-w-0" : "w-full max-w-[900px]"}>
@@ -259,7 +259,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
             )}
 
             {/* Content Area */}
-            <div className={isSettingsMode ? "store-policy-settings-body min-w-0" : "origin-top scale-[0.92] sm:scale-100 p-4 space-y-5 sm:p-8 sm:space-y-8"}>
+            <div className={isSettingsMode ? "store-policy-settings-body min-w-0" : "store-policy-wizard-body min-w-0 origin-top scale-[0.92] sm:scale-100 p-4 space-y-5 sm:p-8 sm:space-y-8"}>
               {/* Header */}
               <div className="store-policy-title-row flex flex-row items-start justify-between gap-2 sm:gap-4">
                 <div className="min-w-0 flex-1 space-y-1">
@@ -314,9 +314,9 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                 : 'border-[color:var(--border-default)] dark:border-white/10 hover:border-purple-400/60'
                             }`}
                           >
-                            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+                            <div className="store-policy-country-main flex min-w-0 items-center gap-1.5 sm:gap-3">
                               <span className="shrink-0 text-base sm:text-xl" aria-hidden="true">{region.flag}</span>
-                              <div className="flex min-w-0 flex-col">
+                              <div className="store-policy-country-copy flex min-w-0 flex-col">
                                 <span className="text-[11px] font-semibold leading-tight text-[color:var(--text-primary)] dark:text-white sm:text-sm">
                                   {region.label}
                                 </span>
@@ -326,7 +326,8 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                               </div>
                             </div>
                             <div
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border sm:h-6 sm:w-6 ${
+                              aria-hidden="true"
+                              className={`store-policy-country-indicator flex h-5 w-5 shrink-0 items-center justify-center rounded-full border sm:h-6 sm:w-6 ${
                                 isSelected
                                   ? 'bg-purple-600 text-white border-purple-600'
                                   : 'bg-white/70 dark:bg-gray-800 text-[color:var(--text-muted)] border-[color:var(--field-border)] dark:border-gray-700'
