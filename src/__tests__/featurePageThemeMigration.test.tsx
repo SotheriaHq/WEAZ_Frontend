@@ -60,6 +60,14 @@ vi.mock('@/api/httpClient', () => ({
     post: apiPostMock,
     delete: vi.fn(),
   },
+  subscribeAccessToken: () => () => undefined,
+  getApiSessionScope: () => 0,
+  getApiSecurityIdentity: () => null,
+  getStoredAccessToken: () => null,
+}));
+
+vi.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ loading: false, restoring: false, sessionUnconfirmed: false }),
 }));
 
 vi.mock('@/context/BrandPatchContext', () => ({

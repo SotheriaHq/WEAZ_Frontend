@@ -241,12 +241,18 @@ describe('AdminSettlementPoliciesPage', () => {
     expect(upfrontInput).toBeDisabled();
     expect(upfrontInput.value).toBe('0');
 
-    fireEvent.click(screen.getByRole('button', { name: /Hold until delivery/i }));
-    fireEvent.click(screen.getByText('Split release'));
+    fireEvent.click(screen.getByRole('button', { name: 'Release mode' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Split release' }));
 
     expect(screen.getByRole('button', { name: /Upfront release enabled/i })).not.toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /Upfront release enabled/i }));
     expect(upfrontInput).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Release mode' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Hold until delivery' }));
+    expect(upfrontToggle).toBeDisabled();
+    expect(upfrontInput).toBeDisabled();
+    expect(upfrontInput).toHaveValue(0);
   });
 
   it('renders settlement preview breakdown', async () => {
