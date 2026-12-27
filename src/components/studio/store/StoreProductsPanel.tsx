@@ -2315,7 +2315,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                   }} className="min-h-11 rounded-lg px-2 font-semibold text-purple-700 dark:text-purple-300">Clear filters</button>}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2">
                   {pagedManagedCollections.map((collection) => {
                     const status = String(collection.status || 'PUBLISHED').toUpperCase();
                     const isArchived = status === 'ARCHIVED';
@@ -2326,7 +2326,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     const isMenuOpen = dropdownManager.openId === collectionMenuId;
 
                     return (
-                      <article key={collection.id} className="relative min-w-0 rounded-xl border border-gray-200/70 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900/70">
+                      <article key={collection.id} className="relative flex min-w-0 flex-col rounded-xl border border-gray-200/70 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900/70">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <h4 className="break-words text-sm font-bold text-theme">{collection.name}</h4>
@@ -2341,6 +2341,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             : isArchived ? 'surface-control text-theme-secondary'
                             : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
                           }`}>{status === 'IN_REVIEW' ? 'In Review' : status}</span>
+                            {publicationBlockerText && <p className="mt-0.5 break-words text-xs text-theme-secondary">{publicationBlockerText}</p>}
                           </div>
                           <div className="collection-menu-host relative shrink-0">
                             <button
@@ -2391,15 +2392,16 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             )}
                           </div>
                         </div>
-                        <button type="button"
-                          aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
-                          className="mt-2 block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
-                          onClick={() => handleOpenCollectionView(collection)}>
-                          <StudioCollectionMedia images={previewSources} layout="strip" label={`${collection.name} thumbnails`} />
-                        </button>
-                        <div className="mt-1 flex items-center justify-end gap-2">
-                          {publicationBlockerText && <p className="mr-auto min-w-0 text-xs text-theme-secondary">{publicationBlockerText}</p>}
-                          {renderDirectCollectionActions(collection)}
+                        <div className="mt-auto pt-2">
+                          <button type="button"
+                            aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
+                            className="block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
+                            onClick={() => handleOpenCollectionView(collection)}>
+                            <StudioCollectionMedia images={previewSources} layout="strip" label={`${collection.name} thumbnails`} />
+                          </button>
+                          <div className="mt-1 flex items-center justify-end gap-2">
+                            {renderDirectCollectionActions(collection)}
+                          </div>
                         </div>
                       </article>
                     );
