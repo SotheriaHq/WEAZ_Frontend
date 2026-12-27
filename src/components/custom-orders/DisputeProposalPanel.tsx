@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 
 import type { CustomOrderDispute } from '@/api/CustomOrderApi';
 
@@ -13,7 +13,7 @@ export interface DisputeProposal {
 interface Props {
   dispute: Pick<CustomOrderDispute, 'id'> & { proposal?: DisputeProposal | null };
   busy?: boolean;
-  onRespond: (accept: boolean) => void;
+  onRespond: (accept: boolean) => Promise<boolean>;
 }
 
 function describe(proposal: DisputeProposal): string {
@@ -44,11 +44,27 @@ function deadlineLabel(iso: string | null): string | null {
 
 const DisputeProposalPanel: React.FC<Props> = ({ dispute, busy, onRespond }) => {
   const [answered, setAnswered] = useState<null | boolean>(null);
+  const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
   const proposal = dispute.proposal;
   if (!proposal) return null;
 
   const deadline = deadlineLabel(proposal.respondByAt);
   const expired = deadline?.startsWith('This has expired') ?? false;
+
+  const respond = async (accept: boolean) => {
+    if (busy || expired || answered !== null || inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    try {
+      if (await onRespond(accept)) setAnswered(accept);
+    } catch {
+      // The caller owns the request error message. Keep the choices available.
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  };
 
   return (
     <section
@@ -97,22 +113,16 @@ const DisputeProposalPanel: React.FC<Props> = ({ dispute, busy, onRespond }) => 
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy || expired}
-            onClick={() => {
-              setAnswered(true);
-              onRespond(true);
-            }}
+            disabled={busy || pending || expired}
+            onClick={() => void respond(true)}
             className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-60"
           >
             Yes, that works
           </button>
           <button
             type="button"
-            disabled={busy || expired}
-            onClick={() => {
-              setAnswered(false);
-              onRespond(false);
-            }}
+            disabled={busy || pending || expired}
+            onClick={() => void respond(false)}
             className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5"
           >
             No — keep looking at it
