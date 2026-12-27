@@ -4026,3 +4026,8 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   .aru-studio-product-footer .aru-studio-bag-it [data-bag-it-arrow] { display: none; }
   .aru-studio-product-footer .aru-studio-bag-it .wiez-bag-it-chip svg { width: 18px; height: 18px; }
 }
+@container (max-width: 7rem) {
+  /* The narrow desktop grid can be tighter than a mobile card. Reuse the
+     normal readable text size rather than forcing ordinary prices to wrap. */
+  .aru-studio-product-footer .aru-price-current { font-size: 0.875rem; }
+}
