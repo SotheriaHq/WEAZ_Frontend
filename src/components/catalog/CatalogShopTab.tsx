@@ -140,7 +140,7 @@ const CollectionCardMini = memo(function CollectionCardMini({
       onOpen(collection.id, event.currentTarget);
     }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onOpen(collection.id, e.currentTarget);
         }
@@ -756,6 +756,7 @@ function CatalogShopTabSession({
         // committed result. Synchronize the single status, all cached batches,
         // and the Saved/Clips list through the shared clipping policy.
         await Promise.all([
+          queryClient.cancelQueries({ queryKey: queryKeys.saved.status('COLLECTION', collectionId), exact: true }),
           queryClient.cancelQueries({ queryKey: ['saved', 'batch', 'COLLECTION'] }),
           queryClient.cancelQueries({ queryKey: ['saved', 'me'] }),
         ]);

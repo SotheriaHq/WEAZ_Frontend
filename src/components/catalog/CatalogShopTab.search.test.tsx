@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach,describe,expect,it,vi } from 'vitest';
@@ -137,5 +138,63 @@ describe('Catalog Store interactive search',()=>{
   await act(async()=>resolveSave({data:{}}));
   expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBeUndefined();
   expect(await screen.findByRole('button',{name:/^Save collection$/})).toBeEnabled();
+ });
+
+ it('cancels the exact stale single collection status read before committing a save',async()=>{
+  const id='bc692576-3808-4f74-8f4f-0dcfcadb1784';
+  mock.authenticated=true;
+  mock.collections=[{id,title:'Public Capsule',status:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,itemCount:1}];
+  const {query}=mount();
+  const button=await screen.findByRole('button',{name:/^Save collection$/});
+  const key=queryKeys.saved.status('COLLECTION',id);
+  let resolveOld!:(saved:boolean)=>void;
+  const staleRead=query.fetchQuery({queryKey:key,queryFn:()=>new Promise<boolean>(resolve=>{resolveOld=resolve;})}).catch(()=>undefined);
+  await waitFor(()=>expect(resolveOld).toBeTypeOf('function'));
+  fireEvent.click(button);
+  await screen.findByRole('button',{name:/^Unsave collection$/});
+  expect(query.getQueryData(key)).toBe(true);
+  await act(async()=>{resolveOld(false);await staleRead;});
+  expect(query.getQueryData(key)).toBe(true);
+  expect(query.getQueryState(key)?.fetchStatus).toBe('idle');
+  expect(mock.post).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button',{name:/^Unsave collection$/})).toBeEnabled();
+ });
+
+ it.each([['Enter','{Enter}'],['Space',' ']])('keeps desktop collection %s Save/Unsave activation separate from outer card navigation',async(_name,key)=>{
+  const id='bc692576-3808-4f74-8f4f-0dcfcadb1784';
+  mock.authenticated=true;
+  mock.collections=[{id,title:'Public Capsule',status:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,itemCount:1}];
+  const user=userEvent.setup();
+  const original=Object.getOwnPropertyDescriptor(Element.prototype,'scrollIntoView');
+  Object.defineProperty(Element.prototype,'scrollIntoView',{value:vi.fn(),configurable:true});
+  try {
+  mount();
+  const button=await screen.findByRole('button',{name:/^Save collection$/});
+  button.focus();
+  expect(button).toHaveFocus();
+  await user.keyboard(key);
+  const unsave=await screen.findByRole('button',{name:/^Unsave collection$/});
+  expect(mock.post).toHaveBeenCalledExactlyOnceWith('/saved',{targetType:'COLLECTION',targetId:id});
+  expect(screen.queryByLabelText('Collection details')).not.toBeInTheDocument();
+  unsave.focus();
+  await user.keyboard(key);
+  const save=await screen.findByRole('button',{name:/^Save collection$/});
+  expect(mock.delete).toHaveBeenCalledExactlyOnceWith('/saved',{data:{targetType:'COLLECTION',targetId:id}});
+  expect(screen.queryByLabelText('Collection details')).not.toBeInTheDocument();
+
+  // The parent card still opens normally when it, not the nested Save, has focus.
+   const card=save.closest('[role="button"]') as HTMLElement;
+   expect(card).not.toBeNull();
+   card.focus();
+   expect(card).toHaveFocus();
+   await user.keyboard(key);
+   expect(await screen.findByLabelText('Collection details')).toBeVisible();
+   await act(async()=>{await new Promise(resolve=>requestAnimationFrame(()=>resolve(undefined)));});
+   expect(mock.post).toHaveBeenCalledTimes(1);
+   expect(mock.delete).toHaveBeenCalledTimes(1);
+  } finally {
+   if(original)Object.defineProperty(Element.prototype,'scrollIntoView',original);
+   else Reflect.deleteProperty(Element.prototype,'scrollIntoView');
+  }
  });
 });
