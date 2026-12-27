@@ -37,6 +37,7 @@ interface ArchiveProductModalProps {
     thumbnail?: string | null;
     archivedAt?: string | null;
     publicationStatus?: string | null;
+    moderationLocked?: boolean;
   } | null;
   mode?: 'archive' | 'unarchive';
 }
@@ -62,7 +63,7 @@ const ArchiveProductModal: React.FC<ArchiveProductModalProps> = ({
 
   const isArchiving = mode === 'archive';
   const moderationStatus = ['CHANGES_REQUESTED', 'REJECTED', 'REMOVED'];
-  const keepsModerationStatus = moderationStatus.includes(product.publicationStatus ?? '');
+  const keepsModerationStatus = product.moderationLocked === true || moderationStatus.includes(product.publicationStatus ?? '');
   const productImage = product.thumbnail || product.images?.[0];
   const showFallback = !productImage || imageError;
   const initials = getProductInitials(product.name);
@@ -88,7 +89,9 @@ const ArchiveProductModal: React.FC<ArchiveProductModalProps> = ({
         toast.success(`"${product.name}" has been archived`);
       } else {
         const restored = await productApi.unarchiveProduct(product.id);
-        if (restored?.publicationStatus === 'DRAFT' && restored.isActive === false) {
+        if (restored?.moderationLocked === true && restored.isActive === false) {
+          toast.success(`"${product.name}" has been restored, but remains unpublished pending admin authorization`);
+        } else if (restored?.publicationStatus === 'DRAFT' && restored.isActive === false) {
           toast.success(`"${product.name}" has been restored as a draft`);
         } else if (moderationStatus.includes(restored?.publicationStatus ?? '') && restored.isActive === false) {
           toast.success(`"${product.name}" has been restored without changing its moderation status`);
@@ -233,7 +236,7 @@ const ArchiveProductModal: React.FC<ArchiveProductModalProps> = ({
                       {keepsModerationStatus ? (
                         <>Restoring this product keeps its existing moderation status. It will not be visible to shoppers.</>
                       ) : (
-                        <>Restored products return as <strong>drafts</strong>. They stay private until submitted and published again.</>
+                        <>Restored products normally return as <strong>drafts</strong>. They stay private until submitted and published again. Existing moderation restrictions are retained.</>
                       )}
                     </p>
                   </div>

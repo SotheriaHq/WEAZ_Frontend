@@ -39,6 +39,13 @@ describe('archive restoration presentation', () => {
     fireEvent.click(screen.getByRole('button', { name: /Restore Product/i }));
     await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('"Test garment" has been restored without changing its moderation status'));
   });
+  it('reports an admin-locked restored Published record as unpublished pending admin authorization', async () => {
+    mocks.unarchiveProduct.mockResolvedValue({ publicationStatus: 'PUBLISHED', isActive: false, moderationLocked: true });
+    setup();
+    expect(screen.getByText(/Existing moderation restrictions are retained/i)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Restore Product/i }));
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('"Test garment" has been restored, but remains unpublished pending admin authorization'));
+  });
   it('does not falsely report a Draft for a stale published response', async () => {
     mocks.unarchiveProduct.mockResolvedValue({ publicationStatus: 'PUBLISHED', isActive: false });
     const { onArchived } = setup();

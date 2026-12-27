@@ -262,6 +262,7 @@ export interface ProductDto {
   lowStockThreshold?: number;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   isActive?: boolean;
+  moderationLocked?: boolean;
   publicationStatus?: string | null;
   reviewMode?: string | null;
   submissionId?: string | null;
