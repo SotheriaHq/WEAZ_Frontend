@@ -633,3 +633,38 @@ test('desktop Runway retains image selection when switching Gallery and Stage', 
   await expect(gallery.getByRole('button',{name:'View image 1'})).not.toHaveAttribute('aria-current','true');
   await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[1].width);
 });
+
+
+// The public design's own Back action must restore the selected image, not
+// merely the original recommendation anchor.
+test('desktop Runway recommendation Back retains the original selected image', async ({page}) => {
+  await page.setViewportSize({width:1363,height:936});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await installMocks(page);
+  await page.goto('/runway?feedMode=designFocus&anchorDesignId=col-1');
+  await dismissFixtureConsent(page);
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  if(await guide.isVisible()) await guide.getByRole('button',{name:'Skip tour'}).click();
+  const originURL=page.url();
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const rail=page.getByRole('complementary',{name:'Discover more designs'});
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  const photo=stage.locator('[data-runway-content]');
+  const gallery=photo.getByLabel('Design gallery');
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  await expect(stage.locator('[data-active-design]')).toHaveAttribute('data-active-design','col-1');
+  await expect(gallery.getByRole('button',{name:'View image 1'})).toHaveAttribute('aria-current','true');
+  await gallery.getByRole('button',{name:'View image 2'}).click();
+  await expect(gallery.getByRole('button',{name:'View image 2'})).toHaveAttribute('aria-current','true');
+  await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[1].width);
+  await rail.getByRole('button',{name:'Buba Set',exact:true}).click();
+  await expect(page).toHaveURL(/anchorDesignId=col-2/);
+  await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await page.getByRole('button',{name:/Back$/}).click();
+  await expect(page).toHaveURL(originURL);
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  await expect(stage.locator('[data-active-design]')).toHaveAttribute('data-active-design','col-1');
+  await expect(gallery.getByRole('button',{name:'View image 2'})).toHaveAttribute('aria-current','true');
+  await expect(gallery.getByRole('button',{name:'View image 1'})).not.toHaveAttribute('aria-current','true');
+  await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[1].width);
+});
