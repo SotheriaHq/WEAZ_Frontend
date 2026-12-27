@@ -1,4 +1,5 @@
 import type { CustomOrderStatus } from '@/api/CustomOrderApi';
+import { DISPUTE_DEADLINE_NOTE } from '@/lib/customOrderDisputeNote';
 
 export const buyerLifecyclePresentation = (status?: CustomOrderStatus | null) => {
   switch (status) {
@@ -20,6 +21,32 @@ export const buyerLifecyclePresentation = (status?: CustomOrderStatus | null) =>
     case 'REJECTED_BY_BRAND':
     case 'CANCELLED_BY_BUYER_PRE_ACCEPTANCE':
       return { label: 'Cancelled', headline: 'This custom order was cancelled', description: 'Follow any refund status and order records below.' };
+    default:
+      return null;
+  }
+};
+
+/** Presentation only. Recorded promises and progress events remain available,
+ * but an ended order or one under issue review does not have a current
+ * production step or a live visual countdown. This does not change deadlines
+ * on the server, queue eligibility, dispute rights or settlement. */
+export const buyerInactiveProductionPresentation = (
+  status?: CustomOrderStatus | null,
+  canResubmit = false,
+): { label: string; deadlineNote: string } | null => {
+  const lifecycle = buyerLifecyclePresentation(status);
+  if (!lifecycle) return canResubmit ? { label: 'Cancelled', deadlineNote: 'Recorded promise; no active countdown.' } : null;
+  switch (status) {
+    case 'DISPUTED':
+      return { label: lifecycle.label, deadlineNote: DISPUTE_DEADLINE_NOTE };
+    case 'DELIVERY_ISSUE_REPORTED':
+      return { label: lifecycle.label, deadlineNote: 'Issue under review. Recorded promise dates are unchanged.' };
+    case 'COMPLETED':
+    case 'CLOSED':
+    case 'REFUND_IN_PROGRESS':
+    case 'REJECTED_BY_BRAND':
+    case 'CANCELLED_BY_BUYER_PRE_ACCEPTANCE':
+      return { label: lifecycle.label, deadlineNote: 'Recorded promise; no active countdown.' };
     default:
       return null;
   }
