@@ -3,7 +3,7 @@ import { readCollectionProductHandoff, resolveCollectionHandoff, restoreCollecti
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags } from "@/utils/collectionBuilderDraft";
+import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, normalizeFilterSelectionFromDetail, collectionDraftFilterMetadata, verifyCollectionDraftFilters, hasCollectionFilterReadback } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -157,59 +157,6 @@ const areFilterSelectionsEqual = (
   }
 
   return true;
-};
-
-const normalizeFilterSelectionFromDetail = (detail: any): FilterSelection => {
-  if (!detail || typeof detail !== "object") return {};
-
-  const mapSelection = (input: unknown): FilterSelection => {
-    if (!input || typeof input !== "object" || Array.isArray(input)) {
-      return {};
-    }
-    const next: FilterSelection = {};
-    Object.entries(input as Record<string, unknown>).forEach(
-      ([dimensionId, value]) => {
-        if (!dimensionId) return;
-        const values = Array.isArray(value)
-          ? value.filter((item): item is string => typeof item === "string")
-          : [];
-        if (values.length > 0) {
-          next[dimensionId] = Array.from(new Set(values));
-        }
-      },
-    );
-    return next;
-  };
-
-  const directSelection = mapSelection((detail as any).filterSelection);
-  if (Object.keys(directSelection).length > 0) return directSelection;
-
-  const rows = Array.isArray((detail as any).filters)
-    ? ((detail as any).filters as any[])
-    : [];
-  if (rows.length === 0) return {};
-
-  const next: FilterSelection = {};
-  rows.forEach((row) => {
-    const dimensionId =
-      (typeof row?.dimensionId === "string" && row.dimensionId) ||
-      (typeof row?.dimension?.id === "string" && row.dimension.id) ||
-      (typeof row?.filterValue?.dimensionId === "string" &&
-        row.filterValue.dimensionId) ||
-      "";
-    const valueId =
-      (typeof row?.valueId === "string" && row.valueId) ||
-      (typeof row?.filterValueId === "string" && row.filterValueId) ||
-      (typeof row?.filterValue?.id === "string" && row.filterValue.id) ||
-      "";
-    if (!dimensionId || !valueId) return;
-    const current = next[dimensionId] ?? [];
-    if (!current.includes(valueId)) {
-      next[dimensionId] = [...current, valueId];
-    }
-  });
-
-  return next;
 };
 
 const normalizeFilterSelectionFromProduct = (raw: any): FilterSelection => {
@@ -804,6 +751,13 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
     const loadDraftDetails = async () => {
       if (!collectionSessionId) return;
       if (hydratedSessionRef.current === collectionSessionId) return;
+      // This editor just initialized this empty session itself. Its current
+      // title, selected products and filter choices are newer than the empty
+      // server snapshot; the first authoritative read follows finalization.
+      if (autoCleanupSessionRef.current && !prefillCollectionId && !restoredDraftSnapshotRef.current) {
+        hydratedSessionRef.current = collectionSessionId;
+        return;
+      }
       setCollectionLoadError(null);
       let detail: any = null;
       try {
@@ -822,6 +776,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       if (!mounted) return;
       if (!detail || (detail.id && detail.id !== collectionSessionId) || !["DRAFT", "PUBLISHED", "ARCHIVED", "IN_REVIEW", "CHANGES_REQUESTED", "REJECTED"].includes(detail.status)) {
         setCollectionLoadError("Couldn’t load the collection. Try again.");
+        return;
+      }
+      if (returnMode === 'edit' && !hasCollectionFilterReadback(detail)) {
+        setCollectionLoadError('Couldn’t confirm the saved style details. Try again.');
         return;
       }
       hydratedSessionRef.current = collectionSessionId;
@@ -938,7 +896,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
         if (savedTags.length > 0) setHasManualTagEdits(true);
 
         const detailFilterSelection = normalizeFilterSelectionFromDetail(detail);
-        if (Object.keys(detailFilterSelection).length > 0) {
+        if (Object.keys(detailFilterSelection).length > 0 || returnMode === 'edit') {
           setHasManualFilterEdits(true);
           setFilterSelection(detailFilterSelection);
           try {
@@ -949,7 +907,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
           } catch {
             // Ignore localStorage errors
           }
-        } else {
+        } else if (returnMode !== 'edit') {
           try {
             const raw = localStorage.getItem(
               `${FILTER_SELECTION_STORAGE_PREFIX}${collectionSessionId}`,
@@ -976,6 +934,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
     collectionLoadAttempt,
     collectionSessionId,
     navigate,
+    prefillCollectionId,
     preselectProductId,
     returnMode,
     setHasManualTagEdits,
@@ -1448,37 +1407,49 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
 
     if (missingMetadataIds.length === 0) return;
 
-    let mounted = true;
+    missingMetadataIds.forEach(id => hydratedSelectionMetaRef.current.add(id));
     const hydrateMissingMetadata = async () => {
-      const hydrated: StoreProduct[] = [];
-
-      for (const productId of missingMetadataIds) {
-        hydratedSelectionMetaRef.current.add(productId);
+      const results = await Promise.all(missingMetadataIds.map(async productId => {
         try {
-          const detail = await productApi.getProduct(productId);
-          const normalized = normalizeLinkedProduct(detail);
-          if (normalized) hydrated.push(normalized);
+          return normalizeLinkedProduct(await productApi.getProduct(productId));
         } catch {
-          // hydration fetch failed – ignore this product
+          // A failed detail request must not masquerade as an empty filter set.
+          // The authoritative collection save still derives inherited filters.
+          return null;
         }
-      }
+      }));
+      const hydrated = results.filter((product): product is StoreProduct => product !== null);
 
-      if (!mounted || hydrated.length === 0) return;
+      // Product and linked-detail requests can settle in either order. Keep
+      // the original owner-scoped request alive across ordinary product-list
+      // updates; only an actual editor unmount invalidates its result.
+      if (!editorMountedRef.current || hydrated.length === 0) return;
 
       setProducts((prev) => {
         const byId = new Map(prev.map((product) => [product.id, product]));
         hydrated.forEach((product) => {
           const existing = byId.get(product.id);
-          byId.set(product.id, existing ? { ...existing, ...product } : product);
+          const existingSelection = normalizeFilterSelectionFromProduct(existing);
+          byId.set(product.id, existing ? {
+            ...product, ...existing,
+            ...(Object.keys(existingSelection).length === 0 ? {
+              filterSelection: product.filterSelection,
+              filters: product.filters,
+              filterValueIds: product.filterValueIds,
+            } : {}),
+            ...(!hasRenderableMedia(existing) ? {
+              thumbnail: product.thumbnail,
+              images: product.images,
+              ...((product as any).media ? { media: (product as any).media } : {}),
+              ...((product as any).mediaIds ? { mediaIds: (product as any).mediaIds } : {}),
+            } : {}),
+          } : product);
         });
         return Array.from(byId.values());
       });
     };
 
     void hydrateMissingMetadata();
-    return () => {
-      mounted = false;
-    };
   }, [
     products,
     queuedDraftProductsByProductId,
@@ -1885,7 +1856,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
         categoryId: categoryId || undefined,
         categoryTypeId: categoryTypeId || undefined,
         tags: tagsToSave,
-        filterValueIds: selectedFilterValueIds,
+        ...collectionDraftFilterMetadata(selectedFilterValueIds, hasManualFilterEdits),
         isAvailableInStore: true,
         subCategoryId: categoryTypeId || undefined,
       };
@@ -1922,11 +1893,28 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
       if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
       if (membership.positions.length) await reorderCollectionProducts(sessionId, membership.positions);
+      // Membership already changed even if final confirmation below fails.
+      // Keep the same session and membership on retry; never initialize a new draft.
+      setExistingLinkedProductIds(nextIds);
 
       await finalizeStoreCollection(sessionId, {
         action,
         collectionMetadata: metadataPayload,
       });
+
+      if (action === 'draft') {
+        let confirmed = false;
+        try {
+          const detail = await brandApi.getCollectionDetail(sessionId, { scope: 'store', forceRefresh: true });
+          confirmed = verifyCollectionDraftFilters(detail, sessionId,
+            hasManualFilterEdits || selectedFilterValueIds.length > 0 ? selectedFilterValueIds : undefined);
+        } catch { /* stay in this editor with the attempted values */ }
+        if (!editorMountedRef.current) return;
+        if (!confirmed) {
+          toast.error('Draft style details could not be confirmed. Keep this editor open and retry saving.');
+          return;
+        }
+      }
 
       const selectedSet = new Set(orderedSelectedProductIds);
       const orphanedDraftIds = sessionDraftProductIds.filter(

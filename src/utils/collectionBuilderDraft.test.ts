@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
-import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags } from './collectionBuilderDraft';
+import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, collectionDraftFilterMetadata, verifyCollectionDraftFilters, normalizeFilterSelectionFromDetail } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
   it('protects hydrated collection filter IDs from later product-derived suggestions', () => {
-    expect(source).toMatch(/const detailFilterSelection = normalizeFilterSelectionFromDetail\(detail\);\s*if \(Object.keys\(detailFilterSelection\).length > 0\) \{\s*setHasManualFilterEdits\(true\);\s*setFilterSelection\(detailFilterSelection\);/);
+    expect(source).toContain("if (Object.keys(detailFilterSelection).length > 0 || returnMode === 'edit'");
+    expect(source).toMatch(/setHasManualFilterEdits\(true\);\s*setFilterSelection\(detailFilterSelection\);/);
     expect(source).toMatch(/if \(!hasManualFilterEdits\) \{\s*const inferredSelection: FilterSelection/);
-    expect(source).toContain('filterValueIds: selectedFilterValueIds');
+    expect(source).toContain('collectionDraftFilterMetadata(selectedFilterValueIds, hasManualFilterEdits)');
   });
 
   it('recovers only matching auto-resumed missing drafts, not an edit, handoff, or temporary failure', () => {
@@ -108,4 +109,28 @@ describe('hybrid collection builder', () => {
     expect(source).toContain('!controller.signal.aborted && !manualTagEditsRef.current');
   });
 
+});
+
+
+describe('store collection classifier persistence proof', () => {
+  it('omits inherited IDs even when product details arrive late, but retains explicit manual clear', () => {
+    expect(collectionDraftFilterMetadata([],false)).toEqual({});
+    expect(collectionDraftFilterMetadata(['a','b'],false)).toEqual({});
+    expect(collectionDraftFilterMetadata([],true)).toEqual({filterValueIds:[]});
+    expect(collectionDraftFilterMetadata(['a','b','a'],true)).toEqual({filterValueIds:['a','b']});
+  });
+  it('proves exact grouped IDs on a fresh draft response and rejects wrong identity, incomplete or conflicting metadata', () => {
+    const selection=Object.fromEntries(Array.from({length:6},(_,i)=>['dimension-'+i,['value-'+i+'-1','value-'+i+'-2']]));
+    const ids=Object.values(selection).flat();
+    const detail={id:'exact-draft',status:'DRAFT',filterSelection:selection,filterValueIds:ids};
+    expect(normalizeFilterSelectionFromDetail(detail)).toEqual(selection);
+    expect(verifyCollectionDraftFilters(detail,'exact-draft',ids)).toBe(true);
+    expect(verifyCollectionDraftFilters(detail,'exact-draft')).toBe(true);
+    expect(verifyCollectionDraftFilters(detail,'other',ids)).toBe(false);
+    expect(verifyCollectionDraftFilters({...detail,status:'PUBLISHED'},'exact-draft',ids)).toBe(false);
+    expect(verifyCollectionDraftFilters({...detail,filterSelection:{},filterValueIds:[]},'exact-draft',ids)).toBe(false);
+    expect(verifyCollectionDraftFilters({...detail,filterSelection:{},filterValueIds:[]},'exact-draft',[])).toBe(true);
+    expect(verifyCollectionDraftFilters({...detail,filterValueIds:ids.slice(1)},'exact-draft',ids)).toBe(false);
+    expect(verifyCollectionDraftFilters({id:'exact-draft',status:'DRAFT',filterValueIds:ids},'exact-draft',ids)).toBe(false);
+  });
 });
