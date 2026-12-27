@@ -88,7 +88,7 @@ describe('Catalog Store interactive search',()=>{
   let resolveSave!:(value:unknown)=>void;
   mock.post.mockImplementationOnce(()=>new Promise(r=>{resolveSave=r;}));
   const {query}=mount();
-  const button=await screen.findByRole('button',{name:'Save collection',exact:true});
+  const button=await screen.findByRole('button',{name:/^Save collection$/});
   const key=queryKeys.saved.batch('COLLECTION',[id,otherId]);
   const otherBatch=queryKeys.saved.batch('COLLECTION',[id]);
   query.setQueryData(key,{[id]:false,[otherId]:false});
@@ -101,8 +101,9 @@ describe('Catalog Store interactive search',()=>{
   expect(mock.post).toHaveBeenCalledTimes(1);
   expect(mock.post).toHaveBeenCalledWith('/saved',{targetType:'COLLECTION',targetId:id});
   expect(button).toBeDisabled();
+  expect(screen.getByRole('heading',{name:'Featured Collections'})).toBeVisible();
   await act(async()=>resolveSave({data:{}}));
-  const unsave=await screen.findByRole('button',{name:'Unsave collection',exact:true});
+  const unsave=await screen.findByRole('button',{name:/^Unsave collection$/});
   expect(unsave).toBeEnabled();
   expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBe(true);
   expect(query.getQueryData(key)).toEqual({[id]:true,[otherId]:false});
@@ -111,7 +112,7 @@ describe('Catalog Store interactive search',()=>{
   expect(screen.getByRole('heading',{name:'Featured Collections'})).toBeVisible();
 
   fireEvent.click(unsave);
-  await waitFor(()=>expect(screen.getByRole('button',{name:'Save collection',exact:true})).toBeEnabled());
+  await waitFor(()=>expect(screen.getByRole('button',{name:/^Save collection$/})).toBeEnabled());
   expect(mock.delete).toHaveBeenCalledTimes(1);
   expect(mock.delete).toHaveBeenCalledWith('/saved',{data:{targetType:'COLLECTION',targetId:id}});
   expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBe(false);
@@ -124,17 +125,17 @@ describe('Catalog Store interactive search',()=>{
   mock.collections=[{id,title:'Public Capsule',status:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,itemCount:1}];
   mock.post.mockRejectedValueOnce(new Error('Unavailable'));
   const {query}=mount();
-  fireEvent.click(await screen.findByRole('button',{name:'Save collection',exact:true}));
-  await waitFor(()=>expect(screen.getByRole('button',{name:'Save collection',exact:true})).toBeEnabled());
+  fireEvent.click(await screen.findByRole('button',{name:/^Save collection$/}));
+  await waitFor(()=>expect(screen.getByRole('button',{name:/^Save collection$/})).toBeEnabled());
   expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBeUndefined();
 
   let resolveSave!:(value:unknown)=>void;
   mock.post.mockImplementationOnce(()=>new Promise(r=>{resolveSave=r;}));
-  fireEvent.click(screen.getByRole('button',{name:'Save collection',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:/^Save collection$/}));
   await waitFor(()=>expect(resolveSave).toBeTypeOf('function'));
   act(()=>{mock.scope++;mock.identity='new-actor';mock.listeners.forEach(f=>f());});
   await act(async()=>resolveSave({data:{}}));
   expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBeUndefined();
-  expect(await screen.findByRole('button',{name:'Save collection',exact:true})).toBeEnabled();
+  expect(await screen.findByRole('button',{name:/^Save collection$/})).toBeEnabled();
  });
 });
