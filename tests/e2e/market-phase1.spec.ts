@@ -459,10 +459,12 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     const media = frame.getBoundingClientRect();
     const picture = image.getBoundingClientRect();
     const action = button.getBoundingClientRect();
+    const metadata=article.querySelector('[data-public-product-metadata]');
+    const metadataGap=metadata?action.top-metadata.getBoundingClientRect().bottom:null;
     return {
       height: card.height, top: card.top, mediaHeight: media.height, mediaRatio: media.height / media.width,
       fill: Math.abs(picture.width - media.width) + Math.abs(picture.height - media.height),
-      fit: getComputedStyle(image).objectFit, actionTop: action.top, bottomGap: card.bottom - action.bottom,
+      fit: getComputedStyle(image).objectFit, actionTop: action.top, bottomGap: card.bottom - action.bottom, metadataGap,
       backdropFilter: backdrop ? getComputedStyle(backdrop.querySelector('img')!).filter : 'none',
       tintAlpha: tint ? Number((getComputedStyle(tint).backgroundColor.match(/[\d.]+(?=\))/) ?? ['1'])[0]) : 0,
       tintChannel: tint ? Number((getComputedStyle(tint).backgroundColor.match(/\d+/) ?? ['0'])[0]) : -1,
@@ -509,6 +511,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         expect(item.backdropFilter).toContain('blur');
         expect(item.photoAbove).toBe(true);
         expect(item.bottomGap).toBeLessThanOrEqual(16);
+        if(item.metadataGap!==null) expect(item.metadataGap).toBeLessThanOrEqual(9);
         expect(item.titleClamp).toBe('2');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -553,6 +556,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         // Compact metadata: no empty band under the action, no stretched gap above it.
         expect(item.bottomGap).toBeLessThanOrEqual(12);
         expect(item.bottomGap).toBeGreaterThanOrEqual(6);
+        if(item.metadataGap!==null) expect(item.metadataGap).toBeLessThanOrEqual(9);
         // The photograph takes most of the card; metadata stays compact.
         expect(item.mediaHeight / item.height).toBeGreaterThan(0.6);
       }

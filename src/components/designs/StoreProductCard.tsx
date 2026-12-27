@@ -811,9 +811,9 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         ) : null}
       </ProductTile.Media>
 
-      <ProductTile.Body compact={alignMarketCard}>
-        <div className="min-w-0">
-          <ProductTile.Title wrap={!alignMarketCard} title={alignMarketCard ? product.name : undefined}>{product.name}</ProductTile.Title>
+      <ProductTile.Body compact={alignMarketCard} className="!justify-end" data-public-product-body>
+        <div className="min-w-0" data-public-product-metadata>
+          <ProductTile.Title naturalFlow={!alignMarketCard} wrap={!alignMarketCard} title={alignMarketCard ? product.name : undefined}>{product.name}</ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
             {isOwnerView ? (
               <span className="inline-flex items-center gap-1">
@@ -850,9 +850,9 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
         </div>
 
         {!isOwnerView ? (
-          <div className={`relative flex items-center ${alignMarketCard ? "mt-auto pt-0.5" : "pt-1.5"}`}>
+          <div className="relative flex items-center pt-0.5" data-public-product-actions>
             {ordersOff ? (
-              <OrdersOffStamp className={alignMarketCard ? "top-0.5" : "top-1.5"} />
+              <OrdersOffStamp className="top-0.5" />
             ) : null}
             <BagItButton
               onClick={() => {
@@ -865,7 +865,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
             />
           </div>
         ) : onEdit ? (
-          <div className="flex items-center pt-1.5">
+          <div className="flex items-center pt-0.5" data-public-product-actions>
             <button
               type="button"
               onClick={(event) => {
