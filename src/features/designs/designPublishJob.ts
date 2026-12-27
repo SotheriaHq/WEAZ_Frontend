@@ -225,6 +225,12 @@ export async function runDesignPublishJob(input: DesignPublishJobInput): Promise
   };
 
   try {
+    if (input.existingDesignId && input.files.length > 0) {
+      // Older queued recoveries must not submit an existing design while
+      // silently omitting local media. The editor now persists exact assets
+      // before queueing this metadata-only submission.
+      throw new Error('Visual assets are not yet confirmed on this draft. Reopen the design to save them before publishing.');
+    }
     try {
       await DesignApi.acknowledgeContentPolicy();
     } catch (ackError) {

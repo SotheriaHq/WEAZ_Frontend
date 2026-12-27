@@ -153,3 +153,148 @@ for (const width of [390,1440]) {
     expect(unexpectedWrites).toEqual([]);
   });
 }
+
+const existingDesignId='44444444-4444-4444-8444-444444444444';
+const existingTitle='Synthetic existing private draft';
+const requiredViews=['FRONT','BACK','LEFT_SIDE','RIGHT_SIDE'];
+const draftConfig={
+  id:'fixture-config',brandId,sourceType:'DESIGN',sourceId:existingDesignId,title:existingTitle,
+  buyerInstructionText:'Confirm synthetic measurements and fabric.',requiredMeasurementKeys:points.map(point=>point.key),
+  requiredFreeformPointIds:[],baseProductionCharge:'95000',fabricCostPerYard:'10000',rushEnabled:false,rushFee:null,
+  rushProductionLeadDays:null,productionLeadDays:2,deliveryMinDays:2,deliveryMaxDays:4,deliveryScope:'Nigeria',
+  revisionPolicy:'One revision after delivery confirmation.',returnPolicy:'Custom orders are not returnable except where required by policy.',
+  defectPolicy:'Defects and material faults are reviewed through support.',fabricSourcingMode:'BRAND_SOURCED',
+  notes:null,isActive:true,currentVersion:1,fabricRuleBasis:{id:'fixture-basis',label:'Fixture basis',measurementKeys:points.map(point=>point.key)},
+  rules:[{id:'fixture-rule',priority:1,conditionsJson:{},outputYards:'4',isFallback:true}],
+};
+async function installExistingDraft(page:Page,mode:'retry-save'|'publish'){
+  const unexpectedWrites:string[]=[];
+  await installOwnerMocks(page,unexpectedWrites);
+  let medias:Array<Record<string,unknown>>=[],coverMediaId:string|undefined,status='DRAFT',draftVersion=3;
+  const initializations:unknown[]=[],uploads:string[]=[],finalizations:Array<{body:any;key:string}>=[],metadataWrites:unknown[]=[],orderedActions:string[]=[];
+  let releaseFirstFinalize!:()=>void;
+  const firstFinalizeBarrier=new Promise<void>(resolve=>{releaseFirstFinalize=resolve;});
+  const response=(route:import('@playwright/test').Route,data:unknown,statusCode=200)=>route.fulfill({
+    status:statusCode,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PATCH,PUT,OPTIONS','access-control-allow-headers':route.request().headers()['access-control-request-headers']??'authorization,content-type,idempotency-key'},
+    contentType:'application/json',body:JSON.stringify({statusCode,data,message:statusCode>=400?'Synthetic failure':'OK'}),
+  });
+  const detail=()=>({id:existingDesignId,title:existingTitle,description:'Existing synthetic commercial description',minPrice:95000,maxPrice:140000,tags:['fixtureweave'],categoryId,subCategoryId:types[0].id,type:'EVERYBODY',visibility:'PRIVATE',status,publicationStatus:status,draftVersion,coverMediaId,medias,filters:[{dimensionId:'dimension-style',valueId:'fixture-style'}],customMeasurementKeys:points.map(point=>point.key)});
+  await page.route(new RegExp('/designs/'+existingDesignId+'(?:/|\\?|$)'),async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname,method=req.method();
+    if(method==='OPTIONS')return route.fallback();
+    if(path.endsWith('/designs/'+existingDesignId)&&method==='GET')return response(route,detail());
+    if(path.endsWith('/designs/'+existingDesignId)&&method==='PATCH'){
+      metadataWrites.push(req.postDataJSON());orderedActions.push('metadata');
+      return response(route,detail());
+    }
+    if(path.endsWith('/custom-order-configuration')&&method==='GET')return response(route,mode==='publish'?draftConfig:null,mode==='publish'?200:404);
+    if(path.endsWith('/media/initialize')&&method==='POST'){
+      const body=req.postDataJSON();
+      initializations.push(body);orderedActions.push('initialize');
+      return response(route,{designId:existingDesignId,uploads:body.files.map((file:any,index:number)=>({fileId:'fixture-file-'+index,expectedKey:'fixture-key-'+index,uploadUrl:origin+'/fixture-media-upload/'+index,method:'PUT',viewSlot:file.viewSlot}))});
+    }
+    if(path.endsWith('/finalize')&&method==='POST'){
+      const body=req.postDataJSON(),key=req.headers()['idempotency-key'];
+      finalizations.push({body,key});orderedActions.push(body.shouldPublish?'publish':'draft-finalize');
+      if(!body.shouldPublish){
+        if(finalizations.length===1)await firstFinalizeBarrier;
+        if(mode==='retry-save'&&finalizations.length===1)return response(route,null,503);
+        medias=body.completions.map((completion:any,index:number)=>({id:'fixture-media-'+index,fileUploadId:completion.fileId,viewSlot:completion.viewSlot,orderIndex:index,file:{id:completion.fileId,url:cover}}));
+        coverMediaId=medias[body.coverIndex]?.id as string;draftVersion++;
+        // The real finalize response can be metadata-only. GET is authoritative.
+        return response(route,{id:existingDesignId,status:'DRAFT',medias:[]});
+      }
+      status='IN_REVIEW';return response(route,{id:existingDesignId,status,publicationStatus:status});
+    }
+    return route.fallback();
+  });
+  await page.route('**/fixture-media-upload/*',route=>{
+    if(route.request().method()!=='PUT')return route.fallback();
+    uploads.push(new URL(route.request().url()).pathname);
+    orderedActions.push('upload');
+    return route.fulfill({status:200,body:''});
+  });
+  await page.route(/\/custom-fabric-rule-bases(?:\?|$)/,route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    return response(route,mode==='publish'?[draftConfig.fabricRuleBasis]:[]);
+  });
+  await page.route(/\/custom-order-configurations\/fixture-config(?:\?|$)/,route=>{
+    if(route.request().method()!=='PATCH'||mode!=='publish')return route.fallback();
+    return response(route,draftConfig);
+  });
+  await page.route(/\/legal\/versions(?:\?|$)/,route=>response(route,{documents:['CONTENT_POLICY','COMMUNITY_GUIDELINES','COPYRIGHT_POLICY'].map(key=>({key,version:'fixture'}))}));
+  await page.route(/\/store\/content-policy\/acknowledge(?:\?|$)/,route=>response(route,{}));
+  return {unexpectedWrites,initializations,uploads,finalizations,metadataWrites,orderedActions,releaseFirstFinalize,getDetail:detail};
+}
+
+async function addExistingDraftMedia(page:Page){
+  await page.goto('/designs/'+existingDesignId+'/edit');
+  await dismissConsent(page);
+  await expect(page.getByPlaceholder("e.g., Summer Breeze '24")).toHaveValue(existingTitle,{timeout:30000});
+  await expect(page.getByText('Visual Assets (0/6)')).toBeVisible();
+  await page.locator('input[type="file"]').first().setInputFiles(['front','back','left','right'].map(name=>({name:`${name}.pre.png`,mimeType:'image/png',buffer:fixturePng})));
+  await expect(page.getByText('Visual Assets (4/6)')).toBeVisible();
+  const left=page.getByRole('img',{name:/^Left side$/i}).locator('xpath=ancestor::button[1]');
+  await left.click();
+  await page.getByRole('button',{name:'Cover',exact:true}).click();
+}
+
+test('existing private draft keeps previews on failure, retries original allocation and saves four exact visual slots',async({page})=>{
+  await page.setViewportSize({width:390,height:840});
+  const fixture=await installExistingDraft(page,'retry-save');
+  await addExistingDraftMedia(page);
+  const save=page.getByRole('button',{name:'Save Draft',exact:true});
+  await save.click();
+  await expect.poll(()=>fixture.finalizations.length).toBe(1);
+  await expect(page).toHaveURL(new RegExp('/designs/'+existingDesignId+'/edit$'));
+  await expect(page.getByRole('button',{name:'Saving…'})).toBeDisabled();
+  expect(fixture.metadataWrites).toEqual([]);
+  fixture.releaseFirstFinalize();
+  await expect(save).toBeEnabled();
+  await expect(page.getByText('Visual Assets (4/6)')).toBeVisible();
+  await expect(page.getByText(/Failed to save draft/)).toBeVisible();
+  expect(fixture.initializations).toHaveLength(1);
+  expect(fixture.uploads).toHaveLength(4);
+  await save.click();
+  await expect(page).toHaveURL(/\/profile\?tab=Content&visibility=Drafts/i,{timeout:30000});
+  expect(fixture.initializations).toHaveLength(1);
+  expect(fixture.uploads).toHaveLength(4);
+  expect(fixture.finalizations).toHaveLength(2);
+  expect(fixture.finalizations[0].key).toBeTruthy();
+  expect(fixture.finalizations[1]).toEqual(fixture.finalizations[0]);
+  expect(fixture.finalizations[0].body).toMatchObject({action:'draft',shouldPublish:false,coverIndex:2,draftVersion:3});
+  expect(fixture.finalizations[0].body.completions.map((entry:any)=>entry.viewSlot)).toEqual(requiredViews);
+  expect(fixture.getDetail().medias.map(entry=>entry.fileUploadId)).toEqual(['fixture-file-0','fixture-file-1','fixture-file-2','fixture-file-3']);
+  expect(fixture.getDetail().coverMediaId).toBe('fixture-media-2');
+  expect(fixture.getDetail().status).toBe('DRAFT');
+  expect(fixture.metadataWrites).toHaveLength(1);
+  expect(fixture.unexpectedWrites).toEqual([]);
+  await page.goto('/designs/'+existingDesignId+'/edit');
+  await expect(page.getByText('Visual Assets (4/6)')).toBeVisible({timeout:30000});
+  const left=page.getByRole('img',{name:/^Left side$/i}).locator('xpath=ancestor::button[1]');
+  await expect(left.getByText('★ Cover')).toBeVisible();
+});
+
+test('existing draft Go live waits for durable media before the separate mock review submission',async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  const fixture=await installExistingDraft(page,'publish');
+  await addExistingDraftMedia(page);
+  await page.getByRole('button',{name:/2\. Commercial & Sizing/}).click();
+  const goLive=page.getByRole('button',{name:'Go live',exact:true});
+  await expect(goLive).toBeEnabled({timeout:30000});
+  await goLive.click();
+  const confirmation=page.getByRole('dialog',{name:'Review before taking design live'});
+  await confirmation.getByRole('button',{name:'Go live',exact:true}).click();
+  await expect.poll(()=>fixture.finalizations.length).toBe(1);
+  expect(fixture.finalizations[0].body.shouldPublish).toBe(false);
+  await expect(page).toHaveURL(new RegExp('/designs/'+existingDesignId+'/edit$'));
+  expect(fixture.orderedActions).not.toContain('publish');
+  fixture.releaseFirstFinalize();
+  await expect.poll(()=>fixture.finalizations.length).toBe(2,{timeout:30000});
+  expect(fixture.finalizations[1].body).toMatchObject({action:'publish',shouldPublish:true,completions:[]});
+  expect(fixture.orderedActions.indexOf('draft-finalize')).toBeLessThan(fixture.orderedActions.indexOf('publish'));
+  expect(fixture.initializations).toHaveLength(1);
+  expect(fixture.uploads).toHaveLength(4);
+  expect(fixture.getDetail().medias).toHaveLength(4);
+  expect(fixture.unexpectedWrites).toEqual([]);
+});

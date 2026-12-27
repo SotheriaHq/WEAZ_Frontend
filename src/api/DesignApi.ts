@@ -185,9 +185,10 @@ export async function finalizeDesignUploads(
     coverIndex?: number;
     draftSessionToken?: string;
     draftVersion?: number;
+    idempotencyKey?: string;
   },
 ) {
-  const idempotencyKey = createIdempotencyKey();
+  const idempotencyKey = options?.idempotencyKey ?? createIdempotencyKey();
   const response = await retryUploadCompletion(() => apiClient.post(
     `/designs/${designId}/finalize`,
     {

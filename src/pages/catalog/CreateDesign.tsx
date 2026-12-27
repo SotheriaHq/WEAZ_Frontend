@@ -68,6 +68,7 @@ import {
   runDesignPublishJob,
   unlockDocumentScroll,
 } from "@/features/designs/designPublishJob";
+import { readExistingDraftMediaBaseline, type ExistingDraftMediaBaseline } from '@/features/designs/existingDraftMedia';
 import { saveDesignPublishRecovery } from "@/features/designs/designPublishRecovery";
 import {
   DESIGN_FIT_PREFERENCE_OPTIONS,
@@ -339,10 +340,11 @@ const CreateDesignInner: React.FC = () => {
   );
   const storeMaxProductionLeadDays = getCustomOrderLeadTimeMaxDays(storeCustomOrderLeadTime);
 
-  const originalItemIds = useRef<Set<string>>(new Set());
+  const existingMediaBaseline = useRef<ExistingDraftMediaBaseline | null>(null);
 
   const {
     uploadDesign,
+    saveExistingMedia,
     isUploading,
     progress,
     perFileProgress,
@@ -408,7 +410,7 @@ const CreateDesignInner: React.FC = () => {
     setStoreCustomOrderLeadTime(storePolicyDefaults.customOrderLeadTime);
   }, [storePolicyDefaults]);
 
-  const disabled = false;
+  const disabled = isSubmitting;
   const isInReview = publicationStatus === 'IN_REVIEW';
   const reviewStatus = useMemo(
     () => normalizeContentReviewStatus(publicationStatus),
@@ -449,6 +451,7 @@ const CreateDesignInner: React.FC = () => {
 
     const loadDesignDetail = async () => {
       if (!isEditMode || !id) return;
+      existingMediaBaseline.current = null;
       try {
         const d = (await DesignApi.getDesignDetail(id)) as any;
         if (!mounted || !d) return;
@@ -497,13 +500,17 @@ const CreateDesignInner: React.FC = () => {
           : {};
         setFilterSelection(draftFilters);
 
+        let baseline: ExistingDraftMediaBaseline | null = null;
+        try {
+          baseline = readExistingDraftMediaBaseline(d, id);
+        } catch {
+          // Do not hide existing previews merely because a legacy response
+          // lacks stable association IDs; saving must still be fenced.
+        }
         const normalizedMedia = normalizeDesignMediaResponse(d);
         if (normalizedMedia.length > 0) {
           const mediaResults = await Promise.all(
             normalizedMedia.map(async (m, index) => {
-              if (m.remoteId) {
-                originalItemIds.current.add(m.remoteId);
-              }
               const signedUrl = m.fileId
                 ? await brandApi.getSignedFileUrl(m.fileId).catch(() => null)
                 : null;
@@ -519,9 +526,16 @@ const CreateDesignInner: React.FC = () => {
               } as MediaItem;
             }),
           );
+          if (!mounted) return;
           const items = mediaResults.filter(Boolean) as MediaItem[];
           setMediaItems(items);
+          const savedCoverIndex = items.findIndex(item => item.remoteId === baseline?.coverId);
+          setCoverIndex(savedCoverIndex >= 0 ? savedCoverIndex : 0);
+        } else {
+          setMediaItems([]);
+          setCoverIndex(0);
         }
+        existingMediaBaseline.current = baseline;
       } catch (error: any) {
         console.error(error);
         toast.error(
@@ -742,16 +756,19 @@ const CreateDesignInner: React.FC = () => {
   }, []);
 
   const handleDelete = (itemId: string) => {
+    if (isSubmitting) return;
     mediaStore.remove(itemId);
   };
 
   const handleSetCover = (index: number) => {
+    if (isSubmitting) return;
     setCoverIndex(index);
     toast.success("Cover image updated");
   };
 
   const handleReorderMedia = useCallback(
     (fromIndex: number, toIndex: number) => {
+      if (isSubmitting) return;
       const current = mediaStore.items;
       if (fromIndex < 0 || fromIndex >= current.length) return;
       const bounded = Math.min(Math.max(toIndex, 0), current.length - 1);
@@ -771,7 +788,7 @@ const CreateDesignInner: React.FC = () => {
       setSelectedIndex(followIndex);
       setCoverIndex(followIndex);
     },
-    [mediaStore],
+    [mediaStore, isSubmitting],
   );
 
   const handleSlotDrop = useCallback(
@@ -887,7 +904,8 @@ const CreateDesignInner: React.FC = () => {
 
   useEffect(() => {
     const hasUnsavedNewContent =
-      !isEditMode && !lastSaved && (title.trim().length > 0 || files.length > 0);
+      (!isEditMode && !lastSaved && (title.trim().length > 0 || files.length > 0)) ||
+      (isEditMode && files.some(item => !item.remoteId && item.file instanceof File));
     if (!hasUnsavedNewContent) return;
     const handler = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -895,7 +913,7 @@ const CreateDesignInner: React.FC = () => {
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [files.length, isEditMode, lastSaved, title]);
+  }, [files, isEditMode, lastSaved, title]);
 
   const handleCategoryChange = (value: string) => {
     setPendingProposal(null);
@@ -960,19 +978,30 @@ const CreateDesignInner: React.FC = () => {
     }
   };
 
+  const saveCurrentExistingMedia = async (designId: string) => {
+    const baseline = existingMediaBaseline.current;
+    if (!baseline || baseline.designId !== designId) {
+      throw new Error('The saved visual assets are still loading. Reopen the design before saving.');
+    }
+    const confirmed = await saveExistingMedia(baseline, [...files], coverIndex);
+    if (confirmed !== baseline) {
+      existingMediaBaseline.current = confirmed;
+      // Keep the current previews, but replace local-only items with their
+      // proven durable association IDs so a later metadata failure cannot
+      // re-upload the same assets when the editor retries.
+      setMediaItems(files.map((item,index) => ({
+        ...item, remoteId: confirmed.rows[index].remoteId, file: undefined,
+        viewSlot: confirmed.rows[index].viewSlot,
+      })));
+    }
+  };
+
   const executeSaveDraft = async () => {
     if (isSubmitting) return;
 
     setSubmitIntent("draft");
     setIsSubmitting(true);
     try {
-      if (isEditMode && id) {
-        await customOrderEditorRef.current?.saveConfiguration({
-          silentSuccess: true,
-          silent: true,
-        });
-      }
-
       const parsedMinPrice = minPrice ? parseFloat(minPrice) : undefined;
       const parsedMaxPrice = maxPrice ? parseFloat(maxPrice) : undefined;
       const draftTitle = title.trim() || "Untitled Draft";
@@ -982,6 +1011,11 @@ const CreateDesignInner: React.FC = () => {
       );
 
       if (isEditMode && id) {
+        await saveCurrentExistingMedia(id);
+        await customOrderEditorRef.current?.saveConfiguration({
+          silentSuccess: true,
+          silent: true,
+        });
         await DesignApi.updateDesign(id, {
           title: draftTitle,
           description,
@@ -1122,7 +1156,7 @@ const CreateDesignInner: React.FC = () => {
               ? ((error as any).stage as string)
               : undefined;
 
-          if (failedDesignId && failedStage === 'finalize') {
+          if (failedDesignId && failedStage === 'finalize' && filesSnapshot.length === 0) {
             try {
               await DesignApi.getDesignDetail(failedDesignId, { forceRefresh: true });
               updatePublishTask(
@@ -1288,7 +1322,7 @@ const CreateDesignInner: React.FC = () => {
         return;
       }
 
-      const jobFiles = files
+      let jobFiles = files
         .map((item) => {
           const file = item.file instanceof File ? item.file : null;
           if (!file) return null;
@@ -1320,8 +1354,6 @@ const CreateDesignInner: React.FC = () => {
       const targetAgeGroupSnapshot = targetAgeGroup;
       const measurementGenderSnapshot = measurementGender;
       const designIdSnapshot = id;
-      const coverPreviewUrl = handOverCoverPreview(files[coverIndexSnapshot]);
-
       const inReviewCatalogUrl = '/profile?tab=content&contentStatus=in-review';
 
       if (isEditMode && designIdSnapshot) {
@@ -1333,8 +1365,21 @@ const CreateDesignInner: React.FC = () => {
           setSubmitIntent(null);
           return;
         }
+        try {
+          // Existing design publication cannot silently drop local files.
+          // Persist them into this exact DRAFT and verify readback before
+          // leaving the editor or enqueueing the existing submission job.
+          await saveCurrentExistingMedia(designIdSnapshot);
+          jobFiles = [];
+        } catch (mediaError) {
+          setShowPublishModal(false);
+          const message = mediaError instanceof Error ? mediaError.message : 'Visual assets could not be saved.';
+          toast.error(message);
+          return;
+        }
       }
 
+      const coverPreviewUrl = handOverCoverPreview(files[coverIndexSnapshot]);
       const designMetadata = {
         title: titleSnapshot,
         description: descriptionSnapshot,
@@ -1691,9 +1736,9 @@ const CreateDesignInner: React.FC = () => {
                   onPickForSlot={openPickerForSlot}
                   enabledEmptySlots={nextFillableDesignSlots}
                   onSlotDrop={handleSlotDrop}
-                  onDropFiles={(_slot, dropped) =>
-                    mediaStore.addFiles(dropped, DESIGN_MAX_MEDIA_COUNT)
-                  }
+                  onDropFiles={(_slot, dropped) => {
+                    if (!isSubmitting) mediaStore.addFiles(dropped, DESIGN_MAX_MEDIA_COUNT);
+                  }}
                 />
               ) : (
                 <div className="space-y-3 min-w-0">
@@ -1779,6 +1824,7 @@ const CreateDesignInner: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => selectedFile && handleDelete(selectedFile.id)}
+                          disabled={isSubmitting}
                           className="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 text-rose-500 hover:text-rose-600 transition-all hover:scale-105 active:scale-95"
                         >
                           <FiTrash2 className="w-3.5 h-3.5" />
@@ -1787,6 +1833,7 @@ const CreateDesignInner: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleSetCover(selectedIndex)}
+                          disabled={isSubmitting}
                           className="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 text-amber-500 hover:text-amber-600 transition-all hover:scale-105 active:scale-95"
                         >
                           <FiStar className="w-3.5 h-3.5" />
@@ -1844,6 +1891,7 @@ const CreateDesignInner: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPickerForSlot()}
+                        disabled={isSubmitting}
                         className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl border border-dashed border-purple-500/30 bg-purple-500/5 hover:bg-purple-500/10 flex flex-col items-center justify-center text-purple-600 dark:text-purple-300 text-xs font-semibold cursor-pointer shrink-0 transition-all"
                       >
                         <span className="text-base font-bold leading-none">+</span>
