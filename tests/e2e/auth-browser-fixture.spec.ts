@@ -1,0 +1,239 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+const origin = 'http://127.0.0.1:5176';
+const fixtureApi = 'https://audit-fixture.invalid';
+const ordinary = 'ordinary@example.test';
+const unknown = 'unknown@example.test';
+const googleOnly = 'google-only@example.test';
+const signedInProfile = {
+  id: '11111111-1111-4111-8111-111111111111', type: 'REGULAR', role: 'USER',
+  firstName: 'Synthetic', lastName: 'Observer', email: 'observer@example.test',
+  username: 'synthetic-observer', gender: 'MAN', isEmailVerified: true,
+};
+const sessionToken = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({sub:signedInProfile.id})).toString('base64url') + '.sig';
+const uniformMethods = { password:true, google:true, passwordSetupAvailable:false };
+const googleMethods = { password:false, google:true, passwordSetupAvailable:true };
+const neutralReset = 'If the account is eligible, we’ll send a password reset link. Check your inbox.';
+
+type TraceEntry = { path:string; body:Record<string,unknown>; credentialsPresent:boolean; referrerPresent:boolean };
+type FetchPolicy = { credentials?: RequestCredentials; referrerPolicy?: ReferrerPolicy };
+type FixtureWindow = Window & { fixtureTokenFetchPolicies?: FetchPolicy[] };
+
+async function installFixture(context: BrowserContext, signedIn = false) {
+  const requests: TraceEntry[] = [];
+  const deniedWrites: string[] = [];
+  const deniedExternalDocuments: string[] = [];
+  const deniedProviders: string[] = [];
+  await context.addInitScript(({ profile, token, signedIn }) => {
+    const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,thirdPartySignIn:false,updatedAt:'2026-12-01T00:00:00Z'});
+    localStorage.setItem('aru.consent.v1',consent);
+    localStorage.setItem('wiez.consent',consent);
+    if (signedIn && !localStorage.getItem('fixture-observer-initialized')) {
+      localStorage.setItem('ARU_ACCESS_TOKEN',token);
+      localStorage.setItem('ARU_USER',JSON.stringify(profile));
+      localStorage.setItem('fixture-observer-initialized','yes');
+    }
+    const nativeFetch = window.fetch.bind(window);
+    (window as FixtureWindow).fixtureTokenFetchPolicies = [];
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (/\/auth\/(password-reset\/(request|confirm)|verify-email\/confirm)$/.test(url)) {
+        // Observe policy options only, never a token, email or password.
+        (window as FixtureWindow).fixtureTokenFetchPolicies!.push({
+          credentials:init?.credentials,
+          referrerPolicy:init?.referrerPolicy,
+        });
+      }
+      return nativeFetch(input,init);
+    };
+  }, {profile:signedInProfile,token:sessionToken,signedIn});
+  await context.routeWebSocket(/.*/, socket => socket.close());
+  await context.route('**/*',async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    const method = req.method();
+    if (url.origin === origin && ['GET','HEAD'].includes(method) &&
+        (['document','script','stylesheet','font','image','media'].includes(req.resourceType()) || path === '/version.json')) return route.continue();
+    if (url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
+    if (url.origin !== fixtureApi) {
+      if (/google|appleid|paystack|stripe/i.test(url.hostname)) deniedProviders.push(url.hostname);
+      if (req.resourceType() === 'document') deniedExternalDocuments.push(url.origin);
+      return route.abort('blockedbyclient');
+    }
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS',
+      'access-control-allow-headers':req.headers()['access-control-request-headers'] ?? 'authorization,content-type'};
+    const reply=(status:number,data:unknown)=>route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(data)});
+    const ok=(data:unknown)=>reply(200,{success:true,statusCode:200,message:'OK',data});
+    if (method === 'OPTIONS') return route.fulfill({status:204,headers});
+    if (['GET','POST'].includes(method) && /\/auth\/(profile|refresh|me)$/.test(path)) {
+      return signedIn ? ok({accessToken:sessionToken,user:signedInProfile,...signedInProfile}) : reply(401,{message:'Unauthorized'});
+    }
+    if (method === 'GET') {
+      if (path.includes('/notifications')) return ok({items:[],total:0,count:0,unreadCount:0});
+      if (path.endsWith('/bag/count')) return ok({standardQuantity:0,customLineCount:0,combinedCount:0});
+      if (path.endsWith('/store/status')) return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
+      if (path.endsWith('/users/me')) return signedIn ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
+      return ok({});
+    }
+    if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|confirm)|verify-email\/confirm)$/.test(path)) {
+      const body = req.postDataJSON() as Record<string,unknown>;
+      const allHeaders = await req.allHeaders();
+      requests.push({path,body,credentialsPresent:Boolean(allHeaders.authorization || allHeaders.cookie),referrerPresent:Boolean(allHeaders.referer)});
+      if (path.endsWith('/login-options')) return ok({requestId:'synthetic-options',methods:body.email === googleOnly ? googleMethods : uniformMethods,message:'Available login methods retrieved'});
+      if (path.endsWith('/email-login-code/request')) return ok({message:'If eligible, a code has been sent.'});
+      if (path.endsWith('/password-reset/request')) return ok({message:'If eligible, a reset link has been sent.'});
+      if (path.endsWith('/password-reset/confirm')) return reply(400,{message:'Invalid or expired reset link'});
+      if (path.endsWith('/verify-email/confirm')) return reply(200,{verified:true});
+    }
+    if (method === 'POST' && /\/(telemetry|market-signals)(\/|$)/.test(path)) return ok({});
+    deniedWrites.push(method+' '+path);
+    return reply(403,{message:'Synthetic auth fixture denies unexpected writes'});
+  });
+  const assertIsolated = () => {
+    expect(deniedWrites).toEqual([]);
+    expect(deniedExternalDocuments).toEqual([]);
+    expect(deniedProviders).toEqual([]);
+  };
+  return {requests,assertIsolated};
+}
+
+function authRequests(fixture: Awaited<ReturnType<typeof installFixture>>, suffix: string) {
+  return fixture.requests.filter(request=>request.path.endsWith(suffix));
+}
+async function assertTokenPolicy(page:Page) {
+  const policy=await page.evaluate(()=>(window as FixtureWindow).fixtureTokenFetchPolicies);
+  expect(policy).toEqual([{credentials:'omit',referrerPolicy:'no-referrer'}]);
+}
+
+test('email-first uniform methods remain neutral; Google-only opens one mocked email-code step',async({page,context})=>{
+  await page.setViewportSize({width:390,height:844});
+  const fixture = await installFixture(context);
+  await page.goto('/login');
+  const email = page.getByLabel('Email Address',{exact:true});
+  const next = page.getByRole('button',{name:'Continue',exact:true});
+  const password = page.locator('input[autocomplete="current-password"]');
+  await expect(email).toBeVisible();
+  await expect(password).toHaveCount(0);
+  await expect(page.getByLabel('Sign-in code',{exact:true})).toHaveCount(0);
+  for (const candidate of [ordinary,unknown]) {
+    await email.fill(candidate);
+    await expect(next).toBeVisible();
+    await expect(password).toHaveCount(0);
+    expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
+    await next.click();
+    await expect(password).toBeVisible();
+    await expect(password).toHaveValue('');
+    await expect(page.getByRole('button',{name:'Email me a sign-in code instead'})).toBeVisible();
+    await expect(page.getByRole('navigation',{name:'Account recovery'}).getByRole('link')).toHaveCount(1);
+    await expect(page.getByRole('link',{name:'Forgot password?'})).toBeVisible();
+    await expect(page.getByRole('button',{name:/Use a different email/i})).toHaveCount(0);
+    await expect(page.getByLabel('Sign-in code',{exact:true})).toHaveCount(0);
+  }
+  expect(authRequests(fixture,'/login-options').map(request=>request.body.email)).toEqual([ordinary,unknown]);
+  expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
+  await email.fill(googleOnly);
+  await expect(next).toBeVisible();
+  await next.click();
+  const code = page.getByLabel('Sign-in code',{exact:true});
+  await expect(code).toBeVisible();
+  await expect(code).toHaveAttribute('type','password');
+  await expect(code).toHaveValue('');
+  await expect(password).toHaveCount(0);
+  await expect(page.getByText(/If there’s an account for this email, we’ll send a sign-in code/)).toBeVisible();
+  expect(authRequests(fixture,'/email-login-code/request').map(request=>request.body)).toEqual([{email:googleOnly,purpose:'DIRECT_LOGIN',requestId:'synthetic-options'}]);
+  await email.fill(unknown);
+  await expect(code).toHaveCount(0);
+  await expect(next).toBeVisible();
+  expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(1);
+  expect(fixture.requests.filter(request=>request.credentialsPresent)).toHaveLength(0);
+  fixture.assertIsolated();
+});
+
+test('forgot-password confirmation is identical for two synthetic addresses without session credentials',async({page,context})=>{
+  const fixture=await installFixture(context);
+  for (const candidate of [ordinary,unknown]) {
+    await page.goto('/forgot-password');
+    await page.getByPlaceholder('name@example.com').fill(candidate);
+    await page.getByRole('button',{name:'Send Reset Link'}).click();
+    await expect(page.getByRole('heading',{name:'Check your inbox'})).toBeVisible();
+    await expect(page.getByText(neutralReset,{exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:/Back to Sign In/})).toBeVisible();
+    await expect(page.getByText(/Try another email/i)).toHaveCount(0);
+    await assertTokenPolicy(page);
+  }
+  const resets=authRequests(fixture,'/password-reset/request');
+  expect(resets.map(request=>request.body)).toEqual([{email:ordinary},{email:unknown}]);
+  expect(resets.every(request=>!request.credentialsPresent && !request.referrerPresent)).toBe(true);
+  fixture.assertIsolated();
+});
+
+test('signed-in synthetic observer retains identity through token-scrubbed reset and expired mock response',async({page,context})=>{
+  await page.setViewportSize({width:1440,height:900});
+  const fixture=await installFixture(context,true);
+  await page.goto('/size-charts');
+  await expect(page.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  const observer=await context.newPage();
+  await observer.goto('/size-charts');
+  await expect(observer.getByRole('button',{name:/Profile menu/})).toBeVisible();
+
+  const fragmentToken='fragment-reset-fixture';
+  await page.goto('/email/reset?source=fixture#token='+fragmentToken+'&view=reset');
+  await expect(page).toHaveURL(origin+'/email/reset?source=fixture#view=reset');
+  await expect(page.getByRole('heading',{name:'Set your new password'})).toBeVisible();
+  const newPass=page.getByLabel('New Password',{exact:true});
+  const confirm=page.getByLabel('Confirm Password',{exact:true});
+  const submit=page.getByRole('button',{name:'Reset Password',exact:true});
+  await expect(page.getByText('At least 12 characters required.',{exact:true})).toHaveCount(1);
+  await expect(page.getByText(/Retype the same password to confirm/i)).toHaveCount(0);
+  await expect(confirm).toHaveValue('');
+  await expect(submit).toBeDisabled();
+  expect(authRequests(fixture,'/password-reset/confirm')).toHaveLength(0);
+  expect(await page.evaluate(token=>[location.href,JSON.stringify(history.state),...Object.values(localStorage),...Object.values(sessionStorage)].some(value=>String(value).includes(token)),fragmentToken)).toBe(false);
+
+  // No real credentials: these are fixture literals sent only to the intercepted
+  // expired-link response. The browser never contacts a real authentication API.
+  const syntheticPassword='Fixture-only-rejected-password-123';
+  await newPass.fill(syntheticPassword);
+  await confirm.fill('Fixture-only-mismatch-123');
+  await expect(page.getByText('Passwords do not match.',{exact:true})).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await confirm.fill(syntheticPassword);
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(page.getByText('Invalid or expired reset link',{exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Request new link'})).toHaveAttribute('href','/forgot-password');
+  const confirmed=authRequests(fixture,'/password-reset/confirm');
+  expect(confirmed.map(request=>request.body)).toEqual([{token:fragmentToken,newPassword:syntheticPassword}]);
+  expect(confirmed.every(request=>!request.credentialsPresent && !request.referrerPresent)).toBe(true);
+  await assertTokenPolicy(page);
+
+  await page.goto('/reset-password?token=legacy-query-fixture&source=fixture');
+  await expect(page).toHaveURL(origin+'/reset-password?source=fixture');
+  await expect(page.getByRole('heading',{name:'Set your new password'})).toBeVisible();
+  await expect(newPass).toHaveValue('');
+  await expect(confirm).toHaveValue('');
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Invalid Reset Link'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Request New Link'})).toBeVisible();
+  expect(authRequests(fixture,'/password-reset/confirm')).toHaveLength(1);
+  expect(await observer.evaluate(id=>JSON.parse(localStorage.getItem('ARU_USER') ?? '{}').id===id,signedInProfile.id)).toBe(true);
+  await expect(observer.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  fixture.assertIsolated();
+  await observer.close();
+});
+
+test('visible signed-out email verification posts once, scrubs token and offers tokenless browser sign-in', async ({page,context})=>{
+  const fixture=await installFixture(context);
+  const verificationToken='verification-fragment-fixture';
+  await page.goto('/email/verify#token='+verificationToken);
+  await expect(page).toHaveURL(origin+'/email/verify');
+  await expect(page.getByText('Email verified',{exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Sign in',exact:true})).toHaveAttribute('href','/email/sign-in');
+  const verified=authRequests(fixture,'/verify-email/confirm');
+  expect(verified.map(request=>request.body)).toEqual([{token:verificationToken}]);
+  expect(verified.every(request=>!request.credentialsPresent && !request.referrerPresent)).toBe(true);
+  await assertTokenPolicy(page);
+  expect(await page.evaluate(token=>[location.href,JSON.stringify(history.state),...Object.values(localStorage),...Object.values(sessionStorage)].some(value=>String(value).includes(token)),verificationToken)).toBe(false);
+  fixture.assertIsolated();
+});
