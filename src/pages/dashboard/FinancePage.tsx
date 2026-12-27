@@ -177,6 +177,10 @@ const formatHoldTypeLabel = (value?: string | null) => {
   return normalized.replaceAll('_', ' ').trim() || 'Order hold';
 };
 
+// Balance amounts stay on one line; longer figures step down a size so they fit.
+const balanceAmountSizeClass = (text: string) =>
+  text.length > 14 ? 'text-xs sm:text-sm max-[359px]:text-[11px]' : text.length > 11 ? 'text-sm sm:text-base max-[359px]:text-xs' : 'text-base sm:text-lg';
+
 const formatIncomingStageLabel = (stage?: string | null) =>
   String(stage || 'PAYMENT')
     .trim()
@@ -714,19 +718,22 @@ const FinancePage: React.FC = () => {
             <div className={availableBalance >= 5000 ? 'h-full bg-emerald-600' : 'h-full bg-purple-600'} style={{ width: `${Math.min(100, Math.max(0, availableBalance / 50))}%` }} />
           </div>
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {balanceFigures.map((figure) => (
-            <div key={figure.label} className={`min-w-0 rounded-xl bg-white/65 px-3 py-2 dark:bg-black/20 ${figure.label === 'Waiting orders' || figure.label === 'Refunds processing' ? 'col-span-2' : ''}`}>
+        <dl className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {balanceFigures.map((figure) => {
+            const amountText = !overview ? '—' : formatCurrency(figure.value);
+            return (
+            <div key={figure.label} className={`min-w-0 rounded-xl bg-white/65 px-3 py-2 max-[359px]:px-1.5 dark:bg-black/20 ${figure.label === 'Waiting orders' || figure.label === 'Refunds processing' ? 'col-span-2' : amountText.length > 16 ? 'max-[479px]:col-span-2 lg:col-span-2' : ''}`}>
               <dt className="flex items-center gap-1.5 text-xs font-semibold text-purple-800 dark:text-purple-200">
                 <AruIconGlyph def={figure.iconDef} size={16} active />
                 {figure.label}
               </dt>
-              <dd className="mt-1 break-words text-base font-bold tabular-nums sm:text-lg">
-                {!overview ? '—' : formatCurrency(figure.value)}
+              <dd className={`mt-1 whitespace-nowrap font-bold tabular-nums ${balanceAmountSizeClass(amountText)}`}>
+                {amountText}
               </dd>
               <dd className="text-[11px] text-slate-600 dark:text-white/70">{figure.note}</dd>
             </div>
-          ))}
+            );
+          })}
         </dl>
 
         {balanceResource.error ? <FinanceRetry label="balance" retry={balanceResource.refetch} /> : null}
