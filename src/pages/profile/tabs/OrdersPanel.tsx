@@ -6,7 +6,7 @@ import { hasOrderReceipt, OrderDetailRows, OrderReceiptView } from '@/components
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
-import { buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
+import { buyerInactiveProductionPresentation, buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
 import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -259,7 +259,8 @@ const BuyerCustomStageFiller: React.FC<{
   compact?: boolean;
   statusLabel?: string | null;
   progressIndex?: number | null;
-}> = ({ stage, brandName, compact = false, statusLabel = null, progressIndex = null }) => {
+  showProductionProgress?: boolean;
+}> = ({ stage, brandName, compact = false, statusLabel = null, progressIndex = null, showProductionProgress = true }) => {
   const effectiveStage = getBuyerFacingProgressStage(stage);
   const stepIndex =
     typeof progressIndex === 'number' ? progressIndex : getBuyerCustomStageStepIndex(effectiveStage);
@@ -284,7 +285,7 @@ const BuyerCustomStageFiller: React.FC<{
           <div className="text-sm text-slate-600 dark:text-slate-300">{brandName}</div>
         ) : null}
       </div>
-        <div className="mt-4 grid grid-cols-5 gap-2">
+        {showProductionProgress && <div className="mt-4 grid grid-cols-5 gap-2">
           {BUYER_STAGE_FLOW.map((step, index) => {
             const active = index <= stepIndex;
           return (
@@ -296,7 +297,7 @@ const BuyerCustomStageFiller: React.FC<{
             />
           );
         })}
-      </div>
+      </div>}
     </div>
   );
 };
@@ -635,10 +636,15 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const waitingForActive = queue?.lane === 'PENDING' || queue?.lane === 'UP_NEXT' ||
     ((!queue?.lane || queue.lane === 'NONE') && (order?.status ?? previewOrder?.status) === 'QUEUED');
   const waitingStatusLabel = queue?.lane === 'UP_NEXT' ? 'Up Next' : queue?.lane === 'PENDING' ? 'Pending' : 'Queued';
+  const resolvedOrderStatus = order?.status ?? previewOrder?.status;
+  const lifecycle = buyerLifecyclePresentation(resolvedOrderStatus);
+  const inactiveProduction = buyerInactiveProductionPresentation(resolvedOrderStatus, Boolean(queue?.canResubmit));
+  const inactiveProductionLabel = inactiveProduction?.label;
   const deliveryTrack = useMemo((): {
     label: string;
     tone: 'primary' | 'danger' | 'muted' | 'success';
   } => {
+    if (inactiveProductionLabel) return { label: inactiveProductionLabel, tone: 'muted' };
     if (waitingForActive) return { label: 'Production starts when an Active slot is available', tone: 'muted' };
     const schedule = order?.schedule;
     if (!schedule) return { label: 'Not scheduled', tone: 'muted' };
@@ -672,7 +678,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       default:
         return { label: 'Not scheduled', tone: 'muted' };
     }
-  }, [order?.schedule, order?.status, waitingForActive]);
+  }, [order?.schedule, order?.status, waitingForActive, inactiveProductionLabel]);
 
   const openDelayDispute = useMemo(
     () =>
@@ -978,7 +984,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const effectiveStage = getBuyerFacingProgressStage(
     order?.currentProgressStage ?? previewOrder?.currentProgressStage,
   );
-  const timelineStageIndex = waitingForActive ? -1 : Math.max(
+  const timelineStageIndex = waitingForActive || inactiveProduction ? -1 : Math.max(
     BUYER_STAGE_FLOW.findIndex((step) => step.value === effectiveStage),
     0,
   );
@@ -1031,7 +1037,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
     : paymentStatusValue === 'FAILED'
       ? 'Payment failed'
       : 'Awaiting payment';
-  const lifecycle = buyerLifecyclePresentation(order?.status ?? previewOrder?.status);
   const statusLabel = lifecycle?.label ?? (queue?.canResubmit ? 'Cancelled' : waitingForActive ? waitingStatusLabel : paymentPending ? paymentStatusLabel : null);
   const headline = lifecycle?.headline ?? (queue?.canResubmit ? 'Order cancelled' : waitingForActive ? (queue?.lane === 'UP_NEXT' ? 'Up Next for production' : 'Waiting in the brand queue') : paymentPending ? paymentStatusLabel : getBuyerCustomHeadline(effectiveStage));
   const description = lifecycle?.description ?? (queue?.canResubmit ? 'This order was cancelled. Follow its refund status below; resubmitting requires a separate payment and current quote.' : waitingForActive ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
@@ -1060,6 +1065,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
                 brandName={previewOrder.brand?.name}
                 compact
                 statusLabel={statusLabel}
+                showProductionProgress={!inactiveProduction}
                 progressIndex={waitingForActive || (paymentPending && !lifecycle) ? -1 : null}
               />
               <div>
@@ -1217,6 +1223,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
               stage={effectiveStage}
               brandName={brandName}
               statusLabel={statusLabel}
+              showProductionProgress={!inactiveProduction}
               progressIndex={waitingForActive || (paymentPending && !lifecycle) ? -1 : null}
             />
             {/* The code, the title and the total share a row on a phone
@@ -1260,14 +1267,14 @@ export const BuyerCustomOrderDetailView: React.FC<{
                 helper={formatDateTime(order.measurementConfirmedAt)}
               />
               <OrderHeroFact
-                label="Production deadline"
-                value={waitingForActive ? 'Not scheduled' : formatDateTime(order.promisedProductionAt)}
-                helper={waitingForActive ? 'Set when production starts' : isCustomOrderInDispute(order) ? DISPUTE_DEADLINE_NOTE : getRelativeDeadlineText(order.promisedProductionAt)}
+                label={inactiveProduction ? 'Recorded production promise' : 'Production deadline'}
+                value={waitingForActive && !inactiveProduction ? 'Not scheduled' : formatDateTime(order.promisedProductionAt)}
+                helper={inactiveProduction?.deadlineNote ?? (waitingForActive ? 'Set when production starts' : isCustomOrderInDispute(order) ? DISPUTE_DEADLINE_NOTE : getRelativeDeadlineText(order.promisedProductionAt))}
               />
               <OrderHeroFact
-                label="Delivery deadline"
-                value={waitingForActive ? 'Not scheduled' : formatDateTime(order.promisedDeliveryAt)}
-                helper={waitingForActive ? 'Set after activation' : getRelativeDeadlineText(order.promisedDeliveryAt)}
+                label={inactiveProduction ? 'Recorded delivery promise' : 'Delivery deadline'}
+                value={waitingForActive && !inactiveProduction ? 'Not scheduled' : formatDateTime(order.promisedDeliveryAt)}
+                helper={inactiveProduction?.deadlineNote ?? (waitingForActive ? 'Set after activation' : getRelativeDeadlineText(order.promisedDeliveryAt))}
               />
             </OrderHeroFacts>
       </OrderHeroLayout>
@@ -1367,8 +1374,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
       <section className="min-w-0 rounded-2xl border border-theme p-3 sm:p-4" aria-label="Order progress and details">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <div className="min-w-0 py-1">
-            <h3 className="text-base font-semibold">Production progress</h3>
-            <p className="text-sm font-semibold text-primary">{waitingForActive ? 'Not started' : BUYER_STAGE_FLOW[timelineStageIndex].label}</p>
+            <h3 className="text-base font-semibold">{inactiveProduction ? 'Order status' : 'Production progress'}</h3>
+            <p className="text-sm font-semibold text-primary">{inactiveProductionLabel ?? (waitingForActive ? 'Not started' : BUYER_STAGE_FLOW[timelineStageIndex].label)}</p>
           </div>
           {showReceipt && <OrderReceiptView orderCode={formatCustomOrderCode(order.id)}>
             <p className="text-sm font-semibold">{order.paymentStatus === 'REFUNDED' ? 'Payment refunded' : 'Payment confirmed'}</p>
@@ -1376,18 +1383,18 @@ export const BuyerCustomOrderDetailView: React.FC<{
             {profile?.id && <CustomOrderPaymentHistory orderId={orderId} ownerId={profile.id} verifiedOnly />}
           </OrderReceiptView>}
         </div>
-        <ol aria-label="Production stages" className="my-3 grid grid-cols-5 gap-1.5">
+        {!inactiveProduction && <ol aria-label="Production stages" className="my-3 grid grid-cols-5 gap-1.5">
           {BUYER_STAGE_FLOW.map((step, index) => <li
             key={step.value}
             aria-current={timelineStageIndex === index ? 'step' : undefined}
             className={`h-1.5 rounded-full ${index <= timelineStageIndex ? 'bg-primary' : 'bg-black/10 dark:bg-white/15'}`}
           ><span className="sr-only">{step.label}{index < timelineStageIndex ? ', complete' : ''}</span></li>)}
-        </ol>
+        </ol>}
         <div className="min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-sm">
           <span className="text-theme-secondary">Delivery promise</span>
-          <span className="min-w-0 font-semibold text-primary [overflow-wrap:anywhere]">{waitingForActive ? 'Not scheduled' : formatDateTime(order.promisedDeliveryAt)}</span>
+          <span className="min-w-0 font-semibold text-primary [overflow-wrap:anywhere]">{waitingForActive && !inactiveProduction ? 'Not scheduled' : formatDateTime(order.promisedDeliveryAt)}</span>
           <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">{deliveryTrack.label}</span>
-          {!waitingForActive && order.originalPromisedDeliveryAt && <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">Originally {formatDateTime(order.originalPromisedDeliveryAt)}</span>}
+          {(!waitingForActive || inactiveProduction) && order.originalPromisedDeliveryAt && <span className="min-w-0 text-xs text-theme-secondary [overflow-wrap:anywhere]">Originally {formatDateTime(order.originalPromisedDeliveryAt)}</span>}
         </div>
         <details className="min-w-0 border-t border-theme">
           <summary className="cursor-pointer py-3 text-sm font-semibold text-theme-primary">Customer and delivery details</summary>
