@@ -57,7 +57,8 @@ describe('the market trending hero', () => {
     await user.click(screen.getByRole('button', { name: 'Next view' }));
     expect(screen.getByAltText('Him Face — view 2 of 3')).toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Him Face');
+    expect(screen.getByRole('heading', { level: 3, name: 'Him Face' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Up Next in Discovery' })).toBeInTheDocument();
   });
 
   it('wraps at both ends of the angles', async () => {
@@ -112,8 +113,24 @@ describe('the market trending hero', () => {
       <MarketTrendingHero products={PRODUCTS} onOpenProduct={onOpenProduct} onSeeAll={noop} />,
     );
 
-    await user.click(screen.getAllByRole('listitem')[1].querySelector('button')!);
+    const rows = within(screen.getByRole('list', { name: 'Upcoming trending pieces' })).getAllByRole('listitem');
+    const drill = within(rows[1]).getByRole('button', { name: /^Open Drill,/ });
+    await user.click(drill);
     expect(onOpenProduct).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'p3' }),
+      expect.objectContaining({ source: 'market_hero_up_next' }),
+    );
+    onOpenProduct.mockClear();
+    drill.focus();
+    await user.keyboard('{Enter}');
+    expect(onOpenProduct).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'p3' }),
+      expect.objectContaining({ source: 'market_hero_up_next' }),
+    );
+    onOpenProduct.mockClear();
+    drill.focus();
+    await user.keyboard(' ');
+    expect(onOpenProduct).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'p3' }),
       expect.objectContaining({ source: 'market_hero_up_next' }),
     );
