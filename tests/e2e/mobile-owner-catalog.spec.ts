@@ -12,7 +12,7 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false,footerFixture?: "active" | "disabled"){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false,footerFixture?: "active" | "disabled",upgradeFixture=false){
   const secondProduct={...product,...(naturalFixture ? { thumbnail:landscapeCover, images:[{url:landscapeCover}] } : {}),id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
   const thirdProduct={...product,id:'product-03',name:'Square fixture garment',thumbnail:squareCover,images:[{url:squareCover}]};
   const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
@@ -54,9 +54,9 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
       let items=naturalFixture?[product,secondProduct,thirdProduct,...extraProducts]:storeCounts?[product,secondProduct,...extraProducts]:[product,...extraProducts];
       if(searchFixture&&query==='ow'){await new Promise(resolve=>setTimeout(resolve,500));return ok({catalogScope,items:[scopedProduct({...product,id:'stale-search-fixture',name:'Owner stale response'})],total:1,hasNextPage:false,nextCursor:null});}
       if(footerFixture) items=[
-        {...product,name:'Short fixture',price:1000,effectivePrice:1000},
-        {...product,id:'footer-long-price',name:'Long synthetic ceremony garment with a three line title',price:987654321.25,effectivePrice:987654321.25,...(visitor ? {brand:{...product.brand,acceptsOrders:false}} : {})},
-        {...product,id:'footer-sale',name:'Sale fixture garment',price:123456789.25,salePrice:87654321.25,effectivePrice:87654321.25,isOnSale:true},
+        {...product,name:'Lagos Teal Woven Tailored Set',price:1000,effectivePrice:1000},
+        {...product,id:'footer-long-price',name:'Navy Silver Ceremony Kaftan Product Lifecycle Fixture',thumbnail:landscapeCover,images:[{url:landscapeCover}],price:987654321.25,effectivePrice:987654321.25,...(visitor ? {brand:{...product.brand,acceptsOrders:false}} : {})},
+        {...product,id:'footer-sale',name:'Indigo Ivory Jacquard Midi Fixture',thumbnail:squareCover,images:[{url:squareCover}],price:123456789.25,salePrice:87654321.25,effectivePrice:87654321.25,isOnSale:true},
       ];
       if(category) items=items.filter(item=>item.categorySlug===category);
       if(query) items=items.filter(item=>item.name.toLowerCase().includes(query));
@@ -76,6 +76,8 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
     if(storeCounts && path.endsWith('/store-collections/user/'+brandId))return ok({items:[collection],hasNextPage:false});
     if(storeCounts && (path.endsWith('/store-collections/'+collection.id)||path.endsWith('/collections/'+collection.id)))return ok(collection);
     if(path.endsWith('/products/categories'))return ok([{id:'cat-1',slug:'outerwear',name:'Outerwear',description:null},...(storeCounts?[{id:'cat-2',slug:'dresses',name:'Dresses & Gowns',description:null}]:[])]);
+    if(upgradeFixture&&path.endsWith('/brands/'+brandId+'/customer-settings'))return ok({tierKey:'FREE',canUpgrade:true,canConfigureCustomers:false,customerMinimumOrders:1,effectiveMinimumOrders:1,serverNow:'2026-12-27T00:00:00Z'});
+    if(upgradeFixture&&path.endsWith('/brands/'+brandId+'/subscription'))return ok({subscription:null,tiers:[],invoices:[],serverNow:'2026-12-27T00:00:00Z'});
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.includes('/private-access/my-states'))return ok([]);
     if(path.includes('/designs/user/')||path.includes('/collections/user/')){
@@ -967,26 +969,46 @@ for (const theme of ['light', 'dark'] as const) for (const item of headerCases) 
   });
 }
 
-for (const width of [320, 390, 760, 1440, 1920]) {
+for (const width of [320, 390, 760, 1024, 1280, 1440, 1920]) {
   test(`Studio product footers use their card width instead of price length at ${width}px`, async ({page}, info) => {
     await page.setViewportSize({width,height:950});
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await installOwnerMocks(page,false,false,true,false,'light',false,false,false,'active');
     await page.goto('/studio/store');
     await dismissConsent(page);
     const footers=page.locator('[data-product-tile-footer]');
     await expect(footers).toHaveCount(3,{timeout:30000});
+    if(width===1280){
+      // Reproduce the reported tiled-browser card width on the real Studio grid.
+      for(let attempt=0;attempt<4;attempt++){
+        const cardWidth=await footers.first().evaluate(el=>el.closest('article')!.getBoundingClientRect().width);
+        if(Math.abs(cardWidth-228)<=4) break;
+        const current=page.viewportSize()!;
+        await page.setViewportSize({...current,width:Math.min(1600,Math.max(1024,Math.round(current.width+(228-cardWidth)*4)))});
+      }
+      const cardWidth=await footers.first().evaluate(el=>el.closest('article')!.getBoundingClientRect().width);
+      expect(Math.abs(cardWidth-228)).toBeLessThanOrEqual(5);
+    }
     const geometry=await footers.evaluateAll(elements=>elements.map(footer=>{
       const price=footer.querySelector('[data-product-tile-footer-price]')!;
       const action=footer.querySelector('[data-product-tile-footer-actions]')!;
       const button=action.querySelector('button')!;
       const f=footer.getBoundingClientRect(), p=price.getBoundingClientRect(), a=action.getBoundingClientRect(), b=button.getBoundingClientRect();
-      return {width:f.width, breakpoint:19*parseFloat(getComputedStyle(document.documentElement).fontSize), stacked:a.top>=p.bottom-1, inside:b.right<=f.right+1&&b.left>=f.left-1&&p.right<=f.right+1,
-        gap:a.top-p.bottom, maxOverflow:Math.max(price.scrollWidth-price.clientWidth,action.scrollWidth-action.clientWidth), text:price.textContent};
+      const body=footer.closest('[data-studio-product-body]')!, title=body.querySelector('h3')!, meta=body.querySelector('[data-studio-product-meta]')!;
+      const status=meta.querySelector('div > span:last-child')!, label=[...button.querySelectorAll('span')].find(el=>el.textContent==='Bag It')!;
+      const rects=(el:Element)=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length};
+      return {width:f.width, breakpoint:12.5*parseFloat(getComputedStyle(document.documentElement).fontSize), stacked:a.top>=p.bottom-1, inside:b.right<=f.right+1&&b.left>=f.left-1&&p.right<=f.right+1,
+        gap:a.top-p.bottom, maxOverflow:Math.max(price.scrollWidth-price.clientWidth,action.scrollWidth-action.clientWidth,button.scrollWidth-button.clientWidth,meta.scrollWidth-meta.clientWidth), text:price.textContent,
+        leftGap:b.left-f.left, titleGap:meta.getBoundingClientRect().top-title.getBoundingClientRect().bottom, metaGap:f.top-meta.getBoundingClientRect().bottom, labelLines:rects(label), statusLines:rects(status), buttonHeight:b.height};
     }));
     expect(geometry.every(card=>Math.abs(card.width-geometry[0].width)<2)).toBe(true);
     expect(geometry.every(card=>card.stacked===(card.width<card.breakpoint))).toBe(true);
+    if(width===1280) expect(geometry.every(card=>!card.stacked)).toBe(true);
     expect(geometry.every(card=>card.inside && card.maxOverflow<=1)).toBe(true);
-    if(geometry[0].stacked) expect(geometry.every(card=>card.gap>=-1&&card.gap<=5)).toBe(true);
+    if(geometry[0].stacked) expect(geometry.every(card=>card.gap>=-1&&card.gap<=5&&Math.abs(card.leftGap)<=1)).toBe(true);
+    expect(geometry.every(card=>card.labelLines===1&&card.statusLines===1&&card.buttonHeight>=29)).toBe(true);
+    expect(geometry.every(card=>card.titleGap>=-1&&card.titleGap<=7&&card.metaGap>=-1&&card.metaGap<=6)).toBe(true);
+    console.log('Studio compact footer geometry',width,JSON.stringify(geometry));
     expect(geometry.some(card=>card.text?.includes('987,654,321.25'))).toBe(true);
     expect(geometry.some(card=>card.text?.includes('123,456,789.25')&&card.text?.includes('87,654,321.25'))).toBe(true);
     await noHorizontalOverflow(page);
@@ -1011,9 +1033,10 @@ test('Studio compact disabled Bag It controls keep the same footer geometry',asy
   }
 });
 
-for(const width of [320, 760, 1440]){
+for(const width of [320, 760, 1280, 1440]){
   test(`public Store mixed prices retain stacked Bag It and order availability at ${width}px`,async({page},info)=>{
     await page.setViewportSize({width,height:900});
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await installOwnerMocks(page,true,false,true,false,'light',false,false,false,'active');
     await page.goto('/profile/'+brandId+'?tab=Store');
     await dismissConsent(page);
@@ -1027,14 +1050,61 @@ for(const width of [320, 760, 1440]){
         const price=el.querySelector('.aru-price-current')!;
         const former=el.querySelector('.aru-price-former');
         const r=el.getBoundingClientRect(),b=button.getBoundingClientRect(),p=price.getBoundingClientRect();
-        return {stacked:b.top>=p.bottom-1 && (!former || b.top>=former.getBoundingClientRect().bottom-1),inside:p.left>=r.left-1&&p.right<=r.right+1&&b.left>=r.left-1&&b.right<=r.right+1,price:price.textContent};
+        const metadata=el.querySelector('[data-public-product-metadata]')!;
+        const lastPriceBottom=Math.max(p.bottom,former?.getBoundingClientRect().bottom??p.bottom);
+        return {stacked:b.top>=lastPriceBottom-1,inside:p.left>=r.left-1&&p.right<=r.right+1&&b.left>=r.left-1&&b.right<=r.right+1,price:price.textContent,
+          width:r.width, height:r.height, gap:b.top-lastPriceBottom, metadataGap:b.top-metadata.getBoundingClientRect().bottom};
       });
       expect(result.stacked&&result.inside).toBe(true);
+      expect(result.gap).toBeLessThanOrEqual(12);
+      expect(result.metadataGap).toBeLessThanOrEqual(9);
+      console.log('Public compact footer geometry',width,JSON.stringify(result));
       if(result.price?.includes('987,654,321.25')) await expect(bag).toBeDisabled();
       else await expect(bag).toBeEnabled();
     }
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath('public-product-footer.png'),fullPage:true});
+  });
+}
+
+for(const width of [390,1363]){
+  test(`Studio Store Upgrade reaches the actual Billing & Subscriptions plans at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,false,false,false,false,'light',false,false,false,undefined,true);
+    const billingWrites:string[]=[];
+    await page.route(/\/brands\/[^/]+\/subscription(?:[/?]|$)/,route=>{
+      const request=route.request();
+      if(request.method()==='POST' && new URL(request.url()).pathname.endsWith('/subscription/notice')){
+        // The existing route-level notice claim is not a plan or payment mutation.
+        return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{notice:null}})});
+      }
+      if(!['GET','HEAD','OPTIONS'].includes(request.method())){
+        billingWrites.push(route.request().method()+' '+new URL(route.request().url()).pathname);
+        return route.abort();
+      }
+      return route.fallback();
+    });
+    await page.goto('/studio/store');
+    await dismissConsent(page);
+    if(width>=1280){
+      const upgrade=page.getByRole('button',{name:'Upgrade store plan',exact:true});
+      await expect(upgrade).toBeVisible({timeout:30000});
+      await upgrade.click();
+    }else{
+      const profileMenu=page.getByRole('button',{name:/^Profile menu/});
+      await expect(profileMenu).toBeVisible({timeout:30000});
+      await profileMenu.click();
+      const upgrade=page.getByRole('menuitem',{name:'Upgrade',exact:true});
+      await expect(upgrade).toBeVisible({timeout:30000});
+      await upgrade.click();
+    }
+    await expect(page).toHaveURL(/\/settings\?tab=subscription-billing&from=studio$/);
+    await expect(page.getByRole('heading',{name:'Billing & Subscriptions',exact:true})).toBeVisible({timeout:30000});
+    await expect(page.getByRole('navigation',{name:'Billing sections'}).getByRole('button',{name:'Plans & Capacity',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(page.getByRole('link',{name:'Back to Studio',exact:false})).toBeVisible();
+    await page.getByRole('link',{name:'Back to Studio',exact:false}).click();
+    await expect(page).toHaveURL(/\/studio\?tab=store$/);
+    expect(billingWrites).toEqual([]);
   });
 }
 
@@ -1065,12 +1135,29 @@ for(const [width,guest,visitor] of [[390,true,true],[1440,false,true],[760,false
     await expect(main.getByText('Draft fixture collection',{exact:true})).toHaveCount(0);
     const url=page.url();
     for(const activation of ['text','cover','keyboard']){
-      await card.scrollIntoViewIfNeeded();
-      const before=await card.boundingBox();
-      expect(before).not.toBeNull();
+      // Real scrolling reveals a partially offscreen mobile card before any
+      // actionability check. The following actual pointer/key activation still
+      // has to pass Playwright's normal stability checks.
+      await page.mouse.move(width/2,400);
+      for(let attempt=0;attempt<4;attempt++){
+        const bounds=await card.boundingBox();
+        if(bounds && bounds.y<400 && bounds.y+bounds.height>150)break;
+        await page.mouse.wheel(0,bounds&&bounds.y<0?-350:350);
+        await page.waitForTimeout(200);
+      }
+      const positionHandle=await page.evaluateHandle(()=>({y:0,captured:false}));
+      await card.evaluate((node,{position,keyboard})=>{
+        node.addEventListener(keyboard?'keydown':'click',()=>{
+          position.y=node.getBoundingClientRect().y;
+          position.captured=true;
+        },{capture:true,once:true});
+      },{position:positionHandle,keyboard:activation==='keyboard'});
       if(activation==='text')await card.getByText('Fixture Collection',{exact:true}).click();
       else if(activation==='cover')await card.getByRole('img',{name:'Fixture Collection'}).click();
       else await card.press('Enter');
+      const before=await positionHandle.jsonValue();
+      await positionHandle.dispose();
+      expect(before.captured).toBe(true);
       const details=main.locator('[aria-label="Collection details"]');
       await expect(details.getByRole('heading',{name:'Fixture Collection',exact:true})).toBeVisible({timeout:30000});
       await expect(listHeading).not.toBeVisible();
@@ -1079,7 +1166,7 @@ for(const [width,guest,visitor] of [[390,true,true],[1440,false,true],[760,false
       await details.getByRole('button',{name:'Store',exact:true}).click();
       await expect(listHeading).toBeVisible();
       await expect(card).toBeFocused();
-      await expect.poll(async()=>Math.abs(((await card.boundingBox())?.y??10000)-before!.y)).toBeLessThan(35);
+      await expect.poll(async()=>Math.abs(((await card.boundingBox())?.y??10000)-before.y)).toBeLessThan(35);
       await expect(page).toHaveURL(url);
     }
     expect(collectionReads).toContain('collection-01');
