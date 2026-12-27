@@ -218,7 +218,8 @@ for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Recommendation
     const recommendation=page.getByRole('button',{name:new RegExp(names[next])}).first();
     await recommendation.scrollIntoViewIfNeeded();
     const position=await page.evaluate(()=>({y:window.scrollY,panel:document.getElementById('product-metadata-panel')?.scrollTop??0}));
-    expect(position.y).toBeGreaterThan(0);
+    // Mobile uses the independently scrollable metadata panel; desktop scrolls the document.
+    expect(width<1024?position.panel:position.y).toBeGreaterThan(0);
     await recommendation.click();
     await expect(page).toHaveURL(new RegExp('/products/'+next+'$'));
     return position;
