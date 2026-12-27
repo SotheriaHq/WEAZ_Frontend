@@ -12,7 +12,7 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false,upgradeFixture=false){
   const secondProduct={...product,...(naturalFixture ? { thumbnail:landscapeCover, images:[{url:landscapeCover}] } : {}),id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
   const thirdProduct={...product,id:'product-03',name:'Square fixture garment',thumbnail:squareCover,images:[{url:squareCover}]};
   const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
@@ -71,6 +71,8 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
     if(storeCounts && path.endsWith('/store-collections/user/'+brandId))return ok({items:[collection],hasNextPage:false});
     if(storeCounts && (path.endsWith('/store-collections/'+collection.id)||path.endsWith('/collections/'+collection.id)))return ok(collection);
     if(path.endsWith('/products/categories'))return ok([{id:'cat-1',slug:'outerwear',name:'Outerwear',description:null},...(storeCounts?[{id:'cat-2',slug:'dresses',name:'Dresses & Gowns',description:null}]:[])]);
+    if(upgradeFixture&&path.endsWith('/brands/'+brandId+'/customer-settings'))return ok({tierKey:'FREE',canUpgrade:true,canConfigureCustomers:false,customerMinimumOrders:1,effectiveMinimumOrders:1,serverNow:'2026-12-27T00:00:00Z'});
+    if(upgradeFixture&&path.endsWith('/brands/'+brandId+'/subscription'))return ok({subscription:null,tiers:[],invoices:[],serverNow:'2026-12-27T00:00:00Z'});
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.includes('/private-access/my-states'))return ok([]);
     if(path.includes('/designs/user/')||path.includes('/collections/user/')){
@@ -959,5 +961,42 @@ for (const theme of ['light', 'dark'] as const) for (const item of headerCases) 
       expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     }
     await noHorizontalOverflow(page);
+  });
+}
+
+
+for(const width of [390,1363]){
+  test(`Studio Store Upgrade reaches the actual Billing & Subscriptions plans at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await installOwnerMocks(page,false,false,false,false,'light',false,false,false,true);
+    const billingWrites:string[]=[];
+    await page.route(/\/brands\/[^/]+\/subscription(?:[/?]|$)/,route=>{
+      if(!['GET','HEAD','OPTIONS'].includes(route.request().method())){
+        billingWrites.push(route.request().method()+' '+new URL(route.request().url()).pathname);
+        return route.abort();
+      }
+      return route.fallback();
+    });
+    await page.goto('/studio/store');
+    await dismissConsent(page);
+    if(width>=1280){
+      const upgrade=page.getByRole('button',{name:'Upgrade store plan',exact:true});
+      await expect(upgrade).toBeVisible({timeout:30000});
+      await upgrade.click();
+    }else{
+      const profileMenu=page.getByRole('button',{name:/^Profile menu/});
+      await expect(profileMenu).toBeVisible({timeout:30000});
+      await profileMenu.click();
+      const upgrade=page.getByRole('menuitem',{name:'Upgrade',exact:true});
+      await expect(upgrade).toBeVisible({timeout:30000});
+      await upgrade.click();
+    }
+    await expect(page).toHaveURL(/\/settings\?tab=subscription-billing&from=studio$/);
+    await expect(page.getByRole('heading',{name:'Billing & Subscriptions',exact:true})).toBeVisible({timeout:30000});
+    await expect(page.getByRole('navigation',{name:'Billing sections'}).getByRole('button',{name:'Plans & Capacity',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(page.getByRole('link',{name:'Back to Studio',exact:false})).toBeVisible();
+    await page.getByRole('link',{name:'Back to Studio',exact:false}).click();
+    await expect(page).toHaveURL(/\/studio\?tab=store$/);
+    expect(billingWrites).toEqual([]);
   });
 }
