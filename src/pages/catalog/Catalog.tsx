@@ -668,9 +668,9 @@ const ProfilePage: React.FC = () => {
 
   const handleHeaderQuickSubmit = async (values: {
     brandFullName: string;
-    brandCountry?: string;
-    brandState?: string;
-    brandCity?: string;
+    brandCountry?: string | null;
+    brandState?: string | null;
+    brandCity?: string | null;
     brandTags: string[];
   }) => {
     if (!user) return;
@@ -678,9 +678,9 @@ const ProfilePage: React.FC = () => {
     try {
       const payload = {
         brandFullName: values.brandFullName.trim(),
-        brandCountry: values.brandCountry?.trim() || undefined,
-        brandState: values.brandState?.trim() || undefined,
-        brandCity: values.brandCity?.trim() || undefined,
+        ...(values.brandCountry !== undefined ? { brandCountry: values.brandCountry } : {}),
+        ...(values.brandState !== undefined ? { brandState: values.brandState } : {}),
+        ...(values.brandCity !== undefined ? { brandCity: values.brandCity } : {}),
         brandTags: values.brandTags,
         brandDescription: ensureDescriptionFallback(),
       };
