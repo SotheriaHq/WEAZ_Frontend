@@ -1,10 +1,19 @@
 import { useLayoutEffect, useMemo, useRef, type PointerEvent } from 'react';
 import { buildMannequinMesh, normalizedAngle, projectMannequin, type MannequinMaterial } from './measurementMannequinMesh';
 
-const paletteFallback:Record<MannequinMaterial,string>={skin:'#d4ad8e',wear:'#ded9e7',legwear:'#c8c0d4'};
-function shadedColor(source:string,light:number,material:MannequinMaterial) {
-  const color=/^#[0-9a-f]{6}$/i.test(source)?source:paletteFallback[material];
-  const parts=[1,3,5].map(i=>Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*light)));
+function colourChannels(source:string):number[]|null {
+  const hex=/^#[0-9a-f]{6}$/i.test(source);
+  if(hex)return [1,3,5].map(i=>parseInt(source.slice(i,i+2),16));
+  const rgb=/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(source);
+  return rgb?rgb.slice(1,4).map(Number):null;
+}
+function shadedColor(source:string,light:number,fallback:string) {
+  // The rendered materials use the chart's theme tokens. If a material
+  // token is absent, inherit the guide's computed text colour instead of
+  // introducing a second hard-coded palette in the canvas renderer.
+  const channels=colourChannels(source)??colourChannels(fallback);
+  if(!channels)return fallback;
+  const parts=channels.map(value=>Math.max(0,Math.min(255,Math.round(value*light))));
   return `rgb(${parts.join(',')})`;
 }
 
@@ -46,7 +55,7 @@ export default function MeasurementMannequin({label,angle,bentElbow,onRotate,onU
         ctx.beginPath();
         face.points.forEach(([x,y],i)=>i?ctx.lineTo(200+x,y):ctx.moveTo(200+x,y));
         ctx.closePath();
-        const colour=shadedColor(colours[face.material],face.light,face.material);
+        const colour=shadedColor(colours[face.material],face.light,styles.color);
         ctx.fillStyle=colour;ctx.strokeStyle=colour;ctx.fill();ctx.stroke();
       }
     };
