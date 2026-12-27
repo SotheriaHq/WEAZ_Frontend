@@ -1135,16 +1135,30 @@ for(const [width,guest,visitor] of [[390,true,true],[1440,false,true],[760,false
     await expect(main.getByText('Draft fixture collection',{exact:true})).toHaveCount(0);
     const url=page.url();
     for(const activation of ['text','cover','keyboard']){
-      // Real scrolling reveals a partially offscreen mobile card before any
-      // actionability check. The following actual pointer/key activation still
-      // has to pass Playwright's normal stability checks.
+      // Reveal the exact activation target, not merely a visible portion of
+      // the card. A portrait cover can be visible while the title is still
+      // below the viewport and the fixed mobile dock.
+      const target=activation==='text'?card.getByText('Fixture Collection',{exact:true})
+        :activation==='cover'?card.getByRole('img',{name:'Fixture Collection'}):card;
+      const usableViewport=async()=>{
+        const visibleDock=page.locator('nav[aria-label="Primary navigation"] .island-dock-pill:visible');
+        const dock=await visibleDock.count()?await visibleDock.last().boundingBox():null;
+        return {top:150,bottom:Math.min(page.viewportSize()!.height-24,dock?dock.y-12:Infinity)};
+      };
+      const visibleTargetCenter=async()=>{
+        const box=await target.boundingBox(),usable=await usableViewport();
+        const center=box?box.y+box.height/2:null;
+        return {center,usable,visible:center!==null&&center>=usable.top&&center<=usable.bottom};
+      };
       await page.mouse.move(width/2,400);
-      for(let attempt=0;attempt<4;attempt++){
-        const bounds=await card.boundingBox();
-        if(bounds && bounds.y<400 && bounds.y+bounds.height>150)break;
-        await page.mouse.wheel(0,bounds&&bounds.y<0?-350:350);
+      for(let attempt=0;attempt<8;attempt++){
+        const state=await visibleTargetCenter();
+        if(state.visible)break;
+        const delta=state.center===null?250:Math.round(state.center-(state.usable.top+state.usable.bottom)/2);
+        await page.mouse.wheel(0,Math.max(-350,Math.min(350,delta)));
         await page.waitForTimeout(200);
       }
+      expect((await visibleTargetCenter()).visible,`Reveal ${activation} within the unobstructed viewport`).toBe(true);
       const positionHandle=await page.evaluateHandle(()=>({y:0,captured:false}));
       await card.evaluate((node,{position,keyboard})=>{
         node.addEventListener(keyboard?'keydown':'click',()=>{
@@ -1152,9 +1166,8 @@ for(const [width,guest,visitor] of [[390,true,true],[1440,false,true],[760,false
           position.captured=true;
         },{capture:true,once:true});
       },{position:positionHandle,keyboard:activation==='keyboard'});
-      if(activation==='text')await card.getByText('Fixture Collection',{exact:true}).click();
-      else if(activation==='cover')await card.getByRole('img',{name:'Fixture Collection'}).click();
-      else await card.press('Enter');
+      if(activation==='keyboard')await card.press('Enter');
+      else await target.click();
       const before=await positionHandle.jsonValue();
       await positionHandle.dispose();
       expect(before.captured).toBe(true);
