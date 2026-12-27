@@ -1,0 +1,135 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Standalone collection route: one published product resembling a real
+// catalog acceptance shape, entirely synthetic data and local interception.
+const origin = 'http://127.0.0.1:4189';
+const shopperId = '11111111-1111-4111-8111-111111111111';
+const brandId = '22222222-2222-4222-8222-222222222222';
+const collectionId = '33333333-3333-4333-8333-333333333333';
+const productId = '44444444-4444-4444-8444-444444444444';
+const collectionTitle = 'Fixture Navy Silver Capsule';
+const productTitle = 'Fixture Navy Silver Kaftan';
+const images = ['#172554', '#1e3a8a', '#334155', '#475569'].map(fill =>
+  'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="520"><rect width="400" height="520" fill="' + fill + '"/></svg>',
+  ),
+);
+const viewer = {
+  id: shopperId, type: 'REGULAR', role: 'USER', firstName: 'Fixture',
+  lastName: 'Shopper', username: 'fixturefocusshopper', isEmailVerified: true,
+  gender: 'MAN', email: 'fixture-focus@example.invalid',
+};
+const brand = {
+  id: brandId, brandFullName: 'Fixture Atelier', brandName: 'Fixture Atelier',
+  username: 'fixtureatelier', acceptsOrders: true, isStoreOpen: true,
+  storeStatus: 'OPEN', verified: true, verificationBadgeVisible: true,
+};
+const product = {
+  id: productId, entityType: 'PRODUCT', name: productTitle, brandId,
+  brand: { id: brandId, name: 'Fixture Atelier', currency: 'NGN', acceptsOrders: true },
+  thumbnail: images[0], images, price: 82000, effectivePrice: 82000,
+  totalStock: 5, isActive: true, isOutOfStock: false, isLowStock: false,
+  publicationStatus: 'PUBLISHED', sizes: ['XS', 'S', 'M', 'L', 'XL'], colors: ['Navy Silver'],
+  variants: ['XS', 'S', 'M', 'L', 'XL'].map(size => ({ size, color: 'Navy Silver', stock: 1 })),
+};
+const collection = {
+  id: collectionId, entityType: 'COLLECTION', title: collectionTitle,
+  description: 'Synthetic collection for focus restoration', status: 'PUBLISHED',
+  publicationStatus: 'PUBLISHED', visibility: 'PUBLIC', isAvailableInStore: true,
+  ownerId: brandId, owner: brand, coverImage: images[0], itemCount: 1,
+  minPrice: 82000, maxPrice: 82000, products: [{ product, orderIndex: 0 }],
+};
+
+async function installFixture(page: Page) {
+  // This unsigned token exists only in the isolated browser and never reaches
+  // the network. All API requests are intercepted before navigation.
+  const token = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({
+    sub: shopperId, sid: '55555555-5555-4555-8555-555555555555', authVersion: 1, role: 'USER',
+  })).toString('base64url') + '.sig';
+  await page.addInitScript(({ profile, fixtureToken }) => {
+    localStorage.setItem('ARU_ACCESS_TOKEN', fixtureToken);
+    localStorage.setItem('ARU_USER', JSON.stringify(profile));
+    localStorage.setItem('theme', 'light');
+    localStorage.setItem('wiez.theme', 'light');
+  }, { profile: viewer, fixtureToken: token });
+  const writes: string[] = [];
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (url.protocol === 'data:' || (
+      url.origin === origin &&
+      ['document', 'script', 'stylesheet', 'font', 'image', 'media'].includes(request.resourceType())
+    )) return route.continue();
+    const headers = {
+      'access-control-allow-origin': origin,
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-methods': 'GET,POST,OPTIONS',
+      'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? 'authorization,content-type',
+    };
+    const ok = (data: unknown) => route.fulfill({
+      status: 200, headers, contentType: 'application/json',
+      body: JSON.stringify({ statusCode: 200, message: 'OK', data }),
+    });
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (/\/(bag|cart|orders|payments|checkout)(\/|$)/.test(path) && !['GET', 'HEAD'].includes(request.method())) {
+      writes.push(request.method());
+      return route.abort();
+    }
+    if (/\/auth\/(profile|refresh|me)$/.test(path))
+      return ok({ accessToken: token, user: viewer, ...viewer });
+    if (path.endsWith('/collections/' + collectionId) || path.endsWith('/store-collections/' + collectionId))
+      return ok(collection);
+    if (path.endsWith('/products/' + productId)) return ok(product);
+    if (path.endsWith('/brands/' + brandId)) return ok(brand);
+    if (path.includes('/notification')) return ok({ items: [], unreadCount: 0, total: 0 });
+    if (path.includes('/reviews')) return ok({ items: [], reviews: [], total: 0, averageRating: 0 });
+    if (['image', 'font', 'media'].includes(request.resourceType())) return route.abort();
+    return ok({}); // Never forward a fixture/API request to a live service.
+  });
+  return writes;
+}
+
+for (const width of [390, 1280]) {
+  test(`standalone collection product Back restores the exact opener at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const writes = await installFixture(page);
+    const route = '/collections/' + collectionId;
+    await page.goto(route);
+    const reject = page.getByRole('button', { name: 'Reject optional' });
+    if (await reject.isVisible()) await reject.click();
+    const main = page.locator('main');
+    await expect(main.getByRole('heading', { name: collectionTitle })).toBeVisible({ timeout: 20000 });
+    const card = main.locator('[data-card-branch="product"]').filter({
+      has: page.getByRole('heading', { name: productTitle, exact: true }),
+    });
+    await expect(card).toHaveCount(1);
+    // Open the linked primary product by its actual card title, not the
+    // recommendation rail, Bag It or wishlist.
+    await card.getByRole('heading', { name: productTitle, exact: true }).click();
+    await expect(main.getByRole('heading', { name: productTitle, exact: true, level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(origin + route);
+    const back = main.getByRole('button', { name: /Back to products/i });
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(main.getByRole('heading', { name: collectionTitle })).toBeVisible();
+    await expect(card).toHaveCount(1);
+    await expect(page).toHaveURL(origin + route);
+    expect(writes).toEqual([]);
+
+    // A remounted card may implement the primary opener as the card itself
+    // or a titled child. Do not accept focus on unrelated or nested bag/save
+    // controls, on BODY, or merely visual scroll restoration.
+    await expect.poll(() => card.evaluate((element, title) => {
+      const active = document.activeElement;
+      if (!active) return false;
+      if (active === element) return true;
+      if (!element.contains(active)) return false;
+      return [active.getAttribute('aria-label'), active.textContent?.trim()]
+        .some(label => label === title || label === 'View product: ' + title);
+    }, productTitle), {
+      message: 'Back must focus the exact restored primary product opener, not BODY',
+      timeout: 3000,
+    }).toBe(true);
+  });
+}
