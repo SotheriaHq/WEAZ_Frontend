@@ -75,7 +75,7 @@ const geometry = (button: Locator) => button.evaluate(el => {
   return {x:icon.x-r.x,y:icon.y-r.y,w:icon.width,h:icon.height,buttonW:r.width,buttonH:r.height};
 });
 
-for (const [caseIndex,width] of [320,320,320,320,320,320,390,1363].entries()) test(`Studio Messages unread count is a fixed backgroundless purple numeral at ${width}px (case ${caseIndex+1})`, async ({page},info) => {
+for (const [caseIndex,width] of [...Array(12).fill(320),390,1363].entries()) test(`Studio Messages unread count is a fixed backgroundless purple numeral at ${width}px (case ${caseIndex+1})`, async ({page},info) => {
   await page.setViewportSize({width,height:900});
   let resolveCount!: (value:number)=>void;
   const count = new Promise<number>(resolve=>{resolveCount=resolve;});
