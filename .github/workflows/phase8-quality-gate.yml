@@ -182,7 +182,7 @@ jobs:
         run: npx vitest run src/components/admin/AdminReissueIdentityReference.test.tsx src/__tests__/userUid.test.ts
 
       - name: Admin content review modes
-        run: npx vitest run src/pages/admin/AdminContentReviewPage.test.tsx
+        run: npx vitest run src/pages/admin/AdminContentReviewPage.test.tsx src/pages/admin/AdminAuditPage.test.tsx
 
       - name: Studio cache reuse, draft safety and private-data persistence
         run: npm run test:studio-cache
