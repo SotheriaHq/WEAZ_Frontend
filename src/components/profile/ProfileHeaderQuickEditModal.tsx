@@ -7,7 +7,12 @@ import { BRAND_TAG_OPTIONS, BRAND_TAG_SELECTION_LIMIT } from '../../data/brandTa
 import { IconButton } from '@/components/ui/FrostedButton';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { isAreaOutsideState } from '@/lib/locationConsistency';
+import {
+  buildBrandLocationPatch,
+  isAreaOutsideState,
+  isKnownNigerianAreaOutsideCountry,
+  type BrandLocationFields,
+} from '@/lib/locationConsistency';
 
 const schema = z.object({
   brandFullName: z.string().trim().min(2, { message: 'Brand name must be at least 2 characters' }).max(120),
@@ -28,7 +33,7 @@ interface ProfileHeaderQuickEditModalProps {
     brandTags: string[];
     username?: string;
   };
-  onSubmit: (values: FormValues & { brandTags: string[] }) => Promise<void>;
+  onSubmit: (values: BrandLocationFields & { brandFullName: string; brandTags: string[] }) => Promise<void>;
   onClose: () => void;
   onOpenFullEditor?: () => void;
   saving?: boolean;
@@ -56,6 +61,7 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
     register,
     handleSubmit,
     reset,
+    setValue,
     setError,
     clearErrors,
     formState: { errors },
@@ -71,6 +77,11 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
 
   const [selectedTags, setSelectedTags] = useState<string[]>(initialValues.brandTags ?? []);
   const [tagError, setTagError] = useState<string | null>(null);
+  const locationInputs = useRef({
+    country: initialValues.brandCountry ?? '',
+    state: initialValues.brandState ?? '',
+  });
+  const locationValue = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 
   useEffect(() => {
     if (open) {
@@ -82,6 +93,10 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
       });
       setSelectedTags((initialValues.brandTags ?? []).slice(0, MAX_TAGS));
       setTagError(null);
+      locationInputs.current = {
+        country: initialValues.brandCountry ?? '',
+        state: initialValues.brandState ?? '',
+      };
     }
   }, [open, initialValues, reset]);
 
@@ -107,14 +122,23 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
       setTagError('Select at least one tag.');
       return;
     }
-    if (isAreaOutsideState(values.brandCountry, values.brandState, values.brandCity)) {
+    const locationPatch = buildBrandLocationPatch(initialValues, values);
+    const locationChanged = Object.keys(locationPatch).length > 0;
+    if (locationChanged && isKnownNigerianAreaOutsideCountry(values.brandCountry, values.brandState, values.brandCity)) {
+      setError('brandCountry', {
+        type: 'validate',
+        message: 'This state and area are in Nigeria. Choose Nigeria or update the state and area.',
+      });
+      return;
+    }
+    if (locationChanged && isAreaOutsideState(values.brandCountry, values.brandState, values.brandCity)) {
       setError('brandCity', {
         type: 'validate',
         message: `${values.brandCity?.trim()} isn't an area of ${values.brandState?.trim()}. Enter an area in that state, or change the state.`,
       });
       return;
     }
-    await onSubmit({ ...values, brandTags: selectedTags });
+    await onSubmit({ brandFullName: values.brandFullName, ...locationPatch, brandTags: selectedTags });
   });
 
   useEffect(() => {
@@ -229,8 +253,26 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                         type="text"
                                         placeholder="Country"
                                         className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
-                                        {...register('brandCountry')}
+                                        aria-invalid={errors.brandCountry ? true : undefined}
+                                        aria-describedby={errors.brandCountry ? 'quick-edit-country-error' : undefined}
+                                        {...register('brandCountry', {
+                                          onChange: (event) => {
+                                            const next = String(event.target.value ?? '');
+                                            if (locationValue(next) !== locationValue(locationInputs.current.country)) {
+                                              setValue('brandState', '', { shouldDirty: true });
+                                              setValue('brandCity', '', { shouldDirty: true });
+                                              locationInputs.current.state = '';
+                                            }
+                                            locationInputs.current.country = next;
+                                            clearErrors(['brandCountry', 'brandCity']);
+                                          },
+                                        })}
                                     />
+                                    {errors.brandCountry?.message && (
+                                      <p id="quick-edit-country-error" role="alert" className="mt-1.5 ml-1 text-xs font-medium text-red-600 dark:text-red-300">
+                                        {errors.brandCountry.message}
+                                      </p>
+                                    )}
                                 </div>
                             </div>
 
@@ -241,7 +283,16 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                     type="text" 
                                     placeholder="State"
                                     className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
-                                    {...register('brandState', { onChange: () => clearErrors('brandCity') })}
+                                    {...register('brandState', {
+                                      onChange: (event) => {
+                                        const next = String(event.target.value ?? '');
+                                        if (locationValue(next) !== locationValue(locationInputs.current.state)) {
+                                          setValue('brandCity', '', { shouldDirty: true });
+                                        }
+                                        locationInputs.current.state = next;
+                                        clearErrors(['brandCountry', 'brandCity']);
+                                      },
+                                    })}
                                 />
                             </div>
 
@@ -254,7 +305,7 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                     aria-invalid={errors.brandCity ? true : undefined}
                                     aria-describedby={errors.brandCity ? 'quick-edit-city-error' : undefined}
                                     className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
-                                    {...register('brandCity', { onChange: () => clearErrors('brandCity') })}
+                                    {...register('brandCity', { onChange: () => clearErrors(['brandCountry', 'brandCity']) })}
                                 />
                                 {errors.brandCity?.message && (
                                     <p id="quick-edit-city-error" role="alert" className="mt-1.5 ml-1 text-xs font-medium text-red-600 dark:text-red-300">
