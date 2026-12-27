@@ -261,6 +261,7 @@ export interface ProductDto {
   sizeStock?: Record<string, number> | null;
   lowStockThreshold?: number;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  isActive?: boolean;
   publicationStatus?: string | null;
   reviewMode?: string | null;
   submissionId?: string | null;
