@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -224,8 +224,10 @@ describe('AdminFinancePage settlement additions', () => {
     expect(screen.getAllByText(/99,086.30/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/1,586.30/).length).toBeGreaterThan(0);
     expect(screen.getByText('Verification status')).toBeInTheDocument();
-    expect(screen.getByText('Original bank debit')).toBeInTheDocument();
-    expect(screen.getByText('Buyer processing fee')).toBeInTheDocument();
+    const receipt = within(screen.getByText('Total charge').parentElement!.parentElement!);
+    expect(receipt.getByText('Amount',{exact:true})).toBeInTheDocument();
+    expect(receipt.getByText('Processing fee',{exact:true})).toBeInTheDocument();
+    expect(receipt.getByText('Covers the whole payment')).toBeInTheDocument();
     expect(screen.getByText('Settlement details are not available for this order yet.')).toBeInTheDocument();
     expect(view.container.querySelector('pre')).toBeNull();
     expect(view.container.textContent).not.toMatch(/unsafe-card|unsafe-access|unsafe.example|unsafe-account|unsafe-token/);

@@ -46,6 +46,7 @@ vi.mock('@/features/notificationsSlice', () => ({
 vi.mock('@/api/httpClient', () => ({
   apiClient: { get: pending, post: pending, patch: pending, put: pending, delete: pending },
   invalidateGetDedupe: vi.fn(),
+  getApiSessionScope: () => 1,
 }));
 vi.mock('@/query/queries', () => ({
   fetchCollectionDetailQuery: pending,

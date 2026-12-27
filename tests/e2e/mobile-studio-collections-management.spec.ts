@@ -39,7 +39,7 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(editorDetails && /\/store-collections\/collection-[01]$/.test(path)){
       const index=path.endsWith('0')?0:1;
       const product={id:'portrait-product',name:'Portrait garment',title:'Portrait garment',price:10000,totalStock:3,publicationStatus:'PUBLISHED',isActive:true,thumbnail:cover,images:[cover],brandId};
-      return ok({...collections[index],categoryId:'category-1',categoryTypeId:'type-1',tags:['adire'],type:'EVERYBODY',products:index===0?[{product,productId:product.id,orderIndex:0}]:[]});
+      return ok({...collections[index],categoryId:'category-1',categoryTypeId:'type-1',tags:['adire'],type:'EVERYBODY',filters:[],filterSelection:{},filterValueIds:[],products:index===0?[{product,productId:product.id,orderIndex:0}]:[]});
     }
     if(editorDetails && path.endsWith('/categories'))return ok([{id:'category-1',name:'Outerwear',types:[{id:'type-1',name:'Jacket'}]}]);
     if(path.endsWith('/store-collections/user/'+brandId)){

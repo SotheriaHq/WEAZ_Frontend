@@ -18,7 +18,7 @@ const createFileList = (files: File[]): FileList => {
 describe('FileUploader', () => {
   it('invokes onFilesUpload when selecting supported files', () => {
     const handleFiles = vi.fn();
-    const { container } = render(<FileUploader onFilesUpload={handleFiles} accept={['image/']} />);
+    const { container } = render(<FileUploader onFilesUpload={handleFiles} accept={['image/*']} />);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File(['file-content'], 'photo.png', { type: 'image/png' });
@@ -27,6 +27,15 @@ describe('FileUploader', () => {
 
     expect(handleFiles).toHaveBeenCalledTimes(1);
     expect(handleFiles).toHaveBeenCalledWith([file]);
+  });
+
+  it('rejects an unsupported MIME type without uploading it', () => {
+    const handleFiles = vi.fn();
+    const { container } = render(<FileUploader onFilesUpload={handleFiles} accept={['image/*']} />);
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: createFileList([new File(['x'], 'not-an-image.pdf', { type: 'application/pdf' })]) } });
+    expect(handleFiles).not.toHaveBeenCalled();
+    expect(container).toHaveTextContent('unsupported file type');
   });
 
   it('applies highlight styles during drag interactions', () => {

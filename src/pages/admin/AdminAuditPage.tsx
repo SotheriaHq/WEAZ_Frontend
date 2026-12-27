@@ -161,15 +161,21 @@ const AdminAuditPage: React.FC = () => {
   const fetchPage = useCallback(
     async (cursor?: string, limit?: number) => {
       const params: Record<string, string> = {};
-      if (debouncedFilter) params.action = debouncedFilter;
+      if (debouncedFilter) params.q = debouncedFilter;
       if (cursor) params.cursor = cursor;
       if (limit) params.limit = String(limit);
-      const res = await adminAuditApi.list(params);
-      const data = unwrapApiResponse<{ items?: AdminAuditLog[]; nextCursor?: string } | AdminAuditLog[]>(
-        res.data as any,
-      );
-      if (Array.isArray(data)) return { items: data };
-      return { items: data.items ?? [], nextCursor: data.nextCursor };
+      try {
+        const res = await adminAuditApi.list(params);
+        const data = unwrapApiResponse<{ items?: AdminAuditLog[]; nextCursor?: string } | AdminAuditLog[]>(
+          res.data as any,
+        );
+        if (Array.isArray(data)) return { items: data };
+        if (!data || !Array.isArray(data.items)) throw new Error('Invalid audit response');
+        return { items: data.items, nextCursor: data.nextCursor };
+      } catch (failure: unknown) {
+        const status = (failure as { response?: { status?: number } })?.response?.status;
+        throw new Error(status === 400 ? 'Check your search and try again.' : 'Couldn’t load audit logs. Try again.');
+      }
     },
     [debouncedFilter],
   );
@@ -191,7 +197,9 @@ const AdminAuditPage: React.FC = () => {
           <div className="relative flex-1 max-w-md">
             <input
               type="text"
-              placeholder="Search actions... (e.g. verify, suspend, moderate)"
+              placeholder="Search actions or reference..."
+              aria-label="Search audit logs"
+              maxLength={120}
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
               className="w-full rounded-xl border border-gray-200/80 bg-white px-4 py-2.5 pl-10 text-sm text-gray-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
@@ -201,18 +209,18 @@ const AdminAuditPage: React.FC = () => {
             </svg>
           </div>
           <span className="inline-flex items-center rounded-full bg-calm-tint px-3 py-1.5 text-xs font-semibold text-calm-text">
-            {logs.length} entries
+            {loading || error ? "—" : `${logs.length} entries`}
           </span>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300">
           {error}
         </div>
       )}
 
-      {loading ? (
+      {error ? null : loading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-white/5" />
