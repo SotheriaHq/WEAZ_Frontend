@@ -1699,6 +1699,12 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
           subCategoryId: categoryTypeId || undefined,
         });
         if (!editorMountedRef.current) throw new Error('Collection editor changed.');
+        // A successful initialization creates this editor's empty DRAFT shell.
+        // Adopt its identity/status together before syncing its URL, without
+        // replacing the user's unsaved fields with the empty shell snapshot.
+        // Save still performs a fresh authoritative membership/status read.
+        hydratedSessionRef.current = init.sessionId;
+        setExistingCollectionStatus("DRAFT");
         autoCleanupSessionRef.current = true;
         setCollectionSessionId(init.sessionId);
         return init.sessionId;

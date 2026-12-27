@@ -49,6 +49,7 @@ describe('Studio collection lifecycle', () => {
     expect(builder).not.toContain('addProductsToCollection(collectionSessionId, [preselectProductId])');
     expect(builder).toContain('await reorderCollectionProducts(sessionId, membership.positions)');
     expect(builder).toContain('const primaryLink = orderedLinks[0]');
+    expect(builder).toMatch(/hydratedSessionRef\.current = init\.sessionId;\s*setExistingCollectionStatus\("DRAFT"\);\s*autoCleanupSessionRef\.current = true;\s*setCollectionSessionId\(init\.sessionId\);/);
     expect(builder).toContain('returnMode !== \'edit\' && orphanedDraftIds.length > 0');
   });
 
