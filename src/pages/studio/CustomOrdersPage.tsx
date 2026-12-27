@@ -63,10 +63,10 @@ const StudioCustomOrderCard: React.FC<{
           <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-black/5 text-sm dark:bg-white/10">🧵</span>
         )}
         <span className="min-w-0">
-          <span className="block break-words text-xs font-bold leading-snug text-theme [overflow-wrap:anywhere]">{order.sourceTitle}</span>
+          <span className="aru-content-title block break-words text-xs font-bold leading-snug">{order.sourceTitle}</span>
           <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-1.5 text-[11px] leading-snug text-theme-secondary">
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{formatCustomOrderCode(order.id)} · {order.buyer?.name || 'Buyer'}</span>
-            <span className="min-w-0 break-words text-xs font-black text-primary [overflow-wrap:anywhere]">
+            <span className="min-w-0 break-words">{formatCustomOrderCode(order.id)} · {order.buyer?.name || 'Buyer'}</span>
+            <span className="whitespace-nowrap text-xs font-black text-primary">
               {formatCurrency(order.buyerPriceSummary.grandTotal, order.buyerPriceSummary.currency)}
             </span>
           </span>
