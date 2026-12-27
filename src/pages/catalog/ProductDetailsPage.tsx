@@ -139,7 +139,7 @@ function SignedMediaItem({
       alt={alt}
       fit="contain"
       className={className}
-      mediaClassName="block w-full h-auto max-lg:max-h-full max-lg:object-contain"
+      mediaClassName="block w-full h-auto object-contain max-lg:max-h-full lg:mx-auto lg:w-auto"
       maxHeightClassName="max-h-[85vh]"
       maxWidthClassName="max-w-full"
     />
