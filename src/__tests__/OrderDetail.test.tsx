@@ -585,7 +585,7 @@ describe('buyer custom order detail', () => {
     }
   });
 
-  it('says the delivery promise countdown is for production until the order is ready to ship', async () => {
+  it('keeps a disputed promise on record without presenting its stale countdown as active production', async () => {
     const id = 'custom-production-countdown';
     getBuyerCustomOrder.mockReset();
     getBuyerCustomOrder.mockResolvedValue({
@@ -605,8 +605,55 @@ describe('buyer custom order detail', () => {
     </QueryClientProvider>);
     const details = await screen.findByRole('region', { name: 'Order progress and details' });
     const promise = within(details).getByText('Delivery promise').parentElement;
-    expect(promise).toHaveTextContent('Production: 1 day left');
-    expect(screen.getByText('Production deadline').parentElement).toHaveTextContent('In dispute with ARU admin. This date still applies.');
+    expect(promise).toHaveTextContent('Issue under review');
+    expect(promise).not.toHaveTextContent('Production: 1 day left');
+    expect(screen.getByText('Recorded production promise').parentElement).toHaveTextContent('In dispute with ARU admin. This date still applies.');
+    expect(screen.getByText('Recorded delivery promise').parentElement).toHaveTextContent('This date still applies.');
+    expect(within(details).queryByRole('list', { name: 'Production stages' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['COMPLETED', 'Completed', 'READY_FOR_DELIVERY'],
+    ['CLOSED', 'Closed', 'READY_FOR_DELIVERY'],
+    ['REFUND_IN_PROGRESS', 'Refund in progress', null],
+    ['DISPUTED', 'Issue under review', null],
+    ['DELIVERY_ISSUE_REPORTED', 'Issue under review', 'ORDER_PLACED'],
+    ['REJECTED_BY_BRAND', 'Cancelled', null],
+    ['CANCELLED_BY_BUYER_PRE_ACCEPTANCE', 'Cancelled', null],
+  ] as const)('renders %s without an active stage or countdown but retains its recorded dates and activity', async (status, label, stage) => {
+    const id = 'custom-inactive-' + status.toLowerCase();
+    const productionAt='2020-01-01T00:00:00Z', deliveryAt='2099-01-06T00:00:00Z';
+    getBuyerCustomOrder.mockReset();
+    getBuyerCustomOrder.mockResolvedValue({
+      id, status, paymentStatus: 'PAID', currentProgressStage: stage,
+      source: { title: 'Synthetic historical garment', brandName: 'Fixture brand', mediaUrls: [] },
+      buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+      promisedProductionAt: productionAt, promisedDeliveryAt: deliveryAt,
+      originalPromisedDeliveryAt: '2020-02-01T00:00:00Z',
+      schedule: { state: 'OVERDUE', daysOverdue: 8, expectedProductionAt: productionAt, expectedDeliveryAt: deliveryAt },
+      progressEvents: [{id:'historic-stage',stage:'DESIGN_MODE',note:'Historical stitching update',changedAt:productionAt}],
+      timelineEvents: [], extensionRequests: [], disputes: [],
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/profile?tab=orders&kind=custom&orderId=' + id]}>
+        <Routes><Route path="/profile" element={<OrdersPanel mode="full" />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    const current = await screen.findByText('Current status');
+    expect(current.parentElement).toHaveTextContent(label);
+    const details=screen.getByRole('region',{name:'Order progress and details'});
+    expect(within(details).getByRole('heading',{name:'Order status'}).parentElement).toHaveTextContent(label);
+    expect(within(details).queryByRole('list',{name:'Production stages'})).not.toBeInTheDocument();
+    expect(within(details).getByText('Delivery promise').parentElement).not.toHaveTextContent(/days? late|days? left|due today/i);
+    const production=screen.getByText('Recorded production promise').parentElement;
+    const delivery=screen.getByText('Recorded delivery promise').parentElement;
+    expect(production).toHaveTextContent(new Date(productionAt).toLocaleString());
+    expect(delivery).toHaveTextContent(new Date(deliveryAt).toLocaleString());
+    expect(production).not.toHaveTextContent(/Due in|Late by/i);
+    expect(delivery).not.toHaveTextContent(/Due in|Late by/i);
+    expect(within(details).getByText(/Originally/)).toBeInTheDocument();
+    expect(within(details).getByText('Historical stitching update')).toBeInTheDocument();
+    expect(confirmMyOrderDelivery).not.toHaveBeenCalled();
   });
 
   it('lets the loaded active order supersede a stale waiting preview from the list', async () => {

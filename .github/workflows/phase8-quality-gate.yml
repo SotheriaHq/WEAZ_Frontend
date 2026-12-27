@@ -51,6 +51,9 @@ jobs:
       - name: Compact working hours editor
         run: npx vitest run src/components/store/WorkingHoursEditor.compact.test.tsx
 
+      - name: Product archive restore presentation
+        run: npx vitest run src/components/studio/store/modals/ArchiveProductModal.test.tsx
+
       - name: Compact notification preview
         run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx src/components/notifications/NotificationSwipeRow.test.tsx
 
