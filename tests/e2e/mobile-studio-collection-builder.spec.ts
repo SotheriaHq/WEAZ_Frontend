@@ -115,3 +115,114 @@ for(const width of [320,360,390]){
     await expect(page.getByRole('button',{name:'Back to collections',exact:true})).toBeVisible();
   });
 }
+
+const persistenceId='33333333-3333-4333-8333-333333333333';
+const dimensions=['style','heritage','occasion','fabric','color-family','fit'].map((slug,index)=>({
+  id:'dimension-'+index,slug,name:slug,isMulti:true,appliesTo:['COLLECTION','STORE_COLLECTION','PRODUCT'],
+  values:[{id:`value-${index}-1`,slug:`fixture-${index}-1`,name:`Fixture ${index+1} A`},{id:`value-${index}-2`,slug:`fixture-${index}-2`,name:`Fixture ${index+1} B`}],
+}));
+const allFilterIds=dimensions.flatMap(dimension=>dimension.values.map(value=>value.id));
+const selectedIdsForProduct=(id:string)=>dimensions.map(dimension=>dimension.values[id==='product-0'?0:1].id);
+const groupedFilters=(ids:string[])=>Object.fromEntries(dimensions.map(dimension=>[dimension.id,dimension.values.filter(value=>ids.includes(value.id)).map(value=>value.id)]).filter(([,values])=>values.length));
+const filterRows=(ids:string[])=>dimensions.flatMap(dimension=>dimension.values.filter(value=>ids.includes(value.id)).map(value=>({dimensionId:dimension.id,valueId:value.id})));
+const persistenceProducts=products.slice(0,2).map(product=>({...product,categoryId:'category-1',categoryTypeId:'type-1',subCategoryId:'type-1',gender:'MALE',tags:[]}));
+type PersistenceState={members:string[];filterIds:string[];metadata:Record<string,unknown>;initializations:number;adds:string[][];finalizes:Array<{id:string;body:any}>;detailReads:number;delayDetails:boolean;releaseDetails:()=>void;detailsBarrier:Promise<void>;mismatchOnce:boolean;previousIds:string[]};
+function persistenceFixture(existing=false):PersistenceState{
+  let releaseDetails!:()=>void;const detailsBarrier=new Promise<void>(resolve=>{releaseDetails=resolve;});
+  return {members:existing?['product-1','product-0']:[],filterIds:existing?[...allFilterIds]:[],metadata:existing?{title:'Durable private fixture',description:'Original collection description',visibility:'PRIVATE',type:'MALE',categoryId:'category-1',categoryTypeId:'type-1',tags:['fixtureone','fixturetwo','fixturethree','fixturefour']}: {},initializations:0,adds:[],finalizes:[],detailReads:0,delayDetails:!existing,releaseDetails,detailsBarrier,mismatchOnce:false,previousIds:[]};
+}
+async function installPersistenceMocks(page:Page,state:PersistenceState){
+  await installOwnerMocks(page);
+  const response=(route:import('@playwright/test').Route,data:unknown)=>route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':route.request().headers()['access-control-request-headers']??'authorization,content-type'},contentType:'application/json',body:JSON.stringify({statusCode:200,data})});
+  await page.route(/\/categories\/filters(?:\?|$)/,route=>route.request().method()==='GET'?response(route,dimensions):route.fallback());
+  await page.route(/\/categories(?:\?|$)/,route=>route.request().method()==='GET'?response(route,[{id:'category-1',slug:'outerwear',name:'Outerwear',types:[{id:'type-1',name:'Kaftan'}]}]):route.fallback());
+  await page.route(new RegExp('/brands/'+brandId+'/products(?:\\?|$)'),route=>route.request().method()==='GET'?response(route,{items:persistenceProducts,total:2}):route.fallback());
+  await page.route(/\/products\/product-[01](?:\?|$)/,async route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const id=new URL(route.request().url()).pathname.split('/').at(-1)!;state.detailReads++;
+    if(state.delayDetails)await state.detailsBarrier;
+    const ids=selectedIdsForProduct(id);return response(route,{...persistenceProducts.find(product=>product.id===id),filters:filterRows(ids),filterSelection:groupedFilters(ids),filterValueIds:ids});
+  });
+  await page.route(/\/tags\/approved-reuse(?:\?|$)/,route=>response(route,{items:[]}));
+  await page.route(/\/store-collections\/initialize(?:\?|$)/,async route=>{
+    if(route.request().method()!=='POST')return route.fallback();state.initializations++;state.metadata=route.request().postDataJSON();return response(route,{sessionId:persistenceId});
+  });
+  await page.route(new RegExp('/store-collections/'+persistenceId+'(?:/|\\?|$)'),async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if(req.method()==='OPTIONS')return route.fallback();
+    if(path.endsWith('/add-products')&&req.method()==='POST'){
+      const ids=req.postDataJSON().productIds as string[];state.adds.push(ids);state.members=[...new Set([...state.members,...ids])];return response(route,{success:true});
+    }
+    if(path.endsWith('/remove-products')&&req.method()==='POST'){
+      const ids=req.postDataJSON().productIds as string[];state.members=state.members.filter(id=>!ids.includes(id));return response(route,{success:true});
+    }
+    if(path.endsWith('/reorder-products')&&req.method()==='PATCH'){
+      state.members=req.postDataJSON().items.sort((a:any,b:any)=>a.orderIndex-b.orderIndex).map((item:any)=>item.productId);return response(route,{success:true});
+    }
+    if(path.endsWith('/finalize')&&req.method()==='POST'){
+      const body=req.postDataJSON();state.finalizes.push({id:persistenceId,body});state.previousIds=[...state.filterIds];
+      state.filterIds=Array.isArray(body.collectionMetadata.filterValueIds)?body.collectionMetadata.filterValueIds:[...new Set(state.members.flatMap(selectedIdsForProduct))];
+      state.metadata={...state.metadata,...body.collectionMetadata};return response(route,{id:persistenceId,status:'DRAFT'});
+    }
+    if(path.endsWith('/'+persistenceId)&&req.method()==='GET'){
+      const ids=state.mismatchOnce&&state.finalizes.length===1?(state.mismatchOnce=false,state.previousIds):state.filterIds;
+      return response(route,{...state.metadata,id:persistenceId,status:'DRAFT',filterSelection:groupedFilters(ids),filters:filterRows(ids),filterValueIds:ids,products:state.members.map((id,index)=>({productId:id,orderIndex:index,product:persistenceProducts.find(product=>product.id===id)}))});
+    }
+    return route.fallback();
+  });
+}
+async function enterCollectionDetails(page:Page){
+  await page.getByRole('button',{name:'Next: Collection details'}).click();
+  await expect(page.getByLabel('Title',{exact:true})).toBeVisible();
+}
+async function assertSavedDetails(page:Page,expectCount:number){
+  await expect(page.getByRole('button',{name:'Set Award ceremony product 1 as primary'})).toHaveAttribute('aria-pressed','true');
+  await enterCollectionDetails(page);
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Durable private fixture');
+  await expect(page.getByLabel('Description',{exact:true})).toHaveValue('Original collection description');
+  await expect(page.getByRole('button',{name:'Private',exact:true})).toBeVisible();
+  for(const tag of ['fixtureone','fixturetwo','fixturethree','fixturefour'])await expect(page.getByText('#'+tag,{exact:true})).toBeVisible();
+  if(expectCount){
+    await expect(page.getByText(`${expectCount} selected`,{exact:true})).toBeVisible();
+    for(const dimension of dimensions)await expect(page.getByText(dimension.values.map(value=>value.name).join(', '),{exact:true})).toBeVisible();
+  }else await expect(page.getByText(/^\d+ selected$/)).toHaveCount(0);
+}
+
+test('inherited collection draft omits a premature empty override and reopens with twelve durable style details in a fresh browser',async({page,browser})=>{
+  await page.setViewportSize({width:390,height:820});const state=persistenceFixture();await installPersistenceMocks(page,state);
+  await page.goto('/studio/store/collections/new?mode=existing&fresh=1');await dismissConsent(page);
+  await page.getByRole('button',{name:`Select ${lead}`,exact:true}).click();
+  await page.getByRole('button',{name:'Select Award ceremony product 1',exact:true}).click();
+  await page.getByRole('button',{name:'Set Award ceremony product 1 as primary'}).click();
+  await enterCollectionDetails(page);await expect.poll(()=>state.detailReads).toBeGreaterThan(0);
+  await expect(page.getByText('12 selected',{exact:true})).toHaveCount(0);
+  await page.getByLabel('Title',{exact:true}).fill('Durable private fixture');await page.getByLabel('Description',{exact:true}).fill('Original collection description');
+  await page.getByRole('button',{name:'Public',exact:true}).click();await page.getByRole('menuitem',{name:'Private',exact:true}).click();
+  const hashtag=page.getByPlaceholder('Add hashtag...');for(const tag of ['fixtureone','fixturetwo','fixturethree','fixturefour']){await hashtag.fill(tag);await hashtag.press('Enter');}
+  await page.getByRole('button',{name:'Save Draft',exact:true}).click();
+  await expect.poll(()=>state.finalizes.length).toBe(1);state.releaseDetails();state.delayDetails=false;
+  await expect(page).toHaveURL(/\/studio\/store\?view=collections$/, {timeout:30000});
+  expect(state.initializations).toBe(1);expect(state.adds).toHaveLength(1);expect(state.members).toEqual(['product-1','product-0']);
+  expect(state.finalizes[0].body.action).toBe('draft');expect(state.finalizes[0].body.collectionMetadata).not.toHaveProperty('filterValueIds');
+  expect(state.filterIds.slice().sort()).toEqual(allFilterIds.slice().sort());
+  const fresh=await browser.newContext({viewport:{width:390,height:820}});
+  try{const reopened=await fresh.newPage();await installPersistenceMocks(reopened,state);await reopened.goto('/studio/store/collections/new?collectionId='+persistenceId+'&mode=edit');await dismissConsent(reopened);await assertSavedDetails(reopened,12);}finally{await fresh.close();}
+});
+
+test('manual clear is explicit; ambiguous durable verification preserves the same editor and retry confirms that draft',async({page,browser})=>{
+  await page.setViewportSize({width:390,height:820});const state=persistenceFixture(true);state.mismatchOnce=true;await installPersistenceMocks(page,state);
+  await page.goto('/studio/store/collections/new?collectionId='+persistenceId+'&mode=edit');await dismissConsent(page);await assertSavedDetails(page,12);
+  const clears=page.getByRole('button',{name:/^Clear (Style details|Cultural vibe|Where would you wear it\?|Fabric|Color family|Fit)$/i});
+  await expect(clears).toHaveCount(6);for(let i=0;i<6;i++)await clears.first().click();
+  await expect(page.getByText('12 selected',{exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Save Draft',exact:true}).click();
+  await expect(page.getByText('Draft style details could not be confirmed. Keep this editor open and retry saving.')).toBeVisible();
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Durable private fixture');await expect(page).toHaveURL(new RegExp('collectionId='+persistenceId));
+  await expect(page.getByText('12 selected',{exact:true})).toHaveCount(0);expect(state.finalizes[0].body.collectionMetadata.filterValueIds).toEqual([]);
+  await page.getByRole('button',{name:'Save Draft',exact:true}).click();await expect.poll(()=>state.finalizes.length).toBe(2);
+  await expect(page).toHaveURL(/\/studio\/store\?view=collections$/, {timeout:30000});
+  expect(state.finalizes.every(call=>call.id===persistenceId&&call.body.action==='draft'&&call.body.collectionMetadata.filterValueIds.length===0)).toBe(true);
+  expect(state.initializations).toBe(0);expect(state.adds).toEqual([]);
+  const fresh=await browser.newContext({viewport:{width:390,height:820}});
+  try{const reopened=await fresh.newPage();await installPersistenceMocks(reopened,state);await reopened.goto('/studio/store/collections/new?collectionId='+persistenceId+'&mode=edit');await dismissConsent(reopened);await assertSavedDetails(reopened,0);}finally{await fresh.close();}
+});

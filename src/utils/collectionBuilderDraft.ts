@@ -88,3 +88,83 @@ export function nextCollectionEditorIdentity(previous: CollectionEditorIdentity,
     previous.routeSessionId === null && routeSessionId !== null && previous.expectedId === routeSessionId;
   return { identity, workspaceKey, routeSessionId, freshStart, key: previous.key + (internalSync ? 0 : 1), expectedId: null };
 }
+
+export const normalizeFilterSelectionFromDetail = (detail: any): Record<string, string[]> => {
+  if (!detail || typeof detail !== "object") return {};
+
+  const mapSelection = (input: unknown): Record<string, string[]> => {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return {};
+    }
+    const next: Record<string, string[]> = {};
+    Object.entries(input as Record<string, unknown>).forEach(
+      ([dimensionId, value]) => {
+        if (!dimensionId) return;
+        const values = Array.isArray(value)
+          ? value.filter((item): item is string => typeof item === "string")
+          : [];
+        if (values.length > 0) {
+          next[dimensionId] = Array.from(new Set(values));
+        }
+      },
+    );
+    return next;
+  };
+
+  const directSelection = mapSelection((detail as any).filterSelection);
+  if (Object.keys(directSelection).length > 0) return directSelection;
+
+  const rows = Array.isArray((detail as any).filters)
+    ? ((detail as any).filters as any[])
+    : [];
+  if (rows.length === 0) return {};
+
+  const next: Record<string, string[]> = {};
+  rows.forEach((row) => {
+    const dimensionId =
+      (typeof row?.dimensionId === "string" && row.dimensionId) ||
+      (typeof row?.dimension?.id === "string" && row.dimension.id) ||
+      (typeof row?.filterValue?.dimensionId === "string" &&
+        row.filterValue.dimensionId) ||
+      "";
+    const valueId =
+      (typeof row?.valueId === "string" && row.valueId) ||
+      (typeof row?.filterValueId === "string" && row.filterValueId) ||
+      (typeof row?.filterValue?.id === "string" && row.filterValue.id) ||
+      "";
+    if (!dimensionId || !valueId) return;
+    const current = next[dimensionId] ?? [];
+    if (!current.includes(valueId)) {
+      next[dimensionId] = [...current, valueId];
+    }
+  });
+
+  return next;
+};
+
+
+export function hasCollectionFilterReadback(detail: unknown): boolean {
+  if (!detail || typeof detail !== 'object') return false;
+  const row=detail as Record<string,unknown>;
+  const hasStructuredSelection = Boolean(row.filterSelection && typeof row.filterSelection === 'object' && !Array.isArray(row.filterSelection)) || Array.isArray(row.filters);
+  if (!hasStructuredSelection || !Array.isArray(row.filterValueIds) || row.filterValueIds.some(value => typeof value !== 'string')) return false;
+  return sameFilterIds(Object.values(normalizeFilterSelectionFromDetail(row)).flat(), row.filterValueIds as string[]);
+}
+
+function sameFilterIds(a: string[], b: string[]): boolean {
+  const one = [...new Set(a)].sort(), two = [...new Set(b)].sort();
+  return one.length === two.length && one.every((value, index) => value === two[index]);
+}
+
+/** Undefined is inherited classification; an explicit array (even empty) is manual. */
+export function collectionDraftFilterMetadata(ids: string[], manual: boolean): { filterValueIds?: string[] } {
+  return manual ? { filterValueIds: [...new Set(ids)] } : {};
+}
+
+export function verifyCollectionDraftFilters(detail: unknown, id: string, expectedIds?: string[]): boolean {
+  if (!detail || typeof detail !== 'object' || !hasCollectionFilterReadback(detail)) return false;
+  const data=detail as Record<string,unknown>;
+  if (data.id !== id || data.status !== 'DRAFT') return false;
+  const structured=Object.values(normalizeFilterSelectionFromDetail(data)).flat();
+  return expectedIds === undefined || sameFilterIds(structured, expectedIds);
+}
