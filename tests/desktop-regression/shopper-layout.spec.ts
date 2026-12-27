@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectSecondaryTone } from '../helpers/secondaryTone';
 
 const origin = 'http://127.0.0.1:4199';
 const title = 'SIT Refund QA – Midnight Plum Bronze Ceremony Set';
@@ -19,7 +20,7 @@ const longOrderName='Synthetic handwoven ceremonial garment with an intentionall
 const standardOrders=Array.from({length:8},(_,i)=>{const item={id:'item-'+i,productId:'product-'+i,name:longOrderName+' '+(i+1),thumbnail,price:14500,unitPrice:14500,quantity:1,selectedSize:'M',selectedColor:'Ivory',reviewState:'NOT_DELIVERED'};return {id:'order-'+i,brandId:'brand-1',buyerId,customerName:'Synthetic Shopper',items:[item],orderItems:[item],totalAmount:17000+i*1900,shippingCost:2500,currency:'NGN',status:['PENDING','PROCESSING','SHIPPED','DELIVERED'][i%4],paymentStatus:'PAID',createdAt:'2026-12-21T09:00:00Z',updatedAt:'2026-12-22T10:00:00Z',brand:{id:'brand-1',name:'Synthetic Atelier',currency:'NGN'}};});
 const history=Array.from({length:12},(_,i)=>({reference:'SYNTHETIC-AUDIT-REFERENCE-ONLY-'+String(i).padStart(3,'0'),gateway:'PAYSTACK',subjectType:'STANDARD_ORDER',status:'SUCCESS',state:['ORDER_READY','REVIEW','CHECKING','REFUNDED'][i%4],amount:105000+i*5000,currency:'NGN',createdAt:'2026-12-20T08:00:00Z',updatedAt:'2026-12-21T08:30:00Z',orderCount:i%4===0?1:0,paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:10500000+i*500000,processingFeeMinor:170000,totalDebitedMinor:10670000+i*500000,differenceMinor:0,evidence:'VERIFIED'}}));
 const notifications=Array.from({length:25},(_,i)=>({id:'notice-'+i,type:'PAYMENT_STATUS_UPDATED',version:1,message:'Synthetic notification with a longer descriptive payment status update '+(i+1),createdAt:new Date(Date.now()-(i+1)*3600000).toISOString(),isRead:i>2}));
-async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:string[]) {
+async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:string[], emptyBag=false) {
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:buyerId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,token,theme})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',token);
@@ -37,9 +38,9 @@ async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:strin
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(path.includes('/auth/refresh'))return ok({accessToken:token,user:{...profile,themePreference:theme}});
     if(path.includes('/auth/profile') || path.endsWith('/users/me'))return ok({user:{...profile,themePreference:theme},...profile,themePreference:theme});
-    if(path.includes('/store/cart'))return ok(cart);
-    if(path.includes('/bag/count'))return ok({standardQuantity:2,customLineCount:2,combinedCount:4});
-    if(path.includes('/custom-orders/checkout-bag'))return ok({items:custom,total:2});
+    if(path.includes('/store/cart'))return ok(emptyBag ? {...cart,items:[],subtotal:0,itemCount:0,totalQuantity:0} : cart);
+    if(path.includes('/bag/count'))return ok(emptyBag ? {standardQuantity:0,customLineCount:0,combinedCount:0} : {standardQuantity:2,customLineCount:2,combinedCount:4});
+    if(path.includes('/custom-orders/checkout-bag'))return ok(emptyBag ? {items:[],total:0} : {items:custom,total:2});
     if(path.includes('/delivery-addresses'))return ok({items:[]});
     if(path.includes('/payment/policy'))return ok({paystack:{customCardEntryEnabled:false}});
     if(path.includes('/payment/saved-cards'))return ok([]);
@@ -110,4 +111,22 @@ for(const viewport of sizes) test('password toggle labels and shopper totals at 
   await expect(custom).toBeVisible({timeout:15000});
   expect(await custom.evaluate(e=>getComputedStyle(e).color)).toEqual(await brandColor());
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+});
+
+ test('Settings secondary navigation and empty Bag guidance use lagoon text without changing the primary action',async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await fenceExternal(page);
+  await installMocks(page,'light',[],true);
+  await page.goto('/settings');
+  await dismiss(page);
+  const nav=page.getByRole('navigation',{name:'Settings sections'}).filter({visible:true});
+  await expectSecondaryTone(nav.getByRole('button',{name:'Privacy Controls'}));
+  const active=nav.getByRole('button',{name:'Account Security'});
+  await expect(active).toHaveAttribute('aria-current','page');
+  await expect(active).toHaveClass(/aru-selected/);
+  await page.goto('/bag');
+  await dismiss(page);
+  await expect(page.getByText('Your bag is empty')).toBeVisible();
+  await expectSecondaryTone(page.getByText(/Discover amazing fashion from African designers/),'--aru-calm-text');
+  await expect(page.getByRole('button',{name:'Start Shopping'})).toHaveClass(/btn-frost-primary/);
 });

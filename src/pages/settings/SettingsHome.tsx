@@ -66,7 +66,7 @@ const LocationSettings: React.FC = () => {
     <div className="space-y-6">
       <Link
         to="/settings?tab=account-security"
-        className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/5"
+        className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-medium text-link transition hover:text-calm-hover dark:border-white/10"
       >
         <span aria-hidden="true">👈</span>
         Back to settings

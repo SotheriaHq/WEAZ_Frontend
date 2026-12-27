@@ -1,3 +1,4 @@
+import { expectSecondaryTone } from '../helpers/secondaryTone';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 
 const origin='http://127.0.0.1:4188';
@@ -523,4 +524,23 @@ test.describe('3D touch rotation',()=>{
     await expect(slider).toHaveAttribute('aria-valuetext','front view');
     await expect(guide.locator('.aru-guide-tape-overlay')).toBeVisible();
   });
+});
+
+ test('Measurement Guide secondary reference and instructional cues use lagoon text, without recolouring the selected controls',async({page})=>{
+  const guide=await openInteractiveChart(page,820);
+  await expectSecondaryTone(guide.getByRole('link',{name:'Size charts & preferences'}),'--aru-link','--guide-surface');
+  await expectSecondaryTone(guide.locator('.aru-guide-section-title span'),'--aru-calm-text','--guide-surface');
+  const tab=guide.getByRole('tab',{name:'Instructions'});
+  await tab.click();
+  await expectSecondaryTone(guide.locator('.aru-guide-eyebrow'),'--aru-calm-text','--guide-surface');
+  await expectSecondaryTone(guide.getByText('Tailor’s tip',{exact:true}),'--aru-calm-text','--guide-surface');
+  const selected=await tab.evaluate(node=>{
+    const probe=document.createElement('span');probe.style.color='var(--guide-ink)';node.append(probe);
+    const expected=getComputedStyle(probe).color;probe.remove();const style=getComputedStyle(node);
+    return {color:style.color,expected,weight:Number(style.fontWeight),background:style.backgroundColor,underline:getComputedStyle(node,'::after').content};
+  });
+  expect(selected.color).toBe(selected.expected);
+  expect(selected.weight).toBeGreaterThanOrEqual(700);
+  expect(selected.background).toBe('rgba(0, 0, 0, 0)');
+  expect(selected.underline).toMatch(/^(none|normal)$/);
 });

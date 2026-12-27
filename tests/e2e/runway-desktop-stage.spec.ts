@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectSecondaryTone } from '../helpers/secondaryTone';
 
 const origin = 'http://127.0.0.1:4179';
 const brandId='22222222-2222-4222-8222-222222222222';
@@ -604,4 +605,24 @@ test.describe('Mobile Runway tap keeps the photo stationary', () => {
       await page.screenshot({path:info.outputPath('stationary-mobile-rail.png')});
     });
   }
+});
+
+ test('Runway secondary discovery and brand navigation use the lagoon text role',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await installMocks(page);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const rail=page.getByRole('complementary',{name:'Discover more designs'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  if(await guide.isVisible()) {
+    await expectSecondaryTone(guide.getByRole('button',{name:'Skip tour'}));
+    await guide.getByRole('button',{name:'Skip tour'}).click();
+  }
+  await expectSecondaryTone(rail.getByRole('button',{name:'Refresh discovery'}));
+  await expectSecondaryTone(meta.locator('.runway-brand-handle'));
+  await rail.getByRole('button',{name:'Search designs'}).click();
+  await expectSecondaryTone(rail.getByRole('button',{name:'Apply filters'}));
+  await expect(meta.getByRole('button',{name:'Bag It'})).toBeVisible();
 });

@@ -392,13 +392,14 @@ const AdminSettingsPage: React.FC = () => {
       <AdminBreadcrumb segments={[{ label: 'Settings' }]} />
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Settings areas">
         {TABS.map((t) => (
           <button
             key={t.value}
             type="button"
             onClick={() => setTab(t.value)}
-            className={`rounded-lg px-4 py-2 text-sm transition ${tab === t.value ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'}`}
+            aria-pressed={tab === t.value}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-transform ${tab === t.value ? 'aru-selected' : 'text-link hover:text-calm-hover'}`}
           >
             {t.label}
           </button>
