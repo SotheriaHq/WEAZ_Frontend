@@ -43,7 +43,10 @@ describe('Studio collection lifecycle', () => {
       add: ['c'],
       positions: [{ productId: 'b', orderIndex: 0 }, { productId: 'c', orderIndex: 1 }],
     });
-    expect(builder).toContain('const membership = planCollectionMembership(existingLinkedProductIds, nextIds)');
+    expect(builder).toContain('const membership = planCollectionMembership(authoritativeMembership.productIds, nextIds)');
+    expect(builder).toContain('const before = await readFreshDetail()');
+    expect(builder).toContain('verifyCollectionMembership(linked, sessionId, nextIds, false)');
+    expect(builder).not.toContain('addProductsToCollection(collectionSessionId, [preselectProductId])');
     expect(builder).toContain('await reorderCollectionProducts(sessionId, membership.positions)');
     expect(builder).toContain('const primaryLink = orderedLinks[0]');
     expect(builder).toContain('returnMode !== \'edit\' && orphanedDraftIds.length > 0');

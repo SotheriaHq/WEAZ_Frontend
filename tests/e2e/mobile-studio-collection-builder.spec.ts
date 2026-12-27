@@ -126,14 +126,14 @@ const selectedIdsForProduct=(id:string)=>dimensions.map(dimension=>dimension.val
 const groupedFilters=(ids:string[])=>Object.fromEntries(dimensions.map(dimension=>[dimension.id,dimension.values.filter(value=>ids.includes(value.id)).map(value=>value.id)]).filter(([,values])=>values.length));
 const filterRows=(ids:string[])=>dimensions.flatMap(dimension=>dimension.values.filter(value=>ids.includes(value.id)).map(value=>({dimensionId:dimension.id,valueId:value.id})));
 const persistenceProducts=products.slice(0,2).map(product=>({...product,categoryId:'category-1',categoryTypeId:'type-1',subCategoryId:'type-1',gender:'MALE',tags:[]}));
-type PersistenceState={members:string[];filterIds:string[];metadata:Record<string,unknown>;initializations:number;adds:string[][];finalizes:Array<{id:string;body:any}>;detailReads:number;delayDetails:boolean;releaseDetails:()=>void;detailsBarrier:Promise<void>;mismatchOnce:boolean;previousIds:string[]};
+type PersistenceState={members:string[];filterIds:string[];metadata:Record<string,unknown>;initializations:number;adds:string[][];reorders:number;finalizes:Array<{id:string;body:any}>;detailReads:number;delayDetails:boolean;releaseDetails:()=>void;detailsBarrier:Promise<void>;mismatchOnce:boolean;membershipMismatchOnce:boolean;addFault:'false'|'partial'|'cap'|null;previousIds:string[]};
 function persistenceFixture(existing=false):PersistenceState{
   let releaseDetails!:()=>void;const detailsBarrier=new Promise<void>(resolve=>{releaseDetails=resolve;});
-  return {members:existing?['product-1','product-0']:[],filterIds:existing?[...allFilterIds]:[],metadata:existing?{title:'Durable private fixture',description:'Original collection description',visibility:'PRIVATE',type:'MALE',categoryId:'category-1',categoryTypeId:'type-1',tags:['fixtureone','fixturetwo','fixturethree','fixturefour']}: {},initializations:0,adds:[],finalizes:[],detailReads:0,delayDetails:!existing,releaseDetails,detailsBarrier,mismatchOnce:false,previousIds:[]};
+  return {members:existing?['product-1','product-0']:[],filterIds:existing?[...allFilterIds]:[],metadata:existing?{title:'Durable private fixture',description:'Original collection description',visibility:'PRIVATE',type:'MALE',isAvailableInStore:true,categoryId:'category-1',categoryTypeId:'type-1',tags:['fixtureone','fixturetwo','fixturethree','fixturefour']}: {},initializations:0,adds:[],reorders:0,finalizes:[],detailReads:0,delayDetails:!existing,releaseDetails,detailsBarrier,mismatchOnce:false,membershipMismatchOnce:false,addFault:null,previousIds:[]};
 }
 async function installPersistenceMocks(page:Page,state:PersistenceState){
   await installOwnerMocks(page);
-  const response=(route:import('@playwright/test').Route,data:unknown)=>route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':route.request().headers()['access-control-request-headers']??'authorization,content-type'},contentType:'application/json',body:JSON.stringify({statusCode:200,data})});
+  const response=(route:import('@playwright/test').Route,data:unknown,status=200,message?:unknown)=>route.fulfill({status,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':route.request().headers()['access-control-request-headers']??'authorization,content-type'},contentType:'application/json',body:JSON.stringify({statusCode:status,data,message})});
   await page.route(/\/categories\/filters(?:\?|$)/,route=>route.request().method()==='GET'?response(route,dimensions):route.fallback());
   await page.route(/\/categories(?:\?|$)/,route=>route.request().method()==='GET'?response(route,[{id:'category-1',slug:'outerwear',name:'Outerwear',types:[{id:'type-1',name:'Kaftan'}]}]):route.fallback());
   await page.route(new RegExp('/brands/'+brandId+'/products(?:\\?|$)'),route=>route.request().method()==='GET'?response(route,{items:persistenceProducts,total:2}):route.fallback());
@@ -151,22 +151,36 @@ async function installPersistenceMocks(page:Page,state:PersistenceState){
     const req=route.request(),path=new URL(req.url()).pathname;
     if(req.method()==='OPTIONS')return route.fallback();
     if(path.endsWith('/add-products')&&req.method()==='POST'){
-      const ids=req.postDataJSON().productIds as string[];state.adds.push(ids);state.members=[...new Set([...state.members,...ids])];return response(route,{success:true});
+      const ids=req.postDataJSON().productIds as string[];state.adds.push(ids);
+      if(state.addFault==='false')return response(route,{success:false});
+      if(state.addFault==='cap')return response(route,null,409,{code:'COLLECTION_MAX_MEMBERSHIP',message:'One or more products already belong to 3 collections.'});
+      // The partial-success fault models a dishonest or interrupted attachment
+      // acknowledgement, not the normal atomic server cap behavior.
+      const attached=state.addFault==='partial'?ids.slice(0,1):ids;
+      state.members=[...new Set([...state.members,...attached])];return response(route,{success:true});
     }
     if(path.endsWith('/remove-products')&&req.method()==='POST'){
       const ids=req.postDataJSON().productIds as string[];state.members=state.members.filter(id=>!ids.includes(id));return response(route,{success:true});
     }
     if(path.endsWith('/reorder-products')&&req.method()==='PATCH'){
-      state.members=req.postDataJSON().items.sort((a:any,b:any)=>a.orderIndex-b.orderIndex).map((item:any)=>item.productId);return response(route,{success:true});
+      state.reorders++;
+      const requested=req.postDataJSON().items.sort((a:any,b:any)=>a.orderIndex-b.orderIndex).map((item:any)=>item.productId);
+      // Reorder only existing members, as the real server does. Never create
+      // links from an arbitrary request or mask a failed attachment.
+      if(requested.length!==state.members.length||new Set(requested).size!==requested.length||requested.some((id:string)=>!state.members.includes(id)))return response(route,null,400,'Invalid member set');
+      state.members=requested;return response(route,{success:true});
     }
     if(path.endsWith('/finalize')&&req.method()==='POST'){
       const body=req.postDataJSON();state.finalizes.push({id:persistenceId,body});state.previousIds=[...state.filterIds];
       state.filterIds=Array.isArray(body.collectionMetadata.filterValueIds)?body.collectionMetadata.filterValueIds:[...new Set(state.members.flatMap(selectedIdsForProduct))];
-      state.metadata={...state.metadata,...body.collectionMetadata};return response(route,{id:persistenceId,status:'DRAFT'});
+      state.metadata={...state.metadata,...body.collectionMetadata,status:body.action==='publish'?'PUBLISHED':'DRAFT'};
+      return response(route,{id:persistenceId,status:state.metadata.status});
     }
     if(path.endsWith('/'+persistenceId)&&req.method()==='GET'){
       const ids=state.mismatchOnce&&state.finalizes.length===1?(state.mismatchOnce=false,state.previousIds):state.filterIds;
-      return response(route,{...state.metadata,id:persistenceId,status:'DRAFT',filterSelection:groupedFilters(ids),filters:filterRows(ids),filterValueIds:ids,products:state.members.map((id,index)=>({productId:id,orderIndex:index,product:persistenceProducts.find(product=>product.id===id)}))});
+      const visibleMembers=state.membershipMismatchOnce&&state.finalizes.length===1?(state.membershipMismatchOnce=false,[]):state.members;
+      const storedStatus=state.metadata.status||'DRAFT';
+      return response(route,{...state.metadata,id:persistenceId,status:storedStatus,storedStatus,filterSelection:groupedFilters(ids),filters:filterRows(ids),filterValueIds:ids,products:visibleMembers.map((id,index)=>({id:`link-${id}`,collectionId:persistenceId,productId:id,orderIndex:index,isPrimary:id==='product-0',product:persistenceProducts.find(product=>product.id===id)}))});
     }
     return route.fallback();
   });
@@ -225,4 +239,93 @@ test('manual clear is explicit; ambiguous durable verification preserves the sam
   expect(state.initializations).toBe(0);expect(state.adds).toEqual([]);
   const fresh=await browser.newContext({viewport:{width:390,height:820}});
   try{const reopened=await fresh.newPage();await installPersistenceMocks(reopened,state);await reopened.goto('/studio/store/collections/new?collectionId='+persistenceId+'&mode=edit');await dismissConsent(reopened);await assertSavedDetails(reopened,0);}finally{await fresh.close();}
+});
+
+
+async function fillPrivateCollection(page:Page,title='Durable private fixture'){
+  await enterCollectionDetails(page);
+  await page.getByLabel('Title',{exact:true}).fill(title);
+  await page.getByLabel('Description',{exact:true}).fill('Original collection description');
+  await page.getByRole('button',{name:'Public',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Private',exact:true}).click();
+  const hashtag=page.getByPlaceholder('Add hashtag...');
+  for(const tag of ['fixtureone','fixturetwo','fixturethree','fixturefour']){await hashtag.fill(tag);await hashtag.press('Enter');}
+}
+
+for(const fault of ['false','partial','cap'] as const){
+  test(`collection ${fault} attachment cannot report saved or finalize; explicit retry uses same authoritative draft`,async({page})=>{
+    await page.setViewportSize({width:390,height:820});const state=persistenceFixture();state.delayDetails=false;state.addFault=fault;
+    await installPersistenceMocks(page,state);await page.goto('/studio/store/collections/new?mode=existing&fresh=1');await dismissConsent(page);
+    await page.getByRole('button',{name:`Select ${lead}`,exact:true}).click();
+    await page.getByRole('button',{name:'Select Award ceremony product 1',exact:true}).click();
+    await page.getByRole('button',{name:'Set Award ceremony product 1 as primary'}).click();
+    await fillPrivateCollection(page);
+    if(fault==='cap') {
+      await expect(page.getByText('12 selected',{exact:true})).toBeVisible();
+      await page.getByRole('button',{name:/go live/i}).click();
+    } else await page.getByRole('button',{name:'Save Draft',exact:true}).click();
+    const message=fault==='cap'?'One or more products already belong to 3 collections.':'Collection products could not be confirmed. Keep this editor open and retry saving.';
+    await expect(page.getByText(message,{exact:true})).toBeVisible({timeout:30000});
+    await expect(page.getByRole('button',{name:'Save Draft',exact:true})).toBeEnabled();
+    await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Durable private fixture');
+    await expect(page).toHaveURL(/studio\/store\/collections\/new/);
+    expect(state.initializations).toBe(1);expect(state.adds).toEqual([['product-1','product-0']]);
+    expect(state.reorders).toBe(0);expect(state.finalizes).toHaveLength(0);
+    expect(state.members).toEqual(fault==='partial'?['product-1']:[]);
+    if(fault!=='cap'){
+      state.addFault=null;
+      await page.getByRole('button',{name:'Save Draft',exact:true}).click();
+      await expect(page).toHaveURL(/\/studio\/store\?view=collections$/, {timeout:30000});
+      expect(state.initializations).toBe(1);expect(state.finalizes).toHaveLength(1);
+      expect(state.finalizes[0].id).toBe(persistenceId);expect(state.members).toEqual(['product-1','product-0']);
+      expect(state.adds[1]).toEqual(fault==='partial'?['product-0']:['product-1','product-0']);
+    }
+  });
+}
+
+test('matching filters alone cannot confirm Save if authoritative post-finalize membership is absent',async({page})=>{
+  await page.setViewportSize({width:390,height:820});const state=persistenceFixture();state.delayDetails=false;state.membershipMismatchOnce=true;
+  await installPersistenceMocks(page,state);await page.goto('/studio/store/collections/new?mode=existing&fresh=1');await dismissConsent(page);
+  await page.getByRole('button',{name:`Select ${lead}`,exact:true}).click();
+  await page.getByRole('button',{name:'Select Award ceremony product 1',exact:true}).click();
+  await page.getByRole('button',{name:'Set Award ceremony product 1 as primary'}).click();
+  await fillPrivateCollection(page);await page.getByRole('button',{name:'Save Draft',exact:true}).click();
+  await expect(page.getByText('Collection products could not be confirmed. Keep this editor open and retry saving.',{exact:true})).toBeVisible({timeout:30000});
+  expect(state.finalizes).toHaveLength(1);expect(state.filterIds.slice().sort()).toEqual(allFilterIds.slice().sort());
+  await expect(page).toHaveURL(/studio\/store\/collections\/new/);
+  await page.getByRole('button',{name:'Save Draft',exact:true}).click();
+  await expect(page).toHaveURL(/\/studio\/store\?view=collections$/, {timeout:30000});
+  expect(state.initializations).toBe(1);expect(state.adds).toHaveLength(1);expect(state.finalizes).toHaveLength(2);
+  expect(state.finalizes.every(call=>call.id===persistenceId&&call.body.action==='draft')).toBe(true);
+});
+
+test('genuine returned child selection keeps committed links and attaches missing membership only on explicit Save',async({page})=>{
+  await page.setViewportSize({width:390,height:820});const state=persistenceFixture(true);
+  state.members=['product-0'];state.filterIds=selectedIdsForProduct('product-0');
+  await installPersistenceMocks(page,state);
+  await page.addInitScript(({id})=>sessionStorage.setItem('store-collection-created:'+id+':product-1','created'),{id:persistenceId});
+  await page.goto('/studio/store/collections/new?collectionId='+persistenceId+'&mode=new&productId=product-1&createdProductId=product-1');await dismissConsent(page);
+  await expect(page.getByRole('button',{name:'Create new product',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Select Award ceremony product 1',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByText('Selected 2/5',{exact:true})).toBeVisible();
+  expect(state.adds).toEqual([]);expect(state.members).toEqual(['product-0']);expect(state.finalizes).toHaveLength(0);
+  await page.getByRole('button',{name:'Set Award ceremony product 1 as primary'}).click();
+  await fillPrivateCollection(page);expect(state.adds).toEqual([]);
+  await page.getByRole('button',{name:'Save Draft',exact:true}).click();
+  await expect(page).toHaveURL(/\/studio\/store\?view=collections$/, {timeout:30000});
+  expect(state.initializations).toBe(0);expect(state.adds).toEqual([['product-1']]);expect(state.members).toEqual(['product-1','product-0']);
+  expect(state.finalizes).toHaveLength(1);expect(state.finalizes[0].id).toBe(persistenceId);
+});
+
+
+test('Go Live uses the same already attached current draft and verifies public publication without duplicate membership',async({page})=>{
+  await page.setViewportSize({width:390,height:820});const state=persistenceFixture(true);state.addFault='cap';
+  await installPersistenceMocks(page,state);await page.goto('/studio/store/collections/new?collectionId='+persistenceId+'&mode=edit');await dismissConsent(page);await assertSavedDetails(page,12);
+  await page.getByRole('button',{name:'Private',exact:true}).click();await page.getByRole('menuitem',{name:'Public',exact:true}).click();
+  await page.getByRole('button',{name:/go live/i}).click();
+  await expect(page).toHaveURL(/\/studio\/store\?view=collections$/, {timeout:30000});
+  expect(state.initializations).toBe(0);expect(state.adds).toEqual([]);expect(state.members).toEqual(['product-1','product-0']);
+  expect(state.finalizes).toHaveLength(1);expect(state.finalizes[0]).toMatchObject({id:persistenceId,body:{action:'publish',collectionMetadata:{visibility:'PUBLIC'}}});
+  expect(state.finalizes[0].body.collectionMetadata.filterValueIds.slice().sort()).toEqual(allFilterIds.slice().sort());
+  expect(state.metadata.status).toBe('PUBLISHED');expect(state.metadata.visibility).toBe('PUBLIC');
 });

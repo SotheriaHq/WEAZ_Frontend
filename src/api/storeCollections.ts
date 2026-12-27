@@ -52,14 +52,27 @@ export async function initializeStoreCollection(
   };
 }
 
+export class StoreCollectionMembershipUnconfirmed extends Error {
+  constructor() {
+    super('Collection products could not be confirmed. Keep this editor open and retry saving.');
+    this.name = 'StoreCollectionMembershipUnconfirmed';
+  }
+}
+
+function requireMembershipSuccess(payload: unknown): { success: true } {
+  const result = unwrap<{ success?: boolean }>(payload);
+  if (result?.success !== true) throw new StoreCollectionMembershipUnconfirmed();
+  return { success: true };
+}
+
 export async function addProductsToCollection(collectionId: string, productIds: string[]) {
   const res = await apiClient.post(`/store-collections/${collectionId}/add-products`, { productIds });
-  return unwrap<{ success: boolean }>(res.data);
+  return requireMembershipSuccess(res.data);
 }
 
 export async function removeProductsFromCollection(collectionId: string, productIds: string[]) {
   const res = await apiClient.post(`/store-collections/${collectionId}/remove-products`, { productIds });
-  return unwrap<{ success: boolean }>(res.data);
+  return requireMembershipSuccess(res.data);
 }
 
 export async function reorderCollectionProducts(
@@ -67,7 +80,7 @@ export async function reorderCollectionProducts(
   items: Array<{ productId: string; orderIndex: number }>
 ) {
   const res = await apiClient.patch(`/store-collections/${collectionId}/reorder-products`, { items });
-  return unwrap<{ success: boolean }>(res.data);
+  return requireMembershipSuccess(res.data);
 }
 
 export async function finalizeStoreCollection(

@@ -164,7 +164,72 @@ export function collectionDraftFilterMetadata(ids: string[], manual: boolean): {
 export function verifyCollectionDraftFilters(detail: unknown, id: string, expectedIds?: string[]): boolean {
   if (!detail || typeof detail !== 'object' || !hasCollectionFilterReadback(detail)) return false;
   const data=detail as Record<string,unknown>;
-  if (data.id !== id || data.status !== 'DRAFT') return false;
+  if (data.id !== id || (data.storedStatus ?? data.status) !== 'DRAFT' || !['DRAFT','IN_REVIEW'].includes(String(data.status))) return false;
   const structured=Object.values(normalizeFilterSelectionFromDetail(data)).flat();
   return expectedIds === undefined || sameFilterIds(structured, expectedIds);
+}
+
+export type CollectionMembershipReadback = {
+  productIds: string[];
+  orderIndexes: number[];
+  primaryIds: string[];
+};
+
+/** Never treat omitted/partial rows or local selection state as persisted membership. */
+export function readCollectionMembership(detail: unknown, id: string): CollectionMembershipReadback | null {
+  if (!detail || typeof detail !== 'object') return null;
+  const row = detail as Record<string, unknown>;
+  if (row.id !== id || !Array.isArray(row.products)) return null;
+  const links: { productId: string; orderIndex: number; isPrimary: boolean }[] = [];
+  const seen = new Set<string>(), indexes = new Set<number>();
+  for (const entry of row.products) {
+    if (!entry || typeof entry !== 'object') return null;
+    const link = entry as Record<string, unknown>;
+    const product = link.product as Record<string, unknown> | null | undefined;
+    const productId = link.productId, orderIndex = link.orderIndex, isPrimary = link.isPrimary;
+    if (link.collectionId !== id || typeof productId !== 'string' || !productId.trim() ||
+      !product || product.id !== productId || typeof orderIndex !== 'number' ||
+      !Number.isInteger(orderIndex) || orderIndex < 0 || typeof isPrimary !== 'boolean' ||
+      seen.has(productId) || indexes.has(orderIndex)) return null;
+    seen.add(productId); indexes.add(orderIndex);
+    links.push({ productId, orderIndex, isPrimary });
+  }
+  links.sort((a, b) => a.orderIndex - b.orderIndex);
+  return {
+    productIds: links.map(link => link.productId),
+    orderIndexes: links.map(link => link.orderIndex),
+    primaryIds: links.filter(link => link.isPrimary).map(link => link.productId),
+  };
+}
+
+export function verifyCollectionMembership(detail: unknown, id: string, desired: string[], ordered = true): boolean {
+  const persisted = readCollectionMembership(detail, id);
+  if (!persisted || new Set(desired).size !== desired.length || !sameFilterIds(persisted.productIds, desired)) return false;
+  if (!ordered) return true;
+  // The selected cover/primary product is orderIndex 0. isPrimary is a
+  // different server relationship: the product's primary collection across
+  // all memberships. It must not be mistaken for this collection's cover.
+  return persisted.productIds.every((productId, index) => productId === desired[index] && persisted.orderIndexes[index] === index);
+}
+
+export type CollectionMetadataReadback = {
+  title: string; description?: string; visibility: string; type: string;
+  categoryId: string; categoryTypeId: string; tags: string[]; filterValueIds?: string[];
+  storedStatus: string; requireEffectivePublished?: boolean;
+};
+
+export function verifyCollectionMetadata(detail: unknown, id: string, expected: CollectionMetadataReadback): boolean {
+  if (!detail || typeof detail !== 'object' || !hasCollectionFilterReadback(detail)) return false;
+  const data = detail as Record<string, unknown>;
+  if (data.id !== id || (data.storedStatus ?? data.status) !== expected.storedStatus ||
+    (expected.requireEffectivePublished && data.status !== 'PUBLISHED') ||
+    (expected.storedStatus === 'DRAFT' && !['DRAFT','IN_REVIEW'].includes(String(data.status))) ||
+    data.title !== expected.title || data.visibility !== expected.visibility || data.type !== expected.type ||
+    data.isAvailableInStore !== true || (expected.description !== undefined && data.description !== expected.description)) return false;
+  const classification = readPersistedCollectionClassification(data);
+  if (classification.categoryId !== expected.categoryId || classification.categoryTypeId !== expected.categoryTypeId ||
+    !Array.isArray(data.tags) || data.tags.some(tag => typeof tag !== 'string') ||
+    !sameFilterIds(normalizeProductHashtags(data.tags as string[], 100), normalizeProductHashtags(expected.tags, 100))) return false;
+  const ids = Object.values(normalizeFilterSelectionFromDetail(data)).flat();
+  return expected.filterValueIds === undefined || sameFilterIds(ids, expected.filterValueIds);
 }

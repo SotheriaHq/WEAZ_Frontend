@@ -3,7 +3,7 @@ import { readCollectionProductHandoff, resolveCollectionHandoff, restoreCollecti
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, normalizeFilterSelectionFromDetail, collectionDraftFilterMetadata, verifyCollectionDraftFilters, hasCollectionFilterReadback } from "@/utils/collectionBuilderDraft";
+import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, normalizeFilterSelectionFromDetail, collectionDraftFilterMetadata, verifyCollectionDraftFilters, hasCollectionFilterReadback, readCollectionMembership, verifyCollectionMembership, verifyCollectionMetadata } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,6 +25,7 @@ import {
   initializeStoreCollection,
   removeProductsFromCollection,
   reorderCollectionProducts,
+  StoreCollectionMembershipUnconfirmed,
   type CollectionType,
   type CollectionVisibility,
 } from "@/api/storeCollections";
@@ -1005,17 +1006,9 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
     }
     setSelectedProductIds((prev) => appendCollectionProductIds(prev, [preselectProductId], MAX_PRODUCTS));
 
-    if (collectionSessionId) {
-      addProductsToCollection(collectionSessionId, [preselectProductId]).catch(
-        (err) => {
-          console.warn(
-            "[StoreCollectionCreate] Failed to eagerly link product to collection",
-            preselectProductId,
-            err,
-          );
-        },
-      );
-    }
+    // Returning from a child editor only selects the product here. Any link
+    // already committed by the child remains authoritative; explicit Save
+    // reconciles missing links. Never race it with an unawaited eager attach.
   }, [preselectProductId, returnedCreatedProductId, loadProducts, collectionSessionId]);
 
   useEffect(() => {
@@ -1861,23 +1854,79 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
         subCategoryId: categoryTypeId || undefined,
       };
 
+      const nextIds = orderedSelectedProductIds;
+      const readFreshDetail = () => brandApi.getCollectionDetail(sessionId, { scope: 'store', forceRefresh: true });
+      const expectedStoredStatus = isExistingCollectionEditMode ? existingCollectionStatus : 'DRAFT';
+      const before = await readFreshDetail();
+      if (!editorMountedRef.current) return;
+      const authoritativeMembership = readCollectionMembership(before, sessionId);
+      if (!authoritativeMembership || (before?.storedStatus ?? before?.status) !== expectedStoredStatus) {
+        throw new StoreCollectionMembershipUnconfirmed();
+      }
+      // Refresh before every explicit attempt. Intent/local autosave is not a
+      // list of server links, especially after an interrupted prior attempt.
+      setExistingLinkedProductIds(authoritativeMembership.productIds);
+      const membership = planCollectionMembership(authoritativeMembership.productIds, nextIds);
+
       if (isExistingCollectionEditMode) {
-        const updatedResponse = await apiClient.patch(
-          `/store-collections/${sessionId}`,
-          metadataPayload,
-        );
+        const updatedResponse = await apiClient.patch(`/store-collections/${sessionId}`, metadataPayload);
         const updated = unwrapApiResponse<any>(updatedResponse.data);
         if (!updated) {
           toast.error("Failed to update collection metadata.");
           return;
         }
+        if (!editorMountedRef.current) return;
+      }
 
-        const nextIds = orderedSelectedProductIds;
-        const membership = planCollectionMembership(existingLinkedProductIds, nextIds);
-        if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
-        if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
-        if (membership.positions.length) await reorderCollectionProducts(sessionId, membership.positions);
-        setExistingLinkedProductIds(nextIds);
+      if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
+      if (!editorMountedRef.current) return;
+      if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
+      if (!editorMountedRef.current) return;
+      // Reorder is not attachment. Verify the exact member set first, even
+      // when an HTTP response claims success, before ordering or finalizing.
+      let linked = membership.remove.length || membership.add.length ? await readFreshDetail() : before;
+      if (!editorMountedRef.current) return;
+      if (!verifyCollectionMembership(linked, sessionId, nextIds, false)) throw new StoreCollectionMembershipUnconfirmed();
+      if (membership.positions.length && !verifyCollectionMembership(linked, sessionId, nextIds)) {
+        await reorderCollectionProducts(sessionId, membership.positions);
+        if (!editorMountedRef.current) return;
+        linked = await readFreshDetail();
+      }
+      if (!editorMountedRef.current) return;
+      if (!verifyCollectionMembership(linked, sessionId, nextIds)) throw new StoreCollectionMembershipUnconfirmed();
+      setExistingLinkedProductIds(readCollectionMembership(linked, sessionId)!.productIds);
+
+      if (!isExistingCollectionEditMode) {
+        await finalizeStoreCollection(sessionId, { action, collectionMetadata: metadataPayload });
+        if (!editorMountedRef.current) return;
+      }
+      const detail = await readFreshDetail();
+      if (!editorMountedRef.current) return;
+      if (!verifyCollectionMembership(detail, sessionId, nextIds)) {
+        if (!isExistingCollectionEditMode && action === 'publish') {
+          toast.error('Collection publication could not be confirmed. Review this collection before retrying.');
+          return;
+        }
+        throw new StoreCollectionMembershipUnconfirmed();
+      }
+      const expectedFilterIds = hasManualFilterEdits || selectedFilterValueIds.length > 0 ? selectedFilterValueIds : undefined;
+      if (!isExistingCollectionEditMode && action === 'draft' && !verifyCollectionDraftFilters(detail, sessionId, expectedFilterIds)) {
+        toast.error('Draft style details could not be confirmed. Keep this editor open and retry saving.');
+        return;
+      }
+      if (!verifyCollectionMetadata(detail, sessionId, {
+        title: metadataPayload.title, description: metadataPayload.description,
+        visibility, type, categoryId, categoryTypeId, tags: tagsToSave,
+        filterValueIds: expectedFilterIds,
+        storedStatus: isExistingCollectionEditMode ? expectedStoredStatus! : action === 'publish' ? 'PUBLISHED' : 'DRAFT',
+        requireEffectivePublished: !isExistingCollectionEditMode && action === 'publish',
+      })) {
+        toast.error('Collection details could not be confirmed. Keep this editor open and review the saved collection before retrying.');
+        return;
+      }
+      setExistingLinkedProductIds(readCollectionMembership(detail, sessionId)!.productIds);
+
+      if (isExistingCollectionEditMode) {
         autoCleanupSessionRef.current = false;
         clearSessionFilterCache(sessionId);
         clearCollectionDraftSnapshot(sessionId);
@@ -1886,34 +1935,6 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
         await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collectionProducts"] });
         if (editorMountedRef.current) navigate(STUDIO_COLLECTIONS_URL, { replace: true });
         return;
-      }
-
-      const nextIds = orderedSelectedProductIds;
-      const membership = planCollectionMembership(existingLinkedProductIds, nextIds);
-      if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
-      if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
-      if (membership.positions.length) await reorderCollectionProducts(sessionId, membership.positions);
-      // Membership already changed even if final confirmation below fails.
-      // Keep the same session and membership on retry; never initialize a new draft.
-      setExistingLinkedProductIds(nextIds);
-
-      await finalizeStoreCollection(sessionId, {
-        action,
-        collectionMetadata: metadataPayload,
-      });
-
-      if (action === 'draft') {
-        let confirmed = false;
-        try {
-          const detail = await brandApi.getCollectionDetail(sessionId, { scope: 'store', forceRefresh: true });
-          confirmed = verifyCollectionDraftFilters(detail, sessionId,
-            hasManualFilterEdits || selectedFilterValueIds.length > 0 ? selectedFilterValueIds : undefined);
-        } catch { /* stay in this editor with the attempted values */ }
-        if (!editorMountedRef.current) return;
-        if (!confirmed) {
-          toast.error('Draft style details could not be confirmed. Keep this editor open and retry saving.');
-          return;
-        }
       }
 
       const selectedSet = new Set(orderedSelectedProductIds);
@@ -1940,6 +1961,10 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       await queryClient.invalidateQueries({ queryKey: ["store", "panel", "collectionProducts"] });
       if (editorMountedRef.current) navigate(STUDIO_COLLECTIONS_URL, { replace: true });
     } catch (error: any) {
+      if (error instanceof StoreCollectionMembershipUnconfirmed) {
+        if (editorMountedRef.current) toast.error(error.message);
+        return;
+      }
       const rawMessage = error?.response?.data?.message;
       if (rawMessage && typeof rawMessage === "object") {
         const code = rawMessage?.code;

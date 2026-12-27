@@ -1,0 +1,29 @@
+name: Store collection durable membership
+on:
+  pull_request:
+    paths:
+      - 'src/api/storeCollections.ts'
+      - 'src/api/storeCollections.test.ts'
+      - 'src/utils/collectionBuilderDraft.ts'
+      - 'src/utils/collectionBuilderDraft.test.ts'
+      - 'src/utils/studioCollectionLifecycle.test.ts'
+      - 'src/utils/collectionProductProvenance.ts'
+      - 'src/utils/collectionProductProvenance.test.ts'
+      - 'src/pages/studio/store/StoreCollectionCreate.tsx'
+      - 'tests/e2e/mobile-studio-collection-builder.spec.ts'
+      - '.github/workflows/store-collection-durable.yml'
+permissions:
+  contents: read
+jobs:
+  durable-membership:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - name: Strict membership acknowledgement, complete readback and product handoff
+        run: npx vitest run --maxWorkers=2 src/api/storeCollections.test.ts src/utils/collectionBuilderDraft.test.ts src/utils/studioCollectionLifecycle.test.ts src/utils/collectionProductProvenance.test.ts
