@@ -3970,3 +3970,28 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 .aru-content-title {
   color: var(--wiez-text-title);
 }
+
+/* Shared compact commerce footer. Equal-width cards use equal layout, independent of price text. */
+.aru-product-tile-footer-container { container-type: inline-size; }
+.aru-product-tile-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 0.25rem 0.5rem;
+}
+.aru-product-tile-footer-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+.aru-product-tile-footer-actions > .wiez-bag-it-button--compact {
+  flex: 0 1 auto;
+}
+.aru-product-tile-footer-actions > .wiez-bag-it-button--compact > span {
+  overflow-wrap: anywhere;
+}
+@container (min-width: 19rem) {
+  .aru-product-tile-footer { grid-template-columns: minmax(0, 1fr) max-content; }
+}

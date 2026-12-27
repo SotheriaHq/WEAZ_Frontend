@@ -2849,9 +2849,9 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                       </span>
                     </div>
 
-                    <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <StudioListingPrice price={product.price} salePrice={product.salePrice} />
-                      <div className="flex items-center gap-1">
+                    <ProductTile.Footer className="mt-0.5"
+                      price={<StudioListingPrice price={product.price} salePrice={product.salePrice} />}
+                      actions={<>
                         <BagItButton
                           compact
                           onClick={() => navigateToStudioProductDetails(product.id)}
@@ -2872,8 +2872,8 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             <span className="text-sm">✏️</span>
                           </button>
                         )}
-                      </div>
-                    </div>
+                      </>}
+                    />
                   </ProductTile.Body>
                 </ProductTile.Root>
               );

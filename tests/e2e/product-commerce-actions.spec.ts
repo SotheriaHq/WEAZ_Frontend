@@ -217,11 +217,24 @@ for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Recommendation
     await size.click();await expect(size).toHaveAttribute('aria-pressed','true');
     const recommendation=page.getByRole('button',{name:new RegExp(names[next])}).first();
     await recommendation.scrollIntoViewIfNeeded();
-    const position=await page.evaluate(()=>({y:window.scrollY,panel:document.getElementById('product-metadata-panel')?.scrollTop??0}));
-    // Mobile uses the independently scrollable metadata panel; desktop scrolls the document.
-    expect(width<1024?position.panel:position.y).toBeGreaterThan(0);
+    // Record the actual click position in capture phase, before the React action
+    // navigates. Pointer activation may itself scroll a nested panel a few pixels.
+    const capture=page.evaluateHandle(()=>({y:0,panel:0,captured:false}));
+    const positionHandle=await capture;
+    await recommendation.evaluate((element,position)=>{
+      element.addEventListener('click',()=>{
+        position.y=window.scrollY;
+        position.panel=document.getElementById('product-metadata-panel')?.scrollTop??0;
+        position.captured=true;
+      },{capture:true,once:true});
+    },positionHandle);
     await recommendation.click();
     await expect(page).toHaveURL(new RegExp('/products/'+next+'$'));
+    const position=await positionHandle.jsonValue();
+    await positionHandle.dispose();
+    expect(position.captured).toBe(true);
+    // Mobile uses the independently scrollable metadata panel; desktop scrolls the document.
+    expect(width<1024?position.panel:position.y).toBeGreaterThan(0);
     return position;
   };
   const original=page.url();

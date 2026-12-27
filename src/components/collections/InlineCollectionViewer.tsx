@@ -723,12 +723,12 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                           <div className="text-sm font-semibold text-gray-900 dark:text-white line-clamp-1">{product.name}</div>
                           <div className="mt-1 text-xs text-gray-600 dark:text-gray-300">
                             {salePrice ? (
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold aru-price-current">{salePrice}</span>
-                                {price ? <span className="aru-price-former">{price}</span> : null}
+                              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                <span className="min-w-0 [overflow-wrap:anywhere] font-bold aru-price-current">{salePrice}</span>
+                                {price ? <span className="min-w-0 [overflow-wrap:anywhere] aru-price-former">{price}</span> : null}
                               </div>
                             ) : (
-                              <span className={price ? 'font-bold aru-price-current' : undefined}>{price ?? 'Price unavailable'}</span>
+                              <span className={price ? '[overflow-wrap:anywhere] font-bold aru-price-current' : undefined}>{price ?? 'Price unavailable'}</span>
                             )}
                           </div>
                         </div>
