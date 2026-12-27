@@ -185,3 +185,69 @@ for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Size Guide Bac
   }
   expect(bagWrites).toEqual([]);
 });
+
+for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Recommendation Back restores each exact product entry and rechecks inventory at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:width===1440?700:900});
+  const {commerceWrites}=await install(page,'REGULAR');
+  const b='66666666-6666-4666-8666-666666666666',c='77777777-7777-4777-8777-777777777777';
+  const names:Record<string,string>={[productId]:title,[b]:'Synthetic indigo recommendation',[c]:'Synthetic copper recommendation'};
+  const secondImage='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="560" height="800"><rect width="560" height="800" fill="#284a83"/></svg>');
+  const freshReads:string[]=[];
+  let returning=false;
+  const fixtureResponse=(route:import('@playwright/test').Route,data:unknown)=>route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data})});
+  await page.route(new RegExp('/products/('+[productId,b,c].join('|')+')(?:\\?|$)'),route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const url=new URL(route.request().url()),id=url.pathname.split('/').at(-1)!;
+    if(url.searchParams.get('freshInventory')==='true')freshReads.push(id);
+    const stock=returning&&id===productId?stockAfter:3;
+    return fixtureResponse(route,{...product,id,slug:id===productId?'fixture-product':id,title:names[id],name:names[id],images:[image,secondImage],media:[{id:id+'-first',url:image,type:'IMAGE'},{id:id+'-second',url:secondImage,type:'IMAGE'}],variants:[{id:id+'-xs',size:'XS',stock:4,price:95000},{id:id+'-m',size:'M',stock,price:95000}],totalStock:4+stock});
+  });
+  await page.route(/\/market\/suggestions(?:\?|$)/,route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const targetId=new URL(route.request().url()).searchParams.get('targetId');
+    const next=targetId===productId?b:targetId===b?c:null;
+    return fixtureResponse(route,{generatedAt:new Date().toISOString(),context:'PRODUCT_DETAIL',targetType:'PRODUCT',targetId,blocks:next?[{blockKey:'fixture-recommendations',title:'Related products',layout:'MIXED_GRID',sourceType:'PRODUCT',items:[{...marketItem,id:next,sourceId:next,title:names[next]}]}]:[]});
+  });
+  await page.goto('/p/fixture-product');await dismissFixtureConsent(page);
+  const size=page.getByRole('button',{name:'M',exact:true}),image2=page.getByRole('button',{name:'View image 2 of 2',exact:true});
+  const prepare=async(id:string,next:string)=>{
+    await expect(page.getByRole('heading',{name:names[id],exact:true})).toBeVisible({timeout:20000});
+    await image2.click();await expect(image2).toHaveAttribute('aria-pressed','true');
+    if(width<1024)await page.getByRole('button',{name:/View details/}).click();
+    await size.click();await expect(size).toHaveAttribute('aria-pressed','true');
+    const recommendation=page.getByRole('button',{name:new RegExp(names[next])}).first();
+    await recommendation.scrollIntoViewIfNeeded();
+    const position=await page.evaluate(()=>({y:window.scrollY,panel:document.getElementById('product-metadata-panel')?.scrollTop??0}));
+    expect(position.y).toBeGreaterThan(0);
+    await recommendation.click();
+    await expect(page).toHaveURL(new RegExp('/products/'+next+'$'));
+    return position;
+  };
+  const original=page.url();
+  const firstPosition=await prepare(productId,b);
+  const secondPosition=await prepare(b,c);
+  await expect(page.getByRole('heading',{name:names[c],exact:true})).toBeVisible({timeout:20000});
+  returning=true;
+  const assertRestored=async(id:string,position:{y:number;panel:number})=>{
+    await expect(page.getByRole('heading',{name:names[id],exact:true})).toBeVisible({timeout:20000});
+    await expect(image2).toHaveAttribute('aria-pressed','true');
+    await expect(size).toHaveAttribute('aria-pressed','true');
+    await expect.poll(()=>freshReads.includes(id)).toBe(true);
+    await expect.poll(()=>page.evaluate(expected=>Math.abs(window.scrollY-expected),position.y)).toBeLessThanOrEqual(2);
+    if(width===390)await expect.poll(()=>page.evaluate(expected=>Math.abs((document.getElementById('product-metadata-panel')?.scrollTop??0)-expected),position.panel)).toBeLessThanOrEqual(2);
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(expected=>Math.abs(window.scrollY-expected),position.y)).toBeLessThanOrEqual(2);
+  };
+  await page.goBack();await expect(page).toHaveURL(new RegExp('/products/'+b+'$'));
+  await assertRestored(b,secondPosition);
+  await page.goBack();await expect(page).toHaveURL(original);
+  await assertRestored(productId,firstPosition);
+  if(stockAfter>0)await expect(page.getByRole('button',{name:'Bag It',exact:true})).toBeEnabled();
+  else {
+    await expect(page.getByRole('status').filter({hasText:'Your previous selection is no longer available.'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Sold Out',exact:true})).toBeDisabled();
+    await page.getByRole('button',{name:'XS',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Bag It',exact:true})).toBeEnabled();
+  }
+  expect(commerceWrites).toEqual([]);
+});
