@@ -605,3 +605,31 @@ test.describe('Mobile Runway tap keeps the photo stationary', () => {
     });
   }
 });
+
+// Preserve the selected image in the same design when swapping Runway views.
+test('desktop Runway retains image selection when switching Gallery and Stage', async ({page}) => {
+  await page.setViewportSize({width:1363,height:936});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await installMocks(page);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const nav=page.locator('nav');
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  const active=stage.locator('[data-active-design]');
+  const photo=stage.locator('[data-runway-content]');
+  const gallery=photo.getByLabel('Design gallery');
+  await expect(active).toHaveAttribute('data-active-design','col-1');
+  await expect(gallery.getByRole('button',{name:'View image 1'})).toHaveAttribute('aria-current','true');
+  await gallery.getByRole('button',{name:'View image 2'}).click();
+  await expect(gallery.getByRole('button',{name:'View image 2'})).toHaveAttribute('aria-current','true');
+  await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[1].width);
+  await nav.getByRole('button',{name:'Gallery view'}).click();
+  await expect(page).toHaveURL(/runwayView=gallery/);
+  await expect(nav.getByRole('button',{name:'Stage view'})).toBeVisible();
+  await nav.getByRole('button',{name:'Stage view'}).click();
+  await expect(nav.getByRole('button',{name:'Gallery view'})).toBeVisible();
+  await expect(active).toHaveAttribute('data-active-design','col-1');
+  await expect(gallery.getByRole('button',{name:'View image 2'})).toHaveAttribute('aria-current','true');
+  await expect(gallery.getByRole('button',{name:'View image 1'})).not.toHaveAttribute('aria-current','true');
+  await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[1].width);
+});
