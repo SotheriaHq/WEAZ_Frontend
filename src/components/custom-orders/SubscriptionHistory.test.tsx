@@ -21,7 +21,7 @@ it('shows the verified owner debit and unknown fee on the billing record, not on
   </QueryClientProvider>);
   await screen.findByText(/subscription-reference/);
   fireEvent.click(screen.getByText('Original payment breakdown'));
-  expect(screen.getByText('Original bank debit')).toBeVisible();
+  expect(screen.getByText('Total charge')).toBeVisible();
   expect(screen.getByText('Not recorded')).toBeVisible();
   fireEvent.click(screen.getByRole('tab', { name: 'Subscription history' }));
   expect(await screen.findByText(/Studio plan.*ACTIVE/)).toBeVisible();
