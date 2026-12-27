@@ -110,7 +110,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
   const itemCount = collection.itemCount ?? collection.postsCount ?? 0;
 
   if (compact) return (
-    <div role="button" tabIndex={0} onClick={(event) => onOpen(collection.id, event.currentTarget)} onKeyDown={(event) => {
+    <div role="button" tabIndex={0} onClick={(event) => {
+      if (event.target instanceof Element && event.target.closest('button')) return;
+      onOpen(collection.id, event.currentTarget);
+    }} onKeyDown={(event) => {
       if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id, event.currentTarget);}
     }} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-theme bg-[color:var(--surface-base)] p-2 text-left">
       <IntrinsicMediaFrame sourceKey={JSON.stringify([collection.id, cover, collection.coverFileId])} imageAlt={title}
@@ -132,7 +135,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
     <div
       role="button"
       tabIndex={0}
-      onClick={(event) => onOpen(collection.id, event.currentTarget)}
+      onClick={(event) => {
+      if (event.target instanceof Element && event.target.closest('button')) return;
+      onOpen(collection.id, event.currentTarget);
+    }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
