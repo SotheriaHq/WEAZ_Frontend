@@ -1229,10 +1229,10 @@ const AdminFinancePage: React.FC = () => {
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{attempt.brands.map((brand) => brand.name || compactId(brand.id)).join(', ') || '—'}</td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{attempt.orders.map((order) => order.title).join(', ') || '—'}</td>
                         <td className="px-4 py-3 text-slate-900 dark:text-white">
-                          <div className="font-semibold">{breakdown ? formatPaymentMinor(breakdown.transactionNetMinor, breakdown.currency) : amountOf(attempt.amount, attempt.currency)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Before processing fee</span></div>
+                          <div className="font-semibold">{breakdown ? formatPaymentMinor(breakdown.transactionNetMinor, breakdown.currency) : amountOf(attempt.amount, attempt.currency)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">Amount</span></div>
                           {breakdown && <>
-                            <div className="text-xs text-slate-500 dark:text-slate-400">Buyer processing fee <span className="font-semibold">{breakdown.processingFeeMinor != null ? formatPaymentMinor(breakdown.processingFeeMinor, breakdown.currency) : 'Not recorded'}</span></div>
-                            <div className="font-bold text-primary">{breakdown.totalDebitedMinor != null ? formatPaymentMinor(breakdown.totalDebitedMinor, breakdown.currency) : 'Not verified'} <span className="text-xs font-normal">{breakdown.evidence === 'REVIEW' ? 'Debit under review' : 'Bank debit'}</span></div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400">Processing fee <span className="font-semibold">{breakdown.processingFeeMinor != null ? formatPaymentMinor(breakdown.processingFeeMinor, breakdown.currency) : 'Not recorded'}</span></div>
+                            <div className="font-bold text-primary">{breakdown.totalDebitedMinor != null ? formatPaymentMinor(breakdown.totalDebitedMinor, breakdown.currency) : 'Not verified'} <span className="text-xs font-normal">{breakdown.evidence === 'REVIEW' ? 'Debit under review' : 'Total charge'}</span></div>
                           </>}
                         </td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{prettify(attempt.gateway)} • {attempt.providerMode}</td>
@@ -2248,9 +2248,9 @@ function FinancePaymentBreakdown({ payment }: { payment: Pick<AdminFinancePaymen
   if (!breakdown) return <p className="text-sm text-slate-500 dark:text-slate-400">Verified bank debit and processing fee are not recorded here.</p>;
   const format = (value: number | null) => value == null ? 'Not recorded' : formatPaymentMinor(value, breakdown.currency);
   return <div className="grid gap-4 sm:grid-cols-3">
-    <MetricCard label="Amount before processing fee" value={format(breakdown.transactionNetMinor)} note="Covers the whole payment" />
-    <MetricCard label="Buyer processing fee" value={format(breakdown.processingFeeMinor)} note="Shown only when verified" />
-    <MetricCard label={breakdown.evidence === 'REVIEW' ? 'Debit under review' : 'Original bank debit'} value={format(breakdown.totalDebitedMinor)} note="Not the net after refunds" />
+    <MetricCard label="Amount" value={format(breakdown.transactionNetMinor)} note="Covers the whole payment" />
+    <MetricCard label="Processing fee" value={format(breakdown.processingFeeMinor)} note="Shown only when verified" />
+    <MetricCard label={breakdown.evidence === 'REVIEW' ? 'Debit under review' : 'Total charge'} value={format(breakdown.totalDebitedMinor)} note="Not the net after refunds" />
     {breakdown.differenceMinor != null && breakdown.differenceMinor !== 0 && (
       <MetricCard label="Reconciliation difference" value={format(breakdown.differenceMinor)} note="Review authority and ledger are unchanged" />
     )}

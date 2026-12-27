@@ -32,7 +32,9 @@ describe('order confirmation authority',()=>{
     mount(base);
     expect(await screen.findByRole('heading',{name:'Your order is placed successfully'})).toBeInTheDocument();
     expect(screen.getByText('std-order')).toBeInTheDocument();
-    expect(screen.getByText('Payment processing fee')).toBeInTheDocument();
+    expect(screen.getByText('Processing fee')).toBeInTheDocument();
+    expect(screen.getByText('Amount',{exact:true})).toBeInTheDocument();
+    expect(screen.getByText('Total charge',{exact:true})).toBeInTheDocument();
     expect(screen.getByText(/99,086.30/)).toBeInTheDocument();
     expect(screen.queryByText('Open secure card checkout')).not.toBeInTheDocument();
     expect(screen.queryByText('Transfer Details')).not.toBeInTheDocument();
@@ -54,6 +56,7 @@ describe('order confirmation authority',()=>{
     expect(screen.getByText('co-2')).toBeInTheDocument();
     expect(screen.getByText('std-order')).toBeInTheDocument();
     expect(screen.getByText('Queue co-1,co-2')).toBeInTheDocument();
+    expect(screen.getByText('These figures cover the whole checkout, not each order.')).toBeInTheDocument();
     expect(screen.queryByText('Transfer Details')).not.toBeInTheDocument();
     expect(mocks.launch).not.toHaveBeenCalled();
   });
