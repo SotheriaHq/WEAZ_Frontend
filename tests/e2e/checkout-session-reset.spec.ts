@@ -147,13 +147,13 @@ test('TEST-only failed checkout rotates the idempotency key after 409 and an add
   await lagosCard.click();
   await selectPaymentAndConfirm(page);
   const start = page.getByRole('button',{name:'Add new card securely',exact:true});
-  await start.click();
+  const conflict = page.getByText('Payment attempt was already initialized with a different checkout state.', { exact:true });
+  await Promise.all([expect(conflict).toBeVisible(), start.click()]);
   await expect.poll(() => inits.length).toBe(1);
-  await expect(page.getByText('Checkout could not be completed. Review the payment state and retry.',{exact:true}).first()).toBeVisible();
   await expect(start).toBeEnabled();
-  await start.click();
+  const declined = page.getByText('This payment attempt was already declined. Start a new checkout to try again.',{exact:true}).first();
+  await Promise.all([expect(declined).toBeVisible(), start.click()]);
   await expect.poll(() => inits.length).toBe(2);
-  await expect(page.getByText('This payment attempt was already declined. Start a new checkout to try again.',{exact:true}).first()).toBeVisible();
   await expect(page).toHaveURL(/\/checkout$/);
   expect(inits[1].key).not.toBe(inits[0].key);
 
@@ -162,9 +162,9 @@ test('TEST-only failed checkout rotates the idempotency key after 409 and an add
   await expect(fctCard).toBeVisible();
   await fctCard.click();
   await selectPaymentAndConfirm(page);
-  await start.click();
+  await expect(declined).toBeHidden();
+  await Promise.all([expect(declined).toBeVisible(), start.click()]);
   await expect.poll(() => inits.length).toBe(3);
-  await expect(page.getByText('This payment attempt was already declined. Start a new checkout to try again.',{exact:true}).first()).toBeVisible();
   await expect(page).toHaveURL(/\/checkout$/);
   expect(inits).toHaveLength(3);
   expect(new Set(inits.map(init => init.key)).size).toBe(3);
