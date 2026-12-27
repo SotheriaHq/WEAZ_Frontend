@@ -1,5 +1,5 @@
 import { publicBrandIdentity } from '@/utils/publicBrandIdentity';
-import { apiClient } from './httpClient';
+import { apiClient, type SessionRequestConfig } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 import type {
   MarketFeedResponse,
@@ -891,13 +891,13 @@ export const marketApi = {
     return unwrapApiResponse<unknown>(response.data) ?? response.data;
   },
 
-  async getMarketPreferences(options?: { signal?: AbortSignal }): Promise<MarketPreferences | null> {
-    const response = await apiClient.get('/user/preferences/market', { signal: options?.signal });
+  async getMarketPreferences(options?: { signal?: AbortSignal; session?: SessionRequestConfig }): Promise<MarketPreferences | null> {
+    const response = await apiClient.get('/user/preferences/market', { ...options?.session, signal: options?.signal });
     return unwrapApiResponse<MarketPreferences>(response.data) ?? null;
   },
 
-  async updateMarketPreferences(payload: UpdateMarketPreferencesRequest): Promise<MarketPreferences | null> {
-    const response = await apiClient.patch('/user/preferences/market', payload);
+  async updateMarketPreferences(payload: UpdateMarketPreferencesRequest, session?: SessionRequestConfig): Promise<MarketPreferences | null> {
+    const response = await apiClient.patch('/user/preferences/market', payload, session);
     return unwrapApiResponse<MarketPreferences>(response.data) ?? null;
   },
 };
