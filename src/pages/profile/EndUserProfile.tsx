@@ -1161,7 +1161,7 @@ export const EndUserProfile: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen" data-clips-card-reference>
       <div className="mx-auto w-full max-w-[1280px] px-3 pb-6 pt-4 sm:px-5 sm:pt-6 xl:pb-10">
         {!isOwner && customerReturnTo ? <button type="button" onClick={returnToCustomers} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[color:var(--brand-primary)]"><span aria-hidden="true">🔙</span> Back to Customers</button> : null}
 
@@ -1622,6 +1622,7 @@ export const EndUserProfile: React.FC = () => {
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
+              className="min-w-0"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
