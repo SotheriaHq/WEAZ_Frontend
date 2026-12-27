@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const CAT_DRESSES = '00000000-0000-4000-8000-000000000001';
 const CAT_OUTERWEAR = '00000000-0000-4000-8000-000000000002';
@@ -344,12 +344,14 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       const filter = page.getByRole('button', { name: /Sort & filter/i });
       const geometry = (group: typeof audience) => group.getByRole('button').evaluateAll((buttons) =>
         buttons.map((button) => {
+          // Layout box, not the painted box: a selected chip scales up slightly
+          // by design, which must not move or resize any chip in the layout.
+          const el = button as HTMLElement;
           const rect = button.getBoundingClientRect();
-          const parent = button.parentElement!.getBoundingClientRect();
           const text = button.querySelector('span:not([aria-hidden])')!;
           const textBox = text.getBoundingClientRect();
-          return { x: Math.round(rect.x - parent.x), y: Math.round(rect.y - parent.y),
-            w: Math.round(rect.width), h: Math.round(rect.height), textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
+          return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight,
+            textFits: textBox.right <= rect.right + 1 && text.scrollWidth <= text.clientWidth + 1 };
         }));
       const originalAudience = await geometry(audience);
       const filterGeometry = () => filter.evaluate((button) => {
@@ -441,8 +443,36 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     });
   }
 
-  for (const width of [320, 360, 390, 430, 1363]) {
-    test(`compact Market top controls: natural card content flow at ${width}px`, async ({ page }) => {
+  // Owner decision 26 December: every Market card in a row renders at one height.
+  // The whole photograph shows uncropped in one uniform frame, over a faint
+  // blurred copy of itself (lightly tinted white in light theme, black in dark),
+  // and the metadata area below is a fixed size so the Bag It actions line up.
+  const measureMarketCards = (cards: Locator) => cards.evaluateAll((cells) => cells.map((cell) => {
+    const article = cell.querySelector('article')!;
+    const frame = article.querySelector('[data-market-card-media]')!;
+    const image = frame.querySelector<HTMLImageElement>('img:not([alt=""])')!;
+    const backdrop = frame.querySelector('[data-market-card-backdrop]');
+    const tint = backdrop?.querySelector('[data-market-card-backdrop-tint]');
+    const title = article.querySelector('h3')!;
+    const button = article.querySelector<HTMLButtonElement>('button[aria-label="Bag It"]')!;
+    const card = article.getBoundingClientRect();
+    const media = frame.getBoundingClientRect();
+    const picture = image.getBoundingClientRect();
+    const action = button.getBoundingClientRect();
+    return {
+      height: card.height, top: card.top, mediaHeight: media.height, mediaRatio: media.height / media.width,
+      fill: Math.abs(picture.width - media.width) + Math.abs(picture.height - media.height),
+      fit: getComputedStyle(image).objectFit, actionTop: action.top, bottomGap: card.bottom - action.bottom,
+      backdropFilter: backdrop ? getComputedStyle(backdrop.querySelector('img')!).filter : 'none',
+      tintAlpha: tint ? Number((getComputedStyle(tint).backgroundColor.match(/[\d.]+(?=\))/) ?? ['1'])[0]) : 0,
+      tintChannel: tint ? Number((getComputedStyle(tint).backgroundColor.match(/\d+/) ?? ['0'])[0]) : -1,
+      photoAbove: backdrop ? (backdrop.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 : false,
+      titleClamp: getComputedStyle(title).webkitLineClamp, disabled: button.disabled,
+    };
+  }));
+
+  for (const width of [320, 360, 390, 430, 760, 1363]) {
+    test(`compact Market top controls: uniform card height with uncropped media at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await installMarketMocks(page, { localOnly: true, heterogeneousFixture: true });
@@ -450,126 +480,86 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       await dismissCookieBanner(page);
       const cards = page.locator('#market-all-pieces [data-market-cell]');
       await expect(cards).toHaveCount(3);
-      const second = cards.nth(1);
-      const longTitle = second.getByRole('heading', { name: /Exceptionally Long Handwoven/ });
-      await expect(longTitle).toBeVisible();
+      await expect(cards.nth(1).getByRole('heading', { name: /Exceptionally Long Handwoven/ })).toBeVisible();
       for (let i = 0; i < 3; i++) {
-        const card = cards.nth(i);
-        const frame = card.locator('[data-intrinsic-media-frame]');
-        const img = frame.locator('img').first();
+        const img = cards.nth(i).locator('[data-market-card-media] img:not([alt=""])').first();
         await img.scrollIntoViewIfNeeded();
         await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
-        await expect.poll(() => frame.evaluate(el => {
-          const image = el.querySelector('img')!;
-          const a = el.getBoundingClientRect();
-          const b = image.getBoundingClientRect();
-          return Math.abs(a.height / a.width - image.naturalHeight / image.naturalWidth) +
-            Math.abs(a.width - b.width) / a.width + Math.abs(a.height - b.height) / a.height;
-        })).toBeLessThan(0.03);
-        expect(await img.evaluate(e => getComputedStyle(e).objectFit)).toBe('contain');
         expect(await img.evaluate(e => getComputedStyle(e).transform)).toBe('none');
       }
       await expect(cards.nth(0).getByRole('button', { name: 'Bag It' })).toBeEnabled();
       await expect(cards.nth(2).getByRole('button', { name: 'Bag It' })).toBeDisabled();
-      // The disabled status is an overlay, never a separate row in a Market card.
       const stamp = cards.nth(2).locator('[data-orders-off-stamp]');
       await expect(stamp).toBeVisible();
-      expect(await stamp.evaluate(el => {
-        const label = el.firstElementChild!.getBoundingClientRect();
-        const button = el.parentElement!.querySelector('button')!.getBoundingClientRect();
-        const intersection = Math.max(0, Math.min(label.right, button.right) - Math.max(label.left, button.left)) *
-          Math.max(0, Math.min(label.bottom, button.bottom) - Math.max(label.top, button.top));
-        return intersection / (label.width * label.height);
-      })).toBeGreaterThan(.9);
-      const [a, b, c] = await Promise.all([cards.nth(0), second, cards.nth(2)].map((card) => card.evaluate((el) => {
-        const article = el.querySelector('article')!;
-        const title = article.querySelector('h3')!;
-        const button = article.querySelector('button[aria-label="Bag It"]')!;
-        const media = article.firstElementChild!;
-        const bounds = article.getBoundingClientRect();
-        const action = button.getBoundingClientRect();
-        const image = media.getBoundingClientRect();
-        const body = media.nextElementSibling!;
-        const meta = body.firstElementChild!.getBoundingClientRect();
-        const actions = body.lastElementChild!.getBoundingClientRect();
-        return {
-          gap: actions.top - meta.bottom, bottomGap: bounds.bottom - action.bottom,
-          minTitleHeight: parseFloat(getComputedStyle(title).minHeight) || 0,
-          bodyTopGap: meta.top - image.bottom,
-          top: bounds.top, bottom: bounds.bottom, actionTop: action.top, actionBottom: action.bottom,
-          ratio: image.height / image.width, titleClipped: title.scrollHeight > title.clientHeight + 1,
-          titleClamp: getComputedStyle(title).webkitLineClamp,
-        };
-      })));
-      expect(Math.abs(a.top - b.top)).toBeLessThanOrEqual(2);
-      // Mixed ratios must keep their own content heights rather than stretching to a neighbor's action.
-      expect(a.ratio).toBeCloseTo(500 / 400, 1);
-      expect(b.ratio).toBeCloseTo(420 / 640, 1);
-      expect(c.ratio).toBeCloseTo(1, 1);
-      for (const item of [a, b, c]) {
-        expect(item.gap).toBeLessThanOrEqual(6);
-        expect(item.gap).toBeGreaterThanOrEqual(0);
-        expect(item.bodyTopGap).toBeLessThanOrEqual(11);
-        expect(item.bottomGap).toBeLessThanOrEqual(11);
-        expect(item.minTitleHeight).toBe(0);
-        expect(item.ratio).toBeGreaterThan(0);
-        expect(item.titleClipped).toBe(false);
-        expect(item.titleClamp).toBe('none');
+      const m = await measureMarketCards(cards);
+      // Cards sharing a grid row share one height and one action baseline.
+      const rows = new Map<number, typeof m>();
+      for (const item of m) rows.set(Math.round(item.top), [...(rows.get(Math.round(item.top)) ?? []), item]);
+      for (const row of rows.values()) {
+        for (const item of row) {
+          expect(Math.abs(item.height - row[0].height)).toBeLessThanOrEqual(1);
+          expect(Math.abs(item.actionTop - row[0].actionTop)).toBeLessThanOrEqual(1);
+        }
+      }
+      for (const item of m) {
+        expect(Math.abs(item.mediaHeight - m[0].mediaHeight)).toBeLessThanOrEqual(1);
+        expect(item.mediaRatio).toBeCloseTo(1.48, 1);
+        expect(item.fit).toBe('contain');
+        expect(item.fill).toBeLessThanOrEqual(1);
+        expect(item.backdropFilter).toContain('blur');
+        expect(item.photoAbove).toBe(true);
+        expect(item.bottomGap).toBeLessThanOrEqual(16);
+        expect(item.titleClamp).toBe('2');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await captureEvidence(page, `market-card-natural-flow-${width}.png`);
+      await captureEvidence(page, `market-card-uniform-${width}.png`);
     });
   }
 
-  for (const [width,height] of [[936,414],[936,936],[1363,936]] as const) {
-    test(`Fresh Drops price-to-action spacing stays compact with mixed media at ${width}x${height}`,async({page})=>{
-      await page.setViewportSize({width,height});
-      await page.emulateMedia({reducedMotion:'reduce'});
-      await installMarketMocks(page,{localOnly:true,heterogeneousFixture:true});
-      await page.goto('/market',{waitUntil:'domcontentloaded'});
+  for (const theme of ['light', 'dark'] as const) for (const [width, height] of [[390, 844], [760, 936], [936, 414], [1363, 936], [1440, 900]] as const) {
+    test(`Fresh Drops cards share one height and aligned Bag It with mixed media at ${width}x${height} in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
+      await page.addInitScript((fixtureTheme) => {
+        localStorage.setItem('theme', fixtureTheme);
+        localStorage.setItem('wiez.theme', fixtureTheme);
+        localStorage.setItem('vite-ui-theme', fixtureTheme);
+      }, theme);
+      await installMarketMocks(page, { localOnly: true, heterogeneousFixture: true });
+      await page.goto('/market', { waitUntil: 'domcontentloaded' });
       await dismissCookieBanner(page);
-      const rail=page.locator('section[aria-labelledby="market-section-fresh-drops"]');
-      const cards=rail.locator('[data-market-cell]');
+      const rail = page.locator('section[aria-labelledby="market-section-fresh-drops"]');
+      const cards = rail.locator('[data-market-cell]');
       await expect(cards).toHaveCount(3);
-      const metrics=[];
-      for(let i=0;i<3;i++){
-        const card=cards.nth(i);
-        const frame=card.locator('[data-intrinsic-media-frame]');
-        const image=frame.locator('img').first();
+      for (let i = 0; i < 3; i++) {
+        const image = cards.nth(i).locator('[data-market-card-media] img:not([alt=""])').first();
         await image.scrollIntoViewIfNeeded();
-        await expect.poll(()=>image.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
-        await expect.poll(()=>frame.evaluate(el=>{
-          const image=el.querySelector('img')!;
-          const box=el.getBoundingClientRect();
-          return Math.abs(box.height/box.width-image.naturalHeight/image.naturalWidth);
-        })).toBeLessThan(.03);
-        const metric=await card.evaluate(el=>{
-          const article=el.querySelector('article')!;
-          const image=article.querySelector('[data-intrinsic-media-frame]')!;
-          const body=image.nextElementSibling!;
-          const meta=body.firstElementChild!.getBoundingClientRect();
-          const price=body.querySelector('.aru-price-current')!.getBoundingClientRect();
-          const action=body.querySelector('button[aria-label="Bag It"]')!.getBoundingClientRect();
-          const box=article.getBoundingClientRect();
-          return {raw:action.top-price.bottom,metadataTail:Math.max(0,meta.bottom-price.bottom),
-            bottom:box.bottom-action.bottom,grow:getComputedStyle(body).flexGrow,
-            justify:getComputedStyle(body).justifyContent,disabled:body.querySelector<HTMLButtonElement>('button[aria-label="Bag It"]')!.disabled};
-        });
-        metrics.push(metric);
-        // Allow legitimate visible compare-at/custom/estimated-price metadata,
-        // not artificial room reserved to align a neighboring card's bottom.
-        expect(metric.raw-metric.metadataTail).toBeLessThanOrEqual(6);
-        expect(metric.raw).toBeGreaterThanOrEqual(0);
-        expect(metric.raw).toBeLessThanOrEqual(36);
-        expect(metric.bottom).toBeLessThanOrEqual(11);
-        expect(metric.grow).toBe('0');
-        expect(metric.justify).toBe('flex-start');
+        await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
       }
-      expect(metrics[0].raw).toBeLessThanOrEqual(6);
-      expect(metrics[2].raw).toBeLessThanOrEqual(6);
-      expect(metrics[0].disabled).toBe(false);
-      expect(metrics[2].disabled).toBe(true);
-      await captureEvidence(page,`market-fresh-drops-price-gap-${width}x${height}.png`);
+      const m = await measureMarketCards(cards);
+      for (const item of m) {
+        expect(Math.abs(item.height - m[0].height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(item.mediaHeight - m[0].mediaHeight)).toBeLessThanOrEqual(1);
+        expect(Math.abs(item.actionTop - m[0].actionTop)).toBeLessThanOrEqual(1);
+        expect(item.fit).toBe('contain');
+        expect(item.fill).toBeLessThanOrEqual(1);
+        expect(item.backdropFilter).toContain('blur');
+        expect(item.photoAbove).toBe(true);
+        // A light tint lets the blurred fill read as the photo's own colours
+        // (no empty grey band), while the sharp photo still stands out.
+        expect(item.tintAlpha).toBeGreaterThanOrEqual(0.15);
+        expect(item.tintAlpha).toBeLessThanOrEqual(0.6);
+        expect(item.tintChannel).toBe(theme === 'dark' ? 0 : 255);
+        // Compact metadata: no empty band under the action, no stretched gap above it.
+        expect(item.bottomGap).toBeLessThanOrEqual(12);
+        expect(item.bottomGap).toBeGreaterThanOrEqual(6);
+        // The photograph takes most of the card; metadata stays compact.
+        expect(item.mediaHeight / item.height).toBeGreaterThan(0.6);
+      }
+      expect(m[0].disabled).toBe(false);
+      expect(m[2].disabled).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
+      await captureEvidence(page, `market-fresh-drops-uniform-${width}x${height}-${theme}.png`);
     });
   }
 

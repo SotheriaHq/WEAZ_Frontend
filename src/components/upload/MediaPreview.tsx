@@ -85,7 +85,7 @@ const MediaPreview: React.FC<MediaPreviewProps> = ({ items, onDeleteItem, onAddM
                 selectedIndex === idx
                   ? 'ring-2 ring-purple-500 dark:ring-purple-400 border-transparent'
                   : 'border-gray-200 dark:border-gray-700'
-              } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-purple-400/60 dark:hover:border-purple-300/60'}`}
+              } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
               onClick={() => {
                 if (!disabled) setSelectedIndex(idx);
               }}
@@ -137,7 +137,7 @@ const MediaPreview: React.FC<MediaPreviewProps> = ({ items, onDeleteItem, onAddM
           className={`flex h-28 w-28 flex-shrink-0 items-center justify-center rounded-md border-2 border-dashed text-gray-400 dark:text-gray-500 ${
             disabled
               ? 'cursor-not-allowed opacity-60'
-              : 'cursor-pointer hover:text-purple-500 hover:border-purple-500 dark:hover:text-purple-300 dark:hover:border-purple-300 transition-colors'
+              : 'cursor-pointer hover:text-purple-500 dark:hover:text-purple-300 transition-colors'
           }`}
           onClick={(e) => {
             e.preventDefault();

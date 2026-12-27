@@ -237,8 +237,6 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
           expect(Math.abs(current.anatomy[index]-previous[index]),`anatomy ${current.view} dimension ${index}`).toBeLessThanOrEqual(1);
       }else anatomyByView.set(current.view,current.anatomy);
     };
-    // The two reported points differ in label length and front/side note.
-    // Follow with every registered point on desktop, including all notes.
     const ankle=list.getByRole('option',{name:'Ankle Circumference',exact:true});
     const waistToKnee=list.getByRole('option',{name:'Waist to Knee Length',exact:true});
     await ankle.click();
@@ -270,7 +268,7 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
     await expect(instructions).toHaveAttribute('aria-selected','false');
     await expect(guide.getByRole('tabpanel',{name:'Instructions'})).toHaveCount(0);
     const guideSearch=guide.getByRole('searchbox',{name:'Search measurement points'});
-    const searchStyle=()=>guideSearch.evaluate(el=>{const css=getComputedStyle(el);return {bottom:css.borderBottomWidth,outline:css.outlineWidth,outlineStyle:css.outlineStyle,shadow:css.boxShadow};});
+    const searchStyle=()=>guideSearch.evaluate(el=>{const css=getComputedStyle(el);return {bottom:css.borderBottomWidth,outline:css.outlineWidth,outlineStyle:css.outlineStyle,shadow:css.boxShadow,scale:css.scale};});
     expect((await searchStyle()).bottom).toBe('0px');
     await finder.focus();
     await page.keyboard.press('Tab');
@@ -278,8 +276,8 @@ for(const width of [320,360,390,430,768,820,1363,1440]){
     const focusedSearch=await searchStyle();
     expect(focusedSearch.bottom).toBe('0px');
     expect(focusedSearch.shadow).toBe('none');
-    expect(focusedSearch.outlineStyle).toBe('solid');
-    expect(parseFloat(focusedSearch.outline)).toBeGreaterThanOrEqual(2);
+    expect(focusedSearch.outlineStyle).toBe('none');
+    await expect.poll(async()=> (await searchStyle()).scale).toBe('1.015');
     for(const tab of [finder,instructions]){
       const tabGeometry=await tab.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,textOverflow:getComputedStyle(el).textOverflow,height:el.getBoundingClientRect().height}));
       expect(tabGeometry.overflow).toBeLessThanOrEqual(1);
@@ -394,8 +392,19 @@ for(const {width,height} of [{width:320,height:820},{width:390,height:820},{widt
     expect(original.board[3]).toBeGreaterThanOrEqual(height>=820?440:290);
     const stable=async()=>{
       const current=await modelBounds();
-      for(const key of ['board','canvas','caption','details'] as const)current[key].forEach((v,i)=>expect(Math.abs(v-original[key][i])).toBeLessThanOrEqual(1));
+      for(const key of ['board','canvas','caption','details'] as const)current[key].forEach((v,i)=>expect(Math.abs(v-original[key][i]),`${key} document bounds ${i}`).toBeLessThanOrEqual(1));
+      // A hidden horizontal overflow on #root can still be scrolled by the
+      // browser when focusing controls obscured by the mobile navigation.
+      // Measure the actual root, not only the document element, and ensure
+      // the useful horizontal scrolling remains in the size table itself.
+      const root=await page.evaluate(()=>{
+        const host=document.getElementById('root')!;
+        return {left:host.scrollLeft,overflow:host.scrollWidth-host.clientWidth};
+      });
+      expect(root.left,'application root must not shift sideways').toBe(0);
+      expect(root.overflow,'page content must fit the root').toBeLessThanOrEqual(3);
     };
+    await stable();
     const frontPixels=await pixels();
     await expectPaintedTape(tape);
     const slider=guide.getByRole('slider',{name:'Rotate body'});
@@ -450,6 +459,20 @@ for(const {width,height} of [{width:320,height:820},{width:390,height:820},{widt
     await expect(canvas).toBeVisible();
     await stable();
     await guide.locator('.aru-guide-board').screenshot({path:info.outputPath('interactive-mannequin.png')});
+    if(width<=390){
+      const tableScroller=page.getByRole('heading',{name:'Women Alpha Size Conversion Chart'}).locator('xpath=ancestor::section[1]').locator('.overflow-x-auto');
+      await tableScroller.scrollIntoViewIfNeeded();
+      const horizontal=await tableScroller.evaluate(el=>{
+        const max=el.scrollWidth-el.clientWidth;
+        el.scrollLeft=max;
+        return {max,left:el.scrollLeft,width:el.clientWidth};
+      });
+      expect(horizontal.width).toBeLessThanOrEqual(width);
+      expect(horizontal.max).toBeGreaterThan(0);
+      expect(horizontal.left).toBeGreaterThan(0);
+      await tableScroller.evaluate(el=>{el.scrollLeft=0;});
+      await stable();
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
   });
 }

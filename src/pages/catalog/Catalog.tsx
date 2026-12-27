@@ -1,4 +1,5 @@
-import StoreStatusBadge, { resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
+import StoreStatusBadge, { capStoreAvailabilityForOrders, resolveStoreAvailabilityState, STORE_STATUS_DESCRIPTORS } from '@/components/brand/StoreStatusBadge';
+import VisitorDesignsEmpty from '@/components/catalog/VisitorDesignsEmpty';
 import { catalogTaskAliases, collectionListChanged, filterCatalogTaskPlaceholders, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -789,13 +790,15 @@ const ProfilePage: React.FC = () => {
   const storeTabOpen = isOwner ? storeStatus?.isStoreOpen : visitorProfile?.isStoreOpen;
   const resolvedStoreTabAvailability = resolveStoreAvailabilityState({ storeStatus: storeTabStatus, isStoreOpen: storeTabOpen });
   // Do not advertise a store as open against the authoritative setup/closure state.
+  const storeTabVerificationStatus = isOwner ? brandProfile?.verificationStatus : visitorProfile?.verificationStatus;
   const storeTabAvailability = isOwner && storeStatus?.isSetupComplete === false
     ? 'CLOSED'
     : typeof storeTabStatus === 'string' && storeTabStatus.trim().toUpperCase() === 'UNKNOWN'
       ? 'UNKNOWN'
       : resolvedStoreTabAvailability === 'OPEN' && storeTabOpen === false
         ? 'CLOSED'
-        : resolvedStoreTabAvailability;
+        // An open store whose brand is not approved shows Orders off on every product.
+        : capStoreAvailabilityForOrders(resolvedStoreTabAvailability, storeTabVerificationStatus);
 
   const shopBrandId = routeBrandId ?? ownerBrandId ?? '';
   
@@ -2416,12 +2419,13 @@ const ProfilePage: React.FC = () => {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Filter designs by title or description..."
-                            className="w-full rounded-xl border border-gray-200 bg-white/80 py-2 pl-10 pr-10 text-sm text-gray-900 outline-none backdrop-blur-sm transition-colors focus:border-purple-400 focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:border-purple-400"
+                            className="w-full rounded-xl border border-gray-200 bg-white/80 py-2 pl-10 pr-10 text-sm text-gray-900 outline-none backdrop-blur-sm transition-colors focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
                           />
                           {searchQuery && (
                             <button
                               type="button"
                               onClick={() => setSearchQuery('')}
+                              aria-label="Clear design filter"
                               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-1.5 py-0.5 text-xs text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white"
                             >
                               &times;
@@ -2644,9 +2648,10 @@ const ProfilePage: React.FC = () => {
                             cta={ownerEmptyStateCta}
                           />
                         ) : (
-                          <div className="text-center text-gray-500">
-                            No designs available.
-                          </div>
+                          <VisitorDesignsEmpty
+                            query={searchQuery}
+                            onClear={() => setSearchQuery('')}
+                          />
                         )
                       )
                     )}

@@ -40,6 +40,7 @@ import { AppleLogoIcon } from '@/components/auth/SocialAuthIcons';
 import { getFriendlyErrorMessage } from '@/utils/errorMessage';
 import { toInternalPath } from '@/utils/internalPath';
 import '../styles/auth.css';
+import PasswordInput from '@/components/forms/PasswordInput';
 
 const loginSchema = z.object({
   email: z
@@ -1077,8 +1078,7 @@ const LoginPage = () => {
                         This creates your first ARU password. You will sign in after it is saved.
                       </p>
                     </div>
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={setupPassword}
                       onChange={(event) => {
                         setSetupPassword(event.target.value);
@@ -1089,8 +1089,7 @@ const LoginPage = () => {
                       className="auth-input w-full rounded-xl px-4 py-3.5 text-sm"
                     />
                     <PasswordPolicyFeedback password={setupPassword} />
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={setupConfirmPassword}
                       onChange={(event) => {
                         setSetupConfirmPassword(event.target.value);

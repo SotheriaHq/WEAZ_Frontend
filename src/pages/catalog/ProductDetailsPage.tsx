@@ -53,7 +53,7 @@ import { sortSizesForDisplay } from '@/utils/sizeOrder';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { resolveMetadataSwipe } from './productMetadataSwipe';
-import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable } from './productGuideReturn';
+import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable, restoreProductGuidePosition } from './productGuideReturn';
 
 const findMappedColorValue = (
   map: Record<string, string> | undefined,
@@ -279,6 +279,12 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     setReturnNeedsReview(false);
     setSelectedMediaIndex(0);
   }, [product, guideIdentity.viewer, guideIdentity.scope, activeGuideSnapshot, mediaList]);
+
+  useLayoutEffect(() => {
+    if (activeGuideSnapshot && product?.id === activeGuideSnapshot.productId) {
+      return restoreProductGuidePosition(activeGuideSnapshot);
+    }
+  }, [activeGuideSnapshot, product?.id]);
 
   const colorImageUrl = useMemo(
     () => findMappedColorValue(product?.colorImages, selectedColor),
@@ -858,7 +864,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         {!isStudioStoreView && (
           <div className="lg:hidden flex shrink-0 items-center gap-3 py-2">
             <button type="button" onClick={() => smartBack()} aria-label="Back" className="shrink-0 min-h-10 min-w-10 rounded-full focus-visible:ring-2 focus-visible:ring-violet-500">←</button>
-            <h1 className="min-w-0 text-lg font-semibold leading-tight line-clamp-2">{product.title}</h1>
+            <h1 className="aru-content-title min-w-0 text-lg font-semibold leading-tight line-clamp-2">{product.title}</h1>
           </div>
         )}
         <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 ${isStudioStoreView ? '' : 'max-lg:relative max-lg:flex max-lg:flex-1 max-lg:min-h-0 max-lg:overflow-hidden max-lg:gap-0'}`}>
@@ -951,7 +957,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                         {product.category.name}
                       </span>
                     ) : null}
-                    <h1 className={`text-2xl md:text-3xl font-bold leading-tight text-slate-900 dark:text-white ${isStudioStoreView ? '' : 'max-lg:hidden'}`}>{product.title}</h1>
+                    <h1 className={`aru-content-title text-2xl md:text-3xl font-bold leading-tight ${isStudioStoreView ? '' : 'max-lg:hidden'}`}>{product.title}</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                       {product.brand?.name ? `${product.brand.name} drop` : 'Limited release'}
                     </p>
@@ -1078,6 +1084,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                               rememberProductGuideReturn(guideIdentity, {
                                 size: selectedSize, color: selectedColor, variantId: currentVariant?.id,
                                 mediaId: stableProductMediaId(mediaList[selectedMediaIndex]), detailsExpanded,
+                                scrollY: window.scrollY,
+                                metadataScrollTop: document.getElementById('product-metadata-panel')?.scrollTop ?? 0,
                               });
                               navigate('/size-charts');
                             }}

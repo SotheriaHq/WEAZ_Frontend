@@ -155,7 +155,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
       }`}
     >
       <div className="space-y-1">
-        <p className="text-xs font-black uppercase tracking-[0.24em] text-fuchsia-500 dark:text-fuchsia-300">
+        <p className="text-xs font-black uppercase tracking-[0.24em] text-calm-text">
           Payment details
         </p>
         <h3 className="text-lg font-bold text-slate-950 dark:text-white">
@@ -259,7 +259,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                                 void onSetDefaultSavedCard(card.id);
                               }}
                               disabled={Boolean(savedCardMutatingId)}
-                              className="rounded-full border border-slate-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600 transition-colors hover:border-fuchsia-300 hover:text-fuchsia-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:text-slate-300"
+                              className="rounded-full border border-slate-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600 transition-colors hover:text-calm-text disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/20 dark:text-slate-300"
                             >
                               {isMutating ? 'Saving...' : 'Default'}
                             </button>
@@ -271,7 +271,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                                 void onRemoveSavedCard(card.id);
                               }}
                               disabled={Boolean(savedCardMutatingId)}
-                              className="rounded-full border border-rose-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-600 transition-colors hover:border-rose-400 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300"
+                              className="rounded-full border border-rose-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-rose-600 transition-colors hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-500/40 dark:text-rose-300"
                             >
                               {isMutating ? 'Removing...' : 'Remove'}
                             </button>
@@ -293,7 +293,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
 
             <div className="py-3 text-sm">
               <p>New cards are saved only after a successful reusable-card payment. There is no standalone verification charge.</p>
-              <button type="button" className="min-h-11 font-semibold text-purple-700 hover:underline dark:text-purple-300" onClick={() => selectNewCard(true)}>
+              <button type="button" className="min-h-11 font-semibold text-link hover:underline" onClick={() => selectNewCard(true)}>
                 Use and save a new card during this payment
               </button>
             </div>
@@ -303,8 +303,8 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
               onClick={() => selectNewCard(false)}
               className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
                 paymentData.useSavedCard
-                  ? 'border-slate-200/80 bg-white/70 hover:border-fuchsia-300 dark:border-white/10 dark:bg-white/[0.03]'
-                  : 'border-fuchsia-400/80 bg-fuchsia-50/70 dark:border-fuchsia-400/30 dark:bg-fuchsia-500/10'
+                  ? 'border-slate-200/80 bg-white/70 dark:border-white/10 dark:bg-white/[0.03]'
+                  : 'aru-selected-card'
               }`}
             >
               <div className="flex items-center justify-between gap-3">
@@ -385,7 +385,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                     type="checkbox"
                     checked={paymentData.saveNewCard === true}
                     onChange={(event) => updateField('saveNewCard', event.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-calm focus:ring-focus/30"
                   />
                   <span>
                     Save this card for faster checkout next time when Paystack confirms it as reusable.
@@ -407,7 +407,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
                     type="checkbox"
                     checked={paymentData.saveNewCard === true}
                     onChange={(event) => updateField('saveNewCard', event.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-calm focus:ring-focus/30"
                   />
                   <span>
                     Save this card for faster checkout next time when Paystack confirms it as reusable.
@@ -457,7 +457,7 @@ const PaymentDetailsSection: React.FC<PaymentDetailsSectionProps> = ({
               legalAcceptances: checked ? paymentLegalAcceptances : [],
             }));
           }}
-          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-fuchsia-500 focus:ring-fuchsia-500/30"
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-calm focus:ring-focus/30"
         />
         <span>
           I confirm these payment details are correct, and I understand this payment can require

@@ -68,7 +68,7 @@ export const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full min-h-14 min-w-0 items-center gap-2.5 rounded-xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 px-2.5 py-2 text-left transition-colors hover:border-current focus-visible:outline focus-visible:outline-2 sm:px-3 dark:border-white/10 dark:bg-white/5"
+      className="flex w-full min-h-14 min-w-0 items-center gap-2.5 rounded-xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 px-2.5 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 sm:px-3 dark:border-white/10 dark:bg-white/5"
     >
       <div className="flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 text-base dark:bg-white/10">
         {item.imageUrl ? (
@@ -121,7 +121,7 @@ const SearchResultsPage: React.FC = () => {
   const activeType = (searchParams.get('type') as SearchEntityType | 'all' | null) || 'all';
   const refineProducts = activeType === 'product';
   const productState = React.useMemo(() => readSearchProductState(searchParams), [searchParams]);
-  const { results, isLoading, isLoadingMore, error, loadMore } = useSearch({
+  const { scopeKey, results, isLoading, isLoadingMore, error, loadMore, retry } = useSearch({
     query,
     type: activeType,
     enabled: Boolean(query.trim()),
@@ -130,11 +130,11 @@ const SearchResultsPage: React.FC = () => {
     includeFacets: refineProducts,
   });
 
-  const [refineSource, setRefineSource] = React.useState<SearchResponse | null>(null);
+  const [refineSource, setRefineSource] = React.useState<{ scopeKey: string; response: SearchResponse } | null>(null);
   React.useEffect(() => {
-    if (results?.availableSorts) setRefineSource(results);
-  }, [results]);
-  const refineResults = refineProducts && refineSource?.query === query ? refineSource : null;
+    if (scopeKey && results?.availableSorts) setRefineSource({ scopeKey, response: results });
+  }, [scopeKey, results]);
+  const refineResults = refineProducts && scopeKey && refineSource?.scopeKey === scopeKey && refineSource.response.query === query ? refineSource.response : null;
 
   const updateRefinements = React.useCallback(
     (next: { filters: MarketFilters; sort: MarketSort | null }) => {
@@ -212,7 +212,8 @@ const SearchResultsPage: React.FC = () => {
 
         {!isLoading && error ? (
           <div className="rounded-[2rem] border border-red-200 bg-red-50 p-5 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-200">
-            {error}
+            <p role="status">{error}</p>
+            <button type="button" onClick={retry} className="mt-2 rounded-lg border border-current px-3 py-2 font-semibold">Try again</button>
           </div>
         ) : null}
 

@@ -122,6 +122,13 @@ for(const width of [320,360,390]){
     await page.getByRole('option',{name:collection}).click();
     await expect(group).toContainText(collection);
     await expect(group).toContainText('✓');
+    const hashtag=page.getByPlaceholder('Add hashtag...');
+    await expect(hashtag).toBeVisible();
+    await hashtag.fill('fixtureweave');
+    await expect(hashtag).toHaveCSS('box-shadow','none');
+    await expect(hashtag).toHaveCSS('border-bottom-width','0px');
+    await expect(hashtag).toHaveCSS('outline-style','none');
+    await expect(hashtag).toHaveCSS('transform','none');
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath(`selected-${width}.png`),animations:'disabled'});
   });

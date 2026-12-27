@@ -48,9 +48,10 @@ describe('Store product card media entry', () => {
     expect(stamp.closest('[data-orders-off-stamp]')).toHaveClass('pointer-events-none', 'absolute');
     expect(stamp.closest('[data-orders-off-stamp]')?.parentElement).toBe(bag.parentElement);
     expect(bag).toBeDisabled();
-    expect(bag).toHaveClass('bg-purple-600/60', 'text-white');
+    expect(bag).toHaveClass('bg-gray-200', 'cursor-not-allowed');
     expect(bag).not.toHaveClass('wiez-bag-heartbeat');
-    expect(bag).not.toHaveClass('bg-gray-200');
+    expect(bag).not.toHaveClass('bg-purple-600');
+    expect(stamp).toHaveClass('text-rose-900');
     fireEvent.click(bag);
     expect(bagProductMock).not.toHaveBeenCalled();
     expect(screen.getByAltText('Fixture closed')).toBeVisible();
@@ -66,7 +67,7 @@ describe('Store product card media entry', () => {
     const bag = screen.getByRole('button', { name: 'Bag It' });
     expect(bag).toBeDisabled();
     expect(bag).toHaveClass('bg-gray-200');
-    expect(bag).not.toHaveClass('bg-purple-600/60');
+    expect(bag).not.toHaveClass('bg-purple-600');
     expect(bag).not.toHaveClass('wiez-bag-heartbeat');
     fireEvent.click(bag);
     expect(onClick).not.toHaveBeenCalled();
@@ -133,6 +134,27 @@ describe('Store product card media entry', () => {
     expect(await screen.findByText('No image')).toBeInTheDocument();
     view.rerender(<StoreProductCard product={product('c')} />);
     expect(screen.getByText('No image')).toBeInTheDocument();
+  });
+
+  it('shows the whole Market photograph uncropped over a faint themed backdrop while other surfaces keep natural proportions', () => {
+    const view = render(<StoreProductCard product={product('market', first)} alignMarketCard />);
+    const frame = view.container.querySelector('[data-market-card-media]');
+    expect(frame).not.toBeNull();
+    expect(frame).toHaveClass('aspect-[100/148]');
+    expect(frame?.hasAttribute('data-intrinsic-media-frame')).toBe(false);
+    expect(screen.getByAltText('Fixture market')).toHaveClass('!object-contain', '!h-full', '!w-full');
+    const backdrop = frame?.querySelector('[data-market-card-backdrop]');
+    expect(backdrop).toHaveAttribute('aria-hidden', 'true');
+    expect(backdrop?.querySelector('img')).toHaveClass('object-cover', 'blur-xl');
+    // A light tint lets the fill read as the photo's own colours, not an empty band.
+    expect(backdrop?.querySelector('[data-market-card-backdrop-tint]')).toHaveClass('bg-white/25', 'dark:bg-black/45');
+    // The backdrop is drawn first, so the real photograph sits above it.
+    expect(backdrop?.compareDocumentPosition(screen.getByAltText('Fixture market')) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getAllByRole('img', { name: 'Fixture market' })).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Fixture market' })).toHaveClass('line-clamp-2');
+    view.rerender(<StoreProductCard product={product('store', first)} />);
+    expect(view.container.querySelector('[data-market-card-media]')).toBeNull();
+    expect(view.container.querySelector('[data-intrinsic-media-frame]')).not.toBeNull();
   });
 
   it('shows one readable low stock badge only while the product is on sale from stock', () => {

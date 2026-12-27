@@ -12,6 +12,7 @@ import {
   PasswordMatchFeedback,
   PasswordPolicyFeedback,
 } from '@/components/auth/PasswordPolicyFeedback';
+import PasswordInput from '@/components/forms/PasswordInput';
 
 const AdminForceResetPasswordPage: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -54,15 +55,14 @@ const AdminForceResetPasswordPage: React.FC = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-[#faf8ff] via-[#f5f0ff] to-[#ede9f7] dark:from-[#0d0b12] dark:via-[#0a0a0e] dark:to-[#0a0a0a]">
-      <form onSubmit={onSubmit} className="w-full max-w-md p-6 rounded-2xl border border-purple-200/40 bg-white/90 shadow-sm space-y-4 dark:border-purple-500/30">
+      <form onSubmit={onSubmit} className="w-full max-w-md p-6 rounded-2xl border border-calm-border bg-white/90 shadow-sm space-y-4">
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">🔐 Reset Your Password</h1>
         <p className="text-sm text-gray-600">Your admin account requires a password reset before continuing.</p>
         <PasswordPolicyFeedback password={newPassword} tone="light" />
 
         <div>
           <label className="block text-xs text-gray-500 mb-1">Current Password (optional if forced)</label>
-          <input
-            type="password"
+          <PasswordInput
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm"
@@ -71,8 +71,7 @@ const AdminForceResetPasswordPage: React.FC = () => {
 
         <div>
           <label className="block text-xs text-gray-500 mb-1">New Password</label>
-          <input
-            type="password"
+          <PasswordInput
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             required
@@ -83,8 +82,7 @@ const AdminForceResetPasswordPage: React.FC = () => {
 
         <div>
           <label className="block text-xs text-gray-500 mb-1">Confirm New Password</label>
-          <input
-            type="password"
+          <PasswordInput
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required

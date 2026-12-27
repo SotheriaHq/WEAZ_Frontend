@@ -21,6 +21,19 @@ vi.mock('@/api/BrandApi', () => ({ brandApi: api }));
 vi.mock('@/api/CustomOrderApi', () => ({ customOrdersBrandApi: {} }));
 vi.mock('@/api/StoreApi', () => ({
   getStoreStatus: vi.fn().mockResolvedValue({ brandId: 'brand-1' }),
+  getStoreWallet: vi.fn().mockResolvedValue({
+    brandId: 'brand-1',
+    currency: 'NGN',
+    paymentAccount: {
+      status: 'ACTIVE',
+      transferRecipientCode: 'RCP_test',
+      transferRecipientActive: true,
+      bankName: 'Test Bank',
+      maskedAccountNumber: '******6789',
+    },
+    summary: { availableForPayout: 15000 },
+    recentPayouts: [],
+  }),
 }));
 vi.mock('@/components/payouts/PayoutConfirmDialog', () => ({
   default: ({ open }: { open: boolean }) => (open ? <div role="dialog">Confirm payout</div> : null),
@@ -91,6 +104,22 @@ describe('FinancePage', () => {
     expect(screen.getByText('COMPLETED')).toBeInTheDocument();
   });
 
+  it('shows money held while a dispute is open beside the available balance', async () => {
+    api.getPayoutOverview.mockResolvedValue({ ...overview, frozenForDispute: 55440 });
+    renderPage();
+    const card = screen.getByRole('region', { name: 'Balance summary' });
+    const line = await within(card).findByTestId('finance-dispute-frozen');
+    expect(line).toHaveTextContent('Held while a dispute is open:');
+    expect(line).toHaveTextContent(/55,440/);
+  });
+
+  it('shows no dispute hold line when nothing is frozen', async () => {
+    renderPage();
+    const card = screen.getByRole('region', { name: 'Balance summary' });
+    await waitFor(() => expect(within(card).getByText(/15,000/)).toBeInTheDocument());
+    expect(within(card).queryByTestId('finance-dispute-frozen')).not.toBeInTheDocument();
+  });
+
   it('explains waiting funds and refunds inside the balance card only when requested', async () => {
     renderPage();
     const card = screen.getByRole('region', { name: 'Balance summary' });
@@ -127,14 +156,24 @@ describe('FinancePage', () => {
     expect(api.requestPayout).not.toHaveBeenCalled();
   });
 
-  it('asks for confirmation before paying out the full available balance', async () => {
-    api.requestPayout.mockResolvedValue({ emailHint: 'b***@example.com' });
+  it('lets the brand choose an amount and review it before any payout request', async () => {
+    api.requestPayout.mockResolvedValue({ emailHint: 'b***@example.com', amount: 5000 });
     renderPage();
     const button = screen.getByRole('button', { name: /Request payout/ });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(api.requestPayout).toHaveBeenCalledExactlyOnceWith('brand-1', 15000);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Payout amount' }), {
+      target: { value: '5000' },
+    });
+    expect(api.requestPayout).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Review payout' }));
+    expect(screen.getByText('Test Bank • ******6789')).toBeInTheDocument();
+    expect(api.requestPayout).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(api.requestPayout).toHaveBeenCalledExactlyOnceWith('brand-1', 5000),
+    );
+    expect(await screen.findByText('Confirm payout')).toBeInTheDocument();
   });
 
   it('keeps healthy sections visible and retries only the failed section', async () => {

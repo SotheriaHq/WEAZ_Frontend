@@ -15,7 +15,6 @@ import {
   Clock,
   ExternalLink,
   Camera,
-  Bolt,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -33,6 +32,8 @@ import {
 } from '@/api/LegalApi';
 import { primeStoreSetupStatusCache } from '@/hooks/useStoreSetupStatus';
 import { sanitizeResponseTimeSla } from '@/utils/storePolicyConstraints';
+import PasswordInput from '@/components/forms/PasswordInput';
+import { buildStorefrontUrl, getAppBaseUrl } from '@/utils/publicUrlBuilder';
 
 const MAX_SPECIALIZATIONS = BRAND_SPECIALIZATION_LIMIT;
 const RESPONSE_TIME_OPTIONS = ['2h', 'same-day', '24h'] as const;
@@ -230,6 +231,9 @@ const StoreGeneralSettingsContent: React.FC = () => {
     }
   };
 
+  const storefrontUrl = slug.trim() ? buildStorefrontUrl({ slug }) : null;
+  const storefrontUrlPrefix = `${getAppBaseUrl().replace(/^https?:\/\//, '')}/brand/`;
+
   const colorPresets = ['#3B82F6', '#8B5CF6', '#10B981', '#EF4444', '#F59E0B'];
 
   if (!resource.data && resource.error) return <div role="alert" className="space-y-4">
@@ -247,13 +251,17 @@ const StoreGeneralSettingsContent: React.FC = () => {
             Manage your store's basic information and branding.
           </p>
         </div>
-        <a
-          href="#"
-          className="text-sm text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-medium flex items-center gap-2"
-        >
-          <ExternalLink className="w-4 h-4" />
-          View Store
-        </a>
+        {storefrontUrl && (
+          <a
+            href={storefrontUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-medium flex items-center gap-2"
+          >
+            <ExternalLink className="w-4 h-4" />
+            View Store
+          </a>
+        )}
       </div>
 
       {/* Basic Information */}
@@ -273,16 +281,15 @@ const StoreGeneralSettingsContent: React.FC = () => {
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
                 disabled={isLoading}
-                className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
+                className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-60"
               />
               <div className="flex flex-col gap-2">
-                <input
-                  type="password"
+                <PasswordInput
                   value={storeNamePassword}
                   onChange={(e) => setStoreNamePassword(e.target.value)}
                   placeholder="Confirm password to save"
                   disabled={isLoading || nameChangeLocked}
-                  className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
+                  className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-60"
                 />
                 <button
                   type="button"
@@ -322,7 +329,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
                           ? 'bg-purple-600 text-white border-purple-600'
                           : isDisabled
                             ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed dark:bg-white/10'
-                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-purple-300 hover:text-purple-600 dark:bg-white/5 dark:text-gray-300')
+                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:text-purple-600 dark:bg-white/5 dark:text-gray-300')
                       }
                     >
                       {cat.label}
@@ -338,7 +345,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
           <div className="space-y-2">
             <label className="text-sm font-medium text-gray-600 dark:text-gray-400">Store URL Slug</label>
             <div className="flex items-center gap-2">
-              <span className="text-gray-500 dark:text-gray-400 text-sm">wiez.store/</span>
+              <span className="text-gray-500 dark:text-gray-400 text-sm">{storefrontUrlPrefix}</span>
               <input
                 type="text"
                 value={slug}
@@ -360,7 +367,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
               onChange={(e) => setTagline(e.target.value.slice(0, 60))}
               maxLength={60}
               disabled={isLoading}
-              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
+              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-60"
             />
             <p className="text-xs text-gray-400 dark:text-gray-500 text-right">
               {tagline.length}/60 characters
@@ -375,7 +382,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
               disabled={isLoading}
-              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-3 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 resize-none transition-all disabled:opacity-60"
+              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-3 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 resize-none transition-all disabled:opacity-60"
             />
           </div>
 
@@ -387,7 +394,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
               disabled={isLoading}
-              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all disabled:opacity-60"
+              className="w-full bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all disabled:opacity-60"
             />
 
             <div className="flex items-start justify-between gap-3 pt-1">
@@ -516,11 +523,6 @@ const StoreGeneralSettingsContent: React.FC = () => {
               {isTogglingStatus ? 'Updating...' : isLive ? 'Go On Break' : 'Go Live'}
             </button>
           </div>
-          <div className="mt-4 text-right">
-            <a href="#" className="text-xs text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors">
-              View status history
-            </a>
-          </div>
         </section>
 
         {/* Response Time */}
@@ -546,18 +548,6 @@ const StoreGeneralSettingsContent: React.FC = () => {
                   <option value="same-day">Same business day</option>
                   <option value="24h">Within 24 hours</option>
                 </Select>
-            </div>
-
-            <div className="bg-purple-500/10 border border-purple-500/20 rounded-lg p-4 flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-500">
-                <Bolt className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-purple-600 dark:text-purple-400 font-medium uppercase tracking-wide">
-                  Current Performance
-                </p>
-                <p className="text-gray-900 dark:text-white font-semibold">Avg. 4.2 hours</p>
-              </div>
             </div>
           </div>
         </section>

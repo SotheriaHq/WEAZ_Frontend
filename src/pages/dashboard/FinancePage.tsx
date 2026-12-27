@@ -1,14 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'sonner';
-import {
-  PAYOUT_ACCOUNT_SETTINGS_PATH,
-  resolvePayoutAccountIssue,
-} from '@/lib/payoutAccountIssue';
-import { brandApi, type PayoutChallenge } from '@/api/BrandApi';
-import PayoutConfirmDialog from '@/components/payouts/PayoutConfirmDialog';
-import { showNotice } from '@/components/ui/NoticeModal';
+import { brandApi } from '@/api/BrandApi';
+import PayoutRequestFlow from '@/components/payouts/PayoutRequestFlow';
 import { customOrdersBrandApi, type CustomOrderDetail } from '@/api/CustomOrderApi';
 import { getStoreStatus } from '@/api/StoreApi';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
@@ -78,6 +71,8 @@ type FinanceOverview = {
   queuedCustomHeldAmount?: number;
   queuedCustomOrderCount?: number;
   pendingRefundAmount?: number;
+  /** Released custom-order money held back while a dispute is open. */
+  frozenForDispute?: number;
   negativeBalance: boolean;
 };
 
@@ -230,12 +225,10 @@ const toFinanceItems = <T,>(value: unknown): T[] => {
 };
 
 const FinancePage: React.FC = () => {
-  const navigate = useNavigate();
   const [balanceInfoOpen, setBalanceInfoOpen] = useState(false);
   const [heldInfoOpen, setHeldInfoOpen] = useState(false);
   const user = useSelector((state: RootState) => state.user.profile);
-  const [requesting, setRequesting] = useState(false);
-  const [payoutChallenge, setPayoutChallenge] = useState<PayoutChallenge | null>(null);
+  const [payoutFlowOpen, setPayoutFlowOpen] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<IncomingTransaction | null>(null);
   const [selectedHeldFund, setSelectedHeldFund] = useState<HeldFundsItem | null>(null);
   const [selectedHeldStandardOrder, setSelectedHeldStandardOrder] = useState<any | null>(null);
@@ -272,6 +265,7 @@ const FinancePage: React.FC = () => {
               queuedCustomHeldAmount: Number(overviewData.queuedCustomHeldAmount || 0),
               queuedCustomOrderCount: Number(overviewData.queuedCustomOrderCount || 0),
               pendingRefundAmount: Number(overviewData.pendingRefundAmount || 0),
+              frozenForDispute: Number(overviewData.frozenForDispute || 0),
               negativeBalance: Boolean(overviewData.negativeBalance),
             }
           : null;
@@ -579,42 +573,13 @@ const FinancePage: React.FC = () => {
   }, [currency, formatCurrency, heldBreakdown, selectedHeldCustomOrder, selectedHeldFund]);
 
   const canRequestPayout = useMemo(
-    () => Boolean(brandId) && !loading && !balanceResource.error && !requesting && availableBalance >= 5000,
-    [availableBalance, balanceResource.error, brandId, loading, requesting],
+    () => Boolean(brandId) && !loading && !balanceResource.error && availableBalance >= 5000,
+    [availableBalance, balanceResource.error, brandId, loading],
   );
 
-  const handleRequestPayout = async () => {
+  const handleRequestPayout = () => {
     if (!brandId) return;
-    if (availableBalance < 5000) {
-      toast.error('Minimum payout amount is ₦5,000');
-      return;
-    }
-
-    setRequesting(true);
-    try {
-      const challenge = await brandApi.requestPayout(brandId, availableBalance);
-      setPayoutChallenge(challenge);
-      toast.success(`Confirmation code sent to ${challenge.emailHint}`);
-    } catch (error: any) {
-      const issue = resolvePayoutAccountIssue(error);
-      if (issue) {
-        showNotice({
-          tone: 'action',
-          emoji: '🏦',
-          title: issue.title,
-          message: issue.message,
-          detail: `Your ${formatCurrency(availableBalance)} stays in your available balance while you do this. Nothing is lost.`,
-          action: {
-            label: issue.ctaLabel,
-            onSelect: () => navigate(PAYOUT_ACCOUNT_SETTINGS_PATH),
-          },
-        });
-        return;
-      }
-      toast.error(error?.response?.data?.message || 'Failed to request payout');
-    } finally {
-      setRequesting(false);
-    }
+    setPayoutFlowOpen(true);
   };
 
   const openHeldFundDetail = useCallback(
@@ -718,6 +683,11 @@ const FinancePage: React.FC = () => {
                 Negative — new releases will offset recovery automatically.
               </p>
             ) : null}
+            {Number(overview?.frozenForDispute ?? 0) > 0 ? (
+              <p className="mt-1 text-xs text-slate-600 dark:text-white/70" data-testid="finance-dispute-frozen">
+                Held while a dispute is open: {formatCurrency(Number(overview?.frozenForDispute ?? 0))}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
@@ -725,13 +695,14 @@ const FinancePage: React.FC = () => {
             disabled={!canRequestPayout}
             className="min-h-11 rounded-full bg-purple-600 px-5 text-sm font-bold text-white shadow-md transition-opacity hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {requesting ? 'Submitting…' : 'Request payout ›'}
+            Request payout ›
           </button>
         </div>
 
         <div id="finance-balance-info" hidden={!balanceInfoOpen} className="mt-2 space-y-1 rounded-lg bg-white/65 px-3 py-2 text-xs leading-5 text-slate-700 dark:bg-black/20 dark:text-white/80">
           <p>Money for waiting custom orders, including queue-jump fees, cannot be withdrawn until the order is Active.</p>
           <p>A refund that is processing has not reached the shopper yet.</p>
+          <p>Released money on a custom order with an open dispute is held until the dispute is resolved.</p>
         </div>
 
         <div className="mt-2">
@@ -1319,26 +1290,11 @@ const FinancePage: React.FC = () => {
         ) : null}
       </Modal>
 
-      <PayoutConfirmDialog
-        open={Boolean(payoutChallenge)}
+      <PayoutRequestFlow
+        open={payoutFlowOpen}
         brandId={brandId ?? ''}
-        challenge={payoutChallenge}
-        onCancel={() => setPayoutChallenge(null)}
-        onConfirmed={() => {
-          setPayoutChallenge(null);
-          void refetchFinance();
-        }}
-        onResend={async () => {
-          if (!brandId) return null;
-          try {
-            return await brandApi.requestPayout(brandId, availableBalance);
-          } catch (error: any) {
-            toast.error(
-              error?.response?.data?.message || 'Could not send a new code.',
-            );
-            return null;
-          }
-        }}
+        onClose={() => setPayoutFlowOpen(false)}
+        onSubmitted={() => void refetchFinance()}
       />
     </div>
   );

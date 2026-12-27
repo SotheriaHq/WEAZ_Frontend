@@ -215,7 +215,7 @@ const WishlistDrawer: React.FC = () => {
               className="fixed inset-0 z-layer-overlay"
               onClick={handleClose}
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-purple-900/40 via-indigo-900/50 to-blue-900/40" />
+              <div className="absolute inset-0 bg-gradient-to-br from-black/40 via-black/50 to-black/40" />
               <div className="absolute inset-0 backdrop-blur-xl wiez-lg-backdrop" />
               <div className="absolute inset-0 surface-overlay-strong" />
             </motion.div>
@@ -317,7 +317,7 @@ const WishlistDrawer: React.FC = () => {
                       </p>
                       <button
                         onClick={handleClose}
-                        className="px-6 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 transition-all"
+                        className="px-6 py-3 rounded-xl bg-calm hover:bg-calm-hover text-calm-on font-semibold shadow-lg shadow-calm/30 hover:shadow-calm/50 transition-all"
                       >
                         Explore Collections
                       </button>
@@ -379,7 +379,7 @@ const WishlistDrawer: React.FC = () => {
                                   <div className="flex justify-between items-start gap-2">
                                     <div className="min-w-0 flex-1">
                                       {product.brand?.name && (
-                                        <p className="text-[10px] text-purple-600 dark:text-purple-400 font-medium mb-0.5 truncate">
+                                        <p className="text-[10px] text-link font-medium mb-0.5 truncate">
                                           {product.brand.name}
                                         </p>
                                       )}

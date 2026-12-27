@@ -32,11 +32,11 @@ const NEW_KEY = '__new__';
 const DEFAULT_TEMPLATE = 'CATALOG_FILTER';
 
 const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus-visible:border-purple-400 focus-visible:ring-2 focus-visible:ring-purple-300 dark:border-white/10 dark:bg-black/20 dark:text-white';
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus-visible:ring-2 focus-visible:ring-focus dark:border-white/10 dark:bg-black/20 dark:text-white';
 const panelClass =
   'rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]';
 const buttonClass =
-  'rounded-full px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400';
+  'rounded-full px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
 const primaryButton = `${buttonClass} bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950`;
 const quietButton = `${buttonClass} border border-slate-300 bg-white/70 text-slate-700 hover:bg-white dark:border-white/15 dark:bg-white/[0.06] dark:text-slate-200`;
 

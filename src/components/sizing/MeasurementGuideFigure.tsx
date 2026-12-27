@@ -558,7 +558,7 @@ export function MeasurementGuideFigure({ label, pointKey, view, dimensional=fals
       {dimensional && !tapeOnly && <defs>{['skin','wear','legwear'].map(part=><linearGradient key={part} id={paint(part)} x1="0%" y1="25%" x2="100%" y2="65%">
         <stop offset="0%" stopColor={`var(--guide-${part}-shade)`}/><stop offset="40%" stopColor={`var(--guide-${part}-light)`}/><stop offset="72%" stopColor={`var(--guide-${part}-mid)`}/><stop offset="100%" stopColor={`var(--guide-${part}-shade)`}/>
       </linearGradient>)}</defs>}
-      {!tapeOnly && <GuideFigure view={view} bent={Boolean(shown && mark.pose === 'bent')} />} 
+      {!tapeOnly && <GuideFigure view={view} bent={Boolean(shown && mark.pose === 'bent')} />}
       {shown && mark.guide?.map(([x1,y1,x2,y2]) => <line key={`${x1},${y1},${x2},${y2}`} x1={x1} y1={y1} x2={x2} y2={y2} className="aru-guide-projection" />)}
       {path}
     </svg>

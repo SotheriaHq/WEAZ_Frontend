@@ -400,7 +400,10 @@ for(const theme of ['light','dark'] as const){
     await page.goto('/collections/collection-01');
     await dismissConsent(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
-    await page.getByRole('button',{name:'Bag All',exact:true}).click();
+    const opener=page.getByRole('button',{name:'Bag All',exact:true});
+    const writes:string[]=[];
+    page.on('request',req=>{if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(bag|cart|orders|checkout|payments)(\/|$)/.test(new URL(req.url()).pathname))writes.push(req.method());});
+    await opener.click();
     const dialog=page.getByRole('dialog',{name:'Bag All'});
     const add=dialog.getByRole('button',{name:'Bag It',exact:true});
     const size=dialog.getByRole('button',{name:'Size',exact:true});
@@ -435,6 +438,10 @@ for(const theme of ['light','dark'] as const){
     await expect(dialog).toBeVisible();
     await expect(page.getByRole('listbox',{name:'Size'})).toHaveCount(0);
     await expect(size).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(opener).toBeFocused();
+    expect(writes).toEqual([]);
     await noHorizontalOverflow(page);
   });
 }
@@ -558,6 +565,7 @@ for(const theme of ['light','dark'] as const){
       test(`design cards keep natural aspect and lower-right stacked labelled actions at ${width}px in ${theme} (${viewer})`,async({page},info)=>{
         await page.setViewportSize({width,height:900});
         await installOwnerMocks(page,viewer!=='owner',false,false,viewer==='guest',theme);
+        await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{sessionStorage.setItem('fixture-share',JSON.stringify(data));}}));
         const sizes=[[400,500],[627,627],[800,400],[300,600]];
         const designs=[[0,0,1],[1234,1250,4],[1,1,2],[987654,987654,12]].map(([threadsCount,commentsCount,itemCount],index)=>{
           const [w,h]=sizes[index];
@@ -612,6 +620,17 @@ for(const theme of ['light','dark'] as const){
             if(rail.classList.contains('card-photo-actions--overlay')&&getComputedStyle(count).textShadow==='none')found.push('missing photo text contrast');
           }
           if(buttons.length!==5)found.push(`buttons ${buttons.length}`);
+          const footerButtons=[...group.querySelectorAll('button')];
+          footerButtons.forEach(button=>{
+            const style=getComputedStyle(button);
+            if(style.borderTopWidth!=='1px'||style.backgroundColor!=='rgba(0, 0, 0, 0)')found.push('footer action lacks compact outline');
+            if(!button.querySelector('svg'))found.push('footer action missing glyph');
+          });
+          if(footerButtons.length===2){
+            const first=footerButtons[0].getBoundingClientRect(),second=footerButtons[1].getBoundingClientRect();
+            const gap=(second.left-first.right)/scale;
+            if(gap<0||gap>6)found.push(`footer action spacing ${gap}`);
+          }
           buttons.forEach(button=>{
             const r=button.getBoundingClientRect();
             if(r.width/scale<35.9||r.height/scale<35.9)found.push(`target ${button.ariaLabel} ${r.width}x${r.height}`);
@@ -638,6 +657,11 @@ for(const theme of ['light','dark'] as const){
         await page.screenshot({path:info.outputPath(`card-actions-${viewer}-${width}-${theme}.png`),fullPage:true,animations:'disabled'});
         const url=page.url();
         const exactCard=cards.filter({has:page.getByRole('heading',{name:'Ceremony Garment 1',exact:true})});
+        await exactCard.getByRole('button',{name:'Share',exact:true}).click();
+        const shared=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fixture-share')||'null'));
+        expect(shared.title).toBe('Ceremony Garment 1');
+        expect(new URL(shared.url).pathname).toBe('/designs/action-design-0');
+        expect(page.url()).toBe(url);
         const clip=exactCard.getByRole('button',{name:viewer==='owner'?'Clip unavailable on your own design':'Clip design'});
         if(viewer==='owner') await expect(clip).toBeDisabled();
         else if(viewer==='guest'){
@@ -768,7 +792,7 @@ for(const [state,width,theme] of [['OPEN',390,'light'],['CLOSED',1440,'dark']] a
 }
 
 for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
-  test(`unavailable public product has the transparent red stamp across the muted purple Bag It button at ${width}px ${theme}`, async ({page},info)=>{
+  test(`unavailable public product has the transparent red stamp across the gray disabled Bag It button at ${width}px ${theme}`, async ({page},info)=>{
     await page.setViewportSize({width,height:850});
     await installOwnerMocks(page,true,false,true,false,theme);
     const closed={...product,id:'closed-product',name:'Unavailable fixture garment',brand:{...product.brand,acceptsOrders:false}};
@@ -800,7 +824,7 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
     await expect(open.getByText('Orders off',{exact:true})).toHaveCount(0);
     const enabled= open.getByRole('button',{name:'Bag It'});
     await expect(enabled).toBeEnabled();
-    // Real CSS paint: disabled status retains the exact eligible purple hue, only muted.
+    // Real CSS paint: the disabled Orders Off action is neutral gray, clearly distinct from the eligible purple.
     const paint=async(button:typeof bag)=>button.evaluate(el=>{
       const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
       const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;
@@ -810,13 +834,13 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
     expect(livePaint[2]).toBeGreaterThan(livePaint[0]);
     expect(livePaint[0]).toBeGreaterThan(livePaint[1]);
     expect(livePaint[3]).toBe(255);
-    expect(mutedPaint[3]).toBeGreaterThan(120);
-    expect(mutedPaint[3]).toBeLessThan(230);
-    for(let channel=0;channel<3;channel++)expect(Math.abs(mutedPaint[channel]-livePaint[channel])).toBeLessThanOrEqual(3);
+    expect(mutedPaint[3]).toBe(255);
+    expect(Math.max(...mutedPaint.slice(0,3))-Math.min(...mutedPaint.slice(0,3))).toBeLessThanOrEqual(12);
+    expect(Math.abs(mutedPaint[2]-livePaint[2])+Math.abs(mutedPaint[1]-livePaint[1])).toBeGreaterThan(60);
     const glyph=bag.locator('svg[data-aru-icon="bag"]');
     const label=bag.getByText('Bag It',{exact:true});
     await expect(glyph).toBeVisible();
-    await expect(glyph).toHaveAttribute('data-aru-active','true');
+    await expect(glyph).toHaveAttribute('data-aru-active','false');
     await expect(label).toBeVisible();
     // The stamp is a transparent outline and lettering, never an opaque layer masking the original action.
     expect(await stamp.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
@@ -835,6 +859,96 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
       expect(await item.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.9);
     }
     await card.screenshot({path:info.outputPath(`orders-off-muted-purple-${width}-${theme}.png`),animations:'disabled'});
+    await noHorizontalOverflow(page);
+  });
+}
+
+test('direct public collection uses exact resolved browser title, and missing private collection stays generic noindex',async({page})=>{
+  await page.setViewportSize({width:390,height:850});await installOwnerMocks(page,true,false,true,true);
+  const requests:string[]=[];
+  await page.route(/\/public\/seo\/resolve(?:\?|$)/,async route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    const exact=new URL(route.request().url()).searchParams.get('path')??'';
+    requests.push(exact);
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true'};
+    if(exact==='/collections/collection-01'){
+      const title='Fixture Collection | ARU';
+      return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({data:{title,description:'Public fixture',robots:'noindex,nofollow',canonicalUrl:'https://weaz.me'+exact,httpStatus:200,og:{title,description:'Public fixture',type:'website',url:'https://weaz.me'+exact},twitter:{title,description:'Public fixture',card:'summary'}}})});
+    }
+    return route.fulfill({status:404,headers,contentType:'application/json',body:JSON.stringify({message:'Not found'})});
+  });
+  await page.goto('/collections/collection-01');await dismissConsent(page);
+  await expect(page).toHaveTitle('Fixture Collection | ARU',{timeout:20000});
+  expect(requests).toContain('/collections/collection-01');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  await page.goto('/collections/private-collection');
+  await expect(page).toHaveTitle('Not Found | ARU',{timeout:20000});
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  expect(requests).toContain('/collections/private-collection');
+});
+
+test('private route titles use fixed generic labels and never resolve private metadata',async({page})=>{
+  await page.setViewportSize({width:390,height:850});await installOwnerMocks(page,true,false,false,false);
+  const leaked:string[]=[];
+  page.on('request',req=>{
+    const url=new URL(req.url());
+    if(url.pathname.endsWith('/public/seo/resolve')){
+      const path=url.searchParams.get('path')??'';
+      if(/^\/(profile(?:\?|$)|settings(?:\?|$)|messages(?:\?|$)|notifications(?:\?|$)|bag(?:\?|$))/.test(path))leaked.push(path);
+    }
+  });
+  for(const [path,title] of [
+    ['/profile','Profile | ARU'],
+    ['/profile?tab=orders&kind=standard&name=private','Orders | ARU'],
+    ['/profile?tab=orders&kind=custom&reference=secret','Orders | ARU'],
+    ['/settings?tab=account-security&email=private','Account Security | ARU'],
+    ['/messages','Messages | ARU'],['/notifications','Notifications | ARU'],['/bag','Bag | ARU'],
+  ]){
+    await page.goto(path);await dismissConsent(page);
+    await expect(page).toHaveTitle(title,{timeout:20000});
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+  }
+  expect(leaked).toEqual([]);
+});
+
+// Owner rule, 26 December: every brand's name sits at the bottom of its banner,
+// inside it, at every width and in both themes, whatever the name's length.
+const headerCases = [
+  { label: 'usual name', name: 'Fixture Atelier', banner: true },
+  { label: 'short name', name: 'Bo', banner: true },
+  { label: 'long name', name: 'The Exceptionally Long Heritage Couture Atelier of Lagos', banner: true },
+  { label: 'no cover photo', name: 'Fixture Atelier', banner: false },
+] as const;
+for (const theme of ['light', 'dark'] as const) for (const item of headerCases) for (const width of [360, 500, 760, 1440]) {
+  test(`visitor brand header seats the ${item.label} on the banner bottom with whole hashtags at ${width}px ${theme}`, async ({page}) => {
+    await page.setViewportSize({width, height: 850});
+    await installOwnerMocks(page, true, false, false, false, theme);
+    const variant = {...brand, brandFullName: item.name, brandName: item.name, bannerImage: item.banner ? brand.bannerImage : null};
+    await page.route(new RegExp('/brands/'+brandId+'(?:\\?|$)'), route => route.request().method() === 'GET'
+      ? route.fulfill({status: 200, headers: {'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true'}, contentType: 'application/json', body: JSON.stringify({statusCode: 200, message: 'OK', data: variant})})
+      : route.fallback());
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const name = page.getByRole('heading', {level: 1}).filter({hasText: item.name}).first();
+    await expect(name).toBeVisible({timeout: 20000});
+    const banner = page.locator('[data-profile-banner]').first();
+    await expect(banner).toBeVisible();
+    const text = name.getByText(item.name, {exact: true}).first();
+    const [textBox, bannerBox] = await Promise.all([text.boundingBox(), banner.boundingBox()]);
+    expect(textBox && bannerBox).toBeTruthy();
+    const bannerBottom = bannerBox!.y + bannerBox!.height;
+    // Seated at the bottom: inside the banner and within a few pixels of its edge.
+    expect(textBox!.y).toBeGreaterThanOrEqual(bannerBox!.y);
+    expect(textBox!.y + textBox!.height).toBeLessThanOrEqual(bannerBottom + 1);
+    expect(bannerBottom - (textBox!.y + textBox!.height)).toBeLessThanOrEqual(12);
+    if (item.banner) await expect(page.locator('[data-profile-banner-shade]')).toHaveCount(1);
+    for (const tag of user.brandTags) {
+      const chip = page.getByText('#' + tag, {exact: true}).first();
+      await expect(chip).toBeVisible();
+      expect(await chip.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const box = await chip.boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    }
     await noHorizontalOverflow(page);
   });
 }

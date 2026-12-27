@@ -191,22 +191,24 @@ for (const {theme,width} of [
     const size=selector.getByRole('button',{name:'M',exact:true});
     const teal=selector.getByRole('button',{name:'Petroleum Teal',exact:true});
     const black=selector.getByRole('button',{name:'Black',exact:true});
-    const selectedColor='rgb(147, 51, 234)'; // --wiez-action-brand in both themes
+    // Selected options show bold text and a slight scale with no fill.
+    const noFill='rgba(0, 0, 0, 0)';
+    const isSelectedLook=(el:Element)=>{const cs=getComputedStyle(el);return cs.backgroundColor==='rgba(0, 0, 0, 0)'&&Number(cs.scale)>1;};
     await size.click();
     await expect(size).toHaveAttribute('aria-pressed','true');
-    await expect(size).toHaveCSS('background-color',selectedColor);
-    await expect(size).toHaveCSS('border-top-color',selectedColor);
+    await expect(size).toHaveCSS('background-color',noFill);
+    await expect.poll(()=>size.evaluate(isSelectedLook)).toBe(true);
     await teal.click();
     await expect(teal).toHaveAttribute('aria-pressed','true');
-    await expect(teal).toHaveCSS('background-color',selectedColor);
-    await expect(teal).toHaveCSS('border-top-color',selectedColor);
+    await expect(teal).toHaveCSS('background-color',noFill);
+    await expect.poll(()=>teal.evaluate(isSelectedLook)).toBe(true);
     await expect(black).toHaveAttribute('aria-pressed','false');
-    await expect(black).not.toHaveCSS('background-color',selectedColor);
+    await expect.poll(()=>black.evaluate(isSelectedLook)).toBe(false);
     await black.click();
     await expect(black).toHaveAttribute('aria-pressed','true');
-    await expect(black).toHaveCSS('background-color',selectedColor);
+    await expect(black).toHaveCSS('background-color',noFill);
     await expect(teal).toHaveAttribute('aria-pressed','false');
-    await expect(teal).not.toHaveCSS('background-color',selectedColor);
+    await expect.poll(()=>teal.evaluate(isSelectedLook)).toBe(false);
     const quantity=selector.getByRole('button',{name:'Decrease quantity'}).locator('xpath=following-sibling::span[1]');
     await expect(quantity).toHaveText('1');
     await expect(quantity).toHaveCSS('font-weight','700');

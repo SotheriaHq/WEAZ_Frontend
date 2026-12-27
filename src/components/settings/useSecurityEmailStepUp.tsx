@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Modal from '@/components/ui/Modal';
 import { getApiSecurityIdentity, getApiSessionScope, type SessionRequestConfig } from '@/api/httpClient';
+import PasswordInput from '@/components/forms/PasswordInput';
 
 export const ACCOUNT_SECURITY_EMAILS = new Set([
   'auth.signin.new_device','auth.signin.high_risk','auth.password.changed','auth.email.changed','auth.two_factor.disabled',
@@ -52,7 +53,7 @@ export function useSecurityEmailStepUp(actorId: string | undefined) {
       }}>
         <p>Turning off a security email can hide important account alerts. Confirm with your password to continue.</p>
         <label className="block text-sm font-medium">Current password
-          <input type="password" autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)}
+          <PasswordInput autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)}
             className="mt-1 w-full rounded-lg border px-3 py-2" required />
         </label>
         <div className="flex justify-end gap-3">

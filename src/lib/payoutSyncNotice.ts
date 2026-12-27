@@ -17,6 +17,9 @@ export function classifyPayoutSyncError(error: unknown): PayoutSyncNotice {
   if (response?.status===503 && code==='PAYOUT_BANK_CLAIMS_NOT_READY') {
     return {tone:'error',message:'Payout-account ownership checks are temporarily unavailable. Refresh status or contact support before trying again.'};
   }
+  if (response?.status===403 && code==='PAYSTACK_SANDBOX_SUBJECT_NOT_ALLOWED') {
+    return {tone:'error',message:'This test site only saves real bank accounts for accounts on its payout test list, and this account is not on it yet. Nothing was changed. Ask the ARU team to add this brand owner to the test list, then save again.'};
+  }
   if (response?.status===429) return {tone:'error',message:'Too many attempts. Wait a minute before trying again.'};
   if (response?.status===403) return {tone:'error',message:'This action was not allowed. Check your account access and verified email before retrying.'};
   if (response?.status===401) return {tone:'error',message:'Your sign-in is no longer valid. Sign in again before retrying.'};

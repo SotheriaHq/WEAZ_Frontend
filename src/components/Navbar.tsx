@@ -42,7 +42,7 @@ import { getActiveBrandMembership, hasActiveBrandMembership, resolveAccountDispl
 import { useStoreSetupStatus } from '@/hooks/useStoreSetupStatus';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
 const NotificationsDropdown = React.lazy(() => import('@/components/notifications/NotificationsDropdown'));
-import NotificationUnreadGlyph, { NotificationCountSlot, notificationUnreadLabel } from '@/components/navigation/NotificationUnreadGlyph';
+import NotificationUnreadGlyph, { NotificationAvatarBadge, NotificationCountSlot, notificationUnreadLabel } from '@/components/navigation/NotificationUnreadGlyph';
 import CountBadge from '@/components/navigation/CountBadge';
 import { StudioCustomerSearch, type StudioCustomerSearchProps } from '@/components/studio/StudioCustomerSearch';
 import StudioQuickMenuItems from '@/components/studio/StudioQuickMenuItems';
@@ -202,7 +202,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
       >
           <DropdownTrigger
             type="button"
-            className={`relative flex h-10 ${notificationsInProfile ? "w-[70px] gap-0.5" : "w-10"} !border-0 !bg-transparent !p-0 items-center justify-center overflow-visible rounded-xl !shadow-none !ring-0 transition-colors hover:!ring-0 focus:!ring-0 focus-visible:!ring-0`}
+            className={`relative flex h-10 w-10 !border-0 !bg-transparent !p-0 items-center justify-center overflow-visible rounded-xl !shadow-none !ring-0 transition-colors hover:!ring-0 focus:!ring-0 focus-visible:!ring-0`}
             aria-label={notificationsInProfile && unreadCount > 0 ? `Profile menu, ${unreadCount} unread notifications` : "Profile menu"}
           >
             <span className="block h-10 w-10 shrink-0 overflow-hidden rounded-xl">
@@ -220,7 +220,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 fallbackWhileLoading
               />
             </span>
-            {notificationsInProfile && <NotificationCountSlot count={unreadCount} />}
+            {notificationsInProfile && <NotificationAvatarBadge count={unreadCount} />}
         </DropdownTrigger>
 
         <DropdownMenu
@@ -331,7 +331,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
                 setShowProfileMenu(false);
               }}
             >
-              Dashboard
+              Studio
             </DropdownItem>
           ) : null}
 

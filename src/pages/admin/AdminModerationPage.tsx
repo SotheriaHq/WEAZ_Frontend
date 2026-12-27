@@ -271,7 +271,7 @@ const AdminModerationPage: React.FC = () => {
             className={`rounded-2xl border p-4 text-left transition ${
               activeTab === tab.key
                 ? 'border-emerald-300 bg-emerald-50 shadow-sm dark:border-emerald-400/30 dark:bg-emerald-400/10'
-                : 'border-gray-200 bg-white hover:border-gray-300 dark:border-white/10 dark:bg-white/5 dark:hover:border-white/20'
+                : 'border-gray-200 bg-white dark:border-white/10 dark:bg-white/5'
             }`}
           >
             <div className="text-xs font-semibold uppercase tracking-[0.24em] text-gray-500 dark:text-gray-400">
@@ -288,7 +288,7 @@ const AdminModerationPage: React.FC = () => {
           <select
             value={reviewStatusFilter}
             onChange={(event) => setReviewStatusFilter(event.target.value)}
-            className="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-900 outline-none transition focus:border-emerald-400 dark:border-white/10 dark:bg-[#0f1116] dark:text-white"
+            className="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-900 outline-none transition dark:border-white/10 dark:bg-[#0f1116] dark:text-white"
           >
             {REVIEW_STATUS_OPTIONS.map((option) => (
               <option key={option.label} value={option.value}>
@@ -315,7 +315,7 @@ const AdminModerationPage: React.FC = () => {
             {genericQueue.map((item) => (
               <div
                 key={item.id}
-                className="rounded-xl border border-purple-200/30 bg-white/60 p-4 backdrop-blur-sm dark:border-white/10 dark:bg-white/5"
+                className="rounded-xl border border-calm-border bg-white/60 p-4 backdrop-blur-sm dark:border-white/10 dark:bg-white/5"
               >
                 <div className="flex items-center justify-between gap-4">
                   <div>

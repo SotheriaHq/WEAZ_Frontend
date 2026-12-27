@@ -57,11 +57,11 @@ function ProductTileMedia({ className = '', children, intrinsic, ...rest }: DivP
   );
 }
 
-function ProductTileBody({ className = '', children, naturalFlow = false, ...rest }: DivProps & { naturalFlow?: boolean }) {
+function ProductTileBody({ className = '', children, naturalFlow = false, compact = false, ...rest }: DivProps & { naturalFlow?: boolean; compact?: boolean }) {
   return (
     <div
       {...rest}
-      className={`flex flex-col ${naturalFlow ? 'flex-none justify-start gap-0.5 p-2 sm:p-2.5' : 'flex-1 justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5'} ${className}`}
+      className={`flex flex-col ${naturalFlow ? 'flex-none justify-start gap-0.5 p-2 sm:p-2.5' : compact ? 'flex-1 justify-start gap-1 px-2 pb-2 pt-1.5 sm:px-2.5 sm:pb-2.5 sm:pt-2' : 'flex-1 justify-between gap-1.5 p-2.5 pb-3 sm:p-3 sm:pb-3.5'} ${className}`}
     >
       {children}
     </div>
@@ -72,7 +72,7 @@ function ProductTileTitle({ className = '', children, wrap = false, naturalFlow 
   return (
     <h3
       {...rest}
-      className={`${wrap ? '' : 'line-clamp-2'} ${naturalFlow ? '' : 'min-h-[2.75em]'} break-words text-xs font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] dark:text-white sm:text-sm ${className}`}
+      className={`${wrap ? '' : 'line-clamp-2'} ${naturalFlow ? '' : 'min-h-[2.75em]'} aru-content-title break-words text-xs font-bold leading-snug [overflow-wrap:anywhere] sm:text-sm ${className}`}
     >
       {children}
     </h3>
@@ -121,7 +121,7 @@ export interface BagItButtonProps {
   title?: string;
   className?: string;
   compact?: boolean;
-  /** Retain the same visual Bag It glyph and purple surface for an explicit Orders Off stamp. */
+  /** Show the disabled gray Bag It surface beneath an explicit red Orders Off stamp. */
   ordersOffAppearance?: boolean;
 }
 
@@ -160,7 +160,7 @@ export function BagItButton({
         live
           ? 'wiez-bag-heartbeat bg-purple-600 text-white hover:bg-purple-500 active:scale-[0.98]'
           : mutedOrdersOff
-            ? 'cursor-not-allowed bg-purple-600/60 text-white shadow-none'
+            ? 'cursor-not-allowed bg-gray-200 text-gray-600 shadow-none dark:bg-zinc-800 dark:text-zinc-400'
             : busy
             ? 'cursor-wait bg-purple-600/80 text-white'
             : 'cursor-not-allowed bg-gray-200 text-gray-500 shadow-none dark:bg-zinc-800 dark:text-zinc-500',
@@ -168,7 +168,7 @@ export function BagItButton({
       ].join(' ')}
     >
       <span ref={bagMotion.ref} className={`wiez-bag-it-chip aru-motion-wrap${mutedOrdersOff ? " relative top-2" : ""}`} aria-hidden="true">
-        <AruIcon name="bag-it" size={compact ? 13 : 16} active={live || mutedOrdersOff} theme="light" />
+        <AruIcon name="bag-it" size={compact ? 13 : 16} active={live} theme="light" />
       </span>
       <span className={`break-words${mutedOrdersOff ? " relative top-2" : ""}`}>{busy ? 'Bagging…' : label}</span>
       {live ? (

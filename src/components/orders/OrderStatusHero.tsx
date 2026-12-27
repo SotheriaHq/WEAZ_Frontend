@@ -39,7 +39,7 @@ function OrderHeroGalleryContent({ title, images, emoji }: { title: string; imag
               aria-label={`View ${title} angle ${index + 1}`}
               aria-pressed={index === activeIndex}
               onClick={() => setActiveIndex(index)}
-              className={`h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white/55 backdrop-blur-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 ${index === activeIndex ? 'ring-1 ring-inset ring-white opacity-100' : 'opacity-75 hover:opacity-100'}`}
+              className={`h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white/55 backdrop-blur-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${index === activeIndex ? 'ring-1 ring-inset ring-white opacity-100' : 'opacity-75 hover:opacity-100'}`}
             >
               <ImageWithFallback src={source} alt="" fallbackName={title} fit="contain" rounded="none" containerClassName="h-full w-full" className="h-full w-full object-contain" />
             </button>
@@ -52,7 +52,7 @@ function OrderHeroGalleryContent({ title, images, emoji }: { title: string; imag
 
 export function OrderHeroLayout({ media, children }: { media: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label="Order status" className="overflow-hidden rounded-[24px] border border-violet-600/5 bg-gradient-to-br from-gray-50 to-white p-3 shadow-[0_8px_24px_rgba(75,40,120,0.07)] dark:border-violet-400/15 dark:from-zinc-800/70 dark:via-zinc-950 dark:to-zinc-900 dark:shadow-[0_8px_24px_rgba(91,33,182,0.16)] sm:p-5">
+    <section aria-label="Order status" className="overflow-hidden rounded-[24px] border border-black/5 bg-gradient-to-br from-gray-50 to-white p-3 shadow-[0_8px_24px_rgba(75,40,120,0.07)] dark:border-white/10 dark:from-zinc-800/70 dark:via-zinc-950 dark:to-zinc-900 dark:shadow-[0_8px_24px_rgba(91,33,182,0.16)] sm:p-5">
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(170px,27%)_minmax(0,1fr)] lg:gap-5">
         {media}
         <div className="min-w-0 space-y-3">{children}</div>

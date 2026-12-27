@@ -121,7 +121,7 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
             </div>
             <div className="text-right">
               <div className="text-sm text-gray-500 mb-1">Step 4 of 6</div>
-              <div className="text-xs text-purple-600 dark:text-purple-400 font-medium">
+              <div className="text-xs text-calm-text font-medium">
                 Catalog Setup
               </div>
             </div>
@@ -129,7 +129,7 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
 
           {/* Optional Progress Banner - Compact */}
           {(productsCount > 0 || collectionsCount > 0) && (
-            <div className="bg-purple-50/50 dark:bg-purple-500/5 border border-purple-200/50 dark:border-purple-500/10 rounded-xl p-4 mb-6">
+            <div className="bg-calm-tint border border-calm-border rounded-xl p-4 mb-6">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="flex items-center gap-2">
@@ -202,10 +202,10 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
               {productsCount === 0 && (
                 <div
                   onClick={onOpenAddProduct}
-                  className="col-span-full bg-gray-50/50 dark:bg-white/[0.02] border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer hover:border-purple-500/50 transition-all group"
+                  className="col-span-full bg-gray-50/50 dark:bg-white/[0.02] border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all group"
                 >
-                  <div className="w-12 h-12 rounded-full bg-purple-500/10 flex items-center justify-center mb-3 group-hover:bg-purple-500/20 transition-all">
-                    <Plus className="w-6 h-6 text-purple-600 dark:text-purple-400" />
+                  <div className="w-12 h-12 rounded-full bg-calm-tint flex items-center justify-center mb-3 group-hover:bg-calm-tint transition-all">
+                    <Plus className="w-6 h-6 text-calm-text" />
                   </div>
                   <p className="text-gray-900 dark:text-white font-medium mb-1">No products yet</p>
                   <p className="text-sm text-gray-500 dark:text-gray-400">Click to add your first product</p>
@@ -249,7 +249,7 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
                     key={collection.id}
                     className="relative group bg-white dark:bg-white/[0.03] border border-gray-200/50 dark:border-white/5 rounded-2xl overflow-hidden"
                   >
-                    <div className="relative overflow-y-auto bg-gradient-to-br from-purple-600/20 to-blue-600/20 flex items-center justify-center">
+                    <div className="relative overflow-y-auto bg-gradient-to-br from-neutral-600/20 to-blue-600/20 flex items-center justify-center">
                       {collection.coverImage ? (
                         <MediaRenderer
                           kind="image"
@@ -259,7 +259,7 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
                           className="mx-auto"
                         />
                       ) : (
-                        <Layers className="w-12 h-12 text-purple-500/50" />
+                        <Layers className="w-12 h-12 text-calm-text/50" />
                       )}
                     </div>
                     <div className="p-4">
@@ -276,8 +276,8 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
             ) : (
               <div className="bg-white/80 dark:bg-white/[0.03] backdrop-blur-xl border border-gray-200/50 dark:border-purple-500/10 rounded-2xl p-8 sm:p-12 text-center">
                 <div className="max-w-md mx-auto">
-                  <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-purple-500/10 flex items-center justify-center">
-                    <Layers className="w-12 h-12 text-purple-600 dark:text-purple-400" />
+                  <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-calm-tint flex items-center justify-center">
+                    <Layers className="w-12 h-12 text-calm-text" />
                   </div>
                   <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-3">
                     Start Building Your Catalog
@@ -318,7 +318,7 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
               className="w-full flex items-center justify-between mb-6 group"
             >
               <div className="flex items-center gap-3">
-                <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                <Sparkles className="w-5 h-5 text-calm-text" />
                 <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
                   Use Starter Templates
                 </h3>
@@ -336,10 +336,10 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
                   <div
                     key={template.id}
                     onClick={() => handleApplyTemplate(template.id)}
-                    className="bg-gray-50 dark:bg-white/[0.02] border border-gray-200/50 dark:border-gray-700 rounded-xl p-6 hover:border-purple-500/50 transition-all duration-200 cursor-pointer group"
+                    className="bg-gray-50 dark:bg-white/[0.02] border border-gray-200/50 dark:border-gray-700 rounded-xl p-6 transition-all duration-200 cursor-pointer group"
                   >
-                    <div className="w-12 h-12 rounded-lg bg-purple-500/10 flex items-center justify-center mb-4 group-hover:bg-purple-500/20 transition-all duration-200">
-                      <template.icon className="w-6 h-6 text-purple-600 dark:text-purple-400" />
+                    <div className="w-12 h-12 rounded-lg bg-calm-tint flex items-center justify-center mb-4 group-hover:bg-calm-tint transition-all duration-200">
+                      <template.icon className="w-6 h-6 text-calm-text" />
                     </div>
                     <h4 className="font-semibold text-gray-900 dark:text-white mb-2">
                       {template.name}

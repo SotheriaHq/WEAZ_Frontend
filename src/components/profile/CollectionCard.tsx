@@ -425,8 +425,8 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
           <span ref={commentsMotion.ref} className="aru-motion-wrap card-actions__icon" aria-hidden="true"><AruIcon name="comments-chat" size={17} /></span>
           <span className="card-actions__label">{formatCompactCount(commentsCount)} {commentsCount === 1 ? 'Comment' : 'Comments'}</span>
         </button>}
-        {canSharePublicCard && <button type="button" className="card-actions__button" aria-label="Share" onClick={sharePublicCard}>
-          <span className="card-actions__icon" aria-hidden="true">🔗</span>
+        {canSharePublicCard && <button type="button" className="card-actions__button card-actions__button--share" aria-label="Share" onClick={sharePublicCard}>
+          <span className="card-actions__icon" aria-hidden="true"><Share2 size={16} strokeWidth={2} /></span>
           <span className="card-actions__label">Share</span>
         </button>}
       </div>
@@ -899,7 +899,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
         )}
       {ownerTextBelow && !richTextBelow && (
         <div data-owner-card-metadata className="min-w-0 space-y-1 p-2.5 text-theme">
-          <h3 className="text-sm font-bold leading-tight [overflow-wrap:anywhere]">{displayTitle}</h3>
+          <h3 className="aru-content-title text-sm font-bold leading-tight [overflow-wrap:anywhere]">{displayTitle}</h3>
           {isDeleted ? <p className="text-xs text-theme-secondary">Deleted</p> : isDraft ? <p className="text-xs text-theme-secondary">Draft</p> : reviewStatusLabel || ['IN_REVIEW','CHANGES_REQUESTED','REJECTED','FAILED'].includes(backendStatus) ? <p className="text-xs text-theme-secondary">{reviewStatusLabel || getContentStatusLabel(backendStatus)}</p> : null}
           <div className="flex flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
             {(baseBand || saleBand) && (
@@ -928,7 +928,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
               </div>
             </div>
           )}
-          <h3 className="text-sm font-bold leading-snug [overflow-wrap:anywhere]">{displayTitle}</h3>
+          <h3 className="aru-content-title text-sm font-bold leading-snug [overflow-wrap:anywhere]">{displayTitle}</h3>
           {!compactPublishedDesign && previewSources.length > 1 && previewSources[hoverFrame]?.productName && <p className="text-xs text-theme-secondary [overflow-wrap:anywhere]">{previewSources[hoverFrame].productName}</p>}
           <div className="flex flex-wrap items-baseline justify-between gap-1">
             {(baseBand || saleBand) && <div className="min-w-0 [overflow-wrap:anywhere]">

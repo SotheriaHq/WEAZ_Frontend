@@ -61,7 +61,7 @@ const SizeTable: React.FC<{
   };
 
   return (
-    <section className="rounded-3xl border border-black/10 bg-white/80 p-5 dark:border-white/10 dark:bg-white/5 backdrop-blur-sm">
+    <section className="min-w-0 rounded-3xl border border-black/10 bg-white/80 p-5 dark:border-white/10 dark:bg-white/5 backdrop-blur-sm">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between mb-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -78,7 +78,7 @@ const SizeTable: React.FC<{
           Unit: {unit.toUpperCase()}
         </span>
       </div>
-      <div className="overflow-x-auto glass-scrollbar">
+      <div className="min-w-0 max-w-full overflow-x-auto glass-scrollbar">
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-black/10 text-left text-slate-500 dark:border-white/10 dark:text-slate-400 text-xs uppercase tracking-wider">
@@ -211,7 +211,7 @@ const SizeChartsPage: React.FC = () => {
           </div>
 
           {/* Sizing Standard Selector Strip */}
-          <div className="mt-6 grid gap-4 border-t border-black/5 pt-6 dark:border-white/5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+          <div className="mt-6 grid grid-cols-1 gap-4 border-t border-black/5 pt-6 dark:border-white/5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
             <UniversalSelect
               label="International Chart Family"
               value={displayChartFamily}
@@ -230,7 +230,7 @@ const SizeChartsPage: React.FC = () => {
         </header>
 
         {/* 4 Golden Tailoring Principles Bar */}
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-black/5 bg-white/60 p-4 dark:border-white/5 dark:bg-white/[0.03]">
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -271,7 +271,7 @@ const SizeChartsPage: React.FC = () => {
 
 
         {/* International Conversion Tables */}
-        <div className="grid gap-6">
+        <div className="grid min-w-0 grid-cols-1 gap-6">
           <SizeTable
             title="Women Alpha Size Conversion Chart"
             rows={WOMEN_ALPHA_ROWS}
@@ -291,7 +291,7 @@ const SizeChartsPage: React.FC = () => {
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             Fit Band Computation by Sizing Preference
           </h2>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             {SIZE_COMPUTATION_METHODS.map((method) => (
               <div
                 key={method.family}
@@ -320,7 +320,7 @@ const SizeChartsPage: React.FC = () => {
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             Industry Standards &amp; Anthropometric Sources
           </h2>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             {SIZE_CHART_SOURCES.map((source) => (
               <a
                 key={source.url}

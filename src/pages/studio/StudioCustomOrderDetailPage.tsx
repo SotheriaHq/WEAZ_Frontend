@@ -33,6 +33,8 @@ import {
   humanizeCustomOrderToken,
 } from '@/components/custom-orders/customOrderFormatting';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
+import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
+import { BuyerContactMaskedNote } from '@/components/orders/BuyerContactMaskedNote';
 
 type StudioDetailTab =
   | 'overview'
@@ -602,6 +604,15 @@ const StudioCustomOrderDetailPage: React.FC = () => {
 
   const extensionBlockedReason = useMemo(() => {
     if (!order) return null;
+    // The server takes production extensions only while the order is in
+    // production (ACCEPTED or IN_PRODUCTION) and refuses them otherwise, so
+    // say so here instead of letting the brand write a reason first.
+    if (openDisputeCount > 0 || order.status === 'DISPUTED') {
+      return 'This order is in dispute, so extra time cannot be requested until ARU resolves it. Reply in the Notices tab.';
+    }
+    if (order.status !== 'ACCEPTED' && order.status !== 'IN_PRODUCTION') {
+      return 'Extra time can only be requested while the order is in production.';
+    }
     if (extensionPolicy?.rushBlocked) {
       return 'This shopper paid for rush production, so extra time cannot be requested on this order. If you cannot meet the date, contact ARU.';
     }
@@ -616,7 +627,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
         : `This order has no extension days left (${extensionPolicy.totalExtensionDaysGranted} of ${extensionPolicy.maxTotalDays} used). Contact ARU if you still cannot meet the date.`;
     }
     return null;
-  }, [extensionPolicy, order, outstandingExtension]);
+  }, [extensionPolicy, openDisputeCount, order, outstandingExtension]);
 
   const handleCreateExtensionRequest = async () => {
     setOperationError('');
@@ -762,7 +773,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     if (type.includes('CANCEL') || type.includes('REJECT') || type.includes('REFUND') || type.includes('DISPUTE')) return 'border-rose-300/70 bg-rose-50/80 dark:border-rose-500/20 dark:bg-rose-500/10';
     if (type.includes('ACCEPT')) return 'border-sky-300/70 bg-sky-50/80 dark:border-sky-500/20 dark:bg-sky-500/10';
     if (type.includes('EXTENSION')) return 'border-amber-300/70 bg-amber-50/80 dark:border-amber-500/20 dark:bg-amber-500/10';
-    if (type.includes('EXCEPTION')) return 'border-purple-300/70 bg-purple-50/80 dark:border-purple-500/20 dark:bg-purple-500/10';
+    if (type.includes('EXCEPTION')) return 'border-calm-border bg-calm-tint';
     if (type.includes('STAGE') || type.includes('PRODUCTION')) return 'border-indigo-300/70 bg-indigo-50/80 dark:border-indigo-500/20 dark:bg-indigo-500/10';
     return 'border-black/10 bg-white/80 dark:border-white/10 dark:bg-white/[0.04]';
   };
@@ -866,6 +877,11 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                     <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Opened {formatDateTime(dispute.openedAt)}
                     </div>
+                    {canRespond && dispute.brandRespondByAt ? (
+                      <div className="mt-1 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                        Reply requested by {formatDateTime(dispute.brandRespondByAt)}
+                      </div>
+                    ) : null}
 
                     {dispute.buyerStatement ? (
                       <div className="mt-3 rounded-xl border border-black/10 bg-black/[0.02] px-3 py-2 text-sm text-slate-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">
@@ -953,8 +969,12 @@ const StudioCustomOrderDetailPage: React.FC = () => {
               <CustomOrderKeyValueList items={[
                 { label: 'Production deadline', value: formatDateTime(order.promisedProductionAt) },
                 { label: 'Delivery deadline', value: formatDateTime(order.promisedDeliveryAt) },
+                ...(isCustomOrderInDispute(order) ? [{ label: 'Dispute', value: DISPUTE_DEADLINE_NOTE }] : []),
               ]} />
-              <CustomOrderKeyValueList items={topSummaryRows} />
+              <div className="min-w-0 space-y-1">
+                <CustomOrderKeyValueList items={topSummaryRows} />
+                <BuyerContactMaskedNote masked={order.contactMasked} />
+              </div>
             </div>
             <details className="mt-2 min-w-0 border-t border-black/10 dark:border-white/10">
               <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Delivery snapshot</summary>
@@ -1342,7 +1362,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
           <span className="flex items-center gap-2 text-sm font-semibold text-rose-900 dark:text-rose-100">
             <span aria-hidden="true">{noticeUrgency === 'urgent' ? '🚨' : '🔴'}</span>
             {noticeUrgency === 'urgent'
-              ? `${openDisputeCount} open dispute${openDisputeCount === 1 ? '' : 's'} need your attention`
+              ? `${openDisputeCount} open dispute${openDisputeCount === 1 ? ' needs' : 's need'} your attention`
               : 'You have an unread notice from the ARU admin team'}
           </span>
           <span className="shrink-0 text-xs font-bold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-300">

@@ -6,6 +6,7 @@ import { MuseLoader } from '@/components/loaders/MuseLoader';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { getSizingModeLabel } from '@/types/sizing';
 import { formatMeasurementLabel } from '@/utils/measurementLabels';
+import { BuyerContactMaskedNote } from '@/components/orders/BuyerContactMaskedNote';
 
 interface OrderDetailsModalProps {
   isOpen: boolean;
@@ -224,7 +225,7 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${getPaymentTone(order?.paymentStatus)}`}>
                   {order?.paymentStatus || 'Pending'}
                 </span>
-                <button onClick={onClose} className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white/80 text-lg text-slate-500 transition hover:border-orange-300 hover:text-orange-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white" aria-label="Close">
+                <button onClick={onClose} className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white/80 text-lg text-slate-500 transition hover:text-orange-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white" aria-label="Close">
                   ×
                 </button>
               </div>
@@ -362,6 +363,7 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       <p className="text-lg font-bold">{order.customerName}</p>
                       <p className="text-slate-600 dark:text-slate-400">📧 {order.customerEmail || (order.contactInfo as any)?.email || 'No email'}</p>
                       <p className="text-slate-600 dark:text-slate-400">📞 {order.customerPhone || (order.contactInfo as any)?.phone || 'No phone'}</p>
+                      <BuyerContactMaskedNote masked={order.contactMasked} />
                     </div>
                   </div>
 

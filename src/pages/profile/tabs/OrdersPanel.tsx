@@ -9,7 +9,6 @@ import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/Custom
 import { buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
 import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import AdminNoticePanel, {
@@ -69,6 +68,7 @@ import { CustomOrderTag, OrderConversationButton } from '@/components/messaging/
 import { useCachedResource } from '@/hooks/useCachedResource';
 import { queryClient } from '@/query/queryClient';
 import { useRealtime } from '@/realtime/RealtimeProvider';
+import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
 
 const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'COMPLETED'] as const;
 const CUSTOM_STATUS_OPTIONS = ['ALL', 'PENDING', 'UP_NEXT', 'ACTIVE', 'IN_DELIVERY', 'HELD', 'CANCELLED', 'COMPLETED', 'ISSUES'] as const;
@@ -641,16 +641,20 @@ export const BuyerCustomOrderDetailView: React.FC<{
     if (waitingForActive) return { label: 'Production starts when an Active slot is available', tone: 'muted' };
     const schedule = order?.schedule;
     if (!schedule) return { label: 'Not scheduled', tone: 'muted' };
+    // The server counts days to production until the order is ready to ship,
+    // so say which deadline the count belongs to.
+    const productionDone = order?.status === 'READY_FOR_DISPATCH' || order?.status === 'IN_TRANSIT';
+    const governedBy = !productionDone && schedule.expectedProductionAt ? 'Production: ' : '';
 
     switch (schedule.state) {
       case 'OVERDUE': {
         const days = Math.max(1, schedule.daysOverdue);
-        return { label: `${days} day${days === 1 ? '' : 's'} late`, tone: 'danger' };
+        return { label: `${governedBy}${days} day${days === 1 ? '' : 's'} late`, tone: 'danger' };
       }
       case 'DUE_SOON': {
         const days = schedule.daysRemaining ?? 0;
         return {
-          label: days <= 0 ? 'Due today' : `${days} day${days === 1 ? '' : 's'} left`,
+          label: `${governedBy}${days <= 0 ? 'due today' : `${days} day${days === 1 ? '' : 's'} left`}`.replace(/^due/, 'Due'),
           tone: 'danger',
         };
       }
@@ -658,7 +662,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
         const days = schedule.daysRemaining;
         return days == null
           ? { label: 'On track', tone: 'primary' }
-          : { label: `${days} day${days === 1 ? '' : 's'} left`, tone: 'primary' };
+          : { label: `${governedBy}${days} day${days === 1 ? '' : 's'} left`, tone: 'primary' };
       }
       case 'DELIVERED':
         return { label: 'Delivered', tone: 'success' };
@@ -667,7 +671,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       default:
         return { label: 'Not scheduled', tone: 'muted' };
     }
-  }, [order?.schedule, waitingForActive]);
+  }, [order?.schedule, order?.status, waitingForActive]);
 
   const openDelayDispute = useMemo(
     () =>
@@ -1042,7 +1046,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
           <button
             type="button"
             onClick={onBack}
-            className="rounded-full border border-gray-200/80 bg-white/80 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-fuchsia-300 hover:text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:text-white"
+            className="rounded-full border border-gray-200/80 bg-white/80 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:text-white"
           >
             Back to orders
           </button>
@@ -1257,7 +1261,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
               <OrderHeroFact
                 label="Production deadline"
                 value={waitingForActive ? 'Not scheduled' : formatDateTime(order.promisedProductionAt)}
-                helper={waitingForActive ? 'Set when production starts' : getRelativeDeadlineText(order.promisedProductionAt)}
+                helper={waitingForActive ? 'Set when production starts' : isCustomOrderInDispute(order) ? DISPUTE_DEADLINE_NOTE : getRelativeDeadlineText(order.promisedProductionAt)}
               />
               <OrderHeroFact
                 label="Delivery deadline"
@@ -1869,20 +1873,13 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                 }}
                 className={`relative shrink-0 px-3 pb-2 text-[10px] sm:text-xs font-bold transition-colors focus:outline-none ${
                   active
-                    ? 'text-fuchsia-600 dark:text-fuchsia-400'
+                    ? 'aru-selected text-theme'
                     : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white'
                 }`}
               >
                 <span className="relative z-10">
                   {opt.split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')}
                 </span>
-                {active ? (
-                  <motion.div
-                    layoutId="activeOrderTabIndicator"
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-fuchsia-500"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  />
-                ) : null}
               </button>
             );
           })}

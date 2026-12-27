@@ -14,7 +14,7 @@ const mock = vi.hoisted(() => ({
     { id:'navy-design',entityType:'DESIGN',domain:'DESIGN',ownerId:'fixture-owner',title:'Navy Silver Long Complete Ceremony Garment',name:'Navy Silver',description:'Synthetic Navy Silver',visibility:'PUBLIC',isPublic:true,publicationStatus:'PUBLISHED',itemCount:4,minPrice:139000,brandName:'Synthetic Repeated Atelier',username:'fixture-repeat-brand',coverImage:'/fixture.svg',isThreaded:false,threadsCount:2,commentsCount:3,createdAt:'2026-01-01',updatedAt:'2026-01-01' },
     { id:'ivory-design',entityType:'DESIGN',domain:'DESIGN',ownerId:'fixture-owner',title:'Ivory ceremony',name:'Ivory',description:'Synthetic ivory',visibility:'PUBLIC',isPublic:true,publicationStatus:'PUBLISHED',itemCount:2,minPrice:90000,brandName:'Synthetic Repeated Atelier',username:'fixture-repeat-brand',coverImage:'/fixture.svg',isThreaded:false,threadsCount:0,commentsCount:0,createdAt:'2026-01-01',updatedAt:'2026-01-01' },
   ],
-  guestProfile:{id:'fixture-owner',brandFullName:'Synthetic Visitor Brand',username:'fixture-repeat-brand',description:'Synthetic public description',storeStatus:undefined as string | undefined,isStoreOpen:undefined as boolean | undefined},
+  guestProfile:{id:'fixture-owner',brandFullName:'Synthetic Visitor Brand',username:'fixture-repeat-brand',description:'Synthetic public description',storeStatus:undefined as string | undefined,isStoreOpen:undefined as boolean | undefined,verificationStatus:undefined as string | undefined},
   idle:{}, reviewFlags:{readEnabled:false}, displayData:{brandName:'Test Studio',username:'test-studio'},
   dispatch:vi.fn(), fetchCollections:vi.fn(async()=>undefined),
   patch:{getPatched:()=>false,isLoading:()=>false,ensureStatus:vi.fn(),toggleStatus:vi.fn()},
@@ -64,6 +64,7 @@ describe('Store tab availability badge', () => {
     vi.clearAllMocks();
     mock.storeStatus=undefined;
     mock.guestProfile.storeStatus=undefined;
+    mock.guestProfile.verificationStatus=undefined;
     mock.guestProfile.isStoreOpen=undefined;
     mock.get.mockResolvedValue({data:{}});
     mock.post.mockResolvedValue({data:{}});
@@ -90,6 +91,18 @@ describe('Store tab availability badge', () => {
     expect(badge.querySelector(`svg[data-aru-icon="${icon}"]`)).toHaveAttribute('width','23');
     expect(tab).not.toHaveTextContent(/\d/);
     if (label==='Open') expect(badge).toHaveAttribute('title','Store open — store setup complete');
+  });
+
+  it.each([
+    ['NOT_SUBMITTED', 'Limited', 'store-limited'],
+    ['PHYSICAL_PENDING', 'Limited', 'store-limited'],
+    ['APPROVED', 'Open', 'store-open'],
+  ] as const)('does not call an open store Open while its brand is %s and cannot take orders', async (verification, label, icon) => {
+    mock.owner=false; mock.signedIn=false; mock.mobile=true;
+    mock.guestProfile.storeStatus='OPEN'; mock.guestProfile.isStoreOpen=true; mock.guestProfile.verificationStatus=verification;
+    showCatalog(false);
+    const tab=await screen.findByRole('tab',{name:`Store (${label})`});
+    expect(tab.querySelector(`svg[data-aru-icon="${icon}"]`)).toBeInTheDocument();
   });
 
   it.each([true,false])('shows the owning brand’s real store boolean (%s)', async open => {

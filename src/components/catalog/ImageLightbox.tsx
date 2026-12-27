@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import useSignedFileUrl from '@/hooks/useSignedFileUrl';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useScrollLock } from '@/hooks/useScrollLock';
 
 interface MediaItem {
   id: string;
@@ -69,8 +71,8 @@ function LightboxThumbnail({
       className={`
         relative min-w-[70px] h-[70px] md:min-w-[80px] md:h-[80px] rounded-lg overflow-hidden border-2 transition-all
         ${isActive 
-          ? 'border-purple-600 shadow-[0_0_12px_rgba(146,52,234,0.4)]' 
-          : 'border-transparent hover:border-white/30'}
+          ? 'border-transparent scale-105' 
+          : 'border-transparent'}
       `}
     >
       <MediaRenderer
@@ -80,7 +82,7 @@ function LightboxThumbnail({
         fit="contain"
         className="h-full w-full"
       />
-      {isActive && <div className="absolute inset-0 bg-purple-600/10" />}
+      {isActive && <div className="absolute inset-0 bg-calm-tint" />}
     </button>
   );
 }
@@ -95,12 +97,12 @@ export default function ImageLightbox({
   onSelectIndex,
 }: ImageLightboxProps) {
   useOverlayBackClose(true, onClose);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap({active: true, containerRef: dialogRef, onEscape: onClose, initialFocusSelector: '[aria-label="Close lightbox"]', preventFocusScroll: true});
+  useScrollLock(true, false);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     switch (e.key) {
-      case 'Escape':
-        onClose();
-        break;
       case 'ArrowLeft':
         onPrevious();
         break;
@@ -108,15 +110,13 @@ export default function ImageLightbox({
         onNext();
         break;
     }
-  }, [onClose, onPrevious, onNext]);
+  }, [onPrevious, onNext]);
 
   useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
-    document.body.style.overflow = 'hidden';
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
     };
   }, [handleKeyDown]);
 
@@ -152,7 +152,9 @@ export default function ImageLightbox({
   const lightboxContent = (
     <div 
       className="fixed inset-0 z-layer-modal flex flex-col items-center justify-between bg-black/95 backdrop-blur-md p-4 md:p-8"
+      ref={dialogRef}
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-label="Image lightbox"
     >

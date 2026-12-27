@@ -622,7 +622,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                   <span
                     className={`${CHIP_BASE} ${
                       detail.mode === 'VIDEO_CALL'
-                        ? 'bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300'
+                        ? 'bg-calm-tint text-calm-text'
                         : 'bg-black/[0.05] text-slate-700 dark:bg-white/10 dark:text-slate-200'
                     }`}
                   >
@@ -978,7 +978,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = busy ? 'none' : 'copy'; }}
                     onDrop={(event) => { event.preventDefault(); queueProofFiles(Array.from(event.dataTransfer.files)); }}>
                     <div className="flex min-w-0 items-center gap-2">
-                      <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet-500/10 text-violet-700 shadow-sm dark:bg-violet-400/15 dark:text-violet-200">
+                      <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-calm-tint text-calm-text shadow-sm">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
                           <path d="m8 13 5.7-5.7a2 2 0 0 1 2.8 2.8l-7.1 7.1a3.5 3.5 0 0 1-5-5L12 4.6a5 5 0 0 1 7.1 7.1l-7.5 7.5" />
                         </svg>
@@ -1001,7 +1001,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       <li key={proof.id} className="min-w-0">
                         <button type="button" className={`${PANEL} flex w-full min-w-0 items-center gap-2 px-2 py-1.5 text-left hover:bg-black/[0.04] dark:hover:bg-white/10`}
                           onClick={() => { setDeleteProofConfirmation(null); setProofViewer({ key: proof.id, saved: true }); }}>
-                          <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-violet-500/10 text-[11px] font-semibold text-violet-700 dark:text-violet-200">{index + 1}</span>
+                          <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-calm-tint text-[11px] font-semibold text-calm-text">{index + 1}</span>
                           <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold">{proof.fileName || proof.caption || proof.fileKey}</span>
                           <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{PROOF_KIND_LABEL[proof.kind] ?? proof.kind}{proof.evidenceStatus === 'REUPLOAD_REQUIRED' ? ' · Re-upload required' : ''}</span>
@@ -1013,7 +1013,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                       <li key={key} className="min-w-0">
                         <button type="button" className={`${PANEL} w-full min-w-0 px-3 py-2 text-left hover:bg-black/[0.04] dark:hover:bg-white/10`}
                           onClick={() => setProofViewer({ key, saved: false })}>
-                          <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-violet-500/10 text-[11px] font-semibold text-violet-700 dark:text-violet-200">{detail.proofs.length + index + 1}</span>
+                          <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-calm-tint text-[11px] font-semibold text-calm-text">{detail.proofs.length + index + 1}</span>
                           <span className="min-w-0">
                           <span className="block truncate text-xs font-semibold">{slot.file.name}</span>
                           <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
@@ -1026,7 +1026,7 @@ const AdminVerificationVisitsPage: React.FC = () => {
                     {Array.from({ length: Math.max(evidenceVacancy ? 1 : 0, (evidence?.required ?? 3) - detail.proofs.length - Object.keys(proofSlots).length) }, (_, index) => (
                       <li key={index} className="flex min-h-12 min-w-0 items-center justify-center rounded-xl bg-black/[0.035] text-slate-500 dark:bg-white/[0.06] dark:text-slate-300">
                         <label className="relative flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 text-xs focus-within:outline focus-within:outline-2">
-                          <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-md bg-violet-500/10 text-[11px] font-semibold text-violet-700 dark:text-violet-200">{detail.proofs.length + Object.keys(proofSlots).length + index + 1}</span> Add file
+                          <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-md bg-calm-tint text-[11px] font-semibold text-calm-text">{detail.proofs.length + Object.keys(proofSlots).length + index + 1}</span> Add file
                           <input type="file" className="sr-only" aria-label={`Add file to evidence slot ${index + 1}`} accept={PROOF_FILE_ACCEPT} disabled={busy}
                             onChange={(event) => { queueProofFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />
                         </label>

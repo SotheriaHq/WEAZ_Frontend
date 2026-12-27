@@ -66,6 +66,15 @@ html {
   touch-action: pan-x pan-y;
   scrollbar-width: none;
 }
+button.runway-reel-slide,
+button.runway-reel-slide:not(:disabled):active {
+  transform: none;
+  transition: none;
+}
+.runway-reel-slide:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
 .runway-reels-hcarousel::-webkit-scrollbar {
   display: none;
   width: 0;
@@ -197,6 +206,20 @@ html {
     --aru-ring: var(--wiez-ring);
     --aru-ring-soft: var(--wiez-ring-soft);
 
+    /* Calm second colour (Lagoon) and the roles it serves. RGB channels,
+       so Tailwind opacity modifiers work: bg-calm-tint, text-link, ring-focus. */
+    --aru-calm: var(--palette-lagoon-600);
+    --aru-calm-hover: var(--palette-lagoon-700);
+    --aru-calm-text: var(--palette-lagoon-700);
+    --aru-calm-tint: var(--palette-lagoon-100);
+    --aru-calm-border: var(--palette-lagoon-300);
+    --aru-calm-on: var(--palette-white);
+    --aru-link: var(--aru-calm-text);
+    --aru-selected-bg: var(--aru-calm-tint);
+    --aru-selected-text: var(--aru-calm-text);
+    --aru-selected-border: var(--aru-calm);
+    --aru-focus: var(--aru-calm);
+
     --wiez-brand-mark: #6015e2;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #4e11b8;
@@ -209,7 +232,7 @@ html {
     --wiez-brand-subtle: #f3e8ff;
     --wiez-brand-border: #e9d5ff;
 
-    --wiez-action-secondary-fill: #E4D2FA;
+    --wiez-action-secondary-fill: rgb(var(--palette-lagoon-200));
     --wiez-action-primary: #0a0a0a;
     --wiez-action-primary-hover: #171717;
     --wiez-action-primary-text: #ffffff;
@@ -229,6 +252,8 @@ html {
     --wiez-surface-stage: #080a0f;
 
     --wiez-text-primary: #0a0a0a;
+    /* Content titles (products, designs, collections) use ARU purple. 6.4:1 on white. */
+    --wiez-text-title: var(--wiez-brand-accent);
     --wiez-text-secondary: #475569;
     --wiez-text-muted: #525f72;
     --wiez-text-placeholder: #5e6b7e;
@@ -238,11 +263,11 @@ html {
     --wiez-border-subtle: #e2e8f0;
     --wiez-border-strong: #cbd5e1;
     --wiez-border-input: #cfcfcf;
-    --wiez-border-focus: #9333ea;
+    --wiez-border-focus: rgb(var(--aru-focus));
 
-    --wiez-ring: #6015e2;
+    --wiez-ring: rgb(var(--aru-focus));
     --wiez-shadow-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-    --wiez-ring-soft: rgba(96, 21, 226, 0.07);
+    --wiez-ring-soft: rgb(var(--aru-focus) / 0.07);
 
     --brand-primary: #9333ea;
     --brand-primary-strong: #6b21a8;
@@ -251,12 +276,12 @@ html {
     --brand-accent: #d4af37;
     --brand-accent-strong: #b5952f;
     --brand-accent-rgb: 212, 175, 55;
-    --menu-hover-bg: color-mix(in srgb, var(--brand-primary) 8%, var(--surface-primary));
-    --menu-active-bg: color-mix(in srgb, var(--brand-primary) 13%, var(--surface-primary));
-    --menu-selected-bg: color-mix(in srgb, var(--brand-primary) 15%, var(--surface-primary));
-    --menu-selected-text: var(--brand-primary-strong);
-    --menu-border: color-mix(in srgb, var(--brand-primary) 18%, var(--border-default));
-    --menu-focus-ring: rgba(var(--brand-primary-rgb), 0.24);
+    --menu-hover-bg: color-mix(in srgb, rgb(var(--aru-calm)) 8%, var(--surface-primary));
+    --menu-active-bg: color-mix(in srgb, rgb(var(--aru-calm)) 13%, var(--surface-primary));
+    --menu-selected-bg: color-mix(in srgb, rgb(var(--aru-calm)) 15%, var(--surface-primary));
+    --menu-selected-text: rgb(var(--aru-selected-text));
+    --menu-border: color-mix(in srgb, rgb(var(--aru-calm)) 18%, var(--border-default));
+    --menu-focus-ring: rgb(var(--aru-focus) / 0.24);
     --profile-photo-ring-new: var(--brand-primary);
     --profile-photo-ring-viewed: color-mix(in srgb, var(--text-secondary) 55%, var(--surface-muted));
 
@@ -335,7 +360,7 @@ html {
     --neu-surface-soft: #f5f3ff;
     --neu-text: #1e1338;
     --neu-text-muted: #7c6f96;
-    --neu-border: rgba(168, 85, 247, 0.18);
+    --neu-border: rgba(15, 23, 42, 0.10);
     --neu-shadow-dark: rgba(255, 255, 255, 0.85);
     --neu-shadow-light: #ffffff;
 
@@ -364,17 +389,17 @@ html {
     --wiez-lg-specular-top: transparent;
     --wiez-lg-specular-bottom: transparent;
     --wiez-lg-shadow: 0 8px 28px -6px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
-    --wiez-lg-shadow-hover: 0 12px 32px -6px rgba(124, 58, 237, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
+    --wiez-lg-shadow-hover: 0 12px 32px -6px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
     --wiez-lg-shadow-elevated: 0 20px 48px -8px rgba(15, 23, 42, 0.14), 0 4px 14px rgba(15, 23, 42, 0.06);
     --wiez-lg-active-bg: linear-gradient(
       150deg,
-      rgba(168, 85, 247, 0.24) 0%,
-      rgba(147, 51, 234, 0.10) 100%
+      rgb(var(--aru-calm) / 0.30) 0%,
+      rgb(var(--aru-calm) / 0.16) 100%
     );
     --wiez-lg-active-border: transparent;
-    --wiez-lg-active-text: #6b21a8;
-    --wiez-lg-active-shadow: 0 4px 14px -2px rgba(147, 51, 234, 0.34);
-    --wiez-lg-focus-ring: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 0 4px rgba(147, 51, 234, 0.72);
+    --wiez-lg-active-text: rgb(var(--aru-selected-text));
+    --wiez-lg-active-shadow: 0 4px 14px -2px rgb(var(--aru-calm) / 0.28);
+    --wiez-lg-focus-ring: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 0 4px rgb(var(--aru-focus) / 0.72);
     --wiez-lg-fallback-bg: rgba(255, 255, 255, 0.92);
     --wiez-lg-reduced-bg: rgba(255, 255, 255, 0.97);
     --wiez-lg-stage-tint: rgba(16, 16, 20, 0.34);
@@ -412,6 +437,18 @@ html {
     --aru-ring: var(--wiez-ring);
     --aru-ring-soft: var(--wiez-ring-soft);
 
+    --aru-calm: var(--palette-lagoon-400);
+    --aru-calm-hover: var(--palette-lagoon-300);
+    --aru-calm-text: var(--palette-lagoon-400);
+    --aru-calm-tint: var(--palette-lagoon-900);
+    --aru-calm-border: var(--palette-lagoon-800);
+    --aru-calm-on: var(--palette-neutral-950);
+    --aru-link: var(--aru-calm-text);
+    --aru-selected-bg: var(--aru-calm-tint);
+    --aru-selected-text: var(--aru-calm-text);
+    --aru-selected-border: var(--aru-calm);
+    --aru-focus: var(--aru-calm);
+
     --wiez-brand-mark: #af87f4;
     --wiez-brand-mark-ondark: #af87f4;
     --wiez-brand-mark-strong: #c084fc;
@@ -422,7 +459,7 @@ html {
     --wiez-brand-subtle: rgba(175, 135, 244, 0.12);
     --wiez-brand-border: rgba(175, 135, 244, 0.24);
 
-    --wiez-action-secondary-fill: #3B2164;
+    --wiez-action-secondary-fill: rgb(var(--palette-lagoon-800));
     --wiez-action-primary: #fafafa;
     --wiez-action-primary-hover: #ffffff;
     --wiez-action-primary-text: #0a0a0a;
@@ -442,6 +479,8 @@ html {
     --wiez-surface-stage: #080a0f;
 
     --wiez-text-primary: #fafafa;
+    /* Lighter ARU purple keeps titles readable on dark cards: 6.7:1 on #141414. */
+    --wiez-text-title: var(--wiez-brand-accent-hover);
     --wiez-text-secondary: #d4d0cb;
     --wiez-text-muted: #9d968f;
     --wiez-text-placeholder: #69758a;
@@ -451,11 +490,11 @@ html {
     --wiez-border-subtle: rgba(255, 255, 255, 0.035);
     --wiez-border-strong: rgba(255, 255, 255, 0.10);
     --wiez-border-input: rgba(255, 255, 255, 0.13);
-    --wiez-border-focus: #c084fc;
+    --wiez-border-focus: rgb(var(--aru-focus));
 
-    --wiez-ring: #af87f4;
+    --wiez-ring: rgb(var(--aru-focus));
     --wiez-shadow-specular: 0 0 #0000;
-    --wiez-ring-soft: rgba(175, 135, 244, 0.12);
+    --wiez-ring-soft: rgb(var(--aru-focus) / 0.12);
 
     --surface-primary: #000000;
     --surface-secondary: #161226;
@@ -512,14 +551,14 @@ html {
     --neu-surface-soft: #1c1633;
     --neu-text: #f5f3ff;
     --neu-text-muted: #a79dc2;
-    --neu-border: rgba(192, 132, 252, 0.16);
+    --neu-border: rgba(255, 255, 255, 0.10);
     --neu-shadow-dark: rgba(255, 255, 255, 0.12);
     --neu-shadow-light: rgba(255, 255, 255, 0.06);
-    --menu-hover-bg: color-mix(in srgb, var(--brand-primary) 18%, var(--surface-primary));
-    --menu-active-bg: color-mix(in srgb, var(--brand-primary) 25%, var(--surface-primary));
-    --menu-selected-bg: color-mix(in srgb, var(--brand-primary) 28%, var(--surface-primary));
-    --menu-selected-text: #e9d5ff;
-    --menu-border: color-mix(in srgb, var(--brand-primary) 24%, var(--border-default));
+    --menu-hover-bg: color-mix(in srgb, rgb(var(--aru-calm)) 14%, var(--surface-primary));
+    --menu-active-bg: color-mix(in srgb, rgb(var(--aru-calm)) 20%, var(--surface-primary));
+    --menu-selected-bg: color-mix(in srgb, rgb(var(--aru-calm)) 22%, var(--surface-primary));
+    --menu-selected-text: rgb(var(--aru-selected-text));
+    --menu-border: color-mix(in srgb, rgb(var(--aru-calm)) 24%, var(--border-default));
     --profile-photo-ring-viewed: color-mix(in srgb, var(--text-secondary) 48%, var(--surface-muted));
 
     --wiez-lg-tint-subtle: rgba(20, 20, 24, 0.46);
@@ -541,17 +580,17 @@ html {
     --wiez-lg-specular-top: transparent;
     --wiez-lg-specular-bottom: transparent;
     --wiez-lg-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.58), 0 2px 8px rgba(0, 0, 0, 0.32);
-    --wiez-lg-shadow-hover: 0 14px 36px -6px rgba(0, 0, 0, 0.70), 0 4px 12px rgba(168, 85, 247, 0.18);
+    --wiez-lg-shadow-hover: 0 14px 36px -6px rgba(0, 0, 0, 0.70), 0 4px 12px rgba(0, 0, 0, 0.40);
     --wiez-lg-shadow-elevated: 0 24px 56px -8px rgba(0, 0, 0, 0.72), 0 4px 16px rgba(0, 0, 0, 0.42);
     --wiez-lg-active-bg: linear-gradient(
       150deg,
-      rgba(192, 132, 252, 0.30) 0%,
-      rgba(168, 85, 247, 0.14) 100%
+      rgb(var(--aru-calm) / 0.28) 0%,
+      rgb(var(--aru-calm) / 0.12) 100%
     );
     --wiez-lg-active-border: transparent;
-    --wiez-lg-active-text: #f3e8ff;
-    --wiez-lg-active-shadow: 0 4px 16px -2px rgba(168, 85, 247, 0.50);
-    --wiez-lg-focus-ring: 0 0 0 2px rgba(18, 16, 28, 0.96), 0 0 0 4px rgba(192, 132, 252, 0.85);
+    --wiez-lg-active-text: rgb(var(--aru-selected-text));
+    --wiez-lg-active-shadow: 0 4px 16px -2px rgb(var(--aru-calm) / 0.40);
+    --wiez-lg-focus-ring: 0 0 0 2px rgba(18, 16, 28, 0.96), 0 0 0 4px rgb(var(--aru-focus) / 0.85);
     --wiez-lg-fallback-bg: rgba(18, 16, 28, 0.92);
     --wiez-lg-reduced-bg: rgba(14, 12, 22, 0.97);
 
@@ -1212,9 +1251,10 @@ html {
     color: #ffffff;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   }
+  /* Selected chips, tabs and nav items: the calm selection role, not the brand. */
   .wiez-lg-surface.wiez-lg-tone-brand-soft {
-    --wiez-lg-local-bg: color-mix(in srgb, var(--wiez-action-brand) 22%, transparent);
-    --wiez-lg-local-hover-bg: color-mix(in srgb, var(--wiez-action-brand) 30%, transparent);
+    --wiez-lg-local-bg: rgb(var(--aru-calm) / 0.24);
+    --wiez-lg-local-hover-bg: rgb(var(--aru-calm) / 0.32);
     color: var(--wiez-lg-active-text);
   }
   .aru-secondary-control:not(:disabled):not([aria-disabled='true']) {
@@ -1284,11 +1324,11 @@ html {
   }
   .island-dock-pill[data-lg-lens='on'] button {
     --text-secondary: #111827;
-    --wiez-lg-active-text: #4c1d95;
+    --wiez-lg-active-text: rgb(var(--palette-lagoon-800));
   }
   .dark .island-dock-pill[data-lg-lens='on'] button {
     --text-secondary: #f3f4f6;
-    --wiez-lg-active-text: #f3e8ff;
+    --wiez-lg-active-text: rgb(var(--palette-lagoon-200));
   }
 
   .island-glide {
@@ -3252,15 +3292,11 @@ html:not(.dark) .input-glass:focus {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%));
 }
 
-.runway-reel-rail-label {
-  text-shadow: 0 1px 3px #000, 0 0 4px rgb(0 0 0 / 85%);
-}
-
 .runway-reel-rail-label,
 .runway-reel-stage .thread-runway-count {
-  border-radius: 1px;
-  background-color: rgb(10 10 10 / 75%);
-  box-shadow: 0 0 0 2px rgb(10 10 10 / 75%);
+  text-shadow: 0 1px 3px #000, 0 0 4px rgb(0 0 0 / 85%);
+  background: transparent;
+  box-shadow: none;
 }
 
 @media (max-width: 360px) {
@@ -3923,32 +3959,8 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 }
 
 
-/* ARU text-entry focus: keep label movement and a single bottom indicator.
-   Scoped to editable fields; buttons, option lists, sliders and toggles keep their own focus treatment. */
-:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus {
-  --aru-entry-focus: var(--brand-primary, #9333ea);
-  outline: none !important;
-  box-shadow: inset 0 -2px 0 var(--aru-entry-focus) !important;
-  transform: none !important;
-}
-
-:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus:is([class*="focus:border-"], .form-field):not(:is([aria-invalid="true"], .error, .wiez-field-input-error, [class*="border-red"], [class*="border-rose"], [class*="border-transparent"])) {
-  border-color: var(--field-border) !important;
-}
-
-:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus:is([aria-invalid="true"], .error, .wiez-field-input-error, [class*="border-red"], [class*="border-rose"]) {
-  --aru-entry-focus: var(--wiez-action-danger, #ef4444);
-}
-
-:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus-visible {
-  /* Text fields can match :focus-visible even on click. This remains a
-     bottom indicator, with a clear three-pixel edge for keyboard users. */
-  box-shadow: inset 0 -3px 0 var(--aru-entry-focus) !important;
-}
-
-@media (forced-colors: active) {
-  :is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, [role="textbox"][contenteditable="true"]):focus-visible {
-    outline: 2px solid Highlight !important;
-    outline-offset: 2px;
-  }
+/* Content titles on card and detail surfaces render in ARU purple in both themes.
+   Titles laid over photographs keep their light overlay colour. */
+.aru-content-title {
+  color: var(--wiez-text-title);
 }

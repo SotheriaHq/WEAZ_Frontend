@@ -2219,7 +2219,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all ${
                   filterStatus === opt.value
                     ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-indigo-600 text-white shadow-md shadow-purple-500/25'
-                    : 'border border-gray-200/80 bg-white/85 text-gray-600 hover:border-gray-300 hover:text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:border-white/20 dark:hover:text-white'
+                    : 'border border-gray-200/80 bg-white/85 text-gray-600 hover:text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:text-white'
                 }`}
               >
                 <span>{opt.icon}</span>

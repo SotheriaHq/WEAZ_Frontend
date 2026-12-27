@@ -293,6 +293,7 @@ export interface DisputeQueueRow {
   resolution: CustomOrderDisputeResolution | string | null;
 
   claimedByAdminId: string | null;
+  claimedByAdminName?: string | null;
   claimedAt: string | null;
   claimDueAt: string | null;
   claimOverdue: boolean;
@@ -434,6 +435,8 @@ export interface CustomOrderLedgerAllocation {
   id: string;
   allocationType: string;
   amount: number | string;
+  commissionAmount?: number | string | null;
+  netBrandAmount?: number | string | null;
   currency: string;
   status: string;
   eligibleAt?: string | null;
@@ -587,6 +590,27 @@ export interface CustomOrderLifecycleDates {
   lastBrandProgressUpdateAt?: string | null;
 }
 
+export interface CustomOrderDisputeFundsRelease {
+  id: string;
+  disputeId: string;
+  reason: string;
+  amount: number;
+  currency: string;
+  releasedAt: string;
+  releasedBy: { id: string; username?: string | null; email?: string | null };
+  active: boolean;
+  revokedAt?: string | null;
+}
+
+/** Released money on the order held back from the brand while a dispute is open. */
+export interface CustomOrderDisputeFunds {
+  currency: string;
+  frozenForDispute: number;
+  hasActiveDispute: boolean;
+  activeRelease: CustomOrderDisputeFundsRelease | null;
+  releases: CustomOrderDisputeFundsRelease[];
+}
+
 export interface CustomOrderDetail {
   queue?: QueuePresenter | null;
   id: string;
@@ -631,6 +655,9 @@ export interface CustomOrderDetail {
   measurementConfirmedAt?: string | null;
   shippingAddress?: Record<string, unknown> | null;
   contactInfo?: Record<string, unknown> | null;
+  /** True on the brand view while the shopper's email and phone are masked. */
+  contactMasked?: boolean;
+  contactMaskedUntil?: 'DISPATCH' | null;
   currentProgressStage?: CustomOrderProgressStage | null;
   acceptedAt?: string | null;
   buyerAcceptedAt?: string | null;
@@ -670,6 +697,7 @@ export interface CustomOrderDetail {
   issues: CustomOrderIssue[];
   disputes: CustomOrderDispute[];
   ledgerAllocations?: CustomOrderLedgerAllocation[];
+  disputeFunds?: CustomOrderDisputeFunds | null;
   timelineEvents: CustomOrderTimelineEvent[];
   buyerAdminNoticeAt?: string | null;
   buyerAdminNoticeAckAt?: string | null;
@@ -882,6 +910,7 @@ export interface CustomOrderRiskDashboard {
     refundsInitiated: number;
     adminEscalations: number;
     currentStaleOrders: number;
+    currentOpenDisputes?: number;
     currentAcceptanceSlaRisk: number;
     currentAcceptanceTimeouts: number;
     rushOrdersWithExceptions: number;
@@ -900,6 +929,8 @@ export interface CustomOrderRiskDashboard {
     acceptanceSlaRisk: number;
     acceptanceTimeouts: number;
     rushOrdersWithExceptions: number;
+    /** Disputes open right now, whenever they were opened. */
+    currentOpenDisputes?: number;
   }>;
 }
 
@@ -1637,6 +1668,25 @@ export const customOrdersAdminApi = {
   async escalateRefundReview(orderId: string, payload: { reason: string; note?: string }) {
     const response = await apiClient.post(`/admin/custom-orders/${orderId}/escalate-refund-review`, payload);
     return registerQueuePayload(unwrapApiResponse<CustomOrderDetail>(response.data));
+  },
+
+  async releaseDisputeFrozenFunds(orderId: string, payload: { reason: string }) {
+    const response = await apiClient.post(
+      `/admin/custom-orders/${orderId}/dispute-funds/release`,
+      payload,
+    );
+    return unwrapApiResponse<{
+      created: boolean;
+      release: {
+        id: string;
+        disputeId: string;
+        reason: string;
+        amount: number;
+        currency: string;
+        releasedById: string;
+        releasedAt: string;
+      };
+    }>(response.data);
   },
 
   async cancelPaidOrder(orderId: string, payload: { reason: string; note?: string }) {

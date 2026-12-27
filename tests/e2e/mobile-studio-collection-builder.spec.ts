@@ -89,6 +89,13 @@ for(const width of [320,360,390]){
     await page.getByRole('button',{name:'Next: Collection details'}).click();
     await expect(page.getByLabel('Title',{exact:true})).toBeVisible();
     await page.getByLabel('Title',{exact:true}).fill('Fixture collection title');
+    const hashtag=page.getByPlaceholder('Add hashtag...');
+    await expect(hashtag).toBeVisible();
+    await hashtag.fill('fixtureweave');
+    await expect(hashtag).toHaveCSS('box-shadow','none');
+    await expect(hashtag).toHaveCSS('border-bottom-width','0px');
+    await expect(hashtag).toHaveCSS('outline-style','none');
+    await expect(hashtag).toHaveCSS('transform','none');
     const actions=page.locator('footer[aria-label="Collection editor actions"]');
     const surface=await actions.evaluate(element=>{const css=getComputedStyle(element);return {background:css.backgroundColor,image:css.backgroundImage,border:css.borderTopWidth,shadow:css.boxShadow};});
     expect(surface.background).toBe('rgba(0, 0, 0, 0)');

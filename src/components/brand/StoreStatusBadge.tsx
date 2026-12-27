@@ -82,6 +82,21 @@ export function resolveStoreAvailabilityState({
   return 'UNKNOWN';
 }
 
+/**
+ * Bagging needs an approved brand (the server sends acceptsOrders only for
+ * APPROVED), while the profile's storeStatus says OPEN for any open store.
+ * When the brand's verification status is known and not approved, the store
+ * cannot take orders yet, so show it as limited rather than open.
+ */
+export function capStoreAvailabilityForOrders(
+  state: StoreAvailabilityState,
+  verificationStatus?: string | null,
+): StoreAvailabilityState {
+  if (state !== 'OPEN') return state;
+  if (typeof verificationStatus !== 'string' || !verificationStatus.trim()) return state;
+  return verificationStatus.trim().toUpperCase() === 'APPROVED' ? state : 'LIMITED';
+}
+
 export interface StoreStatusBadgeProps {
   storeStatus?: StoreStatusInput;
   isStoreOpen?: boolean | null;

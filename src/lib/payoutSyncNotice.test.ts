@@ -19,4 +19,10 @@ describe('payout result is authoritative',()=>{
    expect(classifyPayoutSyncError({response:{status:428}}).security).toBe(true);
    expect(classifyPayoutSyncError(new Error('fixture')).message).toContain('could not confirm');
  });
+ it('says plainly when the test site refuses a destination outside its payout test list',()=>{
+   const notice=classifyPayoutSyncError({response:{status:403,data:{code:'PAYSTACK_SANDBOX_SUBJECT_NOT_ALLOWED'}}});
+   expect(notice.message).toContain('payout test list');
+   expect(notice.message).toContain('Nothing was changed');
+   expect(classifyPayoutSyncError({response:{status:403,data:{code:'OTHER'}}}).message).toContain('not allowed');
+ });
 });

@@ -59,7 +59,7 @@ const AccountSettings: React.FC = () => {
               <p className="text-sm font-medium text-gray-900 dark:text-white">Current Email</p>
               <p className="text-sm text-gray-500">{profile.email}</p>
             </div>
-            <button className="px-4 py-2 text-sm font-medium text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/10 rounded-lg transition-colors">
+            <button className="px-4 py-2 text-sm font-medium text-calm-text hover:bg-calm-tint rounded-lg transition-colors">
               Change Email
             </button>
           </div>

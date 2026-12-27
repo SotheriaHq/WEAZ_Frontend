@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
@@ -63,7 +63,7 @@ it.each([
   fireEvent.click(approve);
   const dialog = await screen.findByRole('dialog', { name: 'Documents approved' });
   expect(dialog).toHaveTextContent('The verification visit or video call is next.');
-  expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
   expect(api.reviewVerification).toHaveBeenCalledTimes(1);
   expect(api.reviewVerification).toHaveBeenCalledWith('brand', { decision: 'APPROVED', expectedUpdatedAt: brand.updatedAt });
   expect(toast.success).not.toHaveBeenCalled();

@@ -104,14 +104,14 @@ const PatchesSettings: React.FC = () => {
             onClick={() => setActiveTab('pending')}
             className={`flex items-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${
               filter === 'pending'
-                ? 'text-purple-600 border-b-2 border-purple-600 bg-purple-50 dark:bg-purple-900/10'
+                ? 'border-b-2 border-transparent aru-selected'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
             }`}
           >
             <span aria-hidden="true">⏳</span>
             Pending
             {pending.length > 0 && (
-              <span className="px-2 py-0.5 text-xs bg-purple-100 dark:bg-purple-900/30 text-purple-600 rounded-full">
+              <span className="px-2 py-0.5 text-xs bg-calm-tint text-calm-text rounded-full">
                 {pending.length}
               </span>
             )}
@@ -120,7 +120,7 @@ const PatchesSettings: React.FC = () => {
             onClick={() => setActiveTab('active')}
             className={`flex items-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${
               filter === 'active'
-                ? 'text-purple-600 border-b-2 border-purple-600 bg-purple-50 dark:bg-purple-900/10'
+                ? 'border-b-2 border-transparent aru-selected'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
             }`}
           >
@@ -131,7 +131,7 @@ const PatchesSettings: React.FC = () => {
             onClick={() => setActiveTab('history')}
             className={`flex items-center gap-2 px-6 py-4 text-sm font-medium transition-colors ${
               filter === 'history'
-                ? 'text-purple-600 border-b-2 border-purple-600 bg-purple-50 dark:bg-purple-900/10'
+                ? 'border-b-2 border-transparent aru-selected'
                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900'
             }`}
           >

@@ -7,6 +7,7 @@ import { BRAND_TAG_OPTIONS, BRAND_TAG_SELECTION_LIMIT } from '../../data/brandTa
 import { IconButton } from '@/components/ui/FrostedButton';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { isAreaOutsideState } from '@/lib/locationConsistency';
 
 const schema = z.object({
   brandFullName: z.string().trim().min(2, { message: 'Brand name must be at least 2 characters' }).max(120),
@@ -55,6 +56,9 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
     register,
     handleSubmit,
     reset,
+    setError,
+    clearErrors,
+    formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -101,6 +105,13 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
   const handleFormSubmit = handleSubmit(async (values) => {
     if (selectedTags.length === 0) {
       setTagError('Select at least one tag.');
+      return;
+    }
+    if (isAreaOutsideState(values.brandCountry, values.brandState, values.brandCity)) {
+      setError('brandCity', {
+        type: 'validate',
+        message: `${values.brandCity?.trim()} isn't an area of ${values.brandState?.trim()}. Enter an area in that state, or change the state.`,
+      });
       return;
     }
     await onSubmit({ ...values, brandTags: selectedTags });
@@ -217,7 +228,7 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                     <input 
                                         type="text"
                                         placeholder="Country"
-                                        className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:border-purple-500 focus:ring-0 transition-all duration-300 placeholder-gray-400"
+                                        className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
                                         {...register('brandCountry')}
                                     />
                                 </div>
@@ -229,8 +240,8 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                 <input 
                                     type="text" 
                                     placeholder="State"
-                                    className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:border-purple-500 focus:ring-0 transition-all duration-300 placeholder-gray-400"
-                                    {...register('brandState')}
+                                    className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
+                                    {...register('brandState', { onChange: () => clearErrors('brandCity') })}
                                 />
                             </div>
 
@@ -240,9 +251,16 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                 <input 
                                     type="text" 
                                     placeholder="City"
-                                    className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:border-purple-500 focus:ring-0 transition-all duration-300 placeholder-gray-400"
-                                    {...register('brandCity')}
+                                    aria-invalid={errors.brandCity ? true : undefined}
+                                    aria-describedby={errors.brandCity ? 'quick-edit-city-error' : undefined}
+                                    className="w-full bg-white/60 dark:bg-white/5 border border-theme rounded-xl px-4 py-3 text-theme focus:outline-none focus:ring-0 transition-all duration-300 placeholder-gray-400"
+                                    {...register('brandCity', { onChange: () => clearErrors('brandCity') })}
                                 />
+                                {errors.brandCity?.message && (
+                                    <p id="quick-edit-city-error" role="alert" className="mt-1.5 ml-1 text-xs font-medium text-red-600 dark:text-red-300">
+                                        {errors.brandCity.message}
+                                    </p>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -272,7 +290,7 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                         className={`group relative px-5 py-2.5 rounded-full text-sm font-medium transition-all duration-300 transform hover:-translate-y-0.5 ${
                                             isSelected 
                                                 ? 'bg-purple-600 border border-purple-500 text-white shadow-neon' 
-                                                : 'bg-white/60 dark:bg-white/5 border border-theme text-gray-600 dark:text-white/70 hover:bg-white dark:hover:bg-white/10 hover:border-gray-300 dark:hover:border-white/30'
+                                                : 'bg-white/60 dark:bg-white/5 border border-theme text-gray-600 dark:text-white/70 hover:bg-white dark:hover:bg-white/10'
                                         }`}
                                     >
                                         <span className="relative z-10 flex items-center gap-2">

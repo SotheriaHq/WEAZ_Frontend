@@ -22,7 +22,7 @@ const BrandProfileSettings: React.FC = () => {
             <input
               type="text"
               defaultValue={profile.brandFullName || ''}
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
           <div className="space-y-2">
@@ -30,7 +30,7 @@ const BrandProfileSettings: React.FC = () => {
             <input
               type="text"
               defaultValue={profile.brandBusinessType || ''}
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
         </div>
@@ -40,7 +40,7 @@ const BrandProfileSettings: React.FC = () => {
           <textarea
             defaultValue={profile.brandDescription || ''}
             rows={4}
-            className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none"
+            className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-focus resize-none"
           />
         </div>
 
@@ -50,7 +50,7 @@ const BrandProfileSettings: React.FC = () => {
             <input
               type="text"
               defaultValue={profile.brandCountry || ''}
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
           <div className="space-y-2">
@@ -58,7 +58,7 @@ const BrandProfileSettings: React.FC = () => {
             <input
               type="text"
               defaultValue={profile.brandState || ''}
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
           <div className="space-y-2">
@@ -66,7 +66,7 @@ const BrandProfileSettings: React.FC = () => {
             <input
               type="text"
               defaultValue={profile.brandCity || ''}
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
         </div>
@@ -80,7 +80,7 @@ const BrandProfileSettings: React.FC = () => {
                 type="text"
                 defaultValue={profile.socialInstagram || ''}
                 placeholder="@username"
-                className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-focus"
               />
             </div>
             <div className="space-y-2">
@@ -89,7 +89,7 @@ const BrandProfileSettings: React.FC = () => {
                 type="text"
                 defaultValue={profile.socialWebsite || ''}
                 placeholder="https://example.com"
-                className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent focus:outline-none focus:ring-2 focus:ring-focus"
               />
             </div>
           </div>

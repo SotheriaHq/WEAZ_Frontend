@@ -105,10 +105,10 @@ const formatCurrency = (value: number | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(Number(value ?? 0));
 
 const inputClassName =
-  'w-full rounded-2xl border border-black/10 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-400 dark:border-white/10 dark:bg-slate-950 dark:text-white';
+  'w-full rounded-2xl border border-black/10 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition dark:border-white/10 dark:bg-slate-950 dark:text-white';
 
 const inputErrorClassName =
-  'w-full rounded-2xl border border-rose-400 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-rose-500 dark:border-rose-500/60 dark:bg-slate-950 dark:text-white';
+  'w-full rounded-2xl border border-rose-400 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition dark:border-rose-500/60 dark:bg-slate-950 dark:text-white';
 
 const DELIVERY_FIELD_ORDER = [
   'customerName',

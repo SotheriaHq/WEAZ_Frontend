@@ -196,7 +196,7 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
                   mediaClassName="opacity-80"
                 />
               ) : (
-                <div className="h-48 bg-gradient-to-br from-purple-600/20 via-pink-500/20 to-orange-500/20" />
+                <div className="h-48 bg-gradient-to-br from-neutral-600/20 via-pink-500/20 to-orange-500/20" />
               )}
 
               {/* Store Header */}
@@ -230,7 +230,7 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
                       {data.categories.map((cat) => (
                         <span
                           key={cat}
-                          className="px-3 py-1 bg-purple-500/10 border border-purple-500/20 rounded-full text-xs text-purple-600 dark:text-purple-300"
+                          className="px-3 py-1 bg-calm-tint border border-calm-border rounded-full text-xs text-calm-text"
                         >
                           {CATEGORY_LABELS[cat] || cat}
                         </span>
@@ -426,25 +426,25 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
               <div className="border-t border-[color:var(--border-default)] dark:border-gray-800 pt-6 space-y-4">
                 <BrandSettlementNoteFlag />
 
-                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-[color:var(--surface-secondary)] dark:bg-[#1a1a1a] border border-[color:var(--border-default)] dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-700 transition-colors">
+                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-[color:var(--surface-secondary)] dark:bg-[#1a1a1a] border border-[color:var(--border-default)] dark:border-gray-700 transition-colors">
                   <input
                     type="checkbox"
                     checked={data.termsAccepted}
                     onChange={(e) => handleTermsChange(e.target.checked)}
-                    className="w-5 h-5 mt-0.5 bg-[color:var(--surface-muted)] dark:bg-[#1a1a1a] border-[color:var(--field-border)] dark:border-gray-700 rounded text-purple-600 focus:ring-purple-500 focus:ring-offset-0"
+                    className="w-5 h-5 mt-0.5 bg-[color:var(--surface-muted)] dark:bg-[#1a1a1a] border-[color:var(--field-border)] dark:border-gray-700 rounded text-calm-text focus:ring-focus focus:ring-offset-0"
                   />
                   <span className="text-sm text-[color:var(--text-secondary)] dark:text-gray-400 leading-relaxed">
                     I agree to ARU's{' '}
                     <a
                       href="/seller-terms"
-                      className="text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300"
+                      className="text-calm-text hover:text-link"
                     >
                       Seller Terms
                     </a>{' '}
                     and{' '}
                     <a
                       href="/seller-terms#store-guidelines"
-                      className="text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300"
+                      className="text-calm-text hover:text-link"
                     >
                       Store Guidelines
                     </a>
@@ -456,7 +456,7 @@ const StoreReviewStep: React.FC<StoreReviewStepProps> = ({
                   disabled={!allRequirementsMet || !data.termsAccepted || isSaving}
                   className={`w-full py-4 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
                     allRequirementsMet && data.termsAccepted
-                      ? 'bg-gradient-to-r from-purple-600 to-purple-700 hover:shadow-lg hover:shadow-purple-500/20 text-white'
+                      ? 'bg-gradient-to-r from-purple-600 to-purple-700 hover:shadow-lg hover:shadow-black/20 text-white'
                       : 'bg-gray-300 dark:bg-gray-700 text-[color:var(--text-secondary)] cursor-not-allowed'
                   }`}
                 >
@@ -542,7 +542,7 @@ const SectionCard: React.FC<SectionCardProps> = ({
         {onEdit && (
           <button
             onClick={onEdit}
-            className="text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 text-sm font-medium flex items-center gap-1"
+            className="text-calm-text hover:text-link text-sm font-medium flex items-center gap-1"
           >
             <span aria-hidden="true">✏️</span>
             Edit

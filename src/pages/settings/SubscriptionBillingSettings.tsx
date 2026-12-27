@@ -2,6 +2,7 @@ import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHea
 import { LEGAL_PAGE_VERSION } from '@/pages/legal/legalVersion';
 import { getFriendlyErrorMessage } from '@/utils/errorMessage';
 import { subscriptionQuoteRemainingMs } from '@/api/subscriptionQuote';
+import { SecurityVerificationCancelled } from '@/auth/securityChallenge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
@@ -146,6 +147,15 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
   const [preview, setPreview] = useState<SubscriptionPreview | null>(null);
   const [quoteExpired, setQuoteExpired] = useState(false);
   const previewEpoch = useRef(0);
+  const previewPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The review panel sits below the tier comparison, so bring it into view once the price arrives.
+    const panel = previewPanel.current;
+    if (!preview || !panel) return;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    panel.focus({ preventScroll: true });
+  }, [preview]);
   useEffect(() => {
     setQuoteExpired(false);
     if (!preview) return;
@@ -230,6 +240,12 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
       if (mounted.current && epoch === previewEpoch.current) setPreview(quote);
     } catch (error: unknown) {
       if (!mounted.current || epoch !== previewEpoch.current) return;
+      if (error instanceof SecurityVerificationCancelled) {
+        // Closing the verification is a choice, not a failure; expiry or a session change still says why.
+        setSelectedTier('');
+        if (error.message !== new SecurityVerificationCancelled().message) toast.error(error.message);
+        return;
+      }
       toast.error(
         getFriendlyErrorMessage(error, 'Unable to preview the subscription change.'),
       );
@@ -956,7 +972,7 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
 
           {/* Checkout & Plan Review Drawer (ITEM 28) */}
           {preview ? (
-            <div data-settings-section className="space-y-5 py-5 animate-in fade-in duration-300">
+            <div ref={previewPanel} tabIndex={-1} role="region" aria-label="Review plan change" data-settings-section className="space-y-5 py-5 animate-in fade-in duration-300 scroll-mt-24 outline-none">
               <div className="flex items-center justify-between">
                 <SettingsSectionHeading as="h3" className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
                   Review & Confirm Plan Change: {queueTierName(selectedTier)}

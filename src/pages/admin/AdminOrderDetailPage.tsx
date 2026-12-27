@@ -231,7 +231,7 @@ const AdminOrderDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(backTarget.to)}
-              className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+              className="rounded-full border border-black/10 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.06]"
             >
               ← {backTarget.label}
             </button>

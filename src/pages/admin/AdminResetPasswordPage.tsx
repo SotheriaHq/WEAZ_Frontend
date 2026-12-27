@@ -11,6 +11,7 @@ import {
   PasswordMatchFeedback,
   PasswordPolicyFeedback,
 } from '@/components/auth/PasswordPolicyFeedback';
+import PasswordInput from '@/components/forms/PasswordInput';
 
 const AdminResetPasswordPage: React.FC = () => {
   const tokenFromLink = useResetLinkToken();
@@ -104,7 +105,7 @@ const AdminResetPasswordForm: React.FC<{ tokenFromLink: string }> = ({ tokenFrom
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-[#faf8ff] via-[#f5f0ff] to-[#ede9f7] dark:from-[#0d0b12] dark:via-[#0a0a0e] dark:to-[#0a0a0a]">
-      <div className="w-full max-w-md p-6 rounded-2xl border border-purple-200/40 bg-white/90 shadow-sm space-y-4 dark:border-purple-500/30">
+      <div className="w-full max-w-md p-6 rounded-2xl border border-calm-border bg-white/90 shadow-sm space-y-4">
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">🔑 Admin Reset Password</h1>
 
         {showRequestForm ? (
@@ -205,8 +206,7 @@ const AdminResetPasswordForm: React.FC<{ tokenFromLink: string }> = ({ tokenFrom
             </div> : null}
             <div>
               <label className="block text-xs text-gray-500 mb-1">New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
@@ -218,8 +218,7 @@ const AdminResetPasswordForm: React.FC<{ tokenFromLink: string }> = ({ tokenFrom
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Confirm New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required

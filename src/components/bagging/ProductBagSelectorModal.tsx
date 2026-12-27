@@ -9,8 +9,10 @@ import { productApi, type ProductDto } from '@/api/ProductApi';
 import { getApiSessionScope } from '@/api/httpClient';
 import { getBagSelectorQuantityLimit, getExistingSelectionQuantity, boundAdditionalQuantity, isBagStockRejection } from '@/features/bagging/bagSelectorInventory';
 
-const SELECTED_OPTION = 'border-[var(--wiez-action-brand,#9333ea)] bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm';
-const AVAILABLE_OPTION = 'border-[var(--wiez-border-subtle,#e5e7eb)] bg-white text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
+// Selected options show bold text and a slight scale with no fill, like
+// selected chips elsewhere. Other options sit on the quiet field fill.
+const SELECTED_OPTION = 'aru-selected border-transparent text-theme';
+const AVAILABLE_OPTION = 'border-transparent bg-[color:var(--aru-field-bg)] text-theme-secondary';
 
 type BagProductInput = {
   id: string;
@@ -25,6 +27,7 @@ type ProductBagSelectorModalProps = {
   product: BagProductInput | null;
   status: BagStatus | null;
   onClose: () => void;
+  restoreFocusTo?: HTMLElement | null;
   onRequireFittings?: (product: BagProductInput, status: BagStatus) => void;
   onRequireStaleConfirmation?: (product: BagProductInput, status: BagStatus) => void;
 };
@@ -34,10 +37,13 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
   product,
   status,
   onClose,
+  restoreFocusTo,
   onRequireFittings,
   onRequireStaleConfirmation,
 }) => {
   const dialogRef = React.useRef<HTMLDivElement>(null);
+  const restoreFocusRef = React.useRef<HTMLElement | null>(null);
+  restoreFocusRef.current = restoreFocusTo ?? null;
   const { addStandard, loadingByProductId } = useBagging();
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
@@ -72,6 +78,8 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
     containerRef: dialogRef,
     active: Boolean(isOpen && product && status),
     onEscape: onClose,
+    restoreFocusTo: restoreFocusRef,
+    preventFocusScroll: true,
   });
 
   useEffect(() => {
@@ -288,7 +296,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setQuantity((current) => Math.max(1, current - 1))}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                           aria-label="Decrease quantity"
                         >
                           <span aria-hidden="true">-</span>
@@ -300,7 +308,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                           type="button"
                           onClick={() => setQuantity((current) => Math.min(quantityLimit, current + 1))}
                           disabled={quantity >= quantityLimit || isLoading || submissionUnconfirmed}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                           aria-label="Increase quantity"
                         >
                           <span aria-hidden="true">+</span>

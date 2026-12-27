@@ -71,7 +71,7 @@ const verificationState = (
   if (status === 'PENDING') {
     return {
       label: 'Awaiting review',
-      tone: 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200',
+      tone: 'bg-calm-tint text-calm-text',
       hint: 'Submitted and waiting to be claimed.',
       approved: false,
     };
@@ -289,7 +289,7 @@ const BrandsPanel: React.FC = () => {
               placeholder="Search brand, owner, or email..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="col-span-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-indigo-400 md:col-span-1 dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="col-span-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none md:col-span-1 dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
             <FilterDropdown value={storeFilter} onChange={(value) => setStoreFilter(value as StoreFilter)} options={STORE_OPTIONS} className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-white/10 dark:bg-black/20 dark:text-white" />
             <FilterDropdown value={statusFilter} onChange={(value) => setStatusFilter(value as StatusFilter)} options={STATUS_OPTIONS} className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-white/10 dark:bg-black/20 dark:text-white" />

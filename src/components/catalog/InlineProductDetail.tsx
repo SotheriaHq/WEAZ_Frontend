@@ -1,5 +1,7 @@
+import { formatMoney } from '@/utils/moneyFormatting';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
+import { Share2 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
@@ -19,6 +21,9 @@ import type { AppDispatch, RootState } from '@/store';
 import { addToWishlist, removeFromWishlist } from '@/features/wishlistSlice';
 import { SizeFitApi } from '@/api/SizeFitApi';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useScrollLock } from '@/hooks/useScrollLock';
+import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
 import { buildProductUrl, shareOrCopyLink } from '@/utils/publicLinks';
 import { CONTENT_DISPLAY_FRAME_CLASS, CONTENT_DISPLAY_MEDIA_CLASS } from '@/components/media/contentDisplayPresets';
@@ -115,6 +120,15 @@ export default function InlineProductDetail({
   const [savingMeasurements, setSavingMeasurements] = useState(false);
   const [startingCustomOrder, setStartingCustomOrder] = useState(false);
   const [customOrderComposerOpen, setCustomOrderComposerOpen] = useState(false);
+  const measurementDialogRef = useRef<HTMLDivElement | null>(null);
+  const composerDialogRef = useRef<HTMLDivElement | null>(null);
+  const closeMeasurements = () => setShowMeasurementModal(false);
+  const closeComposer = () => setCustomOrderComposerOpen(false);
+  useFocusTrap({active: showMeasurementModal, containerRef: measurementDialogRef, onEscape: closeMeasurements, initialFocusSelector: '[data-measurement-dialog-close]', preventFocusScroll: true});
+  useFocusTrap({active: customOrderComposerOpen, containerRef: composerDialogRef, onEscape: closeComposer, initialFocusSelector: '[aria-label="Close custom order composer"]', preventFocusScroll: true});
+  useScrollLock(showMeasurementModal || customOrderComposerOpen, false);
+  useOverlayBackClose(showMeasurementModal, closeMeasurements);
+  useOverlayBackClose(customOrderComposerOpen, closeComposer);
 
   const sizingMode = useMemo(
     () => normalizeSizingMode(product.sizingMode),
@@ -270,13 +284,11 @@ export default function InlineProductDetail({
     moveImage(dx < 0 ? 1 : -1);
   };
 
+  // Same shared money format as the product cards: whole naira without
+  // trailing .00, kobo shown only when a price actually has them.
   const formatCurrency = (price?: number | null) => {
     if (price === null || price === undefined) return '—';
-    try {
-      return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(price);
-    } catch {
-      return `₦${price.toLocaleString()}`;
-    }
+    return formatMoney(price);
   };
 
   const sizes = useMemo(() => product.sizes || [], [product.sizes]);
@@ -401,7 +413,7 @@ export default function InlineProductDetail({
     return !(Number.isFinite(parsed) && parsed > 0);
   });
 
-  const handleAddToBag = async () => {
+  const handleAddToBag = async (opener: HTMLElement) => {
     if (brandBlocked || ordersOff) { toast.info(brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : BRAND_ORDERS_OFF_MESSAGE); return; }
     if (isOwnProduct) {
       toast.info('You cannot bag your own product.');
@@ -416,6 +428,7 @@ export default function InlineProductDetail({
     const result = await bagProduct(
       { id: product.id, name: product.name },
       {
+        restoreFocusTo: opener,
         quantity: 1,
         size: selectedSize || undefined,
         color: selectedColor || undefined,
@@ -552,13 +565,6 @@ export default function InlineProductDetail({
           {/* Main Image */}
           <div
             className="relative w-full h-[520px] sm:h-[580px] lg:h-[650px] max-h-[70vh] rounded-2xl overflow-hidden cursor-zoom-in group"
-            onClick={() => {
-              if (suppressImageClickRef.current) {
-                suppressImageClickRef.current = false;
-                return;
-              }
-              if (productImages.length > 0) setLightboxOpen(true);
-            }}
             onTouchStart={handleImageTouchStart}
             onTouchEnd={handleImageTouchEnd}
             style={{ touchAction: 'pan-y' }}
@@ -580,6 +586,16 @@ export default function InlineProductDetail({
               </div>
             )}
 
+            {productImages.length > 0 && (
+              <button type="button" aria-label="Zoom product image"
+                onClick={(event) => {
+                  if (suppressImageClickRef.current) { suppressImageClickRef.current = false; return; }
+                  event.currentTarget.focus({ preventScroll: true });
+                  setLightboxOpen(true);
+                }}
+                className="absolute inset-0 z-[1] rounded-2xl cursor-zoom-in focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-[color:var(--wiez-border-focus)]"
+              />
+            )}
             {productImages.length > 1 ? (
               <>
                 <button
@@ -608,7 +624,7 @@ export default function InlineProductDetail({
             ) : null}
             
             {/* Zoom hint */}
-            <div className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage absolute bottom-4 right-4 px-3 py-1.5 rounded-full text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="wiez-lg-surface wiez-lg-subtle wiez-lg-stage pointer-events-none absolute bottom-4 right-4 px-3 py-1.5 rounded-full text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
               Click to zoom
             </div>
           </div>
@@ -683,7 +699,7 @@ export default function InlineProductDetail({
               )
             )}
             {(galleryProduct.brand as { isVerified?: boolean } | undefined)?.isVerified === true && <VerifiedBrandBadge size={24} className="mb-1 drop-shadow-sm" />}
-            <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">{product.name}</h1>
+            <h1 className="aru-content-title text-2xl lg:text-3xl font-bold">{product.name}</h1>
             {isCustomOrderProduct && (
               <div className="mt-2 inline-flex items-center gap-2">
                 <CustomOrderIndicator
@@ -868,12 +884,13 @@ export default function InlineProductDetail({
 
               {!isCustomOrderOnly ? (
                 <Button
-                  variant="brand"
+                  variant={brandBlocked || ordersOff ? "secondary" : "brand"}
                   size="lg"
                   fullWidth
-                  onClick={handleAddToBag}
+                  onClick={event => void handleAddToBag(event.currentTarget)}
                   disabled={brandBlocked || ordersOff || isStrictlyOutOfStock || startingCustomOrder || bagButtonLoading}
-                  className={`min-w-0 min-h-12 h-auto py-2 px-2 rounded-xl text-sm font-semibold shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 ${isAuth && !brandBlocked && !ordersOff && !isStrictlyOutOfStock && !startingCustomOrder && !bagButtonLoading ? "aru-bag-action-pulse" : ""}`}
+                  data-orders-off={ordersOff && !isOwnProduct ? "" : undefined}
+                  className={`min-w-0 min-h-12 h-auto py-2 px-2 rounded-xl text-sm font-semibold ${brandBlocked || ordersOff ? "shadow-none" : "shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40"} ${isAuth && !brandBlocked && !ordersOff && !isStrictlyOutOfStock && !startingCustomOrder && !bagButtonLoading ? "aru-bag-action-pulse" : ""}`}
                 >
                   <span className="inline-flex items-center justify-center gap-2">
                     <BagPulseIcon
@@ -890,7 +907,7 @@ export default function InlineProductDetail({
             </div>
           ) : null}
           {(brandBlocked || ordersOff) && !isOwnProduct ? (
-            <p role="status" className="mb-3 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p role="status" className={`mb-3 text-xs font-medium ${ordersOff && !brandBlocked ? "text-rose-700 dark:text-rose-300" : "text-slate-500 dark:text-slate-400"}`}>
               {brandBlocked ? BRAND_BAG_BLOCKED_MESSAGE : BRAND_ORDERS_OFF_MESSAGE}
             </p>
           ) : null}
@@ -910,23 +927,24 @@ export default function InlineProductDetail({
                 </Button>
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={handleShare}
-                  className="flex-1 h-11 rounded-xl text-sm font-medium flex items-center justify-center gap-2"
+                  className="flex-none min-h-11 min-w-11 max-w-full rounded-xl text-xs font-semibold"
                   aria-label="Share product"
+                  leftIcon={<Share2 size={16} aria-hidden="true" />}
                 >
-                  <span aria-hidden="true">🔗</span>
-                  <span>Share</span>
+                  Share
                 </Button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={handleShare}
-                className="w-full h-11 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:text-purple-500 hover:border-purple-300 transition-all flex items-center justify-center gap-2 font-medium text-sm"
+                className="inline-flex min-h-11 min-w-11 max-w-full rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 py-2 text-gray-700 dark:text-gray-300 hover:text-purple-500 hover:border-purple-300 transition-all items-center justify-center gap-1.5 font-semibold text-xs"
                 aria-label="Share product"
               >
-                <span aria-hidden="true">🔗</span>
-                <span>Share Product</span>
+                <Share2 size={16} aria-hidden="true" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">Share Product</span>
               </button>
             )}
           </div>
@@ -966,6 +984,11 @@ export default function InlineProductDetail({
                 initial={{ opacity: 0, y: 16, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.98 }}
+                ref={measurementDialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Measurements required"
+                tabIndex={-1}
                 className="w-full max-w-md bg-white dark:bg-gray-950 rounded-2xl shadow-2xl border border-black/10 dark:border-white/10 overflow-hidden"
               >
                 <div className="flex items-center justify-between px-5 py-4 border-b border-black/10 dark:border-white/10 bg-gradient-to-r from-purple-500/10 to-fuchsia-500/10 dark:from-purple-500/5 dark:to-fuchsia-500/5">
@@ -978,6 +1001,7 @@ export default function InlineProductDetail({
                   <button
                     type="button"
                     onClick={() => setShowMeasurementModal(false)}
+                    data-measurement-dialog-close=""
                     className="px-2 py-1 text-xs rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors text-slate-500"
                   >
                     Close
@@ -1061,7 +1085,7 @@ export default function InlineProductDetail({
               }
             }}
           >
-            <div className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
+            <div ref={composerDialogRef} role="dialog" aria-modal="true" aria-label="Custom order composer" tabIndex={-1} className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
               <button
                 type="button"
                 aria-label="Close custom order composer"

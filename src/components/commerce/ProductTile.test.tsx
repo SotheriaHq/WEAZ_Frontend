@@ -165,3 +165,18 @@ describe('listing price roles', () => {
     expect(css).toMatch(/\.aru-price-former\s*\{[^}]*text-decoration-line:\s*line-through/);
   });
 });
+
+describe('content title colour', () => {
+  it('renders product card titles in the ARU purple title token in both themes', () => {
+    render(<ProductTile.Title>Fixture garment</ProductTile.Title>);
+    const title = screen.getByRole('heading', { name: 'Fixture garment' });
+    expect(title).toHaveClass('aru-content-title');
+    expect(title.className).not.toMatch(/text-gray-900|dark:text-white/);
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toMatch(/--wiez-text-title: var\(--wiez-brand-accent\);/);
+    expect(css).toMatch(/--wiez-brand-accent: #9333ea;/);
+    expect(css).toMatch(/--wiez-text-title: var\(--wiez-brand-accent-hover\);/);
+    expect(css).toMatch(/--wiez-brand-accent-hover: #c084fc;/);
+    expect(css).toMatch(/\.aru-content-title \{\s*color: var\(--wiez-text-title\);/);
+  });
+});

@@ -304,7 +304,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                     Your Bag
                   </h2>
                   {combinedQuantity > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 text-[10px]">
+                    <span className="px-1.5 py-0.5 rounded-full bg-calm-tint text-calm-text text-[10px]">
                       <strong className="font-bold aru-price-current tabular-nums">{combinedQuantity}</strong> {combinedQuantity === 1 ? 'item' : 'items'}
                     </span>
                   )}
@@ -373,7 +373,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                 ) : pageLoadFailed && !hasBagItems ? null : !hasBagItems ? (
                   <div className="flex flex-col items-center justify-center h-full text-center p-6">
                     <div className="relative mb-6">
-                      <div className="w-28 h-28 rounded-full bg-gradient-to-br from-purple-100 to-indigo-100 dark:from-purple-900/30 dark:to-indigo-900/30 flex items-center justify-center">
+                      <div className="w-28 h-28 rounded-full bg-gradient-to-br from-neutral-100 to-neutral-50 dark:from-white/[0.06] dark:to-white/[0.02] flex items-center justify-center">
                         <AruIconGlyph def={bagIconDef} size={56} active label="Shopping bag" />
                       </div>
                     </div>
@@ -395,7 +395,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: index * 0.04 }}
-                        className="group relative flex gap-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/80 border border-gray-200/80 dark:border-gray-700/60 shadow-sm hover:shadow-md hover:border-purple-300 dark:hover:border-purple-700/50 transition-all duration-200"
+                        className="group relative flex gap-3 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/80 border border-gray-200/80 dark:border-gray-700/60 shadow-sm hover:shadow-md transition-all duration-200"
                       >
                         {/* Delete button - top right */}
                         {cartLineQuantityLimit(item) !== 0 && (
@@ -403,7 +403,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                           onClick={() => handleRemoveItem(item.id)}
                           disabled={isLoading}
                           aria-label={`Remove ${item.product.name}`}
-                          className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10"
+                          className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10"
                         >
                           <Trash2 size={12} />
                         </button>
@@ -550,7 +550,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                                 aria-label={`Remove ${customLine.sourceTitle}`}
                                 onClick={() => void handleRemoveCustomLine(customLine.sessionId)}
                                 disabled={updatingCustomLineId === customLine.sessionId}
-                                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
+                                className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 disabled:opacity-50"
                               >
                                 <Trash2 size={12} />
                               </button>
@@ -641,7 +641,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleContinueShopping}
-                      className="flex-shrink-0 px-3 h-8 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 text-[11px] font-medium transition-colors flex items-center gap-1"
+                      className="flex-shrink-0 px-3 h-8 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:text-link text-[11px] font-medium transition-colors flex items-center gap-1"
                     >
                       <ArrowLeft size={11} />
                       Back
@@ -701,8 +701,8 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                 </>
               ) : (
                 <>
-                  <div className="absolute inset-0 bg-gradient-to-br from-purple-900/40 via-indigo-900/50 to-blue-900/40" />
-                  <div className="absolute inset-0 bg-gradient-to-tr from-violet-600/20 via-transparent to-cyan-600/20" />
+                  <div className="absolute inset-0 bg-gradient-to-br from-black/40 via-black/50 to-black/40" />
+                  <div className="absolute inset-0 bg-gradient-to-tr from-black/10 via-transparent to-black/10" />
                   <div className="absolute inset-0 backdrop-blur-xl wiez-lg-backdrop" />
                   <div className="absolute inset-0 bg-black/30" />
                 </>

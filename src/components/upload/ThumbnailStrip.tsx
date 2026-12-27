@@ -188,7 +188,7 @@ const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
                     border border-gray-200 bg-white shadow-sm transition-all duration-200 group dark:border-white/10 dark:bg-white/[0.03]
                   ${isSelected
                     ? 'thumbnail-selected border-transparent scale-105'
-                      : 'hover:border-purple-500/50'
+                      : ''
                   }
                   ${draggingId === pf.id ? 'ring-2 ring-purple-500 opacity-80' : ''}
                   ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}
@@ -319,7 +319,7 @@ const ThumbnailStrip: React.FC<ThumbnailStripProps> = ({
               w-full h-24 rounded-xl
               border-2 border-dashed border-white/20
               flex flex-col items-center justify-center gap-1
-              text-gray-400 hover:text-purple-400 hover:border-purple-500/50
+              text-gray-400 hover:text-purple-400
               transition-all duration-200
             `}
             onClick={(e) => {

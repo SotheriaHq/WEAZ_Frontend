@@ -239,7 +239,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
   const canContinue = stepValidation.valid && !isSaving;
 
   return (
-    <div className={isSettingsMode ? "store-policy-settings-flow min-w-0 w-full" : "flex flex-col min-h-[calc(100vh-4rem)]"}>
+    <div className={isSettingsMode ? "store-policy-settings-flow min-w-0 w-full" : "store-policy-wizard-flow min-w-0 flex flex-col min-h-[calc(100vh-4rem)]"}>
       {/* Main Content - Centered Card */}
       <div className={isSettingsMode ? "w-full min-w-0" : "flex-1 flex items-start justify-center p-3 sm:p-6 lg:p-12 overflow-y-auto"}>
         <div className={isSettingsMode ? "w-full min-w-0" : "w-full max-w-[900px]"}>
@@ -259,7 +259,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
             )}
 
             {/* Content Area */}
-            <div className={isSettingsMode ? "store-policy-settings-body min-w-0" : "origin-top scale-[0.92] sm:scale-100 p-4 space-y-5 sm:p-8 sm:space-y-8"}>
+            <div className={isSettingsMode ? "store-policy-settings-body min-w-0" : "store-policy-wizard-body min-w-0 origin-top scale-[0.92] sm:scale-100 p-4 space-y-5 sm:p-8 sm:space-y-8"}>
               {/* Header */}
               <div className="store-policy-title-row flex flex-row items-start justify-between gap-2 sm:gap-4">
                 <div className="min-w-0 flex-1 space-y-1">
@@ -311,12 +311,12 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                             className={`store-policy-country flex items-center justify-between rounded-xl border bg-gradient-to-r px-2 py-2 text-left transition-all duration-200 sm:px-4 sm:py-3 ${region.accent} ${
                               isSelected
                                 ? 'border-purple-500/50 shadow-lg shadow-purple-500/10'
-                                : 'border-[color:var(--border-default)] dark:border-white/10 hover:border-purple-400/60'
+                                : 'border-[color:var(--border-default)] dark:border-white/10'
                             }`}
                           >
-                            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+                            <div className="store-policy-country-main flex min-w-0 items-center gap-1.5 sm:gap-3">
                               <span className="shrink-0 text-base sm:text-xl" aria-hidden="true">{region.flag}</span>
-                              <div className="flex min-w-0 flex-col">
+                              <div className="store-policy-country-copy flex min-w-0 flex-col">
                                 <span className="text-[11px] font-semibold leading-tight text-[color:var(--text-primary)] dark:text-white sm:text-sm">
                                   {region.label}
                                 </span>
@@ -326,7 +326,8 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                               </div>
                             </div>
                             <div
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border sm:h-6 sm:w-6 ${
+                              aria-hidden="true"
+                              className={`store-policy-country-indicator flex h-5 w-5 shrink-0 items-center justify-center rounded-full border sm:h-6 sm:w-6 ${
                                 isSelected
                                   ? 'bg-purple-600 text-white border-purple-600'
                                   : 'bg-white/70 dark:bg-gray-800 text-[color:var(--text-muted)] border-[color:var(--field-border)] dark:border-gray-700'
@@ -594,7 +595,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                 sizeChartUrl: null,
                               })
                             }
-                            className={`w-full text-left rounded-xl border px-4 py-3 transition-all duration-200 bg-[color:var(--surface-secondary)] dark:bg-black/20 hover:border-purple-400/60 hover:shadow-md ${
+                            className={`w-full text-left rounded-xl border px-4 py-3 transition-all duration-200 bg-[color:var(--surface-secondary)] dark:bg-black/20 hover:shadow-md ${
                               isActive
                                 ? 'border-purple-500/60 shadow-purple-500/15 shadow-lg'
                                 : 'border-[color:var(--border-default)] dark:border-white/10'
@@ -740,7 +741,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                       <div className="store-policy-section-icon w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-inner border border-emerald-500/20 group-hover:scale-105 transition-transform duration-300">
                         <Ruler className="w-6 h-6" />
                       </div>
-                      <div className="text-left">
+                      <div className="min-w-0 text-left">
                         <PolicySectionHeading mode={mode} className="store-policy-chart-title text-xl font-bold text-[color:var(--text-primary)] dark:text-white tracking-tight flex items-center gap-2">
                           Size Chart Configurator
                           {(data.sizeChartPresetKey || data.sizeChartUrl) ? (
@@ -792,7 +793,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                               className={`store-policy-preset p-5 rounded-2xl border text-left transition-all duration-300 group relative overflow-hidden flex flex-col h-full ${
                                 isActive
                                   ? 'bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:from-emerald-500/10 dark:to-emerald-500/5 border-emerald-400/50 shadow-[0_8px_24px_-8px_rgba(16,185,129,0.25)] ring-1 ring-emerald-500/20 md:-translate-y-1'
-                                  : 'bg-[color:var(--surface-secondary)] dark:bg-black/20 border-[color:var(--border-default)] dark:border-white/10 hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:bg-emerald-50/30 hover:shadow-md'
+                                  : 'bg-[color:var(--surface-secondary)] dark:bg-black/20 border-[color:var(--border-default)] dark:border-white/10 hover:bg-emerald-50/30 hover:shadow-md'
                               }`}
                             >
                               {isAfrica && (
@@ -808,7 +809,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                   className={`w-6 h-6 rounded-full flex items-center justify-center border-2 transition-all ${
                                     isActive
                                       ? 'bg-emerald-500 border-emerald-500 text-white scale-110 shadow-md shadow-emerald-500/20'
-                                      : 'bg-[color:var(--surface-secondary)] dark:bg-black border-[color:var(--border-default)] dark:border-gray-700 text-transparent group-hover:border-emerald-400'
+                                      : 'bg-[color:var(--surface-secondary)] dark:bg-black border-[color:var(--border-default)] dark:border-gray-700 text-transparent'
                                   }`}
                                 >
                                   <Check className="w-3.5 h-3.5" />
@@ -831,7 +832,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="store-policy-upload w-full flex items-center justify-center gap-3 p-4 border-2 border-dashed border-[color:var(--border-default)] dark:border-white/10 rounded-xl bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.01] hover:border-purple-400 hover:bg-purple-50/50 dark:hover:bg-purple-900/20 transition-all duration-300 group"
+                          className="store-policy-upload w-full flex items-center justify-center gap-3 p-4 border-2 border-dashed border-[color:var(--border-default)] dark:border-white/10 rounded-xl bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.01] hover:bg-purple-50/50 dark:hover:bg-purple-900/20 transition-all duration-300 group"
                         >
                           <div className="w-10 h-10 rounded-full bg-[color:var(--surface-secondary)] dark:bg-black shadow-sm border border-[color:var(--border-default)] dark:border-white/5 flex items-center justify-center group-hover:scale-110 transition-transform">
                             <Upload className="w-4 h-4 text-[color:var(--text-secondary)] group-hover:text-purple-600" />
@@ -852,7 +853,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                     </div>
 
                     {/* Bottom Section: Preview Area */}
-                    <div className="flex flex-col space-y-3 bg-[color:var(--surface-secondary)] dark:bg-[#111] rounded-2xl border border-[color:var(--border-default)]/80 dark:border-white/10 overflow-hidden shadow-sm">
+                    <div className="store-policy-chart-preview flex min-w-0 flex-col space-y-3 bg-[color:var(--surface-secondary)] dark:bg-[#111] rounded-2xl border border-[color:var(--border-default)]/80 dark:border-white/10 overflow-hidden shadow-sm">
                       <div className="p-4 border-b border-[color:var(--border-default)] dark:border-white/5 bg-[color:var(--surface-secondary)]/50 dark:bg-white/[0.02] flex items-center justify-between">
                          <h4 className="text-sm font-bold text-[color:var(--text-primary)] dark:text-white flex items-center gap-2">
                            Live Preview
@@ -868,7 +869,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                          )}
                       </div>
                       
-                      <div className="p-1">
+                      <div className="min-w-0 p-1">
                         {data.sizeChartUrl ? (
                           <div className="store-policy-image-preview relative group w-full flex items-center justify-center bg-[color:var(--surface-secondary)]/80 dark:bg-black/40 rounded-xl p-6 min-h-[300px]">
                             <MediaRenderer
@@ -888,8 +889,8 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                             </button>
                           </div>
                         ) : selectedPreset ? (
-                          <div className="flex flex-col w-full h-full bg-transparent overflow-hidden">
-                            <div className="store-policy-table-scroll min-w-0 overflow-x-auto p-2 sm:p-4" tabIndex={isSettingsMode ? 0 : undefined} role={isSettingsMode ? "region" : undefined} aria-label={isSettingsMode ? "Size chart table" : undefined}>
+                          <div className="flex min-w-0 max-w-full flex-col w-full h-full bg-transparent overflow-hidden">
+                            <div className="store-policy-table-scroll min-w-0 overflow-x-auto p-2 sm:p-4" tabIndex={0} role="region" aria-label="Size chart table">
                               <table className="w-full text-xs sm:text-sm text-left">
                                 <thead>
                                   <tr className="border-b border-[color:var(--border-default)] dark:border-white/10 text-[color:var(--text-secondary)] dark:text-gray-400">
@@ -903,7 +904,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                   {selectedPreset.rows.map((row) => (
                                     <tr key={row.size} className="hover:bg-gray-50 dark:hover:bg-white/[0.02] transition-colors group">
                                       <td className="px-3 py-2.5 sm:px-6 sm:py-4">
-                                        <span className="inline-flex items-center justify-center px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-[color:var(--surface-muted)] dark:bg-white/10 text-[color:var(--text-primary)] dark:text-white font-bold text-xs sm:text-sm border border-[color:var(--border-default)]/50 dark:border-white/5 shadow-sm group-hover:border-emerald-500/30 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 transition-colors">
+                                        <span className="inline-flex items-center justify-center px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-[color:var(--surface-muted)] dark:bg-white/10 text-[color:var(--text-primary)] dark:text-white font-bold text-xs sm:text-sm border border-[color:var(--border-default)]/50 dark:border-white/5 shadow-sm group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 transition-colors">
                                           {row.size}
                                         </span>
                                       </td>
@@ -973,7 +974,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                                 sizeChartUrl: null,
                               })
                             }
-                            className={`w-full text-left rounded-xl border px-4 py-3 transition-all duration-200 bg-[color:var(--surface-secondary)] dark:bg-black/20 hover:border-purple-400/60 hover:shadow-md ${
+                            className={`w-full text-left rounded-xl border px-4 py-3 transition-all duration-200 bg-[color:var(--surface-secondary)] dark:bg-black/20 hover:shadow-md ${
                               isActive
                                 ? 'border-purple-500/60 shadow-purple-500/15 shadow-lg'
                                 : 'border-[color:var(--border-default)] dark:border-white/10'
@@ -1166,7 +1167,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                       placeholder={isSettingsMode ? 'support@yourbrand.com' : 'Pulled from your verified profile email'}
                       className={`w-full rounded-lg border px-4 py-2.5 text-sm focus:outline-none ${
                         isSettingsMode
-                          ? 'border-[color:var(--field-border)] bg-[color:var(--surface-secondary)] text-[color:var(--text-primary)] focus:border-purple-500 dark:border-white/10 dark:bg-black/30 dark:text-white'
+                          ? 'border-[color:var(--field-border)] bg-[color:var(--surface-secondary)] text-[color:var(--text-primary)] dark:border-white/10 dark:bg-black/30 dark:text-white'
                           : 'cursor-not-allowed border-[color:var(--border-default)] bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)] dark:border-white/10 dark:bg-black/20 dark:text-gray-400'
                       }`}
                     />
