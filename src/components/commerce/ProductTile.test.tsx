@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import ContentTile from '@/components/catalog/ContentTile';
+import { catalogCardColumns, clipsCardLayout, formatClipsPrice } from '@/components/profile/catalogCardPresentation';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { BAG_IT_EMOJI, BAG_IT_LABEL } from '@/constants/bagging';
@@ -140,7 +141,26 @@ describe('listing price roles', () => {
     render(<ContentTile title="Ada Eze" priceLabel="₦50,000" />);
     expect(screen.getByText('₦50,000')).toHaveClass('aru-price-current', 'font-bold');
     expect(screen.getByText('Ada Eze')).not.toHaveClass('aru-price-current');
-    expect(readFileSync('src/pages/profile/tabs/SavedTab.tsx', 'utf8')).toContain('priceLabel={typeof item.price');
+    expect(readFileSync('src/pages/profile/tabs/SavedTab.tsx', 'utf8')).toContain('priceLabel={formatClipsPrice(item)}');
+  });
+
+  it('retains authoritative saved design ranges and real product prices without inventing sale bands', () => {
+    const targetType = 'DESIGN';
+    expect(formatClipsPrice({ targetType, minPrice: 80000, maxPrice: 120000, price: 80000 })).toBe('₦80,000 - ₦120,000');
+    expect(formatClipsPrice({ targetType, minPrice: 80000, maxPrice: null, price: 80000 })).toBe('₦80,000+');
+    expect(formatClipsPrice({ targetType, minPrice: null, maxPrice: 120000 })).toBe('Up to ₦120,000');
+    expect(formatClipsPrice({ targetType: 'COLLECTION_MEDIA', minPrice: 80000, maxPrice: 120000 })).toBe('₦80,000 - ₦120,000');
+    expect(formatClipsPrice({ targetType, minPrice: null, maxPrice: null })).toBeNull();
+    expect(formatClipsPrice({ targetType, price: 80000 })).toBe('₦80,000');
+    expect(formatClipsPrice({ targetType: 'PRODUCT', price: 0, minPrice: 80000, maxPrice: 120000 })).toBe('₦0');
+    expect(formatClipsPrice({ targetType: 'PRODUCT', price: Number.NaN })).toBeNull();
+  });
+
+  it('keeps canonical track width beside the shopper sidebar, and safely clamps when needed', () => {
+    expect([360, 768, 769, 1024, 1280, 1281].map(catalogCardColumns)).toEqual([2, 2, 3, 3, 3, 4]);
+    expect(clipsCardLayout(1363, 1260, 837)).toEqual({ track: 279, columns: 2 });
+    expect(clipsCardLayout(1363, 1260, 180)).toEqual({ track: 180, columns: 1 });
+    expect(clipsCardLayout(360, 360, 336)).toEqual({ track: 152, columns: 2 });
   });
 
   it('covers remaining design and Market hero/suggestion surfaces', () => {

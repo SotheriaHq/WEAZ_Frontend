@@ -3407,6 +3407,12 @@ html:not(.dark) .input-glass:focus {
   display: flex;
   flex-direction: column;
 }
+/* Clips shares the public track width, not a percentage of its narrower sidebar layout. */
+.clips-masonry-column {
+  flex: 0 0 var(--clip-card-track);
+  max-width: 100%;
+}
+
 .catalog-masonry-item {
   width: 100%;
   break-inside: avoid;

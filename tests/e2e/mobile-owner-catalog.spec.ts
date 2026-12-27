@@ -685,46 +685,55 @@ for(const theme of ['light','dark'] as const){
 }
 
 
-for(const width of [360, 768, 1024, 1440]){
-  test(`Clips media geometry follows brand Content cards at ${width}px`,async({page})=>{
-    await page.setViewportSize({width,height:850});
-    await installOwnerMocks(page,true);
-    const sizes=[[400,520],[627,627],[800,400],[300,600]];
-    const saved=Array.from({length:4},(_,index)=>{
-      const [w,h]=sizes[index];
-      const img='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#af7595"/></svg>`);
-      return {id:`saved-${index}`,targetId:`design-${index}`,targetType:'DESIGN',title:`Fixture Clip ${index}`,
-      thumbnail:img,...(index%2===0?{thumbnailWidth:w,thumbnailHeight:h}:{}),price:75000,brand:{id:brandId,isBrand:true,brandFullName:'Fixture Atelier',username:'fixtureatelier'},
-      createdAt:'2026-11-01T00:00:00Z'};
+for(const theme of ['light','dark'] as const){
+  for(const width of [360, 768, 1024, 1363, 1440]){
+    test(`Clips media geometry and price follow brand Content cards at ${width}px (${theme})`,async({page})=>{
+      await page.setViewportSize({width,height:850});
+      await installOwnerMocks(page,true,false,false,false,theme);
+      const sizes=[[400,520],[627,627],[800,400],[300,600]];
+      const saved=Array.from({length:4},(_,index)=>{
+        const [w,h]=sizes[index];
+        const img=index===0 ? cover : 'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#af7595"/></svg>`);
+        return {id:`saved-${index}`,targetId:index===0?design.id:`design-${index}`,targetType:'DESIGN',title:index===0?'A deliberately exceptionally long full garment title with details visible in narrow cards':`Fixture Clip ${index}`,
+        thumbnail:img,...(index%2===0?{thumbnailWidth:w,thumbnailHeight:h}:{}),
+        ...(index===0?{price:1234567.89,minPrice:1234567.89,maxPrice:9876543.21}:{price:75000}),
+        brand:{id:brandId,isBrand:true,brandFullName:'Fixture Atelier',username:'fixtureatelier'},createdAt:'2026-11-01T00:00:00Z'};
+      });
+      await page.route(/\/saved\/me(?:\?|$)/,route=>route.request().method()==='GET'
+        ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:saved})})
+        :route.fallback());
+      await page.goto(`/profile/${brandId}?tab=Content`);
+      await dismissConsent(page);
+      const brandCard=page.locator('[data-public-content-card]').first();
+      const brandMedia=brandCard.locator('[data-card-media]');
+      await expect(brandMedia).toBeVisible({timeout:20000});
+      await expect.poll(()=>brandMedia.evaluate(el=>{const img=el.querySelector('img');return !!img?.complete && img.naturalWidth>0 && Math.abs(el.clientWidth/el.clientHeight-img.naturalWidth/img.naturalHeight)<.025;})).toBe(true);
+      const brandGeometry=await brandMedia.evaluate(el=>({width:el.clientWidth,ratio:el.clientWidth/el.clientHeight}));
+      const brandPrice=(await brandCard.locator('[aria-label="Price band"]').innerText()).trim();
+      expect(brandPrice).toContain('9,876,543');
+      await page.goto('/profile?tab=clips');
+      const grid=page.locator('[data-clips-grid]');
+      await expect(grid.getByText(saved[0].title,{exact:true})).toBeVisible({timeout:20000});
+      await expect(grid.getByRole('button',{name:/^Unclip/})).toHaveCount(4);
+      await expect(grid.getByText(brandPrice,{exact:true})).toHaveCount(1);
+      const media=grid.locator('[data-content-tile-media]');
+      await expect(media).toHaveCount(4);
+      await expect.poll(()=>media.evaluateAll(nodes=>nodes.every(el=>{
+        const img=el.querySelector('img');
+        return !!img?.complete && img.naturalWidth>0 && getComputedStyle(img).objectFit==='contain' && Math.abs(el.clientWidth/el.clientHeight-img.naturalWidth/img.naturalHeight)<.025;
+      })),{timeout:15000}).toBe(true);
+      const expectedTrack=Math.min(brandGeometry.width,await grid.evaluate(el=>el.clientWidth));
+      const geometry=await media.evaluateAll(nodes=>nodes.map(el=>({width:el.clientWidth,ratio:el.clientWidth/el.clientHeight})));
+      for(const item of geometry)expect(Math.abs(item.width-expectedTrack)).toBeLessThanOrEqual(2);
+      // First saved design occupies the first masonry column.
+      expect(Math.abs(geometry[0].ratio-brandGeometry.ratio)).toBeLessThan(.025);
+      const columnGeometry=await grid.locator('.clips-masonry-column').evaluateAll(nodes=>nodes.map(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right})));
+      const gridBounds=(await grid.boundingBox())!;
+      for(const col of columnGeometry)expect(col.right).toBeLessThanOrEqual(gridBounds.x+gridBounds.width+2);
+      expect(columnGeometry.length).toBe(Math.floor((gridBounds.width+(width>=640?24:12))/(expectedTrack+(width>=640?24:12))+.01));
+      await noHorizontalOverflow(page);
     });
-    await page.route(/\/saved\/me(?:\?|$)/,route=>route.request().method()==='GET'
-      ?route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:saved})})
-      :route.fallback());
-    await page.goto(`/profile/${brandId}?tab=Content`);
-    await dismissConsent(page);
-    const brandMedia=page.locator('[data-public-content-card] [data-card-media]').first();
-    await expect(brandMedia).toBeVisible({timeout:20000});
-    await expect.poll(()=>brandMedia.evaluate(el=>{const img=el.querySelector('img');return !!img?.complete && img.naturalWidth>0 && Math.abs(el.clientWidth/el.clientHeight-img.naturalWidth/img.naturalHeight)<.025;})).toBe(true);
-    const brandGeometry=await brandMedia.evaluate(el=>({width:el.clientWidth,ratio:el.clientWidth/el.clientHeight}));
-    await page.goto('/profile?tab=clips');
-    const grid=page.locator('[data-clips-grid]');
-    await expect(grid.getByText('Fixture Clip 0',{exact:true})).toBeVisible({timeout:20000});
-    await expect(grid.getByRole('button',{name:/Unclip Fixture Clip/})).toHaveCount(4);
-    await expect.poll(()=>grid.locator('[data-content-tile-media]').evaluateAll(nodes=>nodes.every(el=>{
-      const img=el.querySelector('img');
-      return !!img?.complete && img.naturalWidth>0 && Math.abs(el.clientWidth/el.clientHeight-img.naturalWidth/img.naturalHeight)<.025;
-    })),{timeout:15000}).toBe(true);
-    const geometry=await grid.evaluate(el=>{
-      const cards=[...el.children];
-      const media=cards[0].querySelector('button > div') as HTMLElement;
-      return {cols:new Set(cards.map(card=>Math.round(card.getBoundingClientRect().left))).size,width:media.clientWidth,ratio:media.clientWidth/media.clientHeight};
-    });
-    expect(geometry.cols).toBe(width>=1280?3:width===768?1:2);
-    expect(Math.abs(geometry.ratio-brandGeometry.ratio)).toBeLessThan(.025);
-    expect(geometry.width/brandGeometry.width).toBeGreaterThanOrEqual(.75);
-    expect(geometry.width/brandGeometry.width).toBeLessThanOrEqual(1.25);
-    await noHorizontalOverflow(page);
-  });
+  }
 }
 for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[1440,true]] as const){
  test(`Store inline search has stable accessible suggestions at ${width}px (${visitor?'visitor':'owner'})`,async({page})=>{

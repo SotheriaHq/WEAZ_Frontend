@@ -6,6 +6,7 @@ import { AruIcon } from '@/components/icons/AruIcon';
 import { useAruMotionFeedback } from '@/components/icons/useAruMotionFeedback';
 import type { CollectionDto } from '../../types/profile';
 import { formatPrice } from '@/utils/helpers';
+import { formatCatalogBasePriceBand } from './catalogCardPresentation';
 import { formatCompactCount } from '@/utils/compactCount';
 import { useCardMediaAspect, validatedMediaRatio } from '@/hooks/useCardMediaAspect';
 import { getMediaUrlIdentity } from '@/utils/mediaUrlPolicy';
@@ -267,16 +268,7 @@ const CollectionCardComponent: React.FC<CollectionCardProps> = ({
   const needsReviewDecision =
     backendStatus === 'CHANGES_REQUESTED' || backendStatus === 'REJECTED';
 
-  const baseBand = (() => {
-    const hasMin = typeof minPrice === 'number' && Number.isFinite(minPrice) && minPrice > 0;
-    const hasMax = typeof maxPrice === 'number' && Number.isFinite(maxPrice) && maxPrice > 0;
-    const min = hasMin ? formatPrice(minPrice) : undefined;
-    const max = hasMax ? formatPrice(maxPrice) : undefined;
-    if (min && max) return `${min} - ${max}`;
-    if (min) return `${min}+`;
-    if (max) return `Up to ${max}`;
-    return null;
-  })();
+  const baseBand = formatCatalogBasePriceBand(minPrice, maxPrice);
 
   const now = Date.now();
   const saleWindowOk = (() => {

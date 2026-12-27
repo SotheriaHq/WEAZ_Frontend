@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Masonry from 'react-masonry-css';
 import type { CollectionDto } from '../../types/profile';
 import CatalogEntityCard from './CatalogEntityCard';
+import { CATALOG_CARD_BREAKPOINTS } from './catalogCardPresentation';
 import { useSelector } from 'react-redux';
 import { apiClient } from '@/api/httpClient';
 import { toast } from 'sonner';
@@ -153,24 +154,13 @@ const CollectionsGridComponent: React.FC<CollectionsGridProps> = ({
       });
     }
   }, [isAuth, queryClient]);
-  const breakpointColumns = {
-    default: 4,
-    1536: 4,
-    1280: 3,
-    1024: 3,
-    768: 2,
-    640: 2,
-    480: 2,
-    0: 2,
-  };
-
   if (!collections || collections.length === 0) {
     return <div className="text-center text-gray-500">No designs yet</div>;
   }
 
   return (
     <Masonry
-      breakpointCols={breakpointColumns}
+      breakpointCols={CATALOG_CARD_BREAKPOINTS}
       className="catalog-masonry-grid flex w-full -ml-3 sm:-ml-6"
       columnClassName="catalog-masonry-column pl-3 sm:pl-6 bg-clip-padding"
     >

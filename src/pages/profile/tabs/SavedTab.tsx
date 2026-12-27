@@ -1,4 +1,5 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import Masonry from 'react-masonry-css';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
@@ -9,7 +10,7 @@ import { routeForSavedItem } from '@/utils/savedItemRoute';
 import useCachedResource from '@/hooks/useCachedResource';
 import useClipTarget, { type ClipTargetType } from '@/features/clipping/useClipTarget';
 import { UNCLIP_LABEL } from '@/constants/clipping';
-import { formatPrice } from '@/utils/helpers';
+import { clipsCardLayout, formatClipsPrice } from '@/components/profile/catalogCardPresentation';
 import { AruIcon } from '@/components/icons/AruIcon';
 
 interface SavedItem {
@@ -28,6 +29,8 @@ interface SavedItem {
   thumbnailWidth?: number;
   thumbnailHeight?: number;
   price?: number;
+  minPrice?: number | null;
+  maxPrice?: number | null;
   brand: {
     id: string;
     label: string;
@@ -81,6 +84,8 @@ const toSavedItems = (raw: unknown): SavedItem[] => {
         thumbnailWidth: typeof item.thumbnailWidth === 'number' ? item.thumbnailWidth : undefined,
         thumbnailHeight: typeof item.thumbnailHeight === 'number' ? item.thumbnailHeight : undefined,
         price: typeof item.price === 'number' ? item.price : undefined,
+        minPrice: typeof item.minPrice === 'number' || item.minPrice === null ? item.minPrice : undefined,
+        maxPrice: typeof item.maxPrice === 'number' || item.maxPrice === null ? item.maxPrice : undefined,
         brand: {
           id: String(brand.id ?? ''),
           label: brand.isBrand === false ? publicAuthorPresentation(brand).name : publicBrandIdentity(brand).name,
@@ -111,6 +116,27 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
     enabled: isOwner,
   });
   const error = fetchError ? 'Failed to load your clips' : null;
+  const gridRef = useRef<HTMLElement | null>(null);
+  const [layout, setLayout] = useState({ track: 0, columns: 1 });
+  const hasCards = isOwner && !loading && !error && savedItems.length > 0;
+  useLayoutEffect(() => {
+    if (!hasCards || !gridRef.current) return;
+    const grid = gridRef.current;
+    const shell = grid.closest<HTMLElement>('[data-clips-card-reference]') ?? grid;
+    const update = () => {
+      const next = clipsCardLayout(window.innerWidth, shell.clientWidth, grid.clientWidth);
+      setLayout(previous => previous.track === next.track && previous.columns === next.columns ? previous : next);
+    };
+    update();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    observer?.observe(shell);
+    if (shell !== grid) observer?.observe(grid);
+    window.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [hasCards]);
 
   const openItem = useCallback(
     (item: SavedItem) => {
@@ -193,13 +219,15 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   }
 
   return (
-    <section data-clips-grid className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]">
+    <section data-clips-grid ref={gridRef} className="min-w-0" style={{ '--clip-card-track': layout.track ? `${layout.track}px` : '100%' } as React.CSSProperties}>
+      <Masonry breakpointCols={layout.columns} className="flex gap-3 sm:gap-6" columnClassName="clips-masonry-column min-w-0">
       {savedItems.map((item, index) => (
         <ContentTile
           key={item.id}
+          className="mb-3 sm:mb-6"
           title={item.title}
           subtitle={item.brand.label}
-          priceLabel={typeof item.price === 'number' ? formatPrice(item.price) : null}
+          priceLabel={formatClipsPrice(item)}
           mediaUrl={item.thumbnail ?? null}
           mediaAlt={item.title}
           intrinsicMedia
@@ -225,6 +253,7 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
           }
         />
       ))}
+      </Masonry>
     </section>
   );
 };
