@@ -3,10 +3,11 @@ import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach,describe,expect,it,vi } from 'vitest';
 import CatalogShopTab from './CatalogShopTab';
-const mock=vi.hoisted(()=>({get:vi.fn(),scope:1,identity:null as string|null,listeners:new Set<()=>void>()}));
-vi.mock('@/api/httpClient',async(importOriginal)=>({...await importOriginal<typeof import('@/api/httpClient')>(),apiClient:{get:mock.get},getApiSessionScope:()=>mock.scope,getApiSecurityIdentity:()=>mock.identity,subscribeAccessToken:(f:()=>void)=>{mock.listeners.add(f);return()=>mock.listeners.delete(f)}}));
-vi.mock('react-redux',()=>({useSelector:(fn:(state:any)=>unknown)=>fn({user:{isAuthenticated:false}})}));
-vi.mock('@/api/BrandApi',()=>({brandApi:{getCollections:vi.fn(async()=>[])}}));
+import { queryKeys } from '@/query/queryKeys';
+const mock=vi.hoisted(()=>({get:vi.fn(),post:vi.fn(),delete:vi.fn(),authenticated:false,collections:[] as unknown[],scope:1,identity:null as string|null,listeners:new Set<()=>void>()}));
+vi.mock('@/api/httpClient',async(importOriginal)=>({...await importOriginal<typeof import('@/api/httpClient')>(),apiClient:{get:mock.get,post:mock.post,delete:mock.delete},getApiSessionScope:()=>mock.scope,getApiSecurityIdentity:()=>mock.identity,subscribeAccessToken:(f:()=>void)=>{mock.listeners.add(f);return()=>mock.listeners.delete(f)}}));
+vi.mock('react-redux',()=>({useSelector:(fn:(state:any)=>unknown)=>fn({user:{isAuthenticated:mock.authenticated}})}));
+vi.mock('@/api/BrandApi',()=>({brandApi:{getCollections:vi.fn(async()=>mock.collections)}}));
 vi.mock('@/query/queries',()=>({useSavedBatchStatusQuery:()=>({})}));
 vi.mock('@/components/designs/StoreProductCard',()=>({default:({product,onViewProduct}:{product:{name:string};onViewProduct:(p:unknown)=>void})=><button type="button" onClick={()=>onViewProduct(product)}>{product.name}</button>}));
 vi.mock('@/components/catalog/InlineProductDetail',()=>({default:({product,onBack}:{product:{name:string};onBack:()=>void})=><div><h1>{product.name}</h1><button onClick={onBack}>Back to products</button></div>}));
@@ -17,9 +18,9 @@ const brand='brand-fixture';
 const product=(id:string,name:string,publicationStatus='PUBLISHED',brandId=brand)=>({id,name,brandId,publicationStatus,isActive:true,colors:[],sizes:[],isOutOfStock:false,brand:{id:brandId,name:'Fixture'}});
 const ownerId='owner-fixture';
 const page=(items:unknown[],catalogScope:unknown={brandId:brand,ownerId})=>({data:{catalogScope,items,total:items.length,hasNextPage:false,nextCursor:null}});
-function mount(owner=false,compact=false,requestedId=brand){const query=new QueryClient({defaultOptions:{queries:{retry:false}}});const view=(b=requestedId)=> <QueryClientProvider client={query}><MemoryRouter><CatalogShopTab brandId={b} isStoreOpen isOwner={owner} compactMobile={compact}/></MemoryRouter></QueryClientProvider>;return {...render(view()),view};}
+function mount(owner=false,compact=false,requestedId=brand){const query=new QueryClient({defaultOptions:{queries:{retry:false}}});const view=(b=requestedId)=> <QueryClientProvider client={query}><MemoryRouter><CatalogShopTab brandId={b} isStoreOpen isOwner={owner} compactMobile={compact}/></MemoryRouter></QueryClientProvider>;return {...render(view()),view,query};}
 describe('Catalog Store interactive search',()=>{
- beforeEach(()=>{vi.clearAllMocks();vi.stubGlobal('matchMedia',vi.fn((media:string)=>({matches:false,media,addListener:vi.fn(),removeListener:vi.fn(),addEventListener:vi.fn(),removeEventListener:vi.fn()})));mock.scope=1;mock.identity=null;mock.get.mockImplementation(async (path,opts)=>path.endsWith('/categories')?{data:[]}:(opts?.params?.q?page([product('navy','Navy Public Product'),product('draft','Navy Private Draft','DRAFT'),product('foreign','Navy Foreign','PUBLISHED','different-brand')]):page([product('linen','Linen product')])));});
+ beforeEach(()=>{vi.clearAllMocks();vi.stubGlobal('matchMedia',vi.fn((media:string)=>({matches:false,media,addListener:vi.fn(),removeListener:vi.fn(),addEventListener:vi.fn(),removeEventListener:vi.fn()})));mock.scope=1;mock.identity=null;mock.authenticated=false;mock.collections=[];mock.post.mockResolvedValue({data:{}});mock.delete.mockResolvedValue({data:{}});mock.get.mockImplementation(async (path,opts)=>path.endsWith('/categories')?{data:[]}:(opts?.params?.q?page([product('navy','Navy Public Product'),product('draft','Navy Private Draft','DRAFT'),product('foreign','Navy Foreign','PUBLISHED','different-brand')]):page([product('linen','Linen product')])));});
  it.each([false,true])('selects only published current-brand suggestions, preserving inline Back (%s owner)',async(owner)=>{
   mount(owner);await screen.findByRole('button',{name:'Linen product'});fireEvent.click(screen.getByRole('button',{name:'Open search'}));const input=screen.getByRole('combobox',{name:'Search'});
   fireEvent.change(input,{target:{value:'NaVy'}});expect(await screen.findByRole('option',{name:'Navy Public Product'})).toBeVisible();
@@ -74,5 +75,67 @@ describe('Catalog Store interactive search',()=>{
  });
  it('offers the same scoped search in compact visitor filter layer',async()=>{
   mount(false,true);const details=await screen.findByText(/Filter and sort/);fireEvent.click(details);const input=screen.getByRole('combobox',{name:'Search this store'});fireEvent.change(input,{target:{value:'Navy'}});const list=await screen.findByRole('listbox',{name:'Matching store products'});expect(await within(list).findByRole('option',{name:'Navy Public Product'})).toBeVisible();fireEvent.keyDown(input,{key:'Escape'});expect(screen.queryByRole('listbox',{name:'Matching store products'})).not.toBeInTheDocument();
+ });
+
+ it('saves and unsaves the exact public collection once, synchronizing clip status and invalidating the profile list',async()=>{
+  const id='bc692576-3808-4f74-8f4f-0dcfcadb1784';
+  const otherId='5799d0a9-0cbf-4b14-a67c-d8bc9464a441';
+  mock.authenticated=true;
+  mock.collections=[
+    {id,title:'Public Capsule',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,itemCount:1},
+    {id:otherId,title:'Private Capsule',status:'DRAFT',visibility:'PRIVATE',isAvailableInStore:true,itemCount:1},
+  ];
+  let resolveSave!:(value:unknown)=>void;
+  mock.post.mockImplementationOnce(()=>new Promise(r=>{resolveSave=r;}));
+  const {query}=mount();
+  const button=await screen.findByRole('button',{name:/^Save collection$/});
+  const key=queryKeys.saved.batch('COLLECTION',[id,otherId]);
+  const otherBatch=queryKeys.saved.batch('COLLECTION',[id]);
+  query.setQueryData(key,{[id]:false,[otherId]:false});
+  query.setQueryData(otherBatch,{[id]:false});
+  query.setQueryData(['saved','me'],[]);
+  expect(screen.queryByText('Private Capsule')).not.toBeInTheDocument();
+
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(mock.post).toHaveBeenCalledTimes(1);
+  expect(mock.post).toHaveBeenCalledWith('/saved',{targetType:'COLLECTION',targetId:id});
+  expect(button).toBeDisabled();
+  expect(screen.getByRole('heading',{name:'Featured Collections'})).toBeVisible();
+  await act(async()=>resolveSave({data:{}}));
+  const unsave=await screen.findByRole('button',{name:/^Unsave collection$/});
+  expect(unsave).toBeEnabled();
+  expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBe(true);
+  expect(query.getQueryData(key)).toEqual({[id]:true,[otherId]:false});
+  expect(query.getQueryData(otherBatch)).toEqual({[id]:true});
+  expect(query.getQueryState(['saved','me'])?.isInvalidated).toBe(true);
+  expect(screen.getByRole('heading',{name:'Featured Collections'})).toBeVisible();
+
+  fireEvent.click(unsave);
+  await waitFor(()=>expect(screen.getByRole('button',{name:/^Save collection$/})).toBeEnabled());
+  expect(mock.delete).toHaveBeenCalledTimes(1);
+  expect(mock.delete).toHaveBeenCalledWith('/saved',{data:{targetType:'COLLECTION',targetId:id}});
+  expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBe(false);
+  expect(query.getQueryData(otherBatch)).toEqual({[id]:false});
+ });
+
+ it('releases the collection busy state on save failure and ignores an old actor’s late success',async()=>{
+  const id='bc692576-3808-4f74-8f4f-0dcfcadb1784';
+  mock.authenticated=true;
+  mock.collections=[{id,title:'Public Capsule',status:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,itemCount:1}];
+  mock.post.mockRejectedValueOnce(new Error('Unavailable'));
+  const {query}=mount();
+  fireEvent.click(await screen.findByRole('button',{name:/^Save collection$/}));
+  await waitFor(()=>expect(screen.getByRole('button',{name:/^Save collection$/})).toBeEnabled());
+  expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBeUndefined();
+
+  let resolveSave!:(value:unknown)=>void;
+  mock.post.mockImplementationOnce(()=>new Promise(r=>{resolveSave=r;}));
+  fireEvent.click(screen.getByRole('button',{name:/^Save collection$/}));
+  await waitFor(()=>expect(resolveSave).toBeTypeOf('function'));
+  act(()=>{mock.scope++;mock.identity='new-actor';mock.listeners.forEach(f=>f());});
+  await act(async()=>resolveSave({data:{}}));
+  expect(query.getQueryData(queryKeys.saved.status('COLLECTION',id))).toBeUndefined();
+  expect(await screen.findByRole('button',{name:/^Save collection$/})).toBeEnabled();
  });
 });

@@ -28,6 +28,7 @@ import useDebounce from '@/hooks/useDebounce';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSavedBatchStatusQuery } from '@/query/queries';
 import { queryKeys } from '@/query/queryKeys';
+import { writeClipStatus } from '@/features/clipping/useClipTarget';
 import useCachedResource from '@/hooks/useCachedResource';
 import { isPublishedCatalogProduct, isPublishedCatalogCollection } from '@/utils/isPublishedCatalogProduct';
 
@@ -109,7 +110,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
   const itemCount = collection.itemCount ?? collection.postsCount ?? 0;
 
   if (compact) return (
-    <div role="button" tabIndex={0} onClick={(event) => onOpen(collection.id, event.currentTarget)} onKeyDown={(event) => {
+    <div role="button" tabIndex={0} onClick={(event) => {
+      if (event.target instanceof Element && event.target.closest('button')) return;
+      onOpen(collection.id, event.currentTarget);
+    }} onKeyDown={(event) => {
       if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {event.preventDefault(); onOpen(collection.id, event.currentTarget);}
     }} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-theme bg-[color:var(--surface-base)] p-2 text-left">
       <IntrinsicMediaFrame sourceKey={JSON.stringify([collection.id, cover, collection.coverFileId])} imageAlt={title}
@@ -131,7 +135,10 @@ const CollectionCardMini = memo(function CollectionCardMini({
     <div
       role="button"
       tabIndex={0}
-      onClick={(event) => onOpen(collection.id, event.currentTarget)}
+      onClick={(event) => {
+      if (event.target instanceof Element && event.target.closest('button')) return;
+      onOpen(collection.id, event.currentTarget);
+    }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -286,6 +293,7 @@ function CatalogShopTabSession({
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const [savedMap, setSavedMap] = useState<Record<string, boolean>>({});
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
+  const savingIdsRef = useRef(new Set<string>());
   const collectionTargetIds = useMemo(
     () => collections.map((collection) => collection.id).filter(Boolean),
     [collections],
@@ -729,15 +737,13 @@ function CatalogShopTabSession({
         return;
       }
 
-      let shouldProceed = false;
-      setSavingIds((prev) => {
-        if (prev.has(collectionId)) return prev;
-        shouldProceed = true;
-        const next = new Set(prev);
-        next.add(collectionId);
-        return next;
-      });
-      if (!shouldProceed) return;
+      // React can defer state updaters. A synchronous per-ID lock prevents
+      // duplicate clicks without making the request conditional on render timing.
+      if (savingIdsRef.current.has(collectionId)) return;
+      savingIdsRef.current.add(collectionId);
+      setSavingIds(new Set(savingIdsRef.current));
+      const isCurrentActor = () =>
+        getApiSessionScope() === sessionScope && getApiSecurityIdentity() === identity;
 
       try {
         if (currentlySaved) {
@@ -745,23 +751,33 @@ function CatalogShopTabSession({
         } else {
           await apiClient.post('/saved', { targetType: 'COLLECTION', targetId: collectionId });
         }
-        setSavedMap((prev) => ({ ...prev, [collectionId]: !currentlySaved }));
+        if (!isCurrentActor()) return;
+        // Do not allow a pending status or profile-list read to overwrite the
+        // committed result. Synchronize the single status, all cached batches,
+        // and the Saved/Clips list through the shared clipping policy.
+        await Promise.all([
+          queryClient.cancelQueries({ queryKey: ['saved', 'batch', 'COLLECTION'] }),
+          queryClient.cancelQueries({ queryKey: ['saved', 'me'] }),
+        ]);
+        if (!isCurrentActor()) return;
+        const nextSaved = !currentlySaved;
+        if (mounted.current) {
+          setSavedMap((prev) => ({ ...prev, [collectionId]: nextSaved }));
+        }
         queryClient.setQueryData<Record<string, boolean>>(
           queryKeys.saved.batch('COLLECTION', collectionTargetIds),
-          (current) => ({ ...(current ?? {}), [collectionId]: !currentlySaved }),
+          (current) => ({ ...(current ?? {}), [collectionId]: nextSaved }),
         );
-        toast.success(currentlySaved ? CLIP_REMOVED_TOAST : CLIP_ADDED_TOAST);
+        writeClipStatus(queryClient, 'COLLECTION', collectionId, nextSaved);
+        if (mounted.current) toast.success(currentlySaved ? CLIP_REMOVED_TOAST : CLIP_ADDED_TOAST);
       } catch {
-        toast.error(CLIP_ERROR_TOAST);
+        if (mounted.current && isCurrentActor()) toast.error(CLIP_ERROR_TOAST);
       } finally {
-        setSavingIds((prev) => {
-          const next = new Set(prev);
-          next.delete(collectionId);
-          return next;
-        });
+        savingIdsRef.current.delete(collectionId);
+        if (mounted.current) setSavingIds(new Set(savingIdsRef.current));
       }
     },
-    [collectionTargetIds, isAuth, queryClient],
+    [collectionTargetIds, identity, isAuth, queryClient, sessionScope],
   );
 
   const showProductsEmpty = !error && !loading && filteredProducts.length === 0;

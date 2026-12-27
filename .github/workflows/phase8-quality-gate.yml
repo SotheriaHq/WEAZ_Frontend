@@ -54,6 +54,9 @@ jobs:
       - name: Product archive restore presentation
         run: npx vitest run src/components/studio/store/modals/ArchiveProductModal.test.tsx
 
+      - name: Dispute proposal confirmed response
+        run: npx vitest run src/components/custom-orders/DisputeProposalPanel.test.tsx
+
       - name: Compact notification preview
         run: npx vitest run src/components/notifications/NotificationsDropdown.compact.test.tsx src/components/notifications/NotificationSwipeRow.test.tsx
 

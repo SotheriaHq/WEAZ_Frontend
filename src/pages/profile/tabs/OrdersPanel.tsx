@@ -946,19 +946,40 @@ export const BuyerCustomOrderDetailView: React.FC<{
     );
   };
 
-  const handleRespondToProposal = async (accept: boolean) => {
-    if (!order || !proposalDispute) return;
-    await wrapMutation(
-      () =>
-        customOrdersBuyerApi.respondToDisputeProposal(
-          order.id,
-          proposalDispute.id,
-          { accept },
-        ),
-      accept
-        ? 'Agreed. We have told your maker.'
-        : 'Thanks — ARU is picking this back up with your maker.',
-    );
+  const handleRespondToProposal = async (accept: boolean): Promise<boolean> => {
+    if (!order || !proposalDispute || busy) return false;
+    setBusy(true);
+    try {
+      const refreshed = await customOrdersBuyerApi.respondToDisputeProposal(
+        order.id,
+        proposalDispute.id,
+        { accept },
+      );
+      if (refreshed?.id === order.id && Array.isArray(refreshed.disputes)) {
+        if (mountedRef.current) setOrder(refreshed);
+      } else {
+        // Compatibility for an older server response. The mutation has already
+        // succeeded; a failed detail refresh must not offer to send it again.
+        try {
+          const current = await customOrdersBuyerApi.getById(order.id);
+          if (mountedRef.current) setOrder(current);
+        } catch {
+          toast.warning('Your answer was saved. Refresh the order to see the latest status.');
+          return true;
+        }
+      }
+      toast.success(
+        accept
+          ? 'Agreed. We have told your maker.'
+          : 'Thanks — ARU is picking this back up with your maker.',
+      );
+      return true;
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to save your answer. Please try again.');
+      return false;
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
   };
 
   const handleAckAdminNotices = async () => {
@@ -1185,6 +1206,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       */}
       {proposalDispute ? (
         <DisputeProposalPanel
+          key={`${proposalDispute.id}:${proposalDispute.proposal?.respondByAt ?? ''}`}
           dispute={proposalDispute}
           busy={busy}
           onRespond={handleRespondToProposal}
