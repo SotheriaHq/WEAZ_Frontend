@@ -183,3 +183,35 @@ for (const width of [320,390,1363]) test(`Dashboard summary icons are standalone
   await expect(quickAction).toBeVisible();
   expect(await quickAction.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+test('an opened Studio overflow menu survives the initial same-identity route chunk resolution', async ({page}) => {
+  await page.setViewportSize({width:320,height:900});
+  await setup(page,Promise.resolve(102));
+  let release!:()=>void;
+  let requested!:()=>void;
+  const hold=new Promise<void>(resolve=>{release=resolve});
+  const chunkRequested=new Promise<void>(resolve=>{requested=resolve});
+  await page.route(/\/assets\/StudioHome-[^/]+\.js$/,async route=>{
+    requested();
+    await hold;
+    await route.continue();
+  });
+  try {
+    await page.goto('/studio',{waitUntil:'commit'});
+    await chunkRequested;
+    await dismissConsent(page);
+    await expect(page.getByRole('status',{name:'Loading Studio'})).toBeVisible({timeout:20000});
+    const more=page.getByRole('button',{name:/More sections/});
+    await expect(more).toBeVisible({timeout:20000});
+    await more.click();
+    const message=page.getByRole('button',{name:'Messages, 102 unread',exact:true}).filter({visible:true});
+    await expect(message).toBeVisible({timeout:20000});
+    await expect(more).toHaveAttribute('aria-expanded','true');
+    release();
+    await expect(page.getByText('Paid Order Value',{exact:true})).toBeVisible({timeout:30000});
+    await expect(more).toHaveAttribute('aria-expanded','true');
+    await expect(message.getByText('99+',{exact:true})).toBeVisible();
+    await message.click();
+    await expect(page).toHaveURL(/\/studio\/messages(?:[?#]|$)/);
+  } finally { release(); }
+});
