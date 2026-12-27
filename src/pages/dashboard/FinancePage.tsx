@@ -722,7 +722,7 @@ const FinancePage: React.FC = () => {
           {balanceFigures.map((figure) => {
             const amountText = !overview ? '—' : formatCurrency(figure.value);
             return (
-            <div key={figure.label} className={`min-w-0 rounded-xl bg-white/65 px-3 py-2 dark:bg-black/20 ${figure.label === 'Waiting orders' || figure.label === 'Refunds processing' ? 'col-span-2' : ''}`}>
+            <div key={figure.label} className={`min-w-0 rounded-xl bg-white/65 px-3 py-2 max-[359px]:px-1.5 dark:bg-black/20 ${figure.label === 'Waiting orders' || figure.label === 'Refunds processing' ? 'col-span-2' : ''}`}>
               <dt className="flex items-center gap-1.5 text-xs font-semibold text-purple-800 dark:text-purple-200">
                 <AruIconGlyph def={figure.iconDef} size={16} active />
                 {figure.label}

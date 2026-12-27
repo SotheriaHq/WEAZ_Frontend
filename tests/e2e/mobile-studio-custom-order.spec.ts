@@ -173,8 +173,8 @@ for(const [width,theme] of [[320,'light'],[600,'dark'],[1024,'light'],[1363,'dar
       });
       expect(bounds.whiteSpace).toBe('nowrap');
       expect(bounds.lineCount).toBe(1);
-      expect(bounds.overflow).toBeLessThanOrEqual(1);
-      expect(bounds.right).toBeLessThanOrEqual(1);
+      expect(bounds.overflow, `${label} at ${width}px`).toBeLessThanOrEqual(1);
+      expect(bounds.right, `${label} at ${width}px, right edge`).toBeLessThanOrEqual(1);
       expect(bounds.left).toBeLessThanOrEqual(1);
     }
     await noHorizontalOverflow(page);
