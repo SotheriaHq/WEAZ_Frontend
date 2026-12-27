@@ -346,7 +346,7 @@ const categoriesCache: {
 } = { items: [], lastFetched: 0 };
 const CATEGORIES_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
-const extractArrayPayload = (payload: unknown): any[] => {
+const extractArrayPayloadOrNull = (payload: unknown): any[] | null => {
   if (Array.isArray(payload)) return payload;
 
   const candidate = payload as any;
@@ -355,8 +355,10 @@ const extractArrayPayload = (payload: unknown): any[] => {
   if (Array.isArray(candidate?.items)) return candidate.items;
   if (Array.isArray(candidate?.data?.items)) return candidate.data.items;
 
-  return [];
+  return null;
 };
+
+const extractArrayPayload = (payload: unknown): any[] => extractArrayPayloadOrNull(payload) ?? [];
 
 const mapCategories = (
   payload: unknown,
@@ -686,6 +688,22 @@ export const brandApi = {
       const fallback = await this.getCategories(force);
       return fallback.length > 0 ? fallback : categoriesCache.items;
     }
+  },
+
+  /** The design editor must distinguish a successful empty taxonomy from an unavailable one. */
+  async getDesignCreatorCategories(): Promise<CategoryOption[]> {
+    const response = await apiClient.get('/categories', {
+      headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' },
+    });
+    const items = extractArrayPayloadOrNull(response?.data);
+    const validIdentity = (item: any) => Boolean(String(item?.id ?? '').trim() && String(item?.name ?? '').trim());
+    if (!items || items.some((category) => {
+      const types = category?.subCategories ?? category?.types;
+      return !validIdentity(category) || (types != null && (!Array.isArray(types) || types.some(type => !validIdentity(type))));
+    })) {
+      throw new Error('Invalid garment taxonomy response');
+    }
+    return mapCategoriesWithSubCategories(items);
   },
 
   async getFilterDimensions(): Promise<FilterDimensionOption[]> {

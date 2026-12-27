@@ -3,6 +3,16 @@ on:
   pull_request:
     paths:
       - 'src/pages/catalog/CreateDesign.tsx'
+      - 'src/features/designs/existingDraftMedia.ts'
+      - 'src/features/designs/existingDraftMedia.test.ts'
+      - 'src/features/designs/designTaxonomySelection.ts'
+      - 'src/features/designs/designTaxonomySelection.test.ts'
+      - 'src/query/creatorMetadataQueries.ts'
+      - 'src/api/BrandApi.ts'
+      - 'src/api/BrandApi.designTaxonomy.test.ts'
+      - 'src/features/designs/designPublishJob.ts'
+      - 'src/hooks/useDesignUpload.ts'
+      - 'src/api/DesignApi.ts'
       - 'src/components/custom-orders/CustomOrderConfigurationEditor.tsx'
       - 'src/__tests__/CustomOrderConfigurationEditor.test.tsx'
       - 'src/components/sizing/StableMeasurementOptions.tsx'
@@ -26,7 +36,7 @@ jobs:
         id: dependencies
         run: npm ci
       - name: Authoritative custom-order draft readiness regression
-        run: npx vitest run src/__tests__/CustomOrderConfigurationEditor.test.tsx
+        run: npx vitest run src/__tests__/CustomOrderConfigurationEditor.test.tsx src/features/designs/existingDraftMedia.test.ts src/features/designs/designTaxonomySelection.test.ts src/api/BrandApi.designTaxonomy.test.ts
       - name: Build actual design composer
         id: build
         if: ${{ !cancelled() && steps.dependencies.conclusion == 'success' }}

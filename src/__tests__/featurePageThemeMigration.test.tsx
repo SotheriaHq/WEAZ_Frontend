@@ -42,6 +42,7 @@ vi.mock('@/api/MarketApi', () => ({
 vi.mock('@/api/BrandApi', () => ({
   brandApi: {
     getCategoriesWithSubCategories: getCategoriesMock,
+    getDesignCreatorCategories: getCategoriesMock,
     getCollectionDetail: vi.fn(),
     getSignedFileUrl: vi.fn(),
   },
