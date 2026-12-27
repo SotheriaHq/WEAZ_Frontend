@@ -1107,3 +1107,108 @@ for(const width of [390,1363]){
     expect(billingWrites).toEqual([]);
   });
 }
+
+for(const [width,guest,visitor] of [[390,true,true],[1440,false,true],[760,false,false]] as const){
+  test(`All Collections opens the exact public card by text, cover, and keyboard and restores list at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:800});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await installOwnerMocks(page,visitor,false,true,guest,width===1440?'dark':'light');
+    const publicCollection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2};
+    const listing=[publicCollection,{...publicCollection,id:'private-collection',title:'Private fixture collection',visibility:'PRIVATE'},{...publicCollection,id:'draft-collection',title:'Draft fixture collection',status:'DRAFT',publicationStatus:'DRAFT'}];
+    await page.route(new RegExp('/store-collections/user/'+brandId+'(?:\\?|$)'),route=>{
+      if(route.request().method()!=='GET')return route.fallback();
+      return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{items:listing,hasNextPage:false}})});
+    });
+    const collectionReads:string[]=[],writes:string[]=[];
+    page.on('request',req=>{
+      const path=new URL(req.url()).pathname;
+      if(req.method()==='GET'&&/\/(?:store-collections|collections)\/(?:collection-01|private-collection|draft-collection)$/.test(path))collectionReads.push(path.split('/').at(-1)!);
+      if(!['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/saved/check/batch')&&/\/(?:bag|cart|orders|checkout|payments|saved|collections|store-collections)(?:\/|$)/.test(path))writes.push(path);
+    });
+    await page.goto('/profile/'+brandId+'?tab=Store&storeView=collections');
+    await dismissConsent(page);
+    const main=page.locator('main'),listHeading=main.getByRole('heading',{name:'All Collections',exact:true});
+    const card=main.getByRole('button').filter({hasText:'Fixture Collection'}).first();
+    await expect(listHeading).toBeVisible({timeout:30000});
+    await expect(card).toBeVisible();
+    await expect(main.getByText('Private fixture collection',{exact:true})).toHaveCount(0);
+    await expect(main.getByText('Draft fixture collection',{exact:true})).toHaveCount(0);
+    const url=page.url();
+    for(const activation of ['text','cover','keyboard']){
+      // Reveal the exact activation target, not merely a visible portion of
+      // the card. A portrait cover can be visible while the title is still
+      // below the viewport and the fixed mobile dock.
+      const target=activation==='text'?card.getByText('Fixture Collection',{exact:true})
+        :activation==='cover'?card.getByRole('img',{name:'Fixture Collection'}):card;
+      const usableViewport=async()=>{
+        const visibleDock=page.locator('nav[aria-label="Primary navigation"] .island-dock-pill:visible');
+        const dock=await visibleDock.count()?await visibleDock.last().boundingBox():null;
+        return {top:150,bottom:Math.min(page.viewportSize()!.height-24,dock?dock.y-12:Infinity)};
+      };
+      const visibleTargetCenter=async()=>{
+        const box=await target.boundingBox(),usable=await usableViewport();
+        const center=box?box.y+box.height/2:null;
+        return {center,usable,visible:center!==null&&center>=usable.top&&center<=usable.bottom};
+      };
+      await page.mouse.move(width/2,400);
+      for(let attempt=0;attempt<8;attempt++){
+        const state=await visibleTargetCenter();
+        if(state.visible)break;
+        const delta=state.center===null?250:Math.round(state.center-(state.usable.top+state.usable.bottom)/2);
+        await page.mouse.wheel(0,Math.max(-350,Math.min(350,delta)));
+        await page.waitForTimeout(200);
+      }
+      expect((await visibleTargetCenter()).visible,`Reveal ${activation} within the unobstructed viewport`).toBe(true);
+      if(activation==='text'){
+        // A visitor's long intrinsic tag formerly alternated between 11px
+        // and 9px each frame, shifting the card by a fractional pixel.
+        const tag=main.getByText('#a-long-specialty-without-spaces',{exact:true});
+        await expect(tag).toBeVisible();
+        expect(await tag.evaluate(node=>{
+          const chip=node.parentElement!;
+          const range=document.createRange();
+          range.selectNodeContents(node);
+          const outer=chip.getBoundingClientRect();
+          return [...range.getClientRects()].every(r=>r.left>=outer.left&&r.right<=outer.right&&r.top>=outer.top&&r.bottom<=outer.bottom);
+        })).toBe(true);
+        const samples=await target.evaluate(async node=>{
+          const values:string[]=[];
+          for(let i=0;i<60;i++){
+            await new Promise<void>(done=>requestAnimationFrame(()=>done()));
+            const r=node.getBoundingClientRect();
+            values.push(JSON.stringify([r.x,r.y,r.width,r.height]));
+          }
+          return [...new Set(values)];
+        });
+        expect(samples, 'Collection title must not oscillate at subpixel precision').toHaveLength(1);
+      }
+      const positionHandle=await page.evaluateHandle(()=>({y:0,captured:false}));
+      await card.evaluate((node,{position,keyboard})=>{
+        node.addEventListener(keyboard?'keydown':'click',()=>{
+          position.y=node.getBoundingClientRect().y;
+          position.captured=true;
+        },{capture:true,once:true});
+      },{position:positionHandle,keyboard:activation==='keyboard'});
+      if(activation==='keyboard')await card.press('Enter');
+      else await target.click();
+      const before=await positionHandle.jsonValue();
+      await positionHandle.dispose();
+      expect(before.captured).toBe(true);
+      const details=main.locator('[aria-label="Collection details"]');
+      await expect(details.getByRole('heading',{name:'Fixture Collection',exact:true})).toBeVisible({timeout:30000});
+      await expect(listHeading).not.toBeVisible();
+      await expect(page).toHaveURL(url);
+      await expect(details.getByRole('button',{name:'Bag All'})).toBeVisible();
+      await details.getByRole('button',{name:'Store',exact:true}).click();
+      await expect(listHeading).toBeVisible();
+      await expect(card).toBeFocused();
+      await expect.poll(async()=>Math.abs(((await card.boundingBox())?.y??10000)-before.y)).toBeLessThan(35);
+      await expect(page).toHaveURL(url);
+    }
+    expect(collectionReads).toContain('collection-01');
+    expect(collectionReads).not.toContain('private-collection');
+    expect(collectionReads).not.toContain('draft-collection');
+    expect(writes).toEqual([]);
+    await noHorizontalOverflow(page);
+  });
+}

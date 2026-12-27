@@ -296,10 +296,10 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                   return (
                     <Tag
                       key={tag}
-                      label={profile.isOwner ? <span className="min-w-0 break-all whitespace-normal text-[10px] font-bold">#{tag}</span> : <FitText text={`#${tag}`} maxPx={11} minPx={7} className="font-bold" />}
+                      label={<span className="min-w-0 break-all whitespace-normal text-[10px] font-bold">#{tag}</span>}
                       color={color}
                       size="xs"
-                      className={profile.isOwner ? "max-w-full min-w-0 !whitespace-normal" : "max-w-full min-w-0"}
+                      className="max-w-full min-w-0 !whitespace-normal"
                     />
                   );
                 })}
