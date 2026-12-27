@@ -101,7 +101,7 @@ export interface ProductTilePriceProps {
 
 function ProductTilePrice({ price, compareAt, className = '', children, groupedWrap = false }: ProductTilePriceProps) {
   const amount = (value: string) => groupedWrap
-    ? value.split(/(?<=,)(?=\d{3}(?:[,\.]|$))/).map((part, index) => (
+    ? value.split(/(?<=,)(?=\d{3}(?:[,.]|$))/).map((part, index) => (
       <React.Fragment key={index}>{index > 0 && <wbr />}{part}</React.Fragment>
     ))
     : value;

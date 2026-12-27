@@ -54,7 +54,7 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
       let items=naturalFixture?[product,secondProduct,thirdProduct,...extraProducts]:storeCounts?[product,secondProduct,...extraProducts]:[product,...extraProducts];
       if(searchFixture&&query==='ow'){await new Promise(resolve=>setTimeout(resolve,500));return ok({catalogScope,items:[scopedProduct({...product,id:'stale-search-fixture',name:'Owner stale response'})],total:1,hasNextPage:false,nextCursor:null});}
       if(footerFixture) items=[
-        {...product,name:'Lagos Teal Woven Tailored Set',price:1000,effectivePrice:1000,...(!visitor?{totalStock:123456}:{})},
+        {...product,name:'Lagos Teal Woven Tailored Set',price:visitor?1000:95000,effectivePrice:visitor?1000:95000,...(!visitor?{totalStock:123456}:{})},
         {...product,id:'footer-long-price',name:'Navy Silver Ceremony Kaftan Product Lifecycle Fixture',thumbnail:landscapeCover,images:[{url:landscapeCover}],price:987654321.25,effectivePrice:987654321.25,...(!visitor?{totalStock:2,isLowStock:true}:{}),...(visitor ? {brand:{...product.brand,acceptsOrders:false}} : {})},
         {...product,id:'footer-sale',name:'Indigo Ivory Jacquard Midi Fixture',thumbnail:squareCover,images:[{url:squareCover}],price:123456789.25,salePrice:87654321.25,effectivePrice:87654321.25,isOnSale:true,...(!visitor?{publicationStatus:'DRAFT',isActive:false,totalStock:0}:{})},
       ];
@@ -978,6 +978,10 @@ for (const width of [320, 390, 711, 760, 853, 1024, 1280, 1440, 1920]) {
     await dismissConsent(page);
     const footers=page.locator('[data-product-tile-footer]');
     await expect(footers).toHaveCount(3,{timeout:30000});
+    const draftReminder=page.getByRole('heading',{name:'Continue your draft?',exact:true});
+    await expect(draftReminder).toBeVisible();
+    await page.getByRole('button',{name:'Later',exact:true}).click();
+    await expect(draftReminder).toHaveCount(0);
     if(width===1280){
       // Reproduce the reported tiled-browser card width on the real Studio grid.
       for(let attempt=0;attempt<4;attempt++){
@@ -1003,6 +1007,7 @@ for (const width of [320, 390, 711, 760, 853, 1024, 1280, 1440, 1920]) {
         maxOverflow:Math.max(price.scrollWidth-price.clientWidth,action.scrollWidth-action.clientWidth,button.scrollWidth-button.clientWidth,meta.scrollWidth-meta.clientWidth), text:price.textContent,
         titleGap:m.top-title.getBoundingClientRect().bottom, metaGap:f.top-m.bottom, labelVisible, labelLines:rects(label).length, statusLines:rects(status).length,
         iconWidth:icon.getBoundingClientRect().width, buttonHeight:b.height, buttonWidth:b.width, priceWidth:p.width, priceFont:Number.parseFloat(getComputedStyle(priceLabel).fontSize),
+        priceLines:new Set(rects(priceLabel).filter(r=>r.width>0).map(r=>Math.round(r.top))).size,
         editAbove:e.bottom<=f.top+1&&e.left>=m.right-1&&e.top<m.bottom, stockVisible:rects(stock).every(r=>r.left>=m.left-1&&r.right<=m.right+1),metaText:meta.textContent};
     }));
     console.log('Studio owner price/action geometry',width,JSON.stringify(geometry));
@@ -1014,6 +1019,7 @@ for (const width of [320, 390, 711, 760, 853, 1024, 1280, 1440, 1920]) {
     expect(geometry.some(card=>card.metaText?.includes('123456 in stock'))).toBe(true);
     expect(geometry.some(card=>card.metaText?.includes('2 in stock'))).toBe(true);
     expect(geometry.some(card=>card.metaText?.includes('Draft')&&card.metaText?.includes('Out of stock'))).toBe(true);
+    expect(geometry.some(card=>card.text?.includes('95,000')&&card.priceLines===1)).toBe(true);
     expect(geometry.some(card=>card.text?.includes('987,654,321.25'))).toBe(true);
     expect(geometry.some(card=>card.text?.includes('123,456,789.25')&&card.text?.includes('87,654,321.25'))).toBe(true);
     const firstCard=footers.first().locator('xpath=ancestor::article[1]');
@@ -1023,6 +1029,7 @@ for (const width of [320, 390, 711, 760, 853, 1024, 1280, 1440, 1920]) {
     await page.keyboard.press('Tab');await expect(bag).toBeFocused();
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath('studio-product-footer.png'),fullPage:true});
+    await firstCard.locator('xpath=..').screenshot({path:info.outputPath('studio-product-grid.png')});
   });
 }
 
@@ -1033,6 +1040,10 @@ test('Studio compact disabled Bag It controls keep the same footer geometry',asy
   await dismissConsent(page);
   const footers=page.locator('[data-product-tile-footer]');
   await expect(footers).toHaveCount(3,{timeout:30000});
+  const draftReminder=page.getByRole('heading',{name:'Continue your draft?',exact:true});
+  await expect(draftReminder).toBeVisible();
+  await page.getByRole('button',{name:'Later',exact:true}).click();
+  await expect(draftReminder).toHaveCount(0);
   for(const footer of await footers.all()){
     await expect(footer.getByRole('button',{name:'Bag It'})).toBeDisabled();
     expect(await footer.evaluate(el=>{
