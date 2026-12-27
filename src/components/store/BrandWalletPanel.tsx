@@ -145,7 +145,7 @@ const BrandWalletPanel: React.FC = () => {
               <span>{metric.label}</span>
               <AruIconGlyph def={metric.iconDef} size={16} />
             </div>
-            <div className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{loading ? '…' : metric.value}</div>
+            <div className={`mt-1 text-lg [overflow-wrap:anywhere] ${loading ? 'font-semibold text-gray-900 dark:text-white' : 'aru-price-current font-bold'}`}>{loading ? '…' : metric.value}</div>
           </div>
         ))}
       </div>
