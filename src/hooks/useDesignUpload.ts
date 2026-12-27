@@ -5,6 +5,8 @@ import { normalizeMediaViewSlot } from '@/utils/contentIntegrity';
 import {
   finalizeDesignUploads,
   initializeDesignUploads,
+  initializeDesignMediaUploads,
+  getDesignDetail,
   resolveDesignId,
   type CompletionDto,
   type DesignFitPreference,
@@ -12,6 +14,9 @@ import {
   type DesignTargetAgeGroup,
   type PresignEntry,
 } from '../api/DesignApi';
+import { getApiSecurityIdentity, getApiSessionScope } from '@/api/httpClient';
+import { createIdempotencyKey } from '@/api/idempotency';
+import { persistExistingDraftMedia, type ExistingDraftMediaBaseline, type ExistingDraftMediaSession } from '@/features/designs/existingDraftMedia';
 import { WEB_UPLOAD_POLICIES, assertValidUploadFiles } from '@/utils/uploadValidation';
 import { addClientDiagnostic } from '@/utils/clientDiagnostics';
 import { preprocessImageFile } from '@/utils/imagePreprocess';
@@ -466,6 +471,7 @@ export function useDesignUpload() {
   const [error, setError] = useState<Error | null>(null);
   const activeXhrsRef = useRef<Set<XMLHttpRequest>>(new Set());
   const mountedRef = useRef(true);
+  const existingDraftSession = useRef<ExistingDraftMediaSession>({});
 
   useEffect(() => {
     mountedRef.current = true;
@@ -705,6 +711,63 @@ export function useDesignUpload() {
     }
   }, []);
 
+  const saveExistingMedia = useCallback(async (
+    baseline: ExistingDraftMediaBaseline,
+    items: MediaItem[],
+    coverIndex: number,
+  ) => {
+    if (mountedRef.current) {
+      setIsUploading(true);
+      setProgress(0);
+      setPerFileProgress({});
+      setError(null);
+    }
+    const progressById: Record<string, number> = {};
+    try {
+      return await persistExistingDraftMedia(baseline, items, coverIndex, existingDraftSession.current, {
+        read: designId => getDesignDetail(designId, { forceRefresh: true }),
+        prepare: async additions => {
+          const prepared = await prepareDesignUploadItems(additions);
+          assertValidUploadFiles(prepared.map(item => item.file), WEB_UPLOAD_POLICIES.designMedia);
+          return prepared;
+        },
+        initialize: (designId, prepared) => initializeDesignMediaUploads(designId, prepared.map(({ file, viewSlot }) => ({
+          name: file.name, type: file.type, size: file.size, viewSlot,
+        }))),
+        upload: async (entry, file) => {
+          let attempt = 0;
+          for (;;) {
+            try {
+              await uploadPresignedFile(entry, file, value => {
+                progressById[entry.fileId] = clamp(value);
+                if (mountedRef.current) {
+                  setPerFileProgress({ ...progressById });
+                  setProgress(computeAggregateProgress(progressById, Math.max(1, items.length - baseline.rows.length)));
+                }
+              }, activeXhrsRef);
+              return;
+            } catch (uploadError) {
+              if (++attempt > MAX_RETRY_ATTEMPTS) throw uploadError;
+              await sleep(RETRY_DELAY_MS * attempt);
+            }
+          }
+        },
+        finalize: (designId, completions, options) => finalizeDesignUploads(designId, completions, false, { action: 'draft', ...options }),
+        idempotencyKey: createIdempotencyKey,
+        currentScope: () => JSON.stringify([getApiSecurityIdentity(), getApiSessionScope()]),
+      });
+    } catch (caughtError) {
+      const normalizedError = caughtError instanceof Error ? caughtError : new Error('Draft visual assets could not be saved');
+      if (mountedRef.current) setError(normalizedError);
+      throw caughtError;
+    } finally {
+      if (mountedRef.current) {
+        setIsUploading(false);
+        setPerFileProgress({});
+      }
+    }
+  }, []);
+
   const cancelUploads = useCallback(() => {
     for (const xhr of Array.from(activeXhrsRef.current)) {
       xhr.abort();
@@ -712,7 +775,7 @@ export function useDesignUpload() {
     activeXhrsRef.current.clear();
   }, []);
 
-  return { uploadDesign, cancelUploads, isUploading, progress, perFileProgress, error } as const;
+  return { uploadDesign, saveExistingMedia, cancelUploads, isUploading, progress, perFileProgress, error } as const;
 }
 
 export default useDesignUpload;

@@ -47,6 +47,14 @@ for (const width of [320, 360, 390, 430, 1363, 1440]) {
     await expect(page.getByRole('table').getByText(product.name)).toBeVisible({ timeout: 20000 });
     const table = page.getByRole('table');
     const title = page.getByRole('heading', { name: 'Content Management', exact: true });
+    const assertSingleHeader = async () => {
+      await expect(title).toHaveCount(1);
+      await expect(page.locator('h1')).toHaveCount(1);
+      await expect(page.getByText('Review products, designs and media.', { exact: true })).toHaveCount(1);
+      await expect(page.getByRole('heading', { name: 'Content Review', exact: true })).toHaveCount(0);
+      await expect(page.getByText(/Product and design submissions that need media integrity review|Moderate and review products/)).toHaveCount(0);
+    };
+    await assertSingleHeader();
     const search = page.getByPlaceholder('Search products...');
     const tabs = ['📦 Products', '🧵 Designs', '🗂️ Collections', 'CR Reviews / Pending Review'].map(name => page.getByRole('button', { name, exact: true }));
     const titleBox = (await title.boundingBox())!;
@@ -70,18 +78,23 @@ for (const width of [320, 360, 390, 430, 1363, 1440]) {
     await page.keyboard.press('Enter');
     await expect(tabs[1]).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByPlaceholder('Search designs...')).toBeVisible();
+    await assertSingleHeader();
     for (const filter of ['Design visibility', 'Design status', 'Design sort order']) {
       await expect(page.getByRole('button', {name:filter,exact:true})).toBeVisible();
     }
     await tabs[2].click();
     await expect(tabs[2]).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByPlaceholder('Search collections...')).toBeVisible();
+    await assertSingleHeader();
     await tabs[3].click();
     const reviewTable = page.getByRole('table');
     await expect(reviewTable.getByText('Synthetic review')).toBeVisible({timeout:20000});
-    const reviewHeading = page.getByRole('heading', {name:'Content Review', exact:true});
+    await assertSingleHeader();
+    const categoryNote = page.getByRole('note', { name: 'Category approval rule' });
+    await expect(categoryNote).toBeVisible();
+    await expect(categoryNote).toHaveText('Content approval does not approve a proposed category. Pending categories stay out of public category search and filters.');
     const reviewBox = (await reviewTable.boundingBox())!;
-    const reviewTitleBox = (await reviewHeading.boundingBox())!;
+    const reviewTitleBox = (await categoryNote.boundingBox())!;
     expect(reviewBox.y-reviewTitleBox.y).toBeLessThanOrEqual(width>=1280?275:710);
     if(width>=1280) expect(reviewBox.y).toBeLessThanOrEqual(500);
     for (const filter of [page.getByPlaceholder('Search title or brand'),page.getByPlaceholder('Brand ID'),page.getByLabel('Submitted after'),page.getByLabel('Submitted before'),page.getByRole('button',{name:'Refresh',exact:true}), page.getByRole('button',{name:'Clear filters',exact:true}),...['Submission status','Content type','Trust tier','Review mode'].map(name=>page.getByRole('button',{name,exact:true}))]) {

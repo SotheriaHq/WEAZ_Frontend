@@ -489,13 +489,11 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 sm:gap-y-2">
         <div className="min-w-0 flex-1 basis-60">
-          {embedded ? (
-            <h2 className="text-base font-bold leading-tight text-gray-900 dark:text-white">Content Review</h2>
-          ) : (
+          {!embedded && (
             <h1 className="text-xl font-bold leading-tight text-gray-900 dark:text-white">Content Review</h1>
           )}
-          <p className="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-            Product and design submissions that need media integrity review. Approving content does not approve a proposed category; pending categories stay out of public category search and filters.
+          <p role="note" aria-label="Category approval rule" className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+            Content approval does not approve a proposed category. Pending categories stay out of public category search and filters.
           </p>
         </div>
         <button
