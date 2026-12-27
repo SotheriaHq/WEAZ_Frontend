@@ -12,7 +12,7 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false,upgradeFixture=false){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false,footerFixture?: "active" | "disabled",upgradeFixture=false){
   const secondProduct={...product,...(naturalFixture ? { thumbnail:landscapeCover, images:[{url:landscapeCover}] } : {}),id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
   const thirdProduct={...product,id:'product-03',name:'Square fixture garment',thumbnail:squareCover,images:[{url:squareCover}]};
   const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
@@ -20,7 +20,7 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
   const failedDesign={...design,id:'failed-design-01',title:'Owner Failed Design',status:'FAILED',publicationStatus:'FAILED'};
   const draftDesign={...design,id:'draft-design-01',title:'Owner Draft Design',status:'DRAFT',publicationStatus:'DRAFT',visibility:'PRIVATE'};
   const baseViewer=visitor ? {id:'22222222-2222-4222-8222-222222222222',type:'REGULAR',role:'USER',firstName:'Fixture',lastName:'Shopper',username:'fixtureshopper',isEmailVerified:true,gender:'MAN',email:'synthetic@example.invalid'} : user;
-  const viewer={...baseViewer,themePreference:theme};
+  const viewer={...baseViewer,themePreference:theme,...(footerFixture ? { verificationStatus:footerFixture==='active'?'APPROVED':'NOT_VERIFIED' } : {})};
   const visitorDesign={...design,title:'A deliberately exceptionally long full garment title with details visible in narrow cards',brandName:'Fixture Atelier',username:'fixtureatelier',minPrice:1234567.89,maxPrice:9876543.21,threadsCount:4,commentsCount:8};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewer.id,sid:"33333333-3333-4333-8333-333333333333",authVersion:1,role:"USER"})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue,isGuest,fixtureTheme})=>{
@@ -53,6 +53,11 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
       const extraProducts=searchFixture?Array.from({length:9},(_,i)=>({...product,id:`search-fixture-${i}`,name:`Owner garment ${i+1} with full long label`,price:95000+i})):[];
       let items=naturalFixture?[product,secondProduct,thirdProduct,...extraProducts]:storeCounts?[product,secondProduct,...extraProducts]:[product,...extraProducts];
       if(searchFixture&&query==='ow'){await new Promise(resolve=>setTimeout(resolve,500));return ok({catalogScope,items:[scopedProduct({...product,id:'stale-search-fixture',name:'Owner stale response'})],total:1,hasNextPage:false,nextCursor:null});}
+      if(footerFixture) items=[
+        {...product,name:'Short fixture',price:1000,effectivePrice:1000},
+        {...product,id:'footer-long-price',name:'Long synthetic ceremony garment with a three line title',price:987654321.25,effectivePrice:987654321.25,...(visitor ? {brand:{...product.brand,acceptsOrders:false}} : {})},
+        {...product,id:'footer-sale',name:'Sale fixture garment',price:123456789.25,salePrice:87654321.25,effectivePrice:87654321.25,isOnSale:true},
+      ];
       if(category) items=items.filter(item=>item.categorySlug===category);
       if(query) items=items.filter(item=>item.name.toLowerCase().includes(query));
       if(url.searchParams.get('sortBy')==='price_asc') items.sort((a,b)=>a.price-b.price);
@@ -964,14 +969,89 @@ for (const theme of ['light', 'dark'] as const) for (const item of headerCases) 
   });
 }
 
+for (const width of [320, 390, 760, 1440, 1920]) {
+  test(`Studio product footers use their card width instead of price length at ${width}px`, async ({page}, info) => {
+    await page.setViewportSize({width,height:950});
+    await installOwnerMocks(page,false,false,true,false,'light',false,false,false,'active');
+    await page.goto('/studio/store');
+    await dismissConsent(page);
+    const footers=page.locator('[data-product-tile-footer]');
+    await expect(footers).toHaveCount(3,{timeout:30000});
+    const geometry=await footers.evaluateAll(elements=>elements.map(footer=>{
+      const price=footer.querySelector('[data-product-tile-footer-price]')!;
+      const action=footer.querySelector('[data-product-tile-footer-actions]')!;
+      const button=action.querySelector('button')!;
+      const f=footer.getBoundingClientRect(), p=price.getBoundingClientRect(), a=action.getBoundingClientRect(), b=button.getBoundingClientRect();
+      return {width:f.width, breakpoint:19*parseFloat(getComputedStyle(document.documentElement).fontSize), stacked:a.top>=p.bottom-1, inside:b.right<=f.right+1&&b.left>=f.left-1&&p.right<=f.right+1,
+        gap:a.top-p.bottom, maxOverflow:Math.max(price.scrollWidth-price.clientWidth,action.scrollWidth-action.clientWidth), text:price.textContent};
+    }));
+    expect(geometry.every(card=>Math.abs(card.width-geometry[0].width)<2)).toBe(true);
+    expect(geometry.every(card=>card.stacked===(card.width<card.breakpoint))).toBe(true);
+    expect(geometry.every(card=>card.inside && card.maxOverflow<=1)).toBe(true);
+    if(geometry[0].stacked) expect(geometry.every(card=>card.gap>=-1&&card.gap<=5)).toBe(true);
+    expect(geometry.some(card=>card.text?.includes('987,654,321.25'))).toBe(true);
+    expect(geometry.some(card=>card.text?.includes('123,456,789.25')&&card.text?.includes('87,654,321.25'))).toBe(true);
+    await noHorizontalOverflow(page);
+    await page.screenshot({path:info.outputPath('studio-product-footer.png'),fullPage:true});
+  });
+}
+
+test('Studio compact disabled Bag It controls keep the same footer geometry',async({page})=>{
+  await page.setViewportSize({width:390,height:900});
+  await installOwnerMocks(page,false,false,true,false,'dark',false,false,false,'disabled');
+  await page.goto('/studio/store');
+  await dismissConsent(page);
+  const footers=page.locator('[data-product-tile-footer]');
+  await expect(footers).toHaveCount(3,{timeout:30000});
+  for(const footer of await footers.all()){
+    await expect(footer.getByRole('button',{name:'Bag It'})).toBeDisabled();
+    expect(await footer.evaluate(el=>{
+      const price=el.querySelector('[data-product-tile-footer-price]')!.getBoundingClientRect();
+      const actions=el.querySelector('[data-product-tile-footer-actions]')!;
+      return actions.getBoundingClientRect().top>=price.bottom-1&&actions.scrollWidth<=actions.clientWidth+1;
+    })).toBe(true);
+  }
+});
+
+for(const width of [320, 760, 1440]){
+  test(`public Store mixed prices retain stacked Bag It and order availability at ${width}px`,async({page},info)=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,true,false,true,false,'light',false,false,false,'active');
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const cards=page.locator('[data-card-branch="product"]');
+    await expect(cards).toHaveCount(3,{timeout:30000});
+    for(const card of await cards.all()){
+      const bag=card.getByRole('button',{name:'Bag It'});
+      await expect(bag).toBeVisible();
+      const result=await card.evaluate(el=>{
+        const button=el.querySelector('button[aria-label="Bag It"]')!;
+        const price=el.querySelector('.aru-price-current')!;
+        const former=el.querySelector('.aru-price-former');
+        const r=el.getBoundingClientRect(),b=button.getBoundingClientRect(),p=price.getBoundingClientRect();
+        return {stacked:b.top>=p.bottom-1 && (!former || b.top>=former.getBoundingClientRect().bottom-1),inside:p.left>=r.left-1&&p.right<=r.right+1&&b.left>=r.left-1&&b.right<=r.right+1,price:price.textContent};
+      });
+      expect(result.stacked&&result.inside).toBe(true);
+      if(result.price?.includes('987,654,321.25')) await expect(bag).toBeDisabled();
+      else await expect(bag).toBeEnabled();
+    }
+    await noHorizontalOverflow(page);
+    await page.screenshot({path:info.outputPath('public-product-footer.png'),fullPage:true});
+  });
+}
 
 for(const width of [390,1363]){
   test(`Studio Store Upgrade reaches the actual Billing & Subscriptions plans at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:850});
-    await installOwnerMocks(page,false,false,false,false,'light',false,false,false,true);
+    await installOwnerMocks(page,false,false,false,false,'light',false,false,false,undefined,true);
     const billingWrites:string[]=[];
     await page.route(/\/brands\/[^/]+\/subscription(?:[/?]|$)/,route=>{
-      if(!['GET','HEAD','OPTIONS'].includes(route.request().method())){
+      const request=route.request();
+      if(request.method()==='POST' && new URL(request.url()).pathname.endsWith('/subscription/notice')){
+        // The existing route-level notice claim is not a plan or payment mutation.
+        return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{notice:null}})});
+      }
+      if(!['GET','HEAD','OPTIONS'].includes(request.method())){
         billingWrites.push(route.request().method()+' '+new URL(route.request().url()).pathname);
         return route.abort();
       }

@@ -825,7 +825,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
             )}
           </ProductTile.Meta>
 
-          <div className={`mt-1 flex items-center justify-between gap-1.5 ${alignMarketCard ? 'min-w-0 flex-wrap' : ''}`}>
+          <div className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
             <ProductTile.Price
               price={formatPrice(product.effectivePrice, product.brand.currency)}
               compareAt={
@@ -838,6 +838,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
               <CustomOrderIndicator
                 pointsCount={product.customMeasurementKeys?.length}
                 size="sm"
+                className={product.customMeasurementKeys?.length ? 'mr-2.5' : undefined}
               />
             ) : null}
           </div>
