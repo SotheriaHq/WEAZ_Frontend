@@ -75,11 +75,30 @@ const geometry = (button: Locator) => button.evaluate(el => {
   return {x:icon.x-r.x,y:icon.y-r.y,w:icon.width,h:icon.height,buttonW:r.width,buttonH:r.height};
 });
 
-for (const width of [320,390,1363]) test(`Studio Messages unread count is a fixed backgroundless purple numeral at ${width}px`, async ({page}) => {
+for (const [caseIndex,width] of [320,320,320,320,320,320,390,1363].entries()) test(`Studio Messages unread count is a fixed backgroundless purple numeral at ${width}px (case ${caseIndex+1})`, async ({page},info) => {
   await page.setViewportSize({width,height:900});
   let resolveCount!: (value:number)=>void;
   const count = new Promise<number>(resolve=>{resolveCount=resolve;});
   await setup(page,count);
+  await page.addInitScript(() => {
+    const history: string[] = [];
+    const nodes = new WeakMap<Element,number>();
+    let next = 0, previous = '';
+    const identify=(node:Element|null)=>{ if(!node)return null; if(!nodes.has(node))nodes.set(node,++next);return nodes.get(node); };
+    const record=()=>{
+      const nav=document.querySelector('nav[aria-label="Studio navigation"]');
+      const sheet=document.getElementById('island-more-sheet');
+      const more=nav?.querySelector('[aria-controls="island-more-sheet"]')??null;
+      const messages=[...document.querySelectorAll('button')].filter(el=>/^Messages(?:, \d+ unread)?$/.test(el.getAttribute('aria-label')??el.getAttribute('title')??'') && el.getBoundingClientRect().width>0);
+      const state=JSON.stringify({url:location.pathname+location.search,nav:identify(nav),sheet:identify(sheet),more:identify(more),expanded:more?.getAttribute('aria-expanded'),messages:messages.map(el=>[identify(el),el.getAttribute('aria-label'),el.textContent]),focused:document.activeElement?.getAttribute('aria-label')});
+      if(state!==previous){history.push(Math.round(performance.now())+' '+state);previous=state;if(history.length>80)history.shift();}
+    };
+    document.addEventListener('DOMContentLoaded',()=>{new MutationObserver(record).observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});record();});
+    (window as Window & {fixtureNavHistory?: string[]}).fixtureNavHistory=history;
+  });
+  const requests:string[]=[];
+  page.on('requestfinished',request=>{const path=new URL(request.url()).pathname;if(/auth\/(?:profile|refresh)|store\/status|messaging\/unread-count/.test(path))requests.push(path);});
+  try {
   await page.goto('/studio');
   await dismissConsent(page);
   const more = page.getByRole('button',{name:/More sections/});
@@ -106,6 +125,11 @@ for (const width of [320,390,1363]) test(`Studio Messages unread count is a fixe
   Object.keys(before).forEach(key=>expect(Math.abs(before[key as keyof typeof before]-after[key as keyof typeof after])).toBeLessThanOrEqual(1));
   await button.click();
   await expect(page).toHaveURL(/\/studio\/messages(?:[?#]|$)/);
+  } catch(error){
+    const navHistory=await page.evaluate(()=>(window as Window & {fixtureNavHistory?: string[]}).fixtureNavHistory??[]);
+    console.log(JSON.stringify({case:info.title,requests,navHistory}));
+    throw error;
+  }
 });
 
 for (const width of [390,1363]) test(`Profile menu names Studio workspace while retaining the Store tab at ${width}px`, async ({page}) => {
