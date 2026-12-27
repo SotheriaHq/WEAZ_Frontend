@@ -179,7 +179,7 @@ const formatHoldTypeLabel = (value?: string | null) => {
 
 // Balance amounts stay on one line; longer figures step down a size so they fit.
 const balanceAmountSizeClass = (text: string) =>
-  text.length > 14 ? 'text-xs sm:text-sm' : text.length > 11 ? 'text-sm sm:text-base' : 'text-base sm:text-lg';
+  text.length > 14 ? 'text-xs sm:text-sm max-[359px]:text-[11px]' : text.length > 11 ? 'text-sm sm:text-base max-[359px]:text-xs' : 'text-base sm:text-lg';
 
 const formatIncomingStageLabel = (stage?: string | null) =>
   String(stage || 'PAYMENT')
@@ -722,7 +722,7 @@ const FinancePage: React.FC = () => {
           {balanceFigures.map((figure) => {
             const amountText = !overview ? '—' : formatCurrency(figure.value);
             return (
-            <div key={figure.label} className={`min-w-0 rounded-xl bg-white/65 px-3 py-2 max-[359px]:px-1.5 dark:bg-black/20 ${figure.label === 'Waiting orders' || figure.label === 'Refunds processing' ? 'col-span-2' : ''}`}>
+            <div key={figure.label} className={`min-w-0 rounded-xl bg-white/65 px-3 py-2 max-[359px]:px-1.5 dark:bg-black/20 ${figure.label === 'Waiting orders' || figure.label === 'Refunds processing' ? 'col-span-2' : amountText.length > 16 ? 'max-[479px]:col-span-2 lg:col-span-2' : ''}`}>
               <dt className="flex items-center gap-1.5 text-xs font-semibold text-purple-800 dark:text-purple-200">
                 <AruIconGlyph def={figure.iconDef} size={16} active />
                 {figure.label}

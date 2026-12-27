@@ -27,7 +27,7 @@ const lateOrder={...order,status:'IN_PRODUCTION',disputes:[],promisedProductionA
     {id:'activity-1',actorType:'BRAND',eventType:'EXTENSION_REQUESTED',createdAt:'2026-01-04T10:00:00Z',payloadJson:{reason:'UNREASONABLE_DELAY',nextStatus:'IN_PRODUCTION',id:'fixture-id-not-for-display'}},
     {id:'activity-2',actorType:'SYSTEM',eventType:'BRAND_NEW_SIGNAL',createdAt:'2026-01-04T11:00:00Z',payloadJson:null}
   ]};
-const financeOverview={currency:'NGN',availableBalance:15000,releasedBalance:490540,reservedPayoutBalance:123456789.12,paidOutBalance:24000,incomingCredits:12490540,totalOrders:4,queuedCustomHeldAmount:7000,queuedCustomOrderCount:2,pendingRefundAmount:1500};
+const financeOverview={currency:'NGN',availableBalance:15000,releasedBalance:490540,reservedPayoutBalance:123456789.12,paidOutBalance:123456789012.34,incomingCredits:12490540,totalOrders:4,queuedCustomHeldAmount:7000,queuedCustomOrderCount:2,pendingRefundAmount:1500};
 
 async function installOwnerMocks(page:Page, theme:'light'|'dark'='light',isLate=false){
   const profile={...user,themePreference:theme};
@@ -162,7 +162,7 @@ for(const [width,theme] of [[320,'light'],[600,'dark'],[1024,'light'],[1363,'dar
     await page.goto('/studio?tab=finance');
     await dismissConsent(page);
     const card=page.getByRole('region',{name:'Balance summary'});
-    for(const [label,value] of [['Released',490540],['Incoming',12490540],['Reserved',123456789.12]] as const){
+    for(const [label,value] of [['Released',490540],['Incoming',12490540],['Reserved',123456789.12],['Paid out',123456789012.34]] as const){
       const expected=new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(value);
       const amount=card.getByRole('term').filter({hasText:new RegExp('^'+label+'$')}).locator('xpath=..').getByText(expected,{exact:true});
       await expect(amount).toBeVisible({timeout:30000});
