@@ -331,7 +331,7 @@ export default function StoreManagement() {
               {commerce?.data?.canUpgrade && (
                 <button
                   type="button"
-                  onClick={() => navigate('/settings/subscriptions')}
+                  onClick={() => navigate('/settings?tab=subscription-billing&from=studio')}
                   className="hidden xl:inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 active:scale-95 transition border-0 shrink-0"
                   aria-label="Upgrade store plan"
                   title="Upgrade plan"
