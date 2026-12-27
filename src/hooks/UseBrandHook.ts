@@ -13,6 +13,7 @@ import type { AuthUserDto } from '../types/auth';
 import { env } from '../config/env';
 import { useReviewRuntimeFlags } from './useReviewRuntimeFlags';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
+import { resolveOwnerBrandLocation } from '@/lib/locationConsistency';
 import {
   fetchBrandCollectionsQuery,
   fetchBrandProfileQuery,
@@ -552,14 +553,7 @@ export const useBrandProfile = () => {
     ((brandProfile as unknown) as { username?: string | null } | null)?.username?.trim() ||
     user?.username ||
     '';
-  const profileLocation =
-    brandProfile?.location ||
-    user?.companyLocation ||
-    [user?.brandCity, user?.brandState, user?.brandCountry]
-      .filter((segment) => segment && segment.length > 0)
-      .join(', ') ||
-    user?.address ||
-    '';
+  const ownerLocation = resolveOwnerBrandLocation(brandProfile, user);
   const displayData = {
     brandName:
       user?.brandFullName ||
@@ -568,7 +562,7 @@ export const useBrandProfile = () => {
       profileUsername ||
       'Brand Name',
     username: profileUsername,
-    location: profileLocation,
+    location: ownerLocation.location,
     bannerImage: brandProfile?.bannerImage ?? null,
     bannerImageMeta: brandProfile?.bannerImageMeta ?? null,
     logoImage: brandProfile?.logoImage ?? null,
@@ -593,9 +587,9 @@ export const useBrandProfile = () => {
         user?.brandBusinessType ||
         (user?.type === 'BRAND' ? 'Fashion Brand' : 'Individual'),
     },
-    country: brandProfile?.country ?? user?.brandCountry ?? null,
-    state: brandProfile?.state ?? user?.brandState ?? null,
-    city: brandProfile?.city ?? user?.brandCity ?? null,
+    country: ownerLocation.country,
+    state: ownerLocation.state,
+    city: ownerLocation.city,
     verificationBadgeVisible:
       Boolean(brandProfile?.verificationBadgeVisible) ||
       Boolean(user?.verificationBadgeVisible),
