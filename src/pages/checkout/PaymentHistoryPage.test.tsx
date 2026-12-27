@@ -16,7 +16,7 @@ describe('payment history recovery', () => {
     render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);
     expect(await screen.findByText(/We’re confirming your payment/)).toBeTruthy();
     expect(screen.queryByText(/discrepancy/i)).toBeNull();
-    expect(screen.queryByText('Total charged')).toBeNull();
+    expect(screen.queryByText('Total charge')).toBeNull();
   });
   it('shows confirmed checkout-wide fee and exact gross only when returned by the owner read model', async () => {
     mock.list.mockResolvedValue({items:[{reference:'TH-UC-paid',gateway:'PAYSTACK',state:'ORDER_READY',amount:97500,paymentBreakdown:{scope:'PAYMENT',currency:'NGN',transactionNetMinor:9750000,processingFeeMinor:158630,totalDebitedMinor:9908630,differenceMinor:0,evidence:'VERIFIED'},currency:'NGN',createdAt:'2026-01-01',orderCount:1}],nextCursor:null});
@@ -27,6 +27,9 @@ describe('payment history recovery', () => {
     expect(row.getByText(/1,586.30/)).not.toBeVisible();
     fireEvent.click(row.getByText('Payment breakdown'));
     expect(disclosure).toHaveAttribute('open');
+    expect(row.getByText('Amount',{exact:true})).toBeVisible();
+    expect(row.getByText('Processing fee',{exact:true})).toBeVisible();
+    expect(row.getAllByText('Total charge',{exact:true})).toHaveLength(2);
     expect(row.getByText(/97,500.00/)).toBeVisible();
     expect(row.getByText(/1,586.30/)).toBeVisible();
     expect(row.getAllByText(/99,086.30/)).toHaveLength(2);
@@ -38,7 +41,7 @@ describe('payment history recovery', () => {
     expect(row.getAllByText(/99,086.30/).some(node => node.parentElement?.textContent?.includes('Debit under review'))).toBe(true);
     fireEvent.click(row.getByText('Payment breakdown'));
     expect(row.getByText('Not recorded')).toBeVisible();
-    expect(row.queryByText('Total charged')).toBeNull();
+    expect(row.queryByText('Total charge')).toBeNull();
   });
 
   it('does not attribute an unmatched currency breakdown to the buyer’s checkout', async () => {
