@@ -1,9 +1,9 @@
 import type { CompletionDto, PresignEntry } from '@/api/DesignApi';
 import type { MediaItem } from '@/types/media';
 import { normalizeDesignMediaResponse } from '@/utils/designMediaNormalization';
-import { toBackendMediaViewSlot } from '@/utils/contentIntegrity';
+import { MEDIA_VIEW_SLOT_OPTIONS, toBackendMediaViewSlot } from '@/utils/contentIntegrity';
 
-type DraftRow = { remoteId: string; fileId?: string; viewSlot: string };
+type DraftRow = { remoteId: string; fileId?: string; viewSlot?: string };
 export type ExistingDraftMediaBaseline = {
   designId: string;
   status: string;
@@ -23,6 +23,8 @@ type PendingBatch = {
   key: string;
   uploads?: PresignEntry[];
   completed: Map<number, CompletionDto>;
+  finalizeAttempted?: boolean;
+  partialRetryAttempted?: boolean;
 };
 
 export type ExistingDraftMediaSession = { current?: PendingBatch; inFlight?: boolean };
@@ -38,6 +40,9 @@ export type DraftMediaPersistenceDeps = {
   currentScope: () => string;
 };
 
+const backendRoles = new Set<string>(MEDIA_VIEW_SLOT_OPTIONS.map(option => option.value).filter(value => value !== 'INSPIRATION'));
+const explicitBackendRole = (value: string | undefined) => value !== undefined && backendRoles.has(value) ? value : undefined;
+
 const record = (value: unknown) => value && typeof value === 'object' ? value as Record<string, unknown> : {};
 
 export function readExistingDraftMediaBaseline(detail: unknown, designId: string): ExistingDraftMediaBaseline {
@@ -45,9 +50,11 @@ export function readExistingDraftMediaBaseline(detail: unknown, designId: string
   if (String(data.designId ?? data.id ?? data.legacyCollectionId ?? data.collectionId ?? '') !== designId) {
     throw new Error('The saved design could not be confirmed. Reopen the correct design before saving.');
   }
-  const rows = normalizeDesignMediaResponse(detail).map((media, index) => {
+  const rows = normalizeDesignMediaResponse(detail).map(media => {
     if (!media.remoteId) throw new Error('Existing visual assets could not be identified. Reopen the design before saving.');
-    return { remoteId: media.remoteId, fileId: media.fileId, viewSlot: toBackendMediaViewSlot(media.viewSlot, index) };
+    // Preserve legacy missing/unknown role state for readback equality. Never
+    // infer a persisted role from array position as proof of a new upload.
+    return { remoteId: media.remoteId, fileId: media.fileId, viewSlot: media.viewSlot };
   });
   if (new Set(rows.map(row => row.remoteId)).size !== rows.length) {
     throw new Error('Existing visual assets could not be identified. Reopen the design before saving.');
@@ -55,7 +62,7 @@ export function readExistingDraftMediaBaseline(detail: unknown, designId: string
   return {
     designId,
     status: String(data.publicationStatus ?? data.status ?? '').toUpperCase(),
-    draftVersion: typeof data.draftVersion === 'number' ? data.draftVersion : undefined,
+    draftVersion: typeof data.draftVersion === 'number' && Number.isSafeInteger(data.draftVersion) && data.draftVersion >= 0 ? data.draftVersion : undefined,
     coverId: typeof data.coverMediaId === 'string' && data.coverMediaId ? data.coverMediaId : undefined,
     rows,
   };
@@ -67,7 +74,7 @@ const sameSavedRows = (a: DraftRow[], b: DraftRow[]) =>
 
 function assertAppendOnly(baseline: ExistingDraftMediaBaseline, items: MediaItem[]) {
   if (items.length < baseline.rows.length || baseline.rows.some((row, index) =>
-    items[index]?.remoteId !== row.remoteId || toBackendMediaViewSlot(items[index]?.viewSlot, index) !== row.viewSlot)) {
+    items[index]?.remoteId !== row.remoteId || (explicitBackendRole(row.viewSlot) !== undefined && toBackendMediaViewSlot(items[index]?.viewSlot, index) !== row.viewSlot))) {
     throw new Error('Existing visual assets were removed, reordered or changed roles. That change is not saved. Restore their original order before continuing.');
   }
   const additions = items.slice(baseline.rows.length);
@@ -77,21 +84,45 @@ function assertAppendOnly(baseline: ExistingDraftMediaBaseline, items: MediaItem
   return additions as LocalMedia[];
 }
 
-function verifyAttached(
+function verifyAttachedRows(
   baseline: ExistingDraftMediaBaseline,
   current: ExistingDraftMediaBaseline,
   uploads: PresignEntry[],
   additions: LocalMedia[],
-  coverIndex: number,
 ) {
   if (current.status !== 'DRAFT' || current.rows.length !== baseline.rows.length + uploads.length ||
       !sameSavedRows(baseline.rows, current.rows.slice(0, baseline.rows.length))) return false;
-  if (!uploads.every((entry, index) => {
+  return uploads.every((entry, index) => {
     const row = current.rows[baseline.rows.length + index];
     return row.fileId === entry.fileId &&
-      row.viewSlot === toBackendMediaViewSlot(additions[index].viewSlot, baseline.rows.length + index);
-  })) return false;
-  return current.coverId === current.rows[coverIndex]?.remoteId;
+      explicitBackendRole(row.viewSlot) === toBackendMediaViewSlot(additions[index].viewSlot, baseline.rows.length + index);
+  });
+}
+
+function verifyFinalized(
+  current: ExistingDraftMediaBaseline,
+  batch: PendingBatch,
+  additions: LocalMedia[],
+  coverIndex: number,
+) {
+  return Boolean(batch.finalizeAttempted && batch.uploads &&
+    batch.baseline.draftVersion !== undefined &&
+    current.draftVersion === batch.baseline.draftVersion + 1 &&
+    verifyAttachedRows(batch.baseline, current, batch.uploads, additions) &&
+    current.coverId === current.rows[coverIndex]?.remoteId);
+}
+
+function canRetryPartialAttachment(
+  current: ExistingDraftMediaBaseline,
+  batch: PendingBatch,
+  additions: LocalMedia[],
+) {
+  return Boolean(batch.finalizeAttempted && batch.uploads &&
+    batch.completed.size === batch.uploads.length &&
+    batch.baseline.draftVersion !== undefined &&
+    current.draftVersion === batch.baseline.draftVersion &&
+    current.coverId === batch.baseline.coverId &&
+    verifyAttachedRows(batch.baseline, current, batch.uploads, additions));
 }
 
 /**
@@ -136,6 +167,7 @@ async function persistBatch(
     return baseline;
   }
   if (baseline.status !== 'DRAFT') throw new Error('New visual assets can only be saved through this draft flow. No changes were published.');
+  if (baseline.draftVersion === undefined) throw new Error('The current draft version could not be confirmed. Reopen the design before adding visual assets.');
   if (coverIndex < 0 || coverIndex >= items.length) throw new Error('Choose a valid cover image before saving.');
   const signature = JSON.stringify([items.map((item,index) => [item.id,toBackendMediaViewSlot(item.viewSlot,index)]),coverIndex]);
   let pending = session.current;
@@ -150,12 +182,24 @@ async function persistBatch(
   };
   const current = await read();
   const verified = (snapshot: ExistingDraftMediaBaseline, batch: PendingBatch) =>
-    batch.uploads && verifyAttached(batch.baseline, snapshot, batch.uploads, additions, coverIndex);
+    verifyFinalized(snapshot, batch, additions, coverIndex);
   if (pending && verified(current, pending)) {
     session.current = undefined;
     return current;
   }
-  if (current.status !== 'DRAFT' || !sameSavedRows(baseline.rows,current.rows) || current.coverId !== baseline.coverId) {
+  // The design-bound finalize attaches the files and then updates the cover
+  // and draft version in a separate transaction. A lost response between
+  // those steps is recoverable only when every attached row is exactly the
+  // original batch, the original cover/version remain unchanged, and we
+  // already attempted this exact finalize. Never replay after foreign edits.
+  const partialAttachment = pending && canRetryPartialAttachment(current, pending, additions);
+  if (partialAttachment && pending) {
+    if (pending.partialRetryAttempted) {
+      throw new Error('The same visual assets are attached but the original cover could not be confirmed after retry. Keep your files and reopen the draft for recovery.');
+    }
+    pending.partialRetryAttempted = true;
+  } else if (current.status !== 'DRAFT' || !sameSavedRows(baseline.rows,current.rows) ||
+      current.coverId !== baseline.coverId || current.draftVersion !== baseline.draftVersion) {
     throw new Error('The saved visual assets changed in another session. Reopen the draft before applying changes.');
   }
   if (!pending) {
@@ -206,6 +250,7 @@ async function persistBatch(
   const existingCoverId = items[coverIndex]?.remoteId;
   try {
     assertScope();
+    batch.finalizeAttempted = true;
     await deps.finalize(baseline.designId, completions, {
       ...(existingCoverId ? { coverMediaId: existingCoverId } : { coverIndex }),
       draftVersion: batch.baseline.draftVersion,

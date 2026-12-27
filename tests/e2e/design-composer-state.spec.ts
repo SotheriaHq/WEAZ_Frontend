@@ -198,8 +198,10 @@ async function installExistingDraft(page:Page,mode:'retry-save'|'publish'){
       finalizations.push({body,key});orderedActions.push(body.shouldPublish?'publish':'draft-finalize');
       if(!body.shouldPublish){
         if(finalizations.length===1)await firstFinalizeBarrier;
-        if(mode==='retry-save'&&finalizations.length===1)return response(route,null,503);
         medias=body.completions.map((completion:any,index:number)=>({id:'fixture-media-'+index,fileUploadId:completion.fileId,viewSlot:completion.viewSlot,orderIndex:index,file:{id:completion.fileId,url:cover}}));
+        // The actual server attaches media before the independent cover/version
+        // update. Simulate that partial commit and a lost response.
+        if(mode==='retry-save'&&finalizations.length===1)return response(route,null,503);
         coverMediaId=medias[body.coverIndex]?.id as string;draftVersion++;
         // The real finalize response can be metadata-only. GET is authoritative.
         return response(route,{id:existingDesignId,status:'DRAFT',medias:[]});
@@ -255,6 +257,9 @@ test('existing private draft keeps previews on failure, retries original allocat
   await expect(page.getByText(/Failed to save draft/)).toBeVisible();
   expect(fixture.initializations).toHaveLength(1);
   expect(fixture.uploads).toHaveLength(4);
+  expect(fixture.getDetail().medias).toHaveLength(4);
+  expect(fixture.getDetail().coverMediaId).toBeUndefined();
+  expect(fixture.getDetail().draftVersion).toBe(3);
   await save.click();
   await expect(page).toHaveURL(/\/profile\?tab=Content&visibility=Drafts/i,{timeout:30000});
   expect(fixture.initializations).toHaveLength(1);
@@ -266,6 +271,7 @@ test('existing private draft keeps previews on failure, retries original allocat
   expect(fixture.finalizations[0].body.completions.map((entry:any)=>entry.viewSlot)).toEqual(requiredViews);
   expect(fixture.getDetail().medias.map(entry=>entry.fileUploadId)).toEqual(['fixture-file-0','fixture-file-1','fixture-file-2','fixture-file-3']);
   expect(fixture.getDetail().coverMediaId).toBe('fixture-media-2');
+  expect(fixture.getDetail().draftVersion).toBe(4);
   expect(fixture.getDetail().status).toBe('DRAFT');
   expect(fixture.metadataWrites).toHaveLength(1);
   expect(fixture.unexpectedWrites).toEqual([]);

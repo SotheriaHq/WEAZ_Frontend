@@ -2724,12 +2724,12 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     )}
                   </ProductTile.Media>
 
-                  <ProductTile.Body className="!gap-1 !p-2 !pb-2 sm:!px-2.5 sm:!pt-2 sm:!pb-2.5">
-                    <div className="flex items-start justify-between gap-1">
-                      <ProductTile.Title className="!min-h-0 min-w-0 flex-1 !line-clamp-none [overflow-wrap:anywhere]" title={product.name}>
+                  <ProductTile.Body className="!justify-end !gap-1 !p-2 !pb-2 sm:!px-2.5 sm:!pt-2 sm:!pb-2.5" data-studio-product-body>
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-1">
+                      <ProductTile.Title className="!min-h-0 min-w-0 col-start-1 row-start-1 !line-clamp-none [overflow-wrap:anywhere]" title={product.name}>
                         {product.name}
                       </ProductTile.Title>
-                      <div className="relative shrink-0">
+                      <div className="relative col-start-2 row-start-1 row-span-2 shrink-0" data-studio-product-menu>
                         <button
                           type="button"
                           ref={(el) => {
@@ -2782,74 +2782,74 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           />
                         )}
                       </div>
-                    </div>
 
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5">
+                      <div className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" data-studio-product-meta>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              productStatus === 'ACTIVE' || (!productStatusValue && !product.deletedAt)
+                                ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]'
+                                : productStatus === 'IN_REVIEW' || productStatus === 'FAILED'
+                                  ? 'bg-sky-500 shadow-[0_0_6px_rgba(14,165,233,0.5)]'
+                                : productStatus === 'CHANGES_REQUESTED'
+                                  ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]'
+                                : productStatus === 'DRAFT'
+                                  ? 'bg-amber-500'
+                                : productStatus === 'REJECTED' || productStatus === 'DELETED'
+                                  ? 'bg-rose-500'
+                                  : 'bg-zinc-400'
+                            }`}
+                          />
+                          <span
+                            className={`text-[10.5px] font-bold tracking-wide ${
+                              productStatus === 'ACTIVE' || (!productStatusValue && !product.deletedAt)
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : productStatus === 'IN_REVIEW' || productStatus === 'FAILED'
+                                  ? 'text-sky-600 dark:text-sky-400'
+                                : productStatus === 'CHANGES_REQUESTED'
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                : productStatus === 'DRAFT'
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                : productStatus === 'REJECTED' || productStatus === 'DELETED'
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-zinc-500 dark:text-zinc-400'
+                            }`}
+                          >
+                            {productStatus === 'DELETED'
+                              ? 'Deleted'
+                              : productStatus === 'ARCHIVED'
+                                ? 'Archived'
+                                : productStatus === 'DRAFT'
+                                  ? 'Draft'
+                                  : productStatus === 'IN_REVIEW' ||
+                                      productStatus === 'CHANGES_REQUESTED' ||
+                                      productStatus === 'REJECTED' ||
+                                      productStatus === 'FAILED'
+                                    ? getContentStatusLabel(productStatusValue)
+                                    : 'Published'}
+                          </span>
+                        </div>
                         <span
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                            productStatus === 'ACTIVE' || (!productStatusValue && !product.deletedAt)
-                              ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]'
-                              : productStatus === 'IN_REVIEW' || productStatus === 'FAILED'
-                                ? 'bg-sky-500 shadow-[0_0_6px_rgba(14,165,233,0.5)]'
-                              : productStatus === 'CHANGES_REQUESTED'
-                                ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]'
-                              : productStatus === 'DRAFT'
-                                ? 'bg-amber-500'
-                              : productStatus === 'REJECTED' || productStatus === 'DELETED'
-                                ? 'bg-rose-500'
-                                : 'bg-zinc-400'
-                          }`}
-                        />
-                        <span
-                          className={`[overflow-wrap:anywhere] text-[10.5px] font-bold tracking-wide ${
-                            productStatus === 'ACTIVE' || (!productStatusValue && !product.deletedAt)
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : productStatus === 'IN_REVIEW' || productStatus === 'FAILED'
-                                ? 'text-sky-600 dark:text-sky-400'
-                              : productStatus === 'CHANGES_REQUESTED'
-                                ? 'text-amber-600 dark:text-amber-400'
-                              : productStatus === 'DRAFT'
-                                ? 'text-amber-600 dark:text-amber-400'
-                              : productStatus === 'REJECTED' || productStatus === 'DELETED'
-                                ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-zinc-500 dark:text-zinc-400'
+                          className={`shrink-0 text-[10.5px] font-semibold ${
+                            getProductStockState(product) === 'CUSTOM_ORDER_ONLY'
+                              ? 'text-purple-600 dark:text-purple-400'
+                              : (product.totalStock ?? 0) === 0
+                                ? 'text-rose-500'
+                                : (product.totalStock ?? 0) <= 5
+                                  ? 'text-amber-500'
+                                  : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         >
-                          {productStatus === 'DELETED'
-                            ? 'Deleted'
-                            : productStatus === 'ARCHIVED'
-                              ? 'Archived'
-                              : productStatus === 'DRAFT'
-                                ? 'Draft'
-                                : productStatus === 'IN_REVIEW' ||
-                                    productStatus === 'CHANGES_REQUESTED' ||
-                                    productStatus === 'REJECTED' ||
-                                    productStatus === 'FAILED'
-                                  ? getContentStatusLabel(productStatusValue)
-                                  : 'Published'}
+                          {isCustomOrderOnlyProduct(product)
+                            ? '✂️ Custom'
+                            : (product.totalStock ?? 0) === 0
+                              ? 'Out of stock'
+                              : `${product.totalStock} in stock`}
                         </span>
                       </div>
-                      <span
-                        className={`shrink-0 text-[10.5px] font-semibold ${
-                          getProductStockState(product) === 'CUSTOM_ORDER_ONLY'
-                            ? 'text-purple-600 dark:text-purple-400'
-                            : (product.totalStock ?? 0) === 0
-                              ? 'text-rose-500'
-                              : (product.totalStock ?? 0) <= 5
-                                ? 'text-amber-500'
-                                : 'text-emerald-600 dark:text-emerald-400'
-                        }`}
-                      >
-                        {isCustomOrderOnlyProduct(product)
-                          ? '✂️ Custom'
-                          : (product.totalStock ?? 0) === 0
-                            ? 'Out of stock'
-                            : `${product.totalStock} in stock`}
-                      </span>
                     </div>
 
-                    <ProductTile.Footer className="mt-0.5"
+                    <ProductTile.Footer
                       price={<StudioListingPrice price={product.price} salePrice={product.salePrice} />}
                       actions={<>
                         <BagItButton

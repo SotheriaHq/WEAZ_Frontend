@@ -11,7 +11,7 @@ const localItems:MediaItem[]=roles.map((viewSlot,index)=>({
 }));
 const uploaded:PresignEntry[]=roles.map((viewSlot,index)=>({fileId:'file-'+index,expectedKey:'expected-'+index,uploadUrl:'https://example.invalid/fixture-'+index,method:'PUT',viewSlot}));
 const media = uploaded.map((entry,index)=>({id:'media-'+index,fileUploadId:entry.fileId,viewSlot:roles[index],orderIndex:index,file:{id:entry.fileId,url:'https://example.invalid/media-'+index}}));
-const detail=(medias:unknown[]=[],coverMediaId?:string)=>({id:designId,status:'DRAFT',draftVersion:3,medias,coverMediaId});
+const detail=(medias:unknown[]=[],coverMediaId?:string,draftVersion=3)=>({id:designId,status:'DRAFT',draftVersion,medias,coverMediaId});
 const baseline=readExistingDraftMediaBaseline(detail(),designId);
 
 function fixture(){
@@ -22,7 +22,7 @@ function fixture(){
     prepare:vi.fn(async(items:MediaItem[])=>items.map(item=>({file:item.file!,viewSlot:item.viewSlot!}))),
     initialize:vi.fn(async()=>({designId,uploads:uploaded})),
     upload:vi.fn(async(_entry:PresignEntry,_file:File)=>{}),
-    finalize:vi.fn(async(_id:string,_completions:CompletionDto[],_options:Parameters<DraftMediaPersistenceDeps['finalize']>[2]):Promise<unknown>=>{server=detail(media,'media-2');return {id:designId,medias:[]};}),
+    finalize:vi.fn(async(_id:string,_completions:CompletionDto[],_options:Parameters<DraftMediaPersistenceDeps['finalize']>[2]):Promise<unknown>=>{server=detail(media,'media-2',4);return {id:designId,medias:[]};}),
     idempotencyKey:vi.fn(()=> 'fixture-key'),
     currentScope:vi.fn(()=> 'actor-session'),
   } satisfies DraftMediaPersistenceDeps;
@@ -63,7 +63,7 @@ describe('existing draft visual assets save',()=>{
   });
   it('accepts an ambiguous finalize only after current exact durable readback',async()=>{
     const {session,deps,setServer}=fixture();
-    deps.finalize.mockImplementationOnce(async()=>{setServer(detail(media,'media-2'));throw new Error('response lost');});
+    deps.finalize.mockImplementationOnce(async()=>{setServer(detail(media,'media-2',4));throw new Error('response lost');});
     await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).resolves.toMatchObject({coverId:'media-2'});
     expect(deps.finalize).toHaveBeenCalledTimes(1);
     expect(deps.initialize).toHaveBeenCalledTimes(1);
@@ -76,6 +76,49 @@ describe('existing draft visual assets save',()=>{
     expect(deps.initialize).toHaveBeenCalledTimes(1);
     expect(deps.upload).toHaveBeenCalledTimes(4);
     expect(deps.finalize.mock.calls.map(call=>call[2].idempotencyKey)).toEqual(['fixture-key','fixture-key']);
+  });
+  it('recovers exact partial attachment with old cover and unchanged version using the same batch once',async()=>{
+    const {session,deps,setServer}=fixture();
+    deps.finalize.mockImplementationOnce(async()=>{
+      setServer(detail(media,undefined,3));
+      throw new Error('response lost after attach');
+    });
+    await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).rejects.toThrow(/response lost after attach/);
+    expect(session.current?.completed.size).toBe(4);
+    await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).resolves.toMatchObject({coverId:'media-2',draftVersion:4});
+    expect(deps.initialize).toHaveBeenCalledTimes(1);
+    expect(deps.upload).toHaveBeenCalledTimes(4);
+    expect(deps.finalize.mock.calls[1]).toEqual(deps.finalize.mock.calls[0]);
+  });
+  it('does not replay a partial attachment if version or cover changed or after one incomplete recovery retry',async()=>{
+    for(const changed of [detail(media,undefined,4),detail(media,'media-1',3)]){
+      const {session,deps,setServer}=fixture();
+      deps.finalize.mockImplementationOnce(async()=>{setServer(changed);throw new Error('response lost');});
+      await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).rejects.toThrow('response lost');
+      await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).rejects.toThrow(/changed in another session/);
+      expect(deps.finalize).toHaveBeenCalledTimes(1);
+      expect(deps.initialize).toHaveBeenCalledTimes(1);
+    }
+    const {session,deps,setServer}=fixture();
+    deps.finalize.mockImplementation(async()=>{setServer(detail(media,undefined,3));throw new Error('still incomplete');});
+    await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).rejects.toThrow('still incomplete');
+    await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).rejects.toThrow('still incomplete');
+    await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).rejects.toThrow(/after retry/);
+    expect(deps.finalize).toHaveBeenCalledTimes(2);
+    expect(deps.initialize).toHaveBeenCalledTimes(1);
+  });
+  it('does not infer missing or invalid persisted role from correct file position',async()=>{
+    for(const wrongRole of [undefined,'LEFT','invented-slot']){
+      const {session,deps,setServer}=fixture();
+      const wrong=media.map((row,index)=>index===2?{...row,viewSlot:wrongRole}:row);
+      deps.finalize.mockImplementationOnce(async()=>{setServer(detail(wrong,'media-2',4));});
+      await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).rejects.toThrow(/did not confirm every visual asset/);
+      await expect(persistExistingDraftMedia(baseline,localItems,2,session,deps)).rejects.toThrow(/changed in another session/);
+      expect(deps.initialize).toHaveBeenCalledTimes(1);
+      expect(deps.finalize).toHaveBeenCalledTimes(1);
+    }
+    const original=readExistingDraftMediaBaseline(detail([{...media[0],viewSlot:undefined}],'media-0'),designId);
+    expect(original.rows[0].viewSlot).toBeUndefined();
   });
   it('does not blindly reallocate after an ambiguous initialization or actor change',async()=>{
     const {session,deps}=fixture();
@@ -96,7 +139,7 @@ describe('existing draft visual assets save',()=>{
     const {session,deps,setServer}=fixture();
     setServer(detail(media.slice(0,2),'media-0'));
     deps.initialize.mockResolvedValue({designId,uploads:uploaded.slice(2)});
-    deps.finalize.mockImplementation(async()=>{setServer(detail(media,'media-0'));});
+    deps.finalize.mockImplementation(async()=>{setServer(detail(media,'media-0',4));});
     const saved=await persistExistingDraftMedia(existing,items,0,session,deps);
     expect(saved.rows.slice(0,2)).toEqual(existing.rows);
     expect(deps.finalize.mock.calls[0][2]).toMatchObject({coverMediaId:'media-0'});
@@ -113,6 +156,7 @@ describe('existing draft visual assets save',()=>{
     await expect(persistExistingDraftMedia(existing,[items[1],items[0]],0,session,deps)).rejects.toThrow(/removed, reordered/);
     await expect(persistExistingDraftMedia(existing,items,1,session,deps)).rejects.toThrow(/Cover-only/);
     await expect(persistExistingDraftMedia({...baseline,status:'IN_REVIEW'},localItems,0,session,deps)).rejects.toThrow(/only be saved through this draft flow/);
+    await expect(persistExistingDraftMedia({...baseline,draftVersion:undefined},localItems,0,session,deps)).rejects.toThrow(/draft version could not be confirmed/);
     expect(deps.initialize).not.toHaveBeenCalled();
     expect(deps.finalize).not.toHaveBeenCalled();
   });

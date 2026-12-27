@@ -100,6 +100,7 @@ import { normalizeDesignMediaResponse } from '@/utils/designMediaNormalization';
 import {
   getMediaViewSlotLabel,
   getMissingRequiredMediaSlots,
+  REQUIRED_MEDIA_VIEW_SLOTS,
   normalizeMediaViewSlot,
   type MediaViewSlot,
 } from '@/utils/contentIntegrity';
@@ -994,6 +995,7 @@ const CreateDesignInner: React.FC = () => {
         viewSlot: confirmed.rows[index].viewSlot,
       })));
     }
+    return confirmed;
   };
 
   const executeSaveDraft = async () => {
@@ -1369,7 +1371,10 @@ const CreateDesignInner: React.FC = () => {
           // Existing design publication cannot silently drop local files.
           // Persist them into this exact DRAFT and verify readback before
           // leaving the editor or enqueueing the existing submission job.
-          await saveCurrentExistingMedia(designIdSnapshot);
+          const durableMedia = await saveCurrentExistingMedia(designIdSnapshot);
+          if (durableMedia.status === 'DRAFT' && REQUIRED_MEDIA_VIEW_SLOTS.some(slot => !durableMedia.rows.some(row => row.viewSlot === slot))) {
+            throw new Error('The saved draft is missing confirmed required visual views. Review the persisted media before going live.');
+          }
           jobFiles = [];
         } catch (mediaError) {
           setShowPublishModal(false);
