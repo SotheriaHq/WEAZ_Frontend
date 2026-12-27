@@ -269,7 +269,7 @@ export const getDefaultProductActions = (product: {
             id: 'unarchive',
             label: 'Restore from Archive',
             emoji: '↩️',
-            description: 'Make visible again',
+            description: 'Restore without publishing',
             variant: 'success' as const,
           },
         ]

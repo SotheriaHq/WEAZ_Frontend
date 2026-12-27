@@ -36,6 +36,7 @@ interface ArchiveProductModalProps {
     images?: string[];
     thumbnail?: string | null;
     archivedAt?: string | null;
+    publicationStatus?: string | null;
   } | null;
   mode?: 'archive' | 'unarchive';
 }
@@ -60,6 +61,8 @@ const ArchiveProductModal: React.FC<ArchiveProductModalProps> = ({
   if (!isOpen || !product) return null;
 
   const isArchiving = mode === 'archive';
+  const moderationStatus = ['CHANGES_REQUESTED', 'REJECTED', 'REMOVED'];
+  const keepsModerationStatus = moderationStatus.includes(product.publicationStatus ?? '');
   const productImage = product.thumbnail || product.images?.[0];
   const showFallback = !productImage || imageError;
   const initials = getProductInitials(product.name);
@@ -84,8 +87,14 @@ const ArchiveProductModal: React.FC<ArchiveProductModalProps> = ({
         await productApi.archiveProduct(product.id);
         toast.success(`"${product.name}" has been archived`);
       } else {
-        await productApi.unarchiveProduct(product.id);
-        toast.success(`"${product.name}" has been restored`);
+        const restored = await productApi.unarchiveProduct(product.id);
+        if (restored?.publicationStatus === 'DRAFT' && restored.isActive === false) {
+          toast.success(`"${product.name}" has been restored as a draft`);
+        } else if (moderationStatus.includes(restored?.publicationStatus ?? '') && restored.isActive === false) {
+          toast.success(`"${product.name}" has been restored without changing its moderation status`);
+        } else {
+          toast.warning(`"${product.name}" was restored, but its draft status could not be confirmed. Check the refreshed list.`);
+        }
       }
       onArchived();
       onClose();
@@ -221,8 +230,11 @@ const ArchiveProductModal: React.FC<ArchiveProductModalProps> = ({
                   <span className="mt-0.5 text-lg">ℹ️</span>
                   <div>
                     <p className="text-sm text-blue-700 dark:text-blue-300">
-                      Restored products return as <strong>drafts</strong>. Publish
-                      them when ready.
+                      {keepsModerationStatus ? (
+                        <>Restoring this product keeps its existing moderation status. It will not be visible to shoppers.</>
+                      ) : (
+                        <>Restored products return as <strong>drafts</strong>. They stay private until submitted and published again.</>
+                      )}
                     </p>
                   </div>
                 </div>
