@@ -175,22 +175,22 @@ export type CollectionMembershipReadback = {
   primaryIds: string[];
 };
 
-/** Never treat omitted/partial rows or local selection state as persisted membership. */
-export function readCollectionMembership(detail: unknown, id: string): CollectionMembershipReadback | null {
-  if (!detail || typeof detail !== 'object') return null;
-  const row = detail as Record<string, unknown>;
-  if (row.id !== id || !Array.isArray(row.products)) return null;
+type CollectionMembershipLedger = { raw: CollectionMembershipReadback; visible: CollectionMembershipReadback; hiddenIds: string[] };
+
+function parseMembershipLinks(entries: unknown[], id?: string): CollectionMembershipReadback | null {
   const links: { productId: string; orderIndex: number; isPrimary: boolean }[] = [];
   const seen = new Set<string>(), indexes = new Set<number>();
-  for (const entry of row.products) {
+  for (const entry of entries) {
     if (!entry || typeof entry !== 'object') return null;
     const link = entry as Record<string, unknown>;
-    const product = link.product as Record<string, unknown> | null | undefined;
     const productId = link.productId, orderIndex = link.orderIndex, isPrimary = link.isPrimary;
-    if (link.collectionId !== id || typeof productId !== 'string' || !productId.trim() ||
-      !product || product.id !== productId || typeof orderIndex !== 'number' ||
+    if (typeof productId !== 'string' || !productId.trim() || typeof orderIndex !== 'number' ||
       !Number.isInteger(orderIndex) || orderIndex < 0 || typeof isPrimary !== 'boolean' ||
       seen.has(productId) || indexes.has(orderIndex)) return null;
+    if (id !== undefined) {
+      const product = link.product as Record<string, unknown> | null | undefined;
+      if (link.collectionId !== id || !product || product.id !== productId) return null;
+    }
     seen.add(productId); indexes.add(orderIndex);
     links.push({ productId, orderIndex, isPrimary });
   }
@@ -200,6 +200,29 @@ export function readCollectionMembership(detail: unknown, id: string): Collectio
     orderIndexes: links.map(link => link.orderIndex),
     primaryIds: links.filter(link => link.isPrimary).map(link => link.productId),
   };
+}
+
+/** Owner-only raw membership is required; visible product detail can omit historical links. */
+export function readCollectionMembershipLedger(detail: unknown, id: string): CollectionMembershipLedger | null {
+  if (!detail || typeof detail !== 'object') return null;
+  const row = detail as Record<string, unknown>;
+  if (row.id !== id || !Array.isArray(row.products) || !Array.isArray(row.membershipLinks)) return null;
+  const raw = parseMembershipLinks(row.membershipLinks);
+  const visible = parseMembershipLinks(row.products, id);
+  if (!raw || !visible) return null;
+  for (let i = 0; i < visible.productIds.length; i++) {
+    const productId = visible.productIds[i], rawIndex = raw.productIds.indexOf(productId);
+    if (rawIndex < 0 || raw.orderIndexes[rawIndex] !== visible.orderIndexes[i] ||
+      raw.primaryIds.includes(productId) !== visible.primaryIds.includes(productId)) return null;
+  }
+  return { raw, visible, hiddenIds: raw.productIds.filter(productId => !visible.productIds.includes(productId)) };
+}
+
+/** Never treat omitted/partial visible rows or local selection as persisted membership. */
+export function readCollectionMembership(detail: unknown, id: string): CollectionMembershipReadback | null {
+  const ledger = readCollectionMembershipLedger(detail, id);
+  // We do not have authority to silently delete or reorder hidden historical links.
+  return ledger && ledger.hiddenIds.length === 0 ? ledger.raw : null;
 }
 
 export function verifyCollectionMembership(detail: unknown, id: string, desired: string[], ordered = true): boolean {

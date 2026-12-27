@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
-import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, collectionDraftFilterMetadata, verifyCollectionDraftFilters, normalizeFilterSelectionFromDetail, readCollectionMembership, verifyCollectionMembership, verifyCollectionMetadata } from './collectionBuilderDraft';
+import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, collectionDraftFilterMetadata, verifyCollectionDraftFilters, normalizeFilterSelectionFromDetail, readCollectionMembership, readCollectionMembershipLedger, verifyCollectionMembership, verifyCollectionMetadata } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
   it('protects hydrated collection filter IDs from later product-derived suggestions', () => {
@@ -139,7 +139,8 @@ describe('store collection classifier persistence proof', () => {
 describe('authoritative collection membership and metadata proof', () => {
   const id = 'exact-draft';
   const link = (productId: string, orderIndex: number, isPrimary: boolean) => ({ collectionId: id, productId, orderIndex, isPrimary, product: { id: productId } });
-  const detail = { id, status: 'DRAFT', storedStatus: 'DRAFT', products: [link('b',1,false),link('a',0,true)],
+  const raw = (productId:string,orderIndex:number,isPrimary:boolean) => ({productId,orderIndex,isPrimary});
+  const detail = { id, status: 'DRAFT', storedStatus: 'DRAFT', products: [link('b',1,false),link('a',0,true)], membershipLinks:[raw('b',1,false),raw('a',0,true)],
     title:'Private fixture', visibility:'PRIVATE', type:'EVERYBODY', categoryId:'family', categoryTypeId:'type', tags:['approved'],
     isAvailableInStore:true, filterSelection:{style:['woven']}, filterValueIds:['woven'], description:'Original' };
   const expected = { title:'Private fixture', description:'Original', visibility:'PRIVATE', type:'EVERYBODY', categoryId:'family', categoryTypeId:'type', tags:['approved'], filterValueIds:['woven'], storedStatus:'DRAFT' };
@@ -151,12 +152,17 @@ describe('authoritative collection membership and metadata proof', () => {
     expect(verifyCollectionMembership(detail,id,['b','a'])).toBe(false);
     expect(verifyCollectionMembership({...detail,products:[]},id,['a','b'])).toBe(false);
     expect(readCollectionMembership({...detail,products:undefined},id)).toBeNull();
+    expect(readCollectionMembership({...detail,membershipLinks:undefined},id)).toBeNull();
+    const hidden={...detail,membershipLinks:[...detail.membershipLinks,raw('hidden',2,false)]};
+    expect(readCollectionMembershipLedger(hidden,id)?.hiddenIds).toEqual(['hidden']);
+    expect(readCollectionMembership(hidden,id)).toBeNull();
+    expect(verifyCollectionMembership(hidden,id,['a','b'])).toBe(false);
     expect(readCollectionMembership({...detail,products:[link('a',0,true),link('a',1,false)]},id)).toBeNull();
     expect(readCollectionMembership({...detail,products:[{...link('a',0,true),collectionId:'other'}]},id)).toBeNull();
     expect(readCollectionMembership({...detail,products:[{...link('a',0,true),isPrimary:undefined}]},id)).toBeNull();
     expect(verifyCollectionMembership({...detail,products:[link('a',1,true),link('b',2,false)]},id,['a','b'])).toBe(false);
     // The backend isPrimary flag belongs to each product's cross-collection membership; cover remains orderIndex 0.
-    expect(verifyCollectionMembership({...detail,products:[link('a',0,false),link('b',1,true)]},id,['a','b'])).toBe(true);
+    expect(verifyCollectionMembership({...detail,products:[link('a',0,false),link('b',1,true)],membershipLinks:[raw('a',0,false),raw('b',1,true)]},id,['a','b'])).toBe(true);
     expect(verifyCollectionMembership({...detail,products:[link('b',0,true),link('a',1,false)]},id,['a','b'])).toBe(false);
   });
 

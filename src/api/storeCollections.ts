@@ -65,13 +65,13 @@ function requireMembershipSuccess(payload: unknown): { success: true } {
   return { success: true };
 }
 
-export async function addProductsToCollection(collectionId: string, productIds: string[]) {
-  const res = await apiClient.post(`/store-collections/${collectionId}/add-products`, { productIds });
+export async function addProductsToCollection(collectionId: string, productIds: string[], preserveClassification = false) {
+  const res = await apiClient.post(`/store-collections/${collectionId}/add-products`, { productIds, ...(preserveClassification ? { preserveClassification: true } : {}) });
   return requireMembershipSuccess(res.data);
 }
 
-export async function removeProductsFromCollection(collectionId: string, productIds: string[]) {
-  const res = await apiClient.post(`/store-collections/${collectionId}/remove-products`, { productIds });
+export async function removeProductsFromCollection(collectionId: string, productIds: string[], preserveClassification = false) {
+  const res = await apiClient.post(`/store-collections/${collectionId}/remove-products`, { productIds, ...(preserveClassification ? { preserveClassification: true } : {}) });
   return requireMembershipSuccess(res.data);
 }
 

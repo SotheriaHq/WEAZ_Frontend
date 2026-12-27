@@ -16,6 +16,15 @@ describe('store collection member mutation acknowledgement', () => {
     mocked.patch.mockResolvedValueOnce({data:{statusCode:200,data:{}}});
     await expect(reorderCollectionProducts('draft',[{productId:'a',orderIndex:0}])).rejects.toBeInstanceOf(StoreCollectionMembershipUnconfirmed);
   });
+  it('passes the existing preserveClassification flag only for deliberate manual metadata', async () => {
+    mocked.post.mockResolvedValue({data:{statusCode:201,data:{success:true}}});
+    await addProductsToCollection('draft',['a'],true);
+    await removeProductsFromCollection('draft',['b'],true);
+    expect(mocked.post.mock.calls).toEqual([
+      ['/store-collections/draft/add-products',{productIds:['a'],preserveClassification:true}],
+      ['/store-collections/draft/remove-products',{productIds:['b'],preserveClassification:true}],
+    ]);
+  });
   it('preserves the exact authoritative capacity rejection', async () => {
     const error = {response:{status:409,data:{message:{code:'COLLECTION_MAX_MEMBERSHIP'}}}};
     mocked.post.mockRejectedValueOnce(error);

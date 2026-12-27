@@ -3,7 +3,7 @@ import { readCollectionProductHandoff, resolveCollectionHandoff, restoreCollecti
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, normalizeFilterSelectionFromDetail, collectionDraftFilterMetadata, verifyCollectionDraftFilters, hasCollectionFilterReadback, readCollectionMembership, verifyCollectionMembership, verifyCollectionMetadata } from "@/utils/collectionBuilderDraft";
+import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, normalizeFilterSelectionFromDetail, collectionDraftFilterMetadata, verifyCollectionDraftFilters, hasCollectionFilterReadback, readCollectionMembership, readCollectionMembershipLedger, verifyCollectionMembership, verifyCollectionMetadata } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -1859,6 +1859,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       const expectedStoredStatus = isExistingCollectionEditMode ? existingCollectionStatus : 'DRAFT';
       const before = await readFreshDetail();
       if (!editorMountedRef.current) return;
+      const ledger = readCollectionMembershipLedger(before, sessionId);
+      if (ledger?.hiddenIds.length) {
+        toast.error('This collection has hidden or archived linked products. Review those links before saving.');
+        return;
+      }
       const authoritativeMembership = readCollectionMembership(before, sessionId);
       if (!authoritativeMembership || (before?.storedStatus ?? before?.status) !== expectedStoredStatus) {
         throw new StoreCollectionMembershipUnconfirmed();
@@ -1878,9 +1883,12 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
         if (!editorMountedRef.current) return;
       }
 
-      if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove);
+      // Deliberate metadata (including an explicit empty filter selection)
+      // must survive the server's optional membership-derived classification.
+      const preserveClassification = hasManualFilterEdits || hasManualCategoryEdit || hasManualSubCategoryEdit || hasManualAudienceEdit || hasManualTagEdits;
+      if (membership.remove.length) await removeProductsFromCollection(sessionId, membership.remove, preserveClassification);
       if (!editorMountedRef.current) return;
-      if (membership.add.length) await addProductsToCollection(sessionId, membership.add);
+      if (membership.add.length) await addProductsToCollection(sessionId, membership.add, preserveClassification);
       if (!editorMountedRef.current) return;
       // Reorder is not attachment. Verify the exact member set first, even
       // when an HTTP response claims success, before ordering or finalizing.
