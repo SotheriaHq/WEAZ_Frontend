@@ -6,6 +6,7 @@ import { MuseLoader } from '@/components/loaders/MuseLoader';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { getSizingModeLabel } from '@/types/sizing';
 import { formatMeasurementLabel } from '@/utils/measurementLabels';
+import { BuyerContactMaskedNote } from '@/components/orders/BuyerContactMaskedNote';
 
 interface OrderDetailsModalProps {
   isOpen: boolean;
@@ -362,6 +363,7 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       <p className="text-lg font-bold">{order.customerName}</p>
                       <p className="text-slate-600 dark:text-slate-400">📧 {order.customerEmail || (order.contactInfo as any)?.email || 'No email'}</p>
                       <p className="text-slate-600 dark:text-slate-400">📞 {order.customerPhone || (order.contactInfo as any)?.phone || 'No phone'}</p>
+                      <BuyerContactMaskedNote masked={order.contactMasked} />
                     </div>
                   </div>
 

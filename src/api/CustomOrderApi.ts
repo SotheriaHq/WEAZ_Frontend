@@ -655,6 +655,9 @@ export interface CustomOrderDetail {
   measurementConfirmedAt?: string | null;
   shippingAddress?: Record<string, unknown> | null;
   contactInfo?: Record<string, unknown> | null;
+  /** True on the brand view while the shopper's email and phone are masked. */
+  contactMasked?: boolean;
+  contactMaskedUntil?: 'DISPATCH' | null;
   currentProgressStage?: CustomOrderProgressStage | null;
   acceptedAt?: string | null;
   buyerAcceptedAt?: string | null;

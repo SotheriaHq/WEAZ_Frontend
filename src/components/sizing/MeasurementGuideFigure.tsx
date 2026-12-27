@@ -520,7 +520,7 @@ function EndPoint({ point }: { point: Landmark }) {
   return <circle cx={point[0]} cy={point[1]} r={4.4} className="aru-guide-endpoint" />;
 }
 
-export function MeasurementGuideFigure({ label, pointKey, view, dimensional=false }: { label: string; pointKey: string; view: GuideBodyView; dimensional?: boolean }) {
+export function MeasurementGuideFigure({ label, pointKey, view, dimensional=false, tapeOnly=false }: { label: string; pointKey: string; view: GuideBodyView; dimensional?: boolean; tapeOnly?: boolean }) {
   const paintId=useId();
   const paint=(part:string)=>`${paintId}-${part}`;
   const figureStyle=dimensional ? {'--guide-skin':`url(#${paint('skin')})`,'--guide-wear':`url(#${paint('wear')})`,'--guide-legwear':`url(#${paint('legwear')})`} as CSSProperties : undefined;
@@ -554,11 +554,11 @@ export function MeasurementGuideFigure({ label, pointKey, view, dimensional=fals
     }
   }
   return (
-    <svg viewBox="65 16 270 590" role="img" aria-label={`${label}, ${view} view${!shown && mark ? `, tape path not depicted; follow ${mark.v} measurement instructions` : ''}`} className="aru-guide-svg" style={figureStyle}>
-      {dimensional && <defs>{['skin','wear','legwear'].map(part=><linearGradient key={part} id={paint(part)} x1="0%" y1="25%" x2="100%" y2="65%">
+    <svg viewBox="65 16 270 590" role={tapeOnly?undefined:"img"} aria-hidden={tapeOnly?true:undefined} aria-label={tapeOnly?undefined:`${label}, ${view} view${!shown && mark ? `, tape path not depicted; follow ${mark.v} measurement instructions` : ''}`} className={`aru-guide-svg${tapeOnly?' aru-guide-tape-overlay':''}`} style={figureStyle}>
+      {dimensional && !tapeOnly && <defs>{['skin','wear','legwear'].map(part=><linearGradient key={part} id={paint(part)} x1="0%" y1="25%" x2="100%" y2="65%">
         <stop offset="0%" stopColor={`var(--guide-${part}-shade)`}/><stop offset="40%" stopColor={`var(--guide-${part}-light)`}/><stop offset="72%" stopColor={`var(--guide-${part}-mid)`}/><stop offset="100%" stopColor={`var(--guide-${part}-shade)`}/>
       </linearGradient>)}</defs>}
-      <GuideFigure view={view} bent={Boolean(shown && mark.pose === 'bent')} />
+      {!tapeOnly && <GuideFigure view={view} bent={Boolean(shown && mark.pose === 'bent')} />}
       {shown && mark.guide?.map(([x1,y1,x2,y2]) => <line key={`${x1},${y1},${x2},${y2}`} x1={x1} y1={y1} x2={x2} y2={y2} className="aru-guide-projection" />)}
       {path}
     </svg>

@@ -6,6 +6,7 @@ import {
 } from '@/lib/profileSizePreference';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
+import { FrostedButton } from '@/components/ui/FrostedButton';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
@@ -396,14 +397,15 @@ export const EndUserSizeFitModal: React.FC<EndUserSizeFitModalProps> = ({
             >
               Close
             </button>
-            <button
+            <FrostedButton
               type="button"
+              variant="primary"
               onClick={() => void handleSave()}
               disabled={saving || loading}
-              className="min-h-[44px] rounded-xl bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60 transition focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="min-h-[44px]"
             >
               {saving ? 'Saving…' : 'Save changes'}
-            </button>
+            </FrostedButton>
           </footer>
         </section>
       </div>

@@ -1,6 +1,8 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { MEASUREMENT_GUIDES, type MeasurementGuideItem } from '@/lib/measurementGuideData';
-import { GUIDE_MEASUREMENT_MARKS, MeasurementGuideFigure } from './MeasurementGuideFigure';
+import { GUIDE_MEASUREMENT_MARKS, MeasurementGuideFigure, type GuideBodyView } from './MeasurementGuideFigure';
+import MeasurementMannequin from './MeasurementMannequin';
+import { canonicalView, measuringAngle } from './measurementMannequinMesh';
 import './MeasurementGuideWorkspace.css';
 
 export const GUIDE_REGIONS = [
@@ -37,6 +39,14 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
   const [category, setCategory] = useState<GuideRegion>('ALL');
   const [query, setQuery] = useState('');
   const [activeKey, setActiveKey] = useState('CHEST_BUST');
+  const [angle,setAngle]=useState(0);
+  const [figureMode,setFigureMode]=useState<'model'|'reference'>('model');
+  const [modelAvailable,setModelAvailable]=useState(true);
+  const modelUnavailable=useCallback(()=>{
+    setModelAvailable(false);
+    setFigureMode('reference');
+    setAngle(current=>canonicalView(current)?current:0);
+  },[]);
   const [pane, setPane] = useState<'finder' | 'guide'>('finder');
   const paneId = useId();
   const finderTab = useRef<HTMLButtonElement>(null);
@@ -48,9 +58,17 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
   const active = MEASUREMENT_GUIDES.find((p) => p.key === activeKey) ?? MEASUREMENT_GUIDES[0];
   const mark = GUIDE_MEASUREMENT_MARKS[active.key];
   const region = guideRegion(active);
+  const view=canonicalView(angle);
+  const measuringView=mark?.v??'front';
+  const referenceView=view??measuringView;
+  const showingTape=view===measuringView;
+  const chooseView=(next:GuideBodyView)=>setAngle(measuringAngle(next));
 
   const selectPoint = (point: MeasurementGuideItem) => {
     setActiveKey(point.key);
+    // A new point shows its established teaching view, without changing the
+    // stage camera, scale or position. Manual rotation remains available.
+    setAngle(measuringAngle(GUIDE_MEASUREMENT_MARKS[point.key]?.v??'front'));
     if (instructionScroll.current) instructionScroll.current.scrollTop = 0;
   };
 
@@ -115,10 +133,34 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
         </button>)}
       </div>
       <div className="aru-guide-grid">
-        <section className="aru-guide-diagram" aria-label="Front body illustration">
-          <div className="aru-guide-board"><MeasurementGuideFigure label={active.label} pointKey={active.key} view="front" dimensional /></div>
+        <section className="aru-guide-diagram" aria-label="Interactive body illustration">
+          <div className="aru-guide-board">
+            {figureMode==='model'?<div className="aru-guide-model-frame">
+              <MeasurementMannequin label={`${active.label}, 3D mannequin, ${view?`${view} view`:`${angle} degrees`}${!showingTape?`, see ${measuringView} measuring view for the tape path`:''}`}
+                angle={angle} bentElbow={mark?.pose==='bent'} onRotate={setAngle} onUnavailable={modelUnavailable}/>
+              {showingTape&&<MeasurementGuideFigure label={active.label} pointKey={active.key} view={measuringView} tapeOnly/>}
+            </div>:<MeasurementGuideFigure label={active.label} pointKey={active.key} view={referenceView} dimensional/>}
+          </div>
+          <div className="aru-guide-view-controls" aria-label="Body illustration controls">
+            <div className="aru-guide-view-row">
+              <div className="aru-guide-view-options" role="group" aria-label="Body views">
+                {(['front','side','back'] as const).map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>chooseView(v)}>{v[0].toUpperCase()+v.slice(1)}</button>)}
+              </div>
+              <div className="aru-guide-view-options" role="group" aria-label="Illustration mode">
+                <button type="button" disabled={!modelAvailable} aria-pressed={figureMode==='model'} onClick={()=>setFigureMode('model')} title={!modelAvailable?'3D rendering is unavailable on this device':undefined}>3D model</button>
+                <button type="button" aria-pressed={figureMode==='reference'} onClick={()=>{setFigureMode('reference');if(!view)chooseView(measuringView);}}>2D reference</button>
+              </div>
+            </div>
+            <div className="aru-guide-view-row">
+              <label className="aru-guide-rotation">Rotate
+                <input type="range" aria-label="Rotate body" min={0} max={359} step={1} value={angle} aria-valuetext={view?`${view} view`:`${angle} degrees`}
+                  disabled={figureMode==='reference'} onChange={e=>setAngle(Number(e.currentTarget.value))}/>
+              </label>
+              <button type="button" className="aru-guide-measuring-view" disabled={showingTape} onClick={()=>chooseView(measuringView)}>Measuring view</button>
+            </div>
+          </div>
           <div className="aru-guide-caption" aria-live="polite" tabIndex={0} role="region" aria-label="Measurement illustration note"><strong>{active.label}</strong>
-            {mark && <small>{mark.v==='front' ? mark.note : `Measured from the ${mark.v}. The front figure does not show that tape path; follow the instructions.`}</small>}
+            {mark && <small>{showingTape?mark.note:`Measured from the ${mark.v}. Choose Measuring view for the exact tape path.`}</small>}
           </div>
           <div className="aru-guide-legend"><span><i className="aru-guide-legend-line" />Tape path</span><span><i className="aru-guide-legend-around" />Around body</span><span><i className="aru-guide-legend-point" />Landmark</span></div>
         </section>
@@ -165,7 +207,7 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
         </article>
         </div>
       </div>
-      <small className="aru-guide-footer">Illustrative garment-fitting reference · No personal measurements collected.</small>
+      <small className="aru-guide-footer">Illustrative body model and garment-fitting reference · No personal measurements collected.</small>
     </section>
   );
 }

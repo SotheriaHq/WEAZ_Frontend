@@ -1,18 +1,22 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { getActiveBrandMembership } from '@/lib/brandAccess';
 import { useSearchParams } from 'react-router-dom';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import StudioScaffold from '@/components/studio/StudioScaffold';
-import DashboardHome from '@/pages/dashboard/DashboardHome';
-import UnifiedOrdersPage from '@/pages/studio/UnifiedOrdersPage';
-import AnalyticsPage from '@/pages/dashboard/AnalyticsPage';
-import FinancePage from '@/pages/dashboard/FinancePage';
-import CustomersPage from '@/pages/dashboard/CustomersPage';
-import StoreManagement from '@/pages/studio/store/StoreManagement';
-import MessagingManagementPage from '@/pages/messages/MessagingManagementPage';
-import BrandReviewsDashboardPage from '@/pages/studio/BrandReviewsDashboardPage';
+import StudioLoadingScreen from '@/components/studio/StudioLoadingScreen';
+
+// The real workspace shell mounts once. Route bodies load within it, never
+// behind a second interactive copy of Studio navigation.
+const DashboardHome = lazy(() => import('@/pages/dashboard/DashboardHome'));
+const UnifiedOrdersPage = lazy(() => import('@/pages/studio/UnifiedOrdersPage'));
+const AnalyticsPage = lazy(() => import('@/pages/dashboard/AnalyticsPage'));
+const FinancePage = lazy(() => import('@/pages/dashboard/FinancePage'));
+const CustomersPage = lazy(() => import('@/pages/dashboard/CustomersPage'));
+const StoreManagement = lazy(() => import('@/pages/studio/store/StoreManagement'));
+const MessagingManagementPage = lazy(() => import('@/pages/messages/MessagingManagementPage'));
+const BrandReviewsDashboardPage = lazy(() => import('@/pages/studio/BrandReviewsDashboardPage'));
 
 const sections: Record<string, React.ReactNode> = {
   overview: <DashboardHome />,
@@ -65,7 +69,9 @@ const StudioWorkspace: React.FC = () => {
           style={key === activeKey ? undefined : { display: 'none' }}
           aria-hidden={key !== activeKey}
         >
-          {sections[key]}
+          <Suspense fallback={key === activeKey ? <StudioLoadingScreen /> : null}>
+            {sections[key]}
+          </Suspense>
         </div>
       ))}
     </StudioScaffold>

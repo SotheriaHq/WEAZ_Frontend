@@ -159,3 +159,58 @@ for (const width of [320,390,1363]) test(`Dashboard summary icons are standalone
   await expect(quickAction).toBeVisible();
   expect(await quickAction.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+
+test('Studio keeps its real overflow menu and focus while the dashboard body loads', async ({page}) => {
+  await page.setViewportSize({width:320,height:900});
+  await setup(page,Promise.resolve(102));
+  let releaseShell!:()=>void;
+  let releaseBody!:()=>void;
+  let shellRequested!:()=>void;
+  let bodyRequested!:()=>void;
+  const shellHold=new Promise<void>(resolve=>{releaseShell=resolve});
+  const bodyHold=new Promise<void>(resolve=>{releaseBody=resolve});
+  const shellRequest=new Promise<void>(resolve=>{shellRequested=resolve});
+  const bodyRequest=new Promise<void>(resolve=>{bodyRequested=resolve});
+  await page.route(/\/assets\/StudioHome-[^/]+\.js$/,async route=>{
+    shellRequested();
+    await shellHold;
+    await route.continue();
+  });
+  await page.route(/\/assets\/DashboardHome-[^/]+\.js$/,async route=>{
+    bodyRequested();
+    await bodyHold;
+    await route.continue();
+  });
+  try {
+    await page.goto('/studio',{waitUntil:'commit'});
+    await shellRequest;
+    await expect(page.getByRole('status',{name:'Loading Studio'})).toBeVisible({timeout:20000});
+    // There is no disposable interactive shell before the real route mounts.
+    await expect(page.getByRole('navigation',{name:'Studio navigation'})).toHaveCount(0);
+    releaseShell();
+    await bodyRequest;
+    await dismissConsent(page);
+    const more=page.getByRole('button',{name:/More sections/});
+    await expect(more).toBeVisible({timeout:20000});
+    await expect(page.getByRole('status',{name:'Loading Studio'})).toBeVisible();
+    await more.click();
+    const message=page.getByRole('button',{name:'Messages, 102 unread',exact:true}).filter({visible:true});
+    await expect(message.getByText('99+',{exact:true})).toBeVisible({timeout:20000});
+    await expect(more).toHaveAttribute('aria-expanded','true');
+    await expect(more).toBeFocused();
+    const before=await geometry(message);
+    const node=await more.elementHandle();
+    releaseBody();
+    await expect(page.getByText('Paid Order Value',{exact:true})).toBeVisible({timeout:30000});
+    await expect(more).toHaveAttribute('aria-expanded','true');
+    await expect(more).toBeFocused();
+    expect(await more.evaluate((el,previous)=>el===previous,node!)).toBe(true);
+    await expect(message.getByText('99+',{exact:true})).toBeVisible();
+    const after=await geometry(message);
+    Object.keys(before).forEach(key=>expect(Math.abs(before[key as keyof typeof before]-after[key as keyof typeof after])).toBeLessThanOrEqual(1));
+    await message.click();
+    await expect(page).toHaveURL(/\/studio\/messages(?:[?#]|$)/);
+    await expect(page.getByRole('button',{name:/More sections/})).toHaveAttribute('aria-expanded','false');
+  } finally { releaseShell();releaseBody(); }
+});

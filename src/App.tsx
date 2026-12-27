@@ -220,23 +220,6 @@ const withStudioContentFallback = (element: React.ReactNode) => (
   <Suspense fallback={<StudioLoadingScreen />}>{element}</Suspense>
 );
 
-const withStudioRouteFallback = (
-  active: string,
-  element: React.ReactNode,
-) => (
-  <Suspense
-    fallback={
-      <Suspense fallback={<StudioLoadingScreen />}>
-        <StudioScaffold active={active} onSelect={noopStudioSelect}>
-          <StudioLoadingScreen />
-        </StudioScaffold>
-      </Suspense>
-    }
-  >
-    {element}
-  </Suspense>
-);
-
 const AdminProfileRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const role = useSelector((state: RootState) => state.user.profile?.role);
   if (role === 'SuperAdmin' || role === 'Admin') {
@@ -642,7 +625,7 @@ const router = createBrowserRouter([
           <StudioProtected>
             <LegacyStudioBillingRedirect>
               <RequireStoreSetup>
-                {withStudioRouteFallback('overview', <StudioHome />)}
+                {withStudioContentFallback(<StudioHome />)}
               </RequireStoreSetup>
             </LegacyStudioBillingRedirect>
           </StudioProtected>

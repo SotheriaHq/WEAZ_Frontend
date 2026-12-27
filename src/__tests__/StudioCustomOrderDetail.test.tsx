@@ -32,7 +32,7 @@ vi.mock('@/api/CustomOrderApi', () => ({
     getById: async (_brandId: string, orderId: string) => orderId === 'order-late' ? lateOrder(orderId) : ({
       id: orderId,
       source: { title: 'Bespoke ceremony collection', brandName: 'Aru Fixture' },
-      status: 'DISPUTED',
+      status: orderId === 'order-masked' ? 'IN_PRODUCTION' : orderId === 'order-shipped' ? 'IN_TRANSIT' : 'DISPUTED',
       paymentStatus: orderId === 'order-unpaid' ? 'PENDING' : 'PAID',
       buyerPriceSummary: { grandTotal: 200, currency: 'NGN' },
       currentProgressStage: 'DESIGN_MODE',
@@ -40,8 +40,21 @@ vi.mock('@/api/CustomOrderApi', () => ({
       progressEvents: [],
       timelineEvents: [],
       extensionRequests: [],
-      disputes: [{ id: 'dispute-1', status: 'OPEN', reasonType: 'DELIVERY_DELAY', openedAt: '2026-01-01', brandRespondByAt: '2026-01-02T10:00:00.000Z' }],
+      disputes: orderId === 'order-masked' || orderId === 'order-shipped' ? [] : [{ id: 'dispute-1', status: 'OPEN', reasonType: 'DELIVERY_DELAY', openedAt: '2026-01-01', brandRespondByAt: '2026-01-02T10:00:00.000Z' }],
       issues: [],
+      ...(orderId === 'order-masked'
+        ? {
+            contactInfo: { customerName: 'Dami Ade', email: 'd\u2022\u2022\u2022@gmail.com', phone: '\u2022\u2022\u2022\u2022 5678' },
+            contactMasked: true,
+            contactMaskedUntil: 'DISPATCH',
+          }
+        : orderId === 'order-shipped'
+          ? {
+              contactInfo: { customerName: 'Dami Ade', email: 'dami.ade@gmail.com', phone: '+2348012345678' },
+              contactMasked: false,
+              contactMaskedUntil: null,
+            }
+          : {}),
     }),
   },
 }));
@@ -102,6 +115,26 @@ describe('Studio custom order detail', () => {
     expect(screen.getByText('In production')).toBeVisible();
     expect(screen.getByText('Brand new signal')).toBeVisible();
     expect(screen.queryByText(/EXTENSION_REQUESTED|UNREASONABLE_DELAY|IN_PRODUCTION|BRAND_NEW_SIGNAL/)).not.toBeInTheDocument();
+  });
+
+  const mountOrder = (orderId: string) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={[`/studio/custom-orders/${orderId}`]}>
+      <Routes><Route path="/studio/custom-orders/:orderId" element={<StudioCustomOrderDetailPage />} /></Routes>
+    </MemoryRouter>
+  </QueryClientProvider>);
+
+  it('shows the masked shopper contact with a note until the order is dispatched', async () => {
+    mountOrder('order-masked');
+    expect(await screen.findByText('d\u2022\u2022\u2022@gmail.com')).toBeVisible();
+    expect(screen.getByText('\u2022\u2022\u2022\u2022 5678')).toBeVisible();
+    expect(screen.getByText('Full email and phone shown once you dispatch the order')).toBeVisible();
+  });
+
+  it('shows the full shopper contact without the note once dispatched', async () => {
+    mountOrder('order-shipped');
+    expect(await screen.findByText('dami.ade@gmail.com')).toBeVisible();
+    expect(screen.getByText('+2348012345678')).toBeVisible();
+    expect(screen.queryByText('Full email and phone shown once you dispatch the order')).not.toBeInTheDocument();
   });
 
   it('does not label an unpaid seller order as buyer paid', async () => {

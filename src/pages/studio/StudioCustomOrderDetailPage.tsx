@@ -37,6 +37,7 @@ import {
 } from '@/components/custom-orders/customOrderFormatting';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
+import { BuyerContactMaskedNote } from '@/components/orders/BuyerContactMaskedNote';
 
 type StudioDetailTab =
   | 'overview'
@@ -971,7 +972,10 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 { label: 'Delivery deadline', value: formatDateTime(order.promisedDeliveryAt) },
                 ...(isCustomOrderInDispute(order) ? [{ label: 'Dispute', value: DISPUTE_DEADLINE_NOTE }] : []),
               ]} />
-              <CustomOrderKeyValueList items={topSummaryRows} />
+              <div className="min-w-0 space-y-1">
+                <CustomOrderKeyValueList items={topSummaryRows} />
+                <BuyerContactMaskedNote masked={order.contactMasked} />
+              </div>
             </div>
             <details className="mt-2 min-w-0 border-t border-black/10 dark:border-white/10">
               <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Delivery snapshot</summary>
