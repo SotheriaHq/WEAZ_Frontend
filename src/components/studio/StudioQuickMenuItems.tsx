@@ -25,7 +25,7 @@ export const StudioQuickMenuItems: React.FC<StudioQuickMenuItemsProps> = ({ onCl
   return (
     <div className="xl:hidden">
       {commerce.data?.canUpgrade ? (
-        <DropdownItem leftIcon="⚡" onClick={() => open('/settings/subscriptions')}>
+        <DropdownItem leftIcon="⚡" onClick={() => open('/settings?tab=subscription-billing&from=studio')}>
           Upgrade
         </DropdownItem>
       ) : null}
