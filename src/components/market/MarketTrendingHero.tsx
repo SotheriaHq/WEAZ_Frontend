@@ -348,62 +348,65 @@ export const MarketTrendingHero: React.FC<MarketTrendingHeroProps> = ({
             </p>
 
             {/* Queue List of Items */}
-            <div className="mt-4 space-y-3">
+            <ul role="list" aria-label="Upcoming trending pieces" className="mt-4 list-none space-y-3 p-0">
               {upNext.map(({ product, rank }) => {
                 const badge = resolveStatusBadge(product);
                 return (
-                  <div
-                    key={product.id}
-                    onClick={() => onOpenProduct(product, { source: 'market_hero_up_next' })}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        onOpenProduct(product, { source: 'market_hero_up_next' });
-                      }
-                    }}
-                    className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-theme surface-card p-3 transition hover:shadow-md"
-                  >
-                    {/* Thumbnail with Rank Badge (#2, #3, #4) */}
-                    <div className="relative h-18 w-18 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl bg-neutral-100/50 dark:bg-white/5">
-                      <ImageWithFallback
-                        src={product.thumbnail || product.images?.[0] || null}
-                        alt={product.name}
-                        fit="cover"
-                        rounded="none"
-                        containerClassName="h-full w-full"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        maxHeightClassName="max-h-full"
-                        fallbackName={product.name}
-                      />
-                      <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
-                        #{rank}
-                      </span>
-                    </div>
-
-                    {/* Meta Details */}
-                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 dark:text-gray-400 break-words [overflow-wrap:anywhere]">
-                        {product.brand?.name || 'ARU ATELIER'}
-                      </p>
-                      <h4 className="font-serif text-sm font-semibold leading-snug text-gray-900 dark:text-white break-words group-hover:text-purple-600 dark:group-hover:text-purple-400">
-                        {product.name}
-                      </h4>
-                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <span className="text-xs font-bold aru-price-current">
-                          {priceOf(product)}
-                        </span>
-                        <span
-                          className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}
-                        >
-                          {badge.label}
+                  <li key={product.id}>
+                    <div
+                      onClick={() => onOpenProduct(product, { source: 'market_hero_up_next' })}
+                      role="button"
+                      aria-label={`Open ${product.name}, ${product.brand?.name || 'ARU ATELIER'}, ${priceOf(product)}`}
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          if (!e.repeat) onOpenProduct(product, { source: 'market_hero_up_next' });
+                        }
+                      }}
+                      className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-theme surface-card p-3 transition hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {/* Thumbnail with Rank Badge (#2, #3, #4) */}
+                      <div className="relative h-18 w-18 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl bg-neutral-100/50 dark:bg-white/5">
+                        <ImageWithFallback
+                          src={product.thumbnail || product.images?.[0] || null}
+                          alt={product.name}
+                          fit="cover"
+                          rounded="none"
+                          containerClassName="h-full w-full"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          maxHeightClassName="max-h-full"
+                          fallbackName={product.name}
+                        />
+                        <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
+                          #{rank}
                         </span>
                       </div>
+
+                      {/* Meta Details */}
+                      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 dark:text-gray-400 break-words [overflow-wrap:anywhere]">
+                          {product.brand?.name || 'ARU ATELIER'}
+                        </p>
+                        <h4 className="font-serif text-sm font-semibold leading-snug text-gray-900 dark:text-white break-words group-hover:text-purple-600 dark:group-hover:text-purple-400">
+                          {product.name}
+                        </h4>
+                        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          <span className="text-xs font-bold aru-price-current">
+                            {priceOf(product)}
+                          </span>
+                          <span
+                            className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
 
           {/* Footer Action */}

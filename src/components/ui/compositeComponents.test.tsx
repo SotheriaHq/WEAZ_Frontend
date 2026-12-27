@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 
 import ConfirmDialog from './ConfirmDialog';
 import SearchField from '@/components/SearchField';
@@ -45,7 +46,7 @@ describe('Wave 3 Composite UI Components', () => {
   });
 
   describe('SearchField', () => {
-    it('renders expanded search field with role="combobox" and clear button', () => {
+    it('renders expanded search field with role="combobox" and clear button', async () => {
       const onSearch = vi.fn();
 
       render(
@@ -65,7 +66,13 @@ describe('Wave 3 Composite UI Components', () => {
       expect(clearBtn).toBeInTheDocument();
 
       fireEvent.mouseDown(clearBtn);
-      expect(onSearch).toHaveBeenCalledWith('');
+      expect(onSearch).not.toHaveBeenCalled();
+      fireEvent.click(clearBtn);
+      expect(onSearch).toHaveBeenCalledExactlyOnceWith('');
+      onSearch.mockClear();
+      clearBtn.focus();
+      await userEvent.keyboard('{Enter}');
+      expect(onSearch).toHaveBeenCalledExactlyOnceWith('');
     });
   });
 
