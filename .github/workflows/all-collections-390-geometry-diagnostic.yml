@@ -1,0 +1,30 @@
+name: All Collections guest geometry diagnostic
+on:
+  push:
+    branches: ['test/all-collections-390-geometry-diagnostic']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_API_BASE_URL: https://audit-fixture.invalid
+      VITE_API_WITH_CREDENTIALS: 'false'
+      VITE_SENTRY_DSN: ''
+      SENTRY_AUTH_TOKEN: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test --config playwright.all-collections-diagnostic.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all-collections-390-geometry
+          path: test-results/all-collections-390-diagnostic
+          retention-days: 3
