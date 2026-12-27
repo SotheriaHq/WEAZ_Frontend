@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/pages/studio/CustomOrdersPage.tsx'
+      - 'src/pages/studio/StudioHome.tsx'
+      - 'src/pages/studio/StudioHome.workspace.test.tsx'
+      - 'src/App.tsx'
       - 'src/pages/dashboard/OrderManagement.tsx'
       - 'src/pages/dashboard/OrderManagement.responsive.css'
       - 'src/pages/profile/tabs/OrdersPanel.tsx'
@@ -29,7 +32,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Mounted shared tab and existing order detail checks
-        run: npx vitest run src/components/Tabs.scrollStability.test.tsx src/components/studio/StudioOrdersHeader.test.tsx src/components/studio/StudioOrdersHeader.navbar.test.tsx src/__tests__/OrderDetail.test.tsx
+        run: npx vitest run src/components/Tabs.scrollStability.test.tsx src/pages/studio/StudioHome.workspace.test.tsx src/components/studio/StudioOrdersHeader.test.tsx src/components/studio/StudioOrdersHeader.navbar.test.tsx src/__tests__/OrderDetail.test.tsx
       - run: npm run build
       - name: Actual shopper and Studio standard order layouts across mobile and desktop
         run: npx playwright test --config playwright.desktop-regression.config.ts --workers=2
