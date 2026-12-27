@@ -133,7 +133,7 @@ const CollectionCardMini = memo(function CollectionCardMini({
       tabIndex={0}
       onClick={(event) => onOpen(collection.id, event.currentTarget)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onOpen(collection.id, e.currentTarget);
         }
@@ -767,6 +767,38 @@ function CatalogShopTabSession({
   const showProductsEmpty = !error && !loading && filteredProducts.length === 0;
   const hasProductFilters = Boolean(search.trim() || debouncedSearch || selectedCategory !== "ALL" || onSale || minPrice !== undefined || maxPrice !== undefined || selectedColors.length || selectedSizes.length || inStockOnly);
 
+  // Both Store list modes share the same guarded detail and nested product flow.
+  // Keep the All Collections list mounted while hidden, so Back can restore its
+  // original card and scroll rather than reopen a different list.
+  const selectedDetail = (selectedProduct ? (
+    <div className="w-full">
+      <InlineProductDetail
+        product={selectedProduct}
+        onBack={() => {
+          setSelectedProduct(null);
+          if (viewContext !== 'collection') {
+            setViewContext('store');
+          }
+        }}
+        brandName={selectedProduct.brand?.name}
+      />
+    </div>
+  ) : selectedCollectionId ? (
+    <div ref={featuredTargetRef} tabIndex={-1} aria-label="Collection details" className="w-full scroll-mt-24 outline-none">
+      <InlineStoreCollectionView
+        collectionId={selectedCollectionId}
+        onBack={handleBackFromCollection}
+        onViewProduct={(product) => {
+          setViewContext('collection');
+          setSelectedProduct(product);
+        }}
+        brandName={undefined}
+        brandId={brandId}
+        isOwner={isOwner}
+      />
+    </div>
+  ) : null);
+
   if (storeClosedPlaceholder) {
     return <div className="w-full">{storeClosedPlaceholder}</div>;
   }
@@ -774,58 +806,61 @@ function CatalogShopTabSession({
   if (storeView === 'collections') {
     return (
       <div className="w-full space-y-6">
-        <div className="rounded-2xl border border-gray-200/70 bg-white/80 p-5 dark:border-white/10 dark:bg-white/5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm">
+        <div hidden={Boolean(selectedDetail)} className="space-y-6">
+          <div className="rounded-2xl border border-gray-200/70 bg-white/80 p-5 dark:border-white/10 dark:bg-white/5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchStoreView('products')}
+                  className="font-medium text-purple-600 hover:text-purple-700"
+                >
+                  Store Products
+                </button>
+                <span className="text-gray-400">/</span>
+                <span className="font-semibold text-gray-900 dark:text-white">All Collections</span>
+              </div>
               <button
                 type="button"
                 onClick={() => handleSwitchStoreView('products')}
-                className="font-medium text-purple-600 hover:text-purple-700"
+                className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/10"
               >
-                Store Products
+                Back to products
               </button>
-              <span className="text-gray-400">/</span>
-              <span className="font-semibold text-gray-900 dark:text-white">All Collections</span>
             </div>
-            <button
-              type="button"
-              onClick={() => handleSwitchStoreView('products')}
-              className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/10"
-            >
-              Back to products
-            </button>
           </div>
-        </div>
 
-        {collectionsLoading ? (
-          <section>
-            <div className="mb-4 h-7 w-56 animate-pulse rounded bg-gray-200/70 dark:bg-white/10" />
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="h-56 animate-pulse rounded-2xl bg-gray-200/70 dark:bg-white/10" />
-              ))}
-            </div>
-          </section>
-        ) : visibleCollections.length > 0 ? (
-          <section>
-            <h3 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">All Collections</h3>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {visibleCollections.map((collection) => (
-                <CollectionCardMini
-                  key={collection.id}
-                  collection={collection}
-                  isOwner={isOwner}
-                  isSaved={Boolean(savedMap[collection.id])}
-                  saveBusy={savingIds.has(collection.id)}
-                  onOpen={handleOpenCollection}
-                  onToggleSave={handleToggleSave}
-                />
-              ))}
-            </div>
-          </section>
-        ) : (
-          <StoreEmptyState type="no-collections" isOwner={isOwner} />
-        )}
+          {collectionsLoading ? (
+            <section>
+              <div className="mb-4 h-7 w-56 animate-pulse rounded bg-gray-200/70 dark:bg-white/10" />
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div key={idx} className="h-56 animate-pulse rounded-2xl bg-gray-200/70 dark:bg-white/10" />
+                ))}
+              </div>
+            </section>
+          ) : visibleCollections.length > 0 ? (
+            <section>
+              <h3 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">All Collections</h3>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {visibleCollections.map((collection) => (
+                  <CollectionCardMini
+                    key={collection.id}
+                    collection={collection}
+                    isOwner={isOwner}
+                    isSaved={Boolean(savedMap[collection.id])}
+                    saveBusy={savingIds.has(collection.id)}
+                    onOpen={handleOpenFeaturedCollection}
+                    onToggleSave={handleToggleSave}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : (
+            <StoreEmptyState type="no-collections" isOwner={isOwner} />
+          )}
+        </div>
+        {selectedDetail}
       </div>
     );
   }
@@ -1227,34 +1262,7 @@ function CatalogShopTabSession({
 
         {/* Product Grid / Inline Collection / Inline Product Detail */}
         <div className="flex-1 min-w-0">
-          {selectedProduct ? (
-            <div className="w-full">
-              <InlineProductDetail
-                product={selectedProduct}
-                onBack={() => {
-                  setSelectedProduct(null);
-                  if (viewContext !== 'collection') {
-                    setViewContext('store');
-                  }
-                }}
-                brandName={selectedProduct.brand?.name}
-              />
-            </div>
-          ) : selectedCollectionId ? (
-            <div ref={featuredTargetRef} tabIndex={-1} aria-label="Collection details" className="w-full scroll-mt-24 outline-none">
-              <InlineStoreCollectionView
-                collectionId={selectedCollectionId}
-                onBack={handleBackFromCollection}
-                onViewProduct={(product) => {
-                  setViewContext('collection');
-                  setSelectedProduct(product);
-                }}
-                brandName={undefined}
-                brandId={brandId}
-                isOwner={isOwner}
-              />
-            </div>
-          ) : (
+          {selectedDetail ?? (
             <>
               {error ? (
                 <div className="rounded-2xl border border-red-200 dark:border-red-500/20 bg-white/70 dark:bg-white/5 p-6">
