@@ -45,6 +45,7 @@ import {
   getRelativeDeadlineText,
 } from '@/components/custom-orders/CustomOrderUi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
+import { FrostedButton } from '@/components/ui/FrostedButton';
 import {
   formatCustomOrderCode,
   formatMeasurementLabel,
@@ -2105,13 +2106,14 @@ const EmptyOrdersState: React.FC<{
           ? 'Your standard orders will appear here once you start shopping.'
           : 'Your made-to-measure custom orders will appear here once you place one.'}
     </p>
-    <button
+    <FrostedButton
       type="button"
+      variant="primary"
       onClick={onBrowse}
-      className="mt-4 text-sm font-bold text-fuchsia-600 transition hover:text-gray-900 dark:text-fuchsia-300 dark:hover:text-white"
+      className="mt-4 min-h-[44px]"
     >
       Start Browsing
-    </button>
+    </FrostedButton>
   </div>
 );
 
