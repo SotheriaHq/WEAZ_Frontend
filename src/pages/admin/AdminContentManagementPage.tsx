@@ -321,7 +321,7 @@ const AdminContentManagementPage: React.FC = () => {
           <div className="min-w-0 flex-1 basis-60">
             <h1 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white">Content Management</h1>
             <p className="mt-0.5 text-xs leading-normal text-slate-500 dark:text-slate-400">
-              Moderate and review products, designs, and store collections in one workspace.
+              Review products, designs and media.
             </p>
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-200/60 bg-slate-100/70 p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
