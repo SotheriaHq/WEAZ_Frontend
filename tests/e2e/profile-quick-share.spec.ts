@@ -101,6 +101,8 @@ for (const theme of ['light','dark'] as const) {
       const save=modal.getByRole('button',{name:'Save changes',exact:true});
       expect(await primaryAppearance(save)).toEqual(reference);
       expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(modal.locator('[data-fittings-close]')).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
       await expect(save).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(modal).toHaveCount(0);
