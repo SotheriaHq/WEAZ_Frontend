@@ -100,15 +100,31 @@ export interface ProductTilePriceProps {
 function ProductTilePrice({ price, compareAt, className = '', children }: ProductTilePriceProps) {
   return (
     <div className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 ${className}`}>
-      <span className="text-sm font-black tracking-tight aru-price-current sm:text-base">
+      <span className="min-w-0 [overflow-wrap:anywhere] text-sm font-black tracking-tight aru-price-current sm:text-base">
         {price}
       </span>
       {compareAt ? (
-        <span className="text-[11px] font-medium aru-price-former sm:text-xs">
+        <span className="min-w-0 [overflow-wrap:anywhere] text-[11px] font-medium aru-price-former sm:text-xs">
           {compareAt}
         </span>
       ) : null}
       {children}
+    </div>
+  );
+}
+
+/** A compact footer uses the card's own width, not its individual price length. */
+function ProductTileFooter({ price, actions, className = '' }: {
+  price: React.ReactNode;
+  actions: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`aru-product-tile-footer-container min-w-0 ${className}`}>
+      <div className="aru-product-tile-footer" data-product-tile-footer>
+        <div className="min-w-0" data-product-tile-footer-price>{price}</div>
+        <div className="aru-product-tile-footer-actions" data-product-tile-footer-actions>{actions}</div>
+      </div>
     </div>
   );
 }
@@ -187,6 +203,7 @@ export const ProductTile = {
   Title: ProductTileTitle,
   Meta: ProductTileMeta,
   Price: ProductTilePrice,
+  Footer: ProductTileFooter,
 };
 
 export default ProductTile;
