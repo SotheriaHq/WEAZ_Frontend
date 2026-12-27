@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { DesignTaxonomyProposalField, type SelectedTaxonomyProposal } from '@/components/categories/DesignTaxonomyProposalField';
 import { useCategorySuggestions } from '@/hooks/useCategorySuggestions';
-import { creatorCategoriesOptions, EMPTY_CREATOR_CATEGORIES } from '@/query/creatorMetadataQueries';
+import { designCreatorCategoriesOptions, EMPTY_CREATOR_CATEGORIES } from '@/query/creatorMetadataQueries';
+import { hasValidDesignTaxonomySelection, reconcileDesignTaxonomySelection } from '@/features/designs/designTaxonomySelection';
 import React, {
   useEffect,
   useState,
@@ -367,7 +368,10 @@ const CreateDesignInner: React.FC = () => {
   }, [location.pathname, location.search]);
   const requiresEmailVerification = !isEditMode && user?.isEmailVerified === false;
 
-  const { data: categories = EMPTY_CREATOR_CATEGORIES, isLoading: loadingCategories } = useQuery(creatorCategoriesOptions);
+  const taxonomy = useQuery(designCreatorCategoriesOptions);
+  const categories = taxonomy.data ?? EMPTY_CREATOR_CATEGORIES;
+  const loadingCategories = taxonomy.isPending || taxonomy.isFetching;
+  const taxonomyReady = taxonomy.isSuccess && !taxonomy.isFetching;
 
   const { data: cachedTagSuggestions } = useCachedResource<string[]>({
     queryKey: ['design-create', 'tag-suggestions', 80],
@@ -561,25 +565,12 @@ const CreateDesignInner: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!categoryId) {
-      setCategoryTypeId("");
-      return;
-    }
-    const selected = filteredCategories.find(
-      (category) => category.id === categoryId,
-    );
-    if (!selected) {
-      setCategoryId("");
-      setCategoryTypeId("");
-      return;
-    }
-    if (
-      categoryTypeId &&
-      !(selected.types ?? []).some((categoryType) => categoryType.id === categoryTypeId)
-    ) {
-      setCategoryTypeId("");
-    }
-  }, [categoryId, categoryTypeId, filteredCategories]);
+    const next = reconcileDesignTaxonomySelection({ categoryId, categoryTypeId }, filteredCategories, taxonomyReady);
+    if (next.categoryId !== categoryId) setCategoryId(next.categoryId);
+    if (next.categoryTypeId !== categoryTypeId) setCategoryTypeId(next.categoryTypeId);
+  }, [categoryId, categoryTypeId, filteredCategories, taxonomyReady]);
+
+  const taxonomySelectionValid = hasValidDesignTaxonomySelection({ categoryId, categoryTypeId }, filteredCategories, taxonomyReady);
 
   useEffect(() => {
     if (!files.length) {
@@ -611,7 +602,7 @@ const CreateDesignInner: React.FC = () => {
     files.length <= DESIGN_MAX_MEDIA_COUNT &&
     selectedTags.length > 0 &&
     getSelectedFilterValueIds().length > 0 &&
-    (hasPendingTaxonomy || (categoryId.trim().length > 0 && categoryTypeId.trim().length > 0)) &&
+    (hasPendingTaxonomy || taxonomySelectionValid) &&
     type.trim().length > 0;
   const isValid = isDesignValid && customOrderReady;
 
@@ -1254,6 +1245,9 @@ const CreateDesignInner: React.FC = () => {
       const reasons: string[] = [];
       if (title.trim().length === 0) {
         reasons.push("Add a title.");
+        setActiveInspectorSection('design');
+      } else if (!hasPendingTaxonomy && !taxonomyReady) {
+        reasons.push(taxonomy.isError ? "Garment taxonomy is unavailable. Retry loading it." : "Wait for garment taxonomy to load.");
         setActiveInspectorSection('design');
       } else if (!hasPendingTaxonomy && categoryId.trim().length === 0) {
         reasons.push("Choose what this item is, or propose a category and garment type.");
@@ -2121,9 +2115,9 @@ const CreateDesignInner: React.FC = () => {
                       placeholder={
                         loadingCategories
                           ? "Loading..."
-                          : "Choose what this item is"
+                          : taxonomy.isError ? "Unavailable" : "Choose what this item is"
                       }
-                      disabled={disabled}
+                      disabled={disabled || !taxonomyReady}
                       searchable
                       emptyMessage="No garment categories match this audience yet"
                       optionAllowWrap
@@ -2142,21 +2136,27 @@ const CreateDesignInner: React.FC = () => {
                       placeholder={
                         loadingCategories
                           ? "Loading..."
-                          : categoryId
+                          : taxonomy.isError ? "Unavailable" : categoryId
                             ? categoryTypeOptions.length
                               ? "Choose a garment type"
                               : "No garment types match this audience"
                             : "Choose what this item is first"
                       }
                       disabled={
-                        disabled || !categoryId || categoryTypeOptions.length === 0
+                        disabled || !taxonomyReady || !categoryId || categoryTypeOptions.length === 0
                       }
                       searchable
                       emptyMessage="No garment types match this audience yet"
                       optionAllowWrap
                       selectedAllowWrap
                     />
-                    {!categoryId && !selectedProposal && (
+                    {taxonomy.isError && !taxonomy.isFetching && (
+                      <div role="status" className="text-sm text-gray-700 dark:text-white/80">
+                        Garment taxonomy is unavailable.{' '}
+                        <button type="button" onClick={() => void taxonomy.refetch()} className="font-semibold underline">Retry taxonomy</button>
+                      </div>
+                    )}
+                    {taxonomyReady && !categoryId && !selectedProposal && (
                       <p className="text-[11px] text-gray-500 dark:text-white/50 mt-1">
                         Select a category in &quot;What is it?&quot; above to choose a garment type.
                       </p>
@@ -2487,13 +2487,13 @@ const CreateDesignInner: React.FC = () => {
                             + Media ({missingRequiredMediaSlots.length} needed)
                           </button>
                         )}
-                        {!hasPendingTaxonomy && (categoryId.trim().length === 0 || categoryTypeId.trim().length === 0) && (
+                        {!hasPendingTaxonomy && !taxonomySelectionValid && (
                           <button
                             type="button"
                             onClick={() => setActiveInspectorSection('design')}
                             className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-200 hover:scale-[1.02] transition-transform cursor-pointer"
                           >
-                            + Category &amp; Garment Type
+                            {taxonomyReady ? '+ Category & Garment Type' : taxonomy.isError && !taxonomy.isFetching ? 'Garment taxonomy unavailable' : 'Checking garment taxonomy…'}
                           </button>
                         )}
                         {type.trim().length === 0 && (

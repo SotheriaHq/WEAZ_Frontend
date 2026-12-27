@@ -281,12 +281,25 @@ test('existing private draft keeps previews on failure, retries original allocat
   await expect(left.getByText('★ Cover')).toBeVisible();
 });
 
-test('existing draft Go live waits for durable media before the separate mock review submission',async({page})=>{
+test('existing draft Go live waits for taxonomy hydration and durable media before the separate mock review submission',async({page})=>{
   await page.setViewportSize({width:1440,height:1000});
   const fixture=await installExistingDraft(page,'publish');
+  let releaseTaxonomy!:()=>void;
+  const taxonomyBarrier=new Promise<void>(resolve=>{releaseTaxonomy=resolve;});
+  let taxonomyRequested=false;
+  await page.route(/\/categories(?:\?|$)/,async route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    taxonomyRequested=true;
+    await taxonomyBarrier;
+    return route.fallback();
+  });
   await addExistingDraftMedia(page);
+  await expect.poll(()=>taxonomyRequested).toBe(true);
   await page.getByRole('button',{name:/2\. Commercial & Sizing/}).click();
   const goLive=page.getByRole('button',{name:'Go live',exact:true});
+  await expect(goLive).toBeDisabled();
+  await expect(page.getByText('Checking garment taxonomy…',{exact:true})).toBeVisible();
+  releaseTaxonomy();
   await expect(goLive).toBeEnabled({timeout:30000});
   await goLive.click();
   const confirmation=page.getByRole('dialog',{name:'Review before taking design live'});
