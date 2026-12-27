@@ -170,6 +170,32 @@ for(const [width,guest,visitor] of [[390,true,true]] as const){
         return {uniqueRects:[...new Set(samples.map(s=>JSON.stringify(s.rect)))],rounded:[...new Set(samples.map(s=>JSON.stringify(s.rounded)))],hit:[...new Set(samples.map(s=>s.hit))],first:samples[0],last:samples.at(-1),dpr:devicePixelRatio,zoom:visualViewport?.scale};
       });
       console.log('W560_GEOMETRY',JSON.stringify(stats));
+      const upstream=await target.evaluate(async node=>{
+        const root=node.closest('main')!;
+        const descendants=[root,...root.querySelectorAll('*')].filter(e=>e instanceof HTMLElement||e instanceof SVGElement);
+        const snapshots=new Map<Element,Set<string>>();
+        const mutations=new Map<string,number>();
+        const describe=(e:Element)=>({tag:e.tagName,classes:e.getAttribute('class')?.slice(0,300),text:e.textContent?.trim().slice(0,60),role:e.getAttribute('role')});
+        const observer=new MutationObserver(records=>{
+          for(const r of records){const key=JSON.stringify({type:r.type,attr:r.attributeName,node:describe(r.target as Element)});mutations.set(key,(mutations.get(key)??0)+1);}
+        });
+        observer.observe(root,{attributes:true,childList:true,subtree:true,attributeFilter:['style','class']});
+        for(let i=0;i<30;i++){
+          await new Promise<void>(done=>requestAnimationFrame(()=>done()));
+          for(const e of descendants){
+            const rect=e.getBoundingClientRect(),c=getComputedStyle(e);
+            const key=JSON.stringify({x:rect.x,y:rect.y,w:rect.width,h:rect.height,font:c.fontSize,line:c.lineHeight,padding:c.padding,margin:c.margin,scale:c.scale,width:c.width,height:c.height});
+            if(!snapshots.has(e))snapshots.set(e,new Set());
+            snapshots.get(e)!.add(key);
+          }
+        }
+        observer.disconnect();
+        const changes=[...snapshots.entries()].filter(([el,values])=>values.size>1).map(([el,values])=>({node:describe(el),parent:el.parentElement?describe(el.parentElement):null,values:[...values].slice(0,5)}));
+        const heightChanges=changes.filter(({values})=>new Set(values.map(v=>JSON.parse(v).h)).size>1);
+        const contentChanges=changes.filter(({values})=>new Set(values.map(v=>{const {y,x,...rest}=JSON.parse(v);return JSON.stringify(rest)})).size>1);
+        return {heightChanges:heightChanges.slice(0,70),contentChanges:contentChanges.slice(0,70),mutations:[...mutations.entries()].sort((a,b)=>b[1]-a[1]).slice(0,40),total:changes.length};
+      });
+      console.log('W560_UPSTREAM',JSON.stringify(upstream));
       const positionHandle=await page.evaluateHandle(()=>({clicks:0,pointerDown:0}));
       await card.evaluate((node,position)=>{
         node.addEventListener('click',()=>{position.clicks++;},{capture:true});
