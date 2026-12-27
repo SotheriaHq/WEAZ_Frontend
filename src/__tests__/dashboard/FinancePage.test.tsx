@@ -113,6 +113,21 @@ describe('FinancePage', () => {
     expect(line).toHaveTextContent(/55,440/);
   });
 
+  it('keeps each balance amount on one line and steps long figures down a size', async () => {
+    api.getPayoutOverview.mockResolvedValue({ ...overview, releasedBalance: 490540, incomingCredits: 12490540 });
+    renderPage();
+    const card = screen.getByRole('region', { name: 'Balance summary' });
+    const released = await within(card).findByText(/^[^\d]*490,540\.00$/);
+    const incoming = within(card).getByText(/^[^\d]*12,490,540\.00$/);
+    for (const amount of [released, incoming]) {
+      expect(amount).toHaveClass('whitespace-nowrap');
+      expect(amount.className).not.toMatch(/break-words|break-all/);
+    }
+    expect(released).toHaveClass('text-base', 'sm:text-lg');
+    expect(incoming).toHaveClass('text-sm', 'sm:text-base');
+    expect(card.querySelector('dl')).toHaveClass('grid-cols-2', 'lg:grid-cols-4');
+  });
+
   it('shows no dispute hold line when nothing is frozen', async () => {
     renderPage();
     const card = screen.getByRole('region', { name: 'Balance summary' });

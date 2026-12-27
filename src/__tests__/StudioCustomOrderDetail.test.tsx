@@ -6,9 +6,30 @@ import StudioCustomOrderDetailPage from '@/pages/studio/StudioCustomOrderDetailP
 
 vi.mock('react-redux', () => ({ useSelector: () => ({ id: 'owner-1' }) }));
 vi.mock('@/api/StoreApi', () => ({ getStoreStatus: async () => ({ brandId: 'brand-1' }) }));
+const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+const lateOrder = (orderId: string) => ({
+  id: orderId,
+  source: { title: 'Agbada set', brandName: 'Aru Fixture' },
+  status: 'IN_PRODUCTION',
+  paymentStatus: 'PAID',
+  promisedProductionAt: '2026-01-05T10:00:00.000Z',
+  buyerPriceSummary: { grandTotal: 200, currency: 'NGN' },
+  currentProgressStage: 'DESIGN_MODE',
+  measurementSnapshot: {},
+  progressEvents: [],
+  timelineEvents: [
+    { id: 'event-1', actorType: 'BRAND', eventType: 'EXTENSION_REQUESTED', createdAt: '2026-01-04T10:00:00.000Z', payloadJson: { reason: 'UNREASONABLE_DELAY', nextStatus: 'IN_PRODUCTION' } },
+    { id: 'event-2', actorType: 'SYSTEM', eventType: 'BRAND_NEW_SIGNAL', createdAt: '2026-01-04T11:00:00.000Z', payloadJson: null },
+  ],
+  extensionRequests: [],
+  disputes: [],
+  issues: [],
+});
+
 vi.mock('@/api/CustomOrderApi', () => ({
   customOrdersBrandApi: {
-    getById: async (_brandId: string, orderId: string) => ({
+    getById: async (_brandId: string, orderId: string) => orderId === 'order-late' ? lateOrder(orderId) : ({
       id: orderId,
       source: { title: 'Bespoke ceremony collection', brandName: 'Aru Fixture' },
       status: orderId === 'order-masked' ? 'IN_PRODUCTION' : orderId === 'order-shipped' ? 'IN_TRANSIT' : 'DISPUTED',
@@ -75,6 +96,25 @@ describe('Studio custom order detail', () => {
     expect(screen.getByText(/^Reply requested by /)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Open conversation' }));
     expect(screen.getByText('Order conversation')).toBeVisible();
+  });
+
+  it('opens at the top, marks a late order and shows timeline codes in plain words', async () => {
+    scrollTo.mockClear();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/studio/custom-orders/order-late']}>
+        <Routes><Route path="/studio/custom-orders/:orderId" element={<StudioCustomOrderDetailPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByRole('heading', { name: 'Agbada set' })).toBeVisible();
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    expect(screen.getByText(/· Overdue since /)).toBeVisible();
+    const workspace = within(screen.getByRole('navigation', { name: 'Order workspace' }));
+    fireEvent.click(workspace.getByRole('button', { name: 'Timeline' }));
+    expect(screen.getByText('Extra time requested')).toBeVisible();
+    expect(screen.getByText('Unreasonable delay')).toBeVisible();
+    expect(screen.getByText('In production')).toBeVisible();
+    expect(screen.getByText('Brand new signal')).toBeVisible();
+    expect(screen.queryByText(/EXTENSION_REQUESTED|UNREASONABLE_DELAY|IN_PRODUCTION|BRAND_NEW_SIGNAL/)).not.toBeInTheDocument();
   });
 
   const mountOrder = (orderId: string) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
