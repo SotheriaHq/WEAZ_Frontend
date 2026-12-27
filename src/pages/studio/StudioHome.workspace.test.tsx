@@ -15,10 +15,16 @@ vi.mock('@/components/studio/StudioScaffold',async()=>{
   return {default:({children}:{children:React.ReactNode})=><><Island items={items} ariaLabel="Studio navigation" onSelect={()=>{}}/>{children}</>};
 });
 
-const profile=(id:string,brandId:string)=>({
-  id,type:'BRAND',role:'USER',username:'fixture',brandFullName:'Fixture Atelier',activeBrandId:brandId,storeId:brandId,
+const profile=(id:string,brandId:string):AuthUserDto=>({
+  id,type:'BRAND',role:'User',username:'fixture',email:'fixture@example.invalid',firstName:'Fixture',lastName:'Owner',
+  themePreference:'light',phoneNumber:null,address:null,
+  brandFullName:'Fixture Atelier',brandDescription:'Synthetic fixture description',brandCountry:'Nigeria',brandState:'Lagos',brandCity:'Lagos',brandTags:['fashion'],brandBusinessType:null,
+  socialInstagram:null,socialFacebook:null,socialTwitter:null,socialWebsite:null,
+  cacNumber:null,tin:null,ceoNin:null,ceoFirstName:null,ceoLastName:null,companyLocation:null,
+  profileImage:null,profileImageId:null,profileImageFile:null,bannerImage:null,bannerImageId:null,bannerImageFile:null,
+  isEmailVerified:true,isActive:'Active',createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',activeBrandId:brandId,storeId:brandId,
   brandMemberships:[{brandId,brandName:'Fixture Atelier',role:'OWNER',status:'ACTIVE',isOwner:true}],
-}) as AuthUserDto;
+});
 
 it('retains the real shell state on same-actor refresh, and clears it on brand or actor change',async()=>{
   const initial=profile('fixture-actor','fixture-brand-a');
