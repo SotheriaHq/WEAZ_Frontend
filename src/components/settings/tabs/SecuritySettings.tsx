@@ -277,7 +277,7 @@ const SecuritySettings: React.FC = () => {
                 !isPasswordLengthValid ||
                 !doesPasswordMatch
               }
-              className="px-6 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn-frost-primary px-6 py-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmittingPassword ? 'Updating...' : 'Change Password'}
             </button>

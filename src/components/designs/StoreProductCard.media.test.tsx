@@ -50,7 +50,7 @@ describe('Store product card media entry', () => {
     expect(bag).toBeDisabled();
     expect(bag).toHaveClass('bg-gray-200', 'cursor-not-allowed');
     expect(bag).not.toHaveClass('wiez-bag-heartbeat');
-    expect(bag).not.toHaveClass('bg-purple-600');
+    expect(bag).not.toHaveClass('btn-frost-primary');
     expect(stamp).toHaveClass('text-rose-900');
     fireEvent.click(bag);
     expect(bagProductMock).not.toHaveBeenCalled();
@@ -58,7 +58,7 @@ describe('Store product card media entry', () => {
     view.rerender(<StoreProductCard product={open} />);
     expect(screen.queryByText('Orders off', { exact: true })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bag It' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Bag It' })).toHaveClass('wiez-bag-heartbeat', 'bg-purple-600');
+    expect(screen.getByRole('button', { name: 'Bag It' })).toHaveClass('wiez-bag-heartbeat', 'btn-frost-primary');
   });
 
   it('keeps ordinary unavailable or self-product actions neutral instead of applying Orders Off styling', () => {
@@ -67,7 +67,7 @@ describe('Store product card media entry', () => {
     const bag = screen.getByRole('button', { name: 'Bag It' });
     expect(bag).toBeDisabled();
     expect(bag).toHaveClass('bg-gray-200');
-    expect(bag).not.toHaveClass('bg-purple-600');
+    expect(bag).not.toHaveClass('btn-frost-primary');
     expect(bag).not.toHaveClass('wiez-bag-heartbeat');
     fireEvent.click(bag);
     expect(onClick).not.toHaveBeenCalled();

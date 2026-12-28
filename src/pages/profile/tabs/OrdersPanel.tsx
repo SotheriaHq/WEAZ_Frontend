@@ -2098,7 +2098,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Unlock exclusive drops and lower fees.</p>
           <button
             type="button"
-            className="mt-4 w-full rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white transition hover:bg-black dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+            className="btn-frost-primary mt-4 w-full py-2.5 text-sm font-semibold"
           >
             Upgrade Now
           </button>

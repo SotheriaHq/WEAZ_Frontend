@@ -317,7 +317,7 @@ const WishlistDrawer: React.FC = () => {
                       </p>
                       <button
                         onClick={handleClose}
-                        className="px-6 py-3 rounded-xl bg-calm hover:bg-calm-hover text-calm-on font-semibold shadow-lg shadow-calm/30 hover:shadow-calm/50 transition-all"
+                        className="btn-frost-primary px-6 py-3 font-semibold"
                       >
                         Explore Collections
                       </button>
