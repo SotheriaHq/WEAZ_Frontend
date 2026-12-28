@@ -18,6 +18,7 @@ import { AruIcon, AruIconGlyph } from '@/components/icons/AruIcon';
 import { chartsIconDef } from '@/components/icons/definitions/charts';
 import { PatchesTab } from './tabs/PatchesTab';
 import { OrdersPanel, type OrdersPanelSelection } from './tabs/OrdersPanel';
+import { opensProfileOrders } from '@/features/orders/profileOrderLink';
 import { apiClient } from '@/api/httpClient';
 import { prepareImageForUpload } from '@/api/UploadApi';
 import { ProfilePhotoViewApi } from '@/api/ProfilePhotoViewApi';
@@ -299,7 +300,7 @@ export const EndUserProfile: React.FC = () => {
   const computedSizingRegionsKey = computedSizingRegions.join(',');
   const tabParam = searchParams.get('tab');
   const derivedTab = (() => {
-    if (tabParam === 'orders' && isOwner) return 'Orders';
+    if (isOwner && opensProfileOrders(searchParams)) return 'Orders';
     return isOwner ? CLIPS_TAB_LABEL : 'Patches';
   })();
   const [activeTab, setActiveTab] = useState<string>(derivedTab);
@@ -727,7 +728,7 @@ export const EndUserProfile: React.FC = () => {
         await loadSizeFit(true);
       } catch (err) {
         console.error('Failed to share size fitting profile', err);
-        toast.error('Unable to process share request.');
+        throw err;
       } finally {
         setSizeFitSaving(false);
       }
