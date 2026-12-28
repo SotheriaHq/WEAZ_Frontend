@@ -24,10 +24,14 @@ const openWindow = async () => {
   const bag = screen.getByRole('button', { name: 'Bag It' });
   act(() => bag.focus());
   fireEvent.click(bag);
-  // A browser takes focus away from a button that is switched off.
-  act(() => bag.blur());
-  expect(document.body).toHaveFocus();
-  fireEvent.click(screen.getByText('Loaded'));
+  // A browser takes focus away from a button that is switched off. The test page
+  // keeps it there, so say what a browser would say while the window opens.
+  Object.defineProperty(document, 'activeElement', { configurable: true, get: () => document.body });
+  try {
+    fireEvent.click(screen.getByText('Loaded'));
+  } finally {
+    Reflect.deleteProperty(document, 'activeElement');
+  }
   return { bag, dialog: await screen.findByRole('dialog', { name: 'Custom order' }) };
 };
 
