@@ -12,7 +12,6 @@ import {
 import { trackPageView } from '@/observability/analytics';
 import { isSeoNoindexClientPath } from '@/utils/seoPaths';
 import { getAppBaseUrl } from '@/utils/publicUrlBuilder';
-import { usePageNotFound } from './notFoundPage';
 
 const DEFAULT_TITLE = PRODUCT_NAME;
 const DEFAULT_DESCRIPTION = PRODUCT_CATEGORY;
@@ -198,15 +197,12 @@ const SeoHead: React.FC = () => {
   const collectionPath = /^\/collections\/[^/]+\/?$/.test(location.pathname) && !isSeoNoindexClientPath(location.pathname);
   const collectionReady = !collectionPath || (!loading && !restoring && !sessionUnconfirmed);
   const collectionScope = collectionPath ? scope : null;
-  const pageNotFound = usePageNotFound();
 
   useEffect(() => {
     const path = `${location.pathname}${location.search}`;
     let active = true;
 
-    const privateTitle = pageNotFound
-      ? `Page not found | ${PRODUCT_NAME}`
-      : privatePageTitle(location.pathname, location.search);
+    const privateTitle = privatePageTitle(location.pathname, location.search);
     if (privateTitle || isSeoNoindexClientPath(location.pathname)) {
       applyFallbackMeta(location.pathname, 'noindex,nofollow', privateTitle);
       trackPageView(path);
@@ -252,7 +248,7 @@ const SeoHead: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [location.pathname, location.search, collectionPath, collectionReady, collectionScope, pageNotFound]);
+  }, [location.pathname, location.search, collectionPath, collectionReady, collectionScope]);
 
   return null;
 };
