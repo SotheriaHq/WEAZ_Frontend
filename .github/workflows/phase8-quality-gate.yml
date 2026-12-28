@@ -208,6 +208,9 @@ jobs:
       - name: Studio Standard order details states
         run: npx vitest run src/components/dashboard/OrderDetailsModal.test.tsx
 
+      - name: Shopper cancels an order inside the brand's window
+        run: npx vitest run src/features/orders/cancellationWindow.test.ts src/components/orders/CancelOrderPanel.test.tsx
+
       - name: Studio Orders navigation and pagination
         run: npx vitest run src/components/studio/StudioOrdersHeader.test.tsx src/components/studio/StudioCustomOrderSearch.test.tsx
 
