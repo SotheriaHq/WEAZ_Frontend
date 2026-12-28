@@ -60,6 +60,7 @@ const PASSWORD_SETUP_PURPOSE = 'PASSWORD_SETUP' as const;
 
 type LoginStep =
   | 'email'
+  | 'choice'
   | 'password'
   | 'google-only'
   | 'code-login'
@@ -175,6 +176,7 @@ const LoginPage = () => {
     formState: { errors },
     reset,
     setError,
+    clearErrors,
     setValue,
     watch,
   } = useForm<LoginFormValues>({
@@ -203,6 +205,9 @@ const LoginPage = () => {
     setEmailCodeLoading(false);
     setSetupPasswordLoading(false);
     setLoginStep('email');
+    setValue('password', '', { shouldDirty: false });
+    clearErrors('password');
+    setShowPassword(false);
     setLoginOptions(null);
     setFlowError('');
     setEmailCode('');
@@ -300,21 +305,10 @@ const LoginPage = () => {
       if (version !== emailFlowVersion.current) return;
       setLoginOptions(options);
 
-      if (options.methods.password) {
-        setLoginStep('password');
-        return;
-      }
-
-      if (options.methods.google || options.methods.passwordSetupAvailable) {
-        setDirectLoginCode('');
-        setShowDirectLoginCode(false);
-        if (await sendDirectLoginCode(normalizedEmail, options.requestId, version) && version === emailFlowVersion.current) {
-          setLoginStep('code-login');
-        }
-        return;
-      }
-
-      setFlowError('Invalid credentials');
+      // Public preflight must not disclose whether an address has an account,
+      // password or linked provider. Every successful preflight presents the
+      // same choices; requesting a code or entering a password is explicit.
+      setLoginStep('choice');
     } catch (error) {
       if (version !== emailFlowVersion.current) return;
       if (isAxiosError(error) && error.response?.status === 429) {
@@ -719,7 +713,6 @@ const LoginPage = () => {
   const suggestionsOpen = showEmailSuggestions && filteredSuggestions.length > 0;
   const passwordFieldRegistration = register('password');
   const canShowPasswordSetup =
-    Boolean(loginOptions?.methods.passwordSetupAvailable) ||
     loginStep === 'code' ||
     loginStep === 'code-login' ||
     loginStep === 'password-setup';
@@ -814,7 +807,7 @@ const LoginPage = () => {
                     ? handleSubmit(onSubmit)
                     : (event) => {
                         event.preventDefault();
-                        void resolveLoginOptions();
+                        if (loginStep === 'email' || loginStep === 'generic') void resolveLoginOptions();
                       }
                 }
                 className="space-y-4"
@@ -1157,6 +1150,26 @@ const LoginPage = () => {
                       'Continue'
                     )}
                   </button>
+                ) : loginStep === 'choice' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => { setFlowError(''); setLoginStep('password'); }}
+                      disabled={directLoginSendLoading}
+                      className="auth-btn-primary w-full py-3.5 rounded-xl text-sm font-medium tracking-wide disabled:opacity-60"
+                    >
+                      Use password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void startCodeLogin()}
+                      disabled={directLoginSendLoading}
+                      className="auth-quiet-btn text-xs font-medium disabled:opacity-60"
+                      data-testid="login-use-code"
+                    >
+                      Email me a sign-in code
+                    </button>
+                  </>
                 ) : loginStep === 'password' ? (
                   <>
                     <button

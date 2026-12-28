@@ -119,7 +119,7 @@ async function assertTokenPolicy(page:Page, count = 1) {
   expect(policy).toEqual(Array.from({length:count},()=>({credentials:'omit',referrerPolicy:'no-referrer'})));
 }
 
-test('email-first uniform methods remain neutral; Google-only opens one mocked email-code step',async({page,context})=>{
+test('email-first choices are neutral; conditional Google-only mock opens code only explicitly',async({page,context})=>{
   await page.setViewportSize({width:390,height:844});
   const fixture = await installFixture(context);
   await page.goto('/login');
@@ -135,6 +135,12 @@ test('email-first uniform methods remain neutral; Google-only opens one mocked e
     await expect(password).toHaveCount(0);
     expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
     await next.click();
+    const usePassword=page.getByRole('button',{name:'Use password',exact:true});
+    await expect(usePassword).toBeVisible();
+    await expect(password).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Email me a sign-in code',exact:true})).toBeVisible();
+    expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
+    await usePassword.click();
     await expect(password).toBeVisible();
     await expect(password).toHaveValue('');
     await expect(page.getByRole('button',{name:'Email me a sign-in code instead'})).toBeVisible();
@@ -148,6 +154,10 @@ test('email-first uniform methods remain neutral; Google-only opens one mocked e
   await email.fill(googleOnly);
   await expect(next).toBeVisible();
   await next.click();
+  await expect(page.getByRole('button',{name:'Use password',exact:true})).toBeVisible();
+  await expect(password).toHaveCount(0);
+  expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
+  await page.getByRole('button',{name:'Email me a sign-in code',exact:true}).click();
   const code = page.getByLabel('Sign-in code',{exact:true});
   await expect(code).toBeVisible();
   await expect(code).toHaveAttribute('type','password');
@@ -338,7 +348,8 @@ test('AUTH14 actual neutral public preflight gives the same choices for every sy
   const email=page.getByLabel('Email Address',{exact:true});
   const next=page.getByRole('button',{name:'Continue',exact:true});
   const password=page.locator('input[autocomplete="current-password"]');
-  const fallback=page.getByRole('button',{name:'Email me a sign-in code instead',exact:true});
+  const usePassword=page.getByRole('button',{name:'Use password',exact:true});
+  const fallback=page.getByRole('button',{name:'Email me a sign-in code',exact:true});
   const addresses=['known-password@example.test','unknown@example.test','inactive@example.test',googleOnly];
   for(const candidate of addresses){
     await email.fill(candidate);
@@ -346,9 +357,15 @@ test('AUTH14 actual neutral public preflight gives the same choices for every sy
     await expect(password).toHaveCount(0);
     await expect(page.getByLabel('Sign-in code',{exact:true})).toHaveCount(0);
     await next.click();
+    await expect(usePassword).toBeVisible();
+    await expect(password).toHaveCount(0);
+    await expect(fallback).toBeVisible();
+    await expect(page.getByTestId('login-google-button')).toBeVisible();
+    await expect(page.getByRole('button',{name:/Create a password with email code/i})).toHaveCount(0);
+    expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
+    await usePassword.click();
     await expect(password).toBeVisible();
     await expect(password).toHaveValue('');
-    await expect(fallback).toBeVisible();
     await expect(page.getByRole('link',{name:'Forgot password?'})).toBeVisible();
     await expect(page.getByLabel('Sign-in code',{exact:true})).toHaveCount(0);
   }
