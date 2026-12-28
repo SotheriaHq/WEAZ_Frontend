@@ -31,11 +31,11 @@ function demoPages({ pathname, searchParams }, faults, role) {
     const name = faults.namelessPrice ? '' : 'aria-label="Price"';
     const colour = (words, paint) => `<button onclick="${faults.greyColours ? '' : "this.setAttribute('aria-pressed','true')"}" aria-label="${words}" style="width:32px;height:32px;background:${faults.greyColours ? '#cbd5e1' : paint}"></button>`;
     parts.push(`<header><button onclick="history.pushState({usr:{from:${faults.forgetsPage ? "'/'" : 'location.pathname'}}},'','/login')">Sign In</button></header>`);
-    parts.push(`<main><div id="list"><div data-testid="catalog-store-typeahead"><input id="q" oninput="hits.hidden=!q.value"><div id="hits" data-testid="catalog-store-suggestions" hidden><div role="option" onclick="show('product')">Lagos piece</div></div></div>
+    parts.push(`<main><div data-testid="catalog-store-typeahead"><input id="q" oninput="hits.hidden=!q.value"><div id="hits" data-testid="catalog-store-suggestions" hidden><div role="option" onclick="show('product')">Lagos piece</div></div></div><div id="list">
       <button id="sort" onclick="menu.hidden=false">Newest</button><div id="menu" hidden><button role="menuitem" onclick="sort.textContent='Price: Low to High';${faults.menuStays ? '' : 'menu.hidden=true'}">Price: Low to High</button></div>
       <aside><div><h5>Color</h5><div>${colour('Indigo', '#312e81')}${colour('Teal', '#0f766e')}</div></div><input type="number" ${name}><input type="number" ${name}></aside>
       <button onclick="show('all')">View all</button></div>
-      <div id="all" hidden><section><h3>All Collections</h3><div><div role="button" style="padding:20px">Harmattan</div></div></section></div><div id="product" hidden><h2>Opened</h2></div></main>
+      <div id="all" hidden><section><h3>All Collections</h3><div><div role="button" style="padding:20px">Harmattan</div></div></section></div><div id="product" hidden><h1>Lagos piece</h1></div></main>
       <script>const views=['list','all','product'];const draw=v=>views.forEach(n=>document.getElementById(n).hidden=n!==v);
       function show(v){draw(v);${faults.backLeaves ? '' : "history.pushState({v},'')"}}
       document.querySelector('#all [role=button]').onclick=()=>show('product');addEventListener('popstate',e=>draw(e.state?.v??'list'))</script>`);

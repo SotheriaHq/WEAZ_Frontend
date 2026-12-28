@@ -204,16 +204,20 @@ export default [
     await visit('/market', async ({ page }) => {
       await page.goto(store.href, { waitUntil: 'domcontentloaded', timeout: 45_000 });
       const box = seen(page.locator('[data-testid=catalog-store-typeahead] input'));
-      if (!await appears(box, 20_000)) await seen(page.getByRole('button', { name: 'Open search' })).click({ timeout: 3000 }).catch(() => {});
+      const folded = seen(page.getByRole('button', { name: 'Open search' }));
+      await appears(box.or(folded).first(), 20_000);
+      if (await folded.isVisible().catch(() => false)) await folded.click();
       if (!await appears(box, 3000)) return ctx.blocked('The store page showed no search box.');
       await box.fill('lagos');
       const suggestion = seen(page.locator('[data-testid=catalog-store-suggestions] [role=option]'));
       if (!await appears(suggestion)) return ctx.blocked('The store search suggested nothing for "lagos".');
+      // The search box stays on screen above an opened product, so go by the product's own heading.
+      const product = seen(page.getByRole('heading', { level: 1, name: (await suggestion.innerText()).trim() }));
       await suggestion.click();
-      if (!await goes(box, 10_000)) return ctx.blocked('The suggested product did not open.');
+      if (!await appears(product, 15_000)) return ctx.blocked('The suggested product did not open.');
       const inStore = new URL(page.url()).pathname;
       await page.goBack({ waitUntil: 'domcontentloaded' });
-      const back = await appears(box, 10_000);
+      const back = await goes(product, 10_000) && await appears(box, 10_000);
       const now = new URL(page.url()).pathname;
       ctx.check('Back shows the store list again', back && now.startsWith('/brand/'), `opened at ${inStore}, Back went to ${now}`);
       ctx.check('The search is kept', back && await box.inputValue() === 'lagos');
