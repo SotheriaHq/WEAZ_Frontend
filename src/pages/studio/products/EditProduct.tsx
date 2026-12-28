@@ -632,6 +632,16 @@ const EditProduct: React.FC = () => {
   const preparingMediaRef = useRef<{ urls: string[] } | null>(null);
   const [preparingPreviews, setPreparingPreviews] = useState<Array<ProductMediaPreview & { viewSlot: MediaViewSlot }>>([]);
   const [preparingMedia, setPreparingMedia] = useState(false);
+  // An ambiguous replacement response must never be retried or overwrite the
+  // authoritative media order with the editor's stale snapshot.
+  const replacementRecoveryRequiredRef = useRef(false);
+  const persistedReplacementActiveRef = useRef(false);
+  const [replacementRecoveryMessage, setReplacementRecoveryMessage] = useState("");
+
+  useEffect(() => {
+    replacementRecoveryRequiredRef.current = false;
+    setReplacementRecoveryMessage("");
+  }, [productId]);
 
   useEffect(() => {
     setPreparingPreviews([]);
@@ -639,6 +649,7 @@ const EditProduct: React.FC = () => {
     return () => {
       const current = preparingMediaRef.current;
       preparingMediaRef.current = null;
+      persistedReplacementActiveRef.current = false;
       current?.urls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [productId, createScope]);
@@ -765,7 +776,7 @@ const EditProduct: React.FC = () => {
   );
 
   const openMediaPickerForSlot = useCallback((slot: MediaViewSlot) => {
-    if (preparingMediaRef.current) return;
+    if (preparingMediaRef.current || replacementRecoveryRequiredRef.current) return;
     pendingUploadSlotRef.current = slot;
     mediaFileInputRef.current?.click();
   }, []);
@@ -1645,6 +1656,10 @@ const EditProduct: React.FC = () => {
       asDraft = false,
       options?: { forceStatus?: FormState["status"] },
     ) => {
+      if (replacementRecoveryRequiredRef.current) {
+        toast.error("Reopen the product to verify its images before saving.");
+        return;
+      }
       if (preparingMediaRef.current) {
         toast.info("Wait for your images to finish preparing before saving.");
         return;
@@ -2200,6 +2215,10 @@ const EditProduct: React.FC = () => {
       toast.info("Wait for your images to finish preparing before saving.");
       return;
     }
+    if (replacementRecoveryRequiredRef.current) {
+      toast.error("Reopen the product to verify its images before saving.");
+      return;
+    }
     const pendingCustomOrderDraft =
       form.customOrderEnabled
         ? customOrderEditorRef.current?.buildConfigurationDraft() ?? null
@@ -2631,9 +2650,10 @@ const EditProduct: React.FC = () => {
     selectedFiles: File[],
     targetSlot?: MediaViewSlot,
     replaceExisting?: () => Promise<boolean>,
+    persistedReplacement?: ProductMediaPreview,
   ) => {
-    if (preparingMediaRef.current || submitLockRef.current || saving) return;
-    const replacingSlot = Boolean(replaceExisting);
+    if (preparingMediaRef.current || submitLockRef.current || saving || replacementRecoveryRequiredRef.current) return;
+    const replacingSlot = Boolean(replaceExisting || persistedReplacement);
 
     if (!canAddMoreMedia && !replacingSlot) {
       toast.error(`You can upload up to ${maxMediaCount} images`);
@@ -2645,6 +2665,7 @@ const EditProduct: React.FC = () => {
     if (!candidates.length) return;
     const batch = { urls: [] as string[] };
     preparingMediaRef.current = batch;
+    persistedReplacementActiveRef.current = Boolean(persistedReplacement);
     setPreparingMedia(true);
 
     try {
@@ -2658,10 +2679,81 @@ const EditProduct: React.FC = () => {
         const isPrimary = mediaBySlot.get(viewSlot)?.isPrimary ?? (!hasPrimaryMedia && index === 0);
         return { id: `preparing-${index}`, url, viewSlot, isPrimary };
       });
-      setPreparingPreviews(previews);
+      // Keep the original persisted image visible until the server confirms the swap.
+      if (!persistedReplacement) setPreparingPreviews(previews);
 
       const files = await preprocessProductMediaFiles(candidates);
       if (preparingMediaRef.current !== batch || !files.length) return;
+      if (persistedReplacement) {
+        if (!isEditMode || !productId || !targetSlot || !persistedReplacement.fileUploadId) {
+          toast.error("Reopen the product before replacing this image.");
+          return;
+        }
+        const oldId = persistedReplacement.fileUploadId;
+        try {
+          const uploaded = await productApi.uploadProductMedia(
+            productId, files[0], Boolean(persistedReplacement.isPrimary), targetSlot, oldId,
+          );
+          if (!uploaded?.id || uploaded.id === oldId || !uploaded.url) throw new Error("Replacement response was not confirmed");
+          if (preparingMediaRef.current !== batch) return;
+          // Recheck the authoritative saved media before allowing later save.
+          // A concurrent edit to another slot/order must not be overwritten.
+          const fresh = await productApi.getProduct(productId, { freshInventory: true });
+          if (preparingMediaRef.current !== batch) return;
+          const expected = mediaUrls
+            .filter((item) => item.fileUploadId && !item.id.startsWith("pending-"))
+            .map((item, index) => ({
+              id: item.id === persistedReplacement.id ? uploaded.id : item.fileUploadId,
+              slot: normalizeMediaViewSlot(item.viewSlot, index),
+              primary: Boolean(item.isPrimary),
+            }));
+          if (!fresh?.media || fresh.media.length !== expected.length ||
+              !fresh.media.every((item, index) => {
+                const same = expected[index];
+                return (item.fileUploadId || item.id) === same.id &&
+                  normalizeMediaViewSlot(item.viewSlot, index) === same.slot &&
+                  Boolean(item.isPrimary) === same.primary;
+              })) {
+            throw new Error("Saved image order or cover changed");
+          }
+          setMediaUrls((prev) => {
+            const next = normalizePrimary(prev.map((item) =>
+              item.id === persistedReplacement.id
+                ? { ...item, id: uploaded.id, fileUploadId: uploaded.id, url: uploaded.url }
+                : item,
+            ));
+            syncPersistedMediaIds(next);
+            return next;
+          });
+          notifyProductStudioSync("product-media-uploaded", productId);
+          toast.success("Image replaced");
+        } catch {
+          if (preparingMediaRef.current !== batch) return;
+          // Even an error after upload could be a lost successful response.
+          // Never issue a follow-up delete or retry against an uncertain slot.
+          replacementRecoveryRequiredRef.current = true;
+          let retained = false;
+          try {
+            const fresh = await productApi.getProduct(productId, { freshInventory: true });
+            if (preparingMediaRef.current !== batch) return;
+            retained = Boolean(fresh?.media?.some((item, index) =>
+              (item.fileUploadId || item.id) === oldId &&
+              normalizeMediaViewSlot(item.viewSlot, index) === targetSlot &&
+              Boolean(item.isPrimary) === Boolean(persistedReplacement.isPrimary),
+            ));
+          } catch {
+            // Unavailable fresh evidence also requires reopening the editor.
+          }
+          if (preparingMediaRef.current !== batch) return;
+          const message = retained
+            ? "The original image is still saved. Reopen the product before retrying."
+            : "The replacement could not be confirmed. Reopen the product to verify its images before editing or retrying.";
+          setReplacementRecoveryMessage(message);
+          toast.error(message);
+        }
+        return;
+      }
+      // Only unsaved local previews may use the pre-existing local removal flow.
       if (replaceExisting && !(await replaceExisting())) return;
       if (preparingMediaRef.current !== batch) return;
       const queuedPreviews = pushMediaPreviews(files, {
@@ -2772,6 +2864,7 @@ const EditProduct: React.FC = () => {
     } finally {
       if (preparingMediaRef.current === batch) {
         preparingMediaRef.current = null;
+        persistedReplacementActiveRef.current = false;
         setPreparingPreviews([]);
         setPreparingMedia(false);
         batch.urls.forEach((url) => URL.revokeObjectURL(url));
@@ -2797,6 +2890,7 @@ const EditProduct: React.FC = () => {
 
   const handleSwapMediaSlots = useCallback(
     (sourceSlot: string, targetSlot: string) => {
+      if (persistedReplacementActiveRef.current || replacementRecoveryRequiredRef.current) return;
       const sourceSlotNormalized = normalizeMediaViewSlot(sourceSlot) as MediaViewSlot;
       const targetSlotNormalized = normalizeMediaViewSlot(targetSlot) as MediaViewSlot;
       if (sourceSlotNormalized === targetSlotNormalized) return;
@@ -2869,7 +2963,7 @@ const EditProduct: React.FC = () => {
 
   const handleSetCover = useCallback(
     async (mediaId: string) => {
-      if (!mediaId) return;
+      if (!mediaId || persistedReplacementActiveRef.current || replacementRecoveryRequiredRef.current) return;
       setMediaUrls((prev) => normalizePrimary(setPrimary(prev, mediaId)));
       setPendingMediaFiles((prev) =>
         normalizePending(
@@ -2892,6 +2986,7 @@ const EditProduct: React.FC = () => {
 
   const handleDeleteMedia = useCallback(
     async (mediaId: string) => {
+      if (replacementRecoveryRequiredRef.current || persistedReplacementActiveRef.current) return false;
       const target = mediaUrls.find((m) => m.id === mediaId);
       if (!target) return false;
 
@@ -2942,12 +3037,22 @@ const EditProduct: React.FC = () => {
     const images = files.filter((file) => file.type.startsWith("image/"));
     if (!images.length) return;
     const existing = mediaBySlot.get(targetSlot);
+    if (isEditMode && existing && !existing.id.startsWith("pending-")) {
+      // Legacy URL-only rows have no authoritative expected upload ID. Refuse
+      // replacement rather than guessing an ID or deleting the old image.
+      if (!existing.fileUploadId || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(existing.fileUploadId)) {
+        toast.error("Reopen the product before replacing this image.");
+        return;
+      }
+      await processAndUploadFiles(images, targetSlot, undefined, existing);
+      return;
+    }
     await processAndUploadFiles(images, targetSlot, existing ? () => handleDeleteMedia(existing.id) : undefined);
   };
 
   const handleReorderMedia = useCallback(
     async (fromIndex: number, toIndex: number) => {
-      if (fromIndex === toIndex) return;
+      if (persistedReplacementActiveRef.current || replacementRecoveryRequiredRef.current || fromIndex === toIndex) return;
       const nextMedia = reorderItems(mediaUrls, fromIndex, toIndex);
       setMediaUrls(nextMedia);
 
@@ -3460,13 +3565,16 @@ const EditProduct: React.FC = () => {
                   {isEditMode ? "Preparing and uploading images…" : "Preparing images…"}
                 </p>
               )}
+              {replacementRecoveryMessage && (
+                <p role="alert" className="text-sm text-theme-secondary">{replacementRecoveryMessage}</p>
+              )}
               <MediaSlotGrid
                 className="mt-4"
                 mediaBySlot={slotGridMedia}
                 maxSlots={maxMediaCount}
                 missingRequiredSlots={missingRequiredProductMediaSlots}
                 selectedId={displayMedia[displayedCarouselIndex]?.id ?? null}
-                disabled={saving || preparingMedia}
+                disabled={saving || preparingMedia || Boolean(replacementRecoveryMessage)}
                 canAddMore={canAddMoreMedia}
                 onPickForSlot={(slot) => openMediaPickerForSlot(slot)}
                 onSelect={(item) => {
