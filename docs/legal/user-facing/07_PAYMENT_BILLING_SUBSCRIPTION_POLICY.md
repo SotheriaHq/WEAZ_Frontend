@@ -71,7 +71,7 @@ To protect buyers and sellers from intra-session foreign exchange volatility:
 
 ## 5. Escrow Architecture and Fund Settlement Engine
 
-To eliminate commercial fraud and guarantee buyer protection, ARU deploys an automated dual-track escrow engine (`StandardOrderEscrowService` and `CustomOrderFinanceSyncService`):
+To eliminate commercial fraud and guarantee buyer protection, ARU deploys an automated dual-track escrow engine, one track for ready-to-wear orders and one for custom orders:
 
 Completing checkout captures payment and records held amounts in the settlement ledger. An internal hold does not establish a separately protected bank escrow; actual custody/settlement follows the provider arrangement. What happens next depends on what was bought.
 
@@ -121,7 +121,7 @@ Brands manage accrued earnings via the ARU Brand Dashboard:
 ## 7. Platform Commission, Transaction Fees, and Taxes
 
 1. **Platform Commission**: ARU assesses a platform commission of **8% to 10%** on ready-to-wear products and **10% to 12%** on custom bespoke commissions, deducted automatically upon escrow settlement;
-2. **Payment Gateway Processing Surcharges**: Standard merchant processing fees levied by Paystack, or by any additional gateway we may add, are passed througe are deducted from the gross transaction value;
+2. **Payment Gateway Processing Surcharges**: Standard merchant processing fees levied by Paystack, or by any additional gateway we may add, are passed through and are deducted from the gross transaction value;
 3. **Logistics Pass-Through**: Third-party courier and delivery fees collected from buyers pass through 100% to the designated logistics provider without platform commission deduction;
 4. **Tax Obligations**: Brands operate as independent merchants of record and remain solely responsible for calculating, reporting, and remitting applicable corporate income and business taxes to relevant statutory authorities.
 
@@ -137,7 +137,7 @@ New-policy Pending/Up Next orders use the itemized pre-Active deductions in the 
 ### 8.2. Multi-Stage Refund Processing Timelines
 Refunds follow separate platform, processor and bank-credit stages. The timing below is indicative, not a guarantee of instant or fixed-date bank credit. A requested or processing refund is not a completed refund:
 * **Stage 1 (ARU Platform Authorization — within 24 hours)**: The ARU Dispute & Escrow Desk reviews the case and issues a cryptographically signed refund authorization payload to the payment gateway within twenty-four (24) hours of dispute resolution;
-* **Stage 2 (Gateway & Settlement Processing — 24 to 48 hours)**: The payment provider (Paystacke) processes the reversal through the interbank switching network (`DEFAULT_SEED_SETTLEMENT_DELAY_HOURS = 48`);
+* **Stage 2 (Gateway & Settlement Processing — 24 to 48 hours)**: The payment provider (Paystack) processes the reversal through the interbank switching network;
 * **Stage 3 (Cardholder Bank Statement Credit — 5 to 10 business days)**: Depending on the cardholder's issuing bank and card scheme (Visa, Mastercard, Verve), the credit reflection typically appears on the account statement within five (5) to ten (10) banking days from gateway transmission.
 
 
