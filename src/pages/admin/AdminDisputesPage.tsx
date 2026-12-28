@@ -208,9 +208,14 @@ const AdminDisputesPage: React.FC = () => {
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">
                     {row.overdue ? (
-                      <span className="font-semibold text-red-600 dark:text-red-400">
-                        🔴 {row.overdueLabel}
-                      </span>
+                      <div>
+                        {row.ownerId ? (
+                          <div className="text-gray-500 dark:text-gray-400">{row.ownerLabel}</div>
+                        ) : null}
+                        <span className="font-semibold text-red-600 dark:text-red-400">
+                          🔴 {row.overdueLabel}
+                        </span>
+                      </div>
                     ) : (
                       <span className="text-gray-500 dark:text-gray-400">
                         {row.ownerLabel}
