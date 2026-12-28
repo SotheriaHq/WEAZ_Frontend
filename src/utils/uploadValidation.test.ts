@@ -5,6 +5,7 @@ import {
   assertSupportedUploadType,
   assertValidUploadFile,
   assertValidUploadFiles,
+  getPictureUploadMessage,
   validateUploadFile,
   validateUploadFiles,
 } from './uploadValidation';
@@ -13,6 +14,22 @@ const makeFile = (name: string, type: string, size: number) =>
   new File([new Uint8Array(size)], name, { type });
 
 describe('uploadValidation', () => {
+  it('names the file types it takes', () => {
+    expect(validateUploadFile(makeFile('notes.txt', 'text/plain', 10), WEB_UPLOAD_POLICIES.profileImage)).toEqual([
+      'Profile photo must be a JPG, PNG, WEBP or GIF file.',
+    ]);
+  });
+
+  it.each([
+    [400, 'Unsupported or unreadable image format', /isn't a picture we can read/],
+    [400, 'Unable to detect image dimensions', /isn't a picture we can read/],
+    [400, 'Image dimensions are too large', /too large/],
+    [413, 'Payload Too Large', /too large/],
+    [500, 'Internal server error', /^Please try again\.$/],
+  ])('says why the server refused a picture (%s %s)', (status, message, words) => {
+    expect(getPictureUploadMessage({ response: { status, data: { message } } }, 'Please try again.')).toMatch(words);
+  });
+
   it('rejects oversized files before upload', () => {
     const file = makeFile('avatar.png', 'image/png', WEB_UPLOAD_POLICIES.profileImage.maxSizeBytes + 1);
 

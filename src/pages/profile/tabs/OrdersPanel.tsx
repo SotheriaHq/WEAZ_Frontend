@@ -34,7 +34,6 @@ import { paymentApi } from '@/api/PaymentApi';
 import {
   customOrdersBuyerApi,
   type CustomOrderDetail,
-  type CustomOrderIssueType,
   type CustomOrderListItem,
   type CustomOrderPaymentVerificationResult,
   type CustomOrderProgressStage,
@@ -45,7 +44,8 @@ import {
   formatDateTime,
   getRelativeDeadlineText,
 } from '@/components/custom-orders/CustomOrderUi';
-import UniversalSelect from '@/components/forms/UniversalSelect';
+import { ReportIssueForm } from '@/features/orders/ReportIssueForm';
+import { IssueReportError, sendIssueReport, type IssueReport } from '@/features/orders/reportIssue';
 import { FrostedButton } from '@/components/ui/FrostedButton';
 import {
   formatCustomOrderCode,
@@ -534,8 +534,6 @@ export const BuyerCustomOrderDetailView: React.FC<{
   const [paymentErrors, setPaymentErrors] = useState<PaymentFormErrors>({});
   const [paymentGateway, setPaymentGateway] = useState<string>('PAYSTACK');
   const [paymentActionMessage, setPaymentActionMessage] = useState<string | null>(null);
-  const [issueType, setIssueType] = useState<CustomOrderIssueType>('OTHER');
-  const [issueDescription, setIssueDescription] = useState('');
   const [deliveryNote, setDeliveryNote] = useState('');
   const [noticeBusy, setNoticeBusy] = useState(false);
   const focusExtensionRequestId = useMemo(
@@ -706,20 +704,10 @@ export const BuyerCustomOrderDetailView: React.FC<{
     [order?.disputes],
   );
 
-  const acceptanceWindowOpen = useMemo(
-    () =>
-      order?.buyerAcceptanceWindowEndsAt
-        ? new Date(order.buyerAcceptanceWindowEndsAt).getTime() >= Date.now()
-        : false,
-    [order?.buyerAcceptanceWindowEndsAt],
-  );
   const canConfirmDelivery =
     order?.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION' &&
     order.paymentStatus === 'PAID' &&
     !activeDispute;
-  const canReportIssue =
-    order?.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION' &&
-    acceptanceWindowOpen;
   const contactInfo = (order?.contactInfo as Record<string, unknown> | undefined) ?? {};
   const shippingAddress =
     (order?.shippingAddress as Record<string, unknown> | undefined) ?? {};
@@ -788,7 +776,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
       const refreshed = await customOrdersBuyerApi.getById(orderId);
       setOrder(refreshed);
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Unable to update custom order');
+      toast.error(error instanceof IssueReportError
+        ? error.message
+        : error?.response?.data?.message || 'Unable to update custom order');
     } finally {
       setBusy(false);
     }
@@ -885,24 +875,23 @@ export const BuyerCustomOrderDetailView: React.FC<{
     );
   };
 
-  const handleReportIssue = async () => {
-    if (!canReportIssue || issueDescription.trim().length < 10 || !order) return;
+  const handleReportIssue = async (report: IssueReport): Promise<boolean> => {
+    if (!order || busy) return false;
     const approved = await confirm({
-      title: 'Report a delivery issue?',
-      message: 'This opens a support and dispute review path for the order.',
-      confirmText: 'Report issue',
+      title: 'Send this report?',
+      message: 'This opens a review of the order with ARU and the maker.',
+      confirmText: 'Send report',
       cancelText: 'Go back',
       isDestructive: true,
     });
-    if (!approved) return;
-    await wrapMutation(
-      () =>
-        customOrdersBuyerApi.reportIssue(order.id, {
-          issueType,
-          description: issueDescription.trim(),
-        }),
-      'Issue reported',
-    );
+    if (!approved) return false;
+    let sent = false;
+    await wrapMutation(async () => {
+      const { photosShared } = await sendIssueReport(order.id, report);
+      sent = true;
+      if (!photosShared) toast.warning('Your photos didn’t reach the conversation. Please send them there too.');
+    }, 'Report sent. ARU is reviewing it.');
+    return sent;
   };
 
   const handleRespondToExtension = async (
@@ -1501,44 +1490,8 @@ export const BuyerCustomOrderDetailView: React.FC<{
                   Confirm delivery
                 </button>
               </details>}
-              <details className="min-w-0 border-t border-theme">
-                <summary className="cursor-pointer py-3 text-sm font-semibold">Report issue</summary>
-                <div className="mt-3">
-                  <UniversalSelect
-                    value={issueType}
-                    onChange={(value) => setIssueType(value as CustomOrderIssueType)}
-                    options={[
-                      { value: 'MEASUREMENT_NON_COMPLIANCE', label: 'Measurement non-compliance' },
-                      { value: 'MATERIAL_DEFECT', label: 'Material defect' },
-                      { value: 'UNFINISHED_WORK', label: 'Unfinished work' },
-                      { value: 'NON_DELIVERY', label: 'Non-delivery' },
-                      { value: 'UNREASONABLE_DELAY', label: 'Unreasonable delay' },
-                      { value: 'WRONG_ITEM', label: 'Wrong item' },
-                      { value: 'OTHER', label: 'Other' },
-                    ]}
-                  />
-                </div>
-                <textarea
-                  value={issueDescription}
-                  onChange={(event) => setIssueDescription(event.target.value)}
-                  rows={4}
-                  className="mt-3 w-full rounded-2xl border border-black/10 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"
-                  placeholder="Describe the issue"
-                />
-                <button
-                  type="button"
-                  disabled={busy || !canReportIssue || issueDescription.trim().length < 10}
-                  onClick={handleReportIssue}
-                  className="mt-3 rounded-full bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                >
-                  Report issue
-                </button>
-                {!acceptanceWindowOpen && order.status === 'DELIVERED_PENDING_BUYER_CONFIRMATION' ? (
-                  <div className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-                    Delivery issues can only be reported while the buyer acceptance window is still open.
-                  </div>
-                ) : null}
-              </details>
+              {!activeDispute && <ReportIssueForm status={order.status} windowEndsAt={order.buyerAcceptanceWindowEndsAt}
+                busy={busy} onReport={handleReportIssue} />}
             </div>
           </div>
         </div>

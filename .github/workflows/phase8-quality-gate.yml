@@ -203,7 +203,7 @@ jobs:
         run: npx vitest run src/pages/admin/disputes/DisputeQueueDetailDrawer.test.tsx
 
       - name: Custom order measurement snapshot
-        run: npx vitest run src/components/custom-orders/customOrderFormatting.test.ts src/lib/plainCode.test.ts src/components/navigation/headerSession.test.ts src/components/HomeWithNotice.test.tsx src/pages/profile/shareFittingsError.test.tsx src/pages/admin/AdminMonitoringAlertsPage.test.tsx src/pages/admin/AdminReviewsPage.test.tsx
+        run: npx vitest run src/components/custom-orders/customOrderFormatting.test.ts src/lib/plainCode.test.ts src/components/navigation/headerSession.test.ts src/components/HomeWithNotice.test.tsx src/pages/profile/shareFittingsError.test.tsx src/components/settings/emailScenarioWords.test.ts src/pages/checkout/StandardDeliveryUnavailable.test.tsx src/features/orders/reportIssue.test.tsx src/lib/dayTime.test.ts src/__tests__/CustomOrderComposerPage.test.tsx src/utils/uploadValidation.test.ts src/pages/admin/AdminMonitoringAlertsPage.test.tsx src/pages/admin/AdminReviewsPage.test.tsx
 
       - name: Studio Standard order details states
         run: npx vitest run src/components/dashboard/OrderDetailsModal.test.tsx

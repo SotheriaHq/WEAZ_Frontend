@@ -1874,7 +1874,14 @@ const MessagingManagementPage: React.FC = () => {
                 {showOrderActions && selectedOrder?.canDispute && (
                   <button
                     type="button"
-                    onClick={() => setActiveAction(activeAction === 'dispute' ? null : 'dispute')}
+                    onClick={() => {
+                      // A shopper's report on a custom order needs photos, so it's made on the order page.
+                      if (selectedOrder.type === 'CUSTOM_ORDER' && surface !== 'BRAND') {
+                        openRoute(selectedOrder.orderDetailUrl ?? `/custom-orders/${encodeURIComponent(selectedOrder.id)}`);
+                        return;
+                      }
+                      setActiveAction(activeAction === 'dispute' ? null : 'dispute');
+                    }}
                     className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
                       activeAction === 'dispute'
                         ? 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-300'
