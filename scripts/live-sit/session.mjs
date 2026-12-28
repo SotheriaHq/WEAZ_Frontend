@@ -381,8 +381,9 @@ export function pastRightEdge() {
   return found;
 }
 
-/** Texts, hints included, whose colour nearly matches what is behind them. */
-export function unreadableText(rootSelector) {
+/** Texts, hints included, whose contrast is below `limit`. 1.6 is hidden, 4.5 is the least for small text. */
+export function unreadableText(where) {
+  const [rootSelector, limit] = Array.isArray(where) ? where : [where, 1.6];
   const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
   const pen = canvas.getContext('2d', { willReadFrequently: true }); const known = new Map();
   const rgba = (colour) => {
@@ -410,7 +411,7 @@ export function unreadableText(rootSelector) {
     const base = behind(element); if (!base) continue;
     const front = over(rgba(getComputedStyle(element, hint ? '::placeholder' : undefined).color), base);
     const [a, b] = [light(front), light(base)].sort((x, y) => y - x);
-    if ((a + 0.05) / (b + 0.05) < 1.6) found.push(words.slice(0, 40));
+    if ((a + 0.05) / (b + 0.05) < limit) found.push(words.slice(0, 40));
   }
   return found;
 }
