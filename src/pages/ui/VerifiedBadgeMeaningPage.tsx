@@ -20,11 +20,11 @@ export default function VerifiedBadgeMeaningPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+      <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-theme-secondary">
         <button
           type="button"
           onClick={smartBack}
-          className="transition hover:text-slate-700"
+          className="transition hover:text-theme"
         >
           Back
         </button>
@@ -39,7 +39,7 @@ export default function VerifiedBadgeMeaningPage() {
         <h1 className="mt-3 text-3xl font-black tracking-tight text-gray-900 sm:text-4xl dark:text-white">
           Verified badge meaning
         </h1>
-        <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-600 sm:text-base">
+        <p className="mt-4 max-w-2xl text-sm leading-7 text-theme-secondary sm:text-base">
           This page explains what ARU&apos;s verified badge represents on
           store, catalog, and profile surfaces, and why that signal may change
           over time.

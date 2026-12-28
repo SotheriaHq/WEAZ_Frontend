@@ -1,7 +1,8 @@
 import { BAG_ALL_LABEL } from '@/constants/bagging';
 import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { ArrowLeft, ShoppingCart, Grid3X3, Images, Package, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Grid3X3, Images, Package, ChevronRight } from 'lucide-react';
+import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { toast } from 'sonner';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store';
@@ -420,7 +421,7 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">
+            <h2 className="text-2xl font-bold text-[color:var(--wiez-text-title)] leading-tight">
               {title}
             </h2>
             {description && (
@@ -463,9 +464,9 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
                 onClick={event => void handleAddAllToCart(event.currentTarget)}
                 disabled={addingAll || Boolean(bagDisabledReason)}
                 title={bagDisabledReason}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold transition-colors shadow-sm disabled:opacity-60"
+                className="btn-frost-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-sm font-semibold active:scale-[0.98] disabled:opacity-60"
               >
-                <ShoppingCart className="w-4 h-4" />
+                <BagPulseIcon status="not_bagged" size={18} />
                 {addingAll ? 'Loading…' : BAG_ALL_LABEL}
               </button>
             )}
