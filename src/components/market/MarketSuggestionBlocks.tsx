@@ -1,6 +1,7 @@
 import { formatMoney } from '@/utils/moneyFormatting';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { MARKET_SECTION_TITLE_CLASS } from '@/components/market/marketSectionType';
 import {
   marketApi,
@@ -372,8 +373,15 @@ const MarketSuggestionBlocks: React.FC<MarketSuggestionBlocksProps> = ({
         suggestionBlockKey: block.blockKey,
       });
 
+      const showAgain = () =>
+        setHiddenKeys((prev) => {
+          const next = new Set(prev);
+          next.delete(stableKey);
+          return next;
+        });
+
       try {
-        await marketApi.createMarketSuppression({
+        const hidden = await marketApi.createMarketSuppression({
           anonymousSessionId,
           targetType: toSignalTargetType(item),
           targetId: getSectionItemTargetId(item),
@@ -383,12 +391,20 @@ const MarketSuggestionBlocks: React.FC<MarketSuggestionBlocksProps> = ({
           suppressionType: 'NOT_INTERESTED',
           reason: 'suggestion-item-hidden',
         });
-      } catch {
-        setHiddenKeys((prev) => {
-          const next = new Set(prev);
-          next.delete(stableKey);
-          return next;
+        toast.success('Hidden. You won’t be shown this piece again.', {
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              void marketApi
+                .deleteMarketSuppression(hidden.id, { anonymousSessionId })
+                .then(showAgain)
+                .catch(() => toast.error('Could not bring it back. Try again.'));
+            },
+          },
         });
+      } catch {
+        showAgain();
+        toast.error('Could not hide it. Try again.');
       }
     },
     [anonymousSessionId, context, trackMarketSignal],
