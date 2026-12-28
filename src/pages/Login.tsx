@@ -1220,7 +1220,7 @@ const LoginPage = () => {
               </div>
 
               {/* Social Login */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
                 <GoogleSignInOverlayButton
                   label={loginStep === 'code-login' ? 'Continue with Google' : 'Google'}
                   loading={googleLoading}
@@ -1232,11 +1232,13 @@ const LoginPage = () => {
                 <button
                   type="button"
                   onClick={handleAppleComingSoon}
-                  className="auth-social-btn flex items-center justify-center gap-3 py-3 rounded-xl text-sm font-medium group"
+                  className="auth-social-btn flex items-center justify-center gap-3 py-3 rounded-xl text-sm font-medium opacity-60"
+                  aria-disabled="true"
                   aria-label="Apple sign-in coming soon"
                 >
                   <AppleLogoIcon />
                   <span>Apple</span>
+                  <span className="text-xs font-normal text-[var(--text-secondary)]">Soon</span>
                 </button>
               </div>
 
@@ -1271,7 +1273,7 @@ const LoginPage = () => {
               <div className="mt-8 text-center">
                 <p className="text-sm auth-muted">
                   Don't have an account?{' '}
-                  <Link to="/signup" className="auth-hover-strong font-medium transition-colors ml-1 text-[var(--brand-accent)]">
+                  <Link to="/signup" className="auth-hover-strong font-medium transition-colors ml-1 text-link">
                     Sign Up
                   </Link>
                 </p>

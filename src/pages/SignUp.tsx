@@ -718,11 +718,11 @@ const SignUpPage = () => {
                     />
                     <label htmlFor="agree-terms" className="auth-muted text-sm cursor-pointer select-none leading-tight">
                       I agree to the{' '}
-                      <Link to="/terms" className="auth-hover-strong text-[var(--brand-accent)] transition-colors">
+                      <Link to="/terms" className="auth-hover-strong text-link transition-colors">
                         Terms of Service
                       </Link>{' '}
                       and{' '}
-                      <Link to="/privacy" className="auth-hover-strong text-[var(--brand-accent)] transition-colors">
+                      <Link to="/privacy" className="auth-hover-strong text-link transition-colors">
                         Privacy Policy
                       </Link>
                     </label>
@@ -760,7 +760,7 @@ const SignUpPage = () => {
               </div>
 
               {/* Social Sign Up */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
                 <GoogleSignInOverlayButton
                   label="Google"
                   loading={googleLoading}
@@ -772,11 +772,13 @@ const SignUpPage = () => {
                 <button
                   type="button"
                   onClick={handleAppleComingSoon}
-                  className="auth-social-btn flex items-center justify-center gap-3 py-3 rounded-xl text-sm font-medium group"
+                  className="auth-social-btn flex items-center justify-center gap-3 py-3 rounded-xl text-sm font-medium opacity-60"
+                  aria-disabled="true"
                   aria-label="Apple signup coming soon"
                 >
                   <AppleLogoIcon />
-                  <span className="group-hover:text-[#D4AF37] transition-colors">Apple</span>
+                  <span>Apple</span>
+                  <span className="text-xs font-normal text-[var(--text-secondary)]">Soon</span>
                 </button>
               </div>
 
@@ -790,7 +792,7 @@ const SignUpPage = () => {
               <div className="mt-6 text-center">
                 <p className="text-sm auth-muted">
                   Already have an account?{' '}
-                  <Link to="/login" className="auth-hover-strong font-medium transition-colors ml-1 text-[var(--brand-accent)]">
+                  <Link to="/login" className="auth-hover-strong font-medium transition-colors ml-1 text-link">
                     Sign In
                   </Link>
                 </p>
