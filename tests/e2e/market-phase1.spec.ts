@@ -640,6 +640,51 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await expect.poll(async()=>Math.abs(await page.evaluate(()=>window.scrollY)-homeScroll)).toBeLessThanOrEqual(5);
   });
 
+  test('desktop Market quick view Back preserves the exact filtered origin, scroll and opener', async ({ page }) => {
+    await page.setViewportSize({ width: 1363, height: 650 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installMarketMocks(page, { localOnly: true, expandedFixture: true });
+    await page.goto('/runway', { waitUntil: 'domcontentloaded' });
+    await page.goto('/market?view=all&sort=price_asc', { waitUntil: 'domcontentloaded' });
+    await dismissCookieBanner(page);
+    const catalog = page.locator('#market-all-pieces');
+    const loadMore = catalog.getByRole('button', { name: 'Load more pieces' });
+    if (await loadMore.isVisible().catch(() => false)) await loadMore.click();
+    const heading = catalog.getByRole('heading', { name: 'Indigo Trench Coat', exact: true });
+    await expect(heading).toBeVisible();
+    const cell = catalog.locator('[data-market-cell]').filter({ has: heading });
+    const opener = cell.locator('a[data-market-card]');
+    await expect(opener).toHaveCount(1);
+    await opener.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await opener.focus();
+    const origin = page.url();
+    const scroll = await page.evaluate(() => window.scrollY);
+    expect(scroll).toBeGreaterThan(0);
+    const historyLength = await page.evaluate(() => history.length);
+    const dialog = page.getByRole('dialog', { name: 'Product details: Indigo Trench Coat' });
+    await opener.press('Enter');
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(origin);
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(origin);
+    await expect(opener).toBeFocused();
+    await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - scroll)).toBeLessThanOrEqual(5);
+    await expect(heading).toBeVisible();
+    // Reopen and explicitly close; this must consume the same owned entry
+    // without introducing another step before the original browser history.
+    await opener.press('Enter');
+    await expect(dialog).toBeVisible();
+    await dialog.locator('[data-market-quick-view-close]').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(origin);
+    await expect(opener).toBeFocused();
+    await expect.poll(() => page.evaluate(() => Boolean(history.state?.__wiezOverlayId))).toBe(false);
+    await expect.poll(() => page.evaluate(() => history.length)).toBeLessThanOrEqual(historyLength + 1);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/runway(?:\?.*)?$/);
+  });
+
   test('Desktop: removes inline search & redundant category bar, routes to /search?type=product, keeps icon clear of placeholder, and preserves stable categories on empty results', async ({
     page,
   }) => {
