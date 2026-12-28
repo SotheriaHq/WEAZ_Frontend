@@ -1,0 +1,72 @@
+# Live SIT checks
+
+Runs repeated shopper, brand, admin and guest flows on the real SIT site
+(weaz.me) and writes pass or fail for each checklist line. It opens real pages
+in Chrome and reads the real API. The other browser tests in this repository
+use made-up data; this one does not.
+
+## Use it
+
+Run these in the project folder, on your own computer. Chrome or Edge is enough.
+
+```
+node scripts/live-sit/run.mjs --role=guest       # no sign-in needed
+node scripts/live-sit/run.mjs signin shopper     # once per role, by hand
+node scripts/live-sit/run.mjs signin brand
+node scripts/live-sit/run.mjs signin admin
+node scripts/live-sit/run.mjs                    # every read-only flow
+```
+
+Results are in `.tmp/live-sit/results/latest.md`, with the full detail in the
+`.json` file beside it. Each result names the web build that was live. If a
+deploy lands during a run the report says so, and the run should be repeated.
+
+Other options: `--line=PRIV-04`, `--flow=guest-layout`, `--show` to watch,
+`list` to see every flow, `signout brand` to forget a sign-in.
+
+## Test records
+
+`--writes` also makes a private draft product, design and collection, edits,
+archives and restores them, and removes them again. It only works on a brand
+you have named:
+
+```
+node scripts/live-sit/run.mjs allow-brand <username>
+node scripts/live-sit/run.mjs --writes
+```
+
+## What a result means
+
+| Result | Meaning |
+| --- | --- |
+| PASS | The script saw everything that line asks for on the web. |
+| PASS (part) | It proved its share. A person still has to do the rest. |
+| FAIL | At least one check failed. The report says which. |
+| BLOCKED | It could not judge, for example because no such order exists or a sign-in ended. |
+
+## Rules in the code
+
+- Only `weaz.me` and `api.weaz.me` are reached. Other hosts may supply pictures
+  and fonts, nothing else (`guard.mjs`).
+- Payment, payout, refund, order status, dispute, role, settings, sign-in and
+  admin writes are refused in every mode.
+- A write needs a one-time permit for one exact address, and only for a record
+  the runner made itself (`ledger.mjs`).
+- A write with no clear answer is never sent again. The record is read, and the
+  outcome is taken from that.
+- Background writes that a page makes by itself, such as view counts and read
+  receipts, are answered locally.
+- Sign-ins stay in `.tmp/live-sit/profiles`, which Git ignores. Passwords are
+  typed by a person into the site and are never read. Results hold no email,
+  phone number, token or full id.
+- Live runs refuse to start on a build server.
+
+## Add a flow
+
+Add an entry to a file in `flows/`: an id, a role, the checklist lines it
+covers (`full` or `part`) and a `run` function that calls `ctx.check`. Then add
+the healthy answer and one fault to `tests/stand-in.mjs`.
+
+```
+node --test "scripts/live-sit/tests/*.test.mjs"
+```
