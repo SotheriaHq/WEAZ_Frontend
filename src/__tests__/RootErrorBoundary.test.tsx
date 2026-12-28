@@ -33,9 +33,12 @@ describe('RootErrorBoundary', () => {
       value: { href: 'https://weaz.me/runway', reload, replace },
     });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // The reload first checks that the page is served (see replaceWhenServing).
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     setOnline(originalOnLine);
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
     vi.restoreAllMocks();
@@ -69,11 +72,11 @@ describe('RootErrorBoundary', () => {
     expect(captureClientException).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps stale-deploy recovery when online', () => {
+  it('keeps stale-deploy recovery when online', async () => {
     setOnline(true);
     render(<RootErrorBoundary><Throws error={chunkError()} /></RootErrorBoundary>);
 
-    expect(replace).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("You're offline")).toBeNull();
     expect(screen.getByRole('heading',{name:'Updating ARU…'})).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Reload screen'}));
