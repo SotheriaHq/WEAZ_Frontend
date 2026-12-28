@@ -43,6 +43,7 @@ import { ChargeCurrencyNotice } from '@/currency/PriceEstimate';
 import PaystackFeeDisclosure from './PaystackFeeDisclosure';
 import BackLink from '@/components/ui/BackLink';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { CustomItemDeliveryPlace } from './CustomItemDeliveryPlace';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { formatPrice } from '@/utils/helpers';
 import {
@@ -2090,6 +2091,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                 {line.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}
                               </p>
                               <p className="break-words font-bold text-primary tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
+                              <CustomItemDeliveryPlace place={line.deliveryPlace} checkout={address} />
                             </div>
                           </div>
                           <QueuePriceDisclosure summary={line.buyerPriceSummary} mode="breakdown" />
@@ -2184,6 +2186,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{line.sourceTitle}</p>
                           <p className="break-words text-xs text-slate-500 dark:text-slate-400">{line.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}</p>
                           <p className="break-words text-sm font-bold text-primary tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
+                          <CustomItemDeliveryPlace place={line.deliveryPlace} checkout={address} />
                         </div>
                       </div>
                       <QueuePriceDisclosure summary={line.buyerPriceSummary} mode="summary" />

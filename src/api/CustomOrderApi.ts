@@ -811,6 +811,8 @@ export interface CustomOrderCheckoutBagLine {
   isPriceLockExpired: boolean;
   canRelockPrice: boolean;
   canProceedToPayment: boolean;
+  /** City, state and country the locked price delivers to. */
+  deliveryPlace?: { city: string; state: string; country: string } | null;
   lastAttemptReference?: string | null;
   lastAttemptStatus?: string | null;
   attemptsCount: number;
