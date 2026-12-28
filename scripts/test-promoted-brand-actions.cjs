@@ -29,7 +29,7 @@ const cases = [
   ],
   [
     "src/pages/orders/MyOrders.tsx",
-    "navigate('/custom-orders/new')"
+    "navigate('/runway')"
   ],
   [
     "src/pages/admin/AdminCustomOrderDetailPage.tsx",

@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import MyOrders from '@/pages/orders/MyOrders';
 import { clearReviewRuntimeFlagsCache } from '@/hooks/useReviewRuntimeFlags';
@@ -10,6 +10,7 @@ import { reviewsApi } from '@/api/ReviewsApi';
 const getMyOrders = vi.fn();
 const listReviewPrompts = vi.fn();
 const listCustomOrders = vi.fn(async () => ({ items: [] as Array<Record<string, unknown>> }));
+const navigateMock = vi.fn();
 vi.mock('@/api/ReviewApi', () => ({ default: { listReviewPrompts: (...args: unknown[]) => listReviewPrompts(...args) } }));
 
 vi.mock('react-redux', () => ({ useSelector: (select: (state: unknown) => unknown) => select({ user: { profile: { id: 'fixture-buyer' } } }) }));
@@ -18,7 +19,7 @@ vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return {
     ...actual,
-    useNavigate: () => vi.fn(),
+    useNavigate: () => navigateMock,
   };
 });
 
@@ -152,5 +153,30 @@ describe('MyOrders review CTA gating', () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/orders?view=custom']}><MyOrders /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText('Fixture garment')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Custom Orders' })).toHaveAttribute('aria-pressed', 'true');
+  });
+  it('opens an order card from the keyboard', async () => {
+    getMyOrders.mockResolvedValue({ items: [{ id: 'abcdef1234', status: 'PENDING', paymentStatus: 'PAID', createdAt: '2026-12-01T00:00:00Z', items: [{ name: 'Fixture piece', quantity: 1 }], total: 97500, totalAmount: 97500 }], totalPages: 1 });
+    listCustomOrders.mockResolvedValue({ items: [] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/orders']}><Routes><Route path="/orders" element={<MyOrders />} /><Route path="/orders/:id" element={<p>Order page</p>} /></Routes></MemoryRouter></QueryClientProvider>);
+    const card = await screen.findByRole('link', { name: 'Open order #ABCDEF12' });
+    expect(card).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(card, { key: 'Enter' });
+    expect(navigateMock).toHaveBeenCalledWith('/orders/abcdef1234');
+  });
+
+  it('sends Find a design to order to the designs', async () => {
+    getMyOrders.mockResolvedValue({ items: [], totalPages: 1 });
+    listCustomOrders.mockResolvedValue({ items: [] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/orders?view=custom']}><Routes><Route path="/orders" element={<MyOrders />} /><Route path="/runway" element={<p>Runway page</p>} /></Routes></MemoryRouter></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Find a design to order' }));
+    expect(navigateMock).toHaveBeenCalledWith('/runway');
+  });
+  it('opens on the progress tab named in the address, so Back returns to it', async () => {
+    getMyOrders.mockResolvedValue({ items: [{ id: '95546e8d00', status: 'DELIVERED', paymentStatus: 'PAID', createdAt: '2026-12-01T00:00:00Z', items: [{ name: 'Fixture piece', quantity: 1 }], total: 97500, totalAmount: 97500 }], totalPages: 1 });
+    listCustomOrders.mockResolvedValue({ items: [] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/orders?tab=completed&q=95546']}><MyOrders /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByDisplayValue('95546')).toBeInTheDocument();
+    const completed = screen.getAllByRole('button', { pressed: true }).map((button) => button.textContent);
+    expect(completed.some((label) => /Completed/.test(label ?? ''))).toBe(true);
   });
 });

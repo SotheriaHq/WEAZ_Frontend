@@ -958,10 +958,15 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
     return (
       <div className={embedded ? 'w-full px-2 py-2' : 'mx-auto max-w-3xl px-3 py-6 sm:px-4 sm:py-10'}>
         <div className="rounded-3xl border border-black/10 bg-white/80 p-5 sm:p-8 dark:border-white/10 dark:bg-white/5">
-          <div className="text-lg font-semibold text-slate-900 dark:text-white">Custom order configuration unavailable</div>
+          <div className="text-lg font-semibold text-slate-900 dark:text-white">Choose a piece to have made for you</div>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            Open this page from a product or design custom-order button so the locked configuration can be loaded.
+            A custom order starts from a design or product that offers one. Open it and press Custom Bag It, and your measurements and price come with it.
           </p>
+          {!embedded ? (
+            <button type="button" onClick={() => navigate('/runway')} className="mt-5 mr-3 rounded-full px-4 py-2 text-sm font-semibold wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand">
+              Browse designs
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {
@@ -971,7 +976,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
               }
               smartBack();
             }}
-            className="mt-5 rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black"
+            className="mt-5 rounded-full px-4 py-2 text-sm font-semibold wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless"
           >
             Back
           </button>
