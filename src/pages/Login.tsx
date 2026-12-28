@@ -712,10 +712,7 @@ const LoginPage = () => {
   const emailFieldRegistration = register('email');
   const suggestionsOpen = showEmailSuggestions && filteredSuggestions.length > 0;
   const passwordFieldRegistration = register('password');
-  const canShowPasswordSetup =
-    loginStep === 'code' ||
-    loginStep === 'code-login' ||
-    loginStep === 'password-setup';
+  const canShowPasswordSetup = loginStep === 'code-login';
 
   return (
     <div className="min-h-screen w-full bg-[var(--surface-primary)] text-[var(--text-primary)] font-sans antialiased overflow-x-hidden">
@@ -1266,10 +1263,7 @@ const LoginPage = () => {
                 onAccept={() => void handleGoogleConsentAccept()}
               />
 
-              {canShowPasswordSetup &&
-                loginStep !== 'code' &&
-                loginStep !== 'password-setup' &&
-                loginStep !== 'setup-success' && (
+              {canShowPasswordSetup && (
                   <button
                     type="button"
                     onClick={() => void requestPasswordSetupCode()}
