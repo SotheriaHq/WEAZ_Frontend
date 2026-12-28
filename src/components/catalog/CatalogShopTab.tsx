@@ -1046,7 +1046,9 @@ function CatalogShopTabSession({
               </select>
             </label>
           </div>
-          {isOwner && <div className="mt-3 space-y-2 border-t border-theme pt-2">
+          {/* Shoppers on phones and tablets get the same price, sale, stock,
+              colour and size filters as the desktop rail, not only owners. */}
+          <div className="mt-3 space-y-2 border-t border-theme pt-2">
             <div className="grid grid-cols-2 gap-2">
               <label className="grid min-w-0 gap-1 text-xs">Minimum price<input type="number" min={0} value={minPrice ?? ''} onChange={(event)=>setMinPrice(event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value))} className="min-w-0 rounded-md border bg-transparent p-2"/></label>
               <label className="grid min-w-0 gap-1 text-xs">Maximum price<input type="number" min={0} value={maxPrice ?? ''} onChange={(event)=>setMaxPrice(event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value))} className="min-w-0 rounded-md border bg-transparent p-2"/></label>
@@ -1056,7 +1058,7 @@ function CatalogShopTabSession({
             {availableColors.length > 0 && <fieldset><legend className="text-xs font-semibold">Colors</legend><div className="flex flex-wrap gap-1">{availableColors.map(color=><button key={color} type="button" aria-pressed={selectedColors.includes(color)} onClick={()=>setSelectedColors(previous=>previous.includes(color)?previous.filter(value=>value!==color):[...previous,color])} className={`rounded-md border px-2 py-1 text-xs ${selectedColors.includes(color) ? "bg-purple-600 text-white" : "bg-transparent"}`}>{color}</button>)}</div></fieldset>}
             {availableSizes.length > 0 && <fieldset><legend className="text-xs font-semibold">Sizes</legend><div className="flex flex-wrap gap-1">{availableSizes.map(size=><button key={size} type="button" aria-pressed={selectedSizes.includes(size)} onClick={()=>setSelectedSizes(previous=>previous.includes(size)?previous.filter(value=>value!==size):[...previous,size])} className={`rounded-md border px-2 py-1 text-xs ${selectedSizes.includes(size) ? "bg-purple-600 text-white" : "bg-transparent"}`}>{size}</button>)}</div></fieldset>}
             <button type="button" className="text-xs font-semibold text-purple-600" onClick={()=>{clearFilters();setSearch('');setSortBy('newest');}}>Clear all</button>
-          </div>}
+          </div>
         </details>
       ) : (
       <div className="sticky top-0 z-30 bg-transparent py-4 -mx-4 px-6 mb-8 space-y-3 transition-all duration-300">
