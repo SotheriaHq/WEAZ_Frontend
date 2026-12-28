@@ -728,7 +728,7 @@ export const EndUserProfile: React.FC = () => {
         await loadSizeFit(true);
       } catch (err) {
         console.error('Failed to share size fitting profile', err);
-        toast.error('Unable to process share request.');
+        throw err;
       } finally {
         setSizeFitSaving(false);
       }
