@@ -53,6 +53,7 @@ import {
   CONTENT_DISPLAY_MEDIA_CLASS,
   CONTENT_DISPLAY_RENDERER_CLASS,
 } from '@/components/media/contentDisplayPresets';
+import { isRateLimited, TOO_MANY_REQUESTS_MESSAGE } from '@/utils/errorMessage';
 import { useBrandPatchState } from '@/context/BrandPatchContext';
 import {
   patchButtonColorClasses,
@@ -473,8 +474,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     try {
       const next = await toggleStatus(item.brandId);
       toast.success(patchToastMessage(next, item.brandName));
-    } catch {
-      toast.error('Unable to update patch status right now.');
+    } catch (error) {
+      toast.error(isRateLimited(error) ? TOO_MANY_REQUESTS_MESSAGE : 'We couldn’t change your patch. Please try again.');
     }
   };
 

@@ -45,6 +45,7 @@ import BrandQrModal from '@/components/qr/BrandQrModal';
 import { resolveBannerImageSource, resolveProfileImageSource } from '@/utils/profileImage';
 import { buildProfileUrl } from '@/utils/publicLinks';
 import { resolvePublicBrandIdentity } from '@/utils/brandPublicIdentity';
+import { isRateLimited, TOO_MANY_REQUESTS_MESSAGE } from '@/utils/errorMessage';
 import { patchToastMessage } from '@/lib/patchPresentation';
 import {
   type PublishTask,
@@ -777,8 +778,8 @@ const ProfilePage: React.FC = () => {
     try {
       const nextPatchedState = await toggleStatus(routeBrandId);
       toast.success(patchToastMessage(nextPatchedState));
-    } catch {
-      toast.error('Failed to update patch status.');
+    } catch (error) {
+      toast.error(isRateLimited(error) ? TOO_MANY_REQUESTS_MESSAGE : 'We couldn’t change your patch. Please try again.');
     }
   }, [navigate, routeBrandId, toggleStatus, user]);
 
