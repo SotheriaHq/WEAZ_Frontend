@@ -45,6 +45,12 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     const { id, type, isRead, actor, target, message } = notification;
     const displayName = getActorDisplayName(notification);
     const isQueueNotice = /CUSTOM_ORDER|QUEUE|RETAIN/.test(String(type));
+    // The compact full page keeps two lines, but a payment or refund notice can
+    // carry its instruction at the end ("... do not pay again."), so it is
+    // never cut short.
+    const isMoneyNotice =
+      /PAYMENT|PAYOUT|REFUND|CHECKOUT/.test(String(type)) ||
+      /\b(pay|paid|payment|refund|payout)\b/i.test(typeof message === 'string' ? message : '');
     const actionText = getActionText(type);
     const ariaAction = notificationActionLabel(notification, isAdminConsoleUser);
     const adminVisitAction = isAdminVerificationVisitNotification(notification);
@@ -133,7 +139,7 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     const Row = fullPage ? 'div' : 'li';
     return (
       <Row
-        className={`notification-item ${isRead ? 'read' : 'unread'}${fullPage ? ' notification-item--compact' : ''}`}
+        className={`notification-item ${isRead ? 'read' : 'unread'}${fullPage ? ' notification-item--compact' : ''}${fullPage && isMoneyNotice ? ' notification-item--full-text' : ''}`}
         onClick={handleBodyClick}
         onKeyDown={handleKeyDown}
         role={fullPage ? "group" : "listitem"}

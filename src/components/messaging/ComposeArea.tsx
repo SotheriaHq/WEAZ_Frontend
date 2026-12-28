@@ -21,11 +21,14 @@ interface ComposeAreaProps {
   onCancelReply?: () => void;
   contextRef?: { title: string; coverUrl?: string | null } | null;
   onClearContext?: () => void;
+  /** Whose quick replies to offer: a seller answering about work, or a buyer. */
+  quickReplySide?: 'seller' | 'buyer';
 }
 
 const MAX_ATTACHMENTS = 5;
 const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';
-const QUICK_STICKERS = ['✨ Noted', '🚚 On it', '✅ Done', '🙏 Thank you'];
+export const SELLER_QUICK_REPLIES = ['✨ Noted', '🚚 On it', '✅ Done', '🙏 Thank you'];
+export const BUYER_QUICK_REPLIES = ['✨ Noted', '👍 Sounds good', '❓ Any update?', '🙏 Thank you'];
 
 const ComposeArea: React.FC<ComposeAreaProps> = memo(({
   onSend,
@@ -36,7 +39,9 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
   onCancelReply,
   contextRef = null,
   onClearContext,
+  quickReplySide = 'seller',
 }) => {
+  const quickReplies = quickReplySide === 'buyer' ? BUYER_QUICK_REPLIES : SELLER_QUICK_REPLIES;
   const [text, setText] = useState('');
   const [files, setFiles] = useState<PendingAttachment[]>([]);
   const sendLockRef = useRef(false);
@@ -362,7 +367,7 @@ const ComposeArea: React.FC<ComposeAreaProps> = memo(({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {QUICK_STICKERS.map((sticker) => (
+        {quickReplies.map((sticker) => (
           <button
             key={sticker}
             type="button"

@@ -1,21 +1,24 @@
 #!/usr/bin/env node
 // Live check runner for the SIT site. See README.md in this folder.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SITE_ORIGIN } from './guard.mjs';
 import { createLedger, outcomeOf, UnknownOutcomeError } from './ledger.mjs';
 import { unwrap } from './checks.mjs';
 import { redact } from './redact.mjs';
-import { BlockedError, ROLES, createPacer, createSessions } from './session.mjs';
+import { followSit, replayNewBuild } from './new-build.mjs';
+import { BlockedError, ROLES, createPacer, createSessions, pageGapMs } from './session.mjs';
 import guestFlows from './flows/guest.mjs';
 import shopperFlows from './flows/shopper.mjs';
 import brandFlows from './flows/brand.mjs';
 import adminFlows from './flows/admin.mjs';
 import lifecycleFlows from './flows/lifecycle.mjs';
 import replayFlows from './flows/replays.mjs';
+import laterReplayFlows from './flows/replays-later.mjs';
 
-export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...replayFlows, ...lifecycleFlows];
+export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...replayFlows, ...laterReplayFlows, ...lifecycleFlows];
 const HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.tmp', 'live-sit');
 
 const USAGE = `
@@ -26,6 +29,7 @@ node scripts/live-sit/run.mjs --line=PRIV-04       flows for one checklist line
 node scripts/live-sit/run.mjs --flow=guest-layout  one flow
 node scripts/live-sit/run.mjs --bugs               replay every bug the live demos found
 node scripts/live-sit/run.mjs --line=D2-01         replay one bug
+node scripts/live-sit/run.mjs --flow=new-build     replay the bugs if a new web build is live, else stop at once
 node scripts/live-sit/run.mjs --writes             also make, edit and remove private test records
 node scripts/live-sit/run.mjs allow-brand NAME     name a test brand that --writes may use
 node scripts/live-sit/run.mjs list                 show flows and lines
@@ -67,8 +71,11 @@ export function lineResults(flowResults) {
   return Object.values(lines).sort((a, b) => a.line.localeCompare(b.line));
 }
 
-async function liveBuild(sessions) {
-  const { anchor } = await sessions.get('guest');
+async function liveBuild(sessions, flows) {
+  // Any page of the site can tell. Use one the run opens anyway.
+  const roles = new Set(flows.map((flow) => flow.role)); let anchor = null;
+  if (!roles.has('guest')) for (const role of roles) anchor ??= (await sessions.get(role).catch(() => null))?.anchor;
+  anchor ??= (await sessions.get('guest')).anchor;
   return anchor.evaluate(async (url) => { try { return (await (await fetch(url, { cache: 'no-store' })).json()).buildId ?? null; } catch { return null; } }, `${SITE_ORIGIN}/version.json`);
 }
 
@@ -80,7 +87,7 @@ export async function runFlows({ flows, sessions, home, writes = false, say = co
   const ledger = createLedger(join(home, 'ledger.json'));
   const brands = readJson(join(home, 'config.json'), {}).syntheticBrands ?? [];
   const shared = new Map(); const locks = new Map();
-  const buildBefore = await liveBuild(sessions);
+  const buildBefore = await liveBuild(sessions, flows);
 
   async function runFlow(flow) {
     const result = { id: flow.id, title: flow.title, role: flow.role, lines: flow.lines, state: 'DONE', reason: null, checks: [], notes: [], at: new Date().toISOString(), seconds: 0 };
@@ -138,7 +145,7 @@ export async function runFlows({ flows, sessions, home, writes = false, say = co
   }));
   for (const flow of flows.filter((item) => item.last)) results.push(await runFlow(flow));
 
-  const buildAfter = await liveBuild(sessions).catch(() => null);
+  const buildAfter = await liveBuild(sessions, flows).catch(() => null);
   const lines = lineResults(results);
   const report = {
     runId, started: started.toISOString(), seconds: Math.round((Date.now() - started) / 1000), site: SITE_ORIGIN,
@@ -174,6 +181,21 @@ async function main(argv) {
     config.syntheticBrands = [...new Set([...(config.syntheticBrands ?? []), value])];
     mkdirSync(HOME, { recursive: true }); writeFileSync(configFile, JSON.stringify(config, null, 2));
     return console.log(`Test brands that --writes may use: ${config.syntheticBrands.join(', ')}`);
+  }
+  const rolesHere = Object.keys(ROLES).concat('guest').filter((role) => process.env[`ARU_LIVE_CDP_${role.toUpperCase()}`]);
+  if (options.flow === 'new-build') {
+    const roles = typeof options.role === 'string' ? options.role.split(',') : rolesHere.length ? rolesHere : ['guest', ...Object.keys(ROLES).filter((role) => existsSync(join(HOME, 'profiles', role)))];
+    const outcome = await replayNewBuild({
+      // With a long wait between pages a turn holds fewer replays, so it still ends within a few minutes.
+      home: HOME, roles, flows: FLOWS, atATime: pageGapMs() >= 5000 ? 5 : 14, follow: () => followSit(resolve(HOME, '..', '..')),
+      run: async (flows) => {
+        const sessions = await createSessions({ home: HOME, show: Boolean(options.show), pace: createPacer({ atOnce: Math.min(4, Number(options.pages) || 2) }) });
+        try { return await runFlows({ flows, sessions, home: HOME, say: () => {} }); } finally { await sessions.closeAll(); }
+      },
+    });
+    // The runner just updated itself, so the new copy does the replays.
+    if (outcome === 'moved') process.exitCode = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...argv], { stdio: 'inherit', windowsHide: true }).status ?? 1;
+    return;
   }
   const sessions = await createSessions({ home: HOME, show: Boolean(options.show), pace: createPacer({ atOnce: Math.min(8, Number(options.pages) || 4) }) });
   if (command === 'signout') { if (!ROLES[value]) throw new Error('Say which: shopper, brand or admin.'); sessions.signOut(value); return console.log(`Forgot the ${value} sign-in on this computer.`); }

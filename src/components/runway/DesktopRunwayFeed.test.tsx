@@ -124,7 +124,7 @@ describe('desktop fixed-stage Runway', () => {
     fireEvent.click(within(rail).getByRole('button', {name:'Search designs'}));
     fireEvent.change(screen.getByRole('searchbox', {name:'Search discovery'}), {target:{value:'Lace'}});
     fireEvent.click(screen.getByRole('button', {name:'Apply filters'}));
-    await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({query:'Lace',anchorDesignId:'Adire'}), expect.any(AbortSignal)));
+    await waitFor(() => expect(mocks.fetchDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({query:'Lace',anchorDesignId:'Buba'}), expect.any(AbortSignal)));
     expect(within(screen.getByRole('complementary', {name:'Design information'})).getByText('Buba')).toBeVisible();
   });
 });

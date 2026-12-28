@@ -22,8 +22,7 @@ import {
   CustomOrderReferenceList,
   CustomOrderSection,
   formatDateTime,
-  getRelativeDeadlineText,
-} from '@/components/custom-orders/CustomOrderUi';
+  getRelativeDeadlineText, CustomOrderStageBadge } from '@/components/custom-orders/CustomOrderUi';
 import {
   formatMeasurementSnapshotValue,
   humanizeCustomOrderToken,
@@ -468,10 +467,10 @@ const AdminCustomOrderDetailPage: React.FC = () => {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <CustomOrderBadge value={selected.status} />
-                  <QueueFacts queue={selected.queue} orderStatus={selected.status} />
+                  <QueueFacts queue={selected.queue} orderStatus={selected.status} audience="admin" />
                   <QueueOrderActions orderId={selected.id} queue={selected.queue} audience="admin" onChanged={async () => { await refresh({ background: true }); }} />
                   <CustomOrderBadge value={selected.paymentStatus} type="payment" />
-                  <CustomOrderBadge value={selected.currentProgressStage ?? 'ORDER_PLACED'} type="stage" />
+                  <CustomOrderStageBadge status={selected.status} stage={selected.currentProgressStage} />
                   {needsAttention ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
                       🚩 Needs review
@@ -635,14 +634,14 @@ const AdminCustomOrderDetailPage: React.FC = () => {
               <CustomOrderKeyValueList
                 items={[
                   {
-                    label: 'Order amount before payment processing fee',
+                    label: 'Order amount before fee',
                     value: selected.buyerPriceSummary?.grandTotal != null
                       ? formatCurrency(selected.buyerPriceSummary.grandTotal, currency)
                       : NOT_RECORDED,
                   },
-                  { label: 'Payment processing fee', value: 'See original payment' },
+                  { label: 'Processing fee', value: 'See original payment' },
                   {
-                    label: 'Total charged (whole payment)',
+                    label: 'Total charge',
                     value: payment?.confirmedAt && payment.amount != null
                       ? formatCurrency(payment.amount, payment.currency ?? currency)
                       : 'Not verified in this order',

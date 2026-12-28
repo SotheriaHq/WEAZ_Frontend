@@ -226,7 +226,9 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await rail.getByRole('button',{name:'Filter by tag'}).click();
     await rail.getByRole('textbox',{name:'Filter discovery by tag'}).fill('adire');
     await rail.getByRole('button',{name:'Apply filters'}).click();
-    await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(0);
+    // A new search re-anchors on Kaftan, the design now on stage, so the
+    // opening design Adire Coat is a fair result for its own tag.
+    await expect(rail.getByRole('button',{name:'Adire Coat'})).toHaveCount(1);
     await expect(rail.getByRole('button',{name:'Buba Set'})).toHaveCount(0);
     await rail.getByRole('textbox',{name:'Filter discovery by tag'}).clear();
     await rail.getByRole('button',{name:'Apply filters'}).click();

@@ -1,15 +1,22 @@
+import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
+import type { RootState } from '@/store';
+import { isBrandAccount } from '@/lib/brandAccess';
 import VerificationBadgeMeaningContent from '@/components/studio/verification/VerificationBadgeMeaningContent';
 import { useSmartBack } from '@/hooks/useSmartBack';
 
 export default function VerifiedBadgeMeaningPage() {
   const smartBack = useSmartBack();
   const location = useLocation();
+  const user = useSelector((state: RootState) => state.user.profile);
+  // Shoppers and guests reach this page from the badge on products and
+  // brands, so seller shortcuts show only to brand accounts.
+  const isSeller = isBrandAccount(user);
   const fromState = (location.state as { from?: string } | null)?.from;
   const returnTo =
-    typeof fromState === 'string' && fromState.startsWith('/')
+    typeof fromState === 'string' && fromState.startsWith('/') && !fromState.startsWith('//')
       ? fromState
-      : '/studio/store';
+      : null;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -38,12 +45,23 @@ export default function VerifiedBadgeMeaningPage() {
           over time.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            to={returnTo}
-            className="inline-flex items-center rounded-full border border-indigo-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-indigo-700 shadow-sm transition hover:bg-indigo-50 dark:border-indigo-500/30 dark:text-indigo-300 dark:bg-white/5"
-          >
-            Return to previous page
-          </Link>
+          {returnTo ? (
+            <Link
+              to={returnTo}
+              className="inline-flex items-center rounded-full border border-indigo-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-indigo-700 shadow-sm transition hover:bg-indigo-50 dark:border-indigo-500/30 dark:text-indigo-300 dark:bg-white/5"
+            >
+              Return to previous page
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={smartBack}
+              className="inline-flex items-center rounded-full border border-indigo-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-indigo-700 shadow-sm transition hover:bg-indigo-50 dark:border-indigo-500/30 dark:text-indigo-300 dark:bg-white/5"
+            >
+              Return to previous page
+            </button>
+          )}
+          {isSeller && (<>
           <Link
             to="/studio/store"
             className="inline-flex items-center rounded-full border border-gray-300 bg-theme px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-gray-700 shadow-sm transition hover:bg-gray-50 dark:hover:bg-white/5 dark:text-gray-300"
@@ -56,6 +74,7 @@ export default function VerifiedBadgeMeaningPage() {
           >
             Open verification workspace
           </Link>
+          </>)}
         </div>
       </section>
 

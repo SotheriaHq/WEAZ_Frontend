@@ -198,6 +198,27 @@ export const CustomOrderBadge: React.FC<{ value?: string | null; type?: 'status'
   );
 };
 
+/** Statuses past production. The last production stage ("Ready For
+ * Delivery") stays on the record, but beside "Completed" or "In Transit" it
+ * reads as if the order were still waiting, so the stage badge is left out. */
+const POST_PRODUCTION_STATUSES = new Set([
+  'IN_TRANSIT',
+  'DELIVERED_PENDING_BUYER_CONFIRMATION',
+  'COMPLETED',
+  'CLOSED',
+  'REJECTED_BY_BRAND',
+  'CANCELLED_BY_BUYER_PRE_ACCEPTANCE',
+  'REFUNDED',
+]);
+
+export const isPostProductionStatus = (status?: string | null) =>
+  typeof status === 'string' && POST_PRODUCTION_STATUSES.has(status.trim().toUpperCase());
+
+export const CustomOrderStageBadge: React.FC<{ status?: string | null; stage?: string | null }> = ({
+  status,
+  stage,
+}) => (isPostProductionStatus(status) ? null : <CustomOrderBadge value={stage || 'ORDER_PLACED'} type="stage" />);
+
 export const CustomOrderBuyerPaymentBreakdown: React.FC<{
   summary?: {
     fabricCharge?: number | null;
