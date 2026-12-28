@@ -17,8 +17,10 @@ import adminFlows from './flows/admin.mjs';
 import lifecycleFlows from './flows/lifecycle.mjs';
 import replayFlows from './flows/replays.mjs';
 import laterReplayFlows from './flows/replays-later.mjs';
+import cycleFlows from './flows/cycles.mjs';
+import { takeTurn } from './turn.mjs';
 
-export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...replayFlows, ...laterReplayFlows, ...lifecycleFlows];
+export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...cycleFlows, ...replayFlows, ...laterReplayFlows, ...lifecycleFlows];
 const HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.tmp', 'live-sit');
 
 const USAGE = `
@@ -185,6 +187,8 @@ async function main(argv) {
   const rolesHere = Object.keys(ROLES).concat('guest').filter((role) => process.env[`ARU_LIVE_CDP_${role.toUpperCase()}`]);
   if (options.flow === 'new-build') {
     const roles = typeof options.role === 'string' ? options.role.split(',') : rolesHere.length ? rolesHere : ['guest', ...Object.keys(ROLES).filter((role) => existsSync(join(HOME, 'profiles', role)))];
+    const turn = takeTurn(HOME, roles);
+    if (turn.busy) return console.log(`BLOCKED new-build  another replay is using the ${turn.busy} role. It runs again next time.`);
     const outcome = await replayNewBuild({
       // With a long wait between pages a turn holds fewer replays, so it still ends within a few minutes.
       home: HOME, roles, flows: FLOWS, atATime: pageGapMs() >= 5000 ? 5 : 14, follow: () => followSit(resolve(HOME, '..', '..')),
@@ -192,11 +196,14 @@ async function main(argv) {
         const sessions = await createSessions({ home: HOME, show: Boolean(options.show), pace: createPacer({ atOnce: Math.min(4, Number(options.pages) || 2) }) });
         try { return await runFlows({ flows, sessions, home: HOME, say: () => {} }); } finally { await sessions.closeAll(); }
       },
-    });
+    }).finally(turn.release);
     // The runner just updated itself, so the new copy does the replays.
     if (outcome === 'moved') process.exitCode = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...argv], { stdio: 'inherit', windowsHide: true }).status ?? 1;
     return;
   }
+  const wanted = command === 'run' ? selectFlows(options) : [];
+  const turn = takeTurn(HOME, wanted.filter((flow) => flow.bug).map((flow) => flow.role));
+  if (turn.busy) throw new Error(`Another replay is using the ${turn.busy} role on this computer. Wait until it ends.`);
   const sessions = await createSessions({ home: HOME, show: Boolean(options.show), pace: createPacer({ atOnce: Math.min(8, Number(options.pages) || 4) }) });
   if (command === 'signout') { if (!ROLES[value]) throw new Error('Say which: shopper, brand or admin.'); sessions.signOut(value); return console.log(`Forgot the ${value} sign-in on this computer.`); }
   if (command === 'signin') {
@@ -206,7 +213,7 @@ async function main(argv) {
     process.exitCode = done ? 0 : 1; return;
   }
   if (command !== 'run') throw new Error(`Unknown command "${command}".${USAGE}`);
-  const flows = selectFlows(options);
+  const flows = wanted;
   if (!flows.length) throw new Error(`No flow matches.${USAGE}`);
   try {
     const report = await runFlows({ flows, sessions, home: HOME, writes: Boolean(options.writes) });
@@ -214,7 +221,7 @@ async function main(argv) {
     console.log(`\nBuild ${report.build ?? 'unknown'}, ${report.seconds}s. Lines: ${count('PASS')} pass, ${count('PASS (part)')} pass in part, ${count('FAIL')} fail, ${count('BLOCKED')} not judged.`);
     console.log(`Results: ${join('.tmp', 'live-sit', 'results', 'latest.md')}`);
     process.exitCode = count('FAIL') ? 1 : 0;
-  } finally { await sessions.closeAll(); }
+  } finally { await sessions.closeAll(); turn.release(); }
 }
 
 // Windows may spell the same path with another letter case.
