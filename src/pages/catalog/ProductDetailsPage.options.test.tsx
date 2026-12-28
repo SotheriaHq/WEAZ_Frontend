@@ -64,6 +64,9 @@ vi.mock('@/components/reviews/ProductReviewSection', () => ({ default: () => nul
 vi.mock('@/components/market/MarketSuggestionBlocks', () => ({ default: () => null }));
 vi.mock('@/components/content-integrity/ReportContentButton', () => ({ default: () => null }));
 vi.mock('@/components/custom-orders/LazyCustomOrderComposerPage', () => ({ default: () => null }));
+vi.mock('@/currency/PriceEstimate', () => ({
+  PriceEstimate: ({ amount }: { amount: number }) => <span data-testid="price-estimate">{amount}</span>,
+}));
 
 describe('product detail options', () => {
   beforeEach(() => {
@@ -81,6 +84,10 @@ describe('product detail options', () => {
     fireEvent.click(screen.getByRole('button', { name: 'M', pressed: false }));
     expect(screen.getByRole('button', { name: 'M', pressed: true })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'XL', pressed: false })).toBeInTheDocument();
+  });
+
+  it('shows the currency estimate under the price', () => {
+    expect(screen.getByTestId('price-estimate')).toHaveTextContent('100');
   });
 
   it('exposes the selected colour', () => {

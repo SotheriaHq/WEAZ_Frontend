@@ -474,6 +474,8 @@ const accountSettingsRoutes = [
   { path: 'verification/applicant/:brandId', element: <RequireAuthenticated><InvitedIdentityCheck/></RequireAuthenticated> },
   { path: 'settings', element: <RequireAuthenticated><SettingsHome /></RequireAuthenticated> },
   { path: 'settings/collections', element: <RequireAuthenticated><CollectionsSettings /></RequireAuthenticated> },
+  // The address the privacy policy gives for deleting an account.
+  { path: 'settings/delete-account', element: <Navigate to="/settings?tab=account-security" replace /> },
   { path: 'settings/mfa-recovery', element: <RequireAuthenticated>{withRouteFallback(<MfaRecoveryPage />)}</RequireAuthenticated> },
 ];
 

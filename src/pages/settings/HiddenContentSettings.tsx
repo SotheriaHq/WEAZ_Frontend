@@ -1,4 +1,5 @@
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
+import MediaRenderer from '@/components/media/MediaRenderer';
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AlertCircle, EyeOff, RefreshCcw, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -49,23 +50,21 @@ const formatDate = (value?: string | null) => {
   }).format(date);
 };
 
-const getSuppressionLabel = (suppression: MarketSuppression) => {
-  if (suppression.sectionKey) return suppression.sectionKey;
-  if (suppression.suggestionBlockKey) return suppression.suggestionBlockKey;
-  if (suppression.targetId) return suppression.targetId;
-  if (suppression.brandId) return suppression.brandId;
-  if (suppression.categoryId) return suppression.categoryId;
-  return suppressionTypeLabel[suppression.suppressionType];
+const UNNAMED_TARGET: Record<MarketSignalTargetType, string> = {
+  PRODUCT: 'A piece no longer shown on ARU',
+  COLLECTION: 'A collection',
+  DESIGN: 'A design',
+  BRAND: 'A brand no longer shown on ARU',
+  CATEGORY: 'A category',
+  SECTION: 'A Market section',
+  SUGGESTION_BLOCK: 'A group of suggestions',
 };
 
-const getSuppressionSubtitle = (suppression: MarketSuppression) => {
-  const parts = [
-    targetTypeLabel[suppression.targetType],
-    suppressionTypeLabel[suppression.suppressionType],
-    suppression.reason ? `Reason: ${suppression.reason.replace(/[-_]/g, ' ')}` : null,
-  ].filter(Boolean);
-  return parts.join(' / ');
-};
+const getSuppressionLabel = (suppression: MarketSuppression) =>
+  suppression.target?.name || UNNAMED_TARGET[suppression.targetType] || 'A hidden item';
+
+const getSuppressionSubtitle = (suppression: MarketSuppression) =>
+  [suppression.target?.brandName, suppressionTypeLabel[suppression.suppressionType]].filter(Boolean).join(' · ');
 
 const EmptyState = () => (
   <div className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center dark:border-white/10 dark:bg-gray-950" data-settings-section>
@@ -154,10 +153,10 @@ const HiddenContentForActor: React.FC<{ actorId: string | null }> = ({ actorId }
 
     try {
       await marketApi.deleteMarketSuppression(suppression.id);
-      toast.success('Content restored to future market results.');
+      toast.success('Restored. It can show in Market again.');
     } catch {
       setSuppressions(previous);
-      toast.error('Could not restore that content. Try again.');
+      toast.error('Could not restore it. Try again.');
     } finally {
       setBusySuppressionId(null);
     }
@@ -179,7 +178,7 @@ const HiddenContentForActor: React.FC<{ actorId: string | null }> = ({ actorId }
         resetType: 'ALL',
         reason: 'user_settings_reset',
       });
-      toast.success('Fresh market preference baseline recorded.');
+      toast.success('Your Market suggestions start afresh from now.');
     } catch {
       toast.error('Could not reset market preferences. Try again.');
     } finally {
@@ -218,7 +217,7 @@ const HiddenContentForActor: React.FC<{ actorId: string | null }> = ({ actorId }
           Market & Feed Preferences
         </h1>
         <p className="max-w-3xl text-gray-500 dark:text-gray-400">
-          Manage content you have hidden from market experiences and record a fresh baseline for future market preferences.
+          Bring back anything you hid from Market, or start your Market suggestions afresh.
         </p>
       </div>
 
@@ -232,10 +231,10 @@ const HiddenContentForActor: React.FC<{ actorId: string | null }> = ({ actorId }
             </div>
             <div>
               <SettingsSectionHeading className="text-lg font-semibold text-gray-900 dark:text-white">
-                Hidden / Not Interested Content
+                Hidden from Market
               </SettingsSectionHeading>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Restored items become eligible for future market sections and suggestion blocks.
+                Restore a piece and it can show in Market again.
               </p>
             </div>
           </div>
@@ -283,6 +282,17 @@ const HiddenContentForActor: React.FC<{ actorId: string | null }> = ({ actorId }
                   key={suppression.id}
                   className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
+                  <div className="flex min-w-0 items-center gap-3">
+                  {suppression.target?.image ? (
+                    <MediaRenderer
+                      kind="image"
+                      src={suppression.target.image}
+                      alt=""
+                      fit="cover"
+                      className="h-14 w-14 shrink-0 overflow-hidden rounded-xl"
+                      loading="lazy"
+                    />
+                  ) : null}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="break-words text-sm font-semibold text-gray-900 dark:text-white">
@@ -298,6 +308,7 @@ const HiddenContentForActor: React.FC<{ actorId: string | null }> = ({ actorId }
                     <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
                       Hidden {formatDate(suppression.createdAt)}
                     </p>
+                  </div>
                   </div>
                   <button
                     type="button"
