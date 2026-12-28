@@ -11,7 +11,7 @@ vi.mock('@/components/settings/useSecurityEmailStepUp', () => ({
 vi.mock('@/components/settings/SecurityDevicesPanel', () => ({ SecurityDevicesPanel: () => null }));
 vi.mock('@/components/settings/MfaSettingsPanel', () => ({ MfaSettingsPanel: () => null }));
 vi.mock('@/api/AuthApi', () => ({ AuthApi: {} }));
-vi.mock('@/api/AdminApi', () => ({ adminEmailChangeApi: {} }));
+vi.mock('@/api/AdminApi', () => ({ adminEmailChangeApi: { getMyRequest: vi.fn().mockResolvedValue(null) } }));
 vi.mock('@/api/NotificationsApi', () => ({ NotificationsApi: { getEmailSettings: vi.fn().mockResolvedValue({ scenarios: {} }) } }));
 vi.mock('@/api/CustomOrderApi', () => ({ customOrdersBuyerApi: { getDisplayChartPreference: state.chart, updateDisplayChartPreference: vi.fn() } }));
 
