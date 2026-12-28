@@ -58,6 +58,28 @@ describe('dispute refund and ownership controls', () => {
   });
   afterEach(cleanup);
 
+  it('renders the authoritative decision deadline and overdue state for a claimed dispute', async () => {
+    m.get.mockResolvedValue({ ...detail, claimDueAt: '2026-12-15T10:00:00Z', claimOverdue: true,
+      decisionDueAt: '2026-12-28T10:00:00Z', decisionOverdue: true });
+    show();
+    const label = await screen.findByText('Decision due');
+    expect(label.parentElement).toHaveTextContent(new Date('2026-12-28T10:00:00Z').toLocaleString());
+    expect(label.parentElement).toHaveTextContent('— overdue');
+    expect(screen.queryByText('Claim due')).toBeNull();
+    expect(m.apply).not.toHaveBeenCalled();
+  });
+
+  it('renders a claim deadline only for an unclaimed dispute', async () => {
+    m.get.mockResolvedValue({ ...detail, claimedByAdminId: null, claimDueAt: '2026-12-15T10:00:00Z',
+      claimOverdue: true, decisionDueAt: null, decisionOverdue: false });
+    show();
+    const label = await screen.findByText('Claim due');
+    expect(label.parentElement).toHaveTextContent(new Date('2026-12-15T10:00:00Z').toLocaleString());
+    expect(label.parentElement).toHaveTextContent('— overdue');
+    expect(screen.queryByText('Decision due')).toBeNull();
+    expect(m.apply).not.toHaveBeenCalled();
+  });
+
   it('blocks role-only money movement without taking away direct supervisor reassignment', async () => {
     show();
     await selectRefund();
