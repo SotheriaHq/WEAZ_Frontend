@@ -331,6 +331,8 @@ export interface Order {
   paidAt?: string | null;
   deliveredAt?: string | null;
   buyerConfirmedDeliveryAt?: string | null;
+  /** Until when the shopper can cancel; null when they can't. */
+  cancellableUntil?: string | null;
   financeBreakdown?: OrderFinanceBreakdown | null;
   buyerReceipt?: OrderBuyerReceipt | null;
   paymentBreakdown?: PaymentBreakdown | null;
@@ -609,6 +611,11 @@ export const confirmMyOrderDelivery = async (
   note?: string,
 ): Promise<Order> => {
   const res = await apiClient.post(`/store/orders/${orderId}/confirm-delivery`, { note });
+  return extractData<Order>(res);
+};
+
+export const cancelMyOrder = async (orderId: string): Promise<Order> => {
+  const res = await apiClient.post(`/store/orders/${orderId}/cancel`, {});
   return extractData<Order>(res);
 };
 
