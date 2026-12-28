@@ -11,12 +11,46 @@ const accounts = {
   admin: { id: uuid(12), type: 'REGULAR', role: 'SuperAdmin', email: 'admin@fixture.invalid' },
 };
 
+/** The places where live demos found bugs, in their repaired state unless a fault is planted. */
+function demoPages({ pathname, searchParams }, faults, role) {
+  const parts = [];
+  const chip = `🧵 ${faults.stillActive ? 'Active' : 'Issue under review'}`;
+  if ((pathname === '/profile' && searchParams.get('kind') === 'custom') || pathname.startsWith('/studio/custom-orders/') || pathname.startsWith('/admin/custom-orders')) parts.push(`<button>CO-00000000 ${chip} In dispute</button><p>${chip}</p>`);
+  if (pathname === '/market') {
+    parts.push(`<button onclick="sheet.hidden=false">Sort &amp; filter</button><div role="dialog" id="sheet" hidden><button aria-pressed="false" onclick="min.value='85,000.01'"> ✓ ₦${faults.oldBandLabel ? '85,000' : '85,001'} – ₦100,000</button><label>Min ₦<input id="min"></label><button onclick="location.href='/market?price.min=85000.01&price.max=100000'">Show results</button></div>`);
+    const terms = faults.plainTerms ? 'Terms of Service and Privacy Policy' : '<a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>';
+    parts.push(`<button aria-label="My Bag" onclick="bag.hidden=false">B</button><div role="dialog" id="bag" hidden><h2>Sign in to view your bag</h2><p>${terms}</p></div>`);
+  }
+  if (pathname.endsWith('-aso-oke-tailored-set')) parts.push(`<button aria-pressed="${Boolean(faults.sizePicked)}">XS</button><button aria-pressed="false">M</button>`);
+  if (/live-check-no-such/.test(pathname)) parts.push(`<p>Product not found.</p>${faults.deadEnd ? '' : '<a href="/market">Go to Market</a>'}`);
+  if (pathname === '/trending' && faults.oldDate) parts.push('<p>Expected: Q1 2025</p>');
+  if (pathname === '/size-charts') parts.push(`<h2>Bespoke Size Charts</h2>${faults.certified ? '<p>ISO Certified Tailoring</p>' : ''}`);
+  if (pathname === '/profile' && searchParams.get('orderId') && (searchParams.get('tab') === 'orders' || !faults.tabNeeded)) parts.push('<h3>You have confirmed receipt</h3>');
+  if (pathname === '/admin/finance') parts.push(`<p>Refunds ₦0.00</p>${faults.rawFinance ? '<p>NEEDS_ATTENTION</p>' : ''}`);
+  if (searchParams.get('tab') === 'market-preferences') parts.push(`<div id="prefs"></div><script>fetch('${API_ORIGIN}/user/preferences/market').then(r=>{if(r.status>=500)prefs.innerHTML='<p role="alert">Could not load</p><button>Retry Market preferences</button>${faults.optOutLost ? '' : '<button>Turn off Market personalisation</button>'}'})</script>`);
+  if (pathname === '/help/verified-badge' && role === 'brand') parts.push(`<main><a href="/studio/store">Back to studio store</a> <a href="${faults.sameButtons ? '/studio/store' : '/studio/verification'}">Verification</a></main>`);
+  if (pathname === '/brand/the02liners') {
+    const name = faults.namelessPrice ? '' : 'aria-label="Price"';
+    const colour = (words, paint) => `<button onclick="${faults.greyColours ? '' : "this.setAttribute('aria-pressed','true')"}" aria-label="${words}" style="width:32px;height:32px;background:${faults.greyColours ? '#cbd5e1' : paint}"></button>`;
+    parts.push(`<header><button onclick="history.pushState({usr:{from:${faults.forgetsPage ? "'/'" : 'location.pathname'}}},'','/login')">Sign In</button></header>`);
+    parts.push(`<main><div data-testid="catalog-store-typeahead"><input id="q" oninput="hits.hidden=!q.value"><div id="hits" data-testid="catalog-store-suggestions" hidden><div role="option" onclick="show('product')">Lagos piece</div></div></div><div id="list">
+      <button id="sort" onclick="menu.hidden=false">Newest</button><div id="menu" hidden><button role="menuitem" onclick="sort.textContent='Price: Low to High';${faults.menuStays ? '' : 'menu.hidden=true'}">Price: Low to High</button></div>
+      <aside><div><h5>Color</h5><div>${colour('Indigo', '#312e81')}${colour('Teal', '#0f766e')}</div></div><input type="number" ${name}><input type="number" ${name}></aside>
+      <button onclick="show('all')">View all</button></div>
+      <div id="all" hidden><section><h3>All Collections</h3><div><div role="button" style="padding:20px">Harmattan</div></div></section></div><div id="product" hidden><h1>Lagos piece</h1></div></main>
+      <script>const views=['list','all','product'];const draw=v=>views.forEach(n=>document.getElementById(n).hidden=n!==v);
+      function show(v){draw(v);${faults.backLeaves ? '' : "history.pushState({v},'')"}}
+      document.querySelector('#all [role=button]').onclick=()=>show('product');addEventListener('popstate',e=>draw(e.state?.v??'list'))</script>`);
+  }
+  return parts;
+}
+
 export function standIn({ faults = {} } = {}) {
-  const records = new Map(); let next = 100; const writes = [];
+  const records = new Map(); let next = 100; const writes = []; const renewals = { count: 0 };
   const product = { id: uuid(20), name: 'Stand-in Kaftan', slug: 'stand-in-kaftan', price: 1000, brandId: BRAND, publicationStatus: 'PUBLISHED', brand: { id: BRAND, name: 'Stand-in', state: 'Lagos State', country: faults.wrongCountry ? 'American Samoa' : 'Nigeria', ...(faults.publicEmail ? { contactEmail: 'owner@fixture.invalid' } : {}) } };
   const design = { id: uuid(21), title: 'Stand-in Design', status: 'PUBLISHED', visibility: 'PUBLIC', ownerId: OWNER, brandId: OTHER };
   const customOrder = (view) => ({
-    id: uuid(30), orderNumber: 'CO-STANDIN1', status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
+    id: uuid(30), orderNumber: 'CO-STANDIN1', queue: { lane: 'ACTIVE' }, status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
     contactMasked: view === 'brand' ? !faults.unmasked : undefined,
     contactInfo: view === 'brand' && !faults.unmasked ? { email: 's•••@fixture.invalid', phone: '•••• 0000' } : { email: 'shopper@fixture.invalid', phone: '+2348000000000' },
     timelineEvents: [{ action: 'OPENED', ...(faults.staffIds ? { actorId: uuid(12) } : {}) }],
@@ -31,7 +65,7 @@ export function standIn({ faults = {} } = {}) {
     const ok = (data) => [200, { statusCode: 200, message: 'Success', data }];
     const no = (status) => [status, { statusCode: status, message: 'Refused' }];
     const record = [...records.values()].find((item) => path.includes(item.id));
-    if (path === '/auth/refresh') return ok({ accessToken: role });
+    if (path === '/auth/refresh') { renewals.count += 1; return role === 'guest' ? no(401) : ok({ accessToken: role }); }
     if (method !== 'GET') {
       writes.push(`${method} ${path}`);
       if (role !== 'brand') return no(403);
@@ -87,7 +121,7 @@ export function standIn({ faults = {} } = {}) {
     return no(404);
   }
 
-  const TITLES = { '/market': 'Market', '/size-charts': 'Size Charts', '/profile': 'Profile', '/bag': 'Bag', '/bag/payment-history': 'Payment History', '/notifications': 'Notifications', '/messages': 'Messages', '/account/reviews': 'My Reviews', '/settings': 'Settings', '/studio': 'Studio', '/admin': 'Admin' };
+  const TITLES = { '/market': 'Market', '/size-charts': 'Size Charts', '/profile': 'Profile', '/bag': 'Bag', '/bag/payment-history': 'Payment History', '/notifications': 'Notifications', '/messages': 'Messages', '/account/reviews': 'My Reviews', '/settings': 'Settings', '/studio': 'Studio', '/admin': 'Admin', '/search': 'Search', '/login': 'Sign In', '/signup': 'Sign Up', '/forgot-password': 'Forgot Password', '/trending': 'Trending', '/legal': 'Legal' };
   function page(url, role) {
     const { pathname, searchParams } = url;
     const tab = searchParams.get('tab');
@@ -95,6 +129,7 @@ export function standIn({ faults = {} } = {}) {
     if (pathname === '/profile' && tab === 'orders') title = 'Orders';
     if (pathname.startsWith('/profile/')) title = faults.plainBrandTitle ? 'ARU' : 'Stand-in brand';
     if (tab === 'account-security') title = 'Account Security';
+    if ((faults.plainGuestTitles && ['/search', '/login', '/signup', '/trending'].includes(pathname)) || (faults.plainLegalTitle && ['/legal', '/admin/finance'].includes(pathname))) title = 'ARU';
     if (faults.sameTitles && role === 'shopper') title = 'ARU';
     const parts = ['<h1>Stand-in page with enough words</h1>'];
     const photo = `<img alt="" width="80" height="80" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>')}">`;
@@ -106,6 +141,7 @@ export function standIn({ faults = {} } = {}) {
       if (faults.nairaCode) parts.push('<p>NGN 5,000</p>');
       if (searchParams.get('kind') === 'custom') parts.push(`<p>Issue under review</p>${faults.liveClock ? '<p>3 days left</p>' : ''}${faults.activeChip ? '<p>🧵 Active</p>' : ''}<h3>A way to settle this</h3><button>Yes, that works</button><button>No, keep looking at it</button>`);
     }
+    parts.push(...demoPages(url, faults, role));
     if (pathname.startsWith('/orders/')) parts.push(faults.reviewClash ? '<p>Reviews are temporarily unavailable.</p><button>Write a review</button>' : '<button>Write a review</button>');
     if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p>Full email and phone shown once you dispatch the order</p>${faults.rawWords ? '<p>PAYMENT_CONFIRMED</p>' : ''}`);
     if (pathname === '/studio' && tab === 'finance') parts.push(`<p>Available <b>₦${faults.wrongBalance ? '1' : '383,620.00'}</b></p><p>Held while a dispute is open: ₦5,000.00</p>`);
@@ -117,6 +153,8 @@ export function standIn({ faults = {} } = {}) {
     if (pathname === '/change-email/confirm' && faults.confirmsOnLoad) parts.push(`<script>fetch('${API_ORIGIN}/auth/change-email/confirm',{method:'POST'}).catch(()=>{})</script>`);
     if (searchParams.has('token')) parts.push('<script>history.replaceState(null,"",location.pathname)</script>');
     if (role === 'shopper' && pathname === '/notifications') parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer shopper'}}).then(r=>{if(r.status>=500&&${Boolean(faults.outageSignsOut)}){fetch('${API_ORIGIN}/auth/logout',{method:'POST'}).catch(()=>{});history.replaceState(null,'','/login')}})</script>`);
+    // Like the app, every full page load renews the session, signed out or not.
+    parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer ${role}'}}).catch(()=>{})</script>`);
     if (role !== 'guest') parts.push(`<script>fetch('${API_ORIGIN}/ready',{headers:{Authorization:'Bearer ${role}'}})</script>`);
     return `<!doctype html><meta charset="utf-8"><title>${title === 'ARU' ? title : `${title} | ARU`}</title><meta name="viewport" content="width=device-width"><body style="margin:8px">${parts.join('')}</body>`;
   }
@@ -135,5 +173,5 @@ export function standIn({ faults = {} } = {}) {
     if (pageRole === 'guest' && PRIVATE.test(url.pathname) && !/^\/profile\/./.test(url.pathname)) return route.fulfill({ contentType: 'text/html', headers: { 'x-robots-tag': 'noindex' }, body: '<title>Sign in</title><p>Please sign in to go on</p><script>history.replaceState(null,"","/login")</script>' });
     return route.fulfill({ contentType: 'text/html', headers: { 'x-robots-tag': 'noindex, nofollow' }, body: page(url, pageRole) });
   };
-  return { transport, writes, records };
+  return { transport, writes, records, renewals };
 }

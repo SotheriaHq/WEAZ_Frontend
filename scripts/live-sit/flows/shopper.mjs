@@ -136,6 +136,7 @@ export default [
       await visit('/notifications', async (view) => {
         ctx.check('The page keeps the account while the service fails', !view.path.startsWith('/login'), `ended on ${view.path}`);
       }, { breakReads: /^\/auth\/(refresh|profile)$/, mayEndAtSignIn: true });
+      state.renewals.forget(); // The next page must renew for real.
       ctx.check('No sign-out was sent', !state.blocked.slice(before).some((item) => /logout/.test(item.path)));
       await visit('/notifications', async (view) => ctx.check('The next page load is still signed in', !view.path.startsWith('/login') && !view.crashed, view.crashed ?? view.path), { mayEndAtSignIn: true });
     },

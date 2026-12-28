@@ -13,8 +13,9 @@ import shopperFlows from './flows/shopper.mjs';
 import brandFlows from './flows/brand.mjs';
 import adminFlows from './flows/admin.mjs';
 import lifecycleFlows from './flows/lifecycle.mjs';
+import replayFlows from './flows/replays.mjs';
 
-export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...lifecycleFlows];
+export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...replayFlows, ...lifecycleFlows];
 const HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.tmp', 'live-sit');
 
 const USAGE = `
@@ -23,6 +24,8 @@ node scripts/live-sit/run.mjs signin shopper       sign in once, by hand (shoppe
 node scripts/live-sit/run.mjs --role=guest         one role only (repeat with commas)
 node scripts/live-sit/run.mjs --line=PRIV-04       flows for one checklist line
 node scripts/live-sit/run.mjs --flow=guest-layout  one flow
+node scripts/live-sit/run.mjs --bugs               replay every bug the live demos found
+node scripts/live-sit/run.mjs --line=D2-01         replay one bug
 node scripts/live-sit/run.mjs --writes             also make, edit and remove private test records
 node scripts/live-sit/run.mjs allow-brand NAME     name a test brand that --writes may use
 node scripts/live-sit/run.mjs list                 show flows and lines
@@ -35,6 +38,7 @@ const readJson = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync
 const FULL_TOGETHER = {
   'UI-08': ['shopper-profile-layout', 'shopper-order-privacy'],
   'UI-09': ['guest-layout', 'guest-brand-location', 'shopper-titles', 'brand-studio-layout', 'admin-pages'],
+  'LC-04': ['replay-lc-04-shopper', 'replay-lc-04-brand', 'replay-lc-04-admin'],
   'PRIV-04': ['brand-contact-mask', 'admin-full-contact'],
   'PRIV-05': ['shopper-order-privacy', 'brand-order-staff-ids'],
 };
@@ -154,7 +158,7 @@ export async function runFlows({ flows, sessions, home, writes = false, say = co
 export function selectFlows(options, flows = FLOWS) {
   const wanted = (name) => options[name]?.split(',').map((item) => item.trim()).filter(Boolean);
   const roles = wanted('role'); const lines = wanted('line')?.map((item) => item.toUpperCase()); const ids = wanted('flow');
-  return flows.filter((flow) => (!roles || roles.includes(flow.role)) && (!lines || lines.some((line) => flow.lines[line])) && (!ids || ids.includes(flow.id)) && (!flow.writes || options.writes));
+  return flows.filter((flow) => (!roles || roles.includes(flow.role)) && (!lines || lines.some((line) => flow.lines[line])) && (!ids || ids.includes(flow.id)) && (!options.bugs || flow.bug) && (!flow.writes || options.writes));
 }
 
 async function main(argv) {
