@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import source from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
-import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, collectionDraftFilterMetadata, verifyCollectionDraftFilters, normalizeFilterSelectionFromDetail, readCollectionMembership, readCollectionMembershipLedger, verifyCollectionMembership, verifyCollectionMetadata } from './collectionBuilderDraft';
+import { appendCollectionProductIds, canRestoreCollectionDraft, isCollectionSnapshotStale, nextCollectionEditorIdentity, getApprovedCollectionTags, isStaleAutoRestoredCollection, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, collectionDraftFilterMetadata, verifyCollectionDraftFilters, normalizeFilterSelectionFromDetail, readCollectionMembership, readCollectionMembershipLedger, verifyCollectionMembership, verifyCollectionMetadata } from './collectionBuilderDraft';
 
 describe('hybrid collection builder', () => {
   it('protects hydrated collection filter IDs from later product-derived suggestions', () => {
@@ -179,5 +179,22 @@ describe('authoritative collection membership and metadata proof', () => {
     expect(verifyCollectionMetadata(live,id,publishExpected)).toBe(true);
     expect(verifyCollectionMetadata({...live,status:'DRAFT'},id,publishExpected)).toBe(false);
     expect(verifyCollectionMetadata({...live,storedStatus:'DRAFT'},id,publishExpected)).toBe(false);
+  });
+
+  it('lets the saved collection win over a local snapshot written before the last save', () => {
+    const saved = '2026-12-28T00:50:00.000Z';
+    const before = new Date(saved).getTime() - 60_000;
+    const after = new Date(saved).getTime() + 60_000;
+    expect(isCollectionSnapshotStale(before, saved)).toBe(true);
+    expect(isCollectionSnapshotStale(after, saved)).toBe(false);
+    expect(isCollectionSnapshotStale(undefined, saved)).toBe(true);
+    expect(isCollectionSnapshotStale(before, undefined)).toBe(false);
+    expect(isCollectionSnapshotStale(before, 'not a date')).toBe(false);
+  });
+
+  it('stops writing draft snapshots once a save or publish is confirmed', () => {
+    expect(source).toContain('if (!workspaceKey || draftPersistenceClosedRef.current) return;');
+    expect(source.match(/draftPersistenceClosedRef\.current = true;\s*clearSessionFilterCache\(sessionId\);\s*clearCollectionDraftSnapshot\(sessionId\);/g)).toHaveLength(2);
+    expect(source).toContain('isCollectionSnapshotStale(restoredSnapshotUpdatedAtRef.current, detail.updatedAt)');
   });
 });
