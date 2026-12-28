@@ -179,7 +179,7 @@
   .desktop-runway-comment-composer:has(> input[type="text"][aria-label="Add a comment"]:focus-visible) {outline-color:Highlight;}
 }
 .desktop-runway-details .runway-brand-name {font-size:16px;font-weight:750;line-height:1.25;}
-.desktop-runway-details .runway-brand-handle {font-size:12px;font-weight:650;line-height:1.3;color:var(--text-primary);}
+.desktop-runway-details .runway-brand-handle {font-size:12px;font-weight:650;line-height:1.3;color:rgb(var(--aru-link));}
 .desktop-runway-details .runway-description {font-size:11px;font-weight:400;line-height:1.3;overflow-wrap:anywhere;}
 
 /* Reels stage (owner, 26 Dec): no position counter row above the media. The
@@ -211,3 +211,11 @@
 .desktop-runway-filter-tools button[aria-expanded=true],.desktop-runway-filter-tools button[data-active=true] {transform:scale(1.08);}
 .desktop-runway-filter-field {display:grid;gap:4px;}
 .desktop-runway-guide-skip {margin-right:auto;}
+
+/* Secondary discovery and help actions use the shared lagoon link role on
+   neutral surfaces. Media overlays retain their white contrast treatment. */
+.desktop-runway-discovery-heading button,
+.desktop-runway-filter-field button,
+.desktop-runway-rail-list > button:not(.desktop-runway-rail-card),
+.desktop-runway-rail-list [role="status"] button,
+.desktop-runway-guide-actions .desktop-runway-guide-skip {color:rgb(var(--aru-link));}

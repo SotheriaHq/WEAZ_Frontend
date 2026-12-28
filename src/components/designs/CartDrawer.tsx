@@ -367,7 +367,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                     </div>
                   </div>
                 )}
-                {pageLoadFailed && <div role="alert" className="m-3 rounded-lg border border-theme px-3 py-2 text-sm">Unable to load all bag items. <button type="button" className="font-semibold underline" onClick={() => {void dispatch(fetchCart({force:true})); void refreshCustomBag();}}>Retry</button></div>}
+                {pageLoadFailed && <div role="alert" className="m-3 rounded-lg border border-theme px-3 py-2 text-sm">Unable to load all bag items. <button type="button" className="font-semibold text-link underline" onClick={() => {void dispatch(fetchCart({force:true})); void refreshCustomBag();}}>Retry</button></div>}
                 {pageMode && !hasBagItems && (isLoading || customBagLoading) ? (
                   <p role="status" className="p-6 text-center text-sm text-theme-secondary">Loading your bag…</p>
                 ) : pageLoadFailed && !hasBagItems ? null : !hasBagItems ? (
@@ -380,7 +380,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                     <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
                       Your bag is empty
                     </h3>
-                    <p className="text-gray-500 dark:text-gray-400 mb-8 max-w-xs leading-relaxed">
+                    <p className="text-calm-text mb-8 max-w-xs leading-relaxed">
                       Discover amazing fashion from African designers and add items to your bag
                     </p>
                     <FrostedButton variant="primary" onClick={pageMode ? () => navigate('/market') : handleContinueShopping}>

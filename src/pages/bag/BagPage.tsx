@@ -19,7 +19,7 @@ export default function BagPage() {
     <section className="mx-auto max-w-md p-6 text-center">
       <h1 className="text-lg font-semibold">Your Bag</h1>
       <p className="mt-2 text-sm text-theme-secondary">Bag is available to shopper accounts.</p>
-      <Link to="/market" className="mt-4 inline-block text-sm font-semibold">↩️ Back to Market</Link>
+      <Link to="/market" className="mt-4 inline-block text-sm font-semibold text-link">↩️ Back to Market</Link>
     </section>
   );
   return <CartDrawer pageMode />;

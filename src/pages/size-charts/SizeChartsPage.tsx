@@ -173,10 +173,11 @@ const SizeChartsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setUnit('cm')}
+                  aria-pressed={unit === 'cm'}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                     unit === 'cm'
-                      ? 'bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-[var(--wiez-action-brand,#9333ea)] dark:text-slate-300'
+                      ? 'aru-selected'
+                      : 'text-slate-600 hover:text-theme dark:text-slate-300'
                   }`}
                 >
                   Centimeters (cm)
@@ -184,10 +185,11 @@ const SizeChartsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setUnit('in')}
+                  aria-pressed={unit === 'in'}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                     unit === 'in'
-                      ? 'bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-[var(--wiez-action-brand,#9333ea)] dark:text-slate-300'
+                      ? 'aru-selected'
+                      : 'text-slate-600 hover:text-theme dark:text-slate-300'
                   }`}
                 >
                   Inches (in)
@@ -228,7 +230,7 @@ const SizeChartsPage: React.FC = () => {
         {/* 4 Golden Tailoring Principles Bar */}
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-black/5 bg-white/60 p-4 dark:border-white/5 dark:bg-white/[0.03]">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
+            <div className="flex items-center gap-2 text-xs font-bold text-calm-text">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>Use a Flexible Tape</span>
             </div>
@@ -237,7 +239,7 @@ const SizeChartsPage: React.FC = () => {
             </p>
           </div>
           <div className="rounded-2xl border border-black/5 bg-white/60 p-4 dark:border-white/5 dark:bg-white/[0.03]">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
+            <div className="flex items-center gap-2 text-xs font-bold text-calm-text">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>Keep Tape Level</span>
             </div>
@@ -246,7 +248,7 @@ const SizeChartsPage: React.FC = () => {
             </p>
           </div>
           <div className="rounded-2xl border border-black/5 bg-white/60 p-4 dark:border-white/5 dark:bg-white/[0.03]">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
+            <div className="flex items-center gap-2 text-xs font-bold text-calm-text">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>Natural Stance &amp; Ease</span>
             </div>
@@ -255,7 +257,7 @@ const SizeChartsPage: React.FC = () => {
             </p>
           </div>
           <div className="rounded-2xl border border-black/5 bg-white/60 p-4 dark:border-white/5 dark:bg-white/[0.03]">
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
+            <div className="flex items-center gap-2 text-xs font-bold text-calm-text">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>Foundation Garments</span>
             </div>
@@ -323,11 +325,11 @@ const SizeChartsPage: React.FC = () => {
                 href={source.url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 transition-all hover:border-[var(--wiez-action-brand,#9333ea)] hover:bg-purple-50/50 dark:border-white/5 dark:bg-white/[0.03] dark:hover:border-[var(--wiez-border-subtle,#e5e7eb)] dark:hover:bg-[var(--wiez-brand-subtle,rgba(147,51,234,0.1))]"
+                className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 transition-transform hover:scale-[1.01] dark:border-white/5 dark:bg-white/[0.03]"
               >
                 <div className="font-semibold text-slate-900 dark:text-white">{source.label}</div>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{source.note}</p>
-                <div className="mt-2 text-[11px] font-medium text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)] truncate">{source.url}</div>
+                <div className="mt-2 text-[11px] font-medium text-link truncate">{source.url}</div>
               </a>
             ))}
           </div>

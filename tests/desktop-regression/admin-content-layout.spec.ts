@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectSecondaryTone } from '../helpers/secondaryTone';
 
 const origin = 'http://127.0.0.1:4199';
 const adminId = '11111111-1111-4111-8111-111111111111';
@@ -113,3 +114,32 @@ for (const width of [320, 360, 390, 430, 1363, 1440]) {
     console.log(`Content table y=${tableBox.y}; review delta=${reviewBox.y-reviewTitleBox.y}; viewport=${width}`);
   });
 }
+
+ test('Admin settings and team view selectors stay neutral when active while secondary navigation uses lagoon text',async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await installMocks(page);
+  await page.goto('/admin/settings');
+  const consent=page.getByRole('button',{name:'Reject optional'});
+  if(await consent.isVisible()) await consent.click();
+  const settings=page.getByRole('group',{name:'Settings areas'});
+  const sla=settings.getByRole('button',{name:'SLA Config'});
+  const flags=settings.getByRole('button',{name:'Feature Flags'});
+  await expect(sla).toHaveAttribute('aria-pressed','true');
+  await expect(sla).toHaveClass(/aru-selected/);
+  await expectSecondaryTone(flags);
+  await flags.click();
+  await expect(flags).toHaveAttribute('aria-pressed','true');
+  await expect(flags).toHaveClass(/aru-selected/);
+  await expect(sla).toHaveAttribute('aria-pressed','false');
+  await page.goto('/admin/users?tab=team');
+  const views=page.getByRole('group',{name:'Account view'});
+  const list=views.getByRole('button',{name:'List view'});
+  const cards=views.getByRole('button',{name:'Card view'});
+  await expect(list).toHaveAttribute('aria-pressed','true',{timeout:20000});
+  await expect(list).toHaveClass(/aru-selected/);
+  await expectSecondaryTone(cards);
+  await cards.focus();await page.keyboard.press('Enter');
+  await expect(cards).toHaveAttribute('aria-pressed','true');
+  await expect(list).toHaveAttribute('aria-pressed','false');
+  await expect(cards).toHaveClass(/aru-selected/);
+});

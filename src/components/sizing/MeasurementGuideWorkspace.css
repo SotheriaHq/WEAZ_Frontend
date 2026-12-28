@@ -5,11 +5,10 @@
 .aru-guide-title{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .aru-guide-title h1{font-size:clamp(17px,2vw,26px);line-height:1.2;letter-spacing:-.025em;margin:0;font-weight:750}
 .aru-guide-title p{font-size:13px;color:var(--guide-muted);margin:3px 0 0}
-.aru-guide-title a{color:var(--guide-accent);font-size:12px;font-weight:700;text-align:right;max-width:38%;flex-shrink:0}
+.aru-guide-title a{color:rgb(var(--aru-link));font-size:12px;font-weight:700;text-align:right;max-width:38%;flex-shrink:0}
 .aru-guide-category-list{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain;min-width:0;align-items:center;padding:0 2px}
 .aru-guide-category{position:relative;display:flex;align-items:center;gap:5px;flex:none;background:none;border:0;color:var(--guide-muted);min-height:40px;white-space:nowrap;padding:5px 2px;font-size:13px;font-weight:650}
-.aru-guide-category[aria-pressed=true]{font-weight:750;color:var(--guide-accent)}
-.aru-guide-category[aria-pressed=true]::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:4px;background:var(--guide-accent)}
+.aru-guide-category[aria-pressed=true]{font-weight:750;color:var(--guide-ink);scale:var(--aru-scale-selected,1.04)}
 .aru-guide-category small{font-size:11px;color:inherit}
 .aru-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;height:clamp(calc(560px + 5.2rem),calc(100dvh - 5.8rem),calc(790px + 5.2rem));min-width:0;min-height:0}
 /* Reserve the exact body, caption and legend slots. Neither a longer note
@@ -25,8 +24,8 @@
 .aru-guide-view-row{display:flex;align-items:stretch;justify-content:center;min-width:0;gap:5px}
 .aru-guide-view-options{display:flex;align-items:stretch;min-width:0;gap:2px}
 .aru-guide-view-options button,.aru-guide-measuring-view{background:transparent;border:1px solid var(--guide-line);color:var(--guide-ink);border-radius:6px;font-size:11px;font-weight:650;padding:3px 5px;white-space:normal;overflow-wrap:anywhere;min-width:0;line-height:1.15}
-.aru-guide-view-options button[aria-pressed=true]{border-color:var(--guide-accent);color:var(--guide-accent);font-weight:750}
-.aru-guide-measuring-view:not(:disabled){color:var(--guide-accent);border-color:var(--guide-accent)}
+.aru-guide-view-options button[aria-pressed=true]{color:var(--guide-ink);font-weight:750;scale:var(--aru-scale-selected,1.04)}
+.aru-guide-measuring-view:not(:disabled){color:rgb(var(--aru-link))}
 .aru-guide-view-options button:disabled,.aru-guide-measuring-view:disabled{opacity:.65;cursor:default}
 .aru-guide-rotation{display:flex;align-items:center;flex:1;max-width:230px;min-width:0;gap:5px;color:var(--guide-muted);font-size:11px;font-weight:650}
 .aru-guide-rotation input{width:100%;min-width:0;accent-color:var(--guide-accent)}
@@ -36,8 +35,7 @@
 .aru-guide-details{display:grid;grid-template-rows:auto minmax(0,1fr);gap:7px;min-width:0;min-height:0}
 .aru-guide-side-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-width:0;align-items:stretch;border-bottom:1px solid var(--guide-line)}
 .aru-guide-side-tabs button{position:relative;border:0;background:transparent;color:var(--guide-muted);min-height:40px;min-width:0;padding:5px 3px;font-size:12px;font-weight:650;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:center}
-.aru-guide-side-tabs button[aria-selected=true]{color:var(--guide-accent);font-weight:750}
-.aru-guide-side-tabs button[aria-selected=true]::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:4px;background:var(--guide-accent)}
+.aru-guide-side-tabs button[aria-selected=true]{color:var(--guide-ink);font-weight:750;scale:var(--aru-scale-selected,1.04)}
 .aru-guide-details>.aru-guide-rail,.aru-guide-details>.aru-guide-instructions{grid-row:2;grid-column:1;min-height:0;min-width:0}
 .aru-guide-details>.aru-guide-rail[hidden],.aru-guide-details>.aru-guide-instructions[hidden]{display:none}
 .aru-guide-rail{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;gap:4px}
@@ -48,12 +46,12 @@
 
 .aru-guide-section{display:flex;flex-direction:column;min-width:0;min-height:0}
 .aru-guide-section-title{display:flex;align-items:center;justify-content:space-between;gap:4px;flex:none;color:var(--guide-muted);font-size:11px;line-height:1.25;padding:3px 0}
-.aru-guide-section-title span{color:var(--guide-accent);white-space:nowrap;font-weight:700}
+.aru-guide-section-title span{color:rgb(var(--aru-calm-text));white-space:nowrap;font-weight:700}
 .aru-guide-scroll{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;min-height:0;min-width:0}
 .aru-guide-point-list{flex:1}
 .aru-guide-point{width:100%;min-height:38px;padding:5px 4px;border:0;background:transparent;color:var(--guide-ink);display:flex;align-items:center;gap:5px;text-align:left;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
 .aru-guide-point span:first-child{min-width:0}
-.aru-guide-point[aria-selected=true]{color:var(--guide-accent);font-weight:750}
+.aru-guide-point[aria-selected=true]{color:var(--guide-ink);font-weight:750;-webkit-text-stroke:var(--aru-selected-stroke,.03em) currentColor;scale:var(--aru-scale-field,1.02);transform-origin:left center}
 .aru-guide-check{margin-left:auto;visibility:hidden;flex:none}
 .aru-guide-point[aria-selected=true] .aru-guide-check{visibility:visible}
 .aru-guide-group{font-size:11px;font-weight:700;padding:7px 3px 2px;color:var(--guide-muted)}
@@ -65,20 +63,21 @@
 .aru-guide-legend span{display:inline-flex;align-items:center;gap:3px}
 .aru-guide-instructions{min-height:0;min-width:0;display:flex;flex-direction:column;background:transparent}
 .aru-guide-inspector-heading{flex:none;min-width:0;padding:3px 0 5px;overflow-wrap:anywhere}
-.aru-guide-eyebrow{color:var(--guide-accent);font-size:11px;font-weight:700}
+.aru-guide-eyebrow{color:rgb(var(--aru-calm-text));font-size:11px;font-weight:700}
 .aru-guide-inspector-heading h2{font-size:clamp(16px,2vw,24px);line-height:1.2;margin:2px 0 4px;font-weight:750}
 .aru-guide-range{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;font-size:12px;color:var(--guide-muted);justify-content:space-between}
 .aru-guide-range strong{color:var(--guide-accent)}
 .aru-guide-segment{display:flex;gap:4px}
 .aru-guide-segment button{border:0;background:transparent;color:var(--guide-muted);padding:5px 7px;min-height:32px;font-weight:650;font-size:12px}
-.aru-guide-segment button[aria-pressed=true]{color:var(--guide-accent);text-decoration:underline;text-underline-offset:4px}
+.aru-guide-segment button[aria-pressed=true]{color:var(--guide-ink);font-weight:750;scale:var(--aru-scale-selected,1.04)}
 .aru-guide-instructions-body{flex:1;padding:3px 2px;color:var(--guide-text);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
 .aru-guide-instructions-body h3{font-size:12px;color:var(--guide-muted);margin:4px 0;font-weight:700}
 .aru-guide-instructions-body p{margin:0 0 10px}
 .aru-guide-instructions-body ol{list-style:none;padding:0;display:grid;gap:6px;margin:0 0 10px}
 .aru-guide-instructions-body li{display:flex;gap:5px;align-items:flex-start}
-.aru-guide-instructions-body li>span{color:var(--guide-accent);font-weight:750;flex:none}
-.aru-guide-tip strong{color:var(--guide-accent)}
+.aru-guide-instructions-body li>span{color:rgb(var(--aru-calm-text));font-weight:750;flex:none}
+.aru-guide-tip:not(.aru-guide-mistake) strong{color:rgb(var(--aru-calm-text))}
+.aru-guide-mistake strong{color:var(--guide-accent)}
 .aru-guide-tip{margin:4px 0}
 .aru-guide-footer{font-size:11px;color:var(--guide-muted);text-align:right}
 .aru-desktop-guide :is(button,input,a,[tabindex]):focus-visible{outline:2px solid var(--guide-accent);outline-offset:-2px}

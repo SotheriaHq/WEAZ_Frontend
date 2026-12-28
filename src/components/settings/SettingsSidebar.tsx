@@ -368,8 +368,8 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
             aria-expanded={isExpanded}
             className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider transition-colors rounded-lg ${
               isGroupActive
-                ? 'text-primary font-bold'
-                : 'text-theme-muted hover:bg-white/[0.08] dark:hover:bg-white/5 hover:text-theme'
+                ? 'font-bold text-theme'
+                : 'text-link hover:text-calm-hover'
             }`}
           >
             <span>{group.label}</span>
@@ -406,7 +406,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                       ? 'aru-selected'
                       : danger
                         ? 'text-red-500 hover:bg-red-500/10 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300'
-                        : 'text-theme-secondary hover:bg-white/[0.08] dark:hover:bg-white/5 hover:text-theme'
+                        : 'text-link hover:text-calm-hover'
                   }`}
                 >
                   <span

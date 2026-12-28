@@ -224,13 +224,15 @@ const AccountsPanel: React.FC<AccountsPanelProps> = ({ mode }) => {
 
             <div className="flex flex-col gap-1">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">View</span>
-              <div className="flex h-9 overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
+              <div role="group" aria-label="Account view" className="flex h-9 overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
                 {(['table', 'cards'] as ViewMode[]).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setViewMode(m)}
-                    className={`flex-1 px-2 py-1 text-xs font-semibold transition ${viewMode === m ? 'bg-purple-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-black/20 dark:text-gray-300 dark:hover:bg-white/10'}`}
+                    aria-label={m === 'table' ? 'List view' : 'Card view'}
+                    aria-pressed={viewMode === m}
+                    className={`flex-1 px-2 py-1 text-xs font-semibold transition-transform ${viewMode === m ? 'aru-selected' : 'text-link hover:text-calm-hover'}`}
                   >
                     {m === 'table' ? '📋' : '⊞'}
                   </button>
