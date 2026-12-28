@@ -3,7 +3,7 @@ import { readCollectionProductHandoff, resolveCollectionHandoff, restoreCollecti
 import StudioCollectionBack from "@/components/studio/store/StudioCollectionBack";
 import { planCollectionMembership, STUDIO_COLLECTIONS_URL } from "@/utils/studioCollectionLifecycle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appendCollectionProductIds, canRestoreCollectionDraft, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, normalizeFilterSelectionFromDetail, collectionDraftFilterMetadata, verifyCollectionDraftFilters, hasCollectionFilterReadback, readCollectionMembership, readCollectionMembershipLedger, verifyCollectionMembership, verifyCollectionMetadata } from "@/utils/collectionBuilderDraft";
+import { appendCollectionProductIds, canRestoreCollectionDraft, isCollectionSnapshotStale, nextCollectionEditorIdentity, getApprovedCollectionTags, readPersistedCollectionClassification, reconcileCollectionGarmentType, applyInferredCollectionTags, normalizeFilterSelectionFromDetail, collectionDraftFilterMetadata, verifyCollectionDraftFilters, hasCollectionFilterReadback, readCollectionMembership, readCollectionMembershipLedger, verifyCollectionMembership, verifyCollectionMetadata } from "@/utils/collectionBuilderDraft";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -480,6 +480,11 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
   const ensureSessionPromiseRef = useRef<Promise<string> | null>(null);
   const autoCleanupSessionRef = useRef(false);
   const restoredDraftSnapshotRef = useRef(false);
+  const restoredSnapshotUpdatedAtRef = useRef<number | null>(null);
+  // Set once a save or publish is confirmed: no later re-render may write a
+  // fresh local draft snapshot over the server's authoritative copy.
+  const draftPersistenceClosedRef = useRef(false);
+  const restoredNoticeShownRef = useRef(false);
   const { data: cachedCategories = [], loading: loadingCategories } =
     useCachedResource<CategoryOption[]>({
       queryKey: ['store-collection-create', 'categories-with-subcategories'],
@@ -654,6 +659,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
     if (!snapshot) return;
 
     restoredDraftSnapshotRef.current = true;
+    restoredSnapshotUpdatedAtRef.current = snapshot.updatedAt;
     if (snapshot.ownsDraftCleanup && returnMode !== "edit") autoCleanupSessionRef.current = true;
 
     setCollectionSessionId(snapshot.sessionId);
@@ -683,7 +689,8 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
     nextParams.delete("autoclean");
     if (nextParams.toString() !== searchParams.toString()) setSearchParams(nextParams, { replace: true });
 
-    if (prefillCollectionId) toast.info("Restored your in-progress collection draft.");
+    // The restored notice waits for the server read, which may find this
+    // snapshot older than the saved collection and discard it.
   }, [
     collectionSessionId,
     freshStart,
@@ -782,6 +789,18 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       if (returnMode === 'edit' && !hasCollectionFilterReadback(detail)) {
         setCollectionLoadError('Couldn’t confirm the saved style details. Try again.');
         return;
+      }
+      if (
+        restoredDraftSnapshotRef.current &&
+        isCollectionSnapshotStale(restoredSnapshotUpdatedAtRef.current, detail.updatedAt)
+      ) {
+        // The server was written after this snapshot: use the saved copy.
+        restoredDraftSnapshotRef.current = false;
+        restoredSnapshotUpdatedAtRef.current = null;
+        clearCollectionDraftSnapshot(collectionSessionId);
+      } else if (restoredDraftSnapshotRef.current && prefillCollectionId && !restoredNoticeShownRef.current) {
+        restoredNoticeShownRef.current = true;
+        toast.info("Restored your in-progress collection draft.");
       }
       hydratedSessionRef.current = collectionSessionId;
       const storedStatus = detail.storedStatus ?? detail.status;
@@ -1018,7 +1037,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
   }, [returnMode]);
 
   const persistCollectionDraft = useCallback((sessionId: string) => {
-    if (!workspaceKey) return;
+    if (!workspaceKey || draftPersistenceClosedRef.current) return;
 
     const snapshot: CollectionDraftSnapshot = {
       sessionId,
@@ -1942,6 +1961,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
 
       if (isExistingCollectionEditMode) {
         autoCleanupSessionRef.current = false;
+        draftPersistenceClosedRef.current = true;
         clearSessionFilterCache(sessionId);
         clearCollectionDraftSnapshot(sessionId);
         toast.success("Collection updated.");
@@ -1962,6 +1982,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       }
 
       autoCleanupSessionRef.current = false;
+      draftPersistenceClosedRef.current = true;
       clearSessionFilterCache(sessionId);
       clearCollectionDraftSnapshot(sessionId);
       toast.success(

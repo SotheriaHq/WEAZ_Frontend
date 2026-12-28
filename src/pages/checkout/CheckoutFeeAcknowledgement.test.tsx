@@ -35,6 +35,8 @@ describe('hosted checkout fee acknowledgement',()=>{
     mocks.initialize.mockResolvedValue({reference:'TH-UC-fixture',gateway:'PAYSTACK'});
     render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/><Route path="/bag/payment-return" element={<p>Hosted payment route</p>}/></Routes></MemoryRouter>);
     await screen.findByText('Custom fixture');
+    expect(await screen.findByText('Saved shipping addresses')).toBeInTheDocument();
+    expect(screen.queryByText(/delivery address book/i)).not.toBeInTheDocument();
     const summary = screen.getByRole('article',{name:'Custom fixture'});
     expect(within(summary).getByText('Paid queue jump').nextElementSibling).toHaveTextContent('₦0.00');
     expect(within(summary).getByText('VAT').nextElementSibling).toHaveTextContent('₦0.00');
