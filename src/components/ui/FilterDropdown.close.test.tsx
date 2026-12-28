@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import FilterDropdown from './FilterDropdown';
 
@@ -8,6 +8,21 @@ const options = [
 ];
 
 describe('FilterDropdown', () => {
+  beforeAll(() => {
+    // jsdom has no matchMedia; Dropdown reads it to pick a touch offset.
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        value: (query: string) => ({
+          matches: false, media: query, onchange: null,
+          addListener: () => {}, removeListener: () => {},
+          addEventListener: () => {}, removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }),
+      });
+    }
+  });
+
   it('closes the menu after a choice, so it no longer covers the list', () => {
     const onChange = vi.fn();
     render(<FilterDropdown value="newest" options={options} onChange={onChange} placeholder="Sort" />);
