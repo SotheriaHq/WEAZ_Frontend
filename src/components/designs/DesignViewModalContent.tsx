@@ -12,7 +12,7 @@ import type { MarketItem } from '@/types/market';
 import { CommentsApi } from '@/api/CommentsApi';
 import { messagingApi } from '@/api/MessagingApi';
 import { resolveExistingBrandConversation } from '@/lib/resolveExistingBrandConversation';
-import useClipTarget from '@/features/clipping/useClipTarget';
+import useDesignClip from '@/features/clipping/useDesignClip';
 import DesignCommentsPanel from '@/components/designs/DesignCommentsPanel';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import useImagePreload from '@/hooks/useImagePreload';
@@ -63,7 +63,6 @@ import { buildDesignUrl } from '@/utils/publicUrlBuilder';
 import { buildBrandProfilePathFromMarketItem } from '@/utils/brandProfileRoute';
 import {
   fetchActiveCustomOrderConfigurationQuery,
-  useSavedStatusQuery,
 } from '@/query/queries';
 import ReportContentButton from '@/components/content-integrity/ReportContentButton';
 import { useDesignGalleryMedia } from './useDesignGalleryMedia';
@@ -127,8 +126,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const [showCommentEmojiPicker, setShowCommentEmojiPicker] = React.useState(false);
   const [postingComment, setPostingComment] = React.useState(false);
   const [externalComment, setExternalComment] = React.useState<CommentV2Dto | null>(null);
-  const [isSaved, setIsSaved] = React.useState(false);
-  const [saveBusy, setSaveBusy] = React.useState(false);
   const mobileClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const desktopClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const [messageOpen, setMessageOpen] = React.useState(false);
@@ -155,7 +152,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const metaSwipeStartYRef = React.useRef<number | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { toggleClip } = useClipTarget();
   const bagFlow = useBagFlow();
   const itemId = item?.id ?? null;
   const itemCollectionId = item?.collectionId ?? null;
@@ -169,8 +165,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   });
   const activeMediaId = activeMedia?.id ?? itemId;
   const mediaPending = activeMedia?.status === 'pending';
-  const savedStatusQuery = useSavedStatusQuery('COLLECTION_MEDIA', activeMediaId, {
-    enabled: Boolean(open && activeMediaId && isAuth),
+  const { clipped: isSaved, busy: saveBusy, toggle: toggleDesignClip } = useDesignClip({
+    mediaId: activeMediaId, designId: itemCollectionId, enabled: open, isAuthenticated: isAuth,
   });
 
   const mediaPreloadUrls = React.useMemo(
@@ -359,16 +355,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   }, [open, isEmbedded]);
 
   React.useEffect(() => {
-    if (!open || !activeMediaId || !isAuth) {
-      setIsSaved((current) => (current ? false : current));
-      return;
-    }
-    if (typeof savedStatusQuery.data === 'boolean') {
-      setIsSaved((current) => (current === savedStatusQuery.data ? current : savedStatusQuery.data));
-    }
-  }, [activeMediaId, isAuth, open, savedStatusQuery.data]);
-
-  React.useEffect(() => {
     if (!open || !canPatchBrand || !brandId) return;
     void ensureStatus(brandId);
   }, [brandId, canPatchBrand, ensureStatus, open]);
@@ -503,19 +489,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       toast.info(CLIP_OWN_CONTENT_TOAST);
       return;
     }
-    if (!activeMediaId || saveBusy) return;
-
-    try {
-      setSaveBusy(true);
-      await toggleClip({
-        targetType: 'COLLECTION_MEDIA',
-        targetId: activeMediaId,
-        clipped: isSaved,
-        isAuthenticated: isAuth,
-      });
-    } finally {
-      setSaveBusy(false);
-    }
+    await toggleDesignClip();
   };
 
   const handleShare = async () => {
