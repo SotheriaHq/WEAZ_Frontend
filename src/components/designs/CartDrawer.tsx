@@ -40,6 +40,7 @@ import MediaRenderer from '@/components/media/MediaRenderer';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { ChargeCurrencyNotice } from '@/currency/PriceEstimate';
 import { formatDayTime } from '@/lib/dayTime';
+import { useCurrentPriceLocks } from '@/features/orders/priceLock';
 
 const CheckoutPage = lazy(() => import('@/pages/checkout/CheckoutPage'));
 
@@ -86,7 +87,8 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
 
   const [loadedCustomBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
   const [customBagOwner, setCustomBagOwner] = useState<string | null>(null);
-  const customBagItems = customBagOwner === userId && userId ? loadedCustomBagItems : [];
+  const currentCustomBagItems = useCurrentPriceLocks(loadedCustomBagItems);
+  const customBagItems = customBagOwner === userId && userId ? currentCustomBagItems : [];
   const [customBagLoading, setCustomBagLoading] = useState(pageMode);
   const [customBagError, setCustomBagError] = useState(false);
   const bagRequestGeneration = useRef(0);
@@ -533,7 +535,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                           </p>
                           {blockedCustomCount > 0 && (
                             <p className="text-[10px] text-amber-600 dark:text-amber-300">
-                              {blockedCustomCount} need relock
+                              {blockedCustomCount} {blockedCustomCount === 1 ? 'price' : 'prices'} to refresh
                             </p>
                           )}
                         </div>
@@ -578,7 +580,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
 
                               {customLine.isPriceLockExpired ? (
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <p className="text-[10px] text-amber-700 dark:text-amber-300">Price lock expired.</p>
+                                  <p className="text-[10px] text-amber-700 dark:text-amber-300">The price lock has ended.</p>
                                   {customLine.canRelockPrice ? (
                                     <button
                                       type="button"
@@ -586,10 +588,10 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                                       disabled={updatingCustomLineId === customLine.sessionId}
                                       className="h-6 px-2 rounded-md bg-amber-500 text-[10px] font-semibold text-black disabled:opacity-60"
                                     >
-                                      {updatingCustomLineId === customLine.sessionId ? 'Refreshing...' : 'Refresh lock'}
+                                      {updatingCustomLineId === customLine.sessionId ? 'Refreshing...' : 'Refresh price'}
                                     </button>
                                   ) : (
-                                    <p className="text-[10px] text-amber-700/80 dark:text-amber-300/80">Reopen this custom request to relock pricing.</p>
+                                    <p className="text-[10px] text-amber-700/80 dark:text-amber-300/80">Open this custom request to lock its price again.</p>
                                   )}
                                 </div>
                               ) : (
@@ -639,7 +641,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
 
                   {blockedCustomCount > 0 && (
                     <div className="mb-1.5 rounded-md border border-amber-200 dark:border-amber-700/40 bg-amber-50 dark:bg-amber-900/20 px-2 py-1 text-[10px] text-amber-800 dark:text-amber-200">
-                      {blockedCustomCount} custom {blockedCustomCount === 1 ? 'request has' : 'requests have'} expired locks. Refresh them before checkout.
+                      {blockedCustomCount === 1 ? 'The price lock on 1 custom request has ended. Refresh its price to pay for it at checkout.' : `The price locks on ${blockedCustomCount} custom requests have ended. Refresh their prices to pay for them at checkout.`}
                     </div>
                   )}
 

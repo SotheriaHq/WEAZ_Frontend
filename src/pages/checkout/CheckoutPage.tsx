@@ -85,6 +85,7 @@ import {
 import { AruIcon } from '@/components/icons/AruIcon';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { formatDayTime } from '@/lib/dayTime';
+import { endedLockMessage, useCurrentPriceLocks } from '@/features/orders/priceLock';
 
 
 const NIGERIAN_STATES = [
@@ -167,9 +168,6 @@ const CHECKOUT_PROGRESS_STAGE_LABELS: Record<CheckoutProgressStage, string> = {
 
 const POPUP_BLOCKED_CHECKOUT_MESSAGE =
   'Secure checkout could not open because your browser blocked the popup window. Retry to continue payment.';
-
-const getBlockedCustomBagMessage = (count: number) =>
-  `${count} custom request${count > 1 ? 's have' : ' has'} expired pricing locks. Refresh them from your bag before payment.`;
 
 const isPopupBlockedInlineError = (error: { message?: string } | null | undefined) => {
   const message = String(error?.message ?? '').trim().toLowerCase();
@@ -393,7 +391,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [cartLoading, setCartLoading] = useState(true);
   const blockedStandardCount = cart.items.filter(cartLineQuantityBlocked).length;
   const standardCartBlocked = blockedStandardCount > 0 || cartLoading || Boolean(cart.error);
-  const [customBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
+  const [loadedCustomBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
+  const customBagItems = useCurrentPriceLocks(loadedCustomBagItems);
   const [customBagLoading, setCustomBagLoading] = useState(true);
   const [customBagError, setCustomBagError] = useState<string | null>(null);
 
@@ -686,7 +685,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const blockedCustomBagMessage = useMemo(
     () =>
       blockedCustomBagItems.length > 0
-        ? getBlockedCustomBagMessage(blockedCustomBagItems.length)
+        ? endedLockMessage(blockedCustomBagItems.length)
         : null,
     [blockedCustomBagItems.length],
   );
@@ -1434,7 +1433,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
 
       if ((unifiedPaymentInit.blockedLines?.length ?? 0) > 0) {
-        toast.error(getBlockedCustomBagMessage(unifiedPaymentInit.blockedLines!.length));
+        toast.error(endedLockMessage(unifiedPaymentInit.blockedLines!.length));
       }
 
       await launchInitializedPayment(unifiedPaymentInit);
@@ -1588,7 +1587,10 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </p>
           )}
           {blockedCustomBagMessage && (
-            <p className="font-medium">{blockedCustomBagMessage}</p>
+            <p className="font-medium" role="status">
+              {blockedCustomBagMessage}
+              <button type="button" className="ml-2 font-semibold underline" onClick={handleBackToBag}>Back to bag</button>
+            </p>
           )}
           {customBagError && (
             <p className="font-medium">{customBagError}</p>
@@ -2128,7 +2130,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                 {blockedCustomBagMessage && (
                   <div className="rounded-2xl border border-amber-300/70 bg-amber-50/80 p-3 text-xs text-amber-800 dark:border-amber-600/40 dark:bg-amber-500/10 dark:text-amber-100">
-                    {blockedCustomBagMessage} These lines are excluded from this payment run.
+                    {blockedCustomBagMessage}
                   </div>
                 )}
               </div>

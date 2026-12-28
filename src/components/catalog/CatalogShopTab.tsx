@@ -841,6 +841,9 @@ function CatalogShopTabSession({
   );
 
   const showProductsEmpty = !error && !loading && filteredProducts.length === 0;
+  // The category has its own name in the closed bar; these are the rest.
+  const extraFilterCount = selectedColors.length + selectedSizes.length
+    + [onSale, inStockOnly, minPrice !== undefined, maxPrice !== undefined].filter(Boolean).length;
   const hasProductFilters = Boolean(search.trim() || debouncedSearch || selectedCategory !== "ALL" || onSale || minPrice !== undefined || maxPrice !== undefined || selectedColors.length || selectedSizes.length || inStockOnly);
 
   // Both Store list modes share the same guarded detail and nested product flow.
@@ -1040,7 +1043,7 @@ function CatalogShopTabSession({
 
       {compactMobile ? (
         <details className="mb-4 rounded-xl border border-gray-200/80 p-3 dark:border-white/10">
-          <summary className="cursor-pointer text-sm font-semibold">Filter and sort · {displayCategories.find((cat) => cat.slug === selectedCategory)?.label ?? 'All Items'}</summary>
+          <summary className="cursor-pointer text-sm font-semibold">Filter and sort · {displayCategories.find((cat) => cat.slug === selectedCategory)?.label ?? 'All Items'}{extraFilterCount > 0 ? ` · ${extraFilterCount} ${extraFilterCount === 1 ? 'filter' : 'filters'} on` : ''}</summary>
           <div className="mt-3"><CatalogStoreSearchInput compact value={search} onChange={setSearch} items={matchingSuggestions.slice(0,8)} status={suggestionStatus} more={hasMore||matchingSuggestions.length>8} onSelect={selectSuggestion} onRetry={()=>{setSuggestionResponse(null);void fetchProducts({resetPage:true,page:1});}}/></div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="grid min-w-0 gap-1 text-xs">Category
