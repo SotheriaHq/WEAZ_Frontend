@@ -27,13 +27,14 @@ import {
   formatDateTime,
 } from '@/components/custom-orders/CustomOrderUi';
 import {
+  customOrderBrandActivityDetails,
+  customOrderBrandActivityLabel,
   customOrderOverdueNote,
   customOrderPlainLabel,
   formatCustomOrderCode,
   formatMeasurementLabel,
   formatMeasurementSnapshotValue,
   humanizeCustomOrderToken,
-  plainCustomOrderValue,
 } from '@/components/custom-orders/customOrderFormatting';
 import StudioPageSkeleton from '@/components/studio/StudioPageSkeleton';
 import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
@@ -767,22 +768,6 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     }
   };
 
-  const filterTimelinePayload = (payload: Record<string, unknown>): Record<string, unknown> => {
-    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const skipKeys = new Set([
-      'id', 'orderId', 'brandId', 'buyerId', 'userId', 'configurationId',
-      'configurationVersionId', 'checkoutIntentId', 'chartVersionId', 'sourceId',
-      'payoutId', 'fileId', 'mediaId', 'threadId', 'messageId', 'actorId',
-    ]);
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(payload)) {
-      if (skipKeys.has(key)) continue;
-      if (typeof value === 'string' && uuidRe.test(value.trim())) continue;
-      result[key] = value;
-    }
-    return result;
-  };
-
   const renderNotices = () => {
     if (!order) return null;
     if (!hasAdminNoticeContent) {
@@ -1284,7 +1269,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 ) : (
                   order.timelineEvents.map((event) => {
                     const filteredPayload = isRecord(event.payloadJson)
-                      ? (plainCustomOrderValue(filterTimelinePayload(event.payloadJson)) as Record<string, unknown>)
+                      ? customOrderBrandActivityDetails(event.eventType, event.payloadJson)
                       : null;
                     return (
                       <div
@@ -1293,7 +1278,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                            {customOrderPlainLabel(event.eventType)}
+                            {customOrderBrandActivityLabel(event.eventType, event.payloadJson)}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">
                             {formatDateTime(event.createdAt)}
