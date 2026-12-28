@@ -36,7 +36,7 @@ describe('Admin custom-order queue request scope and truthful metrics',()=>{
     await act(async()=>first.resolve(initial));
     expect(await screen.findByText('Order A')).toBeVisible();
     expect(screen.getByText(/4 matching orders/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button',{name:/Needs review/}));
+    fireEvent.click(screen.getByRole('button',{name:/🚩 Needs review/}));
     expect(screen.getByRole('status')).toHaveTextContent('Loading selected custom-order filters');
     expect(screen.queryByText('Order A')).not.toBeInTheDocument();
     expect(screen.queryByText(/4 needing review/)).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('Admin custom-order queue request scope and truthful metrics',()=>{
     mount();
     await act(async()=>first.resolve(initial));
     await screen.findByText('Order A');
-    fireEvent.click(screen.getByRole('button',{name:/Needs review/}));
+    fireEvent.click(screen.getByRole('button',{name:/🚩 Needs review/}));
     await act(async()=>second.reject(new Error('failed')));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load custom orders');
     expect(screen.queryByText('Order A')).not.toBeInTheDocument();
@@ -71,9 +71,9 @@ describe('Admin custom-order queue request scope and truthful metrics',()=>{
     list.mockReturnValueOnce(first.promise).mockReturnValueOnce(late.promise).mockReturnValueOnce(third.promise);
     mount();
     await act(async()=>first.resolve(initial));await screen.findByText('Order A');
-    fireEvent.click(screen.getByRole('button',{name:/Needs review/}));
+    fireEvent.click(screen.getByRole('button',{name:/🚩 Needs review/}));
     await waitFor(()=>expect(list).toHaveBeenCalledTimes(2));
-    fireEvent.click(screen.getByRole('button',{name:/Needs review/}));
+    fireEvent.click(screen.getByRole('button',{name:/🚩 Needs review/}));
     await waitFor(()=>expect(list).toHaveBeenCalledTimes(3));
     await act(async()=>third.resolve(initial));
     expect(await screen.findByText('Order A')).toBeVisible();
