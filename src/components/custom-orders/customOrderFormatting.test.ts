@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  customOrderBrandActivityDetails,
+  customOrderBrandActivityLabel,
   customOrderDetailLabel,
   customOrderOverdueNote,
   customOrderPlainLabel,
@@ -76,5 +78,25 @@ describe('customOrderOverdueNote', () => {
     expect(customOrderOverdueNote('READY_FOR_DISPATCH', '2026-12-20T09:00:00.000Z', now)).toBeNull();
     expect(customOrderOverdueNote('COMPLETED', '2026-12-20T09:00:00.000Z', now)).toBeNull();
     expect(customOrderOverdueNote('IN_PRODUCTION', null, now)).toBeNull();
+  });
+});
+
+describe('brand timeline wording (ORDER-06)', () => {
+  it('uses the actual queue step as title and omits only redundant internal fields and missing details', () => {
+    const payload = { kind: 'QUEUE_PLACED', sequence: 1, counterDays: null, orderId: 'internal', message: 'Payment captured.', targetType: 'PRODUCTION', grantedDays: 0 };
+    expect(customOrderBrandActivityLabel('QUEUE_UPDATED', payload)).toBe('Paid and in the queue');
+    expect(customOrderBrandActivityDetails('QUEUE_UPDATED', payload)).toEqual({
+      message: 'Payment captured.', targetType: 'Production', grantedDays: 0,
+    });
+    expect(payload.sequence).toBe(1);
+  });
+
+  it('keeps meaningful history and handles an unrecognized queue event without exposing raw codes', () => {
+    expect(customOrderBrandActivityLabel('QUEUE_UPDATED', { kind: 'NEW_QUEUE_EVENT' })).toBe('Queue updated');
+    expect(customOrderBrandActivityDetails('EXTENSION_REQUESTED', { targetType: 'PRODUCTION', requestedExtraDays: 2, counterDays: null, note: '' })).toEqual({
+      targetType: 'Production', requestedExtraDays: 2,
+    });
+    expect(customOrderBrandActivityLabel('PROGRESS_STAGE_CHANGED', { stage: 'DESIGN_MODE' })).toBe('Design Mode');
+    expect(customOrderBrandActivityDetails('PROGRESS_STAGE_CHANGED', { stage: 'DESIGN_MODE', note: 'Sewing underway' })).toEqual({ note: 'Sewing underway' });
   });
 });
