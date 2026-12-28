@@ -7,6 +7,8 @@ import { FORBIDDEN_WRITES, assertSitUrl, createPermits, decide } from '../guard.
 import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../ledger.mjs';
 import { redact } from '../redact.mjs';
 import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
+import { pastQuarters } from '../flows/replays.mjs';
+import { createRenewals, tokenEnds } from '../session.mjs';
 import { FLOWS, lineResults, selectFlows } from '../run.mjs';
 
 const API = 'https://api.weaz.me';
@@ -120,6 +122,37 @@ test('writing flows stay out unless asked for, and share one lock', () => {
   assert.deepEqual(selectFlows({ line: 'priv-05' }).map((flow) => flow.id), ['shopper-order-privacy', 'brand-order-staff-ids']);
 });
 
+test('one page renews the session and the others share the answer', async () => {
+  let time = 0; let sent = 0; const answers = [];
+  const renewals = createRenewals({ now: () => time, lastsMs: 1000 });
+  const ask = () => renewals.share(async () => { sent += 1; return answers.shift(); });
+  answers.push({ status: 200, body: '{}' });
+  const together = await Promise.all([ask(), ask(), ask()]);
+  assert.deepEqual([sent, together.filter((item) => item.first).length], [1, 1]);
+  time = 1001; answers.push(null, { status: 401, body: '{}' });
+  const lost = await Promise.all([ask(), ask()]); // The first page closed early, so the second asks.
+  assert.deepEqual([sent, lost[0].answer, lost[1].answer.status], [3, null, 401]);
+  time = 3000; answers.push({ status: 429, body: '{}' }, { status: 200, body: '{}' });
+  assert.equal((await ask()).answer.status, 429);
+  assert.equal((await ask()).answer.status, 200); // A refusal is never kept.
+  renewals.forget(); answers.push({ status: 200, body: '{}' });
+  assert.equal((await ask()).first, true);
+  const token = `h.${Buffer.from('{"exp":100}').toString('base64url')}.s`;
+  assert.equal(tokenEnds(JSON.stringify({ data: { accessToken: token } })), 100_000);
+  assert.equal(tokenEnds('not json'), null);
+});
+
+test('every bug replay can be run alone by its bug number', () => {
+  const replays = FLOWS.filter((flow) => flow.bug);
+  assert.ok(replays.length >= 15 && replays.every((flow) => !flow.writes && flow.id.startsWith(`replay-${flow.bug.toLowerCase()}`)));
+  assert.deepEqual(selectFlows({ line: 'd2-01' }).map((flow) => flow.id), ['replay-d2-01']);
+  assert.equal(selectFlows({ line: 'LC-04' }).length, 3);
+  assert.deepEqual(selectFlows({ bugs: true }), replays);
+  const now = new Date('2026-12-28T00:00:00Z');
+  assert.deepEqual(pastQuarters('Expected: Q1 2025', now), ['Q1 2025']);
+  assert.deepEqual(pastQuarters('Expected: Q4 2026 or Q1 2027', now), []);
+});
+
 test('the words the flows look for are still in the app', () => {
   const words = {
     'components/orders/BuyerContactMaskedNote.tsx': 'Full email and phone shown once you dispatch the order',
@@ -129,6 +162,13 @@ test('the words the flows look for are still in the app', () => {
     'pages/orders/OrderDetail.tsx': 'Reviews are temporarily unavailable',
     'pages/admin/AdminCustomOrdersPage.tsx': 'Open disputes {entry.currentOpenDisputes',
     'features/orders/customOrderLifecyclePresentation.ts': "label: 'Issue under review'",
+    'components/market/composed/MarketListToolbar.tsx': 'Sort &amp; filter',
+    'components/market/composed/MarketFilterSheet.tsx': 'Show results',
+    'components/auth/AuthRequiredPrompt.tsx': "title: 'Sign in to view your bag'",
+    'components/settings/MarketPersonalisationSection.tsx': 'Retry Market preferences',
+    'constants/bagging.ts': "MY_BAG_LABEL = 'My Bag'",
+    'components/catalog/CatalogStoreSearchInput.tsx': 'data-testid="catalog-store-typeahead"',
+    'components/catalog/CatalogShopTab.tsx': "'Price: Low to High'",
     'components/seo/SeoHead.tsx': "'/account/reviews': `My Reviews | ${PRODUCT_NAME}`",
   };
   for (const [file, text] of Object.entries(words)) assert.ok(readFileSync(new URL(`../../../src/${file}`, import.meta.url), 'utf8').includes(text), `${file}: ${text}`);

@@ -20,7 +20,7 @@ export class BlockedError extends Error {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Spaces page opens and caps how many run at once, across every role. */
-export function createPacer({ atOnce = 4, gapMs = 600 } = {}) {
+export function createPacer({ atOnce = 4, gapMs = 1000 } = {}) {
   let running = 0; let last = 0; const waiting = [];
   return async function paced(task) {
     if (running >= atOnce) await new Promise((resolve) => waiting.push(resolve));
@@ -39,6 +39,47 @@ async function loadPlaywright() {
     try { const module = await import(name); const chromium = module.chromium ?? module.default?.chromium; if (chromium) return chromium; } catch { /* try the next one */ }
   }
   throw new Error('Playwright is missing. Run "npm ci" in the project folder first.');
+}
+
+const RENEW = '/auth/refresh';
+const RENEWAL_LASTS_MS = 10 * 60_000;
+
+/** When the access token in a renewal answer stops working, or null if it does not say. */
+export function tokenEnds(body) {
+  try {
+    const token = unwrap(JSON.parse(body)).accessToken;
+    const { exp } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    return Number.isFinite(exp) ? exp * 1000 : null;
+  } catch { return null; }
+}
+
+/**
+ * The app renews its session on every full page load, signed out or not, and SIT
+ * allows ten renewals a minute for everything on one network address. One page
+ * per role renews for real; the others get the same answer until it ages. This
+ * also keeps a run from using up the allowance of other open windows.
+ */
+export function createRenewals({ now = Date.now, lastsMs = RENEWAL_LASTS_MS } = {}) {
+  let current = null;
+  return {
+    /** `send` makes the real call and gives {status, body}, or null if it got no answer. */
+    async share(send) {
+      if (!current || now() > current.until) {
+        const mine = { until: Infinity };
+        mine.answer = Promise.resolve().then(send).catch(() => null).then((answer) => {
+          const keep = answer && (answer.status === 200 || answer.status === 401);
+          if (keep) mine.until = Math.min(now() + lastsMs, (tokenEnds(answer.body) ?? Infinity) - 60_000); else if (current === mine) current = null;
+          return answer;
+        });
+        current = mine;
+        return { first: true, answer: await mine.answer };
+      }
+      const answer = await current.answer;
+      // The page that asked first may have closed too soon. Then the next one asks.
+      return answer ? { first: false, answer } : this.share(send);
+    },
+    forget() { current = null; },
+  };
 }
 
 /** Installed Chrome first, then Edge (always on Windows), then a Playwright browser. */
@@ -66,7 +107,17 @@ export async function createSessions({ home, show = false, pace = createPacer(),
       const request = route.request();
       const facts = { url: request.url(), method: request.method(), resourceType: request.resourceType() };
       const verdict = decide(facts, state.permits);
-      if (verdict.action === 'allow') return transport ? transport(state.role)(route) : route.continue();
+      const pass = () => (transport ? transport(state.role)(route) : route.continue());
+      if (verdict.action === 'allow' && facts.method === 'POST' && new URL(facts.url).pathname === RENEW) {
+        const { first, answer } = await state.renewals.share(async () => {
+          await pass();
+          const response = await request.response();
+          return response && { status: response.status(), body: await response.text() };
+        });
+        if (first) return undefined;
+        return route.fulfill({ status: answer.status, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE_ORIGIN, 'access-control-allow-credentials': 'true' }, body: answer.body });
+      }
+      if (verdict.action === 'allow') return pass();
       if (verdict.action === 'stub') {
         state.stubbed += 1;
         return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE_ORIGIN, 'access-control-allow-credentials': 'true' }, body: '{"statusCode":200,"message":"Success","data":{}}' });
@@ -90,7 +141,7 @@ export async function createSessions({ home, show = false, pace = createPacer(),
   }
 
   async function start(role) {
-    const state = { role, token: null, profile: null, permits: createPermits(), blocked: [], stubbed: 0, rateLimited: 0 };
+    const state = { role, token: null, profile: null, permits: createPermits(), renewals: createRenewals(), blocked: [], stubbed: 0, rateLimited: 0 };
     let context; let browser = null;
     if (role === 'guest') {
       const { viewport, serviceWorkers, locale, timezoneId } = common;
@@ -194,6 +245,7 @@ function tools(session, pace) {
     if (answer.status === 401 && state.role !== 'guest' && !options.anonymous && !options.expectDenied) {
       // Let the app renew its own session, then read once more. Only reads repeat.
       state.token = null;
+      state.renewals.forget();
       await session.anchor.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
       for (let i = 0; i < 20 && !state.token; i += 1) await sleep(500);
       answer = await send('GET', path, options);

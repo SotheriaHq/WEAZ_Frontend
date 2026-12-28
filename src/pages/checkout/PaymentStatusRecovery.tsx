@@ -8,7 +8,12 @@ import type { RootState } from '@/store';
 import Button from '@/components/ui/Button';
 import { paymentApi, type BuyerPaymentHistoryItem } from '@/api/PaymentApi';
 import { customOrdersBuyerApi } from '@/api/CustomOrderApi';
+import { resolvePaymentGateway, resolvePaymentLaunchPlan } from '@/lib/inAppPaymentSession';
+import { openPaystackInline } from '@/lib/paystackInline';
 import { PAYMENT_HISTORY_LABELS, PAYMENT_REVIEW_GUIDANCE } from './paymentHistoryPresentation';
+
+const canContinueUnpaidPayment = (item: BuyerPaymentHistoryItem) => item.state === 'ACTION_REQUIRED'
+  && item.subjectType === 'UNIFIED_CHECKOUT' && item.gateway === 'PAYSTACK' && item.orderCount === 0;
 
 function RecoveryContent({ reference }: { reference: string }) {
   const navigate = useNavigate();
@@ -17,6 +22,7 @@ function RecoveryContent({ reference }: { reference: string }) {
   const [error, setError] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
   const [refreshFeedback, setRefreshFeedback] = useState<string | null>(null);
+  const [continueMessage, setContinueMessage] = useState<string | null>(null);
   const active = useRef(true);
   const readRequest = useRef<AbortController | null>(null);
   const busy = useRef(false);
@@ -24,7 +30,7 @@ function RecoveryContent({ reference }: { reference: string }) {
     readRequest.current?.abort();
     const ctrl = new AbortController();
     readRequest.current = ctrl;
-    setLoading(true); setError(false); setRefreshFeedback(null);
+    setLoading(true); setError(false); setRefreshFeedback(null); setContinueMessage(null);
     try {
       const result = await paymentApi.getBuyerPaymentStatus(reference, ctrl.signal);
       if (!ctrl.signal.aborted && active.current) {
@@ -59,6 +65,53 @@ function RecoveryContent({ reference }: { reference: string }) {
     } catch { /* A failed verification request is not a failed payment. Read durable state. */ }
     finally { busy.current = false; if (active.current) await read(manual && checked); }
   }
+  // Reopens the same provider transaction. It never starts a new one, so this reference can't be charged twice.
+  // It deliberately doesn't verify first: the provider reports an unfinished payment as abandoned, which closes the attempt.
+  async function continuePayment() {
+    if (busy.current) return;
+    busy.current = true; setLoading(true); setError(false); setRefreshFeedback(null); setContinueMessage(null);
+    const stop = (message: string) => { if (active.current) setContinueMessage(message); };
+    try {
+      const [latest, attempt, history] = await Promise.all([
+        paymentApi.getBuyerPaymentStatus(reference),
+        paymentApi.getAttempt(reference),
+        paymentApi.listBuyerPaymentHistory(),
+      ]);
+      if (!active.current) return;
+      if (latest.reference !== reference || attempt.reference !== reference) { setItem(null); setError(true); return; }
+      setItem(latest); setLastCheckedAt(Date.now());
+      if (!canContinueUnpaidPayment(latest) || attempt.status !== 'REQUIRES_ACTION') {
+        stop('This payment has changed, so it can’t be continued. The latest status is shown above.');
+        return;
+      }
+      const newestCheckout = history.items.find((row) => row.subjectType === 'UNIFIED_CHECKOUT');
+      if (newestCheckout?.reference !== reference) {
+        stop('You started a newer payment after this one. Open it from your payment history, so you don’t pay twice.');
+        return;
+      }
+      if (attempt.channel === 'BANK_TRANSFER') {
+        stop('This payment is by bank transfer. If you have already sent the money, don’t send it again.');
+        return;
+      }
+      const plan = resolvePaymentLaunchPlan(attempt);
+      if (plan.kind !== 'INLINE') {
+        stop('This payment can’t be reopened here.');
+        return;
+      }
+      await openPaystackInline(plan.accessCode, {
+        onSuccess: () => {
+          if (active.current) navigate(`/bag/payment-return?reference=${encodeURIComponent(reference)}&gateway=${encodeURIComponent(resolvePaymentGateway(attempt))}`);
+        },
+        onCancel: () => stop('The payment window was closed before the payment finished. You can continue when you’re ready.'),
+        onError: () => stop('The payment window could not be opened. Try again.'),
+      });
+    } catch {
+      stop('The payment could not be continued. Try again.');
+    } finally {
+      busy.current = false;
+      if (active.current) setLoading(false);
+    }
+  }
   const canCheckCapturedPayment = !error && item?.reference === reference && item.gateway === 'PAYSTACK'
     && item.subjectType === 'UNIFIED_CHECKOUT' && item.orderCount === 0
     && (item.state === 'REVIEW' || item.state === 'CAPTURED_AWAITING_ORDER');
@@ -68,6 +121,7 @@ function RecoveryContent({ reference }: { reference: string }) {
   // One action for the shopper: ask the provider where that is allowed, otherwise only reread the saved status.
   const canVerify = Boolean(item) && !refundReviewRequested && !canonicalAvailable
     && !['REVIEW','REFUNDED','ORDER_READY'].includes(item?.state ?? '');
+  const canContinue = !error && item?.reference === reference && canContinueUnpaidPayment(item);
   return <main className="mx-auto max-w-xl space-y-4 p-6">
     <h1 className="text-2xl font-bold">{item ? PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable' : 'Payment status'}</h1>
     {loading && <p role="status">Checking latest payment status…</p>}
@@ -78,6 +132,7 @@ function RecoveryContent({ reference }: { reference: string }) {
       {item.state === 'REVIEW' && <p role="status" className="rounded-xl bg-surface-container-low p-4 font-semibold">{PAYMENT_REVIEW_GUIDANCE} {item.orderCount === 0 ? 'No order has been created yet.' : 'Your order is separate from this payment review.'}</p>}
       {item.state === 'CAPTURED_AWAITING_ORDER' && <p>Payment is confirmed but the order has not been finalized. Do not pay again.</p>}
       {item.state === 'CHECKING' && <p>No order has been created yet. Do not pay again while confirmation is pending.</p>}
+      {canContinue && <p>If you haven’t paid yet, continue your payment. If you have already paid, check the payment status.</p>}
       {item.state === 'REFUNDED' && <p>Your refund has been processed. Bank credit may take additional time.</p>}
       {item.orderCount > 0 && <p>{item.orderCount} committed order(s)</p>}
       <p className="text-xs text-on-surface-variant">Last updated: {new Date(item.updatedAt).toLocaleString()}</p>
@@ -90,9 +145,11 @@ function RecoveryContent({ reference }: { reference: string }) {
     {canCheckCapturedPayment && !canonical && <CapturedPaymentRecovery key={reference} reference={reference}
       onFulfilled={() => navigate(`/bag/confirmation?reference=${encodeURIComponent(reference)}`, { replace: true })} />}
     {refreshFeedback && !loading && <p role="status" className="text-sm font-semibold text-on-surface-variant">{refreshFeedback}</p>}
+    {continueMessage && !loading && <p role="status" className="text-sm font-semibold text-on-surface-variant">{continueMessage}</p>}
     <div className="flex flex-wrap gap-2">
       <Link className="inline-flex items-center rounded-xl bg-primary px-4 py-2 font-semibold text-on-primary" to="/bag/payment-history">Back to payment history</Link>
-      <Button disabled={loading} variant={canVerify ? 'primary' : 'secondary'} onClick={() => void (canVerify ? verify(true) : read(true))}>Check payment status</Button>
+      {canContinue && <Button disabled={loading} onClick={() => void continuePayment()}>Continue payment</Button>}
+      <Button disabled={loading} variant={canVerify && !canContinue ? 'primary' : 'secondary'} onClick={() => void (canVerify ? verify(true) : read(true))}>Check payment status</Button>
       {canonicalAvailable && <Button disabled={loading} onClick={() => void verify()}>Recheck original payment</Button>}
       {item && item.orderCount > 0 && <Link className="py-2 px-3 font-semibold text-primary" to="/profile?tab=orders">Open my orders</Link>}
     </div>

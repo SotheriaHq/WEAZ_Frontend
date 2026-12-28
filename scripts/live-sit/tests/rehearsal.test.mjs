@@ -30,6 +30,8 @@ test('a healthy site passes every flow and leaves nothing behind', { skip: !brow
   const { report, site, files } = await rehearse();
   const problems = report.flows.flatMap((flow) => [...(flow.state === 'DONE' ? [] : [`${flow.id}: ${flow.state} ${flow.reason}`]), ...flow.checks.filter((check) => !check.ok).map((check) => `${flow.id}: ${check.name} ${check.detail ?? ''}`)]);
   assert.deepEqual(problems, []);
+  // SIT allows ten session renewals a minute per network address, shared with every other open window.
+  assert.ok(site.renewals.count >= 4 && site.renewals.count <= 7, `${site.renewals.count} session renewals`);
   assert.equal(report.leftBehind.length, 0);
   assert.equal(site.records.size, 0);
   assert.ok(site.writes.every((write) => /^(POST|PATCH|DELETE) \/(products|designs|store-collections)/.test(write)), site.writes.join('\n'));
@@ -41,6 +43,8 @@ const PLANTED = [
   ['sameTitles', 'shopper-titles'], ['wideProfile', 'shopper-profile-layout'], ['nairaCode', 'shopper-profile-layout'], ['brandEmail', 'shopper-order-privacy'], ['staffIds', 'shopper-order-privacy'], ['staffIds', 'brand-order-staff-ids'],
   ['reviewClash', 'shopper-order-reviews'], ['liveClock', 'shopper-ended-orders'], ['activeChip', 'shopper-ended-orders'], ['outageSignsOut', 'shopper-survives-outage'], ['rawWords', 'brand-order-display'], ['disagree', 'everyone-agrees'], ['focusLost', 'shopper-dialogs'], ['unmasked', 'brand-contact-mask'], ['wrongBalance', 'brand-finance-figures'],
   ['deadLink', 'brand-store-settings'], ['openUnapproved', 'brand-store-open-truth'], ['riskHidden', 'admin-risk-card'], ['draftLeaks', 'brand-design-lifecycle'], ['restorePublishes', 'brand-product-lifecycle'],
+  ['oldBandLabel', 'replay-d2-01'], ['sizePicked', 'replay-d2-14'], ['stillActive', 'replay-lc-04-shopper'], ['stillActive', 'replay-lc-04-brand'], ['stillActive', 'replay-lc-04-admin'], ['menuStays', 'replay-d2-04'], ['plainGuestTitles', 'replay-d2-09'], ['plainLegalTitle', 'replay-d2-25'],
+  ['plainTerms', 'replay-d2-17'], ['deadEnd', 'replay-d2-20'], ['oldDate', 'replay-d2-12'], ['certified', 'replay-d2-18'], ['greyColours', 'replay-d2-03'], ['namelessPrice', 'replay-d2-06'], ['backLeaves', 'replay-d2-13'], ['backLeaves', 'replay-lc-03'], ['sameButtons', 'replay-lc-10'], ['forgetsPage', 'replay-lc-12'], ['tabNeeded', 'replay-lc-13'], ['rawFinance', 'replay-lc-16'], ['plainLegalTitle', 'replay-lc-17'], ['optOutLost', 'replay-web-557'],
 ];
 test('each planted fault is caught by its flow', { skip: !browser, concurrency: 4 }, async (group) => {
   await Promise.all(PLANTED.map(([fault, id]) => group.test(`${id} fails on "${fault}"`, async () => {
