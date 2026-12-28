@@ -636,10 +636,11 @@ export default function InlineProductDetail({
                 <button
                   key={img.id}
                   type="button"
+                  aria-pressed={idx === selectedImageIndex}
                   onClick={() => setSelectedImageIndex(idx)}
                   className={`shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${
                     idx === selectedImageIndex
-                      ? 'border-purple-500 ring-2 ring-purple-500/30'
+                      ? 'border-transparent scale-105'
                       : 'border-gray-200 dark:border-white/10 hover:border-purple-300'
                   }`}
                 >
@@ -760,10 +761,11 @@ export default function InlineProductDetail({
                         aria-describedby={lowCount === null ? undefined : countId}
                         type="button"
                         disabled={hasVariants && !availableSizes.includes(size)}
+                        aria-pressed={selectedSize === size}
                         onClick={() => setSelectedSize(size === selectedSize ? null : size)}
                         className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
                           selectedSize === size
-                            ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300'
+                            ? 'aru-selected border-transparent text-theme'
                             : hasVariants && !availableSizes.includes(size)
                               ? 'border-gray-200/60 dark:border-white/5 text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-60'
                               : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-purple-300'
@@ -815,10 +817,12 @@ export default function InlineProductDetail({
                       key={color}
                       type="button"
                       disabled={!isAvailable}
+                      aria-label={color}
+                      aria-pressed={selectedColor === color}
                       onClick={() => setSelectedColor(color === selectedColor ? null : color)}
                       className={`w-10 h-10 rounded-full border-2 transition-all relative ${
                         selectedColor === color
-                          ? 'border-purple-500 ring-2 ring-purple-500/30 scale-110'
+                          ? 'border-transparent scale-110'
                           : !isAvailable
                             ? 'border-gray-200/60 dark:border-gray-700/60 opacity-50 cursor-not-allowed'
                             : 'border-gray-200 dark:border-gray-700 hover:border-purple-400'

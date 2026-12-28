@@ -5,6 +5,12 @@ const TECHNICAL_MESSAGE =
 
 const isTechnicalMessage = (message: string) => TECHNICAL_MESSAGE.test(message);
 
+export const TOO_MANY_REQUESTS_MESSAGE = 'Too many requests. Wait a minute, then try again.';
+
+/** The server is asking for a pause. Nothing is wrong with the page or the account. */
+export const isRateLimited = (error: unknown): boolean =>
+  (error as { response?: { status?: number } } | null)?.response?.status === 429;
+
 export function getFriendlyErrorMessage(
   error: unknown,
   fallback: string = 'An unexpected error occurred. Please try again.',

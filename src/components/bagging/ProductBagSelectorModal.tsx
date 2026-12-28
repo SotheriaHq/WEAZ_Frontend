@@ -99,6 +99,7 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
   const selectionKey = JSON.stringify([selectedSize, selectedColor]);
   const currentInventory = inventory && inventory.productId === product?.id && inventory.scope === getApiSessionScope() ? inventory.data : null;
   const exactLimit = getBagSelectorQuantityLimit(currentInventory, status, selectedSize, selectedColor);
+  const alreadyInBag = getExistingSelectionQuantity(status, selectedSize, selectedColor);
   const rejectionForSelection = stockRejection?.key === selectionKey ? stockRejection : null;
   const quantityLimit = rejectionForSelection
     ? Math.min(exactLimit ?? 1, rejectionForSelection.limit)
@@ -317,6 +318,13 @@ const ProductBagSelectorModal: React.FC<ProductBagSelectorModalProps> = ({
                     </section>
                   </div>
 
+                  {alreadyInBag > 0 && !rejectionForSelection && !submissionUnconfirmed && (
+                    <p role="status" className="mt-4 text-sm text-slate-700 dark:text-slate-300">
+                      {quantityLimit < 1
+                        ? 'This choice is already in your bag, and there are no more in stock. Choose another.'
+                        : `You already have ${alreadyInBag} of this choice in your bag.`}
+                    </p>
+                  )}
                   {rejectionForSelection && !submissionUnconfirmed && (
                     <p role="alert" className="mt-4 text-sm text-slate-700 dark:text-slate-300">{rejectionForSelection.message}</p>
                   )}

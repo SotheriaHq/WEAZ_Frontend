@@ -67,6 +67,20 @@ const exactVariant = (variant: ProductVariant, selection: Selection) =>
 export function validateProductGuideReturn(product: ProductDto, selection: Selection) {
   const variants = product.variants ?? [];
   const matched = variants.find(variant => exactVariant(variant, selection));
+  const unchosen = (!selection.size && variants.some(variant => variant.size)) ||
+    (!selection.color && variants.some(variant => variant.color));
+  if (!matched && unchosen) {
+    // Leaving before every choice was made is not a lost selection. What was
+    // chosen stays while some of it is still in stock, and the rest stays open.
+    const fits = variants.filter(variant => (!selection.size || variant.size === selection.size) &&
+      (!selection.color || variant.color === selection.color));
+    const chosen = Boolean(selection.size || selection.color);
+    return {
+      size: fits.length ? selection.size : '',
+      color: fits.length ? selection.color : '',
+      needsReview: chosen && !fits.some(variant => Number(variant.stock) > 0),
+    };
+  }
   return {
     size: matched || !variants.length ? selection.size : '',
     color: matched || !variants.length ? selection.color : '',

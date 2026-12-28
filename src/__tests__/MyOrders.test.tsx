@@ -143,4 +143,14 @@ describe('MyOrders review CTA gating', () => {
     expect(await screen.findByText('Fixture garment')).toBeInTheDocument();
     expect(screen.queryAllByText(/Order Placed|Order Received|Design Mode|Ready For Delivery/)).toHaveLength(shown ? 1 : 0);
   });
+  it('keeps the Custom Orders list in the address so Back returns to it', async () => {
+    getMyOrders.mockResolvedValue({ items: [], totalPages: 1 });
+    listCustomOrders.mockResolvedValue({ items: [{
+      id: 'custom-fixture', status: 'COMPLETED', paymentStatus: 'PAID', currentProgressStage: null, sourceTitle: 'Fixture garment',
+      brand: { name: 'Fixture brand' }, createdAt: '2026-12-01T00:00:00Z', buyerPriceSummary: { grandTotal: 97500, currency: 'NGN' },
+    }] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/orders?view=custom']}><MyOrders /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('Fixture garment')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Custom Orders' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });

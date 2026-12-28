@@ -254,10 +254,11 @@ function CatalogShopTabSession({
   const [searchCollapsed, setSearchCollapsed] = useState(true); // Collapsed by default
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const { data: categories = [] } = useCachedResource<ProductCategory[]>({
-    queryKey: ['catalog-shop', 'product-categories'],
+    // Only the categories this store has products in, so no choice leads to an empty list.
+    queryKey: ['catalog-shop', 'product-categories', brandId],
     queryFn: async ({ signal }) => {
       try {
-        const response = await apiClient.get<ProductCategory[]>('/products/categories', { signal });
+        const response = await apiClient.get<ProductCategory[]>('/products/categories', { params: { brandId }, signal });
         // A response that is not a list (an error body, an empty object) must
         // not take the whole Store down when the tabs are built from it.
         const list = unwrapApiResponse(response.data);
@@ -840,6 +841,9 @@ function CatalogShopTabSession({
   );
 
   const showProductsEmpty = !error && !loading && filteredProducts.length === 0;
+  // The category has its own name in the closed bar; these are the rest.
+  const extraFilterCount = selectedColors.length + selectedSizes.length
+    + [onSale, inStockOnly, minPrice !== undefined, maxPrice !== undefined].filter(Boolean).length;
   const hasProductFilters = Boolean(search.trim() || debouncedSearch || selectedCategory !== "ALL" || onSale || minPrice !== undefined || maxPrice !== undefined || selectedColors.length || selectedSizes.length || inStockOnly);
 
   // Both Store list modes share the same guarded detail and nested product flow.
@@ -1039,7 +1043,7 @@ function CatalogShopTabSession({
 
       {compactMobile ? (
         <details className="mb-4 rounded-xl border border-gray-200/80 p-3 dark:border-white/10">
-          <summary className="cursor-pointer text-sm font-semibold">Filter and sort · {displayCategories.find((cat) => cat.slug === selectedCategory)?.label ?? 'All Items'}</summary>
+          <summary className="cursor-pointer text-sm font-semibold">Filter and sort · {displayCategories.find((cat) => cat.slug === selectedCategory)?.label ?? 'All Items'}{extraFilterCount > 0 ? ` · ${extraFilterCount} ${extraFilterCount === 1 ? 'filter' : 'filters'} on` : ''}</summary>
           <div className="mt-3"><CatalogStoreSearchInput compact value={search} onChange={setSearch} items={matchingSuggestions.slice(0,8)} status={suggestionStatus} more={hasMore||matchingSuggestions.length>8} onSelect={selectSuggestion} onRetry={()=>{setSuggestionResponse(null);void fetchProducts({resetPage:true,page:1});}}/></div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="grid min-w-0 gap-1 text-xs">Category

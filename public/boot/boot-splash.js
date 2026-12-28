@@ -110,10 +110,32 @@
     try {
       var url = new URL(window.location.href);
       url.searchParams.set('_r', String(Date.now()));
-      window.location.replace(url.toString());
+      replaceWhenServing(url.toString());
     } catch (_e) {
       window.location.reload();
     }
+  }
+
+  // During a release the host can answer "not found" for a few seconds; a
+  // reload then lands on the host's page, where nothing can recover. Ask for
+  // the page first and go once it is served, trying for about 20 seconds.
+  function replaceWhenServing(target) {
+    if (typeof window.fetch !== 'function') {
+      window.location.replace(target);
+      return;
+    }
+    var tries = 0;
+    function retry() {
+      if (tries >= 8) window.location.replace(target);
+      else window.setTimeout(attempt, 2500);
+    }
+    function attempt() {
+      tries += 1;
+      window.fetch(target, { cache: 'no-store', credentials: 'same-origin', headers: { accept: 'text/html' } })
+        .then(function (response) { if (response.ok) window.location.replace(target); else retry(); })
+        ['catch'](retry);
+    }
+    attempt();
   }
 
   // Single fallback frame — repeated failure signals (asset error + timeout)

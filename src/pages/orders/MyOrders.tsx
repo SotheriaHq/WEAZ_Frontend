@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { toast } from 'sonner';
@@ -105,7 +105,16 @@ const MyOrders: React.FC = () => {
   const smartBack = useSmartBack();
   const { flags } = useReviewRuntimeFlags();
   const [page, setPage] = useState(1);
-  const [ordersView, setOrdersView] = useState<OrdersView>('standard');
+  // The chosen list lives in the address, so browser Back from an order returns to the same list.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const ordersView: OrdersView = searchParams.get('view') === 'custom' ? 'custom' : 'standard';
+  const setOrdersView = (next: OrdersView) =>
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (next === 'custom') params.set('view', 'custom');
+      else params.delete('view');
+      return params;
+    }, { replace: true });
   const [activeTab, setActiveTab] = useState<BuyerOrderTab>('all');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -127,8 +136,8 @@ const MyOrders: React.FC = () => {
     }
 
     toast.error(paymentFailureReason);
-    navigate(location.pathname, { replace: true, state: null });
-  }, [location.pathname, location.state, navigate]);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
 
   const {
     data: ordersData,

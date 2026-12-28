@@ -17,10 +17,11 @@ import adminFlows from './flows/admin.mjs';
 import lifecycleFlows from './flows/lifecycle.mjs';
 import replayFlows from './flows/replays.mjs';
 import laterReplayFlows from './flows/replays-later.mjs';
+import thirdReplayFlows from './flows/replays-third.mjs';
 import cycleFlows from './flows/cycles.mjs';
 import { takeTurn } from './turn.mjs';
 
-export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...cycleFlows, ...replayFlows, ...laterReplayFlows, ...lifecycleFlows];
+export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...cycleFlows, ...replayFlows, ...laterReplayFlows, ...thirdReplayFlows, ...lifecycleFlows];
 const HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.tmp', 'live-sit');
 
 const USAGE = `

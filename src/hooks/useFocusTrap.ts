@@ -8,6 +8,25 @@ const activeTraps: symbol[] = [];
 const isShown = (element: HTMLElement) =>
   typeof element.checkVisibility !== 'function' || element.checkVisibility({ visibilityProperty: true });
 
+// A button that switches itself off while its window loads loses the browser's
+// focus, so the page can no longer say what opened the window. Remember it.
+let lastFocused: HTMLElement | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', (event) => {
+    lastFocused = event.target instanceof HTMLElement ? event.target : null;
+  }, true);
+  document.addEventListener('focusout', (event) => {
+    // Leaving a control that still works is a real move away from it.
+    if (event.target === lastFocused && !lastFocused?.matches(':disabled')) lastFocused = null;
+  }, true);
+  document.addEventListener('pointerdown', () => { lastFocused = null; }, true);
+}
+
+const findOpener = () => {
+  const current = document.activeElement as HTMLElement | null;
+  return (!current || current === document.body) && lastFocused?.isConnected ? lastFocused : current;
+};
+
 const getFocusables = (container: HTMLElement) =>
   Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(isShown);
 
@@ -25,7 +44,7 @@ export function useFocusTrap(opts: {
   const openerRef = useRef<HTMLElement | null>(null);
 
   useInsertionEffect(() => {
-    if (active) openerRef.current = document.activeElement as HTMLElement | null;
+    if (active) openerRef.current = findOpener();
   }, [active]);
 
   useEffect(() => {

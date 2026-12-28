@@ -28,8 +28,44 @@ export function isBagStockRejection(error: unknown): error is BagStockRejection 
 const validStock = (value: unknown): number | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 
+export interface BaggedSelection { size: string | null; color: string | null; quantity: number }
+type BagLine = { productId: string; selectedSize?: string | null; selectedColor?: string | null; quantity: number };
+
+/** Every size and colour of this product in the bag. The server names only the newest one. */
+export function baggedSelectionsOf(productId: string, lines: readonly BagLine[], status: BagStatus): BaggedSelection[] {
+  const found = lines.filter(line => line.productId === productId)
+    .map(line => ({ size: line.selectedSize || null, color: line.selectedColor || null, quantity: line.quantity }));
+  const newest = { size: status.standard.selectedSize || null, color: status.standard.selectedColor || null, quantity: status.standard.quantity ?? 0 };
+  if (status.standard.alreadyBagged && !found.some(row => row.size === newest.size && row.color === newest.color)) found.push(newest);
+  return found;
+}
+
+/**
+ * A size or colour that isn't in the bag yet is a new piece, so having another
+ * one there must not stop it. Only the same choice, or a product with nothing
+ * to choose, counts as already bagged.
+ */
+export function canBagAnotherSelection(status: BagStatus, bagged: readonly BaggedSelection[], size?: string | null, color?: string | null): boolean {
+  const { available, requiresSize, requiresColor, sizes = [], colors = [] } = status.standard;
+  if (!available || (sizes.length < 2 && colors.length < 2)) return false;
+  const complete = (!requiresSize || Boolean(size)) && (!requiresColor || Boolean(color));
+  return !complete || !bagged.some(row => row.size === (size || null) && row.color === (color || null));
+}
+
+/** For the options window: knows every bagged choice, and leaves the size open rather than repeating the last one. */
+export const withBaggedSelections = (status: BagStatus, bagged: BaggedSelection[]): BagStatus => bagged.length === 0 ? status : ({
+  ...status,
+  standard: {
+    ...status.standard,
+    baggedSelections: bagged,
+    selectedSize: (status.standard.sizes ?? []).length > 1 ? null : status.standard.selectedSize,
+  },
+});
+
 export const getExistingSelectionQuantity = (status: BagStatus | null, size: string | null, color: string | null) =>
-  status?.standard.alreadyBagged && (status.standard.selectedSize || null) === size &&
+  status?.standard.baggedSelections
+    ? validStock(status.standard.baggedSelections.find(row => row.size === size && row.color === color)?.quantity ?? 0) ?? 0
+    : status?.standard.alreadyBagged && (status.standard.selectedSize || null) === size &&
   (status.standard.selectedColor || null) === color ? validStock(status.standard.quantity) ?? 0 : 0;
 
 export const boundAdditionalQuantity = (available: number, alreadyInBag: number) =>
