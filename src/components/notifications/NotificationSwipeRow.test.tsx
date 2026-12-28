@@ -89,6 +89,7 @@ it('scopes the compact header and two-line notification copy to the full page', 
   expect(pageSource).toContain('<NotificationSwipeRow');
   expect(pageSource).not.toContain('onDelete={handleDelete}');
   expect(rowCss).toContain('.notification-item--compact .notification-sentence { -webkit-line-clamp: 2; line-clamp: 2; }');
+  expect(rowCss).toContain('.notification-item--compact.notification-item--full-text .notification-sentence { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }');
   expect(rowCss).toContain('touch-action: pan-y');
   expect(rowCss).toContain('prefers-reduced-motion: reduce');
 });
