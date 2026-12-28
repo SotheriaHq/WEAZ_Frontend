@@ -157,6 +157,24 @@ describe('stage navigation buttons', () => {
     expect(activeId()).toBe('Kaftan');
   });
 
+  it('answers the arrow keys before anything is clicked, but not while a window is open', () => {
+    mocks.mediaKey.mockClear();
+    render(<DesktopRunwayFeed items={[a,b]} focusComments/>);
+    expect(document.body).toHaveFocus();
+    fireEvent.keyDown(document.body,{key:'ArrowDown'});
+    expect(activeId()).toBe('Buba');
+    fireEvent.keyDown(document.body,{key:'ArrowUp'});
+    expect(activeId()).toBe('Adire');
+    fireEvent.keyDown(document.body,{key:'ArrowRight'});
+    expect(mocks.mediaKey.mock.calls).toEqual([['ArrowRight']]);
+    const modal = document.createElement('div');
+    modal.setAttribute('aria-modal','true');
+    document.body.appendChild(modal);
+    fireEvent.keyDown(document.body,{key:'ArrowDown'});
+    expect(activeId()).toBe('Adire');
+    modal.remove();
+  });
+
   it('keeps focus and keys working on a button that reaches the last design', () => {
     render(<DesktopRunwayFeed items={[a,b]}/>);
     const next = screen.getByRole('button',{name:'Next design'});

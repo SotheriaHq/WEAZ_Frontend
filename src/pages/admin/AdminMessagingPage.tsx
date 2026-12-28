@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import MessageBubble, { formatDate } from '@/components/messaging/MessageBubble';
 import { messagingApi, type ThreadMessage } from '@/api/MessagingApi';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
@@ -275,7 +276,7 @@ const AdminMessagingPage: React.FC = () => {
   return (
     <div className="space-y-4">
       <AdminBreadcrumb segments={[{ label: 'Chat Management' }]} />
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">💬 Chat Management</h1>
+      <AdminPageHeader title="Chat Management" />
 
       <div className="flex gap-4 h-[calc(100vh-200px)] min-h-[500px]">
         {/* ---- Left panel: Browsable inbox ---- */}

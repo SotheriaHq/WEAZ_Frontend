@@ -106,8 +106,11 @@ for (const width of [390, 1280]) {
     await expect(card).toHaveCount(1);
     // Open the linked primary product by its actual card title, not the
     // recommendation rail, Bag It or wishlist.
-    await card.getByRole('heading', { name: productTitle, exact: true }).click();
+    const opener = card.getByRole('button', { name: productTitle, exact: true });
+    await opener.focus();
+    await page.keyboard.press('Enter');
     await expect(main.getByRole('heading', { name: productTitle, exact: true, level: 1 })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page).toHaveURL(origin + route);
     const back = main.getByRole('button', { name: /Back to products/i });
     await expect(back).toBeVisible();

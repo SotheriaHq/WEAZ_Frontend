@@ -3,6 +3,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../store';
 import { useAuth } from '@/context/AuthContext';
+import HomeWithNotice from '@/components/HomeWithNotice';
 import { AuthGateFallback } from '@/components/AuthGateFallback';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { hasActiveBrandMembership, isBrandAccount } from '@/lib/brandAccess';
@@ -62,7 +63,9 @@ const RequireBrand: React.FC<RequireBrandProps> = ({ children, access = 'store' 
       );
     }
 
-    return <Navigate to="/" replace />;
+    return <HomeWithNotice message={isBrandAccount(user)
+      ? "Set up your store first to open that page. You're back on the home page."
+      : "Studio is for brands. You're back on the home page."} />;
   }
 
   return children ? <>{children}</> : <Outlet />;

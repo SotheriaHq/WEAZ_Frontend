@@ -4,7 +4,7 @@ import type React from 'react';
 import SizeFitSettings from './SizeFitSettings';
 
 const mocks = vi.hoisted(() => ({
-  get: vi.fn(), update: vi.fn(), error: vi.fn(), success: vi.fn(),
+  get: vi.fn(), update: vi.fn(), error: vi.fn(), success: vi.fn(), navigate: vi.fn(),
 }));
 
 vi.mock('@/api/SizeFitApi', () => ({
@@ -15,7 +15,7 @@ vi.mock('@/components/ui/Select', () => ({
 }));
 vi.mock('@/api/httpClient', () => ({ apiClient: {} }));
 vi.mock('react-redux', () => ({ useDispatch: () => vi.fn(), useSelector: () => null }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('sonner', () => ({ toast: { error: mocks.error, success: mocks.success } }));
 
 const initial = {
@@ -31,6 +31,12 @@ describe('size fitting reminder settings', () => {
     mocks.get.mockResolvedValue(initial);
   });
   afterEach(cleanup);
+
+  it('opens the measurements window on the profile', async () => {
+    render(<SizeFitSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit my measurements' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/profile?tab=fits');
+  });
 
   it('never submits zero and submits a valid correction without changing privacy', async () => {
     mocks.update.mockResolvedValue({ ...initial, requireUpdateEveryDays: 90 });

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useParams, useLocation } from 'react-router-dom';
 import { brandApi } from '@/api/BrandApi';
 import { buildRunwayDesignFocusHref, classifyCollectionRoute } from '@/lib/runwayDesignFocus';
@@ -36,6 +36,12 @@ const CollectionRouter: React.FC = () => {
     setRestoreProductId(openerRef.current?.productId ?? null);
   }, []);
 
+  // The product replaces the list in place, so show it from its top.
+  const selectedProductId = selectedProduct?.id;
+  useLayoutEffect(() => {
+    if (selectedProductId) window.scrollTo(0, 0);
+  }, [selectedProductId]);
+
   useEffect(() => {
     if (!restoreProductId || selectedProduct) return;
     const opener = openerRef.current;
@@ -44,8 +50,9 @@ const CollectionRouter: React.FC = () => {
         .find((element) => element.dataset.productId === restoreProductId);
       if (opener) window.scrollTo({ top: opener.scrollY, behavior: 'auto' });
       if (card) {
-        if (!card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
-        card.focus({ preventScroll: true });
+        const titleOpener = card.querySelector<HTMLElement>('[data-product-opener]');
+        if (!titleOpener && !card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+        (titleOpener ?? card).focus({ preventScroll: true });
       }
       setRestoreProductId(null);
     });

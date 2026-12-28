@@ -83,6 +83,7 @@ import {
 } from '@/pages/checkout/paymentFlow';
 import { AruIcon } from '@/components/icons/AruIcon';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { formatDayTime } from '@/lib/dayTime';
 
 
 const NIGERIAN_STATES = [
@@ -180,6 +181,25 @@ const isPopupBlockedInlineError = (error: { message?: string } | null | undefine
   );
 };
 
+
+/** Matches a saved state to the State list: "Lagos State" and "lagos" are Lagos. An unknown state comes back empty so the shopper is asked for it. */
+export function canonicalNigerianState(value: unknown): string {
+  const key = String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[.,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/ state$/, '');
+  if (!key) return '';
+  if (key === 'federal capital territory' || key === 'fct abuja' || key === 'abuja fct' || key === 'abuja') return 'FCT';
+  return NIGERIAN_STATES.find((name) => name.toLowerCase() === key) ?? '';
+}
+
+const toCheckoutAddress = (saved: SavedDeliveryAddress): ShippingAddress => {
+  const next = toShippingAddress(saved);
+  return { ...next, state: canonicalNigerianState(next.state) };
+};
 
 function getShippingCost(state: string): number {
   return SHIPPING_RATES[state] ?? DEFAULT_SHIPPING;
@@ -590,7 +610,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         if (stored.length > 0) {
           setSavedAddresses(stored);
           setEditingAddressId(stored[0].id);
-          setAddress(toShippingAddress(stored[0]));
+          setAddress(toCheckoutAddress(stored[0]));
           return;
         }
 
@@ -626,7 +646,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         setSavedAddresses(nextSavedAddresses);
         if (nextSavedAddresses[0]) {
           setEditingAddressId(nextSavedAddresses[0].id);
-          setAddress(toShippingAddress(nextSavedAddresses[0]));
+          setAddress(toCheckoutAddress(nextSavedAddresses[0]));
         }
         if (nextSavedAddresses.length > 0) {
           pushDeliveryAddressBook(user?.id, nextSavedAddresses);
@@ -683,7 +703,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const standardSellerIds = useMemo(() => [...new Set(cart.items.map(item => item.brand.id))].sort(), [cart.items]);
   const deliverySellerNames = useMemo(() => Object.fromEntries(cart.items.map(item => [item.brand.id, item.brand.name])), [cart.items]);
   const selectedDeliveryAddress = savedAddresses.find(entry => entry.id === editingAddressId);
-  const savedCheckoutAddress = selectedDeliveryAddress ? toShippingAddress(selectedDeliveryAddress) : null;
+  const savedCheckoutAddress = selectedDeliveryAddress ? toCheckoutAddress(selectedDeliveryAddress) : null;
   const matchesSavedAddress = savedCheckoutAddress && Object.entries(savedCheckoutAddress).every(([key, value]) =>
     String(address[key as keyof ShippingAddress] ?? '').trim() === String(value ?? '').trim());
   const deliveryAddressId = paymentMethod === 'PAYSTACK' && user?.id && matchesSavedAddress && standardSellerIds.length && !payableCustomBagItems.length
@@ -1016,7 +1036,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, []);
 
   const applySavedAddress = useCallback((savedAddress: SavedDeliveryAddress) => {
-    setAddress(toShippingAddress(savedAddress));
+    setAddress(toCheckoutAddress(savedAddress));
     setEditingAddressId(savedAddress.id);
     setOpenAddressMenuId(null);
     setShippingErrors({});
@@ -2184,6 +2204,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{line.sourceTitle}</p>
                           <p className="break-words text-xs text-slate-500 dark:text-slate-400">{line.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}</p>
                           <p className="break-words text-sm font-bold text-primary tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
+                          <p className="break-words text-xs text-slate-500 dark:text-slate-400">Price locked until {formatDayTime(line.priceLockExpiresAt)}</p>
                         </div>
                       </div>
                       <QueuePriceDisclosure summary={line.buyerPriceSummary} mode="summary" />

@@ -127,6 +127,11 @@ const resolveSizeLimit = (file: File, policy: UploadPolicy) => {
   return policy.maxSizeBytes;
 };
 
+const listFileTypes = (policy: UploadPolicy) => {
+  const types = policy.allowedExtensions.filter((type) => type !== 'jpeg').map((type) => type.toUpperCase());
+  return types.length > 1 ? `${types.slice(0, -1).join(', ')} or ${types[types.length - 1]}` : types[0];
+};
+
 const validateUploadType = (file: File, policy: UploadPolicy): string[] => {
   const mimeType = normalizeMimeType(file.type);
   const extension = getExtension(file.name);
@@ -135,7 +140,7 @@ const validateUploadType = (file: File, policy: UploadPolicy): string[] => {
     extension.length > 0 && policy.allowedExtensions.includes(extension);
 
   return !isAllowedMime && !isAllowedExtension
-    ? [`${policy.label} must be a supported file type.`]
+    ? [`${policy.label} must be a ${listFileTypes(policy)} file.`]
     : [];
 };
 
@@ -193,6 +198,18 @@ export const assertValidUploadFiles = (
   if (errors.length > 0) {
     throw new UploadValidationError(errors);
   }
+};
+
+/** Why a picture was refused, by this page or by the server. */
+export const getPictureUploadMessage = (error: unknown, fallback: string) => {
+  if (error instanceof UploadValidationError) return error.message;
+  const response = (error as { response?: { status?: number; data?: { message?: unknown } } } | null)?.response;
+  const reason = String(response?.data?.message ?? '');
+  if (response?.status === 413 || /too large|too detailed|size limit|exceeds the/i.test(reason)) return 'That picture is too large. Choose a smaller one.';
+  if (response?.status === 400 && /image format|incomplete|image dimensions|type mismatch|type not allowed|file extension/i.test(reason)) {
+    return "That file isn't a picture we can read. Use a JPG, PNG or WebP.";
+  }
+  return fallback;
 };
 
 export const getUploadValidationMessage = (error: unknown) =>
