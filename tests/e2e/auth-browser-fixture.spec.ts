@@ -41,7 +41,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
     (window as FixtureWindow).fixtureTokenFetchPolicies = [];
     window.fetch = (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (/\/auth\/(password-reset\/(request|confirm)|verify-email\/confirm)$/.test(url)) {
+      if (/\/auth\/(password-reset\/(request|check|confirm)|verify-email\/confirm)$/.test(url)) {
         // Observe policy options only, never a token, email or password.
         (window as FixtureWindow).fixtureTokenFetchPolicies!.push({
           credentials:init?.credentials,
@@ -87,13 +87,14 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       if (path.endsWith('/users/me')) return signedIn ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
       return ok({});
     }
-    if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|confirm)|verify-email\/confirm)$/.test(path)) {
+    if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|check|confirm)|verify-email\/confirm)$/.test(path)) {
       const body = req.postDataJSON() as Record<string,unknown>;
       const allHeaders = await req.allHeaders();
       requests.push({path,body,credentialsPresent:Boolean(allHeaders.authorization || allHeaders.cookie),referrerPresent:Boolean(allHeaders.referer)});
       if (path.endsWith('/login-options')) return ok({requestId:'synthetic-options',methods:body.email === googleOnly ? googleMethods : uniformMethods,message:'Available login methods retrieved'});
       if (path.endsWith('/email-login-code/request')) return ok({message:'If eligible, a code has been sent.'});
       if (path.endsWith('/password-reset/request')) return ok({message:'If eligible, a reset link has been sent.'});
+      if (path.endsWith('/password-reset/check')) return ok({usable: true});
       if (path.endsWith('/password-reset/confirm')) return reply(400,{message:'Invalid or expired reset link'});
       if (path.endsWith('/verify-email/confirm')) return reply(200,{verified:true});
     }
@@ -112,9 +113,9 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
 function authRequests(fixture: Awaited<ReturnType<typeof installFixture>>, suffix: string) {
   return fixture.requests.filter(request=>request.path.endsWith(suffix));
 }
-async function assertTokenPolicy(page:Page) {
+async function assertTokenPolicy(page:Page, count = 1) {
   const policy=await page.evaluate(()=>(window as FixtureWindow).fixtureTokenFetchPolicies);
-  expect(policy).toEqual([{credentials:'omit',referrerPolicy:'no-referrer'}]);
+  expect(policy).toEqual(Array.from({length:count},()=>({credentials:'omit',referrerPolicy:'no-referrer'})));
 }
 
 test('email-first uniform methods remain neutral; Google-only opens one mocked email-code step',async({page,context})=>{
@@ -217,7 +218,7 @@ test('signed-in synthetic observer retains identity through token-scrubbed reset
   const confirmed=authRequests(fixture,'/password-reset/confirm');
   expect(confirmed.map(request=>request.body)).toEqual([{token:fragmentToken,newPassword:syntheticPassword}]);
   expect(confirmed.every(request=>!request.credentialsPresent && !request.referrerPresent)).toBe(true);
-  await assertTokenPolicy(page);
+  await assertTokenPolicy(page,2);
 
   await page.goto('/reset-password?token=legacy-query-fixture&source=fixture');
   await expect(page).toHaveURL(origin+'/reset-password?source=fixture');
@@ -228,6 +229,9 @@ test('signed-in synthetic observer retains identity through token-scrubbed reset
   await expect(page.getByRole('heading',{name:'Invalid Reset Link'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Request New Link'})).toBeVisible();
   expect(authRequests(fixture,'/password-reset/confirm')).toHaveLength(1);
+  const checks=authRequests(fixture,'/password-reset/check');
+  expect(checks.map(request=>request.body)).toEqual([{token:fragmentToken},{token:'legacy-query-fixture'}]);
+  expect(checks.every(request=>!request.credentialsPresent && !request.referrerPresent)).toBe(true);
   expect(await observer.evaluate(id=>JSON.parse(localStorage.getItem('ARU_USER') ?? '{}').id===id,signedInProfile.id)).toBe(true);
   await expect(observer.getByRole('button',{name:/Profile menu/})).toBeVisible();
   fixture.assertIsolated();
