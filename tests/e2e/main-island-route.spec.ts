@@ -26,6 +26,7 @@ async function installMocks(page:Page, signedIn=false, notificationItems: Record
     }
     if(path.endsWith('/collections/market')) {feedStarted=true;await runwayFeed.pending;return ok({items:[],hasNextPage:false,nextCursor:null});}
     if(path.endsWith('/feed/categories'))return ok({categories:[]});
+    if(path.endsWith('/products/categories'))return ok([]);
     if(path.endsWith('/market/page'))return ok({sections:[],epoch:'fixture'});
     if(path.endsWith('/market/catalog'))return ok({items:[],total:0,hasNextPage:false,nextCursor:null});
     if(path.endsWith('/market/facets'))return ok({categories:[],audiences:[],colors:[],sizes:[]});
@@ -137,9 +138,7 @@ test('already-read bag catalogue entity opens Store and Back restores its exact 
   await catalogue.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`/profile/${visitor.id}?tab=Store`);
-  // The visitor profile is a lazy route that waits on two profile requests,
-  // so its tabs can take longer than the default 5s on a busy CI runner.
-  await expect(page.getByRole('tab', { name: /^Store/ })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
+  await expect(page.getByRole('tab', { name: /^Store/ })).toHaveAttribute('aria-selected', 'true');
   await page.goBack();
   await expect(page).toHaveURL('/notifications');
   await expect(catalogue).toBeFocused({ timeout: 10000 });
