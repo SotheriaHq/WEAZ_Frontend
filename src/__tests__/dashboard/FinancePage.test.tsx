@@ -255,12 +255,12 @@ describe('FinancePage', () => {
     const incoming = await screen.findByRole('region', { name: 'Incoming Transactions list' });
     const payouts = await screen.findByRole('region', { name: 'Payout History list' });
     for (const [region, count] of [[held, 4], [incoming, 3], [payouts, 1]] as const) {
-      expect(within(region).getByText(/\\d{1,2} Dec 2026/)).toBeInTheDocument();
+      expect(within(region).getByText(/\d{1,2} Dec 2026/)).toBeInTheDocument();
       const amounts = [...region.querySelectorAll('td.tabular-nums')];
       expect(amounts).toHaveLength(count);
       for (const amount of amounts) {
         expect(amount).toHaveClass('whitespace-nowrap');
-        expect(amount).toHaveTextContent(/₦[\\d,.]+/);
+        expect(amount).toHaveTextContent(/₦[\d,.]+/);
       }
       expect(region).toHaveClass('overflow-auto');
     }
