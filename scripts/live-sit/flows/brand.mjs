@@ -1,4 +1,4 @@
-import { STAFF_ID_KEYS, contactFields, filledKeys, grouped, haveHistory, isDispatched, rowsOf } from '../checks.mjs';
+import { STAFF_ID_KEYS, contactFaults, filledKeys, grouped, haveHistory, isDispatched, isReadyToShip, rowsOf } from '../checks.mjs';
 import { pastRightEdge } from '../session.mjs';
 import { publicSample } from './guest.mjs';
 
@@ -18,22 +18,26 @@ export async function brandOrders(ctx) {
   });
 }
 const nameOf = ({ kind, order }) => `${kind} ${String(order.orderNumber ?? order.id).slice(0, 11)}`;
-const NOTE = /full email and phone shown once you dispatch the order/i;
+const NOTE = /shown once (you dispatch|the order is ready)|email stays? hidden/i;
+const PHONE_STILL_HIDDEN = /phone shown once/i;
 
 export default [
   {
-    id: 'brand-contact-mask', role: 'brand', lines: { 'PRIV-04': 'part' },
-    title: 'Shopper email and phone stay masked until dispatch',
+    id: 'brand-contact-mask', role: 'brand', lines: { 'PRIV-04': 'part', 'PRIV-07': 'part' },
+    title: 'The shopper\'s phone shows from ready to ship, the email from dispatch',
     async run(ctx) {
       const { visit } = await ctx.session('brand');
       const orders = await brandOrders(ctx);
       if (!orders.length) return ctx.blocked('This brand has no orders.');
       for (const item of orders) {
-        const sent = isDispatched(item.order, item.kind);
-        const { masked, open } = contactFields(item.order);
-        ctx.check(`${nameOf(item)} (${item.order.status}): contact ${sent ? 'in full' : 'masked'}`, item.order.contactMasked === !sent && (sent ? masked.length === 0 : open.length === 0), (sent ? masked : open).slice(0, 4));
+        const wrong = contactFaults(item.order, item.kind);
+        const due = isDispatched(item.order, item.kind) ? 'contact in full' : isReadyToShip(item.order, item.kind) ? 'phone in full, email masked' : 'contact masked';
+        ctx.check(`${nameOf(item)} (${item.order.status}): ${due}`, wrong.length === 0, wrong.slice(0, 4));
       }
-      const waiting = orders.find((item) => item.kind === 'custom' && !isDispatched(item.order, item.kind));
+      const ready = orders.find((item) => isReadyToShip(item.order, item.kind));
+      if (ready) await visit(`/studio/custom-orders/${ready.order.id}`, async (view) => ctx.check(`${nameOf(ready)}: the page does not say that the phone is still to come`, !view.crashed && !PHONE_STILL_HIDDEN.test(view.text), view.crashed));
+      else ctx.note('No custom order here is ready to ship, so that step was not seen.');
+      const waiting = orders.find((item) => item.kind === 'custom' && !isDispatched(item.order, item.kind) && !isReadyToShip(item.order, item.kind));
       if (waiting) await visit(`/studio/custom-orders/${waiting.order.id}`, async (view) => ctx.check(`${nameOf(waiting)}: the page explains the mask`, NOTE.test(view.text)));
       const standard = orders.find((item) => item.kind === 'standard');
       if (standard) {

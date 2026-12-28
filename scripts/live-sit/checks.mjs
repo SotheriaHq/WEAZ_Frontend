@@ -67,6 +67,9 @@ export function isDispatched(order, kind) {
   return DISPATCHED_STANDARD.has(order.status);
 }
 
+/** The brand marked the custom order ready, so it sees the phone number while the email still waits for dispatch. */
+export const isReadyToShip = (order, kind) => kind === 'custom' && !isDispatched(order, kind) && (order.status === 'READY_FOR_DISPATCH' || order.currentProgressStage === 'READY_FOR_DELIVERY');
+
 const CONTACT_KEY = /email|phone|mobile|whatsapp/i;
 
 /** Contact fields of the shopper in a brand's view, split by masked or not. */
@@ -74,10 +77,19 @@ export function contactFields(order) {
   const masked = []; const open = [];
   walk(order, (key, child, path) => {
     if (!CONTACT_KEY.test(key) || typeof child !== 'string' || !child.trim()) return;
-    if (/^brand(\.|\[)|\.brand\./.test(path) || /contactMasked/i.test(key)) return;
+    if (/^brand(\.|\[)|\.brand\./.test(path) || /masked|visible/i.test(key)) return;
     (child.includes(MASK) ? masked : open).push(path);
   });
   return { masked, open };
+}
+
+/** Contact fields that a brand sees too early, or still does not see. Empty when right. */
+export function contactFaults(order, kind) {
+  const { masked, open } = contactFields(order);
+  const sent = isDispatched(order, kind); const phone = (path) => !/email/i.test(path);
+  if (order.contactMasked !== !sent) return [`contactMasked is ${order.contactMasked}`];
+  if (sent) return masked;
+  return isReadyToShip(order, kind) ? [...open.filter((path) => !phone(path)), ...masked.filter(phone)] : open;
 }
 
 /** 383620 as a page writes it: 383,620 */

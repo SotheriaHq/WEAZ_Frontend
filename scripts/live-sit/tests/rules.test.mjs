@@ -6,10 +6,11 @@ import { test } from 'node:test';
 import { FORBIDDEN_WRITES, assertSitUrl, createPermits, decide } from '../guard.mjs';
 import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../ledger.mjs';
 import { redact } from '../redact.mjs';
-import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
+import { STAFF_ID_KEYS, contactFaults, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
 import { pastQuarters } from '../flows/replays.mjs';
 import { datesOutOfOrder, noticeTarget, paymentProblems, releaseProblem, queueProblems, releasedTotal } from '../flows/cycles.mjs';
 import { countBoxes, reportWindowOver, sizesInOrder } from '../flows/replays-third.mjs';
+import { disputeWording, refundAmounts } from '../flows/replays-fourth.mjs';
 import { identityOf, savedOffline, staffMade, storeTruth, unfinishedPlanPayments } from '../flows/gaps.mjs';
 import { takeTurn } from '../turn.mjs';
 import { codeNames, sizeGaps } from '../flows/replays-later.mjs';
@@ -209,6 +210,26 @@ test('policy and size chart checks see what a reader would', () => {
   assert.deepEqual(sizeGaps(['84-91', '91-96', '97-102']), []);
 });
 
+test('the phone shows from ready to ship, the email only from dispatch', () => {
+  const full = { email: 'dami@gmail.com', phone: '+2348012345678' }; const hidden = { email: 'd•••@gmail.com', phone: '•••• 5678' };
+  const early = { status: 'IN_PRODUCTION', contactMasked: true, emailVisibleFrom: 'DISPATCH', phoneVisibleFrom: 'READY_FOR_DISPATCH' };
+  const ready = { status: 'READY_FOR_DISPATCH', contactMasked: true, emailVisibleFrom: 'DISPATCH' };
+  assert.deepEqual(contactFaults({ ...early, contactInfo: hidden }, 'custom'), []);
+  assert.deepEqual(contactFaults({ ...early, contactInfo: full }, 'custom'), ['contactInfo.email', 'contactInfo.phone']);
+  assert.deepEqual(contactFaults({ ...ready, contactInfo: { ...hidden, phone: full.phone } }, 'custom'), []);
+  assert.deepEqual(contactFaults({ ...ready, contactInfo: hidden }, 'custom'), ['contactInfo.phone']);
+  assert.deepEqual(contactFaults({ ...ready, contactInfo: full }, 'custom'), ['contactInfo.email']);
+  assert.deepEqual(contactFaults({ status: 'DISPUTED', currentProgressStage: 'READY_FOR_DELIVERY', contactMasked: true, contactInfo: { ...hidden, phone: full.phone } }, 'custom'), []);
+  assert.deepEqual(contactFaults({ status: 'IN_TRANSIT', contactMasked: false, contactInfo: full }, 'custom'), []);
+  assert.deepEqual(contactFaults({ status: 'PROCESSING', contactMasked: true, contactInfo: hidden }, 'standard'), []);
+});
+
+test('dispute words and refund amounts are read as a shopper reads them', () => {
+  assert.deepEqual(disputeWording('ARU is reviewing this order. ARU is reviewing it.'), []);
+  assert.equal(disputeWording('ARU is looking into this delay\nARU is reviewing this order\nStatus: Admin Review').length, 2);
+  assert.deepEqual(refundAmounts([{ refunds: [{ currency: 'NGN', amount: 107500 }] }, {}]), ['₦107,500.00']);
+});
+
 test('every bug replay can be run alone by its bug number', () => {
   const replays = FLOWS.filter((flow) => flow.bug);
   assert.ok(replays.length >= 15 && replays.every((flow) => !flow.writes && flow.id.startsWith(`replay-${flow.bug.toLowerCase()}`)));
@@ -224,6 +245,11 @@ test('the words the flows look for are still in the app', () => {
   const words = {
     'components/orders/BuyerContactMaskedNote.tsx': 'Full email and phone shown once you dispatch the order',
     'pages/dashboard/FinancePage.tsx': 'Held while a dispute is open',
+    'components/custom-orders/CustomOrderWindow.tsx': 'aria-label="Custom order"',
+    'pages/orders/MyOrders.tsx': 'Find a design to order',
+    'pages/checkout/PaymentRefunds.tsx': 'Refunds from this payment',
+    'components/settings/tabs/PrivacySettings.tsx': 'Change cookie settings',
+    'components/privacy/CookieConsent.tsx': 'Choose your cookies',
     'components/custom-orders/DisputeProposalPanel.tsx': 'A way to settle this',
     'components/custom-orders/DisputeFrozenFundsPanel.tsx': 'data-testid="dispute-frozen-funds"',
     'pages/orders/OrderDetail.tsx': 'Reviews are temporarily unavailable',
