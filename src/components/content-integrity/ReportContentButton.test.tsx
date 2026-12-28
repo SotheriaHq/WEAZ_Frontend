@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ReportContentButton from './ReportContentButton';
@@ -12,11 +12,11 @@ const {
   getReportReasonCodes: vi.fn(),
   reportContent: vi.fn(),
   toastSuccess: vi.fn(),
-  auth: { signedIn: true },
+  auth: { signedIn: true, actorId: 'actor-fixture-1' },
 }));
 
 vi.mock('react-redux', () => ({
-  useSelector: (select: (state: unknown) => unknown) => select({ user: { isAuthenticated: auth.signedIn } }),
+  useSelector: (select: (state: unknown) => unknown) => select({ user: { isAuthenticated: auth.signedIn, profile: auth.signedIn ? { id: auth.actorId } : null } }),
 }));
 
 vi.mock('@/components/auth/AuthRequiredPrompt', () => ({
@@ -81,6 +81,7 @@ describe('ReportContentButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth.signedIn = true;
+    auth.actorId = 'actor-fixture-1';
     getReportReasonCodes.mockResolvedValue({
       data: {
         data: [
@@ -115,6 +116,50 @@ describe('ReportContentButton', () => {
     expect(await screen.findByText('Report reasons are unavailable right now.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Submit report/i })).toBeDisabled();
     expect(reportContent).not.toHaveBeenCalled();
+  });
+
+  it.each(['actor', 'target', 'media'] as const)('clears private draft state when the %s changes', async (change) => {
+    const { rerender } = render(<ReportContentButton targetType="DESIGN" targetId="design-1" mediaId="media-1" />);
+    fireEvent.click(screen.getByRole('button', { name: /^Report$/i }));
+    await screen.findByRole('option', { name: 'Wrong or unrelated image' });
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'WRONG_OR_UNRELATED_IMAGE' } });
+    fireEvent.change(screen.getByPlaceholderText('Optional details'), { target: { value: 'Private synthetic draft' } });
+    if (change === 'actor') auth.actorId = 'actor-fixture-2';
+    rerender(<ReportContentButton targetType="DESIGN" targetId={change === 'target' ? 'design-2' : 'design-1'} mediaId={change === 'media' ? 'media-2' : 'media-1'} />);
+    expect(screen.queryByRole('dialog', { name: 'Report content' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Report$/i }));
+    await screen.findByRole('option', { name: 'Wrong or unrelated image' });
+    expect(screen.getByPlaceholderText('Optional details')).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Submit report/i })).toBeDisabled();
+    expect(reportContent).not.toHaveBeenCalled();
+  });
+
+  it.each(['success', 'error'] as const)('ignores late report %s after actor and target changes', async (outcome) => {
+    let complete!: (value: unknown) => void;
+    let reject!: (reason: unknown) => void;
+    reportContent.mockReturnValueOnce(new Promise((resolve, fail) => { complete = resolve; reject = fail; }));
+    const { rerender } = render(<ReportContentButton targetType="PRODUCT" targetId="product-1" />);
+    fireEvent.click(screen.getByRole('button', { name: /^Report$/i }));
+    await screen.findByRole('option', { name: 'Wrong or unrelated image' });
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'WRONG_OR_UNRELATED_IMAGE' } });
+    fireEvent.change(screen.getByPlaceholderText('Optional details'), { target: { value: 'Private synthetic pending report' } });
+    fireEvent.click(screen.getByRole('button', { name: /Submit report/i }));
+    await waitFor(() => expect(reportContent).toHaveBeenCalledTimes(1));
+
+    auth.actorId = 'actor-fixture-2';
+    rerender(<ReportContentButton targetType="PRODUCT" targetId="product-2" />);
+    fireEvent.click(screen.getByRole('button', { name: /^Report$/i }));
+    await screen.findByRole('option', { name: 'Wrong or unrelated image' });
+    await act(async () => {
+      if (outcome === 'success') complete({ data: { data: { duplicate: false } } });
+      else reject({ response: { data: { message: 'Private synthetic previous failure' } } });
+    });
+    expect(screen.getByPlaceholderText('Optional details')).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Submit report/i })).toBeDisabled();
+    expect(screen.queryByText('Thanks. This report is now in the review queue.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Private synthetic previous failure')).not.toBeInTheDocument();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(reportContent).toHaveBeenCalledTimes(1);
   });
 
   it('submits a content report with a selected reason and optional note', async () => {

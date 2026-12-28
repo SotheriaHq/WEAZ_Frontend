@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Flag } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -22,14 +22,19 @@ interface ReportContentButtonProps {
   className?: string;
 }
 
-const ReportContentButton: React.FC<ReportContentButtonProps> = ({
+const ReportContentForm: React.FC<ReportContentButtonProps & { isAuthenticated: boolean }> = ({
   targetType,
   targetId,
   mediaId,
   label = 'Report',
   className,
+  isAuthenticated,
 }) => {
-  const isAuthenticated = useSelector((state: RootState) => state.user.isAuthenticated);
+  const active = useRef(true);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const [open, setOpen] = useState(false);
   const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const [reasons, setReasons] = useState<Array<{ value: string; label: string }>>([]);
@@ -47,14 +52,14 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
 
     contentIntegrityApi.getReportReasonCodes()
       .then((response) => {
-        if (!mounted) return;
+        if (!mounted || !active.current) return;
         const payload = unwrapApiResponse<ContentReasonOption<ContentReportReasonCode>[]>(
           response.data as any,
         );
         setReasons(payload.map((reason) => ({ value: reason.code, label: reason.label })));
       })
       .catch(() => {
-        if (mounted) setError('Report reasons are unavailable right now.');
+        if (mounted && active.current) setError('Report reasons are unavailable right now.');
       });
 
     return () => {
@@ -63,6 +68,7 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
   }, [open, isAuthenticated, reasons.length]);
 
   const submitReport = async () => {
+    if (!active.current) return;
     if (!isAuthenticated) {
       setOpen(false);
       setShowAuthPrompt(true);
@@ -83,13 +89,14 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
         reasonCode: reasonCode as ContentReportReasonCode,
         note: note.trim() || undefined,
       });
+      if (!active.current) return;
       const report = unwrapApiResponse<{ duplicate?: boolean }>(response.data as any);
       setSubmitted(true);
       toast.success(report?.duplicate ? 'Report already submitted' : 'Report submitted');
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Unable to submit report.');
+      if (active.current) setError(err?.response?.data?.message || 'Unable to submit report.');
     } finally {
-      setSubmitting(false);
+      if (active.current) setSubmitting(false);
     }
   };
 
@@ -165,6 +172,16 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
       </Modal>
     </>
   );
+};
+
+// A report draft belongs to one actor and one exact target/media. Remount the
+// form at that boundary so private notes and late responses cannot cross it.
+const ReportContentButton: React.FC<ReportContentButtonProps> = (props) => {
+  const authenticated = useSelector((state: RootState) => state.user.isAuthenticated);
+  const actorId = useSelector((state: RootState) => state.user.profile?.id ?? null);
+  const isAuthenticated = Boolean(authenticated && actorId);
+  const scope = JSON.stringify([isAuthenticated ? actorId : null, props.targetType, props.targetId, props.mediaId ?? null]);
+  return <ReportContentForm key={scope} {...props} isAuthenticated={isAuthenticated} />;
 };
 
 export default ReportContentButton;
