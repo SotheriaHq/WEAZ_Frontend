@@ -147,7 +147,7 @@ export function QueueFacts({
         <p>
           {describeRefund(queue.refundSummary.status, audience)?.title ?? 'Refund status being verified'}
           {queue.refundSummary.amount != null
-            ? ` | ${money(queue.refundSummary.amount, queue.refundSummary.currency)}`
+            ? ` · ${money(queue.refundSummary.amount, queue.refundSummary.currency)}`
             : ''}
           . {describeRefund(queue.refundSummary.status, audience)?.description ?? 'Refresh the order for the latest status.'}
         </p>

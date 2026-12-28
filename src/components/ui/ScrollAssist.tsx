@@ -14,7 +14,9 @@ const ScrollAssist: React.FC = () => {
 
       const longEnough = docHeight > viewport * 2.5;
       setShowUp(longEnough && scrollY > viewport * 0.75);
-      setShowDown(longEnough && scrollY + viewport < docHeight - viewport * 0.5);
+      // Wait until the shopper is browsing: at the top of the page the down
+      // button sat over the first product card's wishlist heart on phones.
+      setShowDown(longEnough && scrollY > viewport * 0.5 && scrollY + viewport < docHeight - viewport * 0.5);
     };
 
     const onScrollOrResize = () => {
@@ -35,7 +37,7 @@ const ScrollAssist: React.FC = () => {
   if (!showUp && !showDown) return null;
 
   const buttonClass =
-    'wiez-lg-surface wiez-lg-regular wiez-lg-interactive flex h-10 w-10 items-center justify-center rounded-full text-base focus:outline-none';
+    'wiez-lg-surface wiez-lg-regular wiez-lg-interactive flex h-9 w-9 items-center justify-center rounded-full text-sm opacity-80 transition-opacity hover:opacity-100 focus:outline-none focus-visible:opacity-100 md:h-10 md:w-10 md:text-base md:opacity-100';
 
   return (
     <div className="fixed bottom-36 right-3 z-[55] flex flex-col gap-2">

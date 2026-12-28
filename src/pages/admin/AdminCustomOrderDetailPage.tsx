@@ -634,14 +634,14 @@ const AdminCustomOrderDetailPage: React.FC = () => {
               <CustomOrderKeyValueList
                 items={[
                   {
-                    label: 'Order amount before payment processing fee',
+                    label: 'Order amount before fee',
                     value: selected.buyerPriceSummary?.grandTotal != null
                       ? formatCurrency(selected.buyerPriceSummary.grandTotal, currency)
                       : NOT_RECORDED,
                   },
-                  { label: 'Payment processing fee', value: 'See original payment' },
+                  { label: 'Processing fee', value: 'See original payment' },
                   {
-                    label: 'Total charged (whole payment)',
+                    label: 'Total charge',
                     value: payment?.confirmedAt && payment.amount != null
                       ? formatCurrency(payment.amount, payment.currency ?? currency)
                       : 'Not verified in this order',

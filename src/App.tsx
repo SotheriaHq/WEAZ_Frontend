@@ -155,6 +155,9 @@ function EmailVerificationSignInFallback() {
 }
 const ChangeEmailConfirmPage = lazy(() => import('./pages/ChangeEmailConfirmPage'));
 const LegalIndexPage = lazy(() => import('./pages/legal/LegalIndexPage'));
+const LegalArchivePage = lazy(() => import('./pages/legal/LegalArchivePage'));
+const AccountDeletionPortalPage = lazy(() => import('./pages/account/AccountDeletionPortalPage'));
+const HelpCenterPage = lazy(() => import('./pages/help/HelpCenterPage'));
 const LegalDocumentPage = lazy(() => import('./pages/legal/LegalDocumentPage'));
 
 const PRIMARY_LOADING_LABELS: Record<string, string> = {
@@ -569,8 +572,10 @@ const router = createBrowserRouter([
           { path: 'watch-later', element: withRouteFallback(<WatchLaterPlaceholder />) },
           { path: 'trending', element: withRouteFallback(<TrendingPlaceholder />) },
           { path: 'size-charts', element: withRouteFallback(<SizeChartsPage />, "size-charts") },
+          { path: 'help', element: withRouteFallback(<HelpCenterPage />) },
           { path: 'help/verified-badge', element: <VerifiedBadgeMeaningPage /> },
           { path: 'legal', element: withRouteFallback(<LegalIndexPage />) },
+          { path: 'legal/archive', element: withRouteFallback(<LegalArchivePage />) },
           { path: 'terms', element: withRouteFallback(<LegalDocumentPage />) },
           { path: 'privacy', element: withRouteFallback(<LegalDocumentPage />) },
           { path: 'cookies', element: withRouteFallback(<LegalDocumentPage />) },
@@ -580,6 +585,8 @@ const router = createBrowserRouter([
           { path: 'payment-policy', element: withRouteFallback(<LegalDocumentPage />) },
           { path: 'copyright', element: withRouteFallback(<LegalDocumentPage />) },
           { path: 'account-deletion', element: withRouteFallback(<LegalDocumentPage />) },
+          // Web deletion portal promised by the Account and Data Deletion Policy.
+          { path: 'account/delete', element: withRouteFallback(<AccountDeletionPortalPage />) },
           ...accountSettingsRoutes,
         ],
       },

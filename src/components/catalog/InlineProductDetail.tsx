@@ -702,12 +702,16 @@ export default function InlineProductDetail({
             <h1 className="aru-content-title text-2xl lg:text-3xl font-bold">{product.name}</h1>
             {isCustomOrderProduct && (
               <div className="mt-2 inline-flex items-center gap-2">
-                <CustomOrderIndicator
-                  pointsCount={requiredMeasurementKeys.length}
-                  size="md"
-                />
+                {/* The count badge sat over the label and read as an unexplained
+                    number, so the count is spelled out beside it instead. */}
+                <CustomOrderIndicator size="md" />
                 <span className="text-sm font-semibold text-purple-700 dark:text-purple-300">
                   Custom Order
+                  {requiredMeasurementKeys.length > 0 && (
+                    <span className="font-normal text-gray-600 dark:text-gray-300">
+                      {' · '}{requiredMeasurementKeys.length} measurement{requiredMeasurementKeys.length === 1 ? '' : 's'}
+                    </span>
+                  )}
                 </span>
               </div>
             )}

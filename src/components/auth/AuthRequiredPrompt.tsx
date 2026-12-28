@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, LogIn, UserPlus, Heart, Sparkles, Lock } from 'lucide-react';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
@@ -25,6 +25,9 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
   onAuthNavigate,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Come back to this page after signing in or up, instead of a bare /login.
+  const returnTo = encodeURIComponent(`${location.pathname}${location.search}`);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useFocusTrap({
@@ -73,13 +76,13 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
   const handleSignIn = () => {
     if (onAuthNavigate) onAuthNavigate();
     else onClose();
-    navigate('/login');
+    navigate(`/login?returnTo=${returnTo}`);
   };
 
   const handleSignUp = () => {
     if (onAuthNavigate) onAuthNavigate();
     else onClose();
-    navigate('/signup');
+    navigate(`/signup?returnTo=${returnTo}`);
   };
 
   return (
