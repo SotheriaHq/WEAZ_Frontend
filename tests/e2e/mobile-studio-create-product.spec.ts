@@ -12,7 +12,19 @@ const garment='Embroidered festival outerwear with layered sleeves';
 const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
-async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileFixture=false){
+type ReplacementFixture = { mode:'failure'|'success'|'lost', posts:string[], deletes:string[], otherWrites:string[], reads:number, media:Array<{id:string;fileUploadId:string;url:string;viewSlot:string;isPrimary:boolean}> };
+const replacementProduct='11111111-1111-4111-8111-111111111181';
+const oldFront='11111111-1111-4111-8111-111111111182';
+const oldBack='11111111-1111-4111-8111-111111111183';
+const newFront='11111111-1111-4111-8111-111111111184';
+const frontUrl=origin+'/fixture-owner-front.svg',backUrl=origin+'/fixture-owner-back.svg',newUrl=origin+'/fixture-owner-new.svg';
+function replacementFixture(mode:ReplacementFixture['mode']):ReplacementFixture{
+  return {mode,posts:[],deletes:[],otherWrites:[],reads:0,media:[
+    {id:oldFront,fileUploadId:oldFront,url:frontUrl,viewSlot:'FRONT',isPrimary:true},
+    {id:oldBack,fileUploadId:oldBack,url:backUrl,viewSlot:'BACK',isPrimary:false},
+  ]};
+}
+async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileFixture=false,replacement?:ReplacementFixture){
   const themedUser={...user,themePreference:theme};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue,themeValue})=>{
@@ -23,14 +35,38 @@ async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileF
   },{profile:themedUser,tokenValue:token,themeValue:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
-    if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
+    if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'||['/fixture-owner-front.svg','/fixture-owner-back.svg','/fixture-owner-new.svg'].includes(path)){
       const source=path.includes('banner')?banner:cover;
       return route.fulfill({status:200,contentType:'image/svg+xml',body:decodeURIComponent(source.slice(source.indexOf(',')+1))});
     }
     if(url.protocol==='data:'||(url.origin===origin&&['document','script','stylesheet','font','image','media'].includes(req.resourceType())))return route.continue();
-    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':replacement?'GET,POST,DELETE,PATCH,OPTIONS':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(replacement && path.endsWith('/products/'+replacementProduct) && req.method()==='GET'){
+      replacement.reads++;
+      return ok({id:replacementProduct,title:'Synthetic persisted media test',name:'Synthetic persisted media test',status:'DRAFT',publicationStatus:'DRAFT',brandId,price:10000,currency:'NGN',stock:1,gender:'EVERYBODY',categoryId,categoryTypeId:'type-1',media:replacement.media,mediaIds:replacement.media.map(m=>m.id),images:replacement.media.map(m=>m.url),thumbnail:replacement.media.find(m=>m.isPrimary)?.url});
+    }
+    if(replacement && path.endsWith('/products/'+replacementProduct+'/media') && req.method()==='POST'){
+      const body=req.postData()??'';
+      replacement.posts.push(body);
+      if(replacement.mode==='failure')return route.fulfill({status:503,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic upload unavailable'})});
+      const old=replacement.media.find(m=>m.id===oldFront);
+      if(old && /name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/.test(body)){
+        replacement.media=replacement.media.map(m=>m.id===oldFront?{...m,id:newFront,fileUploadId:newFront,url:newUrl}:m);
+      }
+      if(replacement.mode==='lost')return route.abort('connectionreset');
+      return ok({id:newFront,url:newUrl,viewSlot:'FRONT'});
+    }
+    if(replacement && path.endsWith('/products/'+replacementProduct+'/media/'+oldFront) && req.method()==='DELETE'){
+      replacement.deletes.push(path);
+      replacement.media=replacement.media.filter(m=>m.id!==oldFront).map((m,i)=>({...m,isPrimary:i===0}));
+      return ok({});
+    }
+    if(replacement && !['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh')){
+      if(path.includes('/products/'+replacementProduct))replacement.otherWrites.push(req.method()+' '+path);
+      return route.abort();
+    }
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:themedUser,...themedUser});
     if(path.endsWith('/users/me/preferences'))return ok({themePreference:theme});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
@@ -241,3 +277,42 @@ for(const width of [320,390,1440]){
   await noHorizontalOverflow(page);
  });
 }
+
+async function openReplacementEditor(page:Page,fixture:ReplacementFixture){
+  await page.setViewportSize({width:1363,height:900});
+  await installOwnerMocks(page,'light',false,fixture);
+  await page.goto('/studio/store/products/'+replacementProduct+'/edit');
+  await dismissConsent(page);
+  const guide=page.getByRole('dialog',{name:/^Guide:/});
+  if(await guide.isVisible())await guide.getByRole('button',{name:'Skip tour'}).click();
+  const front=page.locator('[data-slot="FRONT"]');
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible({timeout:30000});
+  await expect(front).toContainText('Cover');
+  return front;
+}
+async function dropReplacementImage(page:Page){
+  const transfer=await page.evaluateHandle(async()=>{
+    const canvas=document.createElement('canvas');canvas.width=80;canvas.height=80;
+    const ctx=canvas.getContext('2d')!;ctx.fillStyle='#63496d';ctx.fillRect(0,0,80,80);
+    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG fixture failed')),'image/png'));
+    const data=new DataTransfer();data.items.add(new File([blob],'synthetic-replacement.png',{type:'image/png'}));return data;
+  });
+  await page.locator('[data-slot="FRONT"]').dispatchEvent('drop',{dataTransfer:transfer});
+  await transfer.dispose();
+}
+test('occupied persisted product slot retains old image and cover when replacement upload fails',async({page})=>{
+  const fixture=replacementFixture('failure');
+  const front=await openReplacementEditor(page,fixture);
+  await dropReplacementImage(page);
+  await expect.poll(()=>fixture.posts.length,{timeout:30000}).toBe(1);
+  await expect(page.getByText('Preparing and uploading images…')).toHaveCount(0,{timeout:30000});
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+  expect(fixture.posts[0]).toMatch(/name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/);
+  expect(fixture.media.map(m=>m.id)).toEqual([oldFront,oldBack]);
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible();
+  await expect(front).toContainText('Cover');
+  await page.reload();
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible({timeout:30000});
+  await expect(front).toContainText('Cover');
+});
